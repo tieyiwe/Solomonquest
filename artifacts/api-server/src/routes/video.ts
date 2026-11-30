@@ -93,6 +93,33 @@ router.get("/video/sessions", requireAuth, requireSchoolFeature("video_calls"), 
     const { course_id } = req.query;
     const userId = req.user!.id;
 
+    // ?course_ids=a,b,c — batch form used by the student dashboard: one
+    // request instead of one per enrolled course. Returns an array of the
+    // active sessions in those courses the caller teaches or is enrolled in
+    // (courses they can't access are silently skipped, never an error).
+    if (!course_id && typeof req.query.course_ids === "string") {
+      const ids = Array.from(new Set(req.query.course_ids.split(",").map((s) => s.trim()).filter(Boolean))).slice(0, 100);
+      if (ids.length === 0) return res.status(200).json([]);
+      const [{ data: taught, error: tErr }, { data: enrolled, error: eErr }] = await Promise.all([
+        supabaseAdmin.from("courses").select("id").in("id", ids).eq("teacher_id", userId),
+        supabaseAdmin.from("course_enrollments").select("course_id").in("course_id", ids).eq("student_id", userId),
+      ]);
+      if (tErr || eErr) return res.status(500).json({ error: (tErr ?? eErr)!.message });
+      const allowed = Array.from(new Set([...(taught ?? []).map((c) => c.id as string), ...(enrolled ?? []).map((e) => e.course_id as string)]));
+      if (allowed.length === 0) return res.status(200).json([]);
+      const { data: sessions, error: sErr } = await supabaseAdmin
+        .from("video_sessions")
+        .select("id, room_name, course_id, is_active, started_at")
+        .in("course_id", allowed)
+        .eq("is_active", true)
+        .order("started_at", { ascending: false });
+      if (sErr) return res.status(500).json({ error: sErr.message });
+      // Newest active session per course, same as the single-course form.
+      const seen = new Set<string>();
+      const latest = (sessions ?? []).filter((s) => (seen.has(s.course_id as string) ? false : (seen.add(s.course_id as string), true)));
+      return res.status(200).json(latest);
+    }
+
     if (!course_id) {
       return res.status(400).json({ error: "course_id query parameter is required" });
     }

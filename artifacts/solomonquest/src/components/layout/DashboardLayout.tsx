@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link, useLocation } from "wouter";
-import { TourOverlay, useTour } from "@/components/tour/TourOverlay";
-import { HelpCenter, HelpButton } from "@/components/help/HelpCenter";
+import { TourOverlay, useTour } from "@/components/lazyOverlays";
+import { HelpCenter, HelpButton } from "@/components/lazyOverlays";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Bell, Menu, LogOut, LayoutDashboard, Users, BookOpen, Settings, CheckSquare, GraduationCap, ClipboardList, FolderOpen } from "lucide-react";

@@ -73,6 +73,19 @@ function dotColorByType(type: string): string {
   }
 }
 
+// The chat page mounts two bells (list header + conversation header); share
+// one /unread-count request between bells mounting at the same moment
+// instead of each firing its own. Realtime keeps the counts live afterwards.
+let unreadInflight: { at: number; promise: Promise<{ notifications?: number; messages?: number } | null> } | null = null;
+function fetchUnreadShared(): Promise<{ notifications?: number; messages?: number } | null> {
+  if (unreadInflight && Date.now() - unreadInflight.at < 2000) return unreadInflight.promise;
+  const promise = apiFetch("/api/notifications/unread-count")
+    .then((res) => (res.ok ? res.json() : null))
+    .catch(() => null);
+  unreadInflight = { at: Date.now(), promise };
+  return promise;
+}
+
 export function NotificationBell() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
@@ -92,16 +105,11 @@ export function NotificationBell() {
 
   const fetchUnreadCount = useCallback(async () => {
     if (!user) return;
-    try {
-      const res = await apiFetch("/api/notifications/unread-count");
-      if (!res.ok) return;
-      const data = await res.json();
-      setNotifCount(data.notifications ?? 0);
-      setMsgCount(data.messages ?? 0);
-    } catch {
-      // silently fail
-    }
-  }, [user]);
+    const data = await fetchUnreadShared();
+    if (!data) return;
+    setNotifCount(data.notifications ?? 0);
+    setMsgCount(data.messages ?? 0);
+  }, [user?.id]);
 
   const triggerFlash = useCallback(() => {
     setFlashing(true);

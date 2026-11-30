@@ -104,7 +104,7 @@ export const studentGuides: Guide[] = [
         ]),
         dialog("dlg", "Quadratics problem set", [
           text("Instructions: show your working for each problem."),
-          upload("file", "Upload a file", "Optional, max 25 MB"),
+          upload("file", "Upload a file", "Optional, max 10 MB"),
           area("note", "Note to teacher", undefined, "Any notes or context for your teacher..."),
           row([btn("cancel", "Cancel", "outline"), btn("send", "Submit to Teacher", "primary", "send")], "end"),
         ]),
@@ -114,7 +114,7 @@ export const studentGuides: Guide[] = [
     steps: [
       { title: "Open Assignments", text: "Tap Assignments in the sidebar to see everything due, across all courses.", target: "nav:Assignments" },
       { title: "Choose the assignment", text: "Find it in the list and tap Submit Work.", target: "submit-work" },
-      { title: "Upload your file", text: "Under Upload a file, choose your work from your device (up to 25 MB).", target: "file", set: { dlg: { open: true }, file: { file: "problem-set.pdf" } }, tip: "You can also use Or paste a link, e.g. for a Google Doc." },
+      { title: "Upload your file", text: "Under Upload a file, choose your work from your device (up to 10 MB).", target: "file", set: { dlg: { open: true }, file: { file: "problem-set.pdf" } }, tip: "You can also use Or paste a link, e.g. for a Google Doc." },
       { title: "Add a note (optional)", text: "Tell your teacher anything they should know.", target: "note", set: { note: { value: "Q4 was tricky!" } } },
       { title: "Submit", text: "Tap Submit to Teacher. You'll see Submitted!, and your teacher is notified.", target: "send", set: { dlg: { open: false }, ok: { open: true } } },
     ],

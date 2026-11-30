@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Response, type NextFunction } from "express";
+import { TtlCache } from "../lib/ttlCache";
 import { randomBytes } from "crypto";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -8,6 +9,10 @@ import { invalidateFeatureCache } from "../lib/featureFlags";
 import { estimateCostCents } from "../lib/usageTracking";
 
 const router: IRouter = Router();
+
+// Platform-wide aggregates (usage analytics) recomputed from every usage
+// event on each load: cached 60s. Super-admin only, keyed by window/school.
+const superAdminCache = new TtlCache<unknown>(60_000, 100);
 
 // ─── Super Admin Guard ────────────────────────────────────────────────────────
 const requireSuperAdmin = (
@@ -115,18 +120,16 @@ router.get(
 
       const activeSchoolIds = new Set((activeSchoolRows ?? []).map((r) => r.school_id));
 
-      // Enrich recent signups with school name
-      const recentSignups = await Promise.all(
-        (recentSignupsRes.data ?? []).map(async (p) => {
-          let schoolName: string | null = null;
-          if (p.school_id) {
-            const { data: sc } = await supabaseAdmin
-              .from("schools")
-              .select("name")
-              .eq("id", p.school_id)
-              .single();
-            schoolName = sc?.name ?? null;
-          }
+      // Enrich recent signups with school name (one batched lookup, not one per row)
+      const signupSchoolIds = Array.from(
+        new Set((recentSignupsRes.data ?? []).map((p) => p.school_id as string | null).filter((id): id is string => !!id)),
+      );
+      const { data: signupSchools } = signupSchoolIds.length
+        ? await supabaseAdmin.from("schools").select("id, name").in("id", signupSchoolIds)
+        : { data: [] as { id: string; name: string | null }[] };
+      const schoolNameById = new Map((signupSchools ?? []).map((sc) => [sc.id as string, (sc.name as string | null) ?? null]));
+      const recentSignups = (recentSignupsRes.data ?? []).map((p) => {
+          const schoolName: string | null = p.school_id ? schoolNameById.get(p.school_id as string) ?? null : null;
           return {
             id: p.id,
             name: `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim(),
@@ -134,8 +137,7 @@ router.get(
             school: schoolName,
             joined: p.created_at,
           };
-        })
-      );
+        });
 
       // Field names match what SuperAdminDashboard.tsx's DashboardData
       // interface actually reads — this endpoint used to return snake_case
@@ -830,23 +832,39 @@ router.get(
         months.push(d.toISOString().slice(0, 7)); // "YYYY-MM"
       }
 
-      // Schools growth: count schools created per month
-      const { data: schoolsData } = await supabaseAdmin
-        .from("schools")
-        .select("created_at")
-        .gte("created_at", `${months[0]}-01`);
+      const cached = superAdminCache.get("platform:analytics");
+      if (cached) {
+        res.json(cached);
+        return;
+      }
 
+      // The independent platform-wide reads run in parallel (they used to
+      // run one after another).
+      const [
+        { data: schoolsData },
+        { data: usersData },
+        { data: enrollmentsData },
+        { data: allEnrollments },
+        { data: allCourses },
+        { data: allSchools },
+        { data: appsData },
+      ] = await Promise.all([
+        supabaseAdmin.from("schools").select("created_at").gte("created_at", `${months[0]}-01`),
+        supabaseAdmin.from("profiles").select("created_at, role").gte("created_at", `${months[0]}-01`),
+        supabaseAdmin.from("course_enrollments").select("enrolled_at").gte("enrolled_at", `${months[0]}-01`),
+        supabaseAdmin.from("course_enrollments").select("course_id"),
+        supabaseAdmin.from("courses").select("id, school_id"),
+        supabaseAdmin.from("schools").select("id, name"),
+        supabaseAdmin.from("student_applications").select("status"),
+      ]);
+
+      // Schools growth: count schools created per month
       const schoolsGrowth = months.map((m) => ({
         month: m,
         count: (schoolsData ?? []).filter((s) => s.created_at.startsWith(m)).length,
       }));
 
       // Users growth per month per role
-      const { data: usersData } = await supabaseAdmin
-        .from("profiles")
-        .select("created_at, role")
-        .gte("created_at", `${months[0]}-01`);
-
       const usersGrowth = months.map((m) => {
         const monthUsers = (usersData ?? []).filter((u) => u.created_at.startsWith(m));
         return {
@@ -858,33 +876,19 @@ router.get(
       });
 
       // Enrollments by month
-      const { data: enrollmentsData } = await supabaseAdmin
-        .from("course_enrollments")
-        .select("enrolled_at")
-        .gte("enrolled_at", `${months[0]}-01`);
-
       const enrollmentsByMonth = months.map((m) => ({
         month: m,
         count: (enrollmentsData ?? []).filter((e) => (e.enrolled_at ?? "").startsWith(m)).length,
       }));
 
-      // Top 10 schools by enrollment
-      const { data: allEnrollments } = await supabaseAdmin
-        .from("course_enrollments")
-        .select("course_id");
-
-      const { data: allCourses } = await supabaseAdmin
-        .from("courses")
-        .select("id, school_id");
-
-      const { data: allSchools } = await supabaseAdmin.from("schools").select("id, name");
-
+      // Top 10 schools by enrollment (Map lookups; was a linear find per row)
+      const schoolByCourse = new Map((allCourses ?? []).map((c) => [c.id as string, c.school_id as string | null]));
+      const schoolNameById = new Map((allSchools ?? []).map((sc) => [sc.id as string, sc.name as string | null]));
       const schoolEnrollmentMap: Record<string, number> = {};
       for (const enrollment of allEnrollments ?? []) {
-        const course = (allCourses ?? []).find((c) => c.id === enrollment.course_id);
-        if (course?.school_id) {
-          schoolEnrollmentMap[course.school_id] =
-            (schoolEnrollmentMap[course.school_id] ?? 0) + 1;
+        const schoolId = schoolByCourse.get(enrollment.course_id as string);
+        if (schoolId) {
+          schoolEnrollmentMap[schoolId] = (schoolEnrollmentMap[schoolId] ?? 0) + 1;
         }
       }
 
@@ -892,15 +896,10 @@ router.get(
         .sort((a, b) => b[1] - a[1])
         .slice(0, 10)
         .map(([schoolId, count]) => {
-          const school = (allSchools ?? []).find((s) => s.id === schoolId);
-          return { name: school?.name ?? schoolId, students: count };
+          return { name: schoolNameById.get(schoolId) ?? schoolId, students: count };
         });
 
       // Application stats
-      const { data: appsData } = await supabaseAdmin
-        .from("student_applications")
-        .select("status");
-
       const applicationStats = {
         total: appsData?.length ?? 0,
         approved: (appsData ?? []).filter((a) => a.status === "accepted" || a.status === "enrolled").length,
@@ -912,14 +911,16 @@ router.get(
       // snake_case while AnalyticsData in SuperAdminDashboard.tsx reads
       // camelCase, so analyticsData.topSchools was always undefined and
       // .map() threw the moment anyone opened the Analytics tab.
-      res.json({
+      const payload = {
         schoolsGrowth,
         usersGrowth,
         enrollmentsByMonth,
         topSchools,
         applicationStats,
         geographicDistribution: {},
-      });
+      };
+      superAdminCache.set("platform:analytics", payload);
+      res.json(payload);
     } catch (err) {
       console.error("Analytics error:", err);
       res.status(500).json({ error: "Internal server error" });
@@ -971,27 +972,27 @@ router.get(
         return;
       }
 
-      // Enrich with actor name from profiles
-      const enriched = await Promise.all(
-        (data ?? []).map(async (row) => {
-          const { performed_by, metadata, ...rest } = row as typeof row & { performed_by: string | null; metadata: unknown };
-          const entry = {
-            ...rest,
-            actor_id: rest.actor_id ?? performed_by ?? null,
-            details: rest.details ?? metadata ?? null,
-          };
-          let actorName: string | null = null;
-          if (entry.actor_id) {
-            const { data: p } = await supabaseAdmin
-              .from("profiles")
-              .select("first_name, last_name")
-              .eq("id", entry.actor_id)
-              .single();
-            if (p) actorName = `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim();
-          }
-          return { ...entry, actor_name: actorName ?? entry.actor_email };
-        })
+      // Enrich with actor name from profiles (one batched lookup per page,
+      // not one query per row)
+      const entries = (data ?? []).map((row) => {
+        const { performed_by, metadata, ...rest } = row as typeof row & { performed_by: string | null; metadata: unknown };
+        return {
+          ...rest,
+          actor_id: rest.actor_id ?? performed_by ?? null,
+          details: rest.details ?? metadata ?? null,
+        };
+      });
+      const actorIds = Array.from(new Set(entries.map((e) => e.actor_id as string | null).filter((id): id is string => !!id)));
+      const { data: actors } = actorIds.length
+        ? await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", actorIds)
+        : { data: [] as { id: string; first_name: string | null; last_name: string | null }[] };
+      const actorNameById = new Map(
+        (actors ?? []).map((p) => [p.id as string, `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()]),
       );
+      const enriched = entries.map((entry) => {
+        const actorName = entry.actor_id ? actorNameById.get(entry.actor_id as string) ?? null : null;
+        return { ...entry, actor_name: actorName ?? entry.actor_email };
+      });
 
       // SuperAdminDashboard.tsx's fetchAuditLogs does setAuditLogs(await
       // res.json()) expecting a plain array (AuditLog[]) — this used to send
@@ -1700,6 +1701,13 @@ router.get(
     try {
       const days = Math.min(365, Math.max(1, parseInt((req.query.days as string) ?? "30", 10) || 30));
       const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+      // Aggregates every usage event in the window: cached 60s.
+      const cacheKey = `platform:usage:${days}`;
+      const cached = superAdminCache.get(cacheKey);
+      if (cached) {
+        res.json(cached);
+        return;
+      }
 
       const [{ data: events, error }, { data: schools }, { data: tuitionPayments }, { data: expenseRows }] = await Promise.all([
         supabaseAdmin
@@ -1806,7 +1814,9 @@ router.get(
         }))
         .sort((a, b) => b.estimatedCostCents - a.estimatedCostCents);
 
-      res.json({ days, schools: result });
+      const payload = { days, schools: result };
+      superAdminCache.set(cacheKey, payload);
+      res.json(payload);
     } catch (err) {
       console.error("Usage summary error:", err);
       res.status(500).json({ error: "Internal server error" });
@@ -1823,6 +1833,12 @@ router.get(
       const schoolId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
       const days = Math.min(365, Math.max(1, parseInt((req.query.days as string) ?? "30", 10) || 30));
       const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+      const cacheKey = `${schoolId}:usage-users:${days}`;
+      const cached = superAdminCache.get(cacheKey);
+      if (cached) {
+        res.json(cached);
+        return;
+      }
 
       const { data: events, error } = await supabaseAdmin
         .from("usage_events")
@@ -1891,7 +1907,9 @@ router.get(
         })
         .sort((a, b) => b.estimatedCostCents - a.estimatedCostCents);
 
-      res.json({ days, users: result });
+      const payload = { days, users: result };
+      superAdminCache.set(cacheKey, payload);
+      res.json(payload);
     } catch (err) {
       console.error("Per-user usage error:", err);
       res.status(500).json({ error: "Internal server error" });

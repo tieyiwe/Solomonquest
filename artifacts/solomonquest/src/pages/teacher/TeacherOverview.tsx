@@ -10,8 +10,8 @@ import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { AgentWidget } from "@/components/agent/AgentWidget";
 import { NotesWidget } from "@/components/notes/NotesWidget";
 import { StickyNotesLayer } from "@/components/notes/StickyNotesLayer";
-import { HelpCenter } from "@/components/help/HelpCenter";
-import { TourOverlay, useTour } from "@/components/tour/TourOverlay";
+import { HelpCenter } from "@/components/lazyOverlays";
+import { TourOverlay, useTour } from "@/components/lazyOverlays";
 import {
   LayoutDashboard,
   BookOpen,
@@ -260,17 +260,16 @@ export default function TeacherOverview() {
         const list = Array.isArray(myCourses) ? myCourses : [];
         setCourses(list);
         setCoursesLoading(false);
-        const perCourse = await Promise.all(
-          list.map((c) =>
-            apiFetch<{ submissions?: (Submission & { grade?: number | null })[] }>(
-              `/api/submissions?course_id=${encodeURIComponent(c.id)}`
+        // One request for all courses, only the 5 newest ungraded rows
+        // (this used to download every submission of every course).
+        const recent = list.length
+          ? await apiFetch<{ submissions?: (Submission & { grade?: number | null })[] }>(
+              `/api/submissions?course_ids=${encodeURIComponent(list.map((c) => c.id).join(","))}&ungraded=1&limit=5`
             )
               .then((d) => d.submissions ?? [])
               .catch(() => [])
-          )
-        );
-        const pending = perCourse
-          .flat()
+          : [];
+        const pending = recent
           .filter((s) => s.grade == null)
           .sort((a, b) => String(b.submitted_at ?? "").localeCompare(String(a.submitted_at ?? "")));
         setSubmissions(pending.slice(0, 5));

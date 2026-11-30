@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { TtlCache } from "../lib/ttlCache";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import {
@@ -20,6 +21,8 @@ import {
  *                                       linked parents, super_admin
  */
 const router: IRouter = Router();
+
+const atRiskCache = new TtlCache<unknown>(60_000, 300);
 
 function param(v: string | string[] | undefined): string {
   return (Array.isArray(v) ? v[0] : v) ?? "";
@@ -82,6 +85,7 @@ router.put("/at-risk/settings", requireAuth, async (req: AuthenticatedRequest, r
     res.status(400).json({ error: error.message });
     return;
   }
+  atRiskCache.invalidate(`${schoolId}:`);
   const t = await getRiskThresholds(schoolId);
   res.json({ ...t, defaults: DEFAULT_RISK_THRESHOLDS, recentWindowDays: RECENT_WORK_WINDOW_DAYS });
 });
@@ -114,6 +118,18 @@ router.get("/at-risk", requireAuth, async (req: AuthenticatedRequest, res): Prom
     courseIds = [courseFilter];
   }
 
+  // The at-risk list recomputes grades, attendance and late work for every
+  // student in scope, so it's cached for 60s per school + viewer scope
+  // (admins share the school-wide result; a teacher's is keyed by their id).
+  // Changing the thresholds invalidates the school's entries.
+  const scope = req.userRole === "teacher" ? `teacher:${req.userId}` : "admin";
+  const payload = await atRiskCache.wrap(`${schoolId}:${scope}:${courseFilter}`, () =>
+    computeAtRisk(schoolId, courseIds, courses ?? []),
+  );
+  res.json(payload);
+});
+
+async function computeAtRisk(schoolId: string, courseIds: string[], courses: Record<string, any>[]) {
   const thresholds = await getRiskThresholds(schoolId);
   const now = new Date();
   const metrics = await computeStudentMetrics({
@@ -158,14 +174,14 @@ router.get("/at-risk", requireAuth, async (req: AuthenticatedRequest, res): Prom
   }
   students.sort((a, b) => b.flags.length - a.flags.length || a.name.localeCompare(b.name));
 
-  res.json({
+  return {
     thresholds,
     recentWindowDays: RECENT_WORK_WINDOW_DAYS,
     totalStudents: profileById.size,
-    courses: (courses ?? []).map((c) => ({ id: c.id, title: c.title })),
+    courses: courses.map((c) => ({ id: c.id, title: c.title })),
     students,
-  });
-});
+  };
+}
 
 router.get("/students/:id/progress-report", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const rawId = param(req.params.id);

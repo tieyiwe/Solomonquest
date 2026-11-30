@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { shrinkAvatar, EXT_FOR_IMAGE_TYPE } from "@/lib/imageShrink";
 import { useAuth } from "@/contexts/AuthContext";
 import { RoleLayout } from "@/components/layout/RoleLayout";
 import { supabase } from "@/lib/supabase";
@@ -254,11 +255,13 @@ function ProfileForm() {
     }
     setUploading(true);
     try {
-      const ext = file.name.split(".").pop() ?? "png";
+      // Shrink to 512px before upload (avatars render at <=128px).
+      const image = await shrinkAvatar(file);
+      const ext = EXT_FOR_IMAGE_TYPE[image.type] ?? file.name.split(".").pop() ?? "png";
       const path = `avatars/${user.id}/avatar.${ext}`;
       const { error: uploadError } = await supabase.storage
         .from("school-assets")
-        .upload(path, file, { upsert: true });
+        .upload(path, image, { upsert: true, ...(image.type ? { contentType: image.type } : {}) });
       if (uploadError) throw uploadError;
 
       const { data: { publicUrl } } = supabase.storage.from("school-assets").getPublicUrl(path);

@@ -1,0 +1,124 @@
+import { supabaseAdmin } from "./supabase";
+import { logger } from "./logger";
+import { dispatchDueReminders } from "./reminderDispatcher";
+import { dispatchDueDigests } from "./digestDispatcher";
+
+/**
+ * One entry point for the periodic work: scheduled reminders, scheduled
+ * parent digests and the daily retention cleanup.
+ *
+ * The API runs on a Replit Autoscale deployment, which scales to zero when
+ * idle, so an in-process setInterval only fires while an instance happens
+ * to be awake. Three triggers therefore share this runner:
+ *
+ *   1. the in-process timer (every 60s while awake — harmless, cheap);
+ *   2. a throttled catch-up tick fired by incoming requests (at most once
+ *      per 60s per instance, in the background, never delaying the request);
+ *   3. POST /api/internal/run-scheduled, called hourly by a GitHub Actions
+ *      cron (ops/supabase-backups/.github/workflows/scheduled-jobs.yml), so
+ *      jobs still run when nobody is using the app.
+ *
+ * Overlap is safe: each reminder is claimed atomically (sent false -> true),
+ * each digest slot is claimed atomically (next_run_at compare-and-set, plus
+ * the unique digest_runs row), and retention is claimed through
+ * claim_scheduled_job() (retention.sql). Within one process a run that is
+ * already in flight is shared rather than started twice.
+ */
+
+export interface ScheduledRunResult {
+  reminders: number;
+  digests: number;
+  retention: { notifications_deleted: number; usage_events_deleted: number } | "skipped" | "not_due" | "unavailable";
+  ms: number;
+}
+
+const CATCH_UP_MIN_INTERVAL_MS = 60_000;
+const RETENTION_INTERVAL = "23 hours"; // daily, with slack for cron jitter
+
+let inflight: Promise<ScheduledRunResult> | null = null;
+let lastStartedAt = 0;
+let retentionUnavailableLogged = false;
+
+async function runRetentionIfDue(): Promise<ScheduledRunResult["retention"]> {
+  const { data: claimed, error } = await supabaseAdmin.rpc("claim_scheduled_job", {
+    p_job: "retention",
+    p_min_interval: RETENTION_INTERVAL,
+  });
+  if (error) {
+    // retention.sql not applied yet: say so once, keep the other jobs running.
+    if (!retentionUnavailableLogged) {
+      retentionUnavailableLogged = true;
+      logger.warn({ err: error.message }, "[retention] claim_scheduled_job unavailable — run retention.sql to enable cleanup");
+    }
+    return "unavailable";
+  }
+  if (claimed !== true) return "not_due";
+  const { data, error: runError } = await supabaseAdmin.rpc("run_retention_cleanup");
+  if (runError) {
+    logger.error({ err: runError.message }, "[retention] cleanup failed");
+    return "unavailable";
+  }
+  const result = (data ?? {}) as { notifications_deleted?: number; usage_events_deleted?: number };
+  const out = {
+    notifications_deleted: Number(result.notifications_deleted ?? 0),
+    usage_events_deleted: Number(result.usage_events_deleted ?? 0),
+  };
+  logger.info(out, "[retention] cleanup done");
+  return out;
+}
+
+async function runOnce(): Promise<ScheduledRunResult> {
+  const t0 = Date.now();
+  const [reminders, digests] = await Promise.all([
+    dispatchDueReminders().catch((err) => {
+      logger.error({ err }, "[reminders] dispatch failed");
+      return 0;
+    }),
+    dispatchDueDigests().catch((err) => {
+      logger.error({ err }, "[digest] dispatch failed");
+      return 0;
+    }),
+  ]);
+  const retention = await runRetentionIfDue().catch((err) => {
+    logger.error({ err }, "[retention] failed");
+    return "unavailable" as const;
+  });
+  return { reminders, digests, retention, ms: Date.now() - t0 };
+}
+
+/** Runs every scheduled job once. Concurrent callers in this process share one run. */
+export function runScheduledJobs(): Promise<ScheduledRunResult> {
+  if (inflight) return inflight;
+  lastStartedAt = Date.now();
+  inflight = runOnce().finally(() => {
+    inflight = null;
+  });
+  return inflight;
+}
+
+/**
+ * Request-triggered catch-up: when an instance wakes for a request after
+ * sleeping, due reminders/digests go out within seconds instead of waiting
+ * for the next timer tick. Fire-and-forget; at most once per minute.
+ */
+export function maybeCatchUpScheduledJobs(): void {
+  if (inflight || Date.now() - lastStartedAt < CATCH_UP_MIN_INTERVAL_MS) return;
+  runScheduledJobs().catch((err) => logger.error({ err }, "[scheduled] catch-up failed"));
+}
+
+let timer: ReturnType<typeof setInterval> | null = null;
+
+/** In-process timer (replaces the separate reminder/digest timers). */
+export function startScheduledJobs(intervalMs = 60_000): void {
+  if (timer) return;
+  const tick = () => {
+    // A long digest run must not stack up, and a catch-up run that just
+    // happened covers this tick.
+    if (inflight || Date.now() - lastStartedAt < intervalMs * 0.9) return;
+    runScheduledJobs().catch((err) => logger.error({ err }, "[scheduled] tick failed"));
+  };
+  timer = setInterval(tick, intervalMs);
+  // Don't keep the process alive just for this timer.
+  timer.unref?.();
+  tick();
+}

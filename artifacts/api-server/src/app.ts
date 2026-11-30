@@ -3,9 +3,14 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import pinoHttp from "pino-http";
+import compression from "compression";
 import router from "./routes";
 import stripeWebhookRouter from "./routes/stripe-webhook";
 import { logger } from "./lib/logger";
+import { maybeCatchUpScheduledJobs } from "./lib/scheduledJobs";
+import { invalidateSchoolCaches } from "./lib/ttlCache";
+
+const isProduction = process.env.NODE_ENV === "production";
 
 const app: Express = express();
 
@@ -42,9 +47,25 @@ const transcriptVerifyLimiter = rateLimit({
   message: { error: "Too many verification attempts, please try again later" },
 });
 
+// Request logging. Every log line is paid CPU + log volume on a
+// usage-billed deployment, so: health checks are never logged, and in
+// production successful requests are logged at `debug` (hidden at the
+// default `info` level; set LOG_LEVEL=debug to see them) while 4xx stay
+// `warn` and 5xx / thrown errors stay `error`. Bodies are never logged.
 app.use(
   pinoHttp({
     logger,
+    autoLogging: {
+      ignore: (req) => {
+        const url = req.url ?? "";
+        return url === "/api/healthz" || url.startsWith("/api/healthz?") || url === "/api" || url === "/api/";
+      },
+    },
+    customLogLevel: (_req, res, err) => {
+      if (err || res.statusCode >= 500) return "error";
+      if (res.statusCode >= 400) return "warn";
+      return isProduction ? "debug" : "info";
+    },
     serializers: {
       req(req) {
         return {
@@ -61,6 +82,48 @@ app.use(
     },
   }),
 );
+
+// Compression (gzip/deflate) of responses over ~1 KB: outbound data
+// is billed per GB, and list endpoints compress ~5-10x. Skipped for the
+// Stripe webhook (tiny ack responses; its raw body handling stays
+// untouched), Server-Sent Events / streamed responses (compression would
+// buffer them) and anything the client asked not to compress.
+app.use(
+  compression({
+    threshold: 1024,
+    filter: (req, res) => {
+      if (req.path.startsWith("/api/stripe/webhook")) return false;
+      const type = String(res.getHeader("Content-Type") ?? "");
+      if (type.includes("text/event-stream")) return false;
+      if (req.headers["x-no-compression"]) return false;
+      return compression.filter(req, res);
+    },
+  }),
+);
+
+// Throttled catch-up for scheduled jobs (reminders, digests, retention):
+// an autoscale instance that just woke for this request runs anything that
+// came due while it slept. Background, at most once a minute, never blocks.
+app.use((req, _res, next) => {
+  if (req.path !== "/api/healthz" && !req.path.startsWith("/api/internal/")) maybeCatchUpScheduledJobs();
+  next();
+});
+
+// Aggregate caches (lib/ttlCache.ts: balances, pending certificates,
+// at-risk) are per school and live 60s. Any successful write invalidates
+// the writer's school (a super admin's or a Stripe webhook's: every school),
+// so nobody sees their own change hidden behind a cached aggregate.
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
+    res.on("finish", () => {
+      if (res.statusCode >= 400) return;
+      const { schoolId, userRole } = req as Request & { schoolId?: string | null; userRole?: string | null };
+      if (req.originalUrl.startsWith("/api/stripe/webhook") || userRole === "super_admin") invalidateSchoolCaches();
+      else if (schoolId) invalidateSchoolCaches(schoolId);
+    });
+  }
+  next();
+});
 
 // Mounted before express.json(): Stripe webhook signature verification
 // needs the raw request body, not the parsed-and-restringified JSON every

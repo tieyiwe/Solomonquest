@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { shrinkLogo, EXT_FOR_IMAGE_TYPE } from "@/lib/imageShrink";
 import { SafeImage, sizedImageUrl } from "@/components/common/SafeImage";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -361,9 +362,12 @@ function LogoUploadButton({ onUploaded, schoolId }: { onUploaded: (url: string) 
 
     setUploading(true);
     try {
-      const ext = ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" } as Record<string, string>)[file.type];
+      // Shrink to 1024px before upload; PNG transparency is kept (WebP).
+      const image = await shrinkLogo(file);
+      const type = image.type || file.type;
+      const ext = EXT_FOR_IMAGE_TYPE[type];
       const path = `school-logos/${schoolId}/logo.${ext}`;
-      const { error } = await supabase.storage.from("school-assets").upload(path, file, { upsert: true, contentType: file.type });
+      const { error } = await supabase.storage.from("school-assets").upload(path, image, { upsert: true, contentType: type });
       if (error) throw error;
       const { data: { publicUrl } } = supabase.storage.from("school-assets").getPublicUrl(path);
       onUploaded(publicUrl + `?v=${Date.now()}`);

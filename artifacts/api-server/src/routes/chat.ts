@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import multer from "multer";
+import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
@@ -11,7 +11,6 @@ import { notifyUsers } from "../lib/notifications";
 const router: IRouter = Router();
 
 const ATTACHMENTS_BUCKET = "chat-attachments";
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
 
 let bucketReady: Promise<void> | null = null;
 /** Lazily ensures the storage bucket exists — created on first use rather
@@ -19,7 +18,7 @@ let bucketReady: Promise<void> | null = null;
 function ensureAttachmentsBucket(): Promise<void> {
   if (!bucketReady) {
     bucketReady = supabaseAdmin.storage
-      .createBucket(ATTACHMENTS_BUCKET, { public: true, fileSizeLimit: 25 * 1024 * 1024 })
+      .createBucket(ATTACHMENTS_BUCKET, { public: true, fileSizeLimit: ATTACHMENT_MAX_BYTES })
       .then(() => undefined)
       .catch((err) => {
         // "already exists" is expected after the first successful call
@@ -853,7 +852,7 @@ async function notifyOtherChannelMembers(
 router.post(
   "/chat/channels/:channelId/attachments",
   requireAuth, requireSchoolFeature("chat"),
-  upload.single("file"),
+  singleAttachment("file"), // 10 MB (was 25 MB)
   async (req: AuthenticatedRequest, res): Promise<void> => {
     const { channelId } = req.params;
 

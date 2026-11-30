@@ -9,7 +9,10 @@ import {
   mapCertificate,
   normalizeSignatories,
   DEFAULT_ACCENT,
+  pendingCertificatesCache,
+  invalidatePendingCertificates,
 } from "../lib/certificates";
+import { fetchAllIn } from "../lib/studentProgress";
 
 const router: IRouter = Router();
 
@@ -117,6 +120,7 @@ router.put("/certificates/settings", requireAuth, async (req: AuthenticatedReque
       { onConflict: "school_id" }
     );
     if (error) { res.status(500).json({ error: error.message }); return; }
+    invalidatePendingCertificates(schoolId);
     res.json(await getCertificateSettings(schoolId));
   } catch (err: any) {
     res.status(500).json({ error: err?.message ?? "Failed to save certificate settings" });
@@ -132,81 +136,109 @@ router.get("/certificates/pending", requireAuth, async (req: AuthenticatedReques
   const schoolId = requireAdmin(req, res);
   if (!schoolId) return;
   try {
-    const settings = await getCertificateSettings(schoolId);
-    if (!canIssue(settings)) {
-      res.json({ configured: settings.configured, enabled: settings.enabled, pending: [] });
-      return;
-    }
-
-    const { data: courses } = await supabaseAdmin
-      .from("courses")
-      .select("id, title, code")
-      .eq("school_id", schoolId)
-      .limit(500);
-
-    const pending: {
-      studentId: string; studentName: string; studentEmail: string | null;
-      courseId: string; courseTitle: string; courseCode: string | null; finalPercent: number | null;
-    }[] = [];
-
-    for (const course of courses ?? []) {
-      if (pending.length >= 300) break;
-      const courseId = course.id as string;
-      const [assignRes, enrollRes, certRes] = await Promise.all([
-        supabaseAdmin.from("assignments").select("id").eq("course_id", courseId).eq("is_published", true),
-        supabaseAdmin.from("course_enrollments").select("student_id").eq("course_id", courseId).eq("status", "active"),
-        supabaseAdmin.from("certificates").select("student_id").eq("course_id", courseId).eq("status", "valid"),
-      ]);
-      const assignmentIds = (assignRes.data ?? []).map((a) => a.id as string);
-      if (assignmentIds.length === 0) continue;
-      const certified = new Set((certRes.data ?? []).map((c) => c.student_id as string));
-      const studentIds = (enrollRes.data ?? []).map((e) => e.student_id as string).filter((id) => !certified.has(id));
-      if (studentIds.length === 0) continue;
-
-      const { data: subs } = await supabaseAdmin
-        .from("submissions")
-        .select("assignment_id, student_id, grade")
-        .in("assignment_id", assignmentIds)
-        .in("student_id", studentIds)
-        .not("grade", "is", null);
-      const gradedCount = new Map<string, Set<string>>();
-      for (const s of subs ?? []) {
-        const sid = s.student_id as string;
-        if (!gradedCount.has(sid)) gradedCount.set(sid, new Set());
-        gradedCount.get(sid)!.add(s.assignment_id as string);
-      }
-      const candidates = studentIds.filter((sid) => (gradedCount.get(sid)?.size ?? 0) >= assignmentIds.length);
-      if (candidates.length === 0) continue;
-
-      const grades = await Promise.all(candidates.map((sid) => computeCourseGrade(courseId, sid).then((g) => [sid, g.overallPercent] as const)));
-      const passing = grades.filter(([, pct]) => pct !== null && pct >= settings.passPercent);
-      if (passing.length === 0) continue;
-
-      const { data: profiles } = await supabaseAdmin
-        .from("profiles")
-        .select("id, first_name, last_name, email, role, school_id")
-        .in("id", passing.map(([sid]) => sid));
-      const byId = new Map((profiles ?? []).map((p) => [p.id as string, p]));
-      for (const [sid, pct] of passing) {
-        const p = byId.get(sid);
-        if (!p || p.school_id !== schoolId) continue;
-        pending.push({
-          studentId: sid,
-          studentName: `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || "Student",
-          studentEmail: (p.email as string | null) ?? null,
-          courseId,
-          courseTitle: (course.title as string) ?? "",
-          courseCode: (course.code as string | null) ?? null,
-          finalPercent: pct,
-        });
-      }
-    }
-
-    res.json({ configured: true, enabled: true, pending });
+    // Cached per school for 60s (invalidated by issue / revoke / settings).
+    res.json(await pendingCertificatesCache.wrap(`${schoolId}:pending`, () => computePendingCertificates(schoolId)));
   } catch (err: any) {
     res.status(500).json({ error: err?.message ?? "Failed to load pending certificates" });
   }
 });
+
+/**
+ * Students who meet the completion rule for a course but hold no valid
+ * certificate for it yet. Loads assignments / enrollments / certificates for
+ * all of the school's courses in a few batched (paged) queries instead of
+ * three queries per course.
+ */
+async function computePendingCertificates(schoolId: string) {
+  const settings = await getCertificateSettings(schoolId);
+  if (!canIssue(settings)) {
+    return { configured: settings.configured, enabled: settings.enabled, pending: [] };
+  }
+
+  const { data: courses } = await supabaseAdmin
+    .from("courses")
+    .select("id, title, code")
+    .eq("school_id", schoolId)
+    .limit(500);
+  const courseIds = (courses ?? []).map((c) => c.id as string);
+
+  type Row = Record<string, any>;
+  const [assignRows, enrollRows, certRows] = await Promise.all([
+    fetchAllIn<Row>(courseIds, (part, from, to) =>
+      supabaseAdmin.from("assignments").select("id, course_id").in("course_id", part).eq("is_published", true).order("id").range(from, to)),
+    fetchAllIn<Row>(courseIds, (part, from, to) =>
+      supabaseAdmin.from("course_enrollments").select("course_id, student_id").in("course_id", part).eq("status", "active").order("course_id").order("student_id").range(from, to)),
+    fetchAllIn<Row>(courseIds, (part, from, to) =>
+      supabaseAdmin.from("certificates").select("course_id, student_id").in("course_id", part).eq("status", "valid").order("id").range(from, to)),
+  ]);
+  const group = (rows: Row[], key: string, val: string) => {
+    const m = new Map<string, string[]>();
+    for (const r of rows) {
+      const k = r[key] as string;
+      if (!m.has(k)) m.set(k, []);
+      m.get(k)!.push(r[val] as string);
+    }
+    return m;
+  };
+  const assignmentsByCourse = group(assignRows, "course_id", "id");
+  const enrolledByCourse = group(enrollRows, "course_id", "student_id");
+  const certifiedByCourse = group(certRows, "course_id", "student_id");
+
+  const pending: {
+    studentId: string; studentName: string; studentEmail: string | null;
+    courseId: string; courseTitle: string; courseCode: string | null; finalPercent: number | null;
+  }[] = [];
+
+  for (const course of courses ?? []) {
+    if (pending.length >= 300) break;
+    const courseId = course.id as string;
+    const assignmentIds = assignmentsByCourse.get(courseId) ?? [];
+    if (assignmentIds.length === 0) continue;
+    const certified = new Set(certifiedByCourse.get(courseId) ?? []);
+    const studentIds = Array.from(new Set(enrolledByCourse.get(courseId) ?? [])).filter((id) => !certified.has(id));
+    if (studentIds.length === 0) continue;
+
+    const { data: subs } = await supabaseAdmin
+      .from("submissions")
+      .select("assignment_id, student_id, grade")
+      .in("assignment_id", assignmentIds)
+      .in("student_id", studentIds)
+      .not("grade", "is", null);
+    const gradedCount = new Map<string, Set<string>>();
+    for (const s of subs ?? []) {
+      const sid = s.student_id as string;
+      if (!gradedCount.has(sid)) gradedCount.set(sid, new Set());
+      gradedCount.get(sid)!.add(s.assignment_id as string);
+    }
+    const candidates = studentIds.filter((sid) => (gradedCount.get(sid)?.size ?? 0) >= assignmentIds.length);
+    if (candidates.length === 0) continue;
+
+    const grades = await Promise.all(candidates.map((sid) => computeCourseGrade(courseId, sid).then((g) => [sid, g.overallPercent] as const)));
+    const passing = grades.filter(([, pct]) => pct !== null && pct >= settings.passPercent);
+    if (passing.length === 0) continue;
+
+    const { data: profiles } = await supabaseAdmin
+      .from("profiles")
+      .select("id, first_name, last_name, email, role, school_id")
+      .in("id", passing.map(([sid]) => sid));
+    const byId = new Map((profiles ?? []).map((p) => [p.id as string, p]));
+    for (const [sid, pct] of passing) {
+      const p = byId.get(sid);
+      if (!p || p.school_id !== schoolId) continue;
+      pending.push({
+        studentId: sid,
+        studentName: `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || "Student",
+        studentEmail: (p.email as string | null) ?? null,
+        courseId,
+        courseTitle: (course.title as string) ?? "",
+        courseCode: (course.code as string | null) ?? null,
+        finalPercent: pct,
+      });
+    }
+  }
+
+  return { configured: true, enabled: true, pending };
+}
 
 // ---------------------------------------------------------------------------
 // Issue (admin; teacher of the course only when the school allows it)
@@ -381,6 +413,7 @@ router.post("/certificates/:id/revoke", requireAuth, async (req: AuthenticatedRe
       .maybeSingle();
     if (error) { res.status(500).json({ error: error.message }); return; }
     if (!data) { res.status(404).json({ error: "Certificate not found or already revoked" }); return; }
+    invalidatePendingCertificates(schoolId);
     res.json(mapCertificate(data));
   } catch (err: any) {
     res.status(500).json({ error: err?.message ?? "Failed to revoke certificate" });

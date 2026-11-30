@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import multer from "multer";
+import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { gradeSubmission } from "../lib/gradingEngine";
@@ -19,8 +19,9 @@ import {
 const router: IRouter = Router();
 
 const SUBMISSIONS_BUCKET = "submission-files";
-const MAX_SUBMISSION_FILE_BYTES = 25 * 1024 * 1024;
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_SUBMISSION_FILE_BYTES } });
+// 10 MB (was 25 MB): enforced here by multer, and as the bucket limit when
+// this server creates the bucket.
+const MAX_SUBMISSION_FILE_BYTES = ATTACHMENT_MAX_BYTES;
 
 let bucketReady: Promise<void> | null = null;
 /** Lazily creates the submission-files bucket (same pattern as chat
@@ -250,7 +251,7 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
 router.post(
   "/assignments/:assignmentId/submissions/upload",
   requireAuth,
-  upload.single("file"),
+  singleAttachment("file"),
   async (req: AuthenticatedRequest, res): Promise<void> => {
     const assignmentId = Array.isArray(req.params.assignmentId)
       ? req.params.assignmentId[0]

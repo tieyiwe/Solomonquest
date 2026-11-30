@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { TourOverlay, useTour } from "@/components/tour/TourOverlay";
-import { HelpCenter, HelpButton } from "@/components/help/HelpCenter";
+import { TourOverlay, useTour } from "@/components/lazyOverlays";
+import { HelpCenter, HelpButton } from "@/components/lazyOverlays";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { GlobalSearch } from "@/components/search/GlobalSearch";

@@ -94,7 +94,7 @@ const PAGE = 1000;
 const ID_CHUNK = 150;
 
 /** Pages through a PostgREST query (default max 1000 rows per response). */
-async function fetchAll<T>(make: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+export async function fetchAll<T>(make: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await make(from, from + PAGE - 1);
@@ -106,7 +106,7 @@ async function fetchAll<T>(make: (from: number, to: number) => PromiseLike<{ dat
 }
 
 /** fetchAll over chunks of an id list (keeps URLs short). */
-async function fetchAllIn<T>(ids: string[], make: (chunk: string[], from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+export async function fetchAllIn<T>(ids: string[], make: (chunk: string[], from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
   const out: T[] = [];
   const unique = Array.from(new Set(ids.filter(Boolean)));
   for (let i = 0; i < unique.length; i += ID_CHUNK) {

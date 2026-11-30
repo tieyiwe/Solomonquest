@@ -3,8 +3,10 @@ import { FileText, Loader2, Paperclip, Pencil, SendHorizontal, Smile, X } from "
 import { toast } from "sonner";
 import { EmojiPopover } from "./EmojiPicker";
 import { fileExtension, formatFileSize } from "./format";
+import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_LABEL } from "@/lib/uploadPolicy";
 
-export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+// 10 MB, same as the server (api-server lib/uploadLimits.ts).
+export const MAX_ATTACHMENT_BYTES = ATTACHMENT_MAX_BYTES;
 const MAX_PENDING = 6;
 const ACCEPT = "image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf";
 
@@ -119,7 +121,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       const ok: Pending[] = [];
       for (const f of files) {
         if (f.size > MAX_ATTACHMENT_BYTES) {
-          toast.error(`${f.name} is larger than 25 MB`);
+          toast.error(`${f.name} is larger than ${ATTACHMENT_MAX_LABEL}. Share a link to it instead.`);
           continue;
         }
         ok.push({

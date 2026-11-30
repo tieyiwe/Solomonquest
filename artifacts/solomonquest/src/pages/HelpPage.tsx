@@ -23,7 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { setPageMeta } from "@/lib/seo";
 import { cn } from "@/lib/utils";
-import { getTourKey } from "@/components/tour/tourData";
+import { getTourKey } from "@/components/tour/tourKey";
 import { dashboardPathForRole } from "@/lib/roleHome";
 import type { Audience, CategoryId, Guide } from "@/help/types";
 import {

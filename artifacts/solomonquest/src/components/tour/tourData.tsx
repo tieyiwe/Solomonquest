@@ -1,4 +1,7 @@
 import React from "react";
+import type { UserRole } from "./tourKey";
+export type { UserRole } from "./tourKey";
+export { getTourKey } from "./tourKey";
 import {
   LayoutDashboard, Users, BookOpen, CheckSquare, Settings,
   GraduationCap, ClipboardList, FileText, FolderOpen, BarChart2,
@@ -675,7 +678,6 @@ export const staffTourSteps: TourStep[] = [
   },
 ];
 
-export type UserRole = "admin" | "super_admin" | "teacher" | "student" | "staff" | "parent";
 
 export function getTourSteps(role?: UserRole | null): TourStep[] {
   if (role === "admin" || role === "super_admin") return adminTourSteps;
@@ -685,10 +687,3 @@ export function getTourSteps(role?: UserRole | null): TourStep[] {
   return studentTourSteps;
 }
 
-export function getTourKey(role?: UserRole | null): string {
-  if (role === "admin" || role === "super_admin") return "tour_done_admin";
-  if (role === "teacher") return "tour_done_teacher";
-  if (role === "staff") return "tour_done_staff";
-  if (role === "parent") return "tour_done_parent";
-  return "tour_done_student";
-}

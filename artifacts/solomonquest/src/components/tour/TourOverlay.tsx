@@ -175,22 +175,5 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
   );
 }
 
-export function useTour(role?: UserRole | null) {
-  const [showTour, setShowTour] = useState(false);
-
-  useEffect(() => {
-    if (!role) return;
-    const key = getTourKey(role);
-    const done = localStorage.getItem(key);
-    if (!done) {
-      // Small delay so layouts render first
-      const t = setTimeout(() => setShowTour(true), 800);
-      return () => clearTimeout(t);
-    }
-  }, [role]);
-
-  const launchTour = () => setShowTour(true);
-  const closeTour = () => setShowTour(false);
-
-  return { showTour, launchTour, closeTour };
-}
+// Moved to ./useTour so layouts don't import this module eagerly.
+export { useTour } from "./useTour";

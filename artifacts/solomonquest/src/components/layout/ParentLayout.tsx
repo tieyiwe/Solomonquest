@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { HelpCircle, LogOut } from "lucide-react";
-import { TourOverlay, useTour } from "@/components/tour/TourOverlay";
-import { HelpCenter, HelpButton } from "@/components/help/HelpCenter";
+import { TourOverlay, useTour } from "@/components/lazyOverlays";
+import { HelpCenter, HelpButton } from "@/components/lazyOverlays";
 
 import { SchoolLogoTile } from "@/components/brand/SchoolLogo";
 import { getGetMySchoolQueryKey, useGetMySchool } from "@workspace/api-client-react";

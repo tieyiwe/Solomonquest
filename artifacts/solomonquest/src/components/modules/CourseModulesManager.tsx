@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { isVideoOrAudio, VIDEO_UPLOAD_HINT } from "@/lib/uploadPolicy";
+import { shrinkImage, EXT_FOR_IMAGE_TYPE } from "@/lib/imageShrink";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -526,10 +528,6 @@ const LESSON_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const LESSON_IMAGE_MAX_SIDE = 1600;
 const LESSON_IMAGE_QUALITY = 0.82;
 
-function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
-  return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
-}
-
 /**
  * Shrinks a large lesson image in the browser before it is uploaded: at most
  * 1600px on the long side, re-encoded at quality 0.82 (JPEG stays JPEG; PNG
@@ -537,35 +535,10 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number):
  * animations keep working, and the original is kept whenever re-encoding
  * would not make it smaller.
  */
-async function shrinkLessonImage(file: File): Promise<Blob> {
-  if (file.type === "image/gif") return file;
-  let bitmap: ImageBitmap | null = null;
-  try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    return file;
-  }
-  try {
-    const long = Math.max(bitmap.width, bitmap.height);
-    const scale = long > LESSON_IMAGE_MAX_SIDE ? LESSON_IMAGE_MAX_SIDE / long : 1;
-    if (scale === 1 && file.size <= 1024 * 1024) return file;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return file;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const type = file.type === "image/jpeg" ? "image/jpeg" : "image/webp";
-    const out = await canvasToBlob(canvas, type, LESSON_IMAGE_QUALITY);
-    if (!out || !LESSON_IMAGE_TYPES.includes(out.type)) return file;
-    return scale < 1 || out.size < file.size ? out : file;
-  } finally {
-    bitmap.close();
-  }
-}
+const shrinkLessonImage = (file: File): Promise<Blob> =>
+  shrinkImage(file, { maxSide: LESSON_IMAGE_MAX_SIDE, quality: LESSON_IMAGE_QUALITY, keepUnderBytes: 1024 * 1024 });
 
-const EXT_FOR_TYPE: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
+const EXT_FOR_TYPE = EXT_FOR_IMAGE_TYPE;
 
 /** Alt text and URL made safe to sit inside ![alt](url). */
 function imageMarkdown(alt: string, url: string): string {
@@ -641,6 +614,11 @@ function LessonForm({
 
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
+    if (Array.from(files).some(isVideoOrAudio)) {
+      toast.error(VIDEO_UPLOAD_HINT);
+      if (fileRef.current) fileRef.current.value = "";
+      return;
+    }
     setUploading(true);
     try {
       const added: LessonAttachment[] = [];

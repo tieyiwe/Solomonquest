@@ -561,16 +561,26 @@ router.get("/tuition-payments/me", requireAuth, async (req: AuthenticatedRequest
     return;
   }
 
-  const enriched = await Promise.all(
-    (payments ?? []).map(async (p) => {
-      const { data: installments } = await supabaseAdmin
+  // All installments in one query (was one query per payment).
+  const paymentIds = (payments ?? []).map((p) => p.id as string);
+  const { data: allInstallments, error: instError } = paymentIds.length
+    ? await supabaseAdmin
         .from("tuition_installments")
         .select("*")
-        .eq("payment_id", p.id)
-        .order("installment_number", { ascending: true });
-      return mapPayment(p, installments ?? []);
-    })
-  );
+        .in("payment_id", paymentIds)
+        .order("installment_number", { ascending: true })
+    : { data: [] as Record<string, unknown>[], error: null };
+  if (instError) {
+    res.status(500).json({ error: instError.message });
+    return;
+  }
+  const byPayment = new Map<string, Record<string, unknown>[]>();
+  for (const i of allInstallments ?? []) {
+    const k = i.payment_id as string;
+    if (!byPayment.has(k)) byPayment.set(k, []);
+    byPayment.get(k)!.push(i);
+  }
+  const enriched = (payments ?? []).map((p) => mapPayment(p, (byPayment.get(p.id as string) ?? []) as any));
 
   res.json(enriched);
 });

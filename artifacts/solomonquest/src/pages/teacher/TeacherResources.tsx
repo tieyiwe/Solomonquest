@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { isVideoOrAudio, VIDEO_UPLOAD_HINT, COURSE_RESOURCE_ACCEPT } from "@/lib/uploadPolicy";
 import { Link } from "wouter";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
 import { useGetMyCourses } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -72,6 +74,12 @@ function mapResource(r: RawResource, courseId: string, courseName: string): Reso
 export default function TeacherResources() {
   const { session } = useAuth();
   const { data: courses, isLoading: isCoursesLoading } = useGetMyCourses();
+  const queryClient = useQueryClient();
+  // The course pages cache their resource lists; refresh them after a change here.
+  const invalidateCourseResources = (courseId: string) => {
+    queryClient.invalidateQueries({ queryKey: ["teacher-course-resources", courseId] });
+    queryClient.invalidateQueries({ queryKey: ["course-resources", courseId] });
+  };
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedCourseId, setSelectedCourseId] = useState<string>("all");
@@ -149,6 +157,7 @@ export default function TeacherResources() {
       const saved: RawResource = await res.json();
       const courseName = courses?.find((c) => c.id === resourceCourseId)?.title || "";
       setResources((prev) => [mapResource(saved, resourceCourseId, courseName), ...prev]);
+      invalidateCourseResources(resourceCourseId);
       toast.success("Resource added");
       setResourceTitle("");
       setResourceUrl("");
@@ -162,6 +171,7 @@ export default function TeacherResources() {
 
   const handleFileUpload = async (file: File) => {
     if (!resourceCourseId) { toast.error("Please select a course first"); return; }
+    if (isVideoOrAudio(file)) { toast.error(VIDEO_UPLOAD_HINT); return; }
 
     setIsUploading(true);
     try {
@@ -198,6 +208,7 @@ export default function TeacherResources() {
       const saved: RawResource = await res.json();
       const courseName = courses?.find((c) => c.id === resourceCourseId)?.title || "";
       setResources((prev) => [mapResource(saved, resourceCourseId, courseName), ...prev]);
+      invalidateCourseResources(resourceCourseId);
       toast.success("File uploaded successfully");
       setResourceTitle("");
       setResourceSection("");
@@ -224,6 +235,7 @@ export default function TeacherResources() {
         headers: { Authorization: `Bearer ${session?.access_token}` },
       });
       if (!res.ok) throw new Error();
+      invalidateCourseResources(resource.courseId);
       toast.success("Resource removed");
     } catch {
       setResources(prev);
@@ -370,7 +382,7 @@ export default function TeacherResources() {
                           {isDragging ? "Drop file here" : "Click or drag to upload"}
                         </p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          PDF, DOCX, PPTX, images, videos up to 50MB
+                          PDF, DOCX, PPTX, images up to 50MB. For videos, add a YouTube or Vimeo link.
                         </p>
                       </>
                     )}
@@ -378,7 +390,7 @@ export default function TeacherResources() {
                       ref={fileInputRef}
                       type="file"
                       className="hidden"
-                      accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.gif,.mp4,.mp3,.zip"
+                      accept={COURSE_RESOURCE_ACCEPT}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         if (file) handleFileUpload(file);

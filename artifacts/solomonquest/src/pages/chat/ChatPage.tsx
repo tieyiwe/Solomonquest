@@ -28,7 +28,7 @@ import { useTyping } from "@/components/chat/useTyping";
 import { ActiveCallOverlay, DashboardRail, IncomingCallBanner } from "@/components/chat/ChatChrome";
 import { canEditMessage, type MessageHandlers } from "@/components/chat/MessageRow";
 import { apiFetch, errorMessage, markDeleted, normalizeChannel, normalizeMessage, uploadAttachment } from "@/components/chat/chatApi";
-import { formatLastSeen, isOnline } from "@/components/chat/format";
+import { formatLastSeen, isOnline, PRESENCE_PING_MS } from "@/components/chat/format";
 import { useVisualViewport } from "@/components/chat/useVisualViewport";
 import type { ActiveCall, Channel, ChatMessage, IncomingCall } from "@/components/chat/types";
 
@@ -576,12 +576,34 @@ export default function ChatPage() {
     };
   }, [incomingCall?.id]);
 
-  // Presence ping — 5 min cadence against the 10 min online threshold.
+  // Presence ping — every PRESENCE_PING_MS (7 min) against the 15 min
+  // online threshold, so one late/missed ping never flips anyone offline.
+  // Paused while the tab is hidden (a chat tab left open overnight would
+  // otherwise wake the usage-billed API server all night); one ping goes
+  // out when the tab becomes visible again, unless one went out < 1 min ago.
   useEffect(() => {
-    const ping = () => apiFetch("/api/users/me/online", { method: "PUT" }).catch(() => {});
-    ping();
-    const iv = setInterval(ping, 5 * 60 * 1000);
-    return () => clearInterval(iv);
+    let last = 0;
+    let iv: ReturnType<typeof setInterval> | null = null;
+    const ping = () => {
+      last = Date.now();
+      apiFetch("/api/users/me/online", { method: "PUT" }).catch(() => {});
+    };
+    const start = () => {
+      if (iv) return;
+      if (Date.now() - last > 60_000) ping();
+      iv = setInterval(ping, PRESENCE_PING_MS);
+    };
+    const stop = () => {
+      if (iv) clearInterval(iv);
+      iv = null;
+    };
+    const onVisibility = () => (document.visibilityState === "hidden" ? stop() : start());
+    if (document.visibilityState !== "hidden") start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   // -------------------------------------------------------------------------

@@ -48,7 +48,9 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+    // Keyed on the id, not the profile object: a profile refetch (e.g. after
+    // an avatar change) must not reload every note.
+  }, [user?.id]);
 
   useEffect(() => {
     refresh();

@@ -9,6 +9,8 @@ import {
   useSubmitAssignment,
   useGetCourseStudents,
   getListAssignmentsQueryKey,
+  getGetStudentStatsQueryKey,
+  getListPendingAssignmentsQueryKey,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -228,6 +230,8 @@ function AssignmentsTab({ courseId }: { courseId: string }) {
           toast.success("Assignment submitted successfully!");
           setSelectedAssignmentId(null);
           setSubmissionContent("");
+          queryClient.invalidateQueries({ queryKey: getListPendingAssignmentsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetStudentStatsQueryKey() });
           queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey(courseId) });
         },
         onError: (err: any) => {
@@ -513,8 +517,12 @@ function VideoTab({ courseId }: { courseId: string }) {
     // A live class starting is a rare, teacher-initiated event, not
     // something that needs near-real-time detection — this polls every
     // open student course page, so the interval directly multiplies
-    // sustained query volume.
-    refetchInterval: 5 * 60 * 1000,
+    // sustained query volume. Starting a class also sends every enrolled
+    // student a notification with a join link, so this is only a fallback:
+    // every 10 min, never in a hidden tab (each poll wakes the paid API),
+    // plus the usual refetch when the tab regains focus with stale data.
+    refetchInterval: 10 * 60 * 1000,
+    refetchIntervalInBackground: false,
   });
 
   if (isLoading) {

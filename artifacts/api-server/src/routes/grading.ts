@@ -39,15 +39,26 @@ async function assertCourseTeacherOrAdmin(
 router.get("/submissions", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { course_id, assignment_id } = req.query;
+    // Optional, all backward compatible:
+    //   course_ids=a,b,c  several courses in one request (each access-checked)
+    //   ungraded=1        only submissions without a grade
+    //   limit=N           newest N (by submitted_at), 1-1000
+    const courseIds =
+      typeof req.query.course_ids === "string" && !course_id
+        ? Array.from(new Set(req.query.course_ids.split(",").map((x) => x.trim()).filter(Boolean))).slice(0, 100)
+        : course_id
+          ? [course_id as string]
+          : [];
 
-    if (!course_id) {
+    if (courseIds.length === 0) {
       res.status(400).json({ error: "course_id is required" });
       return;
     }
 
-    const access = await assertCourseTeacherOrAdmin(req, course_id as string);
-    if (!access.ok) {
-      res.status(access.status).json({ error: access.error });
+    const checks = await Promise.all(courseIds.map((id) => assertCourseTeacherOrAdmin(req, id)));
+    const denied = checks.find((c) => !c.ok);
+    if (denied && !denied.ok) {
+      res.status(denied.status).json({ error: denied.error });
       return;
     }
 
@@ -79,11 +90,18 @@ router.get("/submissions", requireAuth, async (req: AuthenticatedRequest, res) =
     // it doesn't drop non-matching parent rows in PostgREST — it just nulls
     // the embed. So this returned EVERY submission on the platform (with
     // student names and emails) to any teacher/admin, for any course_id.
-    if (course_id) {
-      query = query.eq("assignments.course_id", course_id as string);
-    }
+    query = courseIds.length === 1
+      ? query.eq("assignments.course_id", courseIds[0])
+      : query.in("assignments.course_id", courseIds);
     if (assignment_id) {
       query = query.eq("assignment_id", assignment_id as string);
+    }
+    if (req.query.ungraded === "1" || req.query.ungraded === "true") {
+      query = query.is("grade", null);
+    }
+    const parsedLimit = parseInt(String(req.query.limit ?? ""), 10);
+    if (Number.isFinite(parsedLimit)) {
+      query = query.order("submitted_at", { ascending: false }).limit(Math.min(Math.max(parsedLimit, 1), 1000));
     }
 
     const { data, error } = await query;

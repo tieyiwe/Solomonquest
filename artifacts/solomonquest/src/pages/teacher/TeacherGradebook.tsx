@@ -7,7 +7,10 @@ import {
   useGetCourseStudents,
   useListSubmissions,
   useGradeSubmission,
+  getListSubmissionsQueryKey,
+  getGetTeacherStatsQueryKey,
 } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -485,9 +488,16 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
     [submissionCache]
   );
 
+  const queryClient = useQueryClient();
   const handleGradeSaved = useCallback(() => {
-    // Optimistic update will be handled by react-query invalidation
-  }, []);
+    // Refetch the graded assignment's submissions so the cell (and any other
+    // page showing them) picks up the new grade — queries are cached for a
+    // minute now, so nothing else would refresh them.
+    if (selectedCell?.assignmentId) {
+      queryClient.invalidateQueries({ queryKey: getListSubmissionsQueryKey(selectedCell.assignmentId) });
+    }
+    queryClient.invalidateQueries({ queryKey: getGetTeacherStatsQueryKey() });
+  }, [queryClient, selectedCell?.assignmentId]);
 
   if (isLoadingStudents || isLoadingAssignments) {
     return (
@@ -711,12 +721,13 @@ function SubmissionFetcher({
   });
 
   // Call onData whenever data arrives — use a ref so this doesn't trigger re-renders
-  const calledKeyRef = useRef<string | null>(null);
+  // (keyed on the data object itself, so a refetch after grading — same
+  // length, new grade — still reaches the table)
+  const calledKeyRef = useRef<unknown>(null);
   useEffect(() => {
     if (!data) return;
-    const key = assignmentId + data.length;
-    if (calledKeyRef.current !== key) {
-      calledKeyRef.current = key;
+    if (calledKeyRef.current !== data) {
+      calledKeyRef.current = data;
       onData(data);
     }
   }, [assignmentId, data, onData]);

@@ -1,4 +1,5 @@
 import { randomInt } from "crypto";
+import { TtlCache } from "./ttlCache";
 import { supabaseAdmin } from "./supabase";
 import { computeCourseGrade } from "./gradingEngine";
 import { notifyUsers } from "./notifications";
@@ -12,6 +13,14 @@ import { getCourseProgress } from "./courseProgress";
 // saved its settings at least once (configured_at set) — the school confirms
 // its own logo / wording before any student receives one.
 // ---------------------------------------------------------------------------
+
+/**
+ * GET /certificates/pending is recomputed from every course, enrollment and
+ * graded submission in the school, so it's cached per school for 60s.
+ * Issuing / revoking a certificate or saving settings invalidates it.
+ */
+export const pendingCertificatesCache = new TtlCache<unknown>(60_000, 200);
+export const invalidatePendingCertificates = (schoolId: string) => pendingCertificatesCache.invalidate(`${schoolId}:`);
 
 export const DEFAULT_CERT_TITLE = "Certificate of Completion";
 export const DEFAULT_CERT_BODY =
@@ -222,6 +231,12 @@ export type IssueResult =
  * hasn't set certificates up, and refuses a duplicate valid certificate.
  */
 export async function issueCertificate(params: IssueParams): Promise<IssueResult> {
+  const result = await issueCertificateInner(params);
+  if (result.ok) invalidatePendingCertificates(params.schoolId);
+  return result;
+}
+
+async function issueCertificateInner(params: IssueParams): Promise<IssueResult> {
   const { schoolId, studentId, issuedBy, method } = params;
   const courseId = params.courseId || null;
   const programId = courseId ? null : params.programId || null;

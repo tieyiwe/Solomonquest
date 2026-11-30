@@ -1,4 +1,4 @@
-# SolomonQuest: Supabase backups and keep-alive
+# SolomonQuest: Supabase backups, keep-alive and scheduled jobs
 
 These files go into a separate **private** GitHub repository (for example
 `solomonquest-backups`). They don't belong in the public app repo: backups
@@ -8,6 +8,7 @@ hold student records, and a public repo's Action logs are public too.
 |---|---|---|
 | `Supabase backup` | Daily, 02:41 UTC | `pg_dump` of the `public`, `auth` and `storage` schemas, encrypted with AES-256, kept on the `backups` branch (newest 30) |
 | `Supabase keep-alive` | Every 6 days | Writes one timestamp so the free plan never hits its 7-day pause |
+| `Scheduled jobs` | Hourly, at :17 | Calls the app's `POST /api/internal/run-scheduled` so scheduled reminders, parent digests and the daily retention cleanup run even while the (autoscale, sleep-when-idle) API server is asleep |
 
 Not included: uploaded files themselves (avatars, logos, submissions). Those
 live in Supabase Storage, and the dump only holds their metadata.
@@ -19,6 +20,7 @@ live in Supabase Storage, and the dump only holds their metadata.
 3. **Copy these files into it**, keeping the folders:
    - `.github/workflows/backup.yml`
    - `.github/workflows/keepalive.yml`
+   - `.github/workflows/scheduled-jobs.yml`
    - `scripts/backup.sh`
    - `README.md` (this file)
 
@@ -36,8 +38,29 @@ live in Supabase Storage, and the dump only holds their metadata.
    - `SUPABASE_DB_URL`: the connection string from step 4
    - `BACKUP_PASSPHRASE`: a long passphrase you invent. **Store it in your
      password manager. Without it the backups cannot be opened.**
-6. **Test both:** Actions tab, choose each workflow, then **Run workflow**. Both
-   should turn green, and a `backups` branch with one `.dump.gpg` file appears.
+6. **Scheduled jobs: two more secrets.**
+   - Invent a long random value, for example the output of `openssl rand -hex 32`.
+   - In **Replit**, add it to the API deployment's secrets as `CRON_SECRET`, then
+     redeploy. (Until `CRON_SECRET` is set, the endpoint answers 404 and does
+     nothing.)
+   - In this private repo, add two repository secrets:
+     - `APP_API_URL`: the app's public URL, e.g. `https://your-app.replit.app`
+       (no trailing `/api`).
+     - `CRON_SECRET`: the same value you put in Replit.
+   - Also run `retention.sql` (app repo root) in the Supabase SQL editor; it
+     enables the daily cleanup of read notifications older than 90 days and
+     usage events older than 13 months. Without it, reminders and digests
+     still run and the cleanup is skipped.
+7. **Test all three:** Actions tab, choose each workflow, then **Run workflow**.
+   All should turn green, and a `backups` branch with one `.dump.gpg` file
+   appears. The scheduled-jobs log prints the counts, e.g.
+   `{"ok":true,"reminders":0,"digests":0,"retention":"not_due",...}`.
+
+The scheduled-jobs workflow runs hourly. Each run wakes the paid API server
+for a few seconds, so hourly is the balance between cost and how late a
+scheduled reminder may go out while nobody is using the app. Change the
+`cron:` line in `scheduled-jobs.yml` to run it more or less often; the
+comments there show examples.
 
 GitHub emails you if a run fails.
 

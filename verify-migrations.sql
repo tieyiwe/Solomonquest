@@ -290,7 +290,14 @@ select * from (values
 
   ('video-duration.sql: assignments.video_duration_seconds',
     exists (select 1 from information_schema.columns
-      where table_schema='public' and table_name='assignments' and column_name='video_duration_seconds'))
+      where table_schema='public' and table_name='assignments' and column_name='video_duration_seconds')),
+
+  ('retention.sql: scheduled_job_runs (RLS on) + claim_scheduled_job + run_retention_cleanup',
+    exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='scheduled_job_runs' and c.relrowsecurity)
+    and exists (select 1 from pg_proc where proname='claim_scheduled_job')
+    and exists (select 1 from pg_proc where proname='run_retention_cleanup')
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='notifications_read_created_idx'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "./supabase";
+import { TtlCache } from "./ttlCache";
 import {
   allocationDiff,
   computeStatement,
@@ -74,7 +75,21 @@ function toRow(l: StudentLedger, profile: Record<string, unknown> | undefined, l
   };
 }
 
+/**
+ * Every student's balance row for a school. Rebuilding it loads every plan,
+ * installment and ledger entry in the school, so the unfiltered result is
+ * cached per school for 60s; any successful write request by the school
+ * (and every Stripe webhook) invalidates it (app.ts -> invalidateSchoolCaches).
+ */
+const balanceCache = new TtlCache<{ all: BalanceRow[]; legacy: boolean }>(60_000, 200);
+
 export async function buildBalanceRows(schoolId: string, filter: BalanceFilter = {}) {
+  const { all, legacy } = await balanceCache.wrap(`${schoolId}:balances`, () => computeBalanceRows(schoolId));
+  const rows = filterAndSortRows(all, filter);
+  return { all, rows, legacy };
+}
+
+async function computeBalanceRows(schoolId: string): Promise<{ all: BalanceRow[]; legacy: boolean }> {
   const ledgers = await loadStudentLedgers(schoolId);
   const ids = Array.from(ledgers.keys());
   const profiles = new Map<string, Record<string, unknown>>();
@@ -87,9 +102,8 @@ export async function buildBalanceRows(schoolId: string, filter: BalanceFilter =
     .map((id) => toRow(ledgers.get(id)!, profiles.get(id), reminded.get(id) ?? null))
     // Students with no bill and no ledger activity aren't interesting here.
     .filter((r) => r.totalBilledCents > 0 || r.totalPaidCents !== 0 || r.creditCents > 0);
-  const rows = filterAndSortRows(all, filter);
   const legacy = Array.from(ledgers.values()).some((l) => l.legacy);
-  return { all, rows, legacy };
+  return { all, legacy };
 }
 
 export function statusCounts(rows: BalanceRow[]) {

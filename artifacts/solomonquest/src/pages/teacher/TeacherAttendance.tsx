@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, CalendarCheck } from "lucide-react";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
-import { useGetMyCourses } from "@workspace/api-client-react";
+import { useGetMyCourses, getGetCourseAttendanceQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -62,6 +63,7 @@ async function authHeaders(): Promise<Record<string, string>> {
 
 export default function TeacherAttendance() {
   const { data: coursesData, isLoading: coursesLoading } = useGetMyCourses();
+  const queryClient = useQueryClient();
   const courses = (coursesData as { id: string; name: string }[] | undefined) ?? [];
 
   const [selectedCourse, setSelectedCourse] = useState<string>("");
@@ -115,6 +117,8 @@ export default function TeacherAttendance() {
           status: newStatus,
         }),
       });
+      // The course page caches attendance; refresh it after an override.
+      queryClient.invalidateQueries({ queryKey: getGetCourseAttendanceQueryKey(selectedCourse) });
       await fetchAttendance();
     } catch {
       // silently refresh

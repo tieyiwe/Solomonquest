@@ -1,0 +1,24 @@
+/**
+ * What may be uploaded to Supabase Storage from the browser. Video and audio
+ * are the biggest storage + egress cost by far (every play re-downloads the
+ * whole file from the course-resources bucket), so they are linked from a
+ * video host instead of stored.
+ */
+
+export const VIDEO_UPLOAD_HINT = "Upload the video to YouTube or Vimeo as unlisted and paste the link.";
+
+const MEDIA_EXT = /\.(mp4|m4v|mov|avi|wmv|flv|mkv|webm|mpe?g|3gp|ogv|mp3|m4a|wav|aac|ogg|oga|flac|wma|opus)$/i;
+
+/** True for video / audio files (by MIME type, or by extension when the browser gives none). */
+export function isVideoOrAudio(file: { name: string; type?: string }): boolean {
+  const type = (file.type || "").toLowerCase();
+  if (type.startsWith("video/") || type.startsWith("audio/")) return true;
+  return MEDIA_EXT.test(file.name || "");
+}
+
+/** Accept list for course resource uploads (documents, images, archives; no media). */
+export const COURSE_RESOURCE_ACCEPT = ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.gif,.zip";
+
+/** Submission and chat attachment limit (server enforces the same). */
+export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const ATTACHMENT_MAX_LABEL = "10 MB";

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_LABEL } from "@/lib/uploadPolicy";
 import { Link } from "wouter";
 import { StudentLayout } from "@/components/layout/StudentLayout";
 import { supabase } from "@/lib/supabase";
@@ -9,6 +10,7 @@ import {
   useGetMyCourses,
   useListAssignments,
   getListPendingAssignmentsQueryKey,
+  getGetStudentStatsQueryKey,
 } from "@workspace/api-client-react";
 import type { Assignment } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -158,8 +160,8 @@ function SubmitDialog({
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
-    if (file.size > 25 * 1024 * 1024) {
-      toast.error("Files must be under 25 MB");
+    if (file.size > ATTACHMENT_MAX_BYTES) {
+      toast.error(`Files can be at most ${ATTACHMENT_MAX_LABEL}. For bigger files, paste a link instead.`);
       return;
     }
     setUploading(true);
@@ -225,6 +227,7 @@ function SubmitDialog({
         onSuccess: () => {
           setSubmitted(true);
           queryClient.invalidateQueries({ queryKey: getListPendingAssignmentsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetStudentStatsQueryKey() });
           setTimeout(onClose, 2000);
         },
         onError: (err: any) => {
@@ -363,7 +366,7 @@ function SubmitDialog({
             <Label htmlFor="submission_file" className="flex items-center gap-1.5">
               <Upload className="h-3.5 w-3.5" />
               Upload a file
-              <span className="text-muted-foreground font-normal text-xs">(optional, max 25 MB)</span>
+              <span className="text-muted-foreground font-normal text-xs">(optional, max {ATTACHMENT_MAX_LABEL})</span>
             </Label>
             {attached ? (
               <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">

@@ -5,12 +5,15 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 const router: IRouter = Router();
 
 router.get("/notifications", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  // ?limit= (1-50, default 50): the bell dropdown only shows 20.
+  const parsed = parseInt(String(req.query.limit ?? ""), 10);
+  const limit = Number.isFinite(parsed) ? Math.min(Math.max(parsed, 1), 50) : 50;
   const { data, error } = await supabaseAdmin
     .from("notifications")
     .select("id, type, title, body, message, link, metadata, is_read, created_at")
     .eq("user_id", req.userId ?? "")
     .order("created_at", { ascending: false })
-    .limit(50);
+    .limit(limit);
 
   if (error) {
     res.status(500).json({ error: error.message });

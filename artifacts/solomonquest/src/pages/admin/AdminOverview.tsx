@@ -13,8 +13,8 @@ import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { AgentWidget } from "@/components/agent/AgentWidget";
 import { NotesWidget } from "@/components/notes/NotesWidget";
 import { StickyNotesLayer } from "@/components/notes/StickyNotesLayer";
-import { HelpCenter } from "@/components/help/HelpCenter";
-import { TourOverlay, useTour } from "@/components/tour/TourOverlay";
+import { HelpCenter } from "@/components/lazyOverlays";
+import { TourOverlay, useTour } from "@/components/lazyOverlays";
 import {
   LayoutDashboard,
   Users,

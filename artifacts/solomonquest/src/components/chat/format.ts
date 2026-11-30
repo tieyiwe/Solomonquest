@@ -1,6 +1,10 @@
 // Kept in lockstep with the presence ping cadence in ChatPage (ping every
-// 5 min, so a still-open tab is at most one missed ping away from this).
-export const ONLINE_THRESHOLD_MS = 10 * 60 * 1000;
+// 7 min while visible, so a still-open tab is at most one missed ping away).
+/** Someone counts as online if their last presence ping is newer than this.
+ *  Must stay comfortably above PRESENCE_PING_MS (ChatPage pings at that
+ *  cadence while the tab is visible). */
+export const ONLINE_THRESHOLD_MS = 15 * 60 * 1000;
+export const PRESENCE_PING_MS = 7 * 60 * 1000;
 export const EDIT_WINDOW_MS = 3 * 60 * 1000;
 /** Consecutive messages from one sender within this gap render as one group. */
 export const GROUP_GAP_MS = 5 * 60 * 1000;

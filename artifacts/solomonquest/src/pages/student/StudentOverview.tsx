@@ -13,8 +13,8 @@ import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { AgentWidget } from "@/components/agent/AgentWidget";
 import { NotesWidget } from "@/components/notes/NotesWidget";
 import { StickyNotesLayer } from "@/components/notes/StickyNotesLayer";
-import { TourOverlay, useTour } from "@/components/tour/TourOverlay";
-import { HelpCenter, HelpButton } from "@/components/help/HelpCenter";
+import { TourOverlay, useTour } from "@/components/lazyOverlays";
+import { HelpCenter, HelpButton } from "@/components/lazyOverlays";
 import {
   LayoutDashboard,
   BookOpen,
@@ -109,6 +109,7 @@ interface Grade {
 }
 
 interface VideoSession {
+  course_id?: string;
   room_name?: string;
   jitsi_room?: string;
   room?: string;
@@ -316,24 +317,29 @@ export default function StudentOverview() {
       .finally(() => setGradesLoading(false));
   }, []);
 
-  // Fetch active video sessions for each enrolled course
+  // Active video sessions for every enrolled course, in one batched request
+  // (previously one request per course).
   useEffect(() => {
     if (!courses.length) return;
-    courses.forEach(async (course) => {
+    (async () => {
       try {
-        const data = await apiFetch<VideoSession | VideoSession[]>(
-          `/api/video/sessions?course_id=${course.id}`
+        const ids = courses.map((c) => c.id).join(",");
+        const data = await apiFetch<VideoSession[] | VideoSession | null>(
+          `/api/video/sessions?course_ids=${encodeURIComponent(ids)}`
         );
-        const session = Array.isArray(data) ? data[0] : data;
-        const room = session?.room_name || session?.jitsi_room || session?.room;
-        const isActive = session?.is_active ?? session?.status === "active";
-        if (room && isActive) {
-          setActiveSessions((prev) => ({ ...prev, [course.id]: room }));
+        const list = Array.isArray(data) ? data : data ? [data] : [];
+        const next: Record<string, string> = {};
+        for (const session of list) {
+          const courseId = session?.course_id;
+          const room = session?.room_name || session?.jitsi_room || session?.room;
+          const isActive = session?.is_active ?? session?.status === "active";
+          if (courseId && room && isActive) next[courseId] = room;
         }
+        if (Object.keys(next).length) setActiveSessions((prev) => ({ ...prev, ...next }));
       } catch {
         // ignore
       }
-    });
+    })();
   }, [courses]);
 
   // Close notif on outside click

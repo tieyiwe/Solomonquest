@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { shrinkLogo, EXT_FOR_IMAGE_TYPE } from "@/lib/imageShrink";
 import { SafeImage } from "@/components/common/SafeImage";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -41,9 +42,12 @@ const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 async function uploadSchoolAsset(schoolId: string, name: string, file: File): Promise<string> {
   if (!IMAGE_TYPES.includes(file.type)) throw new Error("Use a PNG, JPG, WebP or GIF image");
   if (file.size > 5 * 1024 * 1024) throw new Error("Image must be 5 MB or smaller");
-  const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
+  // Shrink to 1024px before upload (logos / signatures print small).
+  const image = await shrinkLogo(file);
+  const type = image.type || file.type;
+  const ext = EXT_FOR_IMAGE_TYPE[type] ?? ((file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png");
   const path = `school-logos/${schoolId}/${name}.${ext}`;
-  const { error } = await supabase.storage.from("school-assets").upload(path, file, { upsert: true, contentType: file.type });
+  const { error } = await supabase.storage.from("school-assets").upload(path, image, { upsert: true, contentType: type });
   if (error) throw new Error(error.message);
   const { data } = supabase.storage.from("school-assets").getPublicUrl(path);
   return `${data.publicUrl}?v=${Date.now()}`;
