@@ -6,6 +6,24 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getHelpData, type HelpCategory, type HelpArticle, type HelpRole } from "./helpData";
+import { t } from "@/i18n";
+import { ht, useHelpContent } from "@/help/i18n";
+
+/** The drawer's articles in the current language (see src/help/i18n.ts). */
+function localizeCategories(categories: HelpCategory[]): HelpCategory[] {
+  return categories.map((c) => ({
+    ...c,
+    title: ht(c.title),
+    articles: c.articles.map((a) => ({
+      ...a,
+      title: ht(a.title),
+      summary: ht(a.summary),
+      imageAlt: ht(a.imageAlt),
+      steps: a.steps.map((s) => ({ text: ht(s.text), detail: ht(s.detail) })),
+      troubleshoot: a.troubleshoot?.map((x) => ({ problem: ht(x.problem), solution: ht(x.solution) })),
+    })),
+  }));
+}
 
 interface HelpCenterProps {
   role?: HelpRole | null;
@@ -18,7 +36,13 @@ type View =
   | { type: "category"; categoryId: string }
   | { type: "article"; categoryId: string; articleId: string };
 
-export function HelpCenter({ role, onClose, onStartTour }: HelpCenterProps) {
+export function HelpCenter(props: HelpCenterProps) {
+  // Translations are fetched on demand; English is built in.
+  const ready = useHelpContent("drawer");
+  return ready ? <HelpDrawer {...props} /> : null;
+}
+
+function HelpDrawer({ role, onClose, onStartTour }: HelpCenterProps) {
   const [view, setView] = useState<View>({ type: "home" });
   const [search, setSearch] = useState("");
   const [visible, setVisible] = useState(false);
@@ -29,7 +53,7 @@ export function HelpCenter({ role, onClose, onStartTour }: HelpCenterProps) {
     return () => clearTimeout(t);
   });
 
-  const categories = getHelpData(role);
+  const categories = useMemo(() => localizeCategories(getHelpData(role)), [role]);
 
   // Flatten articles for search
   const allArticles = useMemo(
@@ -42,12 +66,14 @@ export function HelpCenter({ role, onClose, onStartTour }: HelpCenterProps) {
 
   const searchResults = useMemo(() => {
     if (!search.trim()) return [];
-    const q = search.toLowerCase();
+    // case- and accent-insensitive
+    const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+    const q = norm(search);
     return allArticles.filter(
       (a) =>
-        a.title.toLowerCase().includes(q) ||
-        a.summary.toLowerCase().includes(q) ||
-        a.steps.some((s) => s.text.toLowerCase().includes(q))
+        norm(a.title).includes(q) ||
+        norm(a.summary).includes(q) ||
+        a.steps.some((s) => norm(s.text).includes(q))
     );
   }, [search, allArticles]);
 
@@ -66,14 +92,14 @@ export function HelpCenter({ role, onClose, onStartTour }: HelpCenterProps) {
       ? currentCategory.articles.find((a) => a.id === view.articleId) ?? null
       : null;
 
-  const roleLabel =
+  const roleGuide =
     role === "admin" || role === "super_admin"
-      ? "Administrator"
+      ? t("help.drawer.guideAdmin")
       : role === "teacher"
-      ? "Teacher"
+      ? t("help.drawer.guideTeacher")
       : role === "staff"
-      ? "Staff"
-      : "Student";
+      ? t("help.drawer.guideStaff")
+      : t("help.drawer.guideStudent");
 
   return createPortal(
     <>
@@ -125,8 +151,8 @@ export function HelpCenter({ role, onClose, onStartTour }: HelpCenterProps) {
               </button>
             ) : null}
             <div>
-              <h2 className="font-bold text-foreground leading-tight">Help Center</h2>
-              <p className="text-xs text-muted-foreground">{roleLabel} Guide</p>
+              <h2 className="font-bold text-foreground leading-tight">{t("help.title")}</h2>
+              <p className="text-xs text-muted-foreground">{roleGuide}</p>
             </div>
           </div>
           <button
@@ -146,7 +172,7 @@ export function HelpCenter({ role, onClose, onStartTour }: HelpCenterProps) {
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search help articles…"
+                  placeholder={t("help.drawer.searchPlaceholder")}
                   className="pl-9"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -157,10 +183,10 @@ export function HelpCenter({ role, onClose, onStartTour }: HelpCenterProps) {
               {search.trim() && (
                 <div className="flex flex-col gap-2">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Results for "{search}"
+                    {t("help.drawer.resultsFor", { q: search })}
                   </p>
                   {searchResults.length === 0 ? (
-                    <p className="text-sm text-muted-foreground py-4 text-center">No articles found.</p>
+                    <p className="text-sm text-muted-foreground py-4 text-center">{t("help.drawer.noResults")}</p>
                   ) : (
                     searchResults.map((art) => (
                       <ArticleRow
@@ -190,8 +216,8 @@ export function HelpCenter({ role, onClose, onStartTour }: HelpCenterProps) {
                       <BookOpen className="h-5 w-5 text-gold" />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold">Open the full Help Center</p>
-                      <p className="text-xs text-white/70">Animated walkthroughs for every task</p>
+                      <p className="text-sm font-semibold">{t("help.drawer.openFull")}</p>
+                      <p className="text-xs text-white/70">{t("help.drawer.openFullText")}</p>
                     </div>
                     <ChevronRight className="h-4 w-4 text-gold ml-auto shrink-0" />
                   </Link>
@@ -205,14 +231,14 @@ export function HelpCenter({ role, onClose, onStartTour }: HelpCenterProps) {
                       <PlayCircle className="h-5 w-5 text-primary" />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-primary">Replay the guided tour</p>
-                      <p className="text-xs text-muted-foreground">A step-by-step walkthrough of your dashboard</p>
+                      <p className="text-sm font-semibold text-primary">{t("help.drawer.replayTour")}</p>
+                      <p className="text-xs text-muted-foreground">{t("help.drawer.replayTourText")}</p>
                     </div>
                     <ChevronRight className="h-4 w-4 text-primary ml-auto shrink-0" />
                   </button>
 
                   {/* Categories */}
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mt-1">Topics</p>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mt-1">{t("help.drawer.topics")}</p>
                   <div className="flex flex-col gap-2">
                     {categories.map((cat) => (
                       <button
@@ -223,7 +249,7 @@ export function HelpCenter({ role, onClose, onStartTour }: HelpCenterProps) {
                         <span className="text-2xl shrink-0">{cat.icon}</span>
                         <div className="flex-1">
                           <p className="text-sm font-semibold text-foreground">{cat.title}</p>
-                          <p className="text-xs text-muted-foreground">{cat.articles.length} article{cat.articles.length !== 1 ? "s" : ""}</p>
+                          <p className="text-xs text-muted-foreground">{t("help.drawer.articles", { count: cat.articles.length })}</p>
                         </div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground/60" />
                       </button>
@@ -283,7 +309,7 @@ export function HelpCenter({ role, onClose, onStartTour }: HelpCenterProps) {
               {/* Steps */}
               <div>
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">
-                  Step-by-step
+                  {t("help.drawer.stepByStep")}
                 </p>
                 <ol className="flex flex-col gap-3">
                   {currentArticle.steps.map((step, i) => (
@@ -308,7 +334,7 @@ export function HelpCenter({ role, onClose, onStartTour }: HelpCenterProps) {
               {currentArticle.troubleshoot && currentArticle.troubleshoot.length > 0 && (
                 <div>
                   <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">
-                    Troubleshooting
+                    {t("help.drawer.troubleshooting")}
                   </p>
                   <div className="flex flex-col gap-3">
                     {currentArticle.troubleshoot.map((item, i) => (
@@ -330,9 +356,9 @@ export function HelpCenter({ role, onClose, onStartTour }: HelpCenterProps) {
               {/* Still stuck? */}
               <div className="border border-border rounded-xl p-4 bg-muted/50 text-center">
                 <HelpCircle className="h-6 w-6 text-muted-foreground mx-auto mb-2" />
-                <p className="text-sm font-semibold text-foreground/80">Still stuck?</p>
+                <p className="text-sm font-semibold text-foreground/80">{t("help.stillStuck")}</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Use the Forum or Messages to reach out to your school administrator.
+                  {t("help.drawer.stillStuckText")}
                 </p>
               </div>
             </div>

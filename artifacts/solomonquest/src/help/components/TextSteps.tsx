@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { GuideStep } from "../types";
 
 /** Numbered, plain text steps with short tips (also the static fallback for animated guides). */
@@ -14,7 +15,7 @@ export function TextSteps({ steps }: { steps: GuideStep[] }) {
             <p className="text-sm text-foreground/80 mt-0.5">{s.text}</p>
             {s.tip && (
               <p className="mt-2 rounded-lg border border-gold/30 bg-gold/10 px-3 py-2 text-xs text-foreground/80">
-                Tip: {s.tip}
+                {t("help.tip", { tip: s.tip })}
               </p>
             )}
           </div>
