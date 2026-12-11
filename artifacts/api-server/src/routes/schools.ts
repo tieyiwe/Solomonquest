@@ -579,7 +579,11 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
       return;
     }
   }
-  const { name, primaryColor, secondaryColor, logoUrl, isActive, applicationsOpen, assignment_routing } = req.body;
+  const { name, primaryColor, secondaryColor, logoUrl, isActive, applicationsOpen, assignment_routing, defaultLocale } = req.body;
+  if (defaultLocale !== undefined && defaultLocale !== null && !["en", "pt", "fr", "es", "sw"].includes(defaultLocale)) {
+    res.status(400).json({ error: "Unsupported language" });
+    return;
+  }
   const hex = /^#[0-9a-fA-F]{6}$/;
   if ((primaryColor !== undefined && !hex.test(primaryColor)) || (secondaryColor !== undefined && !hex.test(secondaryColor))) {
     res.status(400).json({ error: "Colours must look like #1a2b3c" });
@@ -602,6 +606,7 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
   if (isActive !== undefined) updates.is_active = isActive;
   if (applicationsOpen !== undefined) updates.applications_open = applicationsOpen;
   if (assignment_routing !== undefined) updates.assignment_routing = assignment_routing;
+  if (defaultLocale !== undefined) updates.default_locale = defaultLocale;
 
   const { data, error } = await supabaseAdmin
     .from("schools")

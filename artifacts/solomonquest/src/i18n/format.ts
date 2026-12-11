@@ -1,0 +1,98 @@
+/**
+ * Locale-aware formatting. Always use these (not `toLocaleDateString()` with no
+ * locale, which follows the browser instead of the language the app is shown in).
+ */
+import { format as dfFormat, formatDistanceToNow, type Locale as DfLocale } from "date-fns";
+import { ptBR, fr, es, enUS } from "date-fns/locale";
+import { bcp47, getLocale } from "./index";
+
+type DateIn = Date | string | number | null | undefined;
+
+function toDate(d: DateIn): Date | null {
+  if (d === null || d === undefined || d === "") return null;
+  const date = d instanceof Date ? d : new Date(d);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+const DF_LOCALES: Record<string, DfLocale> = { en: enUS, pt: ptBR, fr, es };
+
+/** date-fns locale for the current language (Swahili falls back to English month names). */
+export function dateFnsLocale(): DfLocale {
+  return DF_LOCALES[getLocale()] ?? enUS;
+}
+
+/** date-fns `format` with the current language. Prefer the named helpers below where they fit. */
+export function formatPattern(d: DateIn, pattern: string): string {
+  const date = toDate(d);
+  return date ? dfFormat(date, pattern, { locale: dateFnsLocale() }) : "";
+}
+
+/** "12 Mar 2026" / "12 de mar. de 2026" */
+export function formatDate(d: DateIn, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }): string {
+  const date = toDate(d);
+  return date ? new Intl.DateTimeFormat(bcp47(), opts).format(date) : "";
+}
+
+/** "12 March 2026" */
+export function formatDateLong(d: DateIn): string {
+  return formatDate(d, { day: "numeric", month: "long", year: "numeric" });
+}
+
+/** "Thu, 12 Mar" */
+export function formatDayShort(d: DateIn): string {
+  return formatDate(d, { weekday: "short", day: "numeric", month: "short" });
+}
+
+/** "3:05 PM" / "15:05" */
+export function formatTime(d: DateIn): string {
+  return formatDate(d, { hour: "numeric", minute: "2-digit" });
+}
+
+/** "12 Mar 2026, 3:05 PM" */
+export function formatDateTime(d: DateIn): string {
+  return formatDate(d, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+/** "3 days ago" / "há 3 dias", "in 2 hours" / "em 2 horas" */
+export function formatRelative(d: DateIn): string {
+  const date = toDate(d);
+  if (!date) return "";
+  const diffSec = Math.round((date.getTime() - Date.now()) / 1000);
+  const abs = Math.abs(diffSec);
+  const rtf = new Intl.RelativeTimeFormat(bcp47(), { numeric: "auto" });
+  if (abs < 45) return rtf.format(0, "second");
+  if (abs < 2700) return rtf.format(Math.round(diffSec / 60), "minute");
+  if (abs < 79200) return rtf.format(Math.round(diffSec / 3600), "hour");
+  if (abs < 2160000) return rtf.format(Math.round(diffSec / 86400), "day");
+  if (abs < 26000000) return rtf.format(Math.round(diffSec / 2592000), "month");
+  return rtf.format(Math.round(diffSec / 31536000), "year");
+}
+
+/** date-fns formatDistanceToNow in the current language ("3 days" / "3 dias"). */
+export function formatDistance(d: DateIn, opts: { addSuffix?: boolean } = {}): string {
+  const date = toDate(d);
+  return date ? formatDistanceToNow(date, { ...opts, locale: dateFnsLocale() }) : "";
+}
+
+/** 1234.5 -> "1,234.5" / "1.234,5" */
+export function formatNumber(n: number | null | undefined, opts?: Intl.NumberFormatOptions): string {
+  return new Intl.NumberFormat(bcp47(), opts).format(n ?? 0);
+}
+
+/** 0.873 -> "87%" */
+export function formatPercent(fraction: number | null | undefined, digits = 0): string {
+  return new Intl.NumberFormat(bcp47(), { style: "percent", maximumFractionDigits: digits }).format(fraction ?? 0);
+}
+
+/** Money from cents. The currency is the school's, the format is the reader's language: US$ 1.234,50 */
+export function formatMoneyCents(cents: number | null | undefined, currency = "usd"): string {
+  return formatMoney((cents ?? 0) / 100, currency);
+}
+
+export function formatMoney(amount: number | null | undefined, currency = "usd"): string {
+  try {
+    return new Intl.NumberFormat(bcp47(), { style: "currency", currency: (currency || "usd").toUpperCase() }).format(amount ?? 0);
+  } catch {
+    return `${(currency || "").toUpperCase()} ${formatNumber(amount ?? 0, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+}

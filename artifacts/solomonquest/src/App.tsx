@@ -12,6 +12,7 @@ import { TestModeSwitcher } from "@/components/TestModeSwitcher";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { registerServiceWorker } from "@/lib/pwa";
 import { SchoolThemeSync } from "@/hooks/useSchoolTheme";
+import { I18nProvider, LocaleFromProfile } from "@/i18n/I18nProvider";
 
 /** HTTP status carried by a failed query's error, if any (ApiError from the
  *  generated client, or the ad-hoc `{ status }` errors some pages throw). */
@@ -104,13 +105,16 @@ function App() {
           <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
             <AuthProvider>
               <SchoolThemeSync />
-              <NotesProvider>
-                <ImpersonationBanner />
-                <Router />
-                <TestModeSwitcher />
-                <InstallPrompt />
-                <Toaster />
-              </NotesProvider>
+              <LocaleFromProfile />
+              <I18nProvider>
+                <NotesProvider>
+                  <ImpersonationBanner />
+                  <Router />
+                  <TestModeSwitcher />
+                  <InstallPrompt />
+                  <Toaster />
+                </NotesProvider>
+              </I18nProvider>
             </AuthProvider>
           </WouterRouter>
         </TooltipProvider>

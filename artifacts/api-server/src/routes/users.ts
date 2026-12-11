@@ -186,6 +186,24 @@ router.put("/users/me/online", requireAuth, async (req: AuthenticatedRequest, re
   res.json({ success: true });
 });
 
+// PUT /users/me/locale - remember the signed-in user's language (used for emails too)
+const LOCALES = ["en", "pt", "fr", "es", "sw"] as const;
+router.put("/users/me/locale", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const locale = (req.body as { locale?: unknown } | undefined)?.locale;
+  if (typeof locale !== "string" || !(LOCALES as readonly string[]).includes(locale)) {
+    res.status(400).json({ error: "Unsupported language" });
+    return;
+  }
+  const { error } = await supabaseAdmin.from("profiles").update({ locale }).eq("id", req.userId!);
+  if (error) {
+    // Column missing until i18n.sql is run: the choice still works in this browser.
+    req.log?.warn?.({ err: error.message }, "could not save locale");
+    res.status(202).json({ saved: false });
+    return;
+  }
+  res.json({ saved: true });
+});
+
 // GET /users/search - search users by name, email, or student ID
 // Scoped to requester's school; all authenticated users can search within their school
 router.get("/users/search", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {

@@ -297,7 +297,13 @@ select * from (values
       where n.nspname='public' and c.relname='scheduled_job_runs' and c.relrowsecurity)
     and exists (select 1 from pg_proc where proname='claim_scheduled_job')
     and exists (select 1 from pg_proc where proname='run_retention_cleanup')
-    and exists (select 1 from pg_indexes where schemaname='public' and indexname='notifications_read_created_idx'))
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='notifications_read_created_idx')),
+
+  ('i18n.sql: profiles.locale + schools.default_locale',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='profiles' and column_name='locale')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='schools' and column_name='default_locale'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;
