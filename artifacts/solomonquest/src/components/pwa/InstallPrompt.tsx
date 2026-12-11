@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
 import { BrandTile } from "@/components/brand/BrandMark";
+import { t } from "@/i18n";
 
 // Re-shown a dismissal expires after this long — long enough not to nag,
 // short enough that someone who dismissed it in a hurry still gets asked
@@ -88,16 +89,16 @@ export function InstallPrompt() {
       <div className="flex items-center gap-3 rounded-xl border bg-card shadow-lg p-3 pl-4">
         <BrandTile className="h-9 w-9" />
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium leading-tight">Install SolomonQuest</p>
-          <p className="text-xs text-muted-foreground leading-tight">Quick access from your home screen.</p>
+          <p className="text-sm font-medium leading-tight">{t("system.install.title")}</p>
+          <p className="text-xs text-muted-foreground leading-tight">{t("system.install.body")}</p>
         </div>
         <Button size="sm" onClick={install}>
-          Install
+          {t("system.install.install")}
         </Button>
         <button
           onClick={dismiss}
           className="text-muted-foreground hover:text-foreground shrink-0 p-1"
-          aria-label="Dismiss"
+          aria-label={t("system.install.dismiss")}
         >
           <X className="h-4 w-4" />
         </button>

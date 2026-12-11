@@ -9,6 +9,7 @@ import {
   Receipt,
 } from "lucide-react";
 import { BrandTile } from "@/components/brand/BrandMark";
+import { t } from "@/i18n";
 
 /**
  * A stylised, made-in-CSS picture of a school's admin dashboard, for the home
@@ -18,14 +19,14 @@ import { BrandTile } from "@/components/brand/BrandMark";
 export function HeroIllustration() {
   const nav = [LayoutGrid, Inbox, BookOpen, GraduationCap, Receipt, MessageSquare];
   const rows = [
-    { w: "w-[58%]", tone: "bg-verdant/80", label: "Approved" },
-    { w: "w-[46%]", tone: "bg-gold-fill", label: "In review" },
-    { w: "w-[64%]", tone: "bg-ink/25", label: "New" },
+    { w: "w-[58%]", tone: "bg-verdant/80", label: t("public.illustration.approved") },
+    { w: "w-[46%]", tone: "bg-gold-fill", label: t("public.illustration.inReview") },
+    { w: "w-[64%]", tone: "bg-ink/25", label: t("public.illustration.new") },
   ];
   return (
     <figure
       className="relative mx-auto w-full max-w-[560px]"
-      aria-label="Illustration of a school dashboard in SolomonQuest"
+      aria-label={t("public.illustration.label")}
     >
       {/* soft glow */}
       <div
@@ -67,13 +68,15 @@ export function HeroIllustration() {
           <div className="min-w-0 flex-1 space-y-4 p-4 sm:p-5">
             <div className="flex items-end justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-gold-ink">Admissions</p>
+                <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-gold-ink">
+                  {t("public.illustration.admissions")}
+                </p>
                 <p className="truncate font-serif text-lg font-semibold leading-tight text-ink sm:text-xl">
-                  This term's applications
+                  {t("public.illustration.applications")}
                 </p>
               </div>
               <span className="hidden shrink-0 items-center gap-1 rounded-full border border-hairline px-2.5 py-1 text-[10px] text-ink-soft sm:inline-flex">
-                <CalendarDays className="h-3 w-3" /> Fall term
+                <CalendarDays className="h-3 w-3" /> {t("public.illustration.fallTerm")}
               </span>
             </div>
 
@@ -98,7 +101,9 @@ export function HeroIllustration() {
 
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-xl border border-hairline p-3">
-                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-ink-soft">Gradebook</p>
+                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-ink-soft">
+                  {t("public.illustration.gradebook")}
+                </p>
                 <div className="mt-2.5 flex h-12 items-end gap-1.5">
                   {[55, 72, 64, 86, 78, 92].map((h, i) => (
                     <span
@@ -110,7 +115,9 @@ export function HeroIllustration() {
                 </div>
               </div>
               <div className="rounded-xl border border-hairline p-3">
-                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-ink-soft">Tuition</p>
+                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-ink-soft">
+                  {t("public.illustration.tuition")}
+                </p>
                 <div className="mt-3 space-y-2">
                   <span className="block h-1.5 overflow-hidden rounded-full bg-ink/10">
                     <span
@@ -125,7 +132,7 @@ export function HeroIllustration() {
                     />
                   </span>
                   <span className="flex items-center gap-1 pt-0.5 text-[10px] text-ink-soft">
-                    <Receipt className="h-3 w-3" /> Receipt sent
+                    <Receipt className="h-3 w-3" /> {t("public.illustration.receiptSent")}
                   </span>
                 </div>
               </div>
@@ -144,13 +151,12 @@ export function HeroIllustration() {
           <BadgeCheck className="h-5 w-5" />
         </span>
         <span className="leading-tight">
-          <span className="block text-[13px] font-semibold text-ink">Certificate verified</span>
+          <span className="block text-[13px] font-semibold text-ink">{t("public.illustration.certificateVerified")}</span>
           <span className="block font-mono text-[10px] tracking-wider text-ink-soft">SQ-••••-••••-••••</span>
         </span>
       </div>
       <figcaption className="sr-only">
-        An example admin view: applications with their status, a gradebook chart and tuition progress, with a verified
-        certificate badge.
+        {t("public.illustration.caption")}
       </figcaption>
     </figure>
   );

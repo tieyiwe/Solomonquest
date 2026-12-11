@@ -9,6 +9,10 @@ import { ProgramPricingSection } from "@/components/admissions/ProgramPricingSec
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { SchoolThemeScope } from "@/components/public/SchoolTheme";
 import { Container, Eyebrow, PaperBackdrop, goldCta, quietCta } from "@/components/public/Primitives";
+import { rich } from "@/components/public/RichText";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { t } from "@/i18n";
+import { formatDayShort, formatTime } from "@/i18n/format";
 import {
   BookOpen,
   Users,
@@ -273,7 +277,7 @@ function HeroCarousel({
   return (
     <section
       aria-roledescription="carousel"
-      aria-label={`${schoolName} highlights`}
+      aria-label={t("schoolSite.page.highlights", { school: schoolName })}
       className="relative h-[72vh] min-h-[480px] max-h-[820px] w-full overflow-hidden bg-[#0e1527]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -297,7 +301,7 @@ function HeroCarousel({
             style={getSlideStyle(i)}
             role="group"
             aria-roledescription="slide"
-            aria-label={`${i + 1} of ${slides.length}`}
+            aria-label={t("schoolSite.page.slideOf", { n: i + 1, total: slides.length })}
             aria-hidden={!active}
           >
             <div
@@ -355,7 +359,7 @@ function HeroCarousel({
         <div className="absolute inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-20 flex items-center justify-center gap-2">
           <button
             type="button"
-            aria-label="Previous slide"
+            aria-label={t("schoolSite.page.prevSlide")}
             onClick={prev_}
             className="flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-black/20 text-white backdrop-blur transition-colors hover:bg-black/40"
           >
@@ -367,7 +371,7 @@ function HeroCarousel({
                 type="button"
                 key={i}
                 onClick={() => goTo(i, i > current ? "right" : "left")}
-                aria-label={`Show slide ${i + 1}`}
+                aria-label={t("schoolSite.page.showSlide", { n: i + 1 })}
                 aria-current={i === current ? "true" : undefined}
                 className="flex h-11 w-7 items-center justify-center"
               >
@@ -379,7 +383,7 @@ function HeroCarousel({
           </div>
           <button
             type="button"
-            aria-label="Next slide"
+            aria-label={t("schoolSite.page.nextSlide")}
             onClick={next}
             className="flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-black/20 text-white backdrop-blur transition-colors hover:bg-black/40"
           >
@@ -551,11 +555,11 @@ export default function SchoolPublicPage() {
       <div
         className="flex min-h-screen items-center justify-center bg-paper"
         role="status"
-        aria-label="Loading school page"
+        aria-label={t("schoolSite.page.loading")}
       >
         <div className="flex flex-col items-center gap-4">
           <div className="h-10 w-10 animate-spin rounded-full border-2 border-hairline border-t-ink" />
-          <p className="text-sm text-ink-soft">Loading school page…</p>
+          <p className="text-sm text-ink-soft">{t("schoolSite.page.loadingDots")}</p>
         </div>
       </div>
     );
@@ -566,17 +570,17 @@ export default function SchoolPublicPage() {
       <PublicLayout>
         <PaperBackdrop>
           <Container className="flex max-w-xl flex-col items-center py-28 text-center">
-            <Eyebrow className="justify-center">School not found</Eyebrow>
-            <h1 className="sq-h2 mt-5 text-ink">We couldn't find that school.</h1>
+            <Eyebrow className="justify-center">{t("schoolSite.notFound.eyebrow")}</Eyebrow>
+            <h1 className="sq-h2 mt-5 text-ink">{t("schoolSite.notFound.title")}</h1>
             <p className="sq-lead mt-4 text-ink-soft">
-              The address may be mistyped, or the school may have moved or closed its page.
+              {t("schoolSite.notFound.body")}
             </p>
             <div className="mt-10 flex flex-col gap-3 sm:flex-row">
               <Link href="/onboarding/join" className={goldCta}>
-                Find your school
+                {t("auth.join.title")}
               </Link>
               <Link href="/" className={quietCta}>
-                Back to home
+                {t("public.cta.backToHome")}
               </Link>
             </div>
           </Container>
@@ -599,16 +603,16 @@ export default function SchoolPublicPage() {
     linkedin: "LinkedIn",
     youtube: "YouTube",
     twitter: "X (Twitter)",
-    website: "Website",
+    website: t("schoolSite.page.website"),
   };
   const headingStack = fontStack(headingFont);
   const onPrimary = textOn(primaryColor);
   const onAccent = textOn(accentColor);
   const description = typeof school.description === "string" ? school.description : undefined;
   const navLinks = [
-    { href: "#programs", label: "Programs" },
-    { href: "#courses", label: "Courses" },
-    { href: "#apply", label: "Apply" },
+    { href: "#programs", label: t("schoolSite.page.nav.programs") },
+    { href: "#courses", label: t("schoolSite.page.nav.courses") },
+    { href: "#apply", label: t("schoolSite.page.nav.apply") },
   ];
 
   return (
@@ -644,7 +648,7 @@ export default function SchoolPublicPage() {
 
         {/* 2. Navbar */}
         <nav
-          aria-label={`${school.name} navigation`}
+          aria-label={t("schoolSite.page.navigation", { school: school.name })}
           className="sticky top-0 z-50 border-b border-hairline bg-paper/85 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md supports-[backdrop-filter]:bg-paper/75"
         >
           <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 md:h-[72px]">
@@ -680,7 +684,7 @@ export default function SchoolPublicPage() {
                 href={user ? dashboardPathFor((user as any)?.role) : "/auth/login"}
                 className="rounded-full px-3.5 py-2 text-sm text-ink-soft transition-colors hover:text-ink"
               >
-                {user ? "Dashboard" : "Sign in"}
+                {user ? t("schoolSite.page.dashboard") : t("public.cta.signIn")}
               </Link>
               <button
                 type="button"
@@ -688,7 +692,7 @@ export default function SchoolPublicPage() {
                 className="ml-2 inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold shadow-sm transition-[transform,opacity] duration-200 hover:-translate-y-px hover:opacity-95 dark:ring-1 dark:ring-white/15"
                 style={{ background: primaryColor, color: onPrimary }}
               >
-                Apply Now
+                {t("schoolSite.page.applyNow")}
               </button>
             </div>
 
@@ -697,7 +701,7 @@ export default function SchoolPublicPage() {
               type="button"
               className="flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/5 md:hidden"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+              aria-label={mobileMenuOpen ? t("public.nav.closeMenu") : t("public.nav.openMenu")}
               aria-expanded={mobileMenuOpen}
               aria-controls="school-mobile-menu"
             >
@@ -726,7 +730,7 @@ export default function SchoolPublicPage() {
                     className="flex min-h-12 items-center text-lg text-ink"
                     onClick={() => setMobileMenuOpen(false)}
                   >
-                    {user ? "Dashboard" : "Sign in"}
+                    {user ? t("schoolSite.page.dashboard") : t("public.cta.signIn")}
                   </Link>
                 </li>
               </ul>
@@ -739,7 +743,7 @@ export default function SchoolPublicPage() {
                 className="mt-4 inline-flex h-12 w-full items-center justify-center rounded-full text-base font-semibold"
                 style={{ background: primaryColor, color: onPrimary }}
               >
-                Apply Now
+                {t("schoolSite.page.applyNow")}
               </button>
             </div>
           )}
@@ -778,7 +782,7 @@ export default function SchoolPublicPage() {
                   decoding="async"
                   className="mb-8 h-20 w-auto max-w-full rounded-2xl bg-white/95 object-contain p-2 shadow-xl"
                 />
-                <p className="sq-eyebrow opacity-80">Welcome to</p>
+                <p className="sq-eyebrow opacity-80">{t("schoolSite.page.welcomeTo")}</p>
                 <h1
                   className="mt-4 text-balance break-words text-[clamp(2.6rem,1.6rem+4.5vw,5.25rem)] font-semibold leading-[1.02] tracking-tight"
                   style={{ fontFamily: headingStack ?? "var(--app-font-serif)" }}
@@ -793,14 +797,14 @@ export default function SchoolPublicPage() {
                     className="inline-flex h-12 items-center justify-center rounded-full px-8 text-base font-semibold shadow-lg transition-transform duration-200 hover:-translate-y-px"
                     style={{ background: accentColor, color: onAccent }}
                   >
-                    Apply Now
+                    {t("schoolSite.page.applyNow")}
                   </button>
                   <a
                     href="#courses"
                     className="inline-flex h-12 items-center justify-center rounded-full border px-8 text-base font-medium transition-colors"
                     style={{ borderColor: "currentColor" }}
                   >
-                    Explore courses
+                    {t("schoolSite.page.exploreCourses")}
                   </a>
                 </div>
               </div>
@@ -823,7 +827,7 @@ export default function SchoolPublicPage() {
 
           {/* 4. Stats Row */}
           {statsVisible && stats.length > 0 && (
-            <section aria-label="At a glance" className="border-b border-hairline bg-paper-2">
+            <section aria-label={t("public.home.glance.label")} className="border-b border-hairline bg-paper-2">
               <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-px bg-hairline md:grid-cols-4">
                 {stats.map((stat, i) => {
                   const IconComp = stat.icon ? (ICONS[stat.icon.toLowerCase()] ?? BookOpen) : BookOpen;
@@ -863,8 +867,8 @@ export default function SchoolPublicPage() {
             <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
               <SchoolSectionHeading
                 id="courses-heading"
-                eyebrow="Learn with us"
-                title="Available courses"
+                eyebrow={t("schoolSite.page.coursesEyebrow")}
+                title={t("schoolSite.page.coursesTitle")}
                 headingFont={headingStack}
               />
 
@@ -886,7 +890,7 @@ export default function SchoolPublicPage() {
                             {course.is_live && (
                               <span className="inline-flex items-center gap-1.5 rounded-full bg-verdant/10 px-2.5 py-0.5 text-xs font-semibold text-verdant">
                                 <span className="h-1.5 w-1.5 rounded-full bg-verdant" aria-hidden="true" />
-                                Live
+                                {t("schoolSite.page.live")}
                               </span>
                             )}
                             {course.term && (
@@ -902,7 +906,11 @@ export default function SchoolPublicPage() {
                         >
                           {course.title}
                         </h3>
-                        {course.teacherName && <p className="text-sm text-ink-soft">Taught by {course.teacherName}</p>}
+                        {course.teacherName && (
+                          <p className="text-sm text-ink-soft">
+                            {t("schoolSite.page.taughtBy", { name: course.teacherName })}
+                          </p>
+                        )}
                         {course.description && (
                           <p className="mt-1 line-clamp-3 flex-1 text-sm leading-relaxed text-ink-soft">
                             {course.description}
@@ -910,17 +918,9 @@ export default function SchoolPublicPage() {
                         )}
                         {course.is_live && course.class_date && (
                           <p className="mt-2 text-sm font-medium text-primary">
-                            Next class:{" "}
-                            {new Date(course.class_date).toLocaleDateString("en-US", {
-                              weekday: "short",
-                              month: "short",
-                              day: "numeric",
-                            })}{" "}
-                            at{" "}
-                            {new Date(course.class_date).toLocaleTimeString("en-US", {
-                              hour: "numeric",
-                              minute: "2-digit",
-                              hour12: true,
+                            {t("schoolSite.page.nextClass", {
+                              date: formatDayShort(course.class_date),
+                              time: formatTime(course.class_date),
                             })}
                           </p>
                         )}
@@ -932,8 +932,8 @@ export default function SchoolPublicPage() {
                           className={`h-11 w-full text-sm font-semibold ${borderRadiusClass} transition-opacity hover:opacity-90 dark:ring-1 dark:ring-white/15`}
                           style={{ background: primaryColor, color: onPrimary }}
                         >
-                          Enroll
-                          <span className="sr-only"> in {course.title}</span>
+                          {t("schoolSite.page.enroll")}
+                          <span className="sr-only"> {t("schoolSite.page.enrollIn", { course: course.title })}</span>
                         </button>
                       </div>
                     </li>
@@ -942,9 +942,9 @@ export default function SchoolPublicPage() {
               ) : (
                 <div className={`border border-dashed border-hairline px-6 py-16 text-center ${borderRadiusClass}`}>
                   <BookOpen size={32} className="mx-auto mb-3 text-ink-soft" aria-hidden="true" />
-                  <p className="text-lg text-ink">No courses are published yet.</p>
+                  <p className="text-lg text-ink">{t("schoolSite.page.noCourses")}</p>
                   <p className="mt-1 text-sm text-ink-soft">
-                    You can still apply; the school will place you in courses.
+                    {t("schoolSite.page.noCoursesBody")}
                   </p>
                 </div>
               )}
@@ -957,8 +957,8 @@ export default function SchoolPublicPage() {
               <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
                 <SchoolSectionHeading
                   id="features-heading"
-                  eyebrow={`About ${school.name}`}
-                  title="Why choose us"
+                  eyebrow={t("schoolSite.page.aboutEyebrow", { school: school.name })}
+                  title={t("schoolSite.page.whyTitle")}
                   headingFont={headingStack}
                 />
                 <ul className="flex flex-wrap justify-center gap-5 [&>li]:w-full md:[&>li]:w-[calc(33.333%-0.834rem)]">
@@ -993,13 +993,13 @@ export default function SchoolPublicPage() {
               <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
                 <SchoolSectionHeading
                   id="voices-heading"
-                  eyebrow="Our community"
-                  title="In their words"
+                  eyebrow={t("schoolSite.page.communityEyebrow")}
+                  title={t("schoolSite.page.communityTitle")}
                   headingFont={headingStack}
                 />
                 <ul className="flex flex-wrap justify-center gap-5 [&>li]:w-full md:[&>li]:w-[calc(33.333%-0.834rem)]">
-                  {testimonials.map((t, i) => {
-                    const initials = t.name
+                  {testimonials.map((tm, i) => {
+                    const initials = tm.name
                       .split(" ")
                       .map((w) => w[0])
                       .join("")
@@ -1022,11 +1022,11 @@ export default function SchoolPublicPage() {
                           <span aria-hidden="true" className="font-serif text-5xl leading-none text-primary/50">
                             &ldquo;
                           </span>
-                          <blockquote className="mt-2 flex-1 leading-relaxed text-ink">{t.quote}</blockquote>
+                          <blockquote className="mt-2 flex-1 leading-relaxed text-ink">{tm.quote}</blockquote>
                           <figcaption className="mt-6 flex items-center gap-3 border-t border-hairline pt-5">
-                            {webUrl(t.avatar_url) ? (
+                            {webUrl(tm.avatar_url) ? (
                               <SafeImage
-                                src={webUrl(t.avatar_url)}
+                                src={webUrl(tm.avatar_url)}
                                 alt=""
                                 loading="lazy"
                                 decoding="async"
@@ -1039,8 +1039,8 @@ export default function SchoolPublicPage() {
                               initialsTile
                             )}
                             <span>
-                              <span className="block text-sm font-semibold text-ink">{t.name}</span>
-                              {t.role && <span className="block text-xs text-ink-soft">{t.role}</span>}
+                              <span className="block text-sm font-semibold text-ink">{tm.name}</span>
+                              {tm.role && <span className="block text-xs text-ink-soft">{tm.role}</span>}
                             </span>
                           </figcaption>
                         </figure>
@@ -1069,16 +1069,16 @@ export default function SchoolPublicPage() {
                 />
                 <div className="sq-grain absolute inset-0 opacity-[0.06] mix-blend-overlay" />
               </div>
-              <p className="sq-eyebrow opacity-80">Admissions</p>
+              <p className="sq-eyebrow opacity-80">{t("schoolSite.pricing.eyebrow")}</p>
               <h2
                 id="apply-heading"
                 className="mx-auto mt-4 max-w-2xl text-balance text-[clamp(2rem,1.5rem+2vw,3.25rem)] font-semibold leading-[1.08] tracking-tight"
                 style={{ fontFamily: headingStack ?? "var(--app-font-serif)" }}
               >
-                Ready to join {school.name}?
+                {t("schoolSite.page.readyTitle", { school: school.name })}
               </h2>
               <p className="mx-auto mt-4 max-w-xl text-lg opacity-85">
-                Apply online in a few steps. You can check your application's status at any time.
+                {t("schoolSite.page.readyBody")}
               </p>
               <button
                 type="button"
@@ -1086,7 +1086,7 @@ export default function SchoolPublicPage() {
                 className="mt-9 inline-flex h-12 items-center rounded-full px-9 text-base font-semibold shadow-xl transition-transform duration-200 hover:-translate-y-px"
                 style={{ background: accentColor, color: onAccent }}
               >
-                Apply Now
+                {t("schoolSite.page.applyNow")}
               </button>
             </div>
           </section>
@@ -1125,7 +1125,7 @@ export default function SchoolPublicPage() {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 transition-colors hover:border-white/30 hover:text-[#f4efe3]"
-                        aria-label={`${socialName[platform] ?? platform} (opens in a new tab)`}
+                        aria-label={t("schoolSite.page.opensNewTab", { name: socialName[platform] ?? platform })}
                       >
                         <IconComp size={18} />
                       </a>
@@ -1137,14 +1137,20 @@ export default function SchoolPublicPage() {
 
             <div className="sq-rule w-40" />
             <p className="text-xs text-[#9aa1b0]">
-              &copy; {new Date().getFullYear()} {school.name} · Powered by{" "}
-              <a
-                href="/"
-                className="text-[#b8bdc8] underline decoration-white/25 underline-offset-4 transition-colors hover:text-[#f4efe3]"
-              >
-                SolomonQuest
-              </a>
+              &copy; {new Date().getFullYear()} {school.name} ·{" "}
+              {rich(t("schoolSite.poweredBy"), {
+                link: (s) => (
+                  <a
+                    href="/"
+                    translate="no"
+                    className="text-[#b8bdc8] underline decoration-white/25 underline-offset-4 transition-colors hover:text-[#f4efe3]"
+                  >
+                    {s}
+                  </a>
+                ),
+              })}
             </p>
+            <LanguageSwitcher className="text-xs text-[#b8bdc8] [&_option]:bg-white [&_option]:text-[#141d33] [&_select:hover]:text-[#f4efe3]" />
           </div>
         </footer>
 
@@ -1153,19 +1159,19 @@ export default function SchoolPublicPage() {
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="text-2xl" style={{ fontFamily: headingStack ?? "var(--app-font-serif)" }}>
-                Apply to {school.name}
+                {t("schoolSite.apply.title", { school: school.name })}
               </DialogTitle>
-              <DialogDescription>Sign in, or create an account, to start your application.</DialogDescription>
+              <DialogDescription>{t("schoolSite.page.authDialogBody")}</DialogDescription>
             </DialogHeader>
             <div className="mt-2 flex flex-col gap-3 sm:flex-row">
               <Button variant="outline" asChild className="h-11 flex-1">
                 <Link href="/auth/login" onClick={() => setShowAuthDialog(false)}>
-                  Sign in
+                  {t("public.cta.signIn")}
                 </Link>
               </Button>
               <Button asChild className="h-11 flex-1" style={{ background: primaryColor, color: onPrimary }}>
                 <Link href="/auth/register" onClick={() => setShowAuthDialog(false)}>
-                  Create an account
+                  {t("schoolSite.page.createAccount")}
                 </Link>
               </Button>
             </div>

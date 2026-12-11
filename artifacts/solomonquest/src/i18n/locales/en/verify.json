@@ -1,0 +1,53 @@
+{
+  "cert": {
+    "docTitle": "Verify a certificate · SolomonQuest",
+    "unavailable": "Verification is unavailable right now. Try again shortly.",
+    "eyebrow": "Certificate check",
+    "title": "Verify a certificate",
+    "lead": "Every certificate issued through SolomonQuest carries a unique number. Enter it to see who it was awarded to, by which school, and whether it is still valid.",
+    "number": "Certificate number",
+    "placeholder": "e.g. SQ-AB12-CD34-EF56",
+    "submit": "Verify",
+    "checking": "Checking…",
+    "notFoundTitle": "No certificate found",
+    "notFoundBody": "We couldn't find a certificate numbered <code>{{code}}</code>. Check it was typed exactly as printed, including the dashes.",
+    "valid": "Valid certificate",
+    "revoked": "This certificate has been revoked",
+    "validNote": "Issued by the school named below through SolomonQuest.",
+    "revokedOn": "Revoked on {{date}}",
+    "noLongerValid": "It is no longer valid.",
+    "awardedTo": "Awarded to",
+    "course": "Course",
+    "program": "Program",
+    "issued": "Issued",
+    "questions": "Questions about a certificate? Contact the school that issued it. <link>Help center</link>"
+  },
+  "certPage": {
+    "copied": "Verification link copied",
+    "copyFailed": "Couldn't copy the link",
+    "copyLink": "Copy verification link",
+    "downloadPdf": "Download PDF",
+    "notFound": "Certificate not found",
+    "mayBeRemoved": "It may have been removed.",
+    "validIssued": "Valid · issued {{date}}",
+    "revoked": "Revoked",
+    "revokedOn": "Revoked on {{date}}",
+    "tip": "Tip: in the print dialog choose <b>Save as PDF</b>, landscape, no margins."
+  },
+  "transcript": {
+    "notFound": "Not found",
+    "requestFailed": "Request failed",
+    "eyebrow": "Transcripts",
+    "lead": "Enter the platform email and unique student ID your school gave you.",
+    "email": "Platform email",
+    "emailPlaceholder": "e.g. john.d@solomonquest.com",
+    "studentId": "Unique student ID",
+    "studentIdPlaceholder": "e.g. SQ-00123456",
+    "submit": "View transcript",
+    "id": "ID: {{id}}",
+    "empty": "No transcript records yet.",
+    "na": "N/A",
+    "another": "Check another",
+    "certInstead": "Looking to check a certificate instead? <link>Verify a certificate</link>"
+  }
+}

@@ -12,6 +12,8 @@ import { getGetMeQueryKey } from "@workspace/api-client-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { joinSchool } from "@/lib/joinSchool";
+import { rich } from "@/components/public/RichText";
+import { t } from "@/i18n";
 
 export default function OnboardingJoin() {
   const [, setLocation] = useLocation();
@@ -30,14 +32,14 @@ export default function OnboardingJoin() {
     // /onboarding/setup): join directly instead of re-registering.
     if (user && !user.schoolId) {
       setJoiningId(schoolId);
-      const err = await joinSchool(schoolId).catch(() => "Could not join the school");
+      const err = await joinSchool(schoolId).catch(() => t("auth.register.joinFailed"));
       if (err) {
         toast.error(err);
         setJoiningId(null);
         return;
       }
       await queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-      toast.success(`Welcome to ${schoolName}!`);
+      toast.success(t("auth.join.welcomeToast", { school: schoolName }));
       setLocation("/dashboard/student");
       return;
     }
@@ -49,17 +51,16 @@ export default function OnboardingJoin() {
       <PaperBackdrop>
         <Container className="max-w-2xl py-14 sm:py-20">
           <div className="text-center">
-            <Eyebrow className="justify-center">Join your school</Eyebrow>
-            <h1 className="sq-h2 mt-5 text-ink">Find your school</h1>
+            <Eyebrow className="justify-center">{t("public.cta.joinSchool")}</Eyebrow>
+            <h1 className="sq-h2 mt-5 text-ink">{t("auth.join.title")}</h1>
             <p className="sq-lead mx-auto mt-4 max-w-lg text-ink-soft">
-              Choose your school below, then create your student account. Got an invitation email? Use its link instead;
-              it sets up the right role for you.
+              {t("auth.join.lead")}
             </p>
           </div>
 
           <div className="relative mt-10">
             <label htmlFor="school-search" className="sr-only">
-              Search schools by name
+              {t("auth.join.search")}
             </label>
             <Search
               className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft"
@@ -69,7 +70,7 @@ export default function OnboardingJoin() {
               id="school-search"
               type="search"
               className={`${authInput} h-14 pl-11`}
-              placeholder="Search schools by name"
+              placeholder={t("auth.join.search")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               autoComplete="off"
@@ -87,10 +88,10 @@ export default function OnboardingJoin() {
               <div className="rounded-2xl border border-dashed border-hairline px-6 py-14 text-center">
                 <GraduationCap className="mx-auto h-7 w-7 text-gold-ink" aria-hidden="true" />
                 <p className="mt-3 font-serif text-xl text-ink">
-                  {query ? `No schools match "${query}"` : "No schools are listed yet"}
+                  {query ? t("auth.join.noMatch", { query }) : t("auth.join.noneListed")}
                 </p>
                 <p className="mt-1 text-sm text-ink-soft">
-                  Check the spelling, or ask your school for an invitation link.
+                  {t("auth.join.emptyHint")}
                 </p>
               </div>
             ) : (
@@ -121,7 +122,7 @@ export default function OnboardingJoin() {
                           )}
                         </span>
                         {busy ? (
-                          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-ink-soft" aria-label="Joining" />
+                          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-ink-soft" aria-label={t("auth.join.joining")} />
                         ) : (
                           <ArrowRight
                             className="h-5 w-5 shrink-0 text-ink-soft transition-transform duration-300 group-hover:translate-x-0.5 group-hover:text-gold-ink"
@@ -137,10 +138,13 @@ export default function OnboardingJoin() {
           </div>
 
           <p className="mt-10 text-center text-sm text-ink-soft">
-            Want to start a new school instead?{" "}
-            <Link href="/auth/register" className={inlineLink}>
-              Create your school
-            </Link>
+            {rich(t("auth.join.startInstead"), {
+              link: (s) => (
+                <Link href="/auth/register" className={inlineLink}>
+                  {s}
+                </Link>
+              ),
+            })}
           </p>
         </Container>
       </PaperBackdrop>

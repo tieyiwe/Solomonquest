@@ -1,0 +1,53 @@
+{
+  "cert": {
+    "docTitle": "Vérifier un certificat · SolomonQuest",
+    "unavailable": "La vérification est indisponible pour le moment. Réessayez dans un instant.",
+    "eyebrow": "Contrôle de certificat",
+    "title": "Vérifier un certificat",
+    "lead": "Chaque certificat délivré via SolomonQuest porte un numéro unique. Saisissez-le pour voir à qui il a été délivré, par quelle école, et s'il est toujours valide.",
+    "number": "Numéro de certificat",
+    "placeholder": "ex. SQ-AB12-CD34-EF56",
+    "submit": "Vérifier",
+    "checking": "Vérification…",
+    "notFoundTitle": "Aucun certificat trouvé",
+    "notFoundBody": "Nous n'avons trouvé aucun certificat portant le numéro <code>{{code}}</code>. Vérifiez qu'il a été saisi exactement comme imprimé, tirets compris.",
+    "valid": "Certificat valide",
+    "revoked": "Ce certificat a été révoqué",
+    "validNote": "Délivré par l'école indiquée ci-dessous via SolomonQuest.",
+    "revokedOn": "Révoqué le {{date}}",
+    "noLongerValid": "Il n'est plus valide.",
+    "awardedTo": "Délivré à",
+    "course": "Cours",
+    "program": "Programme",
+    "issued": "Délivré le",
+    "questions": "Une question sur un certificat ? Contactez l'école qui l'a délivré. <link>Centre d'aide</link>"
+  },
+  "certPage": {
+    "copied": "Lien de vérification copié",
+    "copyFailed": "Impossible de copier le lien",
+    "copyLink": "Copier le lien de vérification",
+    "downloadPdf": "Télécharger le PDF",
+    "notFound": "Certificat introuvable",
+    "mayBeRemoved": "Il a peut-être été supprimé.",
+    "validIssued": "Valide · délivré le {{date}}",
+    "revoked": "Révoqué",
+    "revokedOn": "Révoqué le {{date}}",
+    "tip": "Astuce : dans la fenêtre d'impression, choisissez <b>Enregistrer au format PDF</b>, paysage, sans marges."
+  },
+  "transcript": {
+    "notFound": "Introuvable",
+    "requestFailed": "La requête a échoué",
+    "eyebrow": "Relevés de notes",
+    "lead": "Saisissez l'e-mail de la plateforme et l'identifiant élève que votre école vous a donnés.",
+    "email": "E-mail de la plateforme",
+    "emailPlaceholder": "ex. jean.d@solomonquest.com",
+    "studentId": "Identifiant élève",
+    "studentIdPlaceholder": "ex. SQ-00123456",
+    "submit": "Voir le relevé",
+    "id": "Identifiant : {{id}}",
+    "empty": "Aucune note enregistrée pour l'instant.",
+    "na": "N/D",
+    "another": "Faire une autre recherche",
+    "certInstead": "Vous voulez plutôt vérifier un certificat ? <link>Vérifier un certificat</link>"
+  }
+}

@@ -10,18 +10,23 @@ import { toast } from "sonner";
 import { Loader2, Link2Off as LinkIcon } from "lucide-react";
 import { AuthShell, AuthHeading, authInput, authLabel, authSubmit } from "@/components/public/AuthShell";
 import { inlineLink } from "@/components/public/Primitives";
+import { rich } from "@/components/public/RichText";
+import { t } from "@/i18n";
+import { authErrorMessage } from "./authErrors";
 
-const resetPasswordSchema = z
-  .object({
-    password: z.string().min(8, "Password must be at least 8 characters"),
-    confirmPassword: z.string().min(8, "Password must be at least 8 characters"),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords do not match",
-    path: ["confirmPassword"],
-  });
+// Built at render so validation messages are in the current language.
+const makeResetPasswordSchema = () =>
+  z
+    .object({
+      password: z.string().min(8, t("auth.validation.passwordMin", { count: 8 })),
+      confirmPassword: z.string().min(8, t("auth.validation.passwordMin", { count: 8 })),
+    })
+    .refine((data) => data.password === data.confirmPassword, {
+      message: t("auth.validation.passwordsMatch"),
+      path: ["confirmPassword"],
+    });
 
-type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
+type ResetPasswordFormValues = z.infer<ReturnType<typeof makeResetPasswordSchema>>;
 
 export default function ResetPassword() {
   const [isLoading, setIsLoading] = useState(false);
@@ -80,7 +85,7 @@ export default function ResetPassword() {
   }, []);
 
   const form = useForm<ResetPasswordFormValues>({
-    resolver: zodResolver(resetPasswordSchema),
+    resolver: zodResolver(makeResetPasswordSchema()),
     defaultValues: { password: "", confirmPassword: "" },
   });
 
@@ -89,12 +94,10 @@ export default function ResetPassword() {
     try {
       const { error } = await supabase.auth.updateUser({ password: data.password });
       if (error) throw error;
-      toast.success("Password updated!");
+      toast.success(t("auth.reset.updatedToast"));
       setTimeout(() => setLocation("/auth/login"), 2000);
     } catch (error: unknown) {
-      const msg =
-        error instanceof Error && error.message ? error.message : "Failed to update password. Please try again.";
-      toast.error(msg);
+      toast.error(authErrorMessage(error, t("auth.reset.failed")));
     } finally {
       setIsLoading(false);
     }
@@ -102,13 +105,13 @@ export default function ResetPassword() {
 
   return (
     <AuthShell>
-      <AuthHeading eyebrow="Account help" title="Choose a new password">
-        Use at least 8 characters. A short phrase is easier to remember than a jumble.
+      <AuthHeading eyebrow={t("auth.accountHelp")} title={t("auth.reset.title")}>
+        {t("auth.reset.lead")}
       </AuthHeading>
 
       {/* Loading state while we determine session validity */}
       {isValidSession === null && (
-        <div className="flex items-center justify-center py-8" role="status" aria-label="Checking your reset link">
+        <div className="flex items-center justify-center py-8" role="status" aria-label={t("auth.reset.checking")}>
           <Loader2 className="h-6 w-6 animate-spin text-ink-soft" />
         </div>
       )}
@@ -119,12 +122,12 @@ export default function ResetPassword() {
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
             <LinkIcon className="h-5 w-5" aria-hidden="true" />
           </span>
-          <p className="mt-4 font-serif text-2xl font-semibold text-ink">This link has expired</p>
+          <p className="mt-4 font-serif text-2xl font-semibold text-ink">{t("auth.reset.expiredTitle")}</p>
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-            Reset links work once and only for a short time. Request a fresh one from the sign-in page.
+            {t("auth.reset.expiredBody")}
           </p>
           <Link href="/auth/login" className={`${authSubmit} mt-6`}>
-            Back to sign in
+            {t("auth.backToSignIn")}
           </Link>
         </div>
       )}
@@ -138,10 +141,10 @@ export default function ResetPassword() {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className={authLabel}>New password</FormLabel>
+                  <FormLabel className={authLabel}>{t("auth.reset.newPassword")}</FormLabel>
                   <FormControl>
                     <Input
-                      placeholder="At least 8 characters"
+                      placeholder={t("auth.fields.atLeastChars", { count: 8 })}
                       type="password"
                       autoComplete="new-password"
                       className={authInput}
@@ -157,10 +160,10 @@ export default function ResetPassword() {
               name="confirmPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className={authLabel}>Confirm password</FormLabel>
+                  <FormLabel className={authLabel}>{t("auth.reset.confirmPassword")}</FormLabel>
                   <FormControl>
                     <Input
-                      placeholder="Type it again"
+                      placeholder={t("auth.reset.typeAgain")}
                       type="password"
                       autoComplete="new-password"
                       className={authInput}
@@ -174,7 +177,7 @@ export default function ResetPassword() {
             <div className="pt-2">
               <button type="submit" className={authSubmit} disabled={isLoading}>
                 {isLoading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                Update password
+                {t("auth.reset.submit")}
               </button>
             </div>
           </form>
@@ -182,10 +185,13 @@ export default function ResetPassword() {
       )}
 
       <p className="mt-8 border-t border-hairline pt-6 text-sm text-ink-soft">
-        Remember your password?{" "}
-        <Link href="/auth/login" className={inlineLink}>
-          Sign in
-        </Link>
+        {rich(t("auth.reset.remember"), {
+          link: (s) => (
+            <Link href="/auth/login" className={inlineLink}>
+              {s}
+            </Link>
+          ),
+        })}
       </p>
     </AuthShell>
   );

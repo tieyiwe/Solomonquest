@@ -12,18 +12,24 @@ import { AuthShell, AuthHeading, authInput, authLabel, authSubmit } from "@/comp
 import { inlineLink } from "@/components/public/Primitives";
 import { useAuth } from "@/contexts/AuthContext";
 import { clearImpersonationState } from "@/lib/impersonation";
+import { rich } from "@/components/public/RichText";
+import { t } from "@/i18n";
+import { authErrorMessage } from "./authErrors";
 
-const loginSchema = z.object({
-  email: z.string().email("Please enter a valid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-});
+// Built at render so validation messages are in the current language.
+const makeLoginSchema = () =>
+  z.object({
+    email: z.string().email(t("auth.validation.email")),
+    password: z.string().min(6, t("auth.validation.passwordMin", { count: 6 })),
+  });
 
-const resetSchema = z.object({
-  email: z.string().email("Please enter a valid email address"),
-});
+const makeResetSchema = () =>
+  z.object({
+    email: z.string().email(t("auth.validation.email")),
+  });
 
-type LoginFormValues = z.infer<typeof loginSchema>;
-type ResetFormValues = z.infer<typeof resetSchema>;
+type LoginFormValues = z.infer<ReturnType<typeof makeLoginSchema>>;
+type ResetFormValues = z.infer<ReturnType<typeof makeResetSchema>>;
 
 export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
@@ -60,12 +66,12 @@ export default function Login() {
   }, [user, setLocation]);
 
   const form = useForm<LoginFormValues>({
-    resolver: zodResolver(loginSchema),
+    resolver: zodResolver(makeLoginSchema()),
     defaultValues: { email: "", password: "" },
   });
 
   const resetForm = useForm<ResetFormValues>({
-    resolver: zodResolver(resetSchema),
+    resolver: zodResolver(makeResetSchema()),
     defaultValues: { email: "" },
   });
 
@@ -106,7 +112,7 @@ export default function Login() {
         });
         if (res.ok) {
           const profile = await res.json();
-          toast.success("Welcome back!");
+          toast.success(t("auth.login.welcomeToast"));
           redirectByRole(profile?.role);
           return;
         }
@@ -114,15 +120,9 @@ export default function Login() {
         // fall through to useEffect redirect below
       }
 
-      toast.success("Successfully logged in");
+      toast.success(t("auth.login.successToast"));
     } catch (error: unknown) {
-      const msg =
-        error instanceof Error && error.message
-          ? error.message
-          : typeof error === "string" && error
-            ? error
-            : "Failed to log in. Please try again.";
-      toast.error(msg);
+      toast.error(authErrorMessage(error, t("auth.login.failed")));
     } finally {
       setIsLoading(false);
     }
@@ -137,9 +137,7 @@ export default function Login() {
       if (error) throw error;
       setResetSent(true);
     } catch (error: unknown) {
-      const msg =
-        error instanceof Error && error.message ? error.message : "Failed to send reset email. Please try again.";
-      toast.error(msg);
+      toast.error(authErrorMessage(error, t("auth.login.resetFailed")));
     } finally {
       setIsLoading(false);
     }
@@ -162,10 +160,10 @@ export default function Login() {
             className="-ml-3 mb-6 inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm text-ink-soft transition-colors hover:text-ink"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to sign in
+            {t("auth.backToSignIn")}
           </button>
-          <AuthHeading eyebrow="Account help" title="Reset your password">
-            Enter the email you sign in with and we'll send you a link to choose a new password.
+          <AuthHeading eyebrow={t("auth.accountHelp")} title={t("auth.login.resetTitle")}>
+            {t("auth.login.resetLead")}
           </AuthHeading>
 
           {resetSent ? (
@@ -173,14 +171,14 @@ export default function Login() {
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-verdant/10 text-verdant">
                 <MailCheck className="h-5 w-5" aria-hidden="true" />
               </span>
-              <p className="mt-4 font-serif text-2xl font-semibold text-ink">Check your email</p>
+              <p className="mt-4 font-serif text-2xl font-semibold text-ink">{t("auth.login.checkEmail")}</p>
               <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-                If an account exists for{" "}
-                <strong className="font-semibold text-ink">{resetForm.getValues("email")}</strong>, a reset link is on
-                its way. Open it on this device to set a new password.
+                {rich(t("auth.login.resetSent", { email: resetForm.getValues("email") }), {
+                  b: (s) => <strong className="font-semibold text-ink">{s}</strong>,
+                })}
               </p>
               <button type="button" onClick={backToSignIn} className={`${authSubmit} mt-6`}>
-                Return to sign in
+                {t("auth.login.returnToSignIn")}
               </button>
             </div>
           ) : (
@@ -191,10 +189,10 @@ export default function Login() {
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className={authLabel}>Email address</FormLabel>
+                      <FormLabel className={authLabel}>{t("auth.fields.emailAddress")}</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="name@example.com"
+                          placeholder={t("auth.fields.emailPlaceholder")}
                           type="email"
                           autoComplete="email"
                           className={authInput}
@@ -207,7 +205,7 @@ export default function Login() {
                 />
                 <button type="submit" className={authSubmit} disabled={isLoading}>
                   {isLoading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  Send reset link
+                  {t("auth.login.sendResetLink")}
                 </button>
               </form>
             </Form>
@@ -216,8 +214,8 @@ export default function Login() {
       ) : (
         /* ── Sign in view ── */
         <>
-          <AuthHeading eyebrow="Sign in" title="Welcome back">
-            Sign in to your school on SolomonQuest.
+          <AuthHeading eyebrow={t("auth.login.eyebrow")} title={t("auth.login.title")}>
+            {t("auth.login.lead")}
           </AuthHeading>
 
           {suspensionNotice && (
@@ -236,10 +234,10 @@ export default function Login() {
                 name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className={authLabel}>Email</FormLabel>
+                    <FormLabel className={authLabel}>{t("auth.fields.email")}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder="name@example.com"
+                        placeholder={t("auth.fields.emailPlaceholder")}
                         type="email"
                         autoComplete="email"
                         className={authInput}
@@ -256,18 +254,18 @@ export default function Login() {
                 render={({ field }) => (
                   <FormItem>
                     <div className="flex items-center justify-between">
-                      <FormLabel className={authLabel}>Password</FormLabel>
+                      <FormLabel className={authLabel}>{t("auth.fields.password")}</FormLabel>
                       <button
                         type="button"
                         onClick={() => setShowReset(true)}
                         className="-my-2 -mr-2 inline-flex h-11 items-center rounded-full px-2 text-sm font-medium text-gold-ink underline-offset-4 hover:underline"
                       >
-                        Forgot password?
+                        {t("auth.login.forgot")}
                       </button>
                     </div>
                     <FormControl>
                       <Input
-                        placeholder="Your password"
+                        placeholder={t("auth.fields.yourPassword")}
                         type="password"
                         autoComplete="current-password"
                         className={authInput}
@@ -281,7 +279,7 @@ export default function Login() {
               <div className="pt-2">
                 <button type="submit" className={authSubmit} disabled={isLoading}>
                   {isLoading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  Sign in
+                  {t("auth.login.submit")}
                 </button>
               </div>
             </form>
@@ -289,12 +287,15 @@ export default function Login() {
 
           <div className="mt-8 border-t border-hairline pt-6 text-sm text-ink-soft">
             <p>
-              New to SolomonQuest?{" "}
-              <Link href="/auth/register" className={inlineLink}>
-                Create an account
-              </Link>
+              {rich(t("auth.login.newHere"), {
+                link: (s) => (
+                  <Link href="/auth/register" className={inlineLink}>
+                    {s}
+                  </Link>
+                ),
+              })}
             </p>
-            <p className="mt-2">Have an invitation? Open the link in your email to join your school.</p>
+            <p className="mt-2">{t("auth.login.haveInvite")}</p>
           </div>
         </>
       )}

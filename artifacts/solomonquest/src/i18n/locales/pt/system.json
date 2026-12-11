@@ -1,0 +1,19 @@
+{
+  "notFound": {
+    "docTitle": "Página não encontrada | SolomonQuest",
+    "eyebrow": "Página não encontrada",
+    "title": "Esta página não está aqui.",
+    "body": "O link pode estar desatualizado ou digitado errado. Se você procurava uma escola, confirme o endereço com ela."
+  },
+  "error": {
+    "title": "Algo deu errado",
+    "body": "Esta página não carregou. Isso pode acontecer depois de uma atualização do app — atualize a página para continuar.",
+    "refresh": "Atualizar página"
+  },
+  "install": {
+    "title": "Instale o SolomonQuest",
+    "body": "Acesso rápido pela tela inicial.",
+    "install": "Instalar",
+    "dismiss": "Dispensar"
+  }
+}

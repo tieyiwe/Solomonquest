@@ -20,16 +20,21 @@ import {
   type AuthAside,
 } from "@/components/public/AuthShell";
 import { inlineLink } from "@/components/public/Primitives";
+import { rich } from "@/components/public/RichText";
+import { t } from "@/i18n";
+import { authErrorMessage } from "./authErrors";
 
-const registerSchema = z.object({
-  firstName: z.string().min(2, "First name is required"),
-  lastName: z.string().min(2, "Last name is required"),
-  email: z.string().email("Please enter a valid email address"),
-  phone: z.string().min(7, "Please enter a valid phone number"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-});
+// Built at render so validation messages are in the current language.
+const makeRegisterSchema = () =>
+  z.object({
+    firstName: z.string().min(2, t("auth.validation.firstName")),
+    lastName: z.string().min(2, t("auth.validation.lastName")),
+    email: z.string().email(t("auth.validation.email")),
+    phone: z.string().min(7, t("auth.validation.phone")),
+    password: z.string().min(6, t("auth.validation.passwordMin", { count: 6 })),
+  });
 
-type RegisterFormValues = z.infer<typeof registerSchema>;
+type RegisterFormValues = z.infer<ReturnType<typeof makeRegisterSchema>>;
 
 export default function Register() {
   const [isLoading, setIsLoading] = useState(false);
@@ -46,7 +51,7 @@ export default function Register() {
   const nextPath = params.get("next") ?? "/onboarding/setup";
 
   const form = useForm<RegisterFormValues>({
-    resolver: zodResolver(registerSchema),
+    resolver: zodResolver(makeRegisterSchema()),
     defaultValues: {
       firstName: "",
       lastName: "",
@@ -78,7 +83,7 @@ export default function Register() {
         // If joining a school, link the account to that school
         if (schoolId) {
           const joinError = await joinSchool(schoolId, signUpData.session.access_token).catch((e: unknown) =>
-            e instanceof Error ? e.message : "Could not join the school",
+            e instanceof Error ? e.message : t("auth.register.joinFailed"),
           );
           if (joinError) {
             // Account exists but isn't linked; /onboarding/setup retries the
@@ -90,25 +95,19 @@ export default function Register() {
           // The profile cached on sign-in still has no role/school — refetch
           // before routing, or ProtectedRoute bounces the new student to "/".
           await queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-          toast.success(`Account created! Welcome to ${schoolName ?? "your school"}.`);
+          toast.success(t("auth.register.createdJoined", { school: schoolName ?? t("auth.register.yourSchool") }));
           setLocation("/dashboard/student");
         } else {
-          toast.success("Account created! Setting up your profile...");
+          toast.success(t("auth.register.createdSetup"));
           setLocation(nextPath);
         }
       } else {
         // Email confirmation required
-        toast.success("Account created! Please check your email to confirm your address, then log in.");
+        toast.success(t("auth.register.createdConfirm"));
         setLocation("/auth/login");
       }
     } catch (error: unknown) {
-      const msg =
-        error instanceof Error && error.message
-          ? error.message
-          : typeof error === "string" && error
-            ? error
-            : "Failed to register. Please try again.";
-      toast.error(msg);
+      toast.error(authErrorMessage(error, t("auth.register.failed")));
     } finally {
       setIsLoading(false);
     }
@@ -116,49 +115,52 @@ export default function Register() {
 
   const aside: AuthAside = schoolName
     ? {
-        eyebrow: "Joining a school",
+        eyebrow: t("auth.register.joinAside.eyebrow"),
         title: (
           <>
-            Welcome to
+            {t("auth.register.joinAside.titleLine1")}
             <br />
-            <em className="italic text-[#d6b673]">{schoolName}.</em>
+            <em className="italic text-[#d6b673]">{t("auth.register.joinAside.titleLine2", { school: schoolName })}</em>
           </>
         ),
         points: [
-          "Your courses, due dates and grades in one view",
-          "Submit work and take quizzes online",
-          "Your transcript and certificates when you finish",
-          "Only you and your school can see your records",
+          t("auth.register.joinAside.point1"),
+          t("auth.register.joinAside.point2"),
+          t("auth.register.joinAside.point3"),
+          t("auth.register.joinAside.point4"),
         ],
-        note: "Your account is linked to this school as soon as it's created.",
+        note: t("auth.register.joinAside.note"),
       }
     : {
-        eyebrow: "Starting a school",
+        eyebrow: t("auth.register.startAside.eyebrow"),
         title: (
           <>
-            Create your account.
+            {t("auth.register.startAside.titleLine1")}
             <br />
-            <em className="italic text-[#d6b673]">Then your school.</em>
+            <em className="italic text-[#d6b673]">{t("auth.register.startAside.titleLine2")}</em>
           </>
         ),
         points: [
-          "Create your personal account first",
-          "Tell us your school's name and purpose",
-          "A platform administrator reviews the request",
-          "Once approved, add your branding, programs and people",
+          t("auth.register.startAside.point1"),
+          t("auth.register.startAside.point2"),
+          t("auth.register.startAside.point3"),
+          t("auth.register.startAside.point4"),
         ],
-        note: "Joining an existing school? Use the invitation link your school emailed you.",
+        note: t("auth.register.startAside.note"),
       };
 
   return (
     <AuthShell aside={aside}>
-      <AuthHeading eyebrow={schoolName ? "Join your school" : "Get started"} title="Create your account">
+      <AuthHeading
+        eyebrow={schoolName ? t("public.cta.joinSchool") : t("auth.register.getStarted")}
+        title={t("auth.register.title")}
+      >
         {schoolName ? (
-          <>
-            You're joining <span className="font-semibold text-ink">{schoolName}</span>.
-          </>
+          rich(t("auth.register.joining", { school: schoolName }), {
+            b: (s) => <span className="font-semibold text-ink">{s}</span>,
+          })
         ) : (
-          <>It takes a minute.{params.get("next") ? "" : " Next, you'll tell us about your school."}</>
+          <>{params.get("next") ? t("auth.register.takesAMinute") : t("auth.register.takesAMinuteNext")}</>
         )}
       </AuthHeading>
 
@@ -170,9 +172,9 @@ export default function Register() {
               name="firstName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className={authLabel}>First name</FormLabel>
+                  <FormLabel className={authLabel}>{t("auth.fields.firstName")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Jane" autoComplete="given-name" className={authInput} {...field} />
+                    <Input placeholder={t("auth.fields.firstNamePlaceholder")} autoComplete="given-name" className={authInput} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -183,9 +185,9 @@ export default function Register() {
               name="lastName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className={authLabel}>Last name</FormLabel>
+                  <FormLabel className={authLabel}>{t("auth.fields.lastName")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Doe" autoComplete="family-name" className={authInput} {...field} />
+                    <Input placeholder={t("auth.fields.lastNamePlaceholder")} autoComplete="family-name" className={authInput} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -197,10 +199,10 @@ export default function Register() {
             name="email"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className={authLabel}>Email</FormLabel>
+                <FormLabel className={authLabel}>{t("auth.fields.email")}</FormLabel>
                 <FormControl>
                   <Input
-                    placeholder="name@example.com"
+                    placeholder={t("auth.fields.emailPlaceholder")}
                     type="email"
                     autoComplete="email"
                     className={authInput}
@@ -216,9 +218,9 @@ export default function Register() {
             name="phone"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className={authLabel}>Phone number</FormLabel>
+                <FormLabel className={authLabel}>{t("auth.fields.phone")}</FormLabel>
                 <FormControl>
-                  <Input placeholder="+1 555 000 0000" type="tel" autoComplete="tel" className={authInput} {...field} />
+                  <Input placeholder={t("auth.fields.phonePlaceholder")} type="tel" autoComplete="tel" className={authInput} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -229,10 +231,10 @@ export default function Register() {
             name="password"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className={authLabel}>Password</FormLabel>
+                <FormLabel className={authLabel}>{t("auth.fields.password")}</FormLabel>
                 <FormControl>
                   <Input
-                    placeholder="At least 6 characters"
+                    placeholder={t("auth.fields.atLeastChars", { count: 6 })}
                     type="password"
                     autoComplete="new-password"
                     className={authInput}
@@ -246,17 +248,20 @@ export default function Register() {
           <div className="pt-2">
             <button type="submit" className={authSubmit} disabled={isLoading}>
               {isLoading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              Create account
+              {t("auth.register.submit")}
             </button>
           </div>
         </form>
       </Form>
 
       <p className="mt-8 border-t border-hairline pt-6 text-sm text-ink-soft">
-        Already have an account?{" "}
-        <Link href="/auth/login" className={inlineLink}>
-          Sign in
-        </Link>
+        {rich(t("public.home.hero.haveAccount"), {
+          link: (s) => (
+            <Link href="/auth/login" className={inlineLink}>
+              {s}
+            </Link>
+          ),
+        })}
       </p>
     </AuthShell>
   );

@@ -1,0 +1,53 @@
+{
+  "cert": {
+    "docTitle": "Verificar um certificado · SolomonQuest",
+    "unavailable": "A verificação está indisponível no momento. Tente novamente em instantes.",
+    "eyebrow": "Consulta de certificado",
+    "title": "Verificar um certificado",
+    "lead": "Todo certificado emitido pelo SolomonQuest tem um número único. Digite-o para ver a quem foi concedido, por qual escola e se ainda é válido.",
+    "number": "Número do certificado",
+    "placeholder": "ex.: SQ-AB12-CD34-EF56",
+    "submit": "Verificar",
+    "checking": "Verificando…",
+    "notFoundTitle": "Nenhum certificado encontrado",
+    "notFoundBody": "Não encontramos um certificado com o número <code>{{code}}</code>. Confira se foi digitado exatamente como está impresso, com os hifens.",
+    "valid": "Certificado válido",
+    "revoked": "Este certificado foi revogado",
+    "validNote": "Emitido pela escola indicada abaixo, por meio do SolomonQuest.",
+    "revokedOn": "Revogado em {{date}}",
+    "noLongerValid": "Ele não é mais válido.",
+    "awardedTo": "Concedido a",
+    "course": "Curso",
+    "program": "Programa",
+    "issued": "Emitido em",
+    "questions": "Dúvidas sobre um certificado? Fale com a escola que o emitiu. <link>Central de ajuda</link>"
+  },
+  "certPage": {
+    "copied": "Link de verificação copiado",
+    "copyFailed": "Não foi possível copiar o link",
+    "copyLink": "Copiar link de verificação",
+    "downloadPdf": "Baixar PDF",
+    "notFound": "Certificado não encontrado",
+    "mayBeRemoved": "Ele pode ter sido removido.",
+    "validIssued": "Válido · emitido em {{date}}",
+    "revoked": "Revogado",
+    "revokedOn": "Revogado em {{date}}",
+    "tip": "Dica: na janela de impressão, escolha <b>Salvar como PDF</b>, paisagem, sem margens."
+  },
+  "transcript": {
+    "notFound": "Não encontrado",
+    "requestFailed": "A solicitação falhou",
+    "eyebrow": "Histórico escolar",
+    "lead": "Digite o e-mail da plataforma e o código de aluno que sua escola forneceu.",
+    "email": "E-mail da plataforma",
+    "emailPlaceholder": "ex.: joao.s@solomonquest.com",
+    "studentId": "Código de aluno",
+    "studentIdPlaceholder": "ex.: SQ-00123456",
+    "submit": "Ver histórico",
+    "id": "Código: {{id}}",
+    "empty": "Ainda não há registros no histórico.",
+    "na": "N/D",
+    "another": "Consultar outro",
+    "certInstead": "Quer verificar um certificado? <link>Verificar um certificado</link>"
+  }
+}

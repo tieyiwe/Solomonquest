@@ -1,0 +1,236 @@
+{
+  "cta": {
+    "createSchool": "Créer votre école",
+    "joinSchool": "Rejoindre votre école",
+    "signIn": "Se connecter",
+    "goToDashboard": "Aller au tableau de bord",
+    "verifyCertificate": "Vérifier un certificat",
+    "backToHome": "Retour à l'accueil"
+  },
+  "nav": {
+    "features": "Fonctionnalités",
+    "roles": "Pour qui",
+    "trust": "Confiance",
+    "faq": "Questions",
+    "help": "Aide",
+    "main": "Principal",
+    "mobile": "Menu mobile",
+    "footer": "Pied de page",
+    "home": "Accueil SolomonQuest",
+    "skipToContent": "Aller au contenu",
+    "openMenu": "Ouvrir le menu",
+    "closeMenu": "Fermer le menu"
+  },
+  "footer": {
+    "tagline": "Un seul endroit pour diriger une école : admissions, enseignement, dossiers, frais de scolarité et communication avec les familles, au nom de l'école.",
+    "byline": "Une plateforme de la Harvest School of Ministries and Missions (HSMM).",
+    "start": "Commencer",
+    "checkRecord": "Vérifier un document",
+    "viewTranscript": "Voir votre relevé de notes",
+    "support": "Assistance",
+    "helpCenter": "Centre d'aide",
+    "poweredBy": "Propulsé par TIBLOGICS",
+    "appearance": "Apparence",
+    "light": "Clair",
+    "dark": "Sombre",
+    "system": "Système"
+  },
+  "seo": {
+    "defaultDescription": "SolomonQuest — La plateforme d'apprentissage moderne pour les écoles. Cours, quiz, discussions et plus encore."
+  },
+  "illustration": {
+    "label": "Illustration d'un tableau de bord d'école dans SolomonQuest",
+    "caption": "Un exemple de vue administrateur : des candidatures avec leur statut, un graphique de notes et le suivi des frais de scolarité, avec un badge de certificat vérifié.",
+    "approved": "Acceptée",
+    "inReview": "En examen",
+    "new": "Nouvelle",
+    "admissions": "Admissions",
+    "applications": "Candidatures du trimestre",
+    "fallTerm": "Trimestre d'automne",
+    "gradebook": "Notes",
+    "tuition": "Scolarité",
+    "receiptSent": "Reçu envoyé",
+    "certificateVerified": "Certificat vérifié"
+  },
+  "home": {
+    "metaTitle": "La plateforme de l'école",
+    "metaDescription": "SolomonQuest réunit admissions, cours, notes, frais de scolarité et communication avec les familles en un seul endroit, au nom de votre école.",
+    "hero": {
+      "eyebrow": "La plateforme de l'école",
+      "title": "Toute votre école, en un seul lieu <em>serein</em>.",
+      "lead": "SolomonQuest réunit admissions, cours, notes, frais de scolarité et communication avec les familles, au nom de votre école. Direction, enseignants, élèves et parents voient chacun ce qui compte pour eux, et rien de ce qu'ils ne devraient pas voir.",
+      "haveAccount": "Vous avez déjà un compte ? <link>Se connecter</link>"
+    },
+    "glance": {
+      "label": "En bref",
+      "roles": { "title": "Accès selon le rôle", "body": "Administrateurs, enseignants, élèves, parents" },
+      "separate": { "title": "Séparé par école", "body": "Aucune école ne voit les dossiers d'une autre" },
+      "encrypted": { "title": "Chiffré en transit", "body": "HTTPS sur chaque page" },
+      "verifiable": { "title": "Certificats vérifiables", "body": "Vérifiés en ligne par leur numéro" }
+    },
+    "features": {
+      "eyebrow": "Fonctionnalités",
+      "title": "Tout ce dont une école a besoin, de la première candidature au dernier certificat.",
+      "lead": "Fini le patchwork de tableurs, de liens de paiement et de groupes de discussion. Un seul système qui connaît vos élèves, vos cours et vos finances.",
+      "admissions": {
+        "title": "Admissions",
+        "body": "Un formulaire de candidature en ligne que vous concevez, les tarifs des programmes affichés d'emblée et des frais de dossier facultatifs réglés via Stripe sur le compte de votre école."
+      },
+      "courses": {
+        "title": "Cours et enseignement",
+        "body": "Leçons, devoirs, quiz avec banques de questions, présences et cours vidéo en direct, organisés par programme et par période."
+      },
+      "grades": {
+        "title": "Notes et dossiers",
+        "body": "Un carnet de notes pour les enseignants, des relevés de notes pour les élèves et des certificats dotés d'un numéro que chacun peut vérifier en ligne."
+      },
+      "tuition": {
+        "title": "Frais de scolarité",
+        "body": "Enregistrez des paiements en une fois ou en plusieurs versements, envoyez des reçus et rappelez aux familles un solde dû, avec ou sans paiement par carte en ligne."
+      },
+      "community": {
+        "title": "Communauté",
+        "body": "Annonces, discussion, forum et messages privés, pour que les échanges sur l'apprentissage restent au même endroit."
+      },
+      "brand": {
+        "title": "Votre nom, votre image",
+        "body": "Votre logo et vos couleurs dans l'application, et une page publique avec vos polices et vos programmes sur solomonquest.com/votre-ecole."
+      }
+    },
+    "roles": {
+      "eyebrow": "Pour qui",
+      "title": "Une école, quatre vues. Chacune claire.",
+      "lead": "Tout le monde se connecte à la même école, et chacun voit les outils propres à son rôle.",
+      "leaders": {
+        "who": "Direction",
+        "lead": "Voyez toute l'école et pilotez-la depuis un seul endroit.",
+        "p1": "Examiner les candidatures et les accepter avec un e-mail de bienvenue",
+        "p2": "Configurer programmes, périodes, cours et personnel",
+        "p3": "Suivre les frais de scolarité, les reçus et les comptes de l'école",
+        "p4": "Inviter des personnes une à une ou les importer en masse"
+      },
+      "teachers": {
+        "who": "Enseignants",
+        "lead": "Consacrez votre temps à enseigner, pas à la paperasse.",
+        "p1": "Publier leçons, devoirs et quiz",
+        "p2": "Noter dans un seul carnet et donner un retour",
+        "p3": "Faire l'appel et animer des cours en direct",
+        "p4": "Écrire aux élèves et publier des annonces"
+      },
+      "students": {
+        "who": "Élèves",
+        "lead": "Sachez toujours ce qui vous attend et où vous en êtes.",
+        "p1": "Cours, échéances et notes sur un seul écran",
+        "p2": "Rendre ses travaux et faire des quiz en ligne",
+        "p3": "Votre relevé de notes et vos certificats, prêts à partager",
+        "p4": "Postuler dans une école et payer les frais en ligne"
+      },
+      "parents": {
+        "who": "Parents",
+        "lead": "Suivez de près les progrès de votre enfant.",
+        "p1": "Une vue parent des notes et des bulletins de progression",
+        "p2": "Solde des frais de scolarité et reçus",
+        "p3": "Des nouvelles par e-mail, si l'école les active",
+        "p4": "Tous vos enfants liés, avec une seule connexion"
+      }
+    },
+    "trust": {
+      "eyebrow": "Puis-je lui faire confiance ?",
+      "title": "Les dossiers des élèves méritent un lieu soigné.",
+      "lead": "Notes, paiements et données personnelles comptent parmi les informations les plus confidentielles d'une école. Voici comment SolomonQuest en prend soin.",
+      "separate": {
+        "title": "Les données de chaque école restent séparées",
+        "body": "Chaque école dispose de son propre espace. Les membres d'une école ne peuvent pas voir les élèves, les cours ou les dossiers d'une autre."
+      },
+      "roles": {
+        "title": "Chacun voit ce que son rôle permet",
+        "body": "Administrateurs, enseignants, élèves et parents ont chacun leur propre vue. Un parent voit ses enfants ; un élève voit son propre travail."
+      },
+      "encrypted": {
+        "title": "Connexions chiffrées",
+        "body": "Chaque page et chaque connexion passent par HTTPS. Les paiements par carte passent par Stripe Checkout : les numéros de carte ne transitent jamais par SolomonQuest."
+      },
+      "records": {
+        "title": "Des documents fiables pour tous",
+        "body": "Chaque certificat porte un numéro que chacun, par exemple un employeur ou une autre école, peut vérifier sur notre page de vérification."
+      }
+    },
+    "start": {
+      "eyebrow": "Pour commencer",
+      "title": "Trois étapes vers le nouveau foyer de votre école.",
+      "stepLabel": "Étape {{n}} :",
+      "tell": {
+        "title": "Présentez-nous votre école",
+        "body": "Créez un compte et envoyez une courte demande avec le nom et la vocation de votre école."
+      },
+      "review": {
+        "title": "Nous l'examinons",
+        "body": "Un administrateur de la plateforme examine chaque nouvelle école avant sa mise en ligne. Vous recevrez une réponse par e-mail."
+      },
+      "make": {
+        "title": "Personnalisez-la",
+        "body": "Ajoutez votre logo et vos couleurs, configurez programmes et cours, puis invitez votre personnel, vos élèves et les parents."
+      },
+      "joinTitle": "Vous rejoignez plutôt une école ?",
+      "joinBody": "Utilisez le lien d'invitation que votre école vous a envoyé par e-mail, ou trouvez votre école et créez votre compte."
+    },
+    "schools": {
+      "eyebrow": "Écoles",
+      "title": "Les écoles sur SolomonQuest",
+      "lead": "Consultez la page d'une école pour voir ses programmes et postuler.",
+      "cardSub": "Programmes et candidatures",
+      "emptyTitle": "Aucune école pour l'instant",
+      "emptyBody": "Les écoles qui publient une page publique apparaîtront ici."
+    },
+    "faq": {
+      "eyebrow": "Questions",
+      "title": "De bonnes questions, des réponses simples.",
+      "lead": "Une autre question ? Le <link>centre d'aide</link> propose des guides pas à pas pour chaque rôle.",
+      "who": {
+        "q": "À qui s'adresse SolomonQuest ?",
+        "a": "À toute école qui souhaite un seul endroit pour les admissions, l'enseignement, les dossiers, les frais de scolarité et la communication : d'une petite école de ministère ou d'un institut de formation à une école primaire ou secondaire."
+      },
+      "start": {
+        "q": "Comment ouvrir une école ?",
+        "a": "Créez un compte, puis envoyez une demande avec le nom de votre école. Un administrateur de la plateforme examine chaque nouvelle école avant sa mise en ligne, et vous serez prévenu par e-mail quand la vôtre sera prête."
+      },
+      "join": {
+        "q": "Je suis élève, enseignant ou parent. Comment accéder ?",
+        "a": "La plupart des gens arrivent par le lien d'invitation que leur école envoie par e-mail. Les élèves peuvent aussi trouver leur école sur la page « Rejoindre votre école » et y créer un compte."
+      },
+      "records": {
+        "q": "Qui peut voir les dossiers des élèves ?",
+        "a": "Seules les personnes de cette école, et seulement ce que leur rôle permet : le personnel de l'école, l'élève et les parents liés à cet élève. Les écoles ne voient pas les données les unes des autres."
+      },
+      "payments": {
+        "q": "Comment les paiements sont-ils gérés ?",
+        "a": "Les frais de dossier et les frais de scolarité payés en ligne passent par Stripe, directement sur le compte Stripe de l'école. Les écoles peuvent aussi enregistrer des paiements en espèces, par virement ou par mobile money, et envoyer des reçus, sans Stripe."
+      },
+      "brand": {
+        "q": "Notre école peut-elle utiliser son propre nom et ses couleurs ?",
+        "a": "Oui. Votre école dispose d'une page publique avec votre logo, vos couleurs, vos polices, vos programmes et un formulaire de candidature, et l'application elle-même adopte vos couleurs pour votre personnel et vos élèves."
+      },
+      "verify": {
+        "q": "Comment vérifier qu'un certificat est authentique ?",
+        "a": "Chaque certificat porte un numéro unique. N'importe qui peut le saisir sur la page de vérification pour voir à qui il a été délivré, par quelle école, et s'il est toujours valide."
+      },
+      "maker": {
+        "q": "Qui est derrière SolomonQuest ?",
+        "a": "SolomonQuest est une plateforme de la Harvest School of Ministries and Missions (HSMM), conçue et exploitée avec TIBLOGICS."
+      }
+    },
+    "about": {
+      "eyebrow": "À propos",
+      "title": "Conçu par une école, pour les écoles.",
+      "body": "SolomonQuest est une plateforme de la Harvest School of Ministries and Missions (HSMM), qui y gère ses propres cours et admissions. Son nom rend hommage à Salomon, qui demanda la sagesse :",
+      "quote": "« Voici le commencement de la sagesse : acquiers la sagesse. »",
+      "reference": "(Proverbes 4:7)",
+      "visitHsmm": "Découvrir HSMM sur SolomonQuest"
+    },
+    "closing": {
+      "eyebrow": "Commencer",
+      "title": "Offrez à votre école le foyer qu'elle mérite.",
+      "lead": "Envoyez votre demande dès aujourd'hui. Une fois acceptée, vous ajoutez votre identité visuelle, vos programmes et vos équipes à votre rythme."
+    }
+  }
+}
