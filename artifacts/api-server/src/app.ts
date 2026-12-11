@@ -63,6 +63,8 @@ const tooMany = { error: "Too many requests. Please wait a few minutes and try a
 const emailSendingLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 60, message: tooMany });
 const publicSubmissionLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, message: tooMany });
 const heavyWorkLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: tooMany });
+// Chat translation: a screenful per request; generous for scrolling, but caps paid model calls.
+const chatTranslateLimiter = rateLimit({ windowMs: 60 * 1000, max: 40, message: tooMany });
 const EMAIL_SENDING_PATHS = [
   /^\/invitations(\/bulk)?\/?$/,
   /^\/bulk-import\/[^/]+\/commit\/?$/,
@@ -164,6 +166,7 @@ app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api/transcripts/verify", transcriptVerifyLimiter);
+app.use("/api/chat/translate", chatTranslateLimiter);
 app.use("/api", apiLimiter);
 app.use("/api", limitWrites(emailSendingLimiter, EMAIL_SENDING_PATHS));
 app.use("/api", limitWrites(publicSubmissionLimiter, PUBLIC_SUBMISSION_PATHS));

@@ -303,7 +303,15 @@ select * from (values
     exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='profiles' and column_name='locale')
     and exists (select 1 from information_schema.columns
-      where table_schema='public' and table_name='schools' and column_name='default_locale'))
+      where table_schema='public' and table_name='schools' and column_name='default_locale')),
+
+  ('chat-translations.sql: chat_message_translations (RLS on) + chat_messages.lang + profiles.chat_auto_translate',
+    exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='chat_message_translations' and c.relrowsecurity)
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='chat_messages' and column_name='lang')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='profiles' and column_name='chat_auto_translate'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;
