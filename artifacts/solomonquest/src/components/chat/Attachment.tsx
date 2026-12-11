@@ -1,10 +1,58 @@
-import { memo, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Download, FileText, ImageOff, Loader2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { SafeImage } from "@/components/common/SafeImage";
 import type { ChatMessage } from "./types";
 import { fileExtension, formatFileSize, isImageAttachment } from "./format";
 import { t } from "@/i18n";
+import { apiFetch } from "./chatApi";
+import { openFreshLink } from "@/lib/privateFiles";
+
+const isHttp = (u: string | null | undefined): u is string => !!u && /^(https?:|blob:|data:)/i.test(u);
+
+async function freshAttachmentUrl(messageId: string): Promise<string> {
+  const res = await apiFetch(`/api/chat/messages/${encodeURIComponent(messageId)}/attachment`);
+  if (!res.ok) throw new Error(String(res.status));
+  const body = (await res.json()) as { url?: string };
+  if (!body.url) throw new Error("no url");
+  return body.url;
+}
+
+/**
+ * Attachments live in private storage behind links that expire after an hour.
+ * Messages that arrive live carry only the storage path, so ask the API for a
+ * link; if a link has expired (the image fails to load), get a new one once.
+ */
+function useAttachmentUrl(msg: ChatMessage) {
+  const stored = msg.attachmentUrl ?? null;
+  const [url, setUrl] = useState<string | null>(isHttp(stored) ? stored : null);
+  const retried = useRef(false);
+  const canFetch = !!stored && !msg._uploading && !msg._optimistic;
+
+  useEffect(() => {
+    retried.current = false;
+    if (isHttp(stored)) {
+      setUrl(stored);
+      return;
+    }
+    setUrl(null);
+    if (!canFetch) return;
+    let alive = true;
+    freshAttachmentUrl(msg.id).then((u) => alive && setUrl(u), () => {});
+    return () => {
+      alive = false;
+    };
+  }, [stored, canFetch, msg.id]);
+
+  const onBroken = useCallback(() => {
+    if (retried.current || !canFetch) return;
+    retried.current = true;
+    freshAttachmentUrl(msg.id).then(setUrl, () => {});
+  }, [canFetch, msg.id]);
+
+  const open = useCallback(() => openFreshLink(() => freshAttachmentUrl(msg.id), url), [msg.id, url]);
+  return { url, onBroken, open, canFetch };
+}
 
 function ProgressBar({ value }: { value: number }) {
   return (
@@ -79,15 +127,16 @@ export const AttachmentView = memo(function AttachmentView({
   const isImage = isImageAttachment(msg.attachmentType);
   const name = msg.attachmentName ?? t("chat.attachment.attachment");
   const progress = msg._progress ?? 0;
+  const file = useAttachmentUrl(msg);
 
   if (isImage) {
-    const src = msg._previewUrl ?? msg.attachmentUrl ?? undefined;
+    const src = msg._previewUrl ?? file.url ?? undefined;
     return (
       <>
         <button
           type="button"
-          onClick={() => msg.attachmentUrl && setOpen(true)}
-          disabled={!msg.attachmentUrl}
+          onClick={() => file.url && setOpen(true)}
+          disabled={!file.url}
           className="relative block mt-1 rounded-xl overflow-hidden border bg-muted max-w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={t("chat.attachment.openImage", { name })}
         >
@@ -95,6 +144,7 @@ export const AttachmentView = memo(function AttachmentView({
             src={src}
             alt={name}
             loading="lazy"
+            onError={file.onBroken}
             className="block w-[240px] sm:w-[300px] max-w-full aspect-[4/3] object-cover bg-muted"
             fallback={
               <span className="flex items-center gap-2 px-3 py-6 w-[220px] text-sm text-muted-foreground">
@@ -109,8 +159,8 @@ export const AttachmentView = memo(function AttachmentView({
             </span>
           )}
         </button>
-        {msg.attachmentUrl && (
-          <ImageLightbox url={msg.attachmentUrl} name={name} open={open} onOpenChange={setOpen} />
+        {file.url && (
+          <ImageLightbox url={file.url} name={name} open={open} onOpenChange={setOpen} />
         )}
       </>
     );
@@ -138,7 +188,7 @@ export const AttachmentView = memo(function AttachmentView({
           </span>
         )}
       </span>
-      {!msg._uploading && msg.attachmentUrl && (
+      {!msg._uploading && (file.url || file.canFetch) && (
         <span
           className={`h-10 w-10 rounded-lg flex items-center justify-center shrink-0 ${
             own ? "hover:bg-primary-foreground/10" : "hover:bg-muted"
@@ -155,13 +205,19 @@ export const AttachmentView = memo(function AttachmentView({
     own ? "border-primary-foreground/20" : "bg-card hover:bg-muted/60"
   } transition-colors`;
 
-  if (msg._uploading || !msg.attachmentUrl) return <div className={cls}>{card}</div>;
+  if (msg._uploading || !(file.url || file.canFetch)) return <div className={cls}>{card}</div>;
   return (
     <a
-      href={msg.attachmentUrl}
+      href={file.url ?? "#"}
       target="_blank"
       rel="noopener noreferrer"
       download={name}
+      onClick={(e) => {
+        // A link from the message list may have expired; fetch a fresh one.
+        if (!file.canFetch) return;
+        e.preventDefault();
+        void file.open();
+      }}
       className={cls}
       aria-label={msg.attachmentSize ? t("chat.attachment.downloadWithSize", { name, size: formatFileSize(msg.attachmentSize) }) : t("chat.attachment.download", { name })}
     >
