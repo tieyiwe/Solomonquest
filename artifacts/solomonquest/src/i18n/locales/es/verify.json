@@ -35,19 +35,27 @@
     "tip": "Consejo: en el cuadro de impresión elija <b>Guardar como PDF</b>, horizontal, sin márgenes."
   },
   "transcript": {
-    "notFound": "No encontrado",
+    "notFound": "Este código para compartir no es válido. Compruebe que lo escribió correctamente. También puede haber caducado o haber sido retirado por el estudiante.",
     "requestFailed": "La solicitud falló",
     "eyebrow": "Historiales académicos",
-    "lead": "Ingrese el correo de la plataforma y el ID único de estudiante que le dio su escuela.",
-    "email": "Correo de la plataforma",
-    "emailPlaceholder": "p. ej., juan.p@solomonquest.com",
-    "studentId": "ID único de estudiante",
-    "studentIdPlaceholder": "p. ej., SQ-00123456",
+    "lead": "Ingrese el código para compartir el expediente que le dio el estudiante. Los estudiantes crean estos códigos desde su página de expediente en SolomonQuest.",
     "submit": "Ver historial",
     "id": "ID: {{id}}",
     "empty": "Aún no hay registros en el historial.",
     "na": "N/D",
     "another": "Consultar otro",
-    "certInstead": "¿Quiere verificar un certificado? <link>Verificar un certificado</link>"
+    "certInstead": "¿Quiere verificar un certificado? <link>Verificar un certificado</link>",
+    "tooMany": "Demasiados intentos. Espere unos minutos e inténtelo de nuevo.",
+    "code": "Código para compartir",
+    "codePlaceholder": "p. ej. K7P2-XM9Q",
+    "codeHelp": "8 letras y números. Los guiones y las mayúsculas son opcionales.",
+    "completedOn": "Completado el {{date}}",
+    "issuedNote": "Emitido por la escuela indicada arriba a través de SolomonQuest el {{date}}.",
+    "validUntil": "Este código para compartir es válido hasta el {{date}}.",
+    "gpa": "Promedio acumulado (GPA)",
+    "overall": "Promedio general",
+    "credits_one": "{{count}} crédito",
+    "credits_other": "{{count}} créditos",
+    "inProgress": "En curso"
   }
 }

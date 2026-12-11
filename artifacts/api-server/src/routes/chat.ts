@@ -8,27 +8,24 @@ import { scanFile } from "../lib/fileScan";
 import { logger } from "../lib/logger";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
+import {
+  CHAT_ATTACHMENTS_BUCKET,
+  SIGNED_URL_TTL_SECONDS,
+  ensurePrivateBucket,
+  signPath,
+  signPaths,
+  storedPathIn,
+} from "../lib/privateFiles";
 
 const router: IRouter = Router();
 
-const ATTACHMENTS_BUCKET = "chat-attachments";
+const ATTACHMENTS_BUCKET = CHAT_ATTACHMENTS_BUCKET;
 
-let bucketReady: Promise<void> | null = null;
-/** Lazily ensures the storage bucket exists — created on first use rather
- * than requiring a manual dashboard step. */
+/** Lazily ensures the (private) storage bucket exists — created on first use
+ * rather than requiring a manual dashboard step. private-files.sql makes an
+ * existing public one private. */
 function ensureAttachmentsBucket(): Promise<void> {
-  if (!bucketReady) {
-    bucketReady = supabaseAdmin.storage
-      .createBucket(ATTACHMENTS_BUCKET, { public: true, fileSizeLimit: ATTACHMENT_MAX_BYTES })
-      .then(() => undefined)
-      .catch((err) => {
-        // "already exists" is expected after the first successful call
-        if (!String(err?.message ?? err).toLowerCase().includes("already exists")) {
-          logger.error({ err }, "Failed to create chat-attachments bucket");
-        }
-      });
-  }
-  return bucketReady;
+  return ensurePrivateBucket(ATTACHMENTS_BUCKET, ATTACHMENT_MAX_BYTES);
 }
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -102,37 +99,35 @@ function deletedPlaceholder(m: Record<string, unknown>, channelId: string, reply
 
 /**
  * The object path inside the chat-attachments bucket for a stored
- * attachment URL, or null when the URL isn't one of ours. Only paths under
- * that bucket, on this project's storage host, under the message's own
- * channel folder (how uploads are named) are ever returned.
+ * attachment value — the storage path (stored from now on) or an older
+ * public URL on this project's storage host — or null when it isn't one of
+ * ours. Only paths under the message's own channel folder (how uploads are
+ * named) are ever returned.
  */
-function chatAttachmentPath(url: unknown, channelId: string): string | null {
-  if (typeof url !== "string" || !url) return null;
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return null;
+function chatAttachmentPath(stored: unknown, channelId: string): string | null {
+  return storedPathIn(stored, ATTACHMENTS_BUCKET, `${channelId}/`);
+}
+
+/**
+ * Signed URLs for the attachments of a page of messages (one storage call),
+ * keyed by message id. The bucket is private, so lists hand out these
+ * short-lived links in place of the stored value;
+ * GET /chat/messages/:id/attachment issues a fresh one later.
+ */
+async function signMessageAttachments(rows: Record<string, unknown>[], channelId: string): Promise<Map<string, string>> {
+  const pathByMessage = new Map<string, string>();
+  for (const m of rows) {
+    if (isDeletedRow(m)) continue;
+    const p = chatAttachmentPath(m.attachment_url, channelId);
+    if (p) pathByMessage.set(m.id as string, p);
   }
-  const projectUrl = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
-  if (projectUrl) {
-    try {
-      if (new URL(projectUrl).host !== parsed.host) return null;
-    } catch {
-      return null;
-    }
+  const signed = await signPaths(ATTACHMENTS_BUCKET, Array.from(pathByMessage.values()));
+  const out = new Map<string, string>();
+  for (const [id, p] of pathByMessage) {
+    const url = signed.get(p);
+    if (url) out.set(id, url);
   }
-  const prefix = `/storage/v1/object/public/${ATTACHMENTS_BUCKET}/`;
-  if (!parsed.pathname.startsWith(prefix)) return null;
-  let path: string;
-  try {
-    path = decodeURIComponent(parsed.pathname.slice(prefix.length));
-  } catch {
-    return null;
-  }
-  if (!path || path.startsWith("/") || path.split("/").some((seg) => seg === ".." || seg === ".")) return null;
-  if (!path.startsWith(`${channelId}/`)) return null;
-  return path;
+  return out;
 }
 
 // ─── GET /chat/channels ──────────────────────────────────────────────────────
@@ -684,7 +679,10 @@ router.get(
       }
     }
 
-    const reactionsByMessage = await fetchReactions(messageIds);
+    const [reactionsByMessage, attachmentUrls] = await Promise.all([
+      fetchReactions(messageIds),
+      signMessageAttachments(messages as Record<string, unknown>[], channelId),
+    ]);
 
     const result = (messages ?? []).map((m: Record<string, unknown>) => {
       if (isDeletedRow(m)) return deletedPlaceholder(m, channelId, replyCounts[m.id as string] ?? 0);
@@ -698,7 +696,7 @@ router.get(
         editedAt: m.edited_at ?? null,
         replyCount: replyCounts[m.id as string] ?? 0,
         createdAt: m.created_at,
-        attachmentUrl: m.attachment_url ?? null,
+        attachmentUrl: attachmentUrls.get(m.id as string) ?? null,
         attachmentName: m.attachment_name ?? null,
         attachmentType: m.attachment_type ?? null,
         attachmentSize: m.attachment_size ?? null,
@@ -900,7 +898,7 @@ router.post(
     const safeName = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
     const path = `${channelId}/${Date.now()}-${safeName}`;
 
-    // The mimetype is client-claimed and the bucket is public: storing an
+    // The mimetype is client-claimed: storing an
     // HTML/SVG/XML/JS upload under its own type made the attachment link
     // render active content when opened. Serve those as opaque downloads.
     // Any "+xml" type (e.g. application/rss+xml) is rendered as a document
@@ -918,8 +916,6 @@ router.post(
       return;
     }
 
-    const { data: publicUrlData } = supabaseAdmin.storage.from(ATTACHMENTS_BUCKET).getPublicUrl(path);
-
     const { data: message, error } = await supabaseAdmin
       .from("chat_messages")
       .insert({
@@ -927,7 +923,9 @@ router.post(
         sender_id: req.userId,
         content: req.file.originalname,
         thread_parent_id: threadParentId ?? null,
-        attachment_url: publicUrlData.publicUrl,
+        // The storage path, not a URL: the bucket is private, and readers
+        // get short-lived signed URLs (lists, GET /chat/messages/:id/attachment).
+        attachment_url: path,
         attachment_name: req.file.originalname,
         attachment_type: req.file.mimetype,
         attachment_size: req.file.size,
@@ -960,6 +958,7 @@ router.post(
     }
 
     const profile = message.profiles as unknown as Record<string, unknown> | null;
+    const signedUrl = await signPath(ATTACHMENTS_BUCKET, path);
 
     res.status(201).json({
       id: message.id,
@@ -969,7 +968,9 @@ router.post(
       isEdited: message.is_edited ?? false,
       editedAt: message.edited_at ?? null,
       createdAt: message.created_at,
-      attachmentUrl: message.attachment_url,
+      attachmentUrl: signedUrl,
+      attachmentPath: path,
+      attachmentUrlExpiresIn: SIGNED_URL_TTL_SECONDS,
       attachmentName: message.attachment_name,
       attachmentType: message.attachment_type,
       attachmentSize: message.attachment_size,
@@ -1029,7 +1030,10 @@ router.get(
     }
 
     const replyIds = (replies ?? []).map((m: Record<string, unknown>) => m.id as string);
-    const reactionsByMessage = await fetchReactions(replyIds);
+    const [reactionsByMessage, attachmentUrls] = await Promise.all([
+      fetchReactions(replyIds),
+      signMessageAttachments((replies ?? []) as Record<string, unknown>[], channelId),
+    ]);
 
     const result = (replies ?? []).map((m: Record<string, unknown>) => {
       if (isDeletedRow(m)) return deletedPlaceholder(m, channelId, 0);
@@ -1042,7 +1046,7 @@ router.get(
         isEdited: m.is_edited ?? false,
         editedAt: m.edited_at ?? null,
         createdAt: m.created_at,
-        attachmentUrl: m.attachment_url ?? null,
+        attachmentUrl: attachmentUrls.get(m.id as string) ?? null,
         attachmentName: m.attachment_name ?? null,
         attachmentType: m.attachment_type ?? null,
         attachmentSize: m.attachment_size ?? null,
@@ -1059,6 +1063,55 @@ router.get(
     });
 
     res.json(result);
+  }
+);
+
+// ─── GET /chat/messages/:messageId/attachment ────────────────────────────────
+// A fresh short-lived signed URL for a message's attachment, for members of
+// the message's channel only. Realtime-delivered messages carry the stored
+// storage path (not a usable URL), and signed URLs from the message list
+// expire after an hour, so the chat UI calls this to (re)open a file.
+
+router.get(
+  "/chat/messages/:messageId/attachment",
+  requireAuth, requireSchoolFeature("chat"),
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const messageId = Array.isArray(req.params.messageId) ? req.params.messageId[0] : req.params.messageId;
+    if (!isUUID(messageId)) {
+      res.status(404).json({ error: "Attachment not found" });
+      return;
+    }
+
+    const { data: message } = await supabaseAdmin
+      .from("chat_messages")
+      .select("*")
+      .eq("id", messageId)
+      .maybeSingle();
+
+    // One answer for "no such message" and "not a member", so ids can't be probed.
+    if (!message || !(await assertChannelMember(message.channel_id as string, req.userId!))) {
+      res.status(404).json({ error: "Attachment not found" });
+      return;
+    }
+
+    const path = isDeletedRow(message) ? null : chatAttachmentPath(message.attachment_url, message.channel_id as string);
+    if (!path) {
+      res.status(404).json({ error: "Attachment not found" });
+      return;
+    }
+
+    const url = await signPath(ATTACHMENTS_BUCKET, path);
+    if (!url) {
+      res.status(502).json({ error: "Could not create a download link. Please try again." });
+      return;
+    }
+
+    res.json({
+      url,
+      name: message.attachment_name ?? null,
+      type: message.attachment_type ?? null,
+      expiresIn: SIGNED_URL_TTL_SECONDS,
+    });
   }
 );
 

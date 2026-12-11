@@ -311,7 +311,16 @@ select * from (values
     and exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='chat_messages' and column_name='lang')
     and exists (select 1 from information_schema.columns
-      where table_schema='public' and table_name='profiles' and column_name='chat_auto_translate'))
+      where table_schema='public' and table_name='profiles' and column_name='chat_auto_translate')),
+
+  ('transcript-shares.sql: transcript_shares (RLS on, code_hash unique)',
+    exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='transcript_shares' and c.relrowsecurity)
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='transcript_shares_code_hash_key')),
+
+  ('private-files.sql: submission-files + chat-attachments buckets private',
+    (select count(*) from storage.buckets
+      where id in ('submission-files', 'chat-attachments') and not public) = 2)
 
 ) as checks(migration, ok)
 order by ok asc, migration;

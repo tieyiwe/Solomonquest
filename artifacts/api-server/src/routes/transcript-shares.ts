@@ -1,0 +1,371 @@
+/**
+ * Transcript share codes (transcript-shares.sql).
+ *
+ *   GET    /transcripts/shares[?studentId=]   live shares (student: own; admin: a student of their school)
+ *   POST   /transcripts/shares                create one; the code is returned ONCE
+ *   DELETE /transcripts/shares/:id            revoke
+ *   POST   /transcripts/verify                PUBLIC, rate-limited (app.ts): { code } -> transcript
+ *
+ * The verify endpoint used to take a student's internal email + unique
+ * student ID — both visible to every classmate — and returned the full
+ * transcript including teacher feedback. It now takes only a share code the
+ * student chose to hand out, and returns only what an issued transcript
+ * shows: no feedback, no email, no submission data.
+ */
+import { Router, type IRouter, type Response } from "express";
+import { supabaseAdmin } from "../lib/supabase";
+import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { computeCourseGrade, percentToLetterGrade, percentToGpaPoints } from "../lib/gradingEngine";
+import { logger } from "../lib/logger";
+import {
+  SHARE_LABEL_MAX,
+  SHARE_MAX_ACTIVE,
+  generateShareCode,
+  hashShareCode,
+  normalizeShareCode,
+  shareLifetimeDays,
+} from "../lib/transcriptShares";
+
+const router: IRouter = Router();
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NOT_FOUND = "This share code isn't valid. It may have been mistyped, or it has expired or been withdrawn.";
+
+type Target = { ok: true; studentId: string; schoolId: string | null } | { ok: false; status: number; error: string };
+
+/**
+ * Whose shares the caller may manage. Students (and staff, who also have a
+ * transcript page) manage only their own; school admins those of students
+ * in THEIR school (from the caller's profile, never the request); super
+ * admins any student's.
+ */
+async function resolveTarget(req: AuthenticatedRequest, requestedStudentId: unknown): Promise<Target> {
+  const role = req.userRole;
+  const userId = req.userId;
+  if (!userId) return { ok: false, status: 401, error: "Unauthorized" };
+  const requested = typeof requestedStudentId === "string" && requestedStudentId ? requestedStudentId : null;
+
+  if (role === "student" || role === "staff") {
+    if (requested && requested !== userId) return { ok: false, status: 403, error: "You can only share your own transcript" };
+    return { ok: true, studentId: userId, schoolId: req.schoolId ?? null };
+  }
+
+  if (role === "admin" || role === "super_admin") {
+    if (!requested) return { ok: false, status: 400, error: "studentId is required" };
+    const { data: student } = await supabaseAdmin
+      .from("profiles")
+      .select("id, role, school_id")
+      .eq("id", requested)
+      .maybeSingle();
+    // Another school's student answers exactly like a missing one.
+    if (!student || (role === "admin" && (!req.schoolId || student.school_id !== req.schoolId))) {
+      return { ok: false, status: 404, error: "Student not found" };
+    }
+    if (student.role !== "student") return { ok: false, status: 400, error: "Transcripts can only be shared for students" };
+    return { ok: true, studentId: student.id as string, schoolId: (student.school_id as string | null) ?? null };
+  }
+
+  return { ok: false, status: 403, error: "Forbidden" };
+}
+
+function toShareJson(s: Record<string, unknown>) {
+  return {
+    id: s.id,
+    studentId: s.student_id,
+    label: s.label ?? null,
+    createdAt: s.created_at ?? null,
+    expiresAt: s.expires_at ?? null,
+    revokedAt: s.revoked_at ?? null,
+    viewCount: (s.view_count as number | null) ?? 0,
+    lastViewedAt: s.last_viewed_at ?? null,
+    createdBy: s.created_by ?? null,
+  };
+}
+
+function isLive(s: Record<string, unknown>, now = Date.now()): boolean {
+  if (s.revoked_at) return false;
+  const exp = Date.parse(String(s.expires_at ?? ""));
+  return Number.isFinite(exp) && exp > now;
+}
+
+function missingTable(res: Response, error: { message?: string; code?: string } | null): boolean {
+  const msg = error?.message ?? "";
+  if (error && (error.code === "42P01" || error.code === "PGRST205" || (/transcript_shares/.test(msg) && /does not exist|schema cache/i.test(msg)))) {
+    res.status(503).json({ error: "Transcript sharing isn't set up yet (run transcript-shares.sql)" });
+    return true;
+  }
+  return false;
+}
+
+// ─── GET /transcripts/shares ─────────────────────────────────────────────────
+router.get("/transcripts/shares", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const target = await resolveTarget(req, req.query.studentId ?? req.query.student_id);
+  if (!target.ok) {
+    res.status(target.status).json({ error: target.error });
+    return;
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from("transcript_shares")
+    .select("id, student_id, label, created_at, expires_at, revoked_at, view_count, last_viewed_at, created_by")
+    .eq("student_id", target.studentId)
+    .is("revoked_at", null)
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    if (missingTable(res, error)) return;
+    res.status(500).json({ error: "Failed to load transcript shares" });
+    return;
+  }
+
+  const now = Date.now();
+  res.json({ shares: (data ?? []).filter((s) => isLive(s, now)).map(toShareJson) });
+});
+
+// ─── POST /transcripts/shares ────────────────────────────────────────────────
+router.post("/transcripts/shares", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const body = (req.body ?? {}) as { studentId?: unknown; label?: unknown; expiresInDays?: unknown };
+  const target = await resolveTarget(req, body.studentId);
+  if (!target.ok) {
+    res.status(target.status).json({ error: target.error });
+    return;
+  }
+
+  const days = shareLifetimeDays(body.expiresInDays);
+  if (days === null) {
+    res.status(400).json({ error: "expiresInDays must be a whole number of days from 1 to 365" });
+    return;
+  }
+
+  let label: string | null = null;
+  if (body.label !== undefined && body.label !== null) {
+    if (typeof body.label !== "string") {
+      res.status(400).json({ error: "label must be text" });
+      return;
+    }
+    label = body.label.replace(/\s+/g, " ").trim().slice(0, SHARE_LABEL_MAX) || null;
+  }
+
+  // Bound how many live codes a student can have out at once.
+  const { data: existing, error: existingError } = await supabaseAdmin
+    .from("transcript_shares")
+    .select("id, expires_at, revoked_at")
+    .eq("student_id", target.studentId)
+    .is("revoked_at", null);
+  if (existingError) {
+    if (missingTable(res, existingError)) return;
+    res.status(500).json({ error: "Failed to create a share code" });
+    return;
+  }
+  if ((existing ?? []).filter((s) => isLive(s)).length >= SHARE_MAX_ACTIVE) {
+    res.status(409).json({ error: `You already have ${SHARE_MAX_ACTIVE} active share codes. Revoke one before creating another.` });
+    return;
+  }
+
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + days * DAY_MS).toISOString();
+
+  // A collision on the unique code_hash is astronomically unlikely; retry anyway.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const code = generateShareCode();
+    const { data, error } = await supabaseAdmin
+      .from("transcript_shares")
+      .insert({
+        student_id: target.studentId,
+        school_id: target.schoolId,
+        code_hash: hashShareCode(normalizeShareCode(code)!),
+        label,
+        expires_at: expiresAt,
+        created_by: req.userId,
+        created_at: now.toISOString(),
+      })
+      .select("id, student_id, label, created_at, expires_at, revoked_at, view_count, last_viewed_at, created_by")
+      .single();
+
+    if (!error && data) {
+      // The only time the code itself is ever returned.
+      res.status(201).json({ code, share: toShareJson(data) });
+      return;
+    }
+    if (error?.code === "23505") continue;
+    if (missingTable(res, error)) return;
+    logger.error({ err: error }, "Failed to create transcript share");
+    res.status(500).json({ error: "Failed to create a share code" });
+    return;
+  }
+  res.status(500).json({ error: "Failed to create a share code" });
+});
+
+// ─── DELETE /transcripts/shares/:id ──────────────────────────────────────────
+router.delete("/transcripts/shares/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+  const { data: share, error } = await supabaseAdmin
+    .from("transcript_shares")
+    .select("id, student_id, revoked_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (error && missingTable(res, error)) return;
+  if (!share) {
+    res.status(404).json({ error: "Share not found" });
+    return;
+  }
+
+  // Same rules as creating: the student themselves, an admin of the
+  // student's school, or a super admin. Anyone else sees "not found".
+  const target = await resolveTarget(req, share.student_id);
+  if (!target.ok || target.studentId !== share.student_id) {
+    res.status(404).json({ error: "Share not found" });
+    return;
+  }
+
+  if (!share.revoked_at) {
+    const { error: updateError } = await supabaseAdmin
+      .from("transcript_shares")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("id", share.id as string);
+    if (updateError) {
+      res.status(500).json({ error: "Failed to revoke the share code" });
+      return;
+    }
+  }
+  res.json({ success: true });
+});
+
+// ─── Public transcript built for a share ─────────────────────────────────────
+
+async function buildSharedTranscript(studentId: string) {
+  const [{ data: profile }, { data: rows }] = await Promise.all([
+    supabaseAdmin
+      .from("profiles")
+      .select("id, first_name, last_name, unique_student_id, school_id")
+      .eq("id", studentId)
+      .maybeSingle(),
+    // Same course source as the student's own transcript page
+    // (GET /transcript/:id): the transcripts table. Only course ids and
+    // dates are read from it — never feedback.
+    supabaseAdmin.from("transcripts").select("course_id, graded_at").eq("student_id", studentId),
+  ]);
+  if (!profile) return null;
+
+  const { data: school } = profile.school_id
+    ? await supabaseAdmin.from("schools").select("name").eq("id", profile.school_id as string).maybeSingle()
+    : { data: null };
+
+  const lastGradedByCourse = new Map<string, string | null>();
+  for (const r of (rows ?? []) as { course_id: string | null; graded_at: string | null }[]) {
+    if (!r.course_id) continue;
+    const prev = lastGradedByCourse.get(r.course_id) ?? null;
+    if (!prev || (r.graded_at && r.graded_at > prev)) lastGradedByCourse.set(r.course_id, r.graded_at ?? prev);
+  }
+  const courseIds = Array.from(lastGradedByCourse.keys());
+
+  // "*" so an optional credits column is picked up if a school adds one.
+  const { data: courseRows } = courseIds.length
+    ? await supabaseAdmin.from("courses").select("*").in("id", courseIds)
+    : { data: [] as Record<string, unknown>[] };
+
+  const courses = await Promise.all(
+    ((courseRows ?? []) as Record<string, unknown>[]).map(async (c) => {
+      const breakdown = await computeCourseGrade(c.id as string, studentId);
+      const pct = breakdown.overallPercent;
+      const credits = c.credits ?? c.credit_hours ?? null;
+      return {
+        title: (c.title as string | null) ?? "Course",
+        code: (c.code as string | null) ?? null,
+        term: (c.term as string | null) ?? null,
+        termStartDate: (c.term_start_date as string | null) ?? null,
+        termEndDate: (c.term_end_date as string | null) ?? null,
+        credits: typeof credits === "number" ? credits : credits != null && !isNaN(Number(credits)) ? Number(credits) : null,
+        finalPercent: pct,
+        letterGrade: percentToLetterGrade(pct),
+        completedAt: lastGradedByCourse.get(c.id as string) ?? null,
+      };
+    })
+  );
+  courses.sort((a, b) =>
+    String(a.termStartDate ?? a.completedAt ?? "").localeCompare(String(b.termStartDate ?? b.completedAt ?? "")) ||
+    a.title.localeCompare(b.title)
+  );
+
+  const graded = courses.filter((c) => c.finalPercent !== null) as (typeof courses[number] & { finalPercent: number })[];
+  const overallPercent = graded.length
+    ? Math.round((graded.reduce((s, c) => s + c.finalPercent, 0) / graded.length) * 10) / 10
+    : null;
+  const gpa = graded.length
+    ? Math.round((graded.reduce((s, c) => s + (percentToGpaPoints(c.finalPercent) ?? 0), 0) / graded.length) * 100) / 100
+    : null;
+
+  return {
+    student: {
+      name: [profile.first_name, profile.last_name].filter(Boolean).join(" ") || "Student",
+      studentId: (profile.unique_student_id as string | null) ?? null,
+    },
+    school: { name: (school?.name as string | null) ?? null },
+    courses,
+    overallPercent,
+    gpa,
+    issuedAt: new Date().toISOString(),
+  };
+}
+
+// ─── POST /transcripts/verify (public) ───────────────────────────────────────
+router.post("/transcripts/verify", async (req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
+  const body = (req.body ?? {}) as { code?: unknown; internal_email?: unknown; unique_student_id?: unknown };
+
+  if (body.code === undefined || body.code === null || body.code === "") {
+    if (body.internal_email !== undefined || body.unique_student_id !== undefined) {
+      res.status(400).json({
+        error: "Transcripts can no longer be looked up by email and student ID. Ask the student for a transcript share code.",
+        reason: "share_code_required",
+      });
+      return;
+    }
+    res.status(400).json({ error: "code is required" });
+    return;
+  }
+
+  const normalized = normalizeShareCode(body.code);
+  if (!normalized) {
+    res.status(404).json({ error: NOT_FOUND });
+    return;
+  }
+
+  const { data: share, error } = await supabaseAdmin
+    .from("transcript_shares")
+    .select("id, student_id, label, expires_at, revoked_at, view_count")
+    .eq("code_hash", hashShareCode(normalized))
+    .maybeSingle();
+
+  if (error) {
+    logger.error({ err: error }, "transcript share lookup failed");
+    res.status(503).json({ error: "Transcript verification is unavailable right now. Try again shortly." });
+    return;
+  }
+  // Unknown, expired and revoked codes all get the same answer.
+  if (!share || !isLive(share)) {
+    res.status(404).json({ error: NOT_FOUND });
+    return;
+  }
+
+  const transcript = await buildSharedTranscript(share.student_id as string);
+  if (!transcript) {
+    res.status(404).json({ error: NOT_FOUND });
+    return;
+  }
+
+  const { error: viewError } = await supabaseAdmin
+    .from("transcript_shares")
+    .update({ view_count: ((share.view_count as number | null) ?? 0) + 1, last_viewed_at: new Date().toISOString() })
+    .eq("id", share.id as string);
+  if (viewError) logger.warn({ err: viewError }, "Failed to record transcript share view");
+
+  res.json({
+    ...transcript,
+    share: { label: share.label ?? null, expiresAt: share.expires_at },
+  });
+});
+
+export default router;

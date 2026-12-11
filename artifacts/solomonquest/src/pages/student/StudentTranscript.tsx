@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { formatDateLong, formatNumber } from "@/i18n/format";
+import { TranscriptSharePanel } from "@/components/transcript/TranscriptSharePanel";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -302,6 +303,9 @@ export function TranscriptDocument({ studentId: studentIdProp, bare }: StudentTr
           {t("student.transcript.print")}
         </Button>
       </div>
+
+      {/* Share codes for a university/employer — only on the student's own page. */}
+      {!studentIdProp && !bare && <TranscriptSharePanel />}
 
       {/* Official letterhead — shown on screen too, styled like a real document header */}
       <div className="rounded-xl border-2 border-primary/15 bg-gradient-to-b from-primary/5 to-transparent px-6 py-5 print:border-b-2 print:border-black print:rounded-none print:bg-white print:px-0 print:pb-4">

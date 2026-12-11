@@ -37,13 +37,13 @@ app.use(
 );
 
 const apiLimiter = rateLimit({ windowMs: 1 * 60 * 1000, max: 300 });
-// The public transcript-verify endpoint (email + unique_student_id, no auth)
-// is otherwise an enumeration surface — unique_student_id formats tend to be
-// low-entropy/sequential, so a generous per-minute limit still blocks brute
-// forcing a student's transcript given a known school email.
+// The public transcript-verify endpoint (no auth) takes a transcript share
+// code (8 symbols from 32 = 40 bits, see lib/transcriptShares.ts). This
+// per-IP limit keeps guessing a live code out of reach while still letting
+// an admissions office check a batch of transcripts.
 const transcriptVerifyLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: 30,
   message: { error: "Too many verification attempts, please try again later" },
 });
 

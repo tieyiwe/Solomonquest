@@ -4,8 +4,15 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { gradeSubmission } from "../lib/gradingEngine";
 import { scanFile } from "../lib/fileScan";
-import { logger } from "../lib/logger";
 import { lockedItemError } from "../lib/courseProgress";
+import {
+  SUBMISSIONS_BUCKET,
+  SIGNED_URL_TTL_SECONDS,
+  ensurePrivateBucket,
+  signPath,
+  signPaths,
+  storedPathIn,
+} from "../lib/privateFiles";
 import {
   getExtension,
   submissionRefusal,
@@ -18,26 +25,56 @@ import {
 
 const router: IRouter = Router();
 
-const SUBMISSIONS_BUCKET = "submission-files";
 // 10 MB (was 25 MB): enforced here by multer, and as the bucket limit when
 // this server creates the bucket.
 const MAX_SUBMISSION_FILE_BYTES = ATTACHMENT_MAX_BYTES;
 
-let bucketReady: Promise<void> | null = null;
-/** Lazily creates the submission-files bucket (same pattern as chat
- *  attachments), so no manual storage setup is needed. */
+/** Lazily creates the (private) submission-files bucket, so no manual
+ *  storage setup is needed. private-files.sql makes an existing one private. */
 function ensureSubmissionsBucket(): Promise<void> {
-  if (!bucketReady) {
-    bucketReady = supabaseAdmin.storage
-      .createBucket(SUBMISSIONS_BUCKET, { public: true, fileSizeLimit: MAX_SUBMISSION_FILE_BYTES })
-      .then(() => undefined)
-      .catch((err) => {
-        if (!String(err?.message ?? err).toLowerCase().includes("already exists")) {
-          logger.error({ err }, "Failed to create submission-files bucket");
-        }
-      });
+  return ensurePrivateBucket(SUBMISSIONS_BUCKET, MAX_SUBMISSION_FILE_BYTES);
+}
+
+/** Where a submission's uploaded file must live: "<assignmentId>/<studentId>/". */
+function submissionFilePrefix(s: { assignment_id?: unknown; student_id?: unknown }): string | null {
+  if (typeof s.assignment_id !== "string" || typeof s.student_id !== "string") return null;
+  return `${s.assignment_id}/${s.student_id}/`;
+}
+
+/** Object path of a submission row's file (stored path or an older public URL), validated to be that submission's own upload. */
+function submissionFilePath(s: Record<string, unknown>): string | null {
+  const prefix = submissionFilePrefix(s);
+  if (!prefix) return null;
+  return storedPathIn(s.file_url, SUBMISSIONS_BUCKET, prefix);
+}
+
+/**
+ * Who may open a submission's file: the submitting student, the course's
+ * teacher, admins of the course's school, a parent linked to the student,
+ * and super admins.
+ */
+async function canViewSubmission(req: AuthenticatedRequest, sub: { student_id: string; assignment_id: string }): Promise<boolean> {
+  const role = req.userRole;
+  const userId = req.userId;
+  if (!userId) return false;
+  if (role === "super_admin") return true;
+  if (sub.student_id === userId) return true;
+
+  if (role === "parent") {
+    const { data } = await supabaseAdmin
+      .from("parent_student_links")
+      .select("id")
+      .eq("parent_id", userId)
+      .eq("student_id", sub.student_id)
+      .maybeSingle();
+    return !!data;
   }
-  return bucketReady;
+
+  if (role === "teacher" || role === "admin") {
+    const access = await assertAssignmentTeacherOrAdmin(req, sub.assignment_id);
+    return access.ok;
+  }
+  return false;
 }
 
 /** The caller may hand in work for this assignment: a student, actively
@@ -196,19 +233,28 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
     return;
   }
 
-  const { content, fileUrl, fileName } = req.body as { content?: string; fileUrl?: string | null; fileName?: string | null };
+  const { content, fileUrl, filePath, fileName } = req.body as {
+    content?: string;
+    fileUrl?: string | null;
+    filePath?: string | null;
+    fileName?: string | null;
+  };
 
-  // Only accept file URLs that the upload route below produced (our own
-  // bucket), so a submission can't point the teacher at an arbitrary link
-  // dressed up as an attached file. Pasted links still go in `content`.
-  let storedFileUrl: string | null = null;
-  if (typeof fileUrl === "string" && fileUrl) {
-    const { data: bucketUrl } = supabaseAdmin.storage.from(SUBMISSIONS_BUCKET).getPublicUrl(`${assignmentId}/${req.userId}/`);
-    if (!fileUrl.startsWith(bucketUrl.publicUrl)) {
-      res.status(400).json({ error: "fileUrl must come from the submission upload endpoint" });
+  // Only accept files that the upload route below produced (our own
+  // bucket, under this assignment + this student's folder), so a submission
+  // can't point the teacher at an arbitrary link dressed up as an attached
+  // file. Pasted links still go in `content`. The storage PATH is stored
+  // (the bucket is private); `filePath` is what the upload route returns,
+  // and `fileUrl` (the signed/older public URL) is still accepted from
+  // older clients.
+  const fileRef = filePath !== undefined ? filePath : fileUrl;
+  let storedFilePath: string | null = null;
+  if (typeof fileRef === "string" && fileRef) {
+    storedFilePath = storedPathIn(fileRef, SUBMISSIONS_BUCKET, `${assignmentId}/${req.userId}/`);
+    if (!storedFilePath) {
+      res.status(400).json({ error: "The file must come from the submission upload endpoint" });
       return;
     }
-    storedFileUrl = fileUrl;
   }
 
   // Upsert submission
@@ -222,8 +268,8 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
         // Only touch the file columns when the client sent a file, so plain
         // text/link submissions keep working even before submission-files.sql
         // has been applied.
-        ...(fileUrl !== undefined
-          ? { file_url: storedFileUrl, file_name: storedFileUrl && typeof fileName === "string" ? fileName.slice(0, 255) : null }
+        ...(fileRef !== undefined
+          ? { file_url: storedFilePath, file_name: storedFilePath && typeof fileName === "string" ? fileName.slice(0, 255) : null }
           : {}),
         ...allowed.lateFields,
         status: "submitted",
@@ -246,8 +292,8 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
 
 // Upload a file for a submission. Goes through the API (not client-direct
 // to storage) so it can be virus-scanned first, like chat attachments.
-// Returns the stored file's URL; the client then submits with
-// { content, fileUrl, fileName }.
+// Returns the stored path plus a short-lived signed URL for immediate
+// display; the client then submits with { content, filePath, fileName }.
 router.post(
   "/assignments/:assignmentId/submissions/upload",
   requireAuth,
@@ -278,7 +324,7 @@ router.post(
 
     const safeName = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
     const path = `${assignmentId}/${req.userId}/${Date.now()}-${safeName}`;
-    // Public bucket + client-claimed mimetype: never serve active content
+    // Client-claimed mimetype: never serve active content
     // (HTML/SVG/XML/JS) inline from it.
     // Any "+xml" type (e.g. application/rss+xml) is rendered as a document
     // too, so it is caught along with the named ones; the type is the
@@ -294,9 +340,11 @@ router.post(
       return;
     }
 
-    const { data: publicUrl } = supabaseAdmin.storage.from(SUBMISSIONS_BUCKET).getPublicUrl(path);
+    const signedUrl = await signPath(SUBMISSIONS_BUCKET, path);
     res.status(201).json({
-      fileUrl: publicUrl.publicUrl,
+      filePath: path,
+      fileUrl: signedUrl,
+      fileUrlExpiresIn: SIGNED_URL_TTL_SECONDS,
       fileName: req.file.originalname,
       fileSize: req.file.size,
       fileType: req.file.mimetype,
@@ -351,8 +399,43 @@ router.patch("/submissions/:id/grade", requireAuth, async (req: AuthenticatedReq
   res.json(await enrichSubmission(result.submission));
 });
 
+// GET /submissions/:id/file — a fresh short-lived signed URL for a
+// submission's uploaded file, after checking the caller may see that
+// submission. Resolved by submission id: the client never supplies a path.
+router.get("/submissions/:id/file", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+  const { data: sub } = await supabaseAdmin
+    .from("submissions")
+    .select("id, assignment_id, student_id, file_url, file_name")
+    .eq("id", id)
+    .maybeSingle();
+
+  // Same answer for "no such submission" and "not yours", so ids can't be probed.
+  if (!sub || !(await canViewSubmission(req, sub as { student_id: string; assignment_id: string }))) {
+    res.status(404).json({ error: "Submission not found" });
+    return;
+  }
+
+  const path = submissionFilePath(sub as Record<string, unknown>);
+  if (!path) {
+    res.status(404).json({ error: "This submission has no attached file" });
+    return;
+  }
+
+  const url = await signPath(SUBMISSIONS_BUCKET, path);
+  if (!url) {
+    res.status(502).json({ error: "Could not create a download link. Please try again." });
+    return;
+  }
+
+  res.json({ url, fileName: sub.file_name ?? null, expiresIn: SIGNED_URL_TTL_SECONDS });
+});
+
 async function enrichSubmission(s: Record<string, unknown>) {
   let studentName: string | null = null;
+  const filePath = submissionFilePath(s);
+  const fileUrl = filePath ? await signPath(SUBMISSIONS_BUCKET, filePath) : null;
 
   if (s.student_id) {
     const { data: profile } = await supabaseAdmin
@@ -375,8 +458,11 @@ async function enrichSubmission(s: Record<string, unknown>) {
     feedback: s.feedback ?? null,
     gradedAt: s.graded_at ?? null,
     submittedAt: s.submitted_at ?? null,
-    fileUrl: s.file_url ?? null,
+    // A fresh signed URL (the bucket is private); GET /submissions/:id/file
+    // issues a new one once it has expired.
+    fileUrl,
     fileName: s.file_name ?? null,
+    hasFile: !!filePath,
     status: s.status,
     ...submissionLateFields(s),
     studentName,
@@ -399,7 +485,15 @@ async function enrichSubmissions(rows: Record<string, unknown>[]) {
   );
 
   const assignmentIds = Array.from(new Set(rows.map((s) => s.assignment_id as string).filter(Boolean)));
-  const extensions = await getExtensionsForAssignments(assignmentIds);
+  const pathById = new Map<unknown, string>();
+  for (const s of rows) {
+    const p = submissionFilePath(s);
+    if (p) pathById.set(s.id, p);
+  }
+  const [extensions, signed] = await Promise.all([
+    getExtensionsForAssignments(assignmentIds),
+    signPaths(SUBMISSIONS_BUCKET, Array.from(pathById.values())),
+  ]);
 
   return rows.map((s) => ({
     id: s.id,
@@ -411,8 +505,9 @@ async function enrichSubmissions(rows: Record<string, unknown>[]) {
     feedback: s.feedback ?? null,
     gradedAt: s.graded_at ?? null,
     submittedAt: s.submitted_at ?? null,
-    fileUrl: s.file_url ?? null,
+    fileUrl: pathById.has(s.id) ? signed.get(pathById.get(s.id)!) ?? null : null,
     fileName: s.file_name ?? null,
+    hasFile: pathById.has(s.id),
     status: s.status,
     ...submissionLateFields(s),
     extension: extensions.get(`${s.assignment_id}:${s.student_id}`) ?? null,
