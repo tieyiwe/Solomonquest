@@ -747,9 +747,19 @@ router.put(
       }
 
       // Students can only submit their own attempts
-      if (!isTeacherOrAdmin(req.userRole) && attempt.student_id !== userId) {
-        res.status(403).json({ error: "Forbidden" });
-        return;
+      // Someone other than the student may only submit an attempt for a
+      // quiz they manage (its course's teacher, an admin of its school,
+      // super_admin). This used to accept any teacher/admin on the
+      // platform, who could then finalize another school's in-progress
+      // attempt with whatever answers they sent.
+      if (attempt.student_id !== userId) {
+        const manage = isTeacherOrAdmin(req.userRole)
+          ? await assertCanManageQuiz(String(id), userId, req.userRole)
+          : null;
+        if (!manage?.ok) {
+          res.status(403).json({ error: "Forbidden" });
+          return;
+        }
       }
 
       // An attempt can only be submitted once. Without this a student could
@@ -918,34 +928,13 @@ router.get(
 
     try {
       if (isTeacherOrAdmin(req.userRole)) {
-        // Teachers/admins: verify they own the course before seeing all attempts
-        if (req.userRole === "teacher") {
-          const { data: quiz, error: quizError } = await supabaseAdmin
-            .from("quizzes")
-            .select("course_id")
-            .eq("id", id)
-            .single();
-
-          if (quizError || !quiz) {
-            res.status(404).json({ error: "Quiz not found" });
-            return;
-          }
-
-          const { data: course, error: courseError } = await supabaseAdmin
-            .from("courses")
-            .select("teacher_id")
-            .eq("id", quiz.course_id)
-            .single();
-
-          if (courseError || !course) {
-            res.status(404).json({ error: "Course not found" });
-            return;
-          }
-
-          if (course.teacher_id !== userId) {
-            res.status(403).json({ error: "You do not own this course" });
-            return;
-          }
+        // Teacher of the quiz's course, an admin of its school, or
+        // super_admin. Admins used to skip this check and could read every
+        // student's answers and scores on any school's quiz.
+        const access = await assertCanManageQuiz(String(id), userId, req.userRole);
+        if (!access.ok) {
+          res.status(access.status).json({ error: access.error });
+          return;
         }
 
         // Admin or verified teacher: return all attempts

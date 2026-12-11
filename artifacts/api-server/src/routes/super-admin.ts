@@ -734,6 +734,10 @@ router.patch(
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
       const { suspended } = req.body as { suspended: boolean };
+      if (typeof suspended !== "boolean") {
+        res.status(400).json({ error: "suspended (boolean) is required" });
+        return;
+      }
 
       const { data: profile, error: fetchErr } = await supabaseAdmin
         .from("profiles")
@@ -755,6 +759,10 @@ router.patch(
         res.status(500).json({ error: updateErr.message });
         return;
       }
+
+      // requireAuth enforces is_suspended; drop the cached entry so the
+      // lockout (or its lift) applies on the user's very next request.
+      invalidateCachedProfile(id);
 
       await auditLog({
         actorId: req.userId,
@@ -1256,6 +1264,10 @@ router.post(
         return;
       }
 
+      // Lock the deleted school's users out now, not when their cached
+      // profile (which still says the school is active) expires.
+      invalidateCachedProfilesForSchool(id);
+
       // Mark deletion request as completed
       await supabaseAdmin
         .from("school_deletion_requests")
@@ -1359,6 +1371,10 @@ router.post(
         res.status(500).json({ error: updateErr.message });
         return;
       }
+
+      // Lock the deleted school's users out now, not when their cached
+      // profile (which still says the school is active) expires.
+      invalidateCachedProfilesForSchool(id);
 
       await auditLog({
         actorId: req.userId,

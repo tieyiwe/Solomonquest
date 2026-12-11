@@ -79,7 +79,7 @@ router.get("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res):
 router.get("/programs/:id/students", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-  let programQuery = supabaseAdmin.from("programs").select("id").eq("id", id);
+  let programQuery = supabaseAdmin.from("programs").select("id, school_id").eq("id", id);
   if (req.userRole !== "super_admin") {
     programQuery = programQuery.eq("school_id", req.schoolId ?? "");
   }
@@ -92,7 +92,8 @@ router.get("/programs/:id/students", requireAuth, async (req: AuthenticatedReque
   const { data: courses } = await supabaseAdmin
     .from("courses")
     .select("id, title, code")
-    .eq("program_id", id);
+    .eq("program_id", id)
+    .eq("school_id", program.school_id as string);
 
   const courseIds = (courses ?? []).map((c) => c.id as string);
   if (courseIds.length === 0) {
@@ -238,7 +239,8 @@ router.post(
     const { data: courses, error: coursesError } = await supabaseAdmin
       .from("courses")
       .select("id")
-      .eq("program_id", id);
+      .eq("program_id", id)
+      .eq("school_id", req.schoolId ?? "");
 
     if (coursesError) {
       res.status(500).json({ error: coursesError.message });

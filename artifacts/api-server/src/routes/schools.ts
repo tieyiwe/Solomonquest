@@ -127,8 +127,17 @@ router.get("/schools/:slug", optionalAuth, async (req, res): Promise<void> => {
   res.json(mapSchool(data));
 });
 
-// Create school
+// Create school — super_admin only. Everyone else asks for a school through
+// POST /school-requests, which a super admin approves. This older self-serve
+// route was still open to any signed-in account (no frontend calls it), so
+// anyone could skip that approval and make themselves a school admin — and a
+// student or teacher calling it was moved out of their own school.
 router.post("/schools/create", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  if (req.userRole !== "super_admin") {
+    res.status(403).json({ error: "Request a new school from your account instead; a platform administrator approves it." });
+    return;
+  }
+
   const { name, slug, primaryColor, secondaryColor } = req.body;
 
   if (!name || !slug) {
@@ -196,13 +205,6 @@ router.post("/schools/create", requireAuth, async (req: AuthenticatedRequest, re
     return;
   }
 
-  // Assign admin role to creator
-  await supabaseAdmin
-    .from("profiles")
-    .update({ school_id: data.id, role: "admin" })
-    .eq("id", req.userId);
-
-  invalidateCachedProfile(req.userId!);
 
   const { data: superAdmins } = await supabaseAdmin.from("profiles").select("id").eq("role", "super_admin");
   const superAdminIds = (superAdmins ?? []).map((p) => p.id as string);
@@ -225,17 +227,6 @@ router.post("/schools/create", requireAuth, async (req: AuthenticatedRequest, re
       body: `${name} was just created by ${creatorDescriptor}.`,
       link: "/super_admin",
     }).catch((err) => logger.error({ err }, "Failed to notify super admins of new school"));
-  }
-
-  // Auto-enroll the founding admin in the school's chat channels so chat
-  // works as soon as a second user (student, teacher, staff) joins —
-  // without this, only invited/joined users ever got enrolled, leaving the
-  // admin who actually created the school unable to chat with anyone.
-  try {
-    const { enrollUserInSchoolChannels } = await import("./chat");
-    await enrollUserInSchoolChannels(req.userId!, data.id);
-  } catch (e) {
-    logger.warn({ e }, "Failed to auto-enroll founding admin in chat channels");
   }
 
   res.status(201).json(mapSchool(data));

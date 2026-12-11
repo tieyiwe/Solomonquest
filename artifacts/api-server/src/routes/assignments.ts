@@ -660,6 +660,12 @@ router.get("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, re
     return;
   }
 
+  // Drafts are for staff, as in the list routes above.
+  if (!isTeacherOrAdmin(req.userRole) && data.is_published !== true) {
+    res.status(404).json({ error: "Assignment not found" });
+    return;
+  }
+
   const one = await enrichAssignment(data);
   res.json(isStudentViewer(req.userRole) && req.userId ? (await withStudentView([one], req.userId))[0] : one);
 });

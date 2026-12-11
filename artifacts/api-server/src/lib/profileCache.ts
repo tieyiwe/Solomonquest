@@ -15,6 +15,9 @@ interface CachedProfile {
   // allowed. requireAuth uses this to lock out every user of a suspended
   // school without touching each route individually.
   schoolActive: boolean | null;
+  // profiles.is_suspended (super-admin "Suspend user"). requireAuth rejects
+  // a suspended account outright.
+  suspended: boolean;
   expiresAt: number;
 }
 
@@ -34,9 +37,10 @@ export function setCachedProfile(
   userId: string,
   role: string | null,
   schoolId: string | null,
-  schoolActive: boolean | null = null
+  schoolActive: boolean | null = null,
+  suspended = false
 ): void {
-  cache.set(userId, { role, schoolId, schoolActive, expiresAt: Date.now() + TTL_MS });
+  cache.set(userId, { role, schoolId, schoolActive, suspended, expiresAt: Date.now() + TTL_MS });
 }
 
 export function invalidateCachedProfile(userId: string): void {

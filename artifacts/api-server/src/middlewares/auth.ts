@@ -10,6 +10,47 @@ export interface AuthenticatedRequest extends Request {
   user?: { id: string; role: string; school_id: string | null; email?: string };
 }
 
+type CachedProfile = NonNullable<ReturnType<typeof getCachedProfile>>;
+
+/**
+ * The caller's role, school, school-active flag and suspension flag, from the
+ * short-lived cache or the database. requireAuth and optionalAuth share this
+ * so the cache only ever holds complete entries: optionalAuth used to cache
+ * an entry without the school's is_active flag, which requireAuth then
+ * trusted, letting a user of a suspended school back in for 30 seconds at a
+ * time by first hitting a public route.
+ */
+async function loadAuthProfile(userId: string): Promise<CachedProfile | null> {
+  const cached = getCachedProfile(userId);
+  if (cached) return cached;
+
+  let { data: profile, error } = await supabaseAdmin
+    .from("profiles")
+    .select("role, school_id, is_suspended, schools(is_active)")
+    .eq("id", userId)
+    .maybeSingle();
+  // profile-suspension.sql not applied yet: read without the column rather
+  // than treating every user as having no profile.
+  if (error && /is_suspended/.test(error.message ?? "")) {
+    ({ data: profile, error } = await supabaseAdmin
+      .from("profiles")
+      .select("role, school_id, schools(is_active)")
+      .eq("id", userId)
+      .maybeSingle());
+  }
+  if (error) throw error;
+
+  const row = profile as
+    | { role?: string | null; school_id?: string | null; is_suspended?: boolean | null; schools?: unknown }
+    | null;
+  const school = row?.schools as { is_active: boolean } | { is_active: boolean }[] | null | undefined;
+  const schoolActive = row?.school_id
+    ? ((Array.isArray(school) ? school[0]?.is_active : school?.is_active) ?? true)
+    : null;
+  setCachedProfile(userId, row?.role ?? null, row?.school_id ?? null, schoolActive, row?.is_suspended === true);
+  return getCachedProfile(userId);
+}
+
 export async function requireAuth(
   req: AuthenticatedRequest,
   res: Response,
@@ -30,19 +71,19 @@ export async function requireAuth(
       return;
     }
 
-    let cached = getCachedProfile(verified.id);
-    if (!cached) {
-      const { data: profile } = await supabaseAdmin
-        .from("profiles")
-        .select("role, school_id, schools(is_active)")
-        .eq("id", verified.id)
-        .single();
-      const school = profile?.schools as { is_active: boolean } | { is_active: boolean }[] | null | undefined;
-      const schoolActive = profile?.school_id
-        ? ((Array.isArray(school) ? school[0]?.is_active : school?.is_active) ?? true)
-        : null;
-      setCachedProfile(verified.id, profile?.role ?? null, profile?.school_id ?? null, schoolActive);
-      cached = getCachedProfile(verified.id);
+    let cached: CachedProfile | null;
+    try {
+      cached = await loadAuthProfile(verified.id);
+    } catch {
+      res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+      return;
+    }
+
+    // A suspended account (super admin "Suspend user") is locked out of
+    // every API route. This flag used to be written but never checked.
+    if (cached?.suspended) {
+      res.status(403).json({ error: "This account has been suspended. Contact the platform administrator." });
+      return;
     }
 
     // A suspended school locks out everyone in it except super_admin (who
@@ -82,19 +123,10 @@ export async function optionalAuth(
       const verified = await verifyAccessToken(token);
       if (verified) {
         req.userId = verified.id;
-        let cached = getCachedProfile(verified.id);
-        if (!cached) {
-          const { data: profile } = await supabaseAdmin
-            .from("profiles")
-            .select("role, school_id")
-            .eq("id", verified.id)
-            .single();
-          if (profile) {
-            setCachedProfile(verified.id, profile.role ?? null, profile.school_id ?? null);
-            cached = getCachedProfile(verified.id);
-          }
-        }
-        if (cached) {
+        const cached = await loadAuthProfile(verified.id);
+        // A suspended account or school is treated as anonymous here.
+        const locked = cached?.suspended || (cached?.role !== "super_admin" && cached?.schoolActive === false);
+        if (cached && !locked) {
           req.userRole = cached.role ?? undefined;
           req.schoolId = cached.schoolId ?? undefined;
           req.user = {
@@ -102,6 +134,8 @@ export async function optionalAuth(
             role: cached.role ?? "",
             school_id: cached.schoolId ?? null,
           };
+        } else if (locked) {
+          req.userId = undefined;
         }
       }
     }

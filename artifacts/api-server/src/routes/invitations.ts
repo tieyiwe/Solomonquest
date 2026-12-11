@@ -535,6 +535,7 @@ router.post(
           .from("courses")
           .select("id")
           .eq("program_id", invitation.program_id)
+          .eq("school_id", invitation.school_id)
           .then(async ({ data: programCourses }) => {
             for (const course of programCourses ?? []) {
               await enrollStudentInCourse(course.id as string, userId!).catch((e) =>

@@ -68,6 +68,27 @@ async function assertTeacherInSchool(
   return null;
 }
 
+/**
+ * programId is raw client input on create/update. A course pointed at
+ * another school's program joins that program's enrollment cascade and
+ * shared chat channel (lib/enrollment.ts): enrolling one of your own
+ * students in the course added them to the other school's program chat,
+ * and the other school's program enrollments pulled their students into
+ * your course roster.
+ */
+async function assertProgramInSchool(
+  programId: string,
+  schoolId: string | null | undefined
+): Promise<string | null> {
+  const { data: program } = await supabaseAdmin
+    .from("programs")
+    .select("school_id")
+    .eq("id", programId)
+    .maybeSingle();
+  if (!program || program.school_id !== schoolId) return "Program not found in this school";
+  return null;
+}
+
 const router: IRouter = Router();
 
 // Public: list a school's published courses for its public homepage —
@@ -218,6 +239,14 @@ router.post("/courses", requireAuth, async (req: AuthenticatedRequest, res): Pro
     }
   }
 
+  if (programId) {
+    const programError = await assertProgramInSchool(programId, req.schoolId);
+    if (programError) {
+      res.status(400).json({ error: programError });
+      return;
+    }
+  }
+
   const { data, error } = await supabaseAdmin
     .from("courses")
     .insert({
@@ -326,6 +355,14 @@ router.patch("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res)
     const teacherError = await assertTeacherInSchool(teacherId, access.schoolId);
     if (teacherError) {
       res.status(400).json({ error: teacherError });
+      return;
+    }
+  }
+
+  if (programId) {
+    const programError = await assertProgramInSchool(programId, access.schoolId);
+    if (programError) {
+      res.status(400).json({ error: programError });
       return;
     }
   }

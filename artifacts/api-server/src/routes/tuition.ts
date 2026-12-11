@@ -347,6 +347,19 @@ router.post(
       return;
     }
 
+    // A student "paying" their own tuition here moves no money but credits
+    // the ledger. In production (where STRIPE_SECRET_KEY may simply not be
+    // set yet) that let any student clear their balance from the apply
+    // page's test-mode fallback. Only school staff recording money they
+    // received ("Mark paid") stay allowed there; the test path needs
+    // ALLOW_SIMULATED_PAYMENTS=true.
+    const simulationAllowed =
+      process.env.NODE_ENV !== "production" || process.env.ALLOW_SIMULATED_PAYMENTS === "true";
+    if (!(isSchoolStaff && !isOwnPayment) && !simulationAllowed) {
+      res.status(503).json({ error: "Online payment isn't available yet. Contact your school to pay." });
+      return;
+    }
+
     const { data: installments, error: instError } = await supabaseAdmin
       .from("tuition_installments")
       .select("*")

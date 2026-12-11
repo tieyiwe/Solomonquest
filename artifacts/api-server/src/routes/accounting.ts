@@ -354,17 +354,10 @@ router.post("/accounting/students/:studentId/remind", requireAuth, async (req: A
 });
 
 // ─── CSV EXPORTS ─────────────────────────────────────────────────────────────
+// toCsvCell also neutralises cells starting with = + - @ (spreadsheet
+// formulas): student names and expense descriptions are free text.
 function toCsv(rows: (string | number | null)[][]): string {
-  return rows
-    .map((row) =>
-      row
-        .map((cell) => {
-          const s = cell === null || cell === undefined ? "" : String(cell);
-          return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-        })
-        .join(",")
-    )
-    .join("\n");
+  return rows.map((row) => row.map(toCsvCell).join(",")).join("\n");
 }
 
 // Every ledger entry (payments, discounts, waivers, adjustments, refunds,
