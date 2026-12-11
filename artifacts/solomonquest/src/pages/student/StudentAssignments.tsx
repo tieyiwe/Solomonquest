@@ -161,7 +161,7 @@ function SubmitDialog({
   const [comment, setComment] = useState("");
   // An actual uploaded file (POST /assignments/:id/submissions/upload) —
   // before this the only option was pasting a link.
-  const [attached, setAttached] = useState<{ fileUrl: string; fileName: string } | null>(null);
+  const [attached, setAttached] = useState<{ filePath: string | null; fileUrl: string | null; fileName: string } | null>(null);
   const [uploading, setUploading] = useState(false);
 
   const handleFile = async (file: File | undefined) => {
@@ -182,7 +182,9 @@ function SubmitDialog({
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? t("student.assignments.uploadFailed"));
-      setAttached({ fileUrl: body.fileUrl, fileName: body.fileName ?? file.name });
+      // filePath is what gets stored (the bucket is private); fileUrl is a
+      // short-lived signed link, kept for older API versions.
+      setAttached({ filePath: body.filePath ?? null, fileUrl: body.fileUrl ?? null, fileName: body.fileName ?? file.name });
     } catch (err: any) {
       toast.error(err.message || t("student.assignments.uploadFailed"));
     } finally {
@@ -226,7 +228,11 @@ function SubmitDialog({
           content: [fileUrl.trim() ? `File: ${fileUrl.trim()}` : "", comment.trim()]
             .filter(Boolean)
             .join("\n\n") || (attached ? attached.fileName : "Video watched"),
-          ...(attached ? { fileUrl: attached.fileUrl, fileName: attached.fileName } : {}),
+          ...(attached
+            ? attached.filePath
+              ? { filePath: attached.filePath, fileName: attached.fileName }
+              : { fileUrl: attached.fileUrl, fileName: attached.fileName }
+            : {}),
         } as { content: string },
       },
       {

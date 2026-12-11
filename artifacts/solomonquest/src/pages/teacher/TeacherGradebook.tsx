@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Link } from "wouter";
+import { fetchSubmissionFileUrl, fileNameFromUrl, openFreshLink, urlPathname } from "@/lib/privateFiles";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
 import {
   useGetMyCourses,
@@ -172,10 +173,15 @@ function GradingPanel({
     try {
       const { supabase } = await import("@/lib/supabase");
       const { data: { session } } = await supabase.auth.getSession();
-      const pdfResp = await fetch(selection.fileUrl);
+      // The file link is a signed URL that expires after an hour; get a
+      // fresh one so a panel left open still converts.
+      const freshUrl = selection.submissionId
+        ? await fetchSubmissionFileUrl(selection.submissionId).catch(() => selection.fileUrl!)
+        : selection.fileUrl;
+      const pdfResp = await fetch(freshUrl);
       if (!pdfResp.ok) throw new Error(t("teacher.gradebook.fetchPdfError"));
       const pdfBlob = await pdfResp.blob();
-      const filename = selection.fileUrl.split("/").pop() || "submission.pdf";
+      const filename = fileNameFromUrl(freshUrl, "submission.pdf");
       const formData = new FormData();
       formData.append("file", pdfBlob, filename);
       const resp = await fetch("/api/convert/pdf-to-docx", {
@@ -307,12 +313,19 @@ function GradingPanel({
                 </p>
               </div>
             )}
-            {selection?.fileUrl && /\.pdf$/i.test(selection.fileUrl) && (
+            {selection?.fileUrl && /\.pdf$/i.test(urlPathname(selection.fileUrl)) && (
               <div className="mt-3 flex items-center gap-2">
                 <a
                   href={selection.fileUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={(e) => {
+                    // Signed links expire; always open a fresh one.
+                    const sid = selection.submissionId;
+                    if (!sid) return;
+                    e.preventDefault();
+                    void openFreshLink(() => fetchSubmissionFileUrl(sid), selection.fileUrl);
+                  }}
                   className="text-xs text-primary hover:underline flex items-center gap-1"
                 >
                   <FileText className="h-3.5 w-3.5" /> {t("teacher.gradebook.viewPdf")}

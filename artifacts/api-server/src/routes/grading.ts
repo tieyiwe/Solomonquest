@@ -524,40 +524,8 @@ router.post("/transcripts/release", requireAuth, async (req: AuthenticatedReques
   res.json({ success: true, notified: students?.length ?? 0 });
 });
 
-// POST /transcripts/verify — public endpoint; verifies internal_email + unique_student_id and returns transcript
-router.post("/transcripts/verify", async (req, res): Promise<void> => {
-  const { internal_email, unique_student_id } = req.body;
-  if (!internal_email || !unique_student_id) {
-    res.status(400).json({ error: "internal_email and unique_student_id are required" }); return;
-  }
-
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("id, first_name, last_name, unique_student_id, internal_email, school_id, role")
-    .eq("internal_email", (internal_email as string).toLowerCase())
-    .eq("unique_student_id", unique_student_id)
-    .single();
-
-  if (!profile) {
-    res.status(404).json({ error: "No student found with those credentials" }); return;
-  }
-
-  // Get transcript data
-  const { data: transcript } = await supabaseAdmin
-    .from("transcripts")
-    .select("*, courses(title)")
-    .eq("student_id", profile.id)
-    .order("created_at", { ascending: false });
-
-  res.json({
-    student: {
-      name: `${profile.first_name} ${profile.last_name}`,
-      uniqueId: profile.unique_student_id,
-      internalEmail: profile.internal_email,
-    },
-    transcript: transcript ?? [],
-  });
-});
+// POST /transcripts/verify (public) lives in transcript-shares.ts: it takes a
+// share code the student handed out, not their email + student ID.
 
 // ─── GET /grades/recent — the caller's own most recently graded work ────────
 router.get("/grades/recent", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {

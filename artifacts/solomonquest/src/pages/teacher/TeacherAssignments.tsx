@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
+import { fetchSubmissionFileUrl, openFreshLink } from "@/lib/privateFiles";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
 import {
   useGetMyCourses,
@@ -294,6 +295,11 @@ function SubmissionsPanel({
                         href={(sub as any).fileUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={(e) => {
+                          // Signed links expire after an hour; open a fresh one.
+                          e.preventDefault();
+                          void openFreshLink(() => fetchSubmissionFileUrl(sub.id), (sub as any).fileUrl);
+                        }}
                         className="text-xs text-primary flex items-center gap-1 hover:underline"
                       >
                         <ExternalLink className="h-3 w-3" />
