@@ -7,8 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiJson } from "@/lib/apiClient";
-import { CertificateCanvas, CertificateView, formatCertDate, verifyUrlFor } from "@/components/certificates/CertificateView";
+import { CertificateCanvas, CertificateView, verifyUrlFor } from "@/components/certificates/CertificateView";
 import { awardName, certificateToData, type Certificate } from "@/components/certificates/certApi";
+import { rich } from "@/components/public/RichText";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
+
+/** Certificate dates are calendar dates (stored at UTC midnight). */
+const certDate = (d: string) => formatDate(d, { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
 // Print stylesheet: one A4-landscape page, no margins, only the certificate.
 // "Download PDF" opens the browser's print dialog, where "Save as PDF" gives
@@ -52,8 +58,8 @@ export default function CertificatePage() {
   const copyLink = () => {
     if (!cert) return;
     navigator.clipboard?.writeText(verifyUrlFor(cert.verificationCode)).then(
-      () => toast.success("Verification link copied"),
-      () => toast.error("Couldn't copy the link"),
+      () => toast.success(t("verify.certPage.copied")),
+      () => toast.error(t("verify.certPage.copyFailed")),
     );
   };
 
@@ -63,14 +69,14 @@ export default function CertificatePage() {
       <div className="mx-auto max-w-6xl px-4 py-4 sm:py-6 print:hidden">
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <Button asChild variant="ghost" size="sm" className="-ml-2">
-            <Link href={back}><ArrowLeft className="mr-1.5 h-4 w-4" /> Back</Link>
+            <Link href={back}><ArrowLeft className="mr-1.5 h-4 w-4" /> {t("common.back")}</Link>
           </Button>
           <div className="ml-auto flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={copyLink} disabled={!cert}>
-              <Copy className="mr-1.5 h-4 w-4" /> Copy verification link
+              <Copy className="mr-1.5 h-4 w-4" /> {t("verify.certPage.copyLink")}
             </Button>
             <Button size="sm" onClick={() => window.print()} disabled={!cert} data-testid="download-pdf">
-              <Download className="mr-1.5 h-4 w-4" /> Download PDF
+              <Download className="mr-1.5 h-4 w-4" /> {t("verify.certPage.downloadPdf")}
             </Button>
           </div>
         </div>
@@ -79,8 +85,8 @@ export default function CertificatePage() {
           <Skeleton className="aspect-[297/210] w-full rounded-md" />
         ) : error || !cert ? (
           <div className="rounded-xl border bg-card p-10 text-center">
-            <p className="font-semibold">Certificate not found</p>
-            <p className="mt-1 text-sm text-muted-foreground">{(error as Error)?.message ?? "It may have been removed."}</p>
+            <p className="font-semibold">{t("verify.certPage.notFound")}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{(error as Error)?.message ?? t("verify.certPage.mayBeRemoved")}</p>
           </div>
         ) : (
           <>
@@ -88,13 +94,13 @@ export default function CertificatePage() {
             <div className="mt-4 flex flex-col gap-1 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
               <span className="flex items-center gap-1.5">
                 {cert.status === "valid" ? (
-                  <><ShieldCheck className="h-4 w-4 text-success" /> Valid · issued {formatCertDate(cert.issuedAt)}</>
+                  <><ShieldCheck className="h-4 w-4 text-success" /> {t("verify.certPage.validIssued", { date: certDate(cert.issuedAt) })}</>
                 ) : (
-                  <><ShieldOff className="h-4 w-4 text-destructive" /> Revoked{cert.revokedAt ? ` on ${formatCertDate(cert.revokedAt)}` : ""}</>
+                  <><ShieldOff className="h-4 w-4 text-destructive" /> {cert.revokedAt ? t("verify.certPage.revokedOn", { date: certDate(cert.revokedAt) }) : t("verify.certPage.revoked")}</>
                 )}
               </span>
               <span>
-                Tip: in the print dialog choose <strong>Save as PDF</strong>, landscape, no margins.
+                {rich(t("verify.certPage.tip"), { b: (s) => <strong>{s}</strong> })}
               </span>
             </div>
           </>

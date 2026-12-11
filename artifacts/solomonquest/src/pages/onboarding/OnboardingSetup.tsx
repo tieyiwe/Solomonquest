@@ -17,15 +17,19 @@ import { getGetMeQueryKey } from "@workspace/api-client-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { acceptInvite, joinSchool, PENDING_INVITE_KEY, PENDING_SCHOOL_KEY } from "@/lib/joinSchool";
 import { dashboardPathForRole } from "@/lib/roleHome";
+import { rich } from "@/components/public/RichText";
+import { t } from "@/i18n";
 
-const requestSchema = z.object({
-  name: z.string().min(2, "Your full name is required"),
-  phone: z.string().optional(),
-  suggestedSchoolName: z.string().min(2, "A suggested school name is required"),
-  reason: z.string().optional(),
-});
+// Built at render so validation messages are in the current language.
+const makeRequestSchema = () =>
+  z.object({
+    name: z.string().min(2, t("auth.setup.nameRequired")),
+    phone: z.string().optional(),
+    suggestedSchoolName: z.string().min(2, t("auth.setup.schoolNameRequired")),
+    reason: z.string().optional(),
+  });
 
-type RequestFormValues = z.infer<typeof requestSchema>;
+type RequestFormValues = z.infer<ReturnType<typeof makeRequestSchema>>;
 
 interface SchoolRequest {
   id: string;
@@ -91,7 +95,7 @@ export default function OnboardingSetup() {
           return;
         }
         await queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-        toast.success("Your invitation has been accepted.");
+        toast.success(t("auth.setup.inviteAccepted"));
         setLocation(dashboardPathForRole(result.role));
       })
       .catch(() => !cancelled && setJoiningPending(false));
@@ -114,7 +118,7 @@ export default function OnboardingSetup() {
           return;
         }
         await queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-        toast.success("You've joined your school.");
+        toast.success(t("auth.setup.joined"));
         setLocation("/dashboard/student");
       })
       .catch(() => !cancelled && setJoiningPending(false));
@@ -124,7 +128,7 @@ export default function OnboardingSetup() {
   }, [pendingSchoolId, pendingInvite, user?.schoolId, queryClient, setLocation]);
 
   const form = useForm<RequestFormValues>({
-    resolver: zodResolver(requestSchema),
+    resolver: zodResolver(makeRequestSchema()),
     defaultValues: { name: "", phone: "", suggestedSchoolName: "", reason: "" },
   });
 
@@ -136,9 +140,9 @@ export default function OnboardingSetup() {
         body: JSON.stringify(data),
       });
       setExistingRequest(created);
-      toast.success("Your request has been submitted for review.");
+      toast.success(t("auth.setup.submittedToast"));
     } catch (error: any) {
-      toast.error(error.message || "Failed to submit request");
+      toast.error(error.message || t("auth.setup.submitFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -148,7 +152,7 @@ export default function OnboardingSetup() {
     return (
       <PublicLayout>
         <PaperBackdrop>
-          <div className="flex justify-center py-32" role="status" aria-label="Loading">
+          <div className="flex justify-center py-32" role="status" aria-label={t("auth.setup.loading")}>
             <Loader2 className="h-6 w-6 animate-spin text-ink-soft" />
           </div>
         </PaperBackdrop>
@@ -172,30 +176,29 @@ export default function OnboardingSetup() {
                   <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
                 )}
               </span>
-              <Eyebrow className="mt-6 justify-center">{pending ? "Request received" : "Request approved"}</Eyebrow>
+              <Eyebrow className="mt-6 justify-center">{pending ? t("auth.setup.received") : t("auth.setup.approved")}</Eyebrow>
               <h1 className="sq-h2 mt-4 text-ink">
-                {pending ? "We're reviewing your school" : "Your school is ready"}
+                {pending ? t("auth.setup.reviewingTitle") : t("auth.setup.readyTitle")}
               </h1>
               {pending ? (
                 <p className="mx-auto mt-4 max-w-md leading-relaxed text-ink-soft">
-                  Your request to create{" "}
-                  <span className="font-semibold text-ink">{existingRequest.suggestedSchoolName}</span> is with a
-                  platform administrator. You'll get an email as soon as it's approved. There's nothing else you need to
-                  do for now.
+                  {rich(t("auth.setup.reviewingBody", { school: existingRequest.suggestedSchoolName }), {
+                    b: (s) => <span className="font-semibold text-ink">{s}</span>,
+                  })}
                 </p>
               ) : (
                 <>
                   <p className="mx-auto mt-4 max-w-md leading-relaxed text-ink-soft">
-                    <span className="font-semibold text-ink">{existingRequest.suggestedSchoolName}</span> has been
-                    created. Open your admin dashboard to add your branding, programs and people. If it doesn't open,
-                    sign out and back in.
+                    {rich(t("auth.setup.readyBody", { school: existingRequest.suggestedSchoolName }), {
+                      b: (s) => <span className="font-semibold text-ink">{s}</span>,
+                    })}
                   </p>
                   <button
                     type="button"
                     onClick={() => (window.location.href = "/dashboard/admin")}
                     className={`${goldCta} mt-8`}
                   >
-                    Go to dashboard
+                    {t("public.cta.goToDashboard")}
                   </button>
                 </>
               )}
@@ -211,32 +214,30 @@ export default function OnboardingSetup() {
       <PaperBackdrop>
         <Container className="grid gap-12 py-14 sm:py-20 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-5 lg:pt-4">
-            <Eyebrow>Create your school</Eyebrow>
-            <h1 className="sq-h2 mt-5 text-ink">Tell us about your school</h1>
+            <Eyebrow>{t("public.cta.createSchool")}</Eyebrow>
+            <h1 className="sq-h2 mt-5 text-ink">{t("auth.setup.title")}</h1>
             <p className="sq-lead mt-5 text-ink-soft">
-              A platform administrator reviews every new school before it goes live. Share a little about yours and
-              we'll follow up by email.
+              {t("auth.setup.lead")}
             </p>
             <ol className="mt-10 space-y-5 border-l border-hairline pl-6">
-              {[
-                ["Send this request", "Your name, the school's name and what it's for."],
-                ["We review it", "A platform administrator looks it over and replies by email."],
-                ["Set it up your way", "Branding, programs, courses and people."],
-              ].map(([t, d], i) => (
-                <li key={t} className="relative">
+              {(["send", "review", "setup"] as const).map((step, i) => (
+                <li key={step} className="relative">
                   <span className="absolute -left-[33px] top-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-gold-fill bg-paper text-[10px] font-semibold text-gold-ink">
                     {i + 1}
                   </span>
-                  <p className="font-semibold text-ink">{t}</p>
-                  <p className="text-sm text-ink-soft">{d}</p>
+                  <p className="font-semibold text-ink">{t(`auth.setup.steps.${step}.title`)}</p>
+                  <p className="text-sm text-ink-soft">{t(`auth.setup.steps.${step}.body`)}</p>
                 </li>
               ))}
             </ol>
             <p className="mt-10 text-sm text-ink-soft">
-              Joining a school as a student?{" "}
-              <Link href="/onboarding/join" className={inlineLink}>
-                Find your school
-              </Link>
+              {rich(t("auth.setup.joinInstead"), {
+                link: (s) => (
+                  <Link href="/onboarding/join" className={inlineLink}>
+                    {s}
+                  </Link>
+                ),
+              })}
             </p>
           </div>
 
@@ -247,10 +248,10 @@ export default function OnboardingSetup() {
                 className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/10 p-5 text-sm text-destructive"
               >
                 <p className="flex items-center gap-1.5 font-semibold">
-                  <XCircle className="h-4 w-4" aria-hidden="true" /> Your previous request wasn't approved
+                  <XCircle className="h-4 w-4" aria-hidden="true" /> {t("auth.setup.rejectedTitle")}
                 </p>
                 {existingRequest.reviewNotes && <p className="mt-1">{existingRequest.reviewNotes}</p>}
-                <p className="mt-1">You can send a new request below.</p>
+                <p className="mt-1">{t("auth.setup.rejectedBody")}</p>
               </div>
             )}
 
@@ -263,9 +264,9 @@ export default function OnboardingSetup() {
                       name="name"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className={authLabel}>Your full name</FormLabel>
+                          <FormLabel className={authLabel}>{t("auth.setup.fullName")}</FormLabel>
                           <FormControl>
-                            <Input placeholder="Jane Doe" autoComplete="name" className={authInput} {...field} />
+                            <Input placeholder={t("auth.setup.fullNamePlaceholder")} autoComplete="name" className={authInput} {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -277,12 +278,13 @@ export default function OnboardingSetup() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel className={authLabel}>
-                            Phone number <span className="font-normal text-ink-soft">(optional)</span>
+                            {t("auth.fields.phone")}{" "}
+                            <span className="font-normal text-ink-soft">{t("auth.fields.optional")}</span>
                           </FormLabel>
                           <FormControl>
                             <Input
                               type="tel"
-                              placeholder="+1 555 123 4567"
+                              placeholder={t("auth.fields.phonePlaceholderAlt")}
                               autoComplete="tel"
                               className={authInput}
                               {...field}
@@ -298,10 +300,10 @@ export default function OnboardingSetup() {
                     name="suggestedSchoolName"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className={authLabel}>School name</FormLabel>
+                        <FormLabel className={authLabel}>{t("auth.setup.schoolName")}</FormLabel>
                         <FormControl>
                           <Input
-                            placeholder="e.g. Solomon Academy"
+                            placeholder={t("auth.setup.schoolNamePlaceholder")}
                             autoComplete="organization"
                             className={authInput}
                             {...field}
@@ -317,11 +319,12 @@ export default function OnboardingSetup() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className={authLabel}>
-                          What is the school for? <span className="font-normal text-ink-soft">(optional)</span>
+                          {t("auth.setup.purpose")}{" "}
+                          <span className="font-normal text-ink-soft">{t("auth.fields.optional")}</span>
                         </FormLabel>
                         <FormControl>
                           <Textarea
-                            placeholder="Who it serves, what it teaches, and what you hope to achieve."
+                            placeholder={t("auth.setup.purposePlaceholder")}
                             rows={4}
                             className={`${authInput} h-auto min-h-[7.5rem] py-3`}
                             {...field}
@@ -334,7 +337,7 @@ export default function OnboardingSetup() {
                   <div className="pt-2">
                     <button type="submit" className={authSubmit} disabled={submitting}>
                       {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                      Send request
+                      {t("auth.setup.submit")}
                     </button>
                   </div>
                 </form>

@@ -13,6 +13,9 @@ import {
 } from "@/lib/schoolTheme";
 import { cn } from "@/lib/utils";
 import { schoolTileColors } from "@/components/public/Primitives";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { rich } from "@/components/public/RichText";
+import { t } from "@/i18n";
 
 type SchoolLike = Record<string, unknown> | null | undefined;
 
@@ -95,7 +98,7 @@ export function SchoolShell({
   children: ReactNode;
   right?: ReactNode;
 }) {
-  const name = (school?.name as string | undefined) ?? "School";
+  const name = (school?.name as string | undefined) ?? t("schoolSite.school");
   const slug = school?.slug as string | undefined;
   const logo = schoolLogoUrl(school);
   const primary = (school?.primary_color ?? school?.primaryColor) as string | undefined;
@@ -126,7 +129,7 @@ export function SchoolShell({
       <header className="sticky top-0 z-30 border-b border-hairline bg-paper/85 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md">
         <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
           {slug ? (
-            <Link href={`/${slug}`} className="min-w-0 rounded-md" aria-label={`${name} home`}>
+            <Link href={`/${slug}`} className="min-w-0 rounded-md" aria-label={t("schoolSite.home", { school: name })}>
               {brand}
             </Link>
           ) : (
@@ -147,14 +150,19 @@ export function SchoolShell({
           <span>
             &copy; {new Date().getFullYear()} {name}
           </span>
+          <LanguageSwitcher className="text-xs text-ink-soft [&_option]:bg-paper [&_option]:text-ink [&_select:hover]:text-ink" />
           <span>
-            Powered by{" "}
-            <Link
-              href="/"
-              className="font-medium text-ink underline decoration-hairline underline-offset-4 hover:decoration-current"
-            >
-              SolomonQuest
-            </Link>
+            {rich(t("schoolSite.poweredBy"), {
+              link: (s) => (
+                <Link
+                  href="/"
+                  translate="no"
+                  className="font-medium text-ink underline decoration-hairline underline-offset-4 hover:decoration-current"
+                >
+                  {s}
+                </Link>
+              ),
+            })}
           </span>
         </div>
       </footer>

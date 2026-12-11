@@ -3,6 +3,9 @@ import { Link } from "wouter";
 import { ArrowLeft, Check } from "lucide-react";
 import { BrandSymbol, BrandTile } from "@/components/brand/BrandMark";
 import { Eyebrow } from "@/components/public/Primitives";
+import { rich } from "@/components/public/RichText";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { t } from "@/i18n";
 
 export interface AuthAside {
   eyebrow: string;
@@ -11,23 +14,21 @@ export interface AuthAside {
   note?: ReactNode;
 }
 
-export const DEFAULT_ASIDE: AuthAside = {
-  eyebrow: "Inside SolomonQuest",
-  title: (
-    <>
-      One sign-in.
-      <br />
-      <em className="italic text-[#d6b673]">Your whole school.</em>
-    </>
-  ),
-  points: [
-    "Courses, assignments, grades and attendance",
-    "Admissions, tuition and receipts",
-    "Announcements, chat and messages",
-    "A view made for your role, and only your school's data",
-  ],
-  note: "Signed in over an encrypted connection.",
-};
+/** The default panel (a function so it's built in the current language). */
+export function defaultAside(): AuthAside {
+  return {
+    eyebrow: t("auth.shell.eyebrow"),
+    title: (
+      <>
+        {t("auth.shell.titleLine1")}
+        <br />
+        <em className="italic text-[#d6b673]">{t("auth.shell.titleLine2")}</em>
+      </>
+    ),
+    points: [t("auth.shell.point1"), t("auth.shell.point2"), t("auth.shell.point3"), t("auth.shell.point4")],
+    note: t("auth.shell.note"),
+  };
+}
 
 /**
  * Split layout for sign-in, sign-up, password reset and invitations: the form
@@ -36,7 +37,7 @@ export const DEFAULT_ASIDE: AuthAside = {
  */
 export function AuthShell({
   children,
-  aside = DEFAULT_ASIDE,
+  aside = defaultAside(),
   footer,
 }: {
   children: ReactNode;
@@ -51,18 +52,23 @@ export function AuthShell({
           <div className="sq-grain absolute inset-0 opacity-[0.03] mix-blend-multiply dark:opacity-[0.05] dark:mix-blend-screen" />
         </div>
         <header className="flex items-center justify-between px-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-8 lg:px-12">
-          <Link href="/" className="flex items-center gap-2.5 rounded-md" aria-label="SolomonQuest home">
+          <Link href="/" className="flex items-center gap-2.5 rounded-md" aria-label={t("public.nav.home")}>
             <BrandTile className="h-9 w-9" rounded="rounded-[10px]" />
-            <span className="font-serif text-[1.35rem] font-semibold tracking-tight">SolomonQuest</span>
+            <span className="font-serif text-[1.35rem] font-semibold tracking-tight" translate="no">
+              SolomonQuest
+            </span>
           </Link>
-          <Link
-            href="/"
-            className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm text-ink-soft transition-colors hover:text-ink"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Back to home</span>
-            <span className="sm:hidden">Home</span>
-          </Link>
+          <div className="flex items-center gap-1 sm:gap-3">
+            <LanguageSwitcher className="hidden text-ink-soft sm:inline-flex [&_option]:bg-paper [&_option]:text-ink [&_select:hover]:text-ink" />
+            <Link
+              href="/"
+              className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm text-ink-soft transition-colors hover:text-ink"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{t("public.cta.backToHome")}</span>
+              <span className="sm:hidden">{t("auth.shell.home")}</span>
+            </Link>
+          </div>
         </header>
 
         <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-8 sm:py-14 lg:px-12">
@@ -70,15 +76,19 @@ export function AuthShell({
         </main>
 
         <footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-xs text-ink-soft sm:px-8 lg:px-12">
+          <LanguageSwitcher className="w-full text-ink-soft sm:hidden [&_option]:bg-paper [&_option]:text-ink [&_select:hover]:text-ink" />
           {footer ?? (
             <>
               <span>
-                Need a hand?{" "}
-                <Link href="/help" className="underline decoration-gold-fill/60 underline-offset-4 hover:text-ink">
-                  Visit the help center
-                </Link>
+                {rich(t("auth.shell.needHand"), {
+                  link: (s) => (
+                    <Link href="/help" className="underline decoration-gold-fill/60 underline-offset-4 hover:text-ink">
+                      {s}
+                    </Link>
+                  ),
+                })}
               </span>
-              <span className="text-[10px] uppercase tracking-[0.22em]">Powered by TIBLOGICS</span>
+              <span className="text-[10px] uppercase tracking-[0.22em]">{t("public.footer.poweredBy")}</span>
             </>
           )}
         </footer>

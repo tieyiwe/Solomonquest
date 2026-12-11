@@ -30,15 +30,11 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
-import {
-  api,
-  fetchPublicAdmissions,
-  formatMoney,
-  installmentHint,
-  priceLabel,
-  type FeeInfo,
-  type PublicProgram,
-} from "@/lib/admissions";
+import { api, fetchPublicAdmissions, type FeeInfo, type PublicProgram } from "@/lib/admissions";
+import { installmentText, priceText } from "@/components/admissions/pricingText";
+import { rich } from "@/components/public/RichText";
+import { t } from "@/i18n";
+import { formatMoneyCents } from "@/i18n/format";
 import { CreditCard, Layers } from "lucide-react";
 
 interface ApplicationFormField {
@@ -54,11 +50,12 @@ interface ApplicationFormConfig {
   fields: ApplicationFormField[];
 }
 
+// Labels are schoolSite.apply.steps.<key>, translated at render.
 const STEPS = [
-  { id: 1, label: "Choose Courses" },
-  { id: 2, label: "Application Form" },
-  { id: 3, label: "Review & Submit" },
-];
+  { id: 1, key: "courses" },
+  { id: 2, key: "form" },
+  { id: 3, key: "review" },
+] as const;
 
 function StepIndicator({ current }: { current: number }) {
   return (
@@ -84,7 +81,7 @@ function StepIndicator({ current }: { current: number }) {
                 step.id <= current ? "text-foreground" : "text-muted-foreground",
               )}
             >
-              {step.label}
+              {t(`schoolSite.apply.steps.${step.key}`)}
             </span>
           </div>
           {idx < STEPS.length - 1 && (
@@ -162,7 +159,7 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
           body: JSON.stringify({ tuitionPlanId: plan.id, paymentMethod: methodByPlan[plan.id] ?? "full" }),
         });
-        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Failed to start payment");
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t("schoolSite.apply.tuition.startFailed"));
         const data = await res.json();
         paymentId = data.id;
 
@@ -172,7 +169,7 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
         // nothing to check out — show it instead of erroring.
         if (data.status === "paid") {
           setPaymentByPlan((prev) => ({ ...prev, [plan.id]: { id: paymentId as string, result: data } }));
-          toast.success("This tuition is already paid in full");
+          toast.success(t("schoolSite.apply.tuition.alreadyPaid"));
           return;
         }
       }
@@ -197,13 +194,15 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
         method: "POST",
         headers: { Authorization: `Bearer ${accessToken}` },
       });
-      if (!payRes.ok) throw new Error((await payRes.json().catch(() => ({}))).error || "Payment failed");
+      if (!payRes.ok) throw new Error((await payRes.json().catch(() => ({}))).error || t("schoolSite.apply.tuition.payFailed"));
       const payData = await payRes.json();
 
       setPaymentByPlan((prev) => ({ ...prev, [plan.id]: { id: paymentId as string, result: payData } }));
-      toast.success(payData.status === "paid" ? "Payment complete (test mode)" : "Installment paid (test mode)");
+      toast.success(
+        payData.status === "paid" ? t("schoolSite.apply.tuition.paidTest") : t("schoolSite.apply.tuition.installmentPaidTest"),
+      );
     } catch (err: any) {
-      toast.error(err.message || "Payment failed");
+      toast.error(err.message || t("schoolSite.apply.tuition.payFailed"));
     } finally {
       setPayingPlanId(null);
     }
@@ -216,13 +215,13 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-base">Tuition & Payment</CardTitle>
-        <CardDescription>This isn't required to submit your application yet — you can also pay later.</CardDescription>
+        <CardTitle className="text-base">{t("schoolSite.apply.tuition.title")}</CardTitle>
+        <CardDescription>{t("schoolSite.apply.tuition.lead")}</CardDescription>
       </CardHeader>
       <CardContent className="pt-0 space-y-4">
         <div className="flex justify-between text-sm font-medium">
-          <span>Total tuition</span>
-          <span>${(totalCents / 100).toFixed(2)}</span>
+          <span>{t("schoolSite.apply.tuition.total")}</span>
+          <span>{formatMoneyCents(totalCents, "usd")}</span>
         </div>
         {plans.map((plan) => {
           const payment = paymentByPlan[plan.id];
@@ -230,12 +229,15 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
           return (
             <div key={plan.id} className="rounded-lg border p-3 space-y-2">
               <div className="flex items-center justify-between text-sm">
-                <span className="font-medium">${(plan.amountCents / 100).toFixed(2)}</span>
+                <span className="font-medium">{formatMoneyCents(plan.amountCents, "usd")}</span>
                 {payment && (
                   <Badge variant={isPaidInFull ? "default" : "outline"} className="text-xs">
                     {isPaidInFull
-                      ? "Paid"
-                      : `Installment ${payment.result.installments.filter((i) => i.status === "paid").length}/${payment.result.installments.length} paid`}
+                      ? t("schoolSite.apply.tuition.paid")
+                      : t("schoolSite.apply.tuition.installmentProgress", {
+                          paid: payment.result.installments.filter((i) => i.status === "paid").length,
+                          total: payment.result.installments.length,
+                        })}
                   </Badge>
                 )}
               </div>
@@ -249,7 +251,7 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
                           checked={(methodByPlan[plan.id] ?? "full") === "full"}
                           onChange={() => setMethodByPlan((m) => ({ ...m, [plan.id]: "full" }))}
                         />
-                        Pay in full
+                        {t("schoolSite.apply.tuition.payInFull")}
                       </label>
                       <label className="flex items-center gap-1.5">
                         <input
@@ -257,7 +259,7 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
                           checked={methodByPlan[plan.id] === "installments"}
                           onChange={() => setMethodByPlan((m) => ({ ...m, [plan.id]: "installments" }))}
                         />
-                        {plan.installmentCount} installments
+                        {t("schoolSite.apply.tuition.installmentCount", { count: plan.installmentCount })}
                       </label>
                     </div>
                   )}
@@ -268,7 +270,7 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
                     onClick={() => handlePay(plan)}
                   >
                     {payingPlanId === plan.id ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : null}
-                    {payment ? "Pay Next Installment (test)" : "Simulate Payment (test)"}
+                    {payment ? t("schoolSite.apply.tuition.payNextTest") : t("schoolSite.apply.tuition.simulateTest")}
                   </Button>
                 </>
               )}
@@ -293,7 +295,7 @@ function FormFieldRenderer({
     case "text":
       return (
         <Input
-          placeholder={field.placeholder || `Enter ${field.label.toLowerCase()}`}
+          placeholder={field.placeholder || t("schoolSite.apply.enterField", { field: field.label.toLowerCase() })}
           value={(value as string) || ""}
           onChange={(e) => onChange(e.target.value)}
           required={field.required}
@@ -302,7 +304,7 @@ function FormFieldRenderer({
     case "paragraph":
       return (
         <Textarea
-          placeholder={field.placeholder || `Enter ${field.label.toLowerCase()}`}
+          placeholder={field.placeholder || t("schoolSite.apply.enterField", { field: field.label.toLowerCase() })}
           value={(value as string) || ""}
           onChange={(e) => onChange(e.target.value)}
           className="min-h-[100px]"
@@ -313,7 +315,7 @@ function FormFieldRenderer({
       return (
         <Select value={(value as string) || ""} onValueChange={(v) => onChange(v)}>
           <SelectTrigger>
-            <SelectValue placeholder={field.placeholder || "Select an option"} />
+            <SelectValue placeholder={field.placeholder || t("schoolSite.apply.selectOption")} />
           </SelectTrigger>
           <SelectContent>
             {field.options?.map((opt) => (
@@ -471,7 +473,7 @@ export default function SchoolApply() {
 
   const handleSubmit = async () => {
     if (!school || !user || !session) {
-      toast.error("Please log in to submit an application.");
+      toast.error(t("schoolSite.apply.loginToSubmit"));
       setLocation("/auth/login");
       return;
     }
@@ -501,7 +503,7 @@ export default function SchoolApply() {
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || err.message || "Failed to submit application");
+        throw new Error(err.error || err.message || t("schoolSite.apply.submitFailed"));
       }
 
       const created = (await res.json().catch(() => ({}))) as { id?: string; requiresPayment?: boolean };
@@ -517,16 +519,16 @@ export default function SchoolApply() {
             return;
           }
         } catch (err: any) {
-          toast.error(err?.message || "Couldn't open payment. You can pay from your application page.");
+          toast.error(err?.message || t("schoolSite.apply.paymentOpenFailed"));
         }
         setLocation(`/applications/${created.id}`);
         return;
       }
 
-      toast.success(`Application submitted to ${school.name}!`);
+      toast.success(t("schoolSite.apply.submittedToast", { school: school.name }));
       setLocation("/dashboard/student");
     } catch (err: any) {
-      toast.error(err.message || "Failed to submit application");
+      toast.error(err.message || t("schoolSite.apply.submitFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -535,7 +537,7 @@ export default function SchoolApply() {
   if (isSchoolLoading) {
     return (
       <PublicLayout>
-        <div className="container mx-auto px-4 py-16 max-w-3xl" role="status" aria-label="Loading">
+        <div className="container mx-auto px-4 py-16 max-w-3xl" role="status" aria-label={t("schoolSite.loading")}>
           <Skeleton className="h-12 w-3/4 mb-4" />
           <Skeleton className="h-64 w-full rounded-xl" />
         </div>
@@ -547,12 +549,12 @@ export default function SchoolApply() {
     return (
       <PublicLayout>
         <div className="container mx-auto px-4 py-28 text-center max-w-lg">
-          <h1 className="sq-h2 text-ink mb-4">School not found</h1>
+          <h1 className="sq-h2 text-ink mb-4">{t("schoolSite.notFound.eyebrow")}</h1>
           <p className="text-ink-soft mb-8">
-            We couldn't find that school. Check the address with the school, or find it in the list.
+            {t("schoolSite.apply.notFoundBody")}
           </p>
           <Link href="/onboarding/join" className={goldCta}>
-            Find your school
+            {t("auth.join.title")}
           </Link>
         </div>
       </PublicLayout>
@@ -568,13 +570,12 @@ export default function SchoolApply() {
           <div className="w-16 h-16 rounded-full bg-warning/10 border border-warning/30 flex items-center justify-center mx-auto mb-6">
             <AlertCircle className="h-8 w-8 text-warning" />
           </div>
-          <h1 className="sq-h2 text-[color:var(--school-heading)] mb-4">Applications are closed for now</h1>
+          <h1 className="sq-h2 text-[color:var(--school-heading)] mb-4">{t("schoolSite.apply.closedTitle")}</h1>
           <p className="text-muted-foreground mb-8">
-            {school.name} is not accepting applications at this time. Check back later or contact the school for more
-            information.
+            {t("schoolSite.apply.closedBody", { school: school.name })}
           </p>
           <Button asChild variant="outline">
-            <Link href={`/${school.slug}`}>Back to {school.name}</Link>
+            <Link href={`/${school.slug}`}>{t("schoolSite.apply.backTo", { school: school.name })}</Link>
           </Button>
         </div>
       </SchoolShell>
@@ -587,14 +588,16 @@ export default function SchoolApply() {
         <Button variant="ghost" size="sm" asChild className="mb-6 -ml-2 h-11 text-ink-soft hover:text-ink">
           <Link href={`/${school.slug}`}>
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to {school.name}
+            {t("schoolSite.apply.backTo", { school: school.name })}
           </Link>
         </Button>
 
         <div className="text-center mb-10">
-          <p className="sq-eyebrow text-ink-soft">Application</p>
-          <h1 className="sq-h2 mt-3 text-[color:var(--school-heading)]">Apply to {school.name}</h1>
-          <p className="text-ink-soft mt-3">Three short steps. Your answers go only to {school.name}.</p>
+          <p className="sq-eyebrow text-ink-soft">{t("schoolSite.apply.eyebrow")}</p>
+          <h1 className="sq-h2 mt-3 text-[color:var(--school-heading)]">
+            {t("schoolSite.apply.title", { school: school.name })}
+          </h1>
+          <p className="text-ink-soft mt-3">{t("schoolSite.apply.lead", { school: school.name })}</p>
         </div>
 
         <StepIndicator current={step} />
@@ -605,16 +608,14 @@ export default function SchoolApply() {
               <div className="space-y-3" data-testid="program-picker">
                 <div>
                   <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">
-                    Choose a Program
+                    {t("schoolSite.apply.chooseProgram")}
                   </h2>
-                  <p className="text-muted-foreground text-sm">
-                    Pick the program you're applying to. Its courses are selected for you.
-                  </p>
+                  <p className="text-muted-foreground text-sm">{t("schoolSite.apply.chooseProgramLead")}</p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {programs.map((p) => {
                     const active = selectedProgramId === p.id;
-                    const hint = installmentHint(p.price);
+                    const hint = installmentText(p.price);
                     return (
                       <button
                         key={p.id}
@@ -641,7 +642,7 @@ export default function SchoolApply() {
                                 p.price && p.price.amountCents > 0 ? "text-foreground" : "text-success",
                               )}
                             >
-                              {priceLabel(p.price)}
+                              {priceText(p.price)}
                             </p>
                             {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
                           </div>
@@ -663,17 +664,18 @@ export default function SchoolApply() {
               >
                 <CreditCard className="h-5 w-5 text-warning shrink-0 mt-0.5" />
                 <p className="text-sm text-foreground">
-                  This school charges an application fee of{" "}
-                  <strong>{formatMoney(fee.amountCents, fee.currency)}</strong>, paid online when you submit.
+                  {rich(t("schoolSite.apply.feeNotice", { amount: formatMoneyCents(fee.amountCents, fee.currency) }), {
+                    b: (s) => <strong>{s}</strong>,
+                  })}
                 </p>
               </div>
             )}
 
             <div>
               <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">
-                Select Courses
+                {t("schoolSite.apply.selectCourses")}
               </h2>
-              <p className="text-muted-foreground text-sm">Choose one or more courses you would like to enroll in.</p>
+              <p className="text-muted-foreground text-sm">{t("schoolSite.apply.selectCoursesLead")}</p>
             </div>
 
             {isCoursesLoading ? (
@@ -686,10 +688,9 @@ export default function SchoolApply() {
               <Card className="border-dashed bg-muted/20">
                 <CardContent className="flex flex-col items-center justify-center p-12 text-center">
                   <BookOpen className="h-10 w-10 text-muted-foreground/40 mb-3" />
-                  <p className="font-medium text-foreground">No Courses Available Yet</p>
+                  <p className="font-medium text-foreground">{t("schoolSite.apply.noCoursesTitle")}</p>
                   <p className="text-sm text-muted-foreground mt-1">
-                    This school has not published any courses yet. You can still apply and courses will be assigned to
-                    you later.
+                    {t("schoolSite.apply.noCoursesBody")}
                   </p>
                 </CardContent>
               </Card>
@@ -754,13 +755,13 @@ export default function SchoolApply() {
 
             {selectedCourseIds.length > 0 && (
               <p className="text-sm text-primary font-medium">
-                {selectedCourseIds.length} course{selectedCourseIds.length !== 1 ? "s" : ""} selected
+                {t("schoolSite.apply.coursesSelected", { count: selectedCourseIds.length })}
               </p>
             )}
 
             <div className="flex justify-end pt-2">
               <Button onClick={() => setStep(2)} disabled={!canProceedStep1 && schoolCourses.length > 0}>
-                Continue
+                {t("common.continue")}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </div>
@@ -771,9 +772,9 @@ export default function SchoolApply() {
           <div className="space-y-6">
             <div>
               <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">
-                Application Form
+                {t("schoolSite.apply.steps.form")}
               </h2>
-              <p className="text-muted-foreground text-sm">Please fill in the required information below.</p>
+              <p className="text-muted-foreground text-sm">{t("schoolSite.apply.formLead")}</p>
             </div>
 
             {isFormLoading ? (
@@ -802,13 +803,13 @@ export default function SchoolApply() {
               <Card className="bg-muted/20">
                 <CardContent className="p-6">
                   <p className="text-sm text-muted-foreground text-center mb-4">
-                    No specific form fields configured. Please leave a message for the school administrator.
+                    {t("schoolSite.apply.noFields")}
                   </p>
                   <div className="space-y-1.5">
-                    <Label htmlFor="message">Message (optional)</Label>
+                    <Label htmlFor="message">{t("schoolSite.apply.messageLabel")}</Label>
                     <Textarea
                       id="message"
-                      placeholder="Introduce yourself or share any relevant information..."
+                      placeholder={t("schoolSite.apply.messagePlaceholder")}
                       className="min-h-[120px]"
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
@@ -822,16 +823,16 @@ export default function SchoolApply() {
               <div className="flex items-start gap-3 p-4 bg-primary/10 border border-primary/20 rounded-xl">
                 <AlertCircle className="h-5 w-5 text-primary shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-sm font-medium text-primary">Login Required</p>
+                  <p className="text-sm font-medium text-primary">{t("schoolSite.apply.loginRequired")}</p>
                   <p className="text-sm text-muted-foreground mt-0.5">
-                    You must be logged in to submit an application.
+                    {t("schoolSite.apply.loginRequiredBody")}
                   </p>
                   <div className="flex gap-3 mt-3">
                     <Button size="sm" variant="outline" asChild>
-                      <Link href="/auth/login">Log In</Link>
+                      <Link href="/auth/login">{t("schoolSite.apply.logIn")}</Link>
                     </Button>
                     <Button size="sm" asChild>
-                      <Link href="/auth/register">Sign Up</Link>
+                      <Link href="/auth/register">{t("schoolSite.apply.signUp")}</Link>
                     </Button>
                   </div>
                 </div>
@@ -841,10 +842,10 @@ export default function SchoolApply() {
             <div className="flex justify-between pt-2">
               <Button variant="outline" onClick={() => setStep(1)}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
-                Back
+                {t("common.back")}
               </Button>
               <Button onClick={() => setStep(3)} disabled={!canProceedStep2() || !user}>
-                Review Application
+                {t("schoolSite.apply.reviewButton")}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </div>
@@ -855,16 +856,16 @@ export default function SchoolApply() {
           <div className="space-y-6">
             <div>
               <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">
-                Review Your Application
+                {t("schoolSite.apply.reviewTitle")}
               </h2>
-              <p className="text-muted-foreground text-sm">Please review your application before submitting.</p>
+              <p className="text-muted-foreground text-sm">{t("schoolSite.apply.reviewLead")}</p>
             </div>
 
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-base flex items-center gap-2">
                   <GraduationCap className="h-4 w-4 text-primary" />
-                  School
+                  {t("schoolSite.apply.school")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="pt-0">
@@ -876,12 +877,12 @@ export default function SchoolApply() {
               <CardHeader className="pb-3">
                 <CardTitle className="text-base flex items-center gap-2">
                   <BookOpen className="h-4 w-4 text-primary" />
-                  Selected Courses ({selectedCourseIds.length})
+                  {t("schoolSite.apply.selectedCourses", { n: selectedCourseIds.length })}
                 </CardTitle>
               </CardHeader>
               <CardContent className="pt-0 space-y-2">
                 {selectedCourseIds.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No courses selected</p>
+                  <p className="text-sm text-muted-foreground">{t("schoolSite.apply.noCoursesSelected")}</p>
                 ) : (
                   schoolCourses
                     .filter((c) => selectedCourseIds.includes(c.id))
@@ -905,7 +906,7 @@ export default function SchoolApply() {
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base flex items-center gap-2">
                     <Layers className="h-4 w-4 text-primary" />
-                    Program
+                    {t("schoolSite.pricing.program")}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="pt-0 flex items-start justify-between gap-3">
@@ -916,11 +917,11 @@ export default function SchoolApply() {
                     )}
                   </div>
                   <div className="text-right">
-                    <p className="font-bold">Tuition: {priceLabel(impliedProgram.price)}</p>
-                    {installmentHint(impliedProgram.price) && (
-                      <p className="text-xs text-muted-foreground">{installmentHint(impliedProgram.price)}</p>
+                    <p className="font-bold">{t("schoolSite.apply.tuitionLine", { price: priceText(impliedProgram.price) })}</p>
+                    {installmentText(impliedProgram.price) && (
+                      <p className="text-xs text-muted-foreground">{installmentText(impliedProgram.price)}</p>
                     )}
-                    <p className="text-xs text-muted-foreground mt-0.5">Payable after you're accepted</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t("schoolSite.apply.payableAfter")}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -931,17 +932,16 @@ export default function SchoolApply() {
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base flex items-center gap-2">
                     <CreditCard className="h-4 w-4 text-warning" />
-                    Application fee
+                    {t("schoolSite.apply.applicationFee")}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="pt-0 space-y-1">
                   <div className="flex justify-between text-sm font-semibold">
-                    <span>Due now</span>
-                    <span>{formatMoney(fee.amountCents, fee.currency)}</span>
+                    <span>{t("schoolSite.apply.dueNow")}</span>
+                    <span>{formatMoneyCents(fee.amountCents, fee.currency)}</span>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    After you submit, you'll pay securely with Stripe on {school.name}'s account. Your application is
-                    saved first, so you can also pay later from your application page.
+                    {t("schoolSite.apply.feeReviewBody", { school: school.name })}
                   </p>
                 </CardContent>
               </Card>
@@ -956,7 +956,7 @@ export default function SchoolApply() {
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base flex items-center gap-2">
                     <FileText className="h-4 w-4 text-primary" />
-                    Application Responses
+                    {t("schoolSite.apply.responses")}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="pt-0 space-y-3">
@@ -969,11 +969,11 @@ export default function SchoolApply() {
                         </p>
                         <p className="text-sm text-foreground mt-0.5">
                           {val === undefined || val === ""
-                            ? "(not answered)"
+                            ? t("schoolSite.apply.notAnswered")
                             : typeof val === "boolean"
                               ? val
-                                ? "Yes"
-                                : "No"
+                                ? t("common.yes")
+                                : t("common.no")
                               : String(val)}
                         </p>
                       </div>
@@ -986,7 +986,7 @@ export default function SchoolApply() {
             {message && (
               <Card>
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-base">Your Message</CardTitle>
+                  <CardTitle className="text-base">{t("schoolSite.apply.yourMessage")}</CardTitle>
                 </CardHeader>
                 <CardContent className="pt-0">
                   <p className="text-sm text-foreground whitespace-pre-wrap">{message}</p>
@@ -1014,28 +1014,28 @@ export default function SchoolApply() {
             </Card>
 
             <p className="text-xs text-muted-foreground text-center">
-              By submitting, you agree to the school&apos;s terms of admission and code of conduct.
+              {t("schoolSite.apply.agree")}
             </p>
 
             <div className="flex justify-between pt-2">
               <Button variant="outline" onClick={() => setStep(2)}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
-                Back
+                {t("common.back")}
               </Button>
               <Button onClick={handleSubmit} disabled={submitting} size="lg">
                 {submitting ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Submitting...
+                    {t("schoolSite.apply.submitting")}
                   </>
                 ) : feeDue && fee ? (
                   <>
-                    Submit &amp; pay {formatMoney(fee.amountCents, fee.currency)}
+                    {t("schoolSite.apply.submitAndPay", { amount: formatMoneyCents(fee.amountCents, fee.currency) })}
                     <CreditCard className="ml-2 h-4 w-4" />
                   </>
                 ) : (
                   <>
-                    Submit Application
+                    {t("schoolSite.apply.submit")}
                     <CheckCircle2 className="ml-2 h-4 w-4" />
                   </>
                 )}

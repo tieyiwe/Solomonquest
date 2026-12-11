@@ -1,0 +1,236 @@
+{
+  "cta": {
+    "createSchool": "Create your school",
+    "joinSchool": "Join your school",
+    "signIn": "Sign in",
+    "goToDashboard": "Go to dashboard",
+    "verifyCertificate": "Verify a certificate",
+    "backToHome": "Back to home"
+  },
+  "nav": {
+    "features": "What it does",
+    "roles": "Who it's for",
+    "trust": "Trust",
+    "faq": "Questions",
+    "help": "Help",
+    "main": "Main",
+    "mobile": "Mobile",
+    "footer": "Footer",
+    "home": "SolomonQuest home",
+    "skipToContent": "Skip to content",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "footer": {
+    "tagline": "One place to run a school: admissions, teaching, records, tuition and family communication, under the school's own name.",
+    "byline": "A platform by Harvest School of Ministries and Missions (HSMM).",
+    "start": "Start",
+    "checkRecord": "Check a record",
+    "viewTranscript": "View your transcript",
+    "support": "Support",
+    "helpCenter": "Help center",
+    "poweredBy": "Powered by TIBLOGICS",
+    "appearance": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "seo": {
+    "defaultDescription": "SolomonQuest — The modern LMS for schools. Courses, quizzes, chat, and more."
+  },
+  "illustration": {
+    "label": "Illustration of a school dashboard in SolomonQuest",
+    "caption": "An example admin view: applications with their status, a gradebook chart and tuition progress, with a verified certificate badge.",
+    "approved": "Approved",
+    "inReview": "In review",
+    "new": "New",
+    "admissions": "Admissions",
+    "applications": "This term's applications",
+    "fallTerm": "Fall term",
+    "gradebook": "Gradebook",
+    "tuition": "Tuition",
+    "receiptSent": "Receipt sent",
+    "certificateVerified": "Certificate verified"
+  },
+  "home": {
+    "metaTitle": "The school platform",
+    "metaDescription": "SolomonQuest brings admissions, courses, grades, tuition and family communication together in one place, under your school's own name.",
+    "hero": {
+      "eyebrow": "The school platform",
+      "title": "Your whole school, in one <em>calm</em> place.",
+      "lead": "SolomonQuest brings admissions, courses, grades, tuition and family communication together, under your school's own name. Leaders, teachers, students and parents each see what matters to them, and nothing they shouldn't.",
+      "haveAccount": "Already have an account? <link>Sign in</link>"
+    },
+    "glance": {
+      "label": "At a glance",
+      "roles": { "title": "Role-based access", "body": "Admins, teachers, students, parents" },
+      "separate": { "title": "Separate by school", "body": "No school sees another's records" },
+      "encrypted": { "title": "Encrypted in transit", "body": "HTTPS on every page" },
+      "verifiable": { "title": "Verifiable certificates", "body": "Checked online by number" }
+    },
+    "features": {
+      "eyebrow": "What it does",
+      "title": "Everything a school runs on, from the first application to the final certificate.",
+      "lead": "No patchwork of spreadsheets, payment links and group chats. One system that knows your students, your courses and your money.",
+      "admissions": {
+        "title": "Admissions",
+        "body": "An online application form you design, program prices shown up front, and an optional application fee paid through Stripe on your school's own account."
+      },
+      "courses": {
+        "title": "Courses and teaching",
+        "body": "Lessons, assignments, quizzes with question banks, attendance and live video classes, organised by program and term."
+      },
+      "grades": {
+        "title": "Grades and records",
+        "body": "A gradebook for teachers, transcripts for students, and certificates with a number anyone can check online."
+      },
+      "tuition": {
+        "title": "Tuition",
+        "body": "Record payments in full or in installments, send receipts, and remind families of a balance, with or without online card payments."
+      },
+      "community": {
+        "title": "Community",
+        "body": "Announcements, chat, a discussion forum and direct messages, so the conversation about learning stays in one place."
+      },
+      "brand": {
+        "title": "Your name, your look",
+        "body": "Your logo and colours inside the app, and a public homepage with your own fonts and programs at solomonquest.com/your-school."
+      }
+    },
+    "roles": {
+      "eyebrow": "Who it's for",
+      "title": "One school, four views. Each one clear.",
+      "lead": "Everyone signs in to the same school, and each person sees the tools for their part in it.",
+      "leaders": {
+        "who": "School leaders",
+        "lead": "See the whole school and run it from one place.",
+        "p1": "Review applications and approve with a welcome email",
+        "p2": "Set up programs, terms, courses and staff",
+        "p3": "Track tuition, receipts and the school's accounts",
+        "p4": "Invite people one by one or import them in bulk"
+      },
+      "teachers": {
+        "who": "Teachers",
+        "lead": "Spend the time on teaching, not on paperwork.",
+        "p1": "Post lessons, assignments and quizzes",
+        "p2": "Grade in one gradebook and give feedback",
+        "p3": "Take attendance and run live classes",
+        "p4": "Message students and post announcements"
+      },
+      "students": {
+        "who": "Students",
+        "lead": "Always know what's next and how you're doing.",
+        "p1": "Courses, due dates and grades in one view",
+        "p2": "Submit work and take quizzes online",
+        "p3": "Your transcript and certificates, ready to share",
+        "p4": "Apply to a school and pay fees online"
+      },
+      "parents": {
+        "who": "Parents",
+        "lead": "Stay close to your child's progress.",
+        "p1": "A parent view of grades and progress reports",
+        "p2": "Tuition balance and receipts",
+        "p3": "Progress updates by email, if the school turns them on",
+        "p4": "All of your linked children from one sign-in"
+      }
+    },
+    "trust": {
+      "eyebrow": "Can I trust it?",
+      "title": "Student records deserve a careful home.",
+      "lead": "Grades, payments and personal details are some of the most private things a school holds. Here is how SolomonQuest looks after them.",
+      "separate": {
+        "title": "Each school's data stays separate",
+        "body": "Every school is its own space. People in one school can't see another school's students, courses or records."
+      },
+      "roles": {
+        "title": "People see what their role allows",
+        "body": "Admins, teachers, students and parents each get their own view. A parent sees their own children; a student sees their own work."
+      },
+      "encrypted": {
+        "title": "Encrypted connections",
+        "body": "Every page and every sign-in travels over HTTPS. Card payments go through Stripe Checkout, so card numbers never pass through SolomonQuest."
+      },
+      "records": {
+        "title": "Records others can trust",
+        "body": "Each certificate carries a number that anyone, such as an employer or another school, can check on our verification page."
+      }
+    },
+    "start": {
+      "eyebrow": "How to start",
+      "title": "Three steps to your school's new home.",
+      "stepLabel": "Step {{n}}:",
+      "tell": {
+        "title": "Tell us about your school",
+        "body": "Create an account and send a short request with your school's name and purpose."
+      },
+      "review": {
+        "title": "We review it",
+        "body": "A platform administrator reviews every new school before it goes live. You'll hear back by email."
+      },
+      "make": {
+        "title": "Make it yours",
+        "body": "Add your logo and colours, set up programs and courses, then invite your staff, students and parents."
+      },
+      "joinTitle": "Joining a school instead?",
+      "joinBody": "Use the invitation link your school emailed you, or find your school and create your account."
+    },
+    "schools": {
+      "eyebrow": "Schools",
+      "title": "Schools on SolomonQuest",
+      "lead": "Visit a school's page to see its programs and apply.",
+      "cardSub": "Programs and applications",
+      "emptyTitle": "No schools listed yet",
+      "emptyBody": "Schools that publish a public page will appear here."
+    },
+    "faq": {
+      "eyebrow": "Questions",
+      "title": "Good questions, plain answers.",
+      "lead": "Something else on your mind? The <link>help center</link> has step-by-step guides for every role.",
+      "who": {
+        "q": "Who is SolomonQuest for?",
+        "a": "Any school that wants one place for admissions, teaching, records, tuition and communication: from a small ministry school or training institute to a primary or secondary school."
+      },
+      "start": {
+        "q": "How do I start a school?",
+        "a": "Create an account, then send a request with your school's name. A platform administrator reviews each new school before it goes live, and you'll be told by email when yours is ready."
+      },
+      "join": {
+        "q": "I'm a student, teacher or parent. How do I get in?",
+        "a": "Most people join through the invitation link their school sends by email. Students can also find their school on the \"Join your school\" page and create an account there."
+      },
+      "records": {
+        "q": "Who can see student records?",
+        "a": "Only people in that school, and only what their role allows: the school's staff, the student, and parents linked to that student. Schools can't see each other's data."
+      },
+      "payments": {
+        "q": "How are payments handled?",
+        "a": "Application fees and online tuition payments go through Stripe, into the school's own Stripe account. Schools can also record payments made in cash, by bank transfer or by mobile money, and send receipts, without Stripe."
+      },
+      "brand": {
+        "q": "Can our school use its own name and colours?",
+        "a": "Yes. Your school gets a public homepage with your logo, colours, fonts, programs and an application form, and the app itself takes on your colours for your staff and students."
+      },
+      "verify": {
+        "q": "How can someone check a certificate is real?",
+        "a": "Every certificate has a unique number. Anyone can enter it on the verification page to see who it was awarded to, by which school, and whether it is still valid."
+      },
+      "maker": {
+        "q": "Who makes SolomonQuest?",
+        "a": "SolomonQuest is a platform by Harvest School of Ministries and Missions (HSMM), built and run with TIBLOGICS."
+      }
+    },
+    "about": {
+      "eyebrow": "About",
+      "title": "Made by a school, for schools.",
+      "body": "SolomonQuest is a platform by Harvest School of Ministries and Missions (HSMM), which runs its own courses and admissions on it. It is named for Solomon, who asked for wisdom:",
+      "quote": "“Wisdom is the principal thing; therefore get wisdom.”",
+      "reference": "(Proverbs 4:7)",
+      "visitHsmm": "Visit HSMM on SolomonQuest"
+    },
+    "closing": {
+      "eyebrow": "Begin",
+      "title": "Give your school the home it deserves.",
+      "lead": "Send your request today. Once it's approved, you can add your branding, programs and people at your own pace."
+    }
+  }
+}

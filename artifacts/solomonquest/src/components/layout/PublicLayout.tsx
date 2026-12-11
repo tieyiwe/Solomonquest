@@ -6,14 +6,17 @@ import { BrandSymbol, BrandTile } from "@/components/brand/BrandMark";
 import { Container, goldCta, inkCta } from "@/components/public/Primitives";
 import { getThemePreference, setThemePreference, type ThemePreference } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { t } from "@/i18n";
 
+// Labels are public.nav.<key>, translated at render.
 const NAV = [
-  { href: "/#features", label: "What it does" },
-  { href: "/#roles", label: "Who it's for" },
-  { href: "/#trust", label: "Trust" },
-  { href: "/#faq", label: "Questions" },
-  { href: "/help", label: "Help" },
-];
+  { href: "/#features", key: "features" },
+  { href: "/#roles", key: "roles" },
+  { href: "/#trust", key: "trust" },
+  { href: "/#faq", key: "faq" },
+  { href: "/help", key: "help" },
+] as const;
 
 function roleHome(role?: string | null) {
   if (role === "admin" || role === "super_admin") return "/dashboard/admin";
@@ -28,12 +31,12 @@ function AppearanceSwitch() {
   const [pref, setPref] = useState<ThemePreference>("light");
   useEffect(() => setPref(getThemePreference()), []);
   const opts: { v: ThemePreference; label: string; Icon: typeof Sun }[] = [
-    { v: "light", label: "Light", Icon: Sun },
-    { v: "dark", label: "Dark", Icon: Moon },
-    { v: "system", label: "System", Icon: Monitor },
+    { v: "light", label: t("public.footer.light"), Icon: Sun },
+    { v: "dark", label: t("public.footer.dark"), Icon: Moon },
+    { v: "system", label: t("public.footer.system"), Icon: Monitor },
   ];
   return (
-    <div role="radiogroup" aria-label="Appearance" className="inline-flex rounded-full border border-white/12 p-1">
+    <div role="radiogroup" aria-label={t("public.footer.appearance")} className="inline-flex rounded-full border border-white/12 p-1">
       {opts.map(({ v, label, Icon }) => (
         <button
           key={v}
@@ -91,7 +94,7 @@ export function PublicLayout({
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-paper"
       >
-        Skip to content
+        {t("public.nav.skipToContent")}
       </a>
       <header
         className={cn(
@@ -102,20 +105,22 @@ export function PublicLayout({
         )}
       >
         <Container className="flex h-16 items-center justify-between gap-3 md:h-[72px]">
-          <Link href="/" className="flex min-w-0 items-center gap-2.5 rounded-md" aria-label="SolomonQuest home">
+          <Link href="/" className="flex min-w-0 items-center gap-2.5 rounded-md" aria-label={t("public.nav.home")}>
             <BrandTile className="h-9 w-9" rounded="rounded-[10px]" />
-            <span className="font-serif text-[1.35rem] font-semibold tracking-tight text-ink">SolomonQuest</span>
+            <span className="font-serif text-[1.35rem] font-semibold tracking-tight text-ink" translate="no">
+              SolomonQuest
+            </span>
           </Link>
 
-          <nav aria-label="Main" className="hidden lg:block">
+          <nav aria-label={t("public.nav.main")} className="hidden lg:block">
             <ul className="flex items-center gap-1">
               {NAV.map((n) => (
                 <li key={n.href}>
                   <a
                     href={n.href}
-                    className="rounded-full px-3.5 py-2 text-sm text-ink-soft transition-colors hover:text-ink"
+                    className="whitespace-nowrap rounded-full px-3 py-2 text-sm text-ink-soft transition-colors hover:text-ink xl:px-3.5"
                   >
-                    {n.label}
+                    {t(`public.nav.${n.key}`)}
                   </a>
                 </li>
               ))}
@@ -123,6 +128,7 @@ export function PublicLayout({
           </nav>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <LanguageSwitcher className="mr-1 hidden xl:inline-flex text-ink-soft [&_option]:bg-paper [&_option]:text-ink [&_select:hover]:text-ink" />
             {!isLoading &&
               (user ? (
                 <button
@@ -131,7 +137,7 @@ export function PublicLayout({
                   data-testid="btn-go-to-dashboard"
                   className={cn(inkCta, "hidden h-10 px-5 text-sm sm:inline-flex")}
                 >
-                  Go to dashboard
+                  {t("public.cta.goToDashboard")}
                 </button>
               ) : (
                 <>
@@ -140,14 +146,14 @@ export function PublicLayout({
                     data-testid="btn-login"
                     className="inline-flex h-11 items-center rounded-full px-3 text-sm font-medium text-ink transition-colors hover:text-gold-ink sm:px-4"
                   >
-                    Sign in
+                    {t("public.cta.signIn")}
                   </Link>
                   <Link
                     href="/auth/register"
                     data-testid="btn-register"
-                    className="hidden h-10 items-center rounded-full border border-ink/25 px-5 text-sm font-semibold text-ink transition-colors hover:border-ink/60 hover:bg-ink/[0.03] sm:inline-flex"
+                    className="hidden h-10 items-center whitespace-nowrap rounded-full border border-ink/25 px-5 text-sm font-semibold text-ink transition-colors hover:border-ink/60 hover:bg-ink/[0.03] sm:inline-flex"
                   >
-                    Create your school
+                    {t("public.cta.createSchool")}
                   </Link>
                 </>
               ))}
@@ -156,7 +162,7 @@ export function PublicLayout({
               className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/5 lg:hidden"
               aria-expanded={menuOpen}
               aria-controls="public-menu"
-              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-label={menuOpen ? t("public.nav.closeMenu") : t("public.nav.openMenu")}
               onClick={() => setMenuOpen((v) => !v)}
             >
               {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -167,7 +173,7 @@ export function PublicLayout({
         {menuOpen && (
           <div id="public-menu" className="border-t border-hairline bg-paper lg:hidden">
             <Container className="py-4">
-              <nav aria-label="Mobile">
+              <nav aria-label={t("public.nav.mobile")}>
                 <ul className="divide-y divide-hairline">
                   {NAV.map((n) => (
                     <li key={n.href}>
@@ -176,7 +182,7 @@ export function PublicLayout({
                         onClick={() => setMenuOpen(false)}
                         className="flex min-h-12 items-center font-serif text-xl text-ink"
                       >
-                        {n.label}
+                        {t(`public.nav.${n.key}`)}
                       </a>
                     </li>
                   ))}
@@ -185,22 +191,25 @@ export function PublicLayout({
               <div className="mt-4 grid gap-2 pb-2">
                 {user ? (
                   <button type="button" onClick={goToDashboard} className={goldCta}>
-                    Go to dashboard
+                    {t("public.cta.goToDashboard")}
                   </button>
                 ) : (
                   <>
                     <Link href="/auth/register" className={goldCta} onClick={() => setMenuOpen(false)}>
-                      Create your school
+                      {t("public.cta.createSchool")}
                     </Link>
                     <Link
                       href="/onboarding/join"
                       onClick={() => setMenuOpen(false)}
                       className="inline-flex h-12 items-center justify-center rounded-full border border-ink/20 text-[0.95rem] font-medium text-ink"
                     >
-                      Join your school
+                      {t("public.cta.joinSchool")}
                     </Link>
                   </>
                 )}
+              </div>
+              <div className="flex justify-center border-t border-hairline pt-2">
+                <LanguageSwitcher className="text-ink-soft [&_option]:bg-paper [&_option]:text-ink [&_select:hover]:text-ink" />
               </div>
             </Container>
           </div>
@@ -217,18 +226,18 @@ export function PublicLayout({
           <div className="flex gap-2.5 px-4 py-3">
             {user ? (
               <button type="button" onClick={goToDashboard} className={cn(goldCta, "flex-1")}>
-                Go to dashboard
+                {t("public.cta.goToDashboard")}
               </button>
             ) : (
               <>
                 <Link
                   href="/onboarding/join"
-                  className="inline-flex h-12 flex-1 items-center justify-center rounded-full border border-ink/20 text-[0.95rem] font-medium text-ink"
+                  className="inline-flex h-12 flex-1 items-center justify-center rounded-full border border-ink/20 px-3 text-center text-[0.95rem] font-medium leading-tight text-ink"
                 >
-                  Join your school
+                  {t("public.cta.joinSchool")}
                 </Link>
-                <Link href="/auth/register" className={cn(goldCta, "flex-1 px-4")}>
-                  Create your school
+                <Link href="/auth/register" className={cn(goldCta, "flex-1 px-4 text-center leading-tight")}>
+                  {t("public.cta.createSchool")}
                 </Link>
               </>
             )}
@@ -246,63 +255,62 @@ export function PublicLayout({
           <div className="space-y-4 md:col-span-5">
             <p className="flex items-center gap-2.5 font-serif text-2xl font-semibold text-[#f4efe3]">
               <BrandSymbol className="h-9 w-9 text-[#f4efe3]" />
-              SolomonQuest
+              <span translate="no">SolomonQuest</span>
             </p>
             <p className="max-w-sm text-sm leading-relaxed">
-              One place to run a school: admissions, teaching, records, tuition and family communication, under the
-              school's own name.
+              {t("public.footer.tagline")}
             </p>
             <p className="max-w-sm text-sm leading-relaxed">
-              A platform by Harvest School of Ministries and Missions (HSMM).
+              {t("public.footer.byline")}
             </p>
           </div>
-          <nav aria-label="Footer" className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
+          <nav aria-label={t("public.nav.footer")} className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
             <div className="space-y-3">
-              <p className="sq-eyebrow text-[#d6b673]">Start</p>
+              <p className="sq-eyebrow text-[#d6b673]">{t("public.footer.start")}</p>
               <ul className="space-y-1 text-sm">
                 <li>
                   <Link href="/auth/register" className="inline-flex min-h-11 items-center hover:text-[#f4efe3]">
-                    Create your school
+                    {t("public.cta.createSchool")}
                   </Link>
                 </li>
                 <li>
                   <Link href="/onboarding/join" className="inline-flex min-h-11 items-center hover:text-[#f4efe3]">
-                    Join your school
+                    {t("public.cta.joinSchool")}
                   </Link>
                 </li>
                 <li>
                   <Link href="/auth/login" className="inline-flex min-h-11 items-center hover:text-[#f4efe3]">
-                    Sign in
+                    {t("public.cta.signIn")}
                   </Link>
                 </li>
               </ul>
             </div>
             <div className="space-y-3">
-              <p className="sq-eyebrow text-[#d6b673]">Check a record</p>
+              <p className="sq-eyebrow text-[#d6b673]">{t("public.footer.checkRecord")}</p>
               <ul className="space-y-1 text-sm">
                 <li>
                   <Link href="/verify" className="inline-flex min-h-11 items-center hover:text-[#f4efe3]">
-                    Verify a certificate
+                    {t("public.cta.verifyCertificate")}
                   </Link>
                 </li>
                 <li>
                   <Link href="/transcript" className="inline-flex min-h-11 items-center hover:text-[#f4efe3]">
-                    View your transcript
+                    {t("public.footer.viewTranscript")}
                   </Link>
                 </li>
               </ul>
             </div>
             <div className="space-y-3">
-              <p className="sq-eyebrow text-[#d6b673]">Support</p>
+              <p className="sq-eyebrow text-[#d6b673]">{t("public.footer.support")}</p>
               <ul className="space-y-1 text-sm">
                 <li>
                   <Link href="/help" className="inline-flex min-h-11 items-center hover:text-[#f4efe3]">
-                    Help center
+                    {t("public.footer.helpCenter")}
                   </Link>
                 </li>
                 <li>
                   <a href="/#faq" className="inline-flex min-h-11 items-center hover:text-[#f4efe3]">
-                    Questions
+                    {t("public.nav.faq")}
                   </a>
                 </li>
               </ul>
@@ -312,10 +320,13 @@ export function PublicLayout({
         <div className="border-t border-white/10">
           <Container className="flex flex-col gap-4 py-6 text-xs sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
-              <span>&copy; {new Date().getFullYear()} SolomonQuest</span>
-              <span className="text-[10px] uppercase tracking-[0.22em] text-[#9aa1b0]">Powered by TIBLOGICS</span>
+              <span translate="no">&copy; {new Date().getFullYear()} SolomonQuest</span>
+              <span className="text-[10px] uppercase tracking-[0.22em] text-[#9aa1b0]">{t("public.footer.poweredBy")}</span>
             </div>
-            <AppearanceSwitch />
+            <div className="flex flex-wrap items-center gap-3">
+              <LanguageSwitcher className="text-xs text-[#b8bdc8] [&_option]:bg-white [&_option]:text-[#141d33] [&_select:hover]:text-[#f4efe3]" />
+              <AppearanceSwitch />
+            </div>
           </Container>
         </div>
       </footer>

@@ -20,15 +20,22 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getGetMeQueryKey } from "@workspace/api-client-react";
 import { acceptInvite, PENDING_INVITE_KEY } from "@/lib/joinSchool";
 import { dashboardPathForRole } from "@/lib/roleHome";
+import { hasKey, t } from "@/i18n";
+import { rich } from "@/components/public/RichText";
+import { authErrorMessage } from "./authErrors";
 
-const schema = z.object({
-  firstName: z.string().min(2, "First name is required"),
-  lastName: z.string().min(2, "Last name is required"),
-  phone: z.string().min(7, "Please enter a valid phone number"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
-});
+const hasRoleLabel = (role: string) => role !== "super_admin" && hasKey(`common.roles.${role}`);
 
-type FormValues = z.infer<typeof schema>;
+// Built at render so validation messages are in the current language.
+const makeSchema = () =>
+  z.object({
+    firstName: z.string().min(2, t("auth.validation.firstName")),
+    lastName: z.string().min(2, t("auth.validation.lastName")),
+    phone: z.string().min(7, t("auth.validation.phone")),
+    password: z.string().min(8, t("auth.validation.passwordMin", { count: 8 })),
+  });
+
+type FormValues = z.infer<ReturnType<typeof makeSchema>>;
 
 interface InviteDetails {
   email: string;
@@ -58,12 +65,12 @@ export default function AcceptInvitePage() {
         if (data.error) setInviteError(data.error);
         else setInvite(data);
       })
-      .catch(() => setInviteError("Failed to load invitation"))
+      .catch(() => setInviteError(t("auth.invite.loadFailed")))
       .finally(() => setLoading(false));
   }, [token]);
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(makeSchema()),
     defaultValues: { firstName: "", lastName: "", phone: "", password: "" },
   });
 
@@ -104,13 +111,11 @@ export default function AcceptInvitePage() {
           password: data.password,
         });
         if (signInError)
-          throw new Error("An account with this email already exists — enter its password to accept the invitation.");
+          throw new Error(t("auth.invite.existingAccount"));
         session = signInData.session;
       }
       if (!session) {
-        toast.success(
-          "Check your email to confirm your account, then log in — your invitation will be applied automatically.",
-        );
+        toast.success(t("auth.invite.confirmEmail"));
         setLocation("/auth/login");
         return;
       }
@@ -124,39 +129,45 @@ export default function AcceptInvitePage() {
       await queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
 
       setSuccess(true);
-      toast.success("Welcome to " + invite.schoolName);
+      toast.success(t("auth.invite.welcomeToast", { school: invite.schoolName }));
 
       setTimeout(() => setLocation(dashboardPathForRole(result.role)), 1500);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Something went wrong");
+      toast.error(authErrorMessage(err, t("auth.invite.genericError")));
     } finally {
       setSubmitting(false);
     }
   }
 
-  const roleLabel = invite?.role ? invite.role.replace(/_/g, " ") : "member";
+  const roleLabel = invite?.role
+    ? hasRoleLabel(invite.role)
+      ? t(`common.roles.${invite.role}`).toLowerCase()
+      : invite.role.replace(/_/g, " ")
+    : t("auth.invite.member");
   const aside: AuthAside = {
-    eyebrow: "Your invitation",
+    eyebrow: t("auth.invite.aside.eyebrow"),
     title: (
       <>
-        You've been invited
+        {t("auth.invite.aside.titleLine1")}
         <br />
-        <em className="italic text-[#d6b673]">to join {invite?.schoolName ?? "your school"}.</em>
+        <em className="italic text-[#d6b673]">
+          {t("auth.invite.aside.titleLine2", { school: invite?.schoolName ?? t("auth.register.yourSchool") })}
+        </em>
       </>
     ),
     points: [
-      "Your account is linked to the school as soon as you accept",
-      "You'll see the tools for your role and nothing else",
-      "Only people at your school can see your school's records",
-      "You can change your password and profile at any time",
+      t("auth.invite.aside.point1"),
+      t("auth.invite.aside.point2"),
+      t("auth.invite.aside.point3"),
+      t("auth.invite.aside.point4"),
     ],
-    note: "Invited by mistake? Simply ignore the email; nothing happens until you accept.",
+    note: t("auth.invite.aside.note"),
   };
 
   if (loading) {
     return (
       <AuthShell aside={aside}>
-        <div className="flex items-center justify-center py-16" role="status" aria-label="Loading your invitation">
+        <div className="flex items-center justify-center py-16" role="status" aria-label={t("auth.invite.loading")}>
           <Loader2 className="h-7 w-7 animate-spin text-ink-soft" />
         </div>
       </AuthShell>
@@ -170,14 +181,14 @@ export default function AcceptInvitePage() {
           <XCircle className="h-5 w-5" aria-hidden="true" />
         </span>
         <h1 className="mt-5 font-serif text-[2.4rem] font-medium leading-[1.05] tracking-tight text-ink">
-          This invitation can't be used
+          {t("auth.invite.unusableTitle")}
         </h1>
         <p className="mt-3 text-ink-soft">{inviteError}</p>
         <p className="mt-3 text-sm text-ink-soft">
-          Invitations expire, and each one works once. Ask your school's administrator to send a new one.
+          {t("auth.invite.unusableBody")}
         </p>
         <Link href="/auth/login" className={`${authSubmit} mt-8`}>
-          Go to sign in
+          {t("auth.invite.goToSignIn")}
         </Link>
       </AuthShell>
     );
@@ -191,9 +202,9 @@ export default function AcceptInvitePage() {
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
           </span>
           <h1 className="mt-5 font-serif text-[2.4rem] font-medium leading-[1.05] tracking-tight text-ink">
-            Welcome aboard
+            {t("auth.invite.welcomeAboard")}
           </h1>
-          <p className="mt-3 text-ink-soft">Taking you to your dashboard…</p>
+          <p className="mt-3 text-ink-soft">{t("auth.invite.redirecting")}</p>
         </div>
       </AuthShell>
     );
@@ -202,14 +213,12 @@ export default function AcceptInvitePage() {
   return (
     <AuthShell aside={aside}>
       <AuthHeading
-        eyebrow={`Invitation · ${roleLabel}`}
-        title={
-          <>
-            Join <span className="italic">{invite?.schoolName}</span>
-          </>
-        }
+        eyebrow={t("auth.invite.eyebrow", { role: roleLabel })}
+        title={rich(t("auth.invite.title", { school: invite?.schoolName ?? "" }), {
+          i: (s) => <span className="italic">{s}</span>,
+        })}
       >
-        Create your account to accept. It takes a minute.
+        {t("auth.invite.lead")}
       </AuthHeading>
 
       <Form {...form}>
@@ -220,9 +229,9 @@ export default function AcceptInvitePage() {
               name="firstName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className={authLabel}>First name</FormLabel>
+                  <FormLabel className={authLabel}>{t("auth.fields.firstName")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Jane" autoComplete="given-name" className={authInput} {...field} />
+                    <Input placeholder={t("auth.fields.firstNamePlaceholder")} autoComplete="given-name" className={authInput} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -233,9 +242,9 @@ export default function AcceptInvitePage() {
               name="lastName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className={authLabel}>Last name</FormLabel>
+                  <FormLabel className={authLabel}>{t("auth.fields.lastName")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Smith" autoComplete="family-name" className={authInput} {...field} />
+                    <Input placeholder={t("auth.fields.lastNamePlaceholderAlt")} autoComplete="family-name" className={authInput} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -246,7 +255,7 @@ export default function AcceptInvitePage() {
           {/* Email — read-only, from the invitation */}
           <div className="space-y-2">
             <label htmlFor="invite-email" className={authLabel}>
-              Email
+              {t("auth.fields.email")}
             </label>
             <Input
               id="invite-email"
@@ -255,7 +264,7 @@ export default function AcceptInvitePage() {
               aria-readonly="true"
               className={`${authInput} bg-paper-2 text-ink-soft`}
             />
-            <p className="text-xs text-ink-soft">This is the address your invitation was sent to.</p>
+            <p className="text-xs text-ink-soft">{t("auth.invite.emailHint")}</p>
           </div>
 
           <FormField
@@ -263,9 +272,9 @@ export default function AcceptInvitePage() {
             name="phone"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className={authLabel}>Phone number</FormLabel>
+                <FormLabel className={authLabel}>{t("auth.fields.phone")}</FormLabel>
                 <FormControl>
-                  <Input placeholder="+1 555 000 0000" type="tel" autoComplete="tel" className={authInput} {...field} />
+                  <Input placeholder={t("auth.fields.phonePlaceholder")} type="tel" autoComplete="tel" className={authInput} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -277,10 +286,10 @@ export default function AcceptInvitePage() {
             name="password"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className={authLabel}>Create a password</FormLabel>
+                <FormLabel className={authLabel}>{t("auth.invite.createPassword")}</FormLabel>
                 <FormControl>
                   <Input
-                    placeholder="At least 8 characters"
+                    placeholder={t("auth.fields.atLeastChars", { count: 8 })}
                     type="password"
                     autoComplete="new-password"
                     className={authInput}
@@ -295,12 +304,11 @@ export default function AcceptInvitePage() {
           <div className="pt-2">
             <button type="submit" className={authSubmit} disabled={submitting}>
               {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              Accept invitation
+              {t("auth.invite.submit")}
             </button>
           </div>
           <p className="text-xs leading-relaxed text-ink-soft">
-            Already have a SolomonQuest account with this email? Enter that account's password above to accept
-            with it.
+            {t("auth.invite.existingHint")}
           </p>
         </form>
       </Form>

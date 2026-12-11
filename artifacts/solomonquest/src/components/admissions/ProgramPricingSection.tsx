@@ -1,12 +1,9 @@
 import { useEffect, useState } from "react";
 import { Layers } from "lucide-react";
-import {
-  fetchPublicAdmissions,
-  formatMoney,
-  installmentHint,
-  priceLabel,
-  type PublicAdmissions,
-} from "@/lib/admissions";
+import { fetchPublicAdmissions, type PublicAdmissions } from "@/lib/admissions";
+import { t } from "@/i18n";
+import { formatMoneyCents } from "@/i18n/format";
+import { installmentText, priceText } from "./pricingText";
 
 /**
  * "Programs & tuition" on the school's public page: each active program with
@@ -53,23 +50,23 @@ export function ProgramPricingSection({
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto mb-12 max-w-2xl text-center">
-          <p className="sq-eyebrow text-ink-soft">Admissions</p>
+          <p className="sq-eyebrow text-ink-soft">{t("schoolSite.pricing.eyebrow")}</p>
           <h2
             id="programs-heading"
             className="mt-4 text-[clamp(2rem,1.5rem+2vw,3rem)] font-semibold leading-[1.08] tracking-tight text-[color:var(--school-heading,var(--ink))]"
             style={{ fontFamily: headingFontFamily ?? "var(--app-font-serif)", color: headingColor }}
           >
-            Programs &amp; Tuition
+            {t("schoolSite.pricing.title")}
           </h2>
           <p className="mt-4 text-ink-soft">
             {fee.required
-              ? `Application fee: ${formatMoney(fee.amountCents, fee.currency)} (paid online when you apply).`
-              : "Applying is free."}
+              ? t("schoolSite.pricing.feeLead", { amount: formatMoneyCents(fee.amountCents, fee.currency) })
+              : t("schoolSite.pricing.applyingFree")}
           </p>
         </div>
         <div className="flex flex-wrap justify-center gap-5 [&>div]:w-full md:[&>div]:w-[calc(50%-0.625rem)] lg:[&>div]:w-[calc(33.333%-0.834rem)]">
           {data.programs.map((p) => {
-            const hint = installmentHint(p.price);
+            const hint = installmentText(p.price);
             const paid = !!p.price && p.price.amountCents > 0;
             return (
               <div
@@ -80,7 +77,7 @@ export function ProgramPricingSection({
                 <div className="flex flex-1 flex-col gap-2 p-6">
                   <div className="flex items-center gap-2 text-xs uppercase tracking-[0.14em] text-ink-soft">
                     <Layers size={14} aria-hidden="true" />
-                    {[p.code, p.level].filter(Boolean).join(" · ") || "Program"}
+                    {[p.code, p.level].filter(Boolean).join(" · ") || t("schoolSite.pricing.program")}
                   </div>
                   <h3
                     className="text-xl font-semibold leading-snug text-[color:var(--school-heading,var(--ink))]"
@@ -93,7 +90,7 @@ export function ProgramPricingSection({
                   )}
                   <div className="mt-auto border-t border-hairline pt-4">
                     <p className={`font-serif text-3xl font-semibold sq-num ${paid ? "text-ink" : "text-verdant"}`}>
-                      {priceLabel(p.price)}
+                      {priceText(p.price)}
                     </p>
                     {hint && <p className="text-xs text-ink-soft">{hint}</p>}
                     {p.price?.pricingNote && paid && (
@@ -102,10 +99,11 @@ export function ProgramPricingSection({
                     {fee.required !== p.applicationFee.required ||
                     (p.applicationFee.required && p.applicationFee.amountCents !== fee.amountCents) ? (
                       <p className="mt-1 text-xs text-ink-soft">
-                        Application fee:{" "}
-                        {p.applicationFee.required
-                          ? formatMoney(p.applicationFee.amountCents, p.applicationFee.currency)
-                          : "free"}
+                        {t("schoolSite.pricing.programFee", {
+                          amount: p.applicationFee.required
+                            ? formatMoneyCents(p.applicationFee.amountCents, p.applicationFee.currency)
+                            : t("schoolSite.pricing.freeLower"),
+                        })}
                       </p>
                     ) : null}
                   </div>
@@ -117,7 +115,8 @@ export function ProgramPricingSection({
                     className={`h-11 w-full text-sm font-semibold ${radiusClass} transition-opacity hover:opacity-90 dark:ring-1 dark:ring-white/15`}
                     style={{ background: primaryColor, color: buttonTextColor }}
                   >
-                    Apply<span className="sr-only"> to {p.name}</span>
+                    {t("schoolSite.pricing.apply")}
+                    <span className="sr-only"> {t("schoolSite.pricing.applyTo", { name: p.name })}</span>
                   </button>
                 </div>
               </div>

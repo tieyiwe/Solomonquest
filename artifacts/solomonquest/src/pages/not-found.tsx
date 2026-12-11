@@ -3,10 +3,11 @@ import { Link } from "wouter";
 import { ArrowRight } from "lucide-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { Container, Eyebrow, PaperBackdrop, goldCta, quietCta } from "@/components/public/Primitives";
+import { t } from "@/i18n";
 
 export default function NotFound() {
   useEffect(() => {
-    document.title = "Page not found | SolomonQuest";
+    document.title = t("system.notFound.docTitle");
   }, []);
   return (
     <PublicLayout>
@@ -18,17 +19,17 @@ export default function NotFound() {
           >
             404
           </p>
-          <Eyebrow className="mt-6 justify-center">Page not found</Eyebrow>
-          <h1 className="sq-h2 mt-5 text-ink">This page isn't here.</h1>
+          <Eyebrow className="mt-6 justify-center">{t("system.notFound.eyebrow")}</Eyebrow>
+          <h1 className="sq-h2 mt-5 text-ink">{t("system.notFound.title")}</h1>
           <p className="sq-lead mt-4 max-w-md text-ink-soft">
-            The link may be old or mistyped. If you were looking for a school, check its address with the school.
+            {t("system.notFound.body")}
           </p>
           <div className="mt-10 flex flex-col gap-3 sm:flex-row">
             <Link href="/" className={goldCta}>
-              Back to home <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              {t("public.cta.backToHome")} <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link href="/auth/login" className={quietCta}>
-              Sign in
+              {t("public.cta.signIn")}
             </Link>
           </div>
         </Container>
