@@ -925,6 +925,7 @@ function mapSchool(s: Record<string, unknown>) {
     slug: s.slug,
     ownerId: s.owner_id,
     // Individual branding columns (used by SchoolPublicPage directly)
+    default_locale: s.default_locale ?? null,
     primary_color: s.primary_color,
     secondary_color: s.secondary_color,
     accent_color: s.accent_color,

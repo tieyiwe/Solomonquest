@@ -22,9 +22,9 @@ export type Locale = "en" | "pt" | "fr" | "es" | "sw";
 export const SUPPORTED_LANGUAGES: { code: Locale; label: string; nativeLabel: string; bcp47: string; ready: boolean }[] = [
   { code: "en", label: "English", nativeLabel: "English", bcp47: "en", ready: true },
   { code: "pt", label: "Portuguese", nativeLabel: "Português (Brasil)", bcp47: "pt-BR", ready: true },
-  { code: "fr", label: "French", nativeLabel: "Français", bcp47: "fr", ready: false },
-  { code: "es", label: "Spanish", nativeLabel: "Español", bcp47: "es", ready: false },
-  { code: "sw", label: "Swahili", nativeLabel: "Kiswahili", bcp47: "sw", ready: false },
+  { code: "fr", label: "French", nativeLabel: "Français", bcp47: "fr", ready: true },
+  { code: "es", label: "Spanish", nativeLabel: "Español", bcp47: "es", ready: true },
+  { code: "sw", label: "Swahili", nativeLabel: "Kiswahili", bcp47: "sw", ready: true },
 ];
 
 const STORAGE_KEY = "sq_locale";
