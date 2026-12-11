@@ -37,6 +37,8 @@ import { LoadingRows } from "@/components/common/States";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetMySchoolQueryKey } from "@workspace/api-client-react";
 import { buildSchoolTheme, contrast, hslHex, type Hsl, type ModeTokens } from "@/lib/schoolTheme";
+import { Rich } from "@/components/accounting/Rich";
+import { t } from "@/i18n";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -134,10 +136,11 @@ const FEATURE_ICONS = [
   "Lightbulb", "Heart", "Shield", "Zap", "Target", "Layers",
 ];
 
+// Labels are translation keys, translated at render.
 const BORDER_RADIUS_OPTIONS: { value: "sharp" | "rounded" | "pill"; label: string; px: string; desc: string }[] = [
-  { value: "sharp", label: "Sharp", px: "0px", desc: "Modern / Corporate" },
-  { value: "rounded", label: "Rounded", px: "8px", desc: "Friendly" },
-  { value: "pill", label: "Pill", px: "24px", desc: "Playful" },
+  { value: "sharp", label: "admin.branding.radiusSharp", px: "0px", desc: "admin.branding.radiusSharpDesc" },
+  { value: "rounded", label: "admin.branding.radiusRounded", px: "8px", desc: "admin.branding.radiusRoundedDesc" },
+  { value: "pill", label: "admin.branding.radiusPill", px: "24px", desc: "admin.branding.radiusPillDesc" },
 ];
 
 const INTERVAL_OPTIONS = [3, 5, 7, 10];
@@ -151,31 +154,32 @@ const isWebUrl = (v: string) => /^https?:\/\/[^\s]+$/i.test(v);
  *  admin hears about a bad value before the request goes out. */
 function brandingProblem(b: Branding): string | null {
   const colours: [string, string][] = [
-    ["Primary colour", b.primary_color], ["Secondary colour", b.secondary_color],
-    ["Accent colour", b.accent_color], ["Heading text colour", b.heading_text_color],
-    ["Announcement colour", b.announcement_bg_color],
-    ...b.banner_slides.map((s, i) => [`Slide ${i + 1} overlay colour`, s.overlay_color] as [string, string]),
+    [t("admin.branding.colourPrimary"), b.primary_color], [t("admin.branding.colourSecondary"), b.secondary_color],
+    [t("admin.branding.colourAccent"), b.accent_color], [t("admin.branding.colourHeading"), b.heading_text_color],
+    [t("admin.branding.colourAnnouncement"), b.announcement_bg_color],
+    ...b.banner_slides.map((s, i) => [t("admin.branding.slideOverlay", { n: i + 1 }), s.overlay_color] as [string, string]),
   ];
-  for (const [label, v] of colours) if (!HEX_RE.test(v)) return `${label} must look like #1a2b3c`;
+  for (const [label, v] of colours) if (!HEX_RE.test(v)) return t("admin.branding.mustBeHex", { label });
   const urls: [string, string][] = [
-    ["Logo", b.logo_url],
-    ...b.banner_slides.map((s, i) => [`Slide ${i + 1} image URL`, s.image_url] as [string, string]),
-    ...b.testimonials.map((t, i) => [`Testimonial ${i + 1} avatar URL`, t.avatar_url] as [string, string]),
-    ["Website", b.social_website], ["Facebook", b.social_facebook], ["Twitter / X", b.social_twitter],
+    [t("admin.branding.logo"), b.logo_url],
+    ...b.banner_slides.map((s, i) => [t("admin.branding.slideImageUrl", { n: i + 1 }), s.image_url] as [string, string]),
+    ...b.testimonials.map((tm, i) => [t("admin.branding.testimonialAvatar", { n: i + 1 }), tm.avatar_url] as [string, string]),
+    [t("admin.branding.website"), b.social_website], ["Facebook", b.social_facebook], ["Twitter / X", b.social_twitter],
     ["Instagram", b.social_instagram], ["LinkedIn", b.social_linkedin], ["YouTube", b.social_youtube],
   ];
-  for (const [label, v] of urls) if (v && !isWebUrl(v)) return `${label} must start with https://`;
+  for (const [label, v] of urls) if (v && !isWebUrl(v)) return t("admin.branding.mustBeHttps", { label });
   for (const [i, s] of b.banner_slides.entries()) {
     if (s.cta_url && !isWebUrl(s.cta_url) && !(s.cta_url.startsWith("/") && !s.cta_url.startsWith("//"))) {
-      return `Slide ${i + 1} button link must start with https:// or /`;
+      return t("admin.branding.slideLinkInvalid", { n: i + 1 });
     }
   }
-  if (b.custom_css.includes("<")) return "Custom CSS can't contain '<' (HTML tags aren't allowed)";
-  if (/@import/i.test(b.custom_css)) return "Custom CSS can't use @import";
+  if (b.custom_css.includes("<")) return t("admin.branding.cssNoTags");
+  if (/@import/i.test(b.custom_css)) return t("admin.branding.cssNoImport");
   return null;
 }
 
-const DEFAULT_BRANDING: Branding = {
+/** Starter content in the admin's language (saved as the school's page content). */
+const defaultBranding = (): Branding => ({
   logo_url: "",
   school_name: "",
   tagline: "",
@@ -184,9 +188,9 @@ const DEFAULT_BRANDING: Branding = {
     {
       id: crypto.randomUUID(),
       image_url: "",
-      title: "Welcome to Our School",
-      subtitle: "Where Excellence Meets Innovation",
-      cta_text: "Apply Now",
+      title: t("admin.branding.defaultSlideTitle"),
+      subtitle: t("admin.branding.defaultSlideSubtitle"),
+      cta_text: t("admin.branding.applyNow"),
       cta_url: "/apply",
       overlay_color: "#000000",
       overlay_opacity: 40,
@@ -206,16 +210,16 @@ const DEFAULT_BRANDING: Branding = {
   border_radius: "rounded",
   stats_visible: true,
   stats: [
-    { id: crypto.randomUUID(), icon: "Users", label: "Students", value: "500+" },
-    { id: crypto.randomUUID(), icon: "BookOpen", label: "Courses", value: "50+" },
-    { id: crypto.randomUUID(), icon: "Award", label: "Awards", value: "20+" },
+    { id: crypto.randomUUID(), icon: "Users", label: t("admin.branding.defaultStatStudents"), value: "500+" },
+    { id: crypto.randomUUID(), icon: "BookOpen", label: t("admin.branding.defaultStatCourses"), value: "50+" },
+    { id: crypto.randomUUID(), icon: "Award", label: t("admin.branding.defaultStatAwards"), value: "20+" },
   ],
   features: [
-    { id: crypto.randomUUID(), icon: "BookOpen", title: "World-Class Curriculum", description: "Comprehensive programs designed for excellence." },
-    { id: crypto.randomUUID(), icon: "Users", title: "Expert Faculty", description: "Learn from experienced, passionate educators." },
+    { id: crypto.randomUUID(), icon: "BookOpen", title: t("admin.branding.defaultFeature1Title"), description: t("admin.branding.defaultFeature1Desc") },
+    { id: crypto.randomUUID(), icon: "Users", title: t("admin.branding.defaultFeature2Title"), description: t("admin.branding.defaultFeature2Desc") },
   ],
   testimonials: [
-    { id: crypto.randomUUID(), name: "Sarah K.", role: "Student", quote: "This school changed my life!", avatar_url: "" },
+    { id: crypto.randomUUID(), name: "Sarah K.", role: t("admin.branding.defaultTestimonialRole"), quote: t("admin.branding.defaultTestimonialQuote"), avatar_url: "" },
   ],
   show_announcement: false,
   announcement_text: "",
@@ -227,7 +231,7 @@ const DEFAULT_BRANDING: Branding = {
   social_linkedin: "",
   social_youtube: "",
   custom_css: "",
-};
+});
 
 // ─── API helper ───────────────────────────────────────────────────────────────
 
@@ -325,7 +329,7 @@ function SlugField({
 
   return (
     <div>
-      <Label htmlFor="adminschoolbranding-url-slug" className="text-sm font-medium text-foreground/80 mb-1 block">URL Slug</Label>
+      <Label htmlFor="adminschoolbranding-url-slug" className="text-sm font-medium text-foreground/80 mb-1 block">{t("admin.branding.urlSlug")}</Label>
       <div className="flex items-center gap-2">
         <div className="text-sm text-muted-foreground whitespace-nowrap">solomonquest.app/schools/</div>
         <div className="relative flex-1">
@@ -336,13 +340,13 @@ function SlugField({
           />
           <div className="absolute right-2 top-1/2 -translate-y-1/2">
             {status === "checking" && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
-            {status === "available" && <span className="text-success text-lg">✓</span>}
-            {status === "taken" && <span className="text-destructive text-lg">✗</span>}
+            {status === "available" && <span className="text-success text-lg" aria-label={t("admin.branding.slugAvailableLabel")}>✓</span>}
+            {status === "taken" && <span className="text-destructive text-lg" aria-label={t("admin.branding.slugTakenLabel")}>✗</span>}
           </div>
         </div>
       </div>
-      {status === "available" && <p className="text-xs text-success mt-1">Slug is available!</p>}
-      {status === "taken" && <p className="text-xs text-destructive mt-1">This slug is already taken.</p>}
+      {status === "available" && <p className="text-xs text-success mt-1">{t("admin.branding.slugAvailable")}</p>}
+      {status === "taken" && <p className="text-xs text-destructive mt-1">{t("admin.branding.slugTaken")}</p>}
     </div>
   );
 }
@@ -356,9 +360,9 @@ function LogoUploadButton({ onUploaded, schoolId }: { onUploaded: (url: string) 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !schoolId) return;
-    if (file.size > 2 * 1024 * 1024) { toast.error("File must be under 2 MB"); return; }
+    if (file.size > 2 * 1024 * 1024) { toast.error(t("admin.branding.fileTooBig")); return; }
     // The school-assets bucket only accepts these (storage-buckets.sql).
-    if (!LOGO_TYPES.includes(file.type)) { toast.error("Logo must be a PNG, JPG, WebP or GIF image"); return; }
+    if (!LOGO_TYPES.includes(file.type)) { toast.error(t("admin.branding.logoType")); return; }
 
     setUploading(true);
     try {
@@ -371,9 +375,9 @@ function LogoUploadButton({ onUploaded, schoolId }: { onUploaded: (url: string) 
       if (error) throw error;
       const { data: { publicUrl } } = supabase.storage.from("school-assets").getPublicUrl(path);
       onUploaded(publicUrl + `?v=${Date.now()}`);
-      toast.success("Logo uploaded!");
+      toast.success(t("admin.branding.logoUploaded"));
     } catch (err: any) {
-      toast.error(err.message ?? "Upload failed");
+      toast.error(err.message ?? t("admin.branding.uploadFailed"));
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -391,7 +395,7 @@ function LogoUploadButton({ onUploaded, schoolId }: { onUploaded: (url: string) 
         onClick={() => inputRef.current?.click()}
       >
         {uploading ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : null}
-        {uploading ? "Uploading…" : "Upload Logo"}
+        {uploading ? t("admin.branding.uploading") : t("admin.branding.uploadLogo")}
       </Button>
     </>
   );
@@ -401,41 +405,41 @@ function LogoUploadButton({ onUploaded, schoolId }: { onUploaded: (url: string) 
 
 const hsl = (c: Hsl) => `hsl(${Math.round(c[0])} ${Math.round(c[1])}% ${Math.round(c[2])}%)`;
 
-function MiniApp({ t, dark, radius, logoUrl, name }: { t: ModeTokens; dark: boolean; radius: string; logoUrl: string; name: string }) {
+function MiniApp({ t: tk, dark, radius, logoUrl, name }: { t: ModeTokens; dark: boolean; radius: string; logoUrl: string; name: string }) {
   const page: Hsl = dark ? [222, 38, 6] : [40, 30, 98];
   const card: Hsl = dark ? [222, 32, 9] : [0, 0, 100];
   const text: Hsl = dark ? [40, 20, 93] : [222, 35, 11];
   const initial = (
     <span className="h-6 w-6 rounded-md flex items-center justify-center text-[11px] font-bold shrink-0"
-      style={{ background: hsl(t.sidebarPrimary), color: hsl(t.sidebarPrimaryFg) }}>
+      style={{ background: hsl(tk.sidebarPrimary), color: hsl(tk.sidebarPrimaryFg) }}>
       {(name || "S")[0].toUpperCase()}
     </span>
   );
   return (
     <div className="flex overflow-hidden border border-border text-[11px]" style={{ borderRadius: radius === "0rem" ? 0 : 10, background: hsl(page) }}
       data-testid={dark ? "preview-dark" : "preview-light"}>
-      <div className="w-28 shrink-0 p-2 space-y-1" style={{ background: hsl(t.sidebar), color: hsl(t.sidebarFg) }}>
-        <div className="flex items-center gap-1.5 pb-2 mb-1 border-b" style={{ borderColor: hsl([t.sidebar[0], t.sidebar[1], t.sidebar[2] + 8]) }}>
+      <div className="w-28 shrink-0 p-2 space-y-1" style={{ background: hsl(tk.sidebar), color: hsl(tk.sidebarFg) }}>
+        <div className="flex items-center gap-1.5 pb-2 mb-1 border-b" style={{ borderColor: hsl([tk.sidebar[0], tk.sidebar[1], tk.sidebar[2] + 8]) }}>
           {logoUrl ? (
             <SafeImage src={logoUrl} alt="" className="h-6 w-6 rounded-md bg-white object-contain p-0.5 shrink-0" fallback={initial} />
           ) : initial}
-          <span className="truncate font-semibold" style={{ color: hsl(t.sidebarAccentFg) }}>{name || "Your school"}</span>
+          <span className="truncate font-semibold" style={{ color: hsl(tk.sidebarAccentFg) }}>{name || t("admin.branding.yourSchool")}</span>
         </div>
         <div className="relative flex items-center gap-1.5 px-2 py-1 rounded-md font-semibold"
-          style={{ background: hsl(t.sidebarAccent), color: hsl(t.sidebarAccentFg) }}>
-          <span className="absolute left-0 top-1 bottom-1 w-[3px] rounded-r-full" style={{ background: hsl(t.sidebarPrimary) }} />
-          <BookOpen className="h-3 w-3" style={{ color: hsl(t.sidebarPrimary) }} /> Overview
+          style={{ background: hsl(tk.sidebarAccent), color: hsl(tk.sidebarAccentFg) }}>
+          <span className="absolute left-0 top-1 bottom-1 w-[3px] rounded-r-full" style={{ background: hsl(tk.sidebarPrimary) }} />
+          <BookOpen className="h-3 w-3" style={{ color: hsl(tk.sidebarPrimary) }} /> {t("admin.branding.miniOverview")}
         </div>
-        <div className="flex items-center gap-1.5 px-2 py-1 opacity-75"><Clock className="h-3 w-3" /> Calendar</div>
-        <div className="flex items-center gap-1.5 px-2 py-1 opacity-75"><Award className="h-3 w-3" /> Grades</div>
+        <div className="flex items-center gap-1.5 px-2 py-1 opacity-75"><Clock className="h-3 w-3" /> {t("admin.branding.miniCalendar")}</div>
+        <div className="flex items-center gap-1.5 px-2 py-1 opacity-75"><Award className="h-3 w-3" /> {t("admin.branding.miniGrades")}</div>
       </div>
       <div className="flex-1 p-3 space-y-2 min-w-0" style={{ color: hsl(text) }}>
-        <p className="font-semibold">{dark ? "Dark mode" : "Light mode"}</p>
+        <p className="font-semibold">{dark ? t("admin.branding.darkMode") : t("admin.branding.lightMode")}</p>
         <div className="p-2 border" style={{ background: hsl(card), borderRadius: radius, borderColor: dark ? "hsl(222 22% 16%)" : "hsl(36 16% 88%)" }}>
-          <p className="mb-2">Welcome back! <span className="underline font-medium" style={{ color: hsl(t.primary) }}>View courses</span></p>
+          <p className="mb-2">{t("admin.branding.welcomeBack")} <span className="underline font-medium" style={{ color: hsl(tk.primary) }}>{t("admin.branding.viewCourses")}</span></p>
           <div className="flex flex-wrap gap-1.5">
-            <span className="px-2.5 py-1 font-medium" style={{ background: hsl(t.primary), color: hsl(t.primaryFg), borderRadius: radius }}>Primary button</span>
-            <span className="px-2 py-1 font-medium" style={{ background: hsl(t.gold), color: hsl(t.goldFg), borderRadius: radius }}>Badge</span>
+            <span className="px-2.5 py-1 font-medium" style={{ background: hsl(tk.primary), color: hsl(tk.primaryFg), borderRadius: radius }}>{t("admin.branding.primaryButton")}</span>
+            <span className="px-2 py-1 font-medium" style={{ background: hsl(tk.gold), color: hsl(tk.goldFg), borderRadius: radius }}>{t("admin.branding.badge")}</span>
           </div>
         </div>
       </div>
@@ -449,12 +453,12 @@ function InAppPreview({ primary, accent, radius, logoUrl, name }: {
   const theme = buildSchoolTheme({ primary, accent, radius });
   return (
     <div className="border-t border-border pt-4" data-testid="in-app-preview">
-      <h3 className="text-sm font-semibold text-foreground/80 mb-1">Preview in app</h3>
+      <h3 className="text-sm font-semibold text-foreground/80 mb-1">{t("admin.branding.previewInApp")}</h3>
       <p className="text-xs text-muted-foreground mb-3">
-        How your students, teachers and parents will see your colours on their dashboards.
+        {t("admin.branding.previewInAppDesc")}
       </p>
       {!theme ? (
-        <p className="text-xs text-destructive">Enter the primary colour as #RRGGBB to see the preview.</p>
+        <p className="text-xs text-destructive">{t("admin.branding.enterPrimary")}</p>
       ) : (
         <>
           <div className="space-y-2">
@@ -463,11 +467,14 @@ function InAppPreview({ primary, accent, radius, logoUrl, name }: {
           </div>
           {theme.warnings.length > 0 && (
             <div role="status" data-testid="contrast-warning" className="mt-3 rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning space-y-1">
-              <p className="font-semibold">Adjusted for readability</p>
+              <p className="font-semibold">{t("admin.branding.adjusted")}</p>
               {theme.warnings.map((w) => <p key={w}>{w}</p>)}
               <p>
-                Contrast now: buttons {contrast(theme.light.primary, theme.light.primaryFg).toFixed(1)}:1 (light),{" "}
-                {contrast(theme.dark.primary, theme.dark.primaryFg).toFixed(1)}:1 (dark). Your public page still uses {hslHex(theme.light.primary) === primary.toLowerCase() ? "this colour" : primary} as chosen.
+                {t("admin.branding.contrastNow", {
+                  light: contrast(theme.light.primary, theme.light.primaryFg).toFixed(1),
+                  dark: contrast(theme.dark.primary, theme.dark.primaryFg).toFixed(1),
+                  colour: hslHex(theme.light.primary) === primary.toLowerCase() ? t("admin.branding.thisColour") : primary,
+                })}
               </p>
             </div>
           )}
@@ -515,7 +522,7 @@ function DomainTab({ schoolId }: { schoolId: string }) {
 
   const handleSubmitRequest = async () => {
     if (!domain.trim()) {
-      toast.error("Enter a domain first, e.g. school.edu");
+      toast.error(t("admin.branding.enterDomain"));
       return;
     }
     setSaving(true);
@@ -525,11 +532,11 @@ function DomainTab({ schoolId }: { schoolId: string }) {
         body: JSON.stringify({ domain: domain.trim() }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to submit domain request");
+      if (!res.ok) throw new Error(data.error || t("admin.branding.domainRequestFailed"));
       setStatus("requested");
-      toast.success("Domain request submitted — we'll notify you once it's approved");
+      toast.success(t("admin.branding.domainRequested"));
     } catch (err: any) {
-      toast.error(err.message || "Failed to submit domain request");
+      toast.error(err.message || t("admin.branding.domainRequestFailed"));
     } finally {
       setSaving(false);
     }
@@ -540,12 +547,12 @@ function DomainTab({ schoolId }: { schoolId: string }) {
     try {
       const res = await apiFetch(`/api/schools/${schoolId}/custom-domain/verify`, { method: "POST" });
       const data = await res.json();
-      if (!res.ok || !data.verified) throw new Error(data.error || "Verification failed");
+      if (!res.ok || !data.verified) throw new Error(data.error || t("admin.branding.verifyFailed"));
       setStatus("verified");
-      toast.success("Domain verified! Your custom domain is now connected.");
+      toast.success(t("admin.branding.domainVerified"));
     } catch (err: any) {
       setStatus("failed");
-      toast.error(err.message || "Verification failed");
+      toast.error(err.message || t("admin.branding.verifyFailed"));
     } finally {
       setVerifying(false);
     }
@@ -555,13 +562,13 @@ function DomainTab({ schoolId }: { schoolId: string }) {
     setSaving(true);
     try {
       const res = await apiFetch(`/api/schools/${schoolId}/custom-domain`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to disconnect domain");
+      if (!res.ok) throw new Error(t("admin.branding.disconnectFailed"));
       setDomain("");
       setStatus("unset");
       setDnsRecords([]);
-      toast.success("Custom domain disconnected");
+      toast.success(t("admin.branding.domainDisconnected"));
     } catch (err: any) {
-      toast.error(err.message || "Failed to disconnect domain");
+      toast.error(err.message || t("admin.branding.disconnectFailed"));
     } finally {
       setSaving(false);
     }
@@ -573,22 +580,22 @@ function DomainTab({ schoolId }: { schoolId: string }) {
 
   const statusBadge = {
     unset: null,
-    requested: <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/30">Awaiting platform approval</span>,
-    approved: <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-warning/10 text-warning border border-warning/30">Approved — add DNS records</span>,
-    verified: <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success border border-success/30">Connected</span>,
-    failed: <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-destructive/10 text-destructive border border-destructive/30">Verification failed</span>,
+    requested: <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/30">{t("admin.branding.statusRequested")}</span>,
+    approved: <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-warning/10 text-warning border border-warning/30">{t("admin.branding.statusApproved")}</span>,
+    verified: <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success border border-success/30">{t("admin.branding.statusVerified")}</span>,
+    failed: <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-destructive/10 text-destructive border border-destructive/30">{t("admin.branding.statusFailed")}</span>,
   }[status];
 
   return (
     <div className="space-y-5">
       <div>
-        <Label className="text-sm font-medium text-foreground/80 mb-1 block">Your domain</Label>
+        <Label className="text-sm font-medium text-foreground/80 mb-1 block">{t("admin.branding.yourDomain")}</Label>
         <p className="text-xs text-muted-foreground mb-3">
-          Use your own domain (e.g. <code className="bg-muted px-1 rounded font-mono">school.edu</code>) instead of the
-          shared SolomonQuest URL for your school's public page.
+          <Rich text={t("admin.branding.domainHelp")} tags={{ c: (s) => <code className="bg-muted px-1 rounded font-mono">{s}</code> }} />
         </p>
         <div className="flex items-center gap-2">
           <Input
+            aria-label={t("admin.branding.yourDomain")}
             placeholder="school.edu"
             value={domain}
             onChange={(e) => setDomain(e.target.value)}
@@ -602,39 +609,37 @@ function DomainTab({ schoolId }: { schoolId: string }) {
       {(status === "unset" || status === "failed") && (
         <Button onClick={handleSubmitRequest} disabled={saving}>
           {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Submit Domain for Verification
+          {t("admin.branding.submitDomain")}
         </Button>
       )}
 
       {status === "requested" && (
         <div className="rounded-lg border border-primary/30 bg-primary/10 p-4">
           <p className="text-sm text-primary">
-            Your request to connect <strong>{domain}</strong> has been submitted to the platform team. You'll get a
-            notification here (and by email) once it's approved and ready for you to add the DNS records.
+            <Rich text={t("admin.branding.requestedInfo", { domain })} tags={{ b: (s) => <strong>{s}</strong> }} />
           </p>
         </div>
       )}
 
       {(status === "approved" || status === "failed") && dnsRecords.length > 0 && (
         <div className="rounded-lg border border-border bg-muted/50 p-4 space-y-4">
-          <p className="text-sm font-medium text-foreground">Add these DNS records at your domain registrar</p>
+          <p className="text-sm font-medium text-foreground">{t("admin.branding.addDnsRecords")}</p>
           <ol className="text-sm text-muted-foreground space-y-3 list-decimal list-inside">
             <li>
-              Log in to wherever you manage DNS for <strong>{domain}</strong> (e.g. GoDaddy, Namecheap, Cloudflare,
-              Google Domains).
+              <Rich text={t("admin.branding.dnsStep1", { domain })} tags={{ b: (s) => <strong>{s}</strong> }} />
             </li>
-            <li>Add the two records below exactly as shown.</li>
-            <li>DNS changes can take anywhere from a few minutes to a few hours to take effect.</li>
-            <li>Come back here and click "Verify" — once both records are visible, your domain goes live.</li>
+            <li>{t("admin.branding.dnsStep2")}</li>
+            <li>{t("admin.branding.dnsStep3")}</li>
+            <li>{t("admin.branding.dnsStep4")}</li>
           </ol>
 
           <div className="overflow-x-auto">
             <table className="w-full text-xs border-collapse">
               <thead>
                 <tr className="text-left text-muted-foreground border-b border-border">
-                  <th className="py-2 pr-4 font-medium">Type</th>
-                  <th className="py-2 pr-4 font-medium">Host / Name</th>
-                  <th className="py-2 pr-4 font-medium">Value</th>
+                  <th className="py-2 pr-4 font-medium">{t("admin.branding.dnsType")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("admin.branding.dnsHost")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("admin.branding.dnsValue")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -651,7 +656,7 @@ function DomainTab({ schoolId }: { schoolId: string }) {
 
           <Button onClick={handleVerify} disabled={verifying} variant="outline">
             {verifying && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Verify DNS Records
+            {t("admin.branding.verifyDns")}
           </Button>
         </div>
       )}
@@ -659,12 +664,11 @@ function DomainTab({ schoolId }: { schoolId: string }) {
       {status === "verified" && (
         <div className="rounded-lg border border-success/30 bg-success/10 p-4 space-y-3">
           <p className="text-sm text-success">
-            <strong>{domain}</strong> is connected and verified. Visitors to this domain will see your school's public
-            page.
+            <Rich text={t("admin.branding.verifiedInfo", { domain })} tags={{ b: (s) => <strong>{s}</strong> }} />
           </p>
           <Button onClick={handleDisconnect} disabled={saving} variant="outline" size="sm">
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Disconnect Domain
+            {t("admin.branding.disconnectDomain")}
           </Button>
         </div>
       )}
@@ -676,7 +680,7 @@ export default function AdminSchoolBranding() {
   const { user } = useAuth();
   const schoolId = (user?.schoolId ?? (user as any)?.school_id) || "";
 
-  const [branding, setBranding] = useState<Branding>(DEFAULT_BRANDING);
+  const [branding, setBranding] = useState<Branding>(defaultBranding);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -686,7 +690,7 @@ export default function AdminSchoolBranding() {
     image_url: "",
     title: "",
     subtitle: "",
-    cta_text: "Apply Now",
+    cta_text: t("admin.branding.applyNow"),
     cta_url: "",
     overlay_color: "#000000",
     overlay_opacity: 40,
@@ -753,7 +757,7 @@ export default function AdminSchoolBranding() {
 
   const handleSave = async () => {
     if (loadError) {
-      toast.error("Your current branding couldn't be loaded. Reload the page before saving.");
+      toast.error(t("admin.branding.loadError"));
       return;
     }
     const problem = brandingProblem(branding);
@@ -769,14 +773,14 @@ export default function AdminSchoolBranding() {
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok) {
-        toast.success("Branding saved successfully!");
+        toast.success(t("admin.branding.saved"));
         // Sidebars and the in-app theme read the school from this query.
         queryClient.invalidateQueries({ queryKey: getGetMySchoolQueryKey() });
       } else {
-        toast.error(json?.error ?? `Save failed (${res.status})`);
+        toast.error(json?.error ?? t("admin.branding.saveFailed", { status: res.status }));
       }
     } catch {
-      toast.error("Network error while saving.");
+      toast.error(t("admin.branding.networkError"));
     } finally {
       setSaving(false);
     }
@@ -793,7 +797,7 @@ export default function AdminSchoolBranding() {
 
   const deleteSlide = (idx: number) => {
     if (branding.banner_slides.length <= 1) {
-      toast.error("You must have at least 1 slide.");
+      toast.error(t("admin.branding.minSlides"));
       return;
     }
     update("banner_slides", branding.banner_slides.filter((_, i) => i !== idx));
@@ -801,20 +805,20 @@ export default function AdminSchoolBranding() {
 
   const addSlide = () => {
     if (branding.banner_slides.length >= 6) {
-      toast.error("Maximum 6 slides allowed.");
+      toast.error(t("admin.branding.maxSlides"));
       return;
     }
     update("banner_slides", [
       ...branding.banner_slides,
       { ...newSlide, id: crypto.randomUUID() },
     ]);
-    setNewSlide({ image_url: "", title: "", subtitle: "", cta_text: "Apply Now", cta_url: "", overlay_color: "#000000", overlay_opacity: 40 });
+    setNewSlide({ image_url: "", title: "", subtitle: "", cta_text: t("admin.branding.applyNow"), cta_url: "", overlay_color: "#000000", overlay_opacity: 40 });
     setAddingSlide(false);
   };
 
   // ── Stat helpers ──
   const addStat = () => {
-    if (branding.stats.length >= 6) { toast.error("Max 6 stats."); return; }
+    if (branding.stats.length >= 6) { toast.error(t("admin.branding.maxStats")); return; }
     update("stats", [...branding.stats, { id: crypto.randomUUID(), icon: "Users", label: "", value: "" }]);
   };
   const updateStat = (idx: number, field: keyof StatItem, value: string) => {
@@ -825,7 +829,7 @@ export default function AdminSchoolBranding() {
 
   // ── Feature helpers ──
   const addFeature = () => {
-    if (branding.features.length >= 6) { toast.error("Max 6 features."); return; }
+    if (branding.features.length >= 6) { toast.error(t("admin.branding.maxFeatures")); return; }
     update("features", [...branding.features, { id: crypto.randomUUID(), icon: "BookOpen", title: "", description: "" }]);
   };
   const updateFeature = (idx: number, field: keyof FeatureItem, value: string) => {
@@ -836,11 +840,11 @@ export default function AdminSchoolBranding() {
 
   // ── Testimonial helpers ──
   const addTestimonial = () => {
-    if (branding.testimonials.length >= 4) { toast.error("Max 4 testimonials."); return; }
+    if (branding.testimonials.length >= 4) { toast.error(t("admin.branding.maxTestimonials")); return; }
     update("testimonials", [...branding.testimonials, { id: crypto.randomUUID(), name: "", role: "", quote: "", avatar_url: "" }]);
   };
   const updateTestimonial = (idx: number, field: keyof Testimonial, value: string) => {
-    const testimonials = branding.testimonials.map((t, i) => i === idx ? { ...t, [field]: value } : t);
+    const testimonials = branding.testimonials.map((tm, i) => i === idx ? { ...tm, [field]: value } : tm);
     update("testimonials", testimonials);
   };
   const deleteTestimonial = (idx: number) => update("testimonials", branding.testimonials.filter((_, i) => i !== idx));
@@ -851,7 +855,7 @@ export default function AdminSchoolBranding() {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        <span className="ml-3 text-muted-foreground">Loading branding settings...</span>
+        <span className="ml-3 text-muted-foreground">{t("admin.branding.loading")}</span>
       </div>
     );
   }
@@ -866,16 +870,16 @@ export default function AdminSchoolBranding() {
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-border">
           <div className="flex items-center gap-3">
             <Link href="/dashboard/admin">
-              <Button aria-label="Back" variant="ghost" size="icon" className="h-8 w-8">
+              <Button aria-label={t("admin.branding.back")} variant="ghost" size="icon" className="h-8 w-8">
                 <ArrowLeft className="h-4 w-4" />
               </Button>
             </Link>
             <div>
-              <h1 className="text-xl font-bold text-foreground">School Branding</h1>
-              <p className="text-sm text-muted-foreground">Customize your school's public page</p>
+              <h1 className="text-xl font-bold text-foreground">{t("admin.branding.title")}</h1>
+              <p className="text-sm text-muted-foreground">{t("admin.branding.subtitle")}</p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {branding.slug && (
               <Button
                 variant="outline"
@@ -883,13 +887,13 @@ export default function AdminSchoolBranding() {
                 onClick={() => window.open(`/${branding.slug}`, "_blank")}
               >
                 <Eye className="w-4 h-4 mr-1" />
-                Preview Live
+                {t("admin.branding.previewLive")}
                 <ExternalLink className="w-3 h-3 ml-1" />
               </Button>
             )}
             <Button onClick={handleSave} disabled={saving || loadError} className="bg-primary hover:bg-primary/90 text-primary-foreground">
               {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              {saving ? "Saving..." : "Save Branding"}
+              {saving ? t("admin.branding.savingDots") : t("admin.branding.saveBranding")}
             </Button>
           </div>
         </div>
@@ -898,33 +902,33 @@ export default function AdminSchoolBranding() {
           <Tabs defaultValue="identity" className="h-full">
             <div className="px-6 pt-4 border-b border-border sticky top-0 bg-card z-10">
               <TabsList className="flex flex-wrap justify-start gap-1 h-auto bg-muted p-1">
-                <TabsTrigger value="identity" className="text-xs">Identity</TabsTrigger>
-                <TabsTrigger value="hero" className="text-xs">Hero Banner</TabsTrigger>
-                <TabsTrigger value="colors" className="text-xs">Colors & Fonts</TabsTrigger>
-                <TabsTrigger value="sections" className="text-xs">Sections</TabsTrigger>
-                <TabsTrigger value="announcement" className="text-xs">Announcement</TabsTrigger>
-                <TabsTrigger value="social" className="text-xs">Social & Links</TabsTrigger>
-                <TabsTrigger value="css" className="text-xs">Custom CSS</TabsTrigger>
-                <TabsTrigger value="domain" className="text-xs">Custom Domain</TabsTrigger>
+                <TabsTrigger value="identity" className="text-xs">{t("admin.branding.tabIdentity")}</TabsTrigger>
+                <TabsTrigger value="hero" className="text-xs">{t("admin.branding.tabHero")}</TabsTrigger>
+                <TabsTrigger value="colors" className="text-xs">{t("admin.branding.tabColors")}</TabsTrigger>
+                <TabsTrigger value="sections" className="text-xs">{t("admin.branding.tabSections")}</TabsTrigger>
+                <TabsTrigger value="announcement" className="text-xs">{t("admin.branding.tabAnnouncement")}</TabsTrigger>
+                <TabsTrigger value="social" className="text-xs">{t("admin.branding.tabSocial")}</TabsTrigger>
+                <TabsTrigger value="css" className="text-xs">{t("admin.branding.tabCss")}</TabsTrigger>
+                <TabsTrigger value="domain" className="text-xs">{t("admin.branding.tabDomain")}</TabsTrigger>
               </TabsList>
             </div>
 
             <div className="p-4 sm:p-6 space-y-6">
               {loadError && (
                 <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-                  Your school's current branding couldn't be loaded, so saving is turned off to avoid overwriting it. Reload the page to try again.
+                  {t("admin.branding.loadErrorBanner")}
                 </div>
               )}
 
               {/* ── TAB 1: Identity ── */}
               <TabsContent value="identity" className="space-y-6 mt-0">
                 <div>
-                  <Label className="text-sm font-medium text-foreground/80 mb-2 block">School Logo</Label>
+                  <Label className="text-sm font-medium text-foreground/80 mb-2 block">{t("admin.branding.schoolLogo")}</Label>
                   <div className="flex items-center gap-4">
                     <div className="w-24 h-24 border-2 border-dashed border-border rounded-lg flex items-center justify-center bg-muted/50 overflow-hidden shrink-0">
                       <SafeImage
                         src={branding.logo_url || undefined}
-                        alt="Logo"
+                        alt={t("admin.branding.logo")}
                         className="w-full h-full object-contain"
                         fallback={<School className="w-10 h-10 text-muted-foreground/60" />}
                       />
@@ -940,26 +944,26 @@ export default function AdminSchoolBranding() {
                           onClick={() => update("logo_url", "")}
                           className="py-2 sm:py-0 text-xs text-destructive hover:text-destructive"
                         >
-                          Remove logo
+                          {t("admin.branding.removeLogo")}
                         </button>
                       )}
-                      <p className="text-xs text-muted-foreground">PNG, JPG, WebP or GIF. Max 2 MB.</p>
+                      <p className="text-xs text-muted-foreground">{t("admin.branding.logoHint")}</p>
                     </div>
                   </div>
                 </div>
 
                 <div>
-                  <Label className="text-sm font-medium text-foreground/80 mb-1 block">School Name</Label>
+                  <Label className="text-sm font-medium text-foreground/80 mb-1 block">{t("admin.branding.schoolName")}</Label>
                   <div className="px-3 py-2 bg-muted/50 border border-border rounded-md text-foreground/80 text-sm">
                     {branding.school_name || "—"}
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1">School name is managed by your account settings.</p>
+                  <p className="text-xs text-muted-foreground mt-1">{t("admin.branding.schoolNameHint")}</p>
                 </div>
 
                 <div>
-                  <Label htmlFor="adminschoolbranding-tagline" className="text-sm font-medium text-foreground/80 mb-1 block">Tagline</Label>
+                  <Label htmlFor="adminschoolbranding-tagline" className="text-sm font-medium text-foreground/80 mb-1 block">{t("admin.branding.tagline")}</Label>
                   <Input id="adminschoolbranding-tagline"
-                    placeholder="Empowering minds, shaping futures"
+                    placeholder={t("admin.branding.taglinePlaceholder")}
                     value={branding.tagline}
                     onChange={(e) => update("tagline", e.target.value)}
                   />
@@ -976,10 +980,10 @@ export default function AdminSchoolBranding() {
               <TabsContent value="hero" className="space-y-6 mt-0">
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <Label className="text-sm font-semibold text-foreground/80">Slides ({branding.banner_slides.length}/6)</Label>
+                    <Label className="text-sm font-semibold text-foreground/80">{t("admin.branding.slides", { count: branding.banner_slides.length })}</Label>
                     {branding.banner_slides.length < 6 && (
                       <Button size="sm" variant="outline" onClick={() => setAddingSlide((v) => !v)}>
-                        <Plus className="w-4 h-4 mr-1" /> Add Slide
+                        <Plus className="w-4 h-4 mr-1" /> {t("admin.branding.addSlide")}
                       </Button>
                     )}
                   </div>
@@ -997,17 +1001,17 @@ export default function AdminSchoolBranding() {
                           />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-foreground truncate">{slide.title || "Untitled Slide"}</p>
+                          <p className="text-sm font-medium text-foreground truncate">{slide.title || t("admin.branding.untitledSlide")}</p>
                           <p className="text-xs text-muted-foreground truncate">{slide.subtitle}</p>
                         </div>
                         <div className="flex items-center gap-1">
-                          <button aria-label="Move up" onClick={() => moveSlide(idx, -1)} disabled={idx === 0} className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30">
+                          <button aria-label={t("admin.branding.moveUp")} onClick={() => moveSlide(idx, -1)} disabled={idx === 0} className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30">
                             <ChevronUp className="w-4 h-4" />
                           </button>
-                          <button aria-label="Move down" onClick={() => moveSlide(idx, 1)} disabled={idx === branding.banner_slides.length - 1} className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30">
+                          <button aria-label={t("admin.branding.moveDown")} onClick={() => moveSlide(idx, 1)} disabled={idx === branding.banner_slides.length - 1} className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30">
                             <ChevronDown className="w-4 h-4" />
                           </button>
-                          <button aria-label="Delete" onClick={() => deleteSlide(idx)} className="p-1 text-destructive hover:text-destructive">
+                          <button aria-label={t("common.delete")} onClick={() => deleteSlide(idx)} className="p-1 text-destructive hover:text-destructive">
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
@@ -1017,9 +1021,9 @@ export default function AdminSchoolBranding() {
 
                   {addingSlide && (
                     <div className="mt-4 p-4 border border-primary/30 rounded-lg bg-primary/10 space-y-3">
-                      <h3 className="text-sm font-semibold text-primary">New Slide</h3>
+                      <h3 className="text-sm font-semibold text-primary">{t("admin.branding.newSlide")}</h3>
                       <div>
-                        <Label htmlFor="adminschoolbranding-image-url" className="text-xs text-muted-foreground mb-1 block">Image URL</Label>
+                        <Label htmlFor="adminschoolbranding-image-url" className="text-xs text-muted-foreground mb-1 block">{t("admin.branding.imageUrl")}</Label>
                         <Input id="adminschoolbranding-image-url"
                           placeholder="https://example.com/hero.jpg"
                           value={newSlide.image_url}
@@ -1031,31 +1035,31 @@ export default function AdminSchoolBranding() {
                       </div>
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <Label htmlFor="adminschoolbranding-title" className="text-xs text-muted-foreground mb-1 block">Title</Label>
+                          <Label htmlFor="adminschoolbranding-title" className="text-xs text-muted-foreground mb-1 block">{t("admin.branding.slideTitle")}</Label>
                           <Input id="adminschoolbranding-title"
-                            placeholder="Welcome to Springfield Academy"
+                            placeholder={t("admin.branding.slideTitlePlaceholder")}
                             value={newSlide.title}
                             onChange={(e) => setNewSlide((p) => ({ ...p, title: e.target.value }))}
                           />
                         </div>
                         <div>
-                          <Label htmlFor="adminschoolbranding-subtitle" className="text-xs text-muted-foreground mb-1 block">Subtitle</Label>
+                          <Label htmlFor="adminschoolbranding-subtitle" className="text-xs text-muted-foreground mb-1 block">{t("admin.branding.slideSubtitle")}</Label>
                           <Input id="adminschoolbranding-subtitle"
-                            placeholder="Where Excellence Meets Innovation"
+                            placeholder={t("admin.branding.defaultSlideSubtitle")}
                             value={newSlide.subtitle}
                             onChange={(e) => setNewSlide((p) => ({ ...p, subtitle: e.target.value }))}
                           />
                         </div>
                         <div>
-                          <Label htmlFor="adminschoolbranding-cta-button-text" className="text-xs text-muted-foreground mb-1 block">CTA Button Text</Label>
+                          <Label htmlFor="adminschoolbranding-cta-button-text" className="text-xs text-muted-foreground mb-1 block">{t("admin.branding.ctaText")}</Label>
                           <Input id="adminschoolbranding-cta-button-text"
-                            placeholder="Apply Now"
+                            placeholder={t("admin.branding.applyNow")}
                             value={newSlide.cta_text}
                             onChange={(e) => setNewSlide((p) => ({ ...p, cta_text: e.target.value }))}
                           />
                         </div>
                         <div>
-                          <Label htmlFor="adminschoolbranding-cta-url" className="text-xs text-muted-foreground mb-1 block">CTA URL</Label>
+                          <Label htmlFor="adminschoolbranding-cta-url" className="text-xs text-muted-foreground mb-1 block">{t("admin.branding.ctaUrl")}</Label>
                           <Input id="adminschoolbranding-cta-url"
                             placeholder="/schools/springfield/apply"
                             value={newSlide.cta_url}
@@ -1065,7 +1069,7 @@ export default function AdminSchoolBranding() {
                       </div>
                       <div className="flex items-center gap-4">
                         <div>
-                          <Label htmlFor="adminschoolbranding-overlay-color" className="text-xs text-muted-foreground mb-1 block">Overlay Color</Label>
+                          <Label htmlFor="adminschoolbranding-overlay-color" className="text-xs text-muted-foreground mb-1 block">{t("admin.branding.overlayColor")}</Label>
                           <input id="adminschoolbranding-overlay-color"
                             type="color"
                             value={newSlide.overlay_color}
@@ -1074,7 +1078,7 @@ export default function AdminSchoolBranding() {
                           />
                         </div>
                         <div className="flex-1">
-                          <Label htmlFor="adminschoolbranding-overlay-opacity" className="text-xs text-muted-foreground mb-1 block">Overlay Opacity: {newSlide.overlay_opacity}%</Label>
+                          <Label htmlFor="adminschoolbranding-overlay-opacity" className="text-xs text-muted-foreground mb-1 block">{t("admin.branding.overlayOpacity", { value: newSlide.overlay_opacity })}</Label>
                           <input id="adminschoolbranding-overlay-opacity"
                             type="range"
                             min={0}
@@ -1086,8 +1090,8 @@ export default function AdminSchoolBranding() {
                         </div>
                       </div>
                       <div className="flex gap-2 justify-end">
-                        <Button size="sm" variant="outline" onClick={() => setAddingSlide(false)}>Cancel</Button>
-                        <Button size="sm" onClick={addSlide} className="bg-primary hover:bg-primary/90 text-primary-foreground">Add Slide</Button>
+                        <Button size="sm" variant="outline" onClick={() => setAddingSlide(false)}>{t("common.cancel")}</Button>
+                        <Button size="sm" onClick={addSlide} className="bg-primary hover:bg-primary/90 text-primary-foreground">{t("admin.branding.addSlide")}</Button>
                       </div>
                     </div>
                   )}
@@ -1095,16 +1099,16 @@ export default function AdminSchoolBranding() {
 
                 <div className="border-t border-border pt-4 space-y-4">
                   <div>
-                    <Label htmlFor="adminschoolbranding-hero-animation" className="text-sm font-medium text-foreground/80 mb-1 block">Hero Animation</Label>
+                    <Label htmlFor="adminschoolbranding-hero-animation" className="text-sm font-medium text-foreground/80 mb-1 block">{t("admin.branding.heroAnimation")}</Label>
                     <select id="adminschoolbranding-hero-animation"
                       value={branding.hero_settings.animation}
                       onChange={(e) => update("hero_settings", { ...branding.hero_settings, animation: e.target.value as "fade" | "slide" | "zoom" | "none" })}
                       className="w-full border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                     >
-                      <option value="fade">Fade (crossfade between slides)</option>
-                      <option value="slide">Slide (slides left/right)</option>
-                      <option value="zoom">Zoom (zoom in on each slide)</option>
-                      <option value="none">None (static first slide)</option>
+                      <option value="fade">{t("admin.branding.animFade")}</option>
+                      <option value="slide">{t("admin.branding.animSlide")}</option>
+                      <option value="zoom">{t("admin.branding.animZoom")}</option>
+                      <option value="none">{t("admin.branding.animNone")}</option>
                     </select>
                   </div>
 
@@ -1113,19 +1117,20 @@ export default function AdminSchoolBranding() {
                       <Switch
                         checked={branding.hero_settings.auto_advance}
                         onCheckedChange={(v) => update("hero_settings", { ...branding.hero_settings, auto_advance: v })}
+                        aria-label={t("admin.branding.autoAdvance")}
                       />
-                      <Label className="text-sm text-foreground/80">Auto-advance slides</Label>
+                      <Label className="text-sm text-foreground/80">{t("admin.branding.autoAdvance")}</Label>
                     </div>
                     {branding.hero_settings.auto_advance && (
                       <div className="flex items-center gap-2">
-                        <Label htmlFor="adminschoolbranding-interval" className="text-sm text-muted-foreground whitespace-nowrap">Interval:</Label>
+                        <Label htmlFor="adminschoolbranding-interval" className="text-sm text-muted-foreground whitespace-nowrap">{t("admin.branding.interval")}</Label>
                         <select id="adminschoolbranding-interval"
                           value={branding.hero_settings.interval_seconds}
                           onChange={(e) => update("hero_settings", { ...branding.hero_settings, interval_seconds: Number(e.target.value) })}
                           className="border border-border rounded-md px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                         >
                           {INTERVAL_OPTIONS.map((s) => (
-                            <option key={s} value={s}>{s}s</option>
+                            <option key={s} value={s}>{t("admin.branding.seconds", { count: s })}</option>
                           ))}
                         </select>
                       </div>
@@ -1137,11 +1142,11 @@ export default function AdminSchoolBranding() {
               {/* ── TAB 3: Colors & Fonts ── */}
               <TabsContent value="colors" className="space-y-6 mt-0">
                 <div>
-                  <h3 className="text-sm font-semibold text-foreground/80 mb-3">Brand Colors</h3>
-                  <ColorPickerRow label="Primary Color" value={branding.primary_color} onChange={(v) => update("primary_color", v)} />
-                  <ColorPickerRow label="Secondary Color" value={branding.secondary_color} onChange={(v) => update("secondary_color", v)} />
-                  <ColorPickerRow label="Accent Color" value={branding.accent_color} onChange={(v) => update("accent_color", v)} />
-                  <ColorPickerRow label="Heading Text Color" value={branding.heading_text_color} onChange={(v) => update("heading_text_color", v)} />
+                  <h3 className="text-sm font-semibold text-foreground/80 mb-3">{t("admin.branding.brandColors")}</h3>
+                  <ColorPickerRow label={t("admin.branding.primaryColor")} value={branding.primary_color} onChange={(v) => update("primary_color", v)} />
+                  <ColorPickerRow label={t("admin.branding.secondaryColor")} value={branding.secondary_color} onChange={(v) => update("secondary_color", v)} />
+                  <ColorPickerRow label={t("admin.branding.accentColor")} value={branding.accent_color} onChange={(v) => update("accent_color", v)} />
+                  <ColorPickerRow label={t("admin.branding.headingTextColor")} value={branding.heading_text_color} onChange={(v) => update("heading_text_color", v)} />
                 </div>
 
                 <InAppPreview
@@ -1153,11 +1158,11 @@ export default function AdminSchoolBranding() {
                 />
 
                 <div className="border-t border-border pt-4">
-                  <h3 className="text-sm font-semibold text-foreground/80 mb-3">Typography</h3>
-                  <p className="text-xs text-muted-foreground mb-3">Fonts apply to your public school page. Inside the app, everyone keeps the standard font.</p>
+                  <h3 className="text-sm font-semibold text-foreground/80 mb-3">{t("admin.branding.typography")}</h3>
+                  <p className="text-xs text-muted-foreground mb-3">{t("admin.branding.typographyHint")}</p>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <Label htmlFor="adminschoolbranding-heading-font" className="text-sm text-muted-foreground mb-1 block">Heading Font</Label>
+                      <Label htmlFor="adminschoolbranding-heading-font" className="text-sm text-muted-foreground mb-1 block">{t("admin.branding.headingFont")}</Label>
                       <select id="adminschoolbranding-heading-font"
                         value={branding.heading_font}
                         onChange={(e) => update("heading_font", e.target.value)}
@@ -1167,10 +1172,10 @@ export default function AdminSchoolBranding() {
                           <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>
                         ))}
                       </select>
-                      <p className="text-xs text-muted-foreground mt-1" style={{ fontFamily: branding.heading_font }}>Preview: {branding.heading_font}</p>
+                      <p className="text-xs text-muted-foreground mt-1" style={{ fontFamily: branding.heading_font }}>{t("admin.branding.previewFont", { font: branding.heading_font })}</p>
                     </div>
                     <div>
-                      <Label htmlFor="adminschoolbranding-body-font" className="text-sm text-muted-foreground mb-1 block">Body Font</Label>
+                      <Label htmlFor="adminschoolbranding-body-font" className="text-sm text-muted-foreground mb-1 block">{t("admin.branding.bodyFont")}</Label>
                       <select id="adminschoolbranding-body-font"
                         value={branding.body_font}
                         onChange={(e) => update("body_font", e.target.value)}
@@ -1180,13 +1185,13 @@ export default function AdminSchoolBranding() {
                           <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>
                         ))}
                       </select>
-                      <p className="text-xs text-muted-foreground mt-1" style={{ fontFamily: branding.body_font }}>Preview: {branding.body_font}</p>
+                      <p className="text-xs text-muted-foreground mt-1" style={{ fontFamily: branding.body_font }}>{t("admin.branding.previewFont", { font: branding.body_font })}</p>
                     </div>
                   </div>
                 </div>
 
                 <div className="border-t border-border pt-4">
-                  <h3 className="text-sm font-semibold text-foreground/80 mb-3">Border Radius Style</h3>
+                  <h3 className="text-sm font-semibold text-foreground/80 mb-3">{t("admin.branding.borderRadius")}</h3>
                   <div className="flex gap-3">
                     {BORDER_RADIUS_OPTIONS.map((opt) => (
                       <button
@@ -1202,11 +1207,11 @@ export default function AdminSchoolBranding() {
                           className="w-12 h-8 bg-primary flex items-center justify-center text-primary-foreground text-xs font-medium"
                           style={{ borderRadius: opt.px }}
                         >
-                          Btn
+                          {t("admin.branding.btn")}
                         </div>
                         <div className="text-center">
-                          <p className="text-xs font-semibold text-foreground/80">{opt.label}</p>
-                          <p className="text-xs text-muted-foreground">{opt.desc}</p>
+                          <p className="text-xs font-semibold text-foreground/80">{t(opt.label)}</p>
+                          <p className="text-xs text-muted-foreground">{t(opt.desc)}</p>
                         </div>
                       </button>
                     ))}
@@ -1223,12 +1228,13 @@ export default function AdminSchoolBranding() {
                       <Switch
                         checked={branding.stats_visible}
                         onCheckedChange={(v) => update("stats_visible", v)}
+                        aria-label={t("admin.branding.statsSection")}
                       />
-                      <Label className="text-sm font-semibold text-foreground/80">Stats Section</Label>
+                      <Label className="text-sm font-semibold text-foreground/80">{t("admin.branding.statsSection")}</Label>
                     </div>
                     {branding.stats.length < 6 && (
                       <Button size="sm" variant="outline" onClick={addStat}>
-                        <Plus className="w-4 h-4 mr-1" /> Add Stat
+                        <Plus className="w-4 h-4 mr-1" /> {t("admin.branding.addStat")}
                       </Button>
                     )}
                   </div>
@@ -1238,23 +1244,24 @@ export default function AdminSchoolBranding() {
                         <select
                           value={stat.icon}
                           onChange={(e) => updateStat(idx, "icon", e.target.value)}
+                          aria-label={t("admin.branding.statIcon")}
                           className="border border-border rounded px-2 py-1 text-xs w-28 focus:outline-none focus:ring-1 focus:ring-primary/30"
                         >
                           {STAT_ICONS.map((i) => <option key={i} value={i}>{i}</option>)}
                         </select>
                         <Input
-                          placeholder="Label (e.g. Students)"
+                          placeholder={t("admin.branding.statLabel")}
                           value={stat.label}
                           onChange={(e) => updateStat(idx, "label", e.target.value)}
                           className="text-xs"
                         />
                         <Input
-                          placeholder="Value (e.g. 500+)"
+                          placeholder={t("admin.branding.statValue")}
                           value={stat.value}
                           onChange={(e) => updateStat(idx, "value", e.target.value)}
                           className="text-xs w-24"
                         />
-                        <button onClick={() => deleteStat(idx)} className="text-destructive hover:text-destructive">
+                        <button onClick={() => deleteStat(idx)} aria-label={t("admin.branding.removeStat")} className="text-destructive hover:text-destructive">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
@@ -1265,10 +1272,10 @@ export default function AdminSchoolBranding() {
                 {/* Features */}
                 <div className="border-t border-border pt-4">
                   <div className="flex items-center justify-between mb-3">
-                    <Label className="text-sm font-semibold text-foreground/80">Features Section</Label>
+                    <Label className="text-sm font-semibold text-foreground/80">{t("admin.branding.featuresSection")}</Label>
                     {branding.features.length < 6 && (
                       <Button size="sm" variant="outline" onClick={addFeature}>
-                        <Plus className="w-4 h-4 mr-1" /> Add Feature
+                        <Plus className="w-4 h-4 mr-1" /> {t("admin.branding.addFeature")}
                       </Button>
                     )}
                   </div>
@@ -1279,22 +1286,23 @@ export default function AdminSchoolBranding() {
                           <select
                             value={feat.icon}
                             onChange={(e) => updateFeature(idx, "icon", e.target.value)}
+                            aria-label={t("admin.branding.statIcon")}
                             className="border border-border rounded px-2 py-1 text-xs w-28 focus:outline-none focus:ring-1 focus:ring-primary/30"
                           >
                             {FEATURE_ICONS.map((i) => <option key={i} value={i}>{i}</option>)}
                           </select>
                           <Input
-                            placeholder="Feature title"
+                            placeholder={t("admin.branding.featureTitle")}
                             value={feat.title}
                             onChange={(e) => updateFeature(idx, "title", e.target.value)}
                             className="text-xs"
                           />
-                          <button onClick={() => deleteFeature(idx)} className="text-destructive hover:text-destructive shrink-0">
+                          <button onClick={() => deleteFeature(idx)} aria-label={t("admin.branding.removeFeature")} className="text-destructive hover:text-destructive shrink-0">
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                         <Textarea
-                          placeholder="Feature description..."
+                          placeholder={t("admin.branding.featureDescription")}
                           value={feat.description}
                           onChange={(e) => updateFeature(idx, "description", e.target.value)}
                           rows={2}
@@ -1308,43 +1316,43 @@ export default function AdminSchoolBranding() {
                 {/* Testimonials */}
                 <div className="border-t border-border pt-4">
                   <div className="flex items-center justify-between mb-3">
-                    <Label className="text-sm font-semibold text-foreground/80">Testimonials Section</Label>
+                    <Label className="text-sm font-semibold text-foreground/80">{t("admin.branding.testimonialsSection")}</Label>
                     {branding.testimonials.length < 4 && (
                       <Button size="sm" variant="outline" onClick={addTestimonial}>
-                        <Plus className="w-4 h-4 mr-1" /> Add Testimonial
+                        <Plus className="w-4 h-4 mr-1" /> {t("admin.branding.addTestimonial")}
                       </Button>
                     )}
                   </div>
                   <div className="space-y-3">
-                    {branding.testimonials.map((t, idx) => (
-                      <div key={t.id} className="p-3 border border-border rounded-lg space-y-2">
+                    {branding.testimonials.map((tm, idx) => (
+                      <div key={tm.id} className="p-3 border border-border rounded-lg space-y-2">
                         <div className="flex items-center gap-2">
                           <Input
-                            placeholder="Name"
-                            value={t.name}
+                            placeholder={t("admin.branding.name")}
+                            value={tm.name}
                             onChange={(e) => updateTestimonial(idx, "name", e.target.value)}
                             className="text-xs"
                           />
                           <Input
-                            placeholder="Role (e.g. Student)"
-                            value={t.role}
+                            placeholder={t("admin.branding.rolePlaceholder")}
+                            value={tm.role}
                             onChange={(e) => updateTestimonial(idx, "role", e.target.value)}
                             className="text-xs"
                           />
-                          <button onClick={() => deleteTestimonial(idx)} className="text-destructive hover:text-destructive shrink-0">
+                          <button onClick={() => deleteTestimonial(idx)} aria-label={t("admin.branding.removeTestimonial")} className="text-destructive hover:text-destructive shrink-0">
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                         <Textarea
-                          placeholder="Quote..."
-                          value={t.quote}
+                          placeholder={t("admin.branding.quotePlaceholder")}
+                          value={tm.quote}
                           onChange={(e) => updateTestimonial(idx, "quote", e.target.value)}
                           rows={2}
                           className="text-xs"
                         />
                         <Input
-                          placeholder="Avatar URL (optional)"
-                          value={t.avatar_url}
+                          placeholder={t("admin.branding.avatarPlaceholder")}
+                          value={tm.avatar_url}
                           onChange={(e) => updateTestimonial(idx, "avatar_url", e.target.value)}
                           className="text-xs"
                         />
@@ -1360,35 +1368,36 @@ export default function AdminSchoolBranding() {
                   <Switch
                     checked={branding.show_announcement}
                     onCheckedChange={(v) => update("show_announcement", v)}
+                    aria-label={t("admin.branding.showAnnouncement")}
                   />
-                  <Label className="text-sm font-medium text-foreground/80">Show Announcement Banner</Label>
+                  <Label className="text-sm font-medium text-foreground/80">{t("admin.branding.showAnnouncement")}</Label>
                 </div>
 
                 {branding.show_announcement && (
                   <div className="space-y-4 p-4 border border-border rounded-lg bg-muted/50">
                     <div>
                       <Label className="text-sm text-muted-foreground mb-1 block">
-                        Banner Text ({branding.announcement_text.length}/200)
+                        {t("admin.branding.bannerText", { count: branding.announcement_text.length })}
                       </Label>
                       <Textarea
-                        placeholder="Important announcement for students and parents..."
+                        placeholder={t("admin.branding.bannerPlaceholder")}
                         value={branding.announcement_text}
                         onChange={(e) => update("announcement_text", e.target.value.slice(0, 200))}
                         rows={3}
                       />
                     </div>
                     <ColorPickerRow
-                      label="Background Color"
+                      label={t("admin.branding.backgroundColor")}
                       value={branding.announcement_bg_color}
                       onChange={(v) => update("announcement_bg_color", v)}
                     />
                     <div>
-                      <Label className="text-sm text-muted-foreground mb-2 block">Preview</Label>
+                      <Label className="text-sm text-muted-foreground mb-2 block">{t("admin.branding.preview")}</Label>
                       <div
                         className="px-4 py-2 text-white text-sm rounded-md text-center"
                         style={{ backgroundColor: branding.announcement_bg_color }}
                       >
-                        {branding.announcement_text || "Your announcement text will appear here."}
+                        {branding.announcement_text || t("admin.branding.announcementPlaceholder")}
                       </div>
                     </div>
                   </div>
@@ -1398,18 +1407,19 @@ export default function AdminSchoolBranding() {
               {/* ── TAB 6: Social & Links ── */}
               <TabsContent value="social" className="space-y-4 mt-0">
                 {[
-                  { key: "social_website", label: "Website URL", icon: <Globe className="w-4 h-4" />, placeholder: "https://yourschool.edu" },
-                  { key: "social_facebook", label: "Facebook URL", icon: <Facebook className="w-4 h-4" />, placeholder: "https://facebook.com/yourschool" },
-                  { key: "social_twitter", label: "Twitter / X URL", icon: <Twitter className="w-4 h-4" />, placeholder: "https://twitter.com/yourschool" },
-                  { key: "social_instagram", label: "Instagram URL", icon: <Instagram className="w-4 h-4" />, placeholder: "https://instagram.com/yourschool" },
-                  { key: "social_linkedin", label: "LinkedIn URL", icon: <Linkedin className="w-4 h-4" />, placeholder: "https://linkedin.com/school/yourschool" },
-                  { key: "social_youtube", label: "YouTube URL", icon: <Youtube className="w-4 h-4" />, placeholder: "https://youtube.com/@yourschool" },
+                  { key: "social_website", label: t("admin.branding.websiteUrl"), icon: <Globe className="w-4 h-4" />, placeholder: "https://yourschool.edu" },
+                  { key: "social_facebook", label: t("admin.branding.facebookUrl"), icon: <Facebook className="w-4 h-4" />, placeholder: "https://facebook.com/yourschool" },
+                  { key: "social_twitter", label: t("admin.branding.twitterUrl"), icon: <Twitter className="w-4 h-4" />, placeholder: "https://twitter.com/yourschool" },
+                  { key: "social_instagram", label: t("admin.branding.instagramUrl"), icon: <Instagram className="w-4 h-4" />, placeholder: "https://instagram.com/yourschool" },
+                  { key: "social_linkedin", label: t("admin.branding.linkedinUrl"), icon: <Linkedin className="w-4 h-4" />, placeholder: "https://linkedin.com/school/yourschool" },
+                  { key: "social_youtube", label: t("admin.branding.youtubeUrl"), icon: <Youtube className="w-4 h-4" />, placeholder: "https://youtube.com/@yourschool" },
                 ].map(({ key, label, icon, placeholder }) => (
                   <div key={key} className="flex items-center gap-3">
                     <div className="w-8 h-8 flex items-center justify-center text-muted-foreground shrink-0">{icon}</div>
                     <div className="flex-1">
                       <Label className="text-xs text-muted-foreground mb-1 block">{label}</Label>
                       <Input
+                        aria-label={label}
                         placeholder={placeholder}
                         value={branding[key as keyof Branding] as string}
                         onChange={(e) => update(key as keyof Branding, e.target.value as never)}
@@ -1422,20 +1432,23 @@ export default function AdminSchoolBranding() {
               {/* ── TAB 7: Custom CSS ── */}
               <TabsContent value="css" className="space-y-4 mt-0">
                 <div>
-                  <Label className="text-sm font-medium text-foreground/80 mb-1 block">Custom CSS</Label>
+                  <Label className="text-sm font-medium text-foreground/80 mb-1 block">{t("admin.branding.customCss")}</Label>
                   <div className="flex items-start gap-2 mb-3 p-3 bg-warning/10 border border-warning/30 rounded-lg">
                     <span className="text-warning text-base leading-none mt-0.5">⚠️</span>
                     <p className="text-xs text-warning font-medium">
-                      <strong>For developers only.</strong> If you are not a developer, do not add anything here — incorrect CSS can break your school's public page appearance.
+                      <Rich text={t("admin.branding.devOnly")} tags={{ b: (s) => <strong>{s}</strong> }} />
                     </p>
                   </div>
                   <p className="text-xs text-muted-foreground mb-2">
-                    This CSS is injected into your school's public page.
-                    Hint: Use <code className="bg-muted px-1 rounded text-xs font-mono">:root {"{ --custom-bg: #fff; }"}</code> to override CSS variables.
+                    <Rich
+                      text={t("admin.branding.cssHint", { example: ":root { --custom-bg: #fff; }" })}
+                      tags={{ c: (s) => <code className="bg-muted px-1 rounded text-xs font-mono">{s}</code> }}
+                    />
                   </p>
                   <Textarea
                     value={branding.custom_css}
                     onChange={(e) => update("custom_css", e.target.value)}
+                    aria-label={t("admin.branding.customCss")}
                     rows={16}
                     placeholder={`:root {\n  --primary: #4f46e5;\n  --custom-bg: #ffffff;\n}\n\n.school-header {\n  /* custom styles */\n}`}
                     className="font-mono text-sm text-gray-800 bg-gray-900 text-green-400 border-gray-700 resize-y"
@@ -1462,7 +1475,7 @@ export default function AdminSchoolBranding() {
             <div className="w-3 h-3 rounded-full bg-green-400" />
           </div>
           <div className="flex-1 bg-gray-100 rounded px-3 py-1 text-xs text-gray-500 font-mono ml-2">
-            solomonquest.app/schools/{branding.slug || "your-school"}
+            solomonquest.app/schools/{branding.slug || t("admin.branding.yourSchoolSlug")}
           </div>
         </div>
 
@@ -1487,18 +1500,18 @@ export default function AdminSchoolBranding() {
             <div className="flex items-center gap-2">
               <SafeImage
                 src={branding.logo_url || undefined}
-                alt="Logo"
+                alt={t("admin.branding.logo")}
                 className="w-7 h-7 object-contain rounded"
                 fallback={<School className="w-6 h-6 text-white" />}
               />
               <span className="text-white text-sm font-bold" style={{ fontFamily: branding.heading_font }}>
-                {branding.school_name || "School Name"}
+                {branding.school_name || t("admin.branding.schoolNamePreview")}
               </span>
             </div>
             <div className="flex gap-3 text-white text-xs opacity-80">
-              <span>About</span>
-              <span>Courses</span>
-              <span>Contact</span>
+              <span>{t("admin.branding.navAbout")}</span>
+              <span>{t("admin.branding.navCourses")}</span>
+              <span>{t("admin.branding.navContact")}</span>
             </div>
           </div>
 
@@ -1526,7 +1539,7 @@ export default function AdminSchoolBranding() {
                 className="text-lg font-bold mb-1 drop-shadow"
                 style={{ fontFamily: branding.heading_font, color: branding.heading_text_color === "#1f2937" ? "white" : branding.heading_text_color }}
               >
-                {firstSlide?.title || "Welcome to Our School"}
+                {firstSlide?.title || t("admin.branding.defaultSlideTitle")}
               </h1>
               <p className="text-xs mb-3 opacity-90">{firstSlide?.subtitle}</p>
               {firstSlide?.cta_text && (
@@ -1542,8 +1555,8 @@ export default function AdminSchoolBranding() {
               )}
               <div className="mt-2">
                 <span className="text-xs opacity-60 bg-black/30 px-2 py-0.5 rounded">
-                  Animation: {branding.hero_settings.animation}
-                  {branding.hero_settings.auto_advance ? ` · auto ${branding.hero_settings.interval_seconds}s` : ""}
+                  {t("admin.branding.animationLabel", { animation: t(`admin.branding.anim_${branding.hero_settings.animation}`) })}
+                  {branding.hero_settings.auto_advance ? t("admin.branding.autoSeconds", { count: branding.hero_settings.interval_seconds }) : ""}
                 </span>
               </div>
             </div>
@@ -1582,7 +1595,7 @@ export default function AdminSchoolBranding() {
           {branding.features.length > 0 && (
             <div className="px-4 py-4 bg-gray-50">
               <h2 className="text-sm font-bold mb-3" style={{ color: branding.heading_text_color, fontFamily: branding.heading_font }}>
-                Features
+                {t("admin.branding.features")}
               </h2>
               <div className="grid grid-cols-2 gap-2">
                 {branding.features.map((feat) => (
@@ -1595,7 +1608,7 @@ export default function AdminSchoolBranding() {
                       <IconDisplay name={feat.icon} className="w-4 h-4" />
                     </div>
                     <p className="text-xs font-semibold text-gray-800 mb-0.5" style={{ fontFamily: branding.heading_font }}>
-                      {feat.title || "Feature Title"}
+                      {feat.title || t("admin.branding.featureTitlePreview")}
                     </p>
                     <p className="text-xs text-gray-500 leading-relaxed line-clamp-2">{feat.description}</p>
                   </div>
@@ -1608,27 +1621,27 @@ export default function AdminSchoolBranding() {
           {branding.testimonials.length > 0 && (
             <div className="px-4 py-4 bg-white">
               <h2 className="text-sm font-bold mb-3" style={{ color: branding.heading_text_color, fontFamily: branding.heading_font }}>
-                Testimonials
+                {t("admin.branding.testimonials")}
               </h2>
               <div className="space-y-2">
-                {branding.testimonials.map((t) => (
-                  <div key={t.id} className="p-3 rounded-lg border border-gray-100 bg-gray-50" style={{ borderRadius: borderRadiusValue }}>
-                    <p className="text-xs text-gray-600 italic mb-2">"{t.quote || "Testimonial quote..."}"</p>
+                {branding.testimonials.map((tm) => (
+                  <div key={tm.id} className="p-3 rounded-lg border border-gray-100 bg-gray-50" style={{ borderRadius: borderRadiusValue }}>
+                    <p className="text-xs text-gray-600 italic mb-2">"{tm.quote || t("admin.branding.testimonialQuotePreview")}"</p>
                     <div className="flex items-center gap-2">
                       <div
                         className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
                         style={{ backgroundColor: branding.primary_color }}
                       >
                         <SafeImage
-                          src={t.avatar_url || undefined}
+                          src={tm.avatar_url || undefined}
                           alt=""
                           className="w-full h-full object-cover rounded-full"
-                          fallback={t.name?.[0] || "?"}
+                          fallback={tm.name?.[0] || "?"}
                         />
                       </div>
                       <div>
-                        <p className="text-xs font-semibold text-gray-800">{t.name || "Name"}</p>
-                        <p className="text-xs text-gray-400">{t.role}</p>
+                        <p className="text-xs font-semibold text-gray-800">{tm.name || t("admin.branding.name")}</p>
+                        <p className="text-xs text-gray-400">{tm.role}</p>
                       </div>
                     </div>
                   </div>
@@ -1660,7 +1673,7 @@ export default function AdminSchoolBranding() {
               )}
             </div>
             <p className="text-center text-xs text-white opacity-60">
-              {branding.school_name || "School Name"} · Powered by SolomonQuest
+              {t("admin.branding.poweredBy", { school: branding.school_name || t("admin.branding.schoolNamePreview") })}
             </p>
           </div>
         </div>

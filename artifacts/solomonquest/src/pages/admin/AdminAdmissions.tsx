@@ -7,7 +7,9 @@ import {
 } from "@workspace/api-client-react";
 import type { Application as BaseApplication } from "@workspace/api-client-react";
 import { supabase } from "@/lib/supabase";
-import { api, ApiError, FEE_STATUS_LABEL, formatMoney, type FeeStatus } from "@/lib/admissions";
+import { api, ApiError, formatMoney, type FeeStatus } from "@/lib/admissions";
+import { t } from "@/i18n";
+import { formatDistance } from "@/i18n/format";
 
 // Fee + approval-email fields GET /applications adds for admins.
 type Application = BaseApplication & {
@@ -30,7 +32,7 @@ interface StatusChangeOptions {
 
 function FeeBadge({ app }: { app: Application }) {
   const st = app.feeStatus ?? "not_required";
-  if (st === "not_required") return <span className="text-xs text-muted-foreground">Free</span>;
+  if (st === "not_required") return <span className="text-xs text-muted-foreground">{t("admin.admissions.free")}</span>;
   const amount = app.feeAmountCents != null ? formatMoney(app.feeAmountCents, app.feeCurrency) : "";
   const cls =
     st === "paid"
@@ -40,7 +42,7 @@ function FeeBadge({ app }: { app: Application }) {
       : "bg-warning/10 text-warning border-warning/40";
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${cls}`} data-testid="fee-badge">
-      {FEE_STATUS_LABEL[st]}
+      {t(`admin.admissions.fee.${st}`)}
       {amount && <span className="opacity-80">· {amount}</span>}
     </span>
   );
@@ -101,8 +103,9 @@ import {
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { formatDistanceToNow } from "date-fns";
 
+
+// Labels below are translation keys; render them with t().
 const STATUS_PIPELINE = ["received", "under_review", "finalizing", "approved"];
 
 const STATUS_CONFIG: Record<
@@ -110,31 +113,31 @@ const STATUS_CONFIG: Record<
   { label: string; color: string; badgeClass: string; icon: React.ElementType }
 > = {
   received: {
-    label: "Received",
+    label: "admin.admissions.status.received",
     color: "text-warning",
     badgeClass: "bg-warning/10 text-warning border-warning/30",
     icon: Clock,
   },
   under_review: {
-    label: "Under Review",
+    label: "admin.admissions.status.under_review",
     color: "text-primary",
     badgeClass: "bg-primary/10 text-primary border-primary/30",
     icon: AlertCircle,
   },
   finalizing: {
-    label: "Finalizing",
+    label: "admin.admissions.status.finalizing",
     color: "text-chart-5",
     badgeClass: "bg-chart-5/10 text-chart-5 border-chart-5/30",
     icon: FileText,
   },
   approved: {
-    label: "Approved",
+    label: "admin.admissions.status.approved",
     color: "text-success",
     badgeClass: "bg-success/10 text-success border-success/30",
     icon: CheckCircle2,
   },
   rejected: {
-    label: "Rejected",
+    label: "admin.admissions.status.rejected",
     color: "text-destructive",
     badgeClass: "bg-destructive/10 text-destructive border-destructive/30",
     icon: XCircle,
@@ -149,7 +152,7 @@ function StatusBadge({ status }: { status: string }) {
       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${cfg.badgeClass}`}
     >
       <Icon className="h-3 w-3" />
-      {cfg.label}
+      {t(cfg.label)}
     </span>
   );
 }
@@ -187,11 +190,11 @@ function ApplicationDetailPanel({
     setBusy(true);
     try {
       await api(`/applications/${app.id}/waive-fee`, { method: "POST", body: JSON.stringify({ reason: waiverReason }) });
-      toast.success("Application fee waived");
+      toast.success(t("admin.admissions.feeWaived"));
       onChanged({ feeStatus: "waived", feeWaivedAt: new Date().toISOString(), feeWaiverReason: waiverReason || null });
       setWaiveOpen(null);
     } catch (err) {
-      toast.error((err as Error).message || "Couldn't waive the fee");
+      toast.error((err as Error).message || t("admin.admissions.waiveFailed"));
     } finally {
       setBusy(false);
     }
@@ -201,10 +204,10 @@ function ApplicationDetailPanel({
     setBusy(true);
     try {
       await api(`/applications/${app.id}/resend-congratulations`, { method: "POST" });
-      toast.success("Congratulations email sent");
+      toast.success(t("admin.admissions.congratsSent"));
       onChanged({ congratsEmailStatus: "sent", congratsEmailError: null, congratsEmailSentAt: new Date().toISOString() });
     } catch (err) {
-      toast.error(`The email could not be sent: ${(err as Error).message}`);
+      toast.error(t("admin.admissions.emailFailed", { error: (err as Error).message }));
       onChanged({ congratsEmailStatus: "failed", congratsEmailError: (err as Error).message });
     } finally {
       setBusy(false);
@@ -219,7 +222,7 @@ function ApplicationDetailPanel({
     <Sheet open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
       <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
         <SheetHeader>
-          <SheetTitle>Application Details</SheetTitle>
+          <SheetTitle>{t("admin.admissions.details")}</SheetTitle>
         </SheetHeader>
 
         <div className="mt-6 space-y-6">
@@ -230,9 +233,9 @@ function ApplicationDetailPanel({
             </div>
             <div>
               <h3 className="font-semibold text-foreground text-lg">
-                {app.applicantName || "Unknown Applicant"}
+                {app.applicantName || t("admin.admissions.unknownApplicant")}
               </h3>
-              <p className="text-sm text-muted-foreground">Application ID: {app.id.slice(0, 8)}...</p>
+              <p className="text-sm text-muted-foreground">{t("admin.admissions.applicationId", { id: app.id.slice(0, 8) })}</p>
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <StatusBadge status={app.status} />
                 <FeeBadge app={app} />
@@ -246,22 +249,22 @@ function ApplicationDetailPanel({
           <div className="space-y-4">
             <div>
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Program / Course
+                {t("admin.admissions.programCourse")}
               </Label>
               <div className="mt-1.5 flex items-center gap-2">
                 <BookOpen className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm">{app.programName || "General Admission"}</span>
+                <span className="text-sm">{app.programName || t("admin.admissions.generalAdmission")}</span>
               </div>
             </div>
 
             <div>
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Applicant ID
+                {t("admin.admissions.applicantId")}
               </Label>
               <div className="mt-1.5 flex items-center gap-2">
                 <User className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-mono text-xs">
-                  {app.applicantId || "Not linked to a user account"}
+                  {app.applicantId || t("admin.admissions.notLinked")}
                 </span>
               </div>
             </div>
@@ -272,7 +275,7 @@ function ApplicationDetailPanel({
             <div className={`rounded-lg border p-3 space-y-2 ${feeUnpaid ? "border-warning/50 bg-warning/5" : ""}`} data-testid="fee-panel">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-sm font-medium flex items-center gap-1.5">
-                  <CreditCard className="h-4 w-4 text-muted-foreground" /> Application fee
+                  <CreditCard className="h-4 w-4 text-muted-foreground" /> {t("admin.admissions.applicationFee")}
                   {app.feeAmountCents != null && <span className="text-muted-foreground font-normal">{formatMoney(app.feeAmountCents, app.feeCurrency)}</span>}
                 </p>
                 <FeeBadge app={app} />
@@ -280,12 +283,12 @@ function ApplicationDetailPanel({
               {feeUnpaid && (
                 <>
                   <p className="text-xs text-muted-foreground">
-                    Not paid yet. The applicant can pay from their application page. You can't approve until it's paid, unless you waive it.
+                    {t("admin.admissions.notPaidYet")}
                   </p>
                   {waiveOpen ? (
                     <div className="space-y-2">
-                      <Label htmlFor="adminadmissions-waiver-reason" className="text-xs">Reason for waiving (optional, internal)</Label>
-                      <Textarea id="adminadmissions-waiver-reason" rows={2} maxLength={500} value={waiverReason} onChange={(e) => setWaiverReason(e.target.value)} placeholder="e.g. Scholarship applicant" />
+                      <Label htmlFor="adminadmissions-waiver-reason" className="text-xs">{t("admin.admissions.waiverReason")}</Label>
+                      <Textarea id="adminadmissions-waiver-reason" rows={2} maxLength={500} value={waiverReason} onChange={(e) => setWaiverReason(e.target.value)} placeholder={t("admin.admissions.waiverPlaceholder")} />
                       <div className="flex flex-wrap gap-2">
                         {waiveOpen === "approve" ? (
                           <Button
@@ -296,30 +299,35 @@ function ApplicationDetailPanel({
                               setWaiveOpen(null);
                             }}
                           >
-                            Waive fee &amp; approve
+                            {t("admin.admissions.waiveAndApprove")}
                           </Button>
                         ) : (
                           <Button size="sm" disabled={busy} onClick={waiveOnly}>
                             {busy && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
-                            Waive fee
+                            {t("admin.admissions.waiveFee")}
                           </Button>
                         )}
-                        <Button size="sm" variant="ghost" onClick={() => setWaiveOpen(null)}>Cancel</Button>
+                        <Button size="sm" variant="ghost" onClick={() => setWaiveOpen(null)}>{t("common.cancel")}</Button>
                       </div>
                     </div>
                   ) : (
-                    <Button size="sm" variant="outline" onClick={() => setWaiveOpen("waive")}>Waive fee</Button>
+                    <Button size="sm" variant="outline" onClick={() => setWaiveOpen("waive")}>{t("admin.admissions.waiveFee")}</Button>
                   )}
                 </>
               )}
               {app.feeStatus === "waived" && (
                 <p className="text-xs text-muted-foreground">
-                  Waived{app.feeWaivedAt ? ` ${formatDistanceToNow(new Date(app.feeWaivedAt), { addSuffix: true })}` : ""}
-                  {app.feeWaiverReason ? `: ${app.feeWaiverReason}` : "."}
+                  {app.feeWaivedAt
+                    ? app.feeWaiverReason
+                      ? t("admin.admissions.waivedWhenReason", { when: formatDistance(app.feeWaivedAt, { addSuffix: true }), reason: app.feeWaiverReason })
+                      : t("admin.admissions.waivedWhen", { when: formatDistance(app.feeWaivedAt, { addSuffix: true }) })
+                    : app.feeWaiverReason
+                      ? t("admin.admissions.waivedReason", { reason: app.feeWaiverReason })
+                      : t("admin.admissions.waived")}
                 </p>
               )}
               {app.feeStatus === "paid" && app.feePaidAt && (
-                <p className="text-xs text-muted-foreground">Paid {formatDistanceToNow(new Date(app.feePaidAt), { addSuffix: true })}. Refunds: use your Stripe dashboard.</p>
+                <p className="text-xs text-muted-foreground">{t("admin.admissions.paidWhen", { when: formatDistance(app.feePaidAt, { addSuffix: true }) })}</p>
               )}
             </div>
           )}
@@ -327,7 +335,7 @@ function ApplicationDetailPanel({
           {/* Status Pipeline */}
           <div>
             <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Status Progress
+              {t("admin.admissions.statusProgress")}
             </Label>
             <div className="mt-3 flex items-center gap-1">
               {STATUS_PIPELINE.map((s, i) => {
@@ -353,7 +361,7 @@ function ApplicationDetailPanel({
                 const cfg = STATUS_CONFIG[s];
                 return (
                   <span key={s} className="text-xs text-muted-foreground">
-                    {cfg.label}
+                    {t(cfg.label)}
                   </span>
                 );
               })}
@@ -364,9 +372,9 @@ function ApplicationDetailPanel({
 
           {/* Notes */}
           <div className="space-y-1.5">
-            <Label htmlFor="adminadmissions-add-notes">Add Notes</Label>
+            <Label htmlFor="adminadmissions-add-notes">{t("admin.admissions.addNotes")}</Label>
             <Textarea id="adminadmissions-add-notes"
-              placeholder="Internal notes about this application..."
+              placeholder={t("admin.admissions.notesPlaceholder")}
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -383,7 +391,7 @@ function ApplicationDetailPanel({
                   disabled={updating}
                 >
                   {updating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Advance to "{STATUS_CONFIG[nextStatus]?.label}"
+                  {t("admin.admissions.advanceTo", { status: t(STATUS_CONFIG[nextStatus].label) })}
                   <ChevronRight className="ml-2 h-4 w-4" />
                 </Button>
               )}
@@ -394,7 +402,7 @@ function ApplicationDetailPanel({
                 disabled={updating}
               >
                 <CheckCircle2 className="mr-2 h-4 w-4" />
-                {feeUnpaid ? "Approve (fee unpaid)" : "Approve Application"}
+                {feeUnpaid ? t("admin.admissions.approveFeeUnpaid") : t("admin.admissions.approveApplication")}
               </Button>
               <Button
                 variant="outline"
@@ -403,7 +411,7 @@ function ApplicationDetailPanel({
                 disabled={updating}
               >
                 <XCircle className="mr-2 h-4 w-4" />
-                Reject Application
+                {t("admin.admissions.rejectApplication")}
               </Button>
             </div>
           )}
@@ -412,22 +420,26 @@ function ApplicationDetailPanel({
             <div className="space-y-2">
               <div className="rounded-lg bg-success/10 border border-success/30 p-4 text-center">
                 <CheckCircle2 className="h-6 w-6 text-success mx-auto mb-1" />
-                <p className="text-sm font-medium text-success">Application Approved</p>
+                <p className="text-sm font-medium text-success">{t("admin.admissions.applicationApproved")}</p>
               </div>
               <div className={`rounded-lg border p-3 text-sm ${app.congratsEmailStatus === "failed" ? "border-destructive/40 bg-destructive/5" : ""}`} data-testid="congrats-email">
                 <p className="flex items-center gap-1.5 font-medium">
-                  <Mail className="h-4 w-4 text-muted-foreground" /> Congratulations email
+                  <Mail className="h-4 w-4 text-muted-foreground" /> {t("admin.admissions.congratsEmail")}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
                   {app.congratsEmailStatus === "sent"
-                    ? `Sent${app.congratsEmailSentAt ? ` ${formatDistanceToNow(new Date(app.congratsEmailSentAt), { addSuffix: true })}` : ""}.`
+                    ? app.congratsEmailSentAt
+                      ? t("admin.admissions.sentWhen", { when: formatDistance(app.congratsEmailSentAt, { addSuffix: true }) })
+                      : t("admin.admissions.sent")
                     : app.congratsEmailStatus === "failed"
-                    ? `Could not be sent${app.congratsEmailError ? `: ${app.congratsEmailError}` : "."}`
-                    : "No record of it being sent."}
+                    ? app.congratsEmailError
+                      ? t("admin.admissions.couldNotSendError", { error: app.congratsEmailError })
+                      : t("admin.admissions.couldNotSend")
+                    : t("admin.admissions.noRecord")}
                 </p>
                 <Button size="sm" variant="outline" className="mt-2" onClick={resend} disabled={busy}>
                   {busy ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-1.5" />}
-                  Resend congratulations email
+                  {t("admin.admissions.resendCongrats")}
                 </Button>
               </div>
             </div>
@@ -437,7 +449,7 @@ function ApplicationDetailPanel({
             <div className="space-y-2">
               <div className="rounded-lg bg-destructive/10 border border-destructive/30 p-4 text-center">
                 <XCircle className="h-6 w-6 text-destructive mx-auto mb-1" />
-                <p className="text-sm font-medium text-destructive">Application Rejected</p>
+                <p className="text-sm font-medium text-destructive">{t("admin.admissions.applicationRejected")}</p>
               </div>
               <Button
                 variant="outline"
@@ -445,7 +457,7 @@ function ApplicationDetailPanel({
                 onClick={() => onStatusChange(app.id, "received", notes)}
                 disabled={updating}
               >
-                Reopen Application
+                {t("admin.admissions.reopen")}
               </Button>
             </div>
           )}
@@ -456,12 +468,12 @@ function ApplicationDetailPanel({
 }
 
 const FILTER_TABS = [
-  { value: "all", label: "All" },
-  { value: "received", label: "Received" },
-  { value: "under_review", label: "Under Review" },
-  { value: "finalizing", label: "Finalizing" },
-  { value: "approved", label: "Approved" },
-  { value: "rejected", label: "Rejected" },
+  { value: "all", label: "admin.admissions.status.all" },
+  { value: "received", label: "admin.admissions.status.received" },
+  { value: "under_review", label: "admin.admissions.status.under_review" },
+  { value: "finalizing", label: "admin.admissions.status.finalizing" },
+  { value: "approved", label: "admin.admissions.status.approved" },
+  { value: "rejected", label: "admin.admissions.status.rejected" },
 ];
 
 export default function AdminAdmissions() {
@@ -483,9 +495,9 @@ export default function AdminAdmissions() {
         body: JSON.stringify({ applicationsOpen: !isOpen }),
       });
       await refetchSchool();
-      toast.success(isOpen ? "Applications closed." : "Applications are now live!");
+      toast.success(isOpen ? t("admin.admissions.closed") : t("admin.admissions.live"));
     } catch {
-      toast.error("Failed to update application status.");
+      toast.error(t("admin.admissions.toggleFailed"));
     } finally {
       setPublishing(false);
     }
@@ -509,13 +521,13 @@ export default function AdminAdmissions() {
         }
       );
       if (status === "approved" && result.congratsEmail?.status === "failed") {
-        toast.warning("Approved, but the email could not be sent", {
-          description: "Open the application to resend the congratulations email.",
+        toast.warning(t("admin.admissions.approvedEmailFailed"), {
+          description: t("admin.admissions.openToResend"),
         });
       } else if (status === "approved") {
-        toast.success("Approved. The congratulations email is on its way.");
+        toast.success(t("admin.admissions.approvedToast"));
       } else {
-        toast.success(`Status updated to "${STATUS_CONFIG[status]?.label || status}"`);
+        toast.success(t("admin.admissions.statusUpdated", { status: STATUS_CONFIG[status] ? t(STATUS_CONFIG[status].label) : status }));
       }
       queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
       if (selectedApp?.id === id) {
@@ -536,11 +548,11 @@ export default function AdminAdmissions() {
       }
     } catch (err) {
       if (err instanceof ApiError && err.code === "fee_unpaid") {
-        toast.error("The application fee hasn't been paid", { description: "Open the application to waive the fee, or wait for payment." });
+        toast.error(t("admin.admissions.feeUnpaid"), { description: t("admin.admissions.feeUnpaidDesc") });
         const app = (applications as Application[] | undefined)?.find((a) => a.id === id);
         if (app) setSelectedApp(app);
       } else {
-        toast.error((err as Error).message || "Failed to update status");
+        toast.error((err as Error).message || t("admin.admissions.updateFailed"));
       }
     } finally {
       setUpdating(false);
@@ -564,7 +576,7 @@ export default function AdminAdmissions() {
         <Link href="/dashboard/admin">
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("admin.admissions.backToDashboard")}
           </button>
         </Link>
       </div>
@@ -572,9 +584,9 @@ export default function AdminAdmissions() {
         {/* Header */}
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Admissions</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.admissions.title")}</h1>
             <p className="text-muted-foreground mt-0.5">
-              Review and manage student applications.
+              {t("admin.admissions.subtitle")}
             </p>
           </div>
           <div className="flex flex-col items-end gap-1">
@@ -582,7 +594,7 @@ export default function AdminAdmissions() {
             <Button asChild variant="outline">
               <Link href="/dashboard/admin/admissions/settings">
                 <Settings2 className="h-4 w-4 mr-2" />
-                Admission settings
+                {t("admin.admissions.settings")}
               </Link>
             </Button>
             <Button
@@ -598,11 +610,11 @@ export default function AdminAdmissions() {
               ) : (
                 <Globe className="h-4 w-4 mr-2" />
               )}
-              {isOpen ? "Close Applications" : "Publish Now"}
+              {isOpen ? t("admin.admissions.closeApplications") : t("admin.admissions.publishNow")}
             </Button>
             </div>
             <span className={`text-xs font-medium ${isOpen ? "text-success" : "text-muted-foreground"}`}>
-              {isOpen ? "Applications are LIVE" : "Applications are closed"}
+              {isOpen ? t("admin.admissions.isLive") : t("admin.admissions.isClosed")}
             </span>
           </div>
         </div>
@@ -624,7 +636,7 @@ export default function AdminAdmissions() {
                 }`}
               >
                 <p className="text-2xl font-bold text-foreground">{count}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{tab.label}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{t(tab.label)}</p>
               </button>
             );
           })}
@@ -642,7 +654,7 @@ export default function AdminAdmissions() {
                   : "border-transparent text-muted-foreground hover:text-foreground/80"
               }`}
             >
-              {tab.label}
+              {t(tab.label)}
               <span
                 className={`ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold ${
                   statusFilter === tab.value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
@@ -674,23 +686,23 @@ export default function AdminAdmissions() {
             ) : apps.length === 0 ? (
               <div className="text-center py-20 text-muted-foreground">
                 <ClipboardList className="h-10 w-10 mx-auto mb-3 opacity-30" />
-                <p className="font-medium">No applications found</p>
+                <p className="font-medium">{t("admin.admissions.noneFound")}</p>
                 <p className="text-sm mt-1">
                   {statusFilter !== "all"
-                    ? `No applications with status "${STATUS_CONFIG[statusFilter]?.label || statusFilter}".`
-                    : "No applications have been submitted yet."}
+                    ? t("admin.admissions.noneWithStatus", { status: STATUS_CONFIG[statusFilter] ? t(STATUS_CONFIG[statusFilter].label) : statusFilter })
+                    : t("admin.admissions.noneSubmitted")}
                 </p>
               </div>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30">
-                    <TableHead className="font-semibold">Applicant</TableHead>
-                    <TableHead className="font-semibold">Program</TableHead>
-                    <TableHead className="font-semibold">Status</TableHead>
-                    <TableHead className="font-semibold">Fee</TableHead>
-                    <TableHead className="font-semibold">Quick Actions</TableHead>
-                    <TableHead className="font-semibold text-right">Details</TableHead>
+                    <TableHead className="font-semibold">{t("admin.admissions.applicant")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.admissions.program")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.admissions.statusCol")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.admissions.feeCol")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.admissions.quickActions")}</TableHead>
+                    <TableHead className="font-semibold text-right">{t("admin.admissions.detailsCol")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -708,12 +720,12 @@ export default function AdminAdmissions() {
                               {(app.applicantName || "?")[0].toUpperCase()}
                             </div>
                             <span className="font-medium text-sm text-foreground">
-                              {app.applicantName || "Unknown"}
+                              {app.applicantName || t("admin.admissions.unknown")}
                             </span>
                           </div>
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">
-                          {app.programName || "General Admission"}
+                          {app.programName || t("admin.admissions.generalAdmission")}
                         </TableCell>
                         <TableCell>
                           <StatusBadge status={app.status} />
@@ -736,7 +748,7 @@ export default function AdminAdmissions() {
                                 ) : (
                                   <ChevronRight className="h-3 w-3 mr-1" />
                                 )}
-                                {STATUS_CONFIG[nextStatus]?.label}
+                                {t(STATUS_CONFIG[nextStatus].label)}
                               </Button>
                             )}
                             {app.status !== "approved" && app.status !== "rejected" && (
@@ -748,7 +760,7 @@ export default function AdminAdmissions() {
                                 disabled={updating}
                               >
                                 <XCircle className="h-3 w-3 mr-1" />
-                                Reject
+                                {t("admin.admissions.reject")}
                               </Button>
                             )}
                           </div>
@@ -760,7 +772,7 @@ export default function AdminAdmissions() {
                             className="h-7 text-xs gap-1"
                             onClick={() => setSelectedApp(app)}
                           >
-                            View
+                            {t("admin.admissions.view")}
                             <ChevronRight className="h-3 w-3" />
                           </Button>
                         </TableCell>

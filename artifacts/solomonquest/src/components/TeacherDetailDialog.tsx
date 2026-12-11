@@ -9,6 +9,8 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Mail, Phone, BookOpen, Users, CalendarDays } from "lucide-react";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
 
 interface TeacherDetail {
   id: string;
@@ -57,7 +59,7 @@ export function TeacherDetailDialog({
           if (data.error) setError(data.error);
           else setDetail(data);
         })
-        .catch(() => { if (!cancelled) setError("Failed to load teacher details"); })
+        .catch(() => { if (!cancelled) setError(t("people.teacherLoadFailed")); })
         .finally(() => { if (!cancelled) setLoading(false); });
     });
     return () => { cancelled = true; };
@@ -67,7 +69,7 @@ export function TeacherDetailDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Teacher Details</DialogTitle>
+          <DialogTitle>{t("people.teacherDetails")}</DialogTitle>
         </DialogHeader>
 
         {loading && (
@@ -111,14 +113,11 @@ export function TeacherDetailDialog({
 
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <CalendarDays className="h-3.5 w-3.5" />
-              Joined{" "}
-              {detail.joinedSince
-                ? new Date(detail.joinedSince).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
-                : "—"}
+              {t("people.joined", { date: detail.joinedSince ? formatDate(detail.joinedSince) : "—" })}
             </div>
 
             <div className="rounded-lg border p-3 space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Contact Info</p>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("people.contactInfo")}</p>
               {detail.email && (
                 <div className="flex items-center gap-2 text-sm">
                   <Mail className="h-3.5 w-3.5 text-muted-foreground" />
@@ -132,16 +131,16 @@ export function TeacherDetailDialog({
                 </div>
               )}
               {!detail.email && !detail.phone && (
-                <p className="text-sm text-muted-foreground">No contact info on file.</p>
+                <p className="text-sm text-muted-foreground">{t("people.noContact")}</p>
               )}
             </div>
 
             <div className="rounded-lg border p-3 space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Courses Taught</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("people.coursesTaught")}</p>
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Users className="h-3.5 w-3.5" />
-                  {detail.totalStudents} student{detail.totalStudents === 1 ? "" : "s"} total
+                  {t("people.studentsTotal", { count: detail.totalStudents })}
                 </div>
               </div>
               {detail.courses.length > 0 ? (
@@ -154,7 +153,7 @@ export function TeacherDetailDialog({
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-muted-foreground">Not teaching any courses yet.</p>
+                <p className="text-sm text-muted-foreground">{t("people.notTeaching")}</p>
               )}
             </div>
           </div>

@@ -24,6 +24,9 @@ import {
 import { ArrowLeft, History, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { EmptyState } from "@/components/common/States";
+import { t } from "@/i18n";
+import { formatDateTime } from "@/i18n/format";
+import { isEnglish, roleText } from "./i18nHelpers";
 
 interface AuditEntry {
   id: string;
@@ -49,7 +52,18 @@ async function apiFetch(path: string) {
   });
 }
 
+const KNOWN_ACTIONS = new Set([
+  "user_role_changed",
+  "user_password_reset_sent",
+  "user_password_set_by_admin",
+  "invitation_sent",
+  "deletion_requested",
+  "advanced_setting_updated",
+]);
+
 function actionLabel(action: string) {
+  const key = action.replace(/\./g, "_");
+  if (!isEnglish() && KNOWN_ACTIONS.has(key)) return t(`admin.audit.actions.${key}`);
   return action
     .split(".")
     .join(" ")
@@ -116,7 +130,7 @@ export default function AdminAuditLog() {
         <Link href="/dashboard/admin">
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("admin.audit.backToDashboard")}
           </button>
         </Link>
       </div>
@@ -124,16 +138,16 @@ export default function AdminAuditLog() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <History className="h-6 w-6" />
-            Audit Log
+            {t("admin.audit.title")}
           </h1>
           <p className="text-muted-foreground mt-0.5">
-            Who did what and when — role changes, invitations, password resets, and other admin actions.
+            {t("admin.audit.subtitle")}
           </p>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3 sm:items-end flex-wrap">
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Action</label>
+            <label className="text-xs font-medium text-muted-foreground">{t("admin.audit.action")}</label>
             <Select
               value={actionFilter}
               onValueChange={(v) => {
@@ -145,7 +159,7 @@ export default function AdminAuditLog() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All actions</SelectItem>
+                <SelectItem value="all">{t("admin.audit.allActions")}</SelectItem>
                 {actions.map((a) => (
                   <SelectItem key={a} value={a}>
                     {actionLabel(a)}
@@ -155,16 +169,16 @@ export default function AdminAuditLog() {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Actor name</label>
+            <label className="text-xs font-medium text-muted-foreground">{t("admin.audit.actorName")}</label>
             <Input
               className="w-[200px]"
-              placeholder="Search by name…"
+              placeholder={t("admin.audit.searchByName")}
               value={actorSearch}
               onChange={(e) => setActorSearch(e.target.value)}
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">From</label>
+            <label className="text-xs font-medium text-muted-foreground">{t("admin.audit.from")}</label>
             <Input
               type="date"
               className="w-[160px]"
@@ -176,7 +190,7 @@ export default function AdminAuditLog() {
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">To</label>
+            <label className="text-xs font-medium text-muted-foreground">{t("admin.audit.to")}</label>
             <Input
               type="date"
               className="w-[160px]"
@@ -199,7 +213,7 @@ export default function AdminAuditLog() {
                 setPage(0);
               }}
             >
-              Clear filters
+              {t("admin.audit.clearFilters")}
             </Button>
           )}
         </div>
@@ -213,15 +227,15 @@ export default function AdminAuditLog() {
                 ))}
               </div>
             ) : visibleEntries.length === 0 ? (
-              <EmptyState compact icon={History} title="No matching activity" description="Try widening the date range or clearing filters." className="m-4" />
+              <EmptyState compact icon={History} title={t("admin.audit.emptyTitle")} description={t("admin.audit.emptyDesc")} className="m-4" />
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30">
-                    <TableHead className="font-semibold">Action</TableHead>
-                    <TableHead className="font-semibold">Target</TableHead>
-                    <TableHead className="font-semibold">Performed By</TableHead>
-                    <TableHead className="font-semibold">When</TableHead>
+                    <TableHead className="font-semibold">{t("admin.audit.action")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.audit.target")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.audit.performedBy")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.audit.when")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -239,18 +253,12 @@ export default function AdminAuditLog() {
                         {entry.performerName}
                         {entry.performerRole && (
                           <span className="text-xs text-muted-foreground ml-1.5 capitalize">
-                            ({entry.performerRole.replace("_", " ")})
+                            ({isEnglish() ? entry.performerRole.replace("_", " ") : roleText(entry.performerRole)})
                           </span>
                         )}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
-                        {new Date(entry.createdAt).toLocaleString(undefined, {
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })}
+                        {formatDateTime(entry.createdAt)}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -263,15 +271,16 @@ export default function AdminAuditLog() {
         {!isLoading && total > PAGE_SIZE && (
           <div className="flex items-center justify-between">
             <p className="text-xs text-muted-foreground">
-              Page {page + 1} of {totalPages} — {total} total entries
+              {t("admin.audit.pageInfo", { page: page + 1, pages: totalPages, total })}
             </p>
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+              <Button variant="outline" size="sm" aria-label={t("admin.audit.previousPage")} disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <Button
                 variant="outline"
                 size="sm"
+                aria-label={t("admin.audit.nextPage")}
                 disabled={page + 1 >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
               >

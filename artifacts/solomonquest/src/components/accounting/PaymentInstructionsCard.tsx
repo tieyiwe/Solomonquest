@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { apiJson } from "./shared";
+import { t } from "@/i18n";
 
 const MAX = 2000;
 
@@ -38,9 +39,9 @@ export function PaymentInstructionsCard() {
       });
       setSaved(d.paymentInstructions);
       setValue(d.paymentInstructions);
-      toast.success("Payment instructions saved");
+      toast.success(t("accounting.instructions.saved"));
     } catch (e: any) {
-      toast.error(e.message || "Couldn't save");
+      toast.error(e.message || t("accounting.instructions.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -49,10 +50,9 @@ export function PaymentInstructionsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Payment instructions</CardTitle>
+        <CardTitle className="text-base">{t("accounting.instructions.title")}</CardTitle>
         <CardDescription>
-          Shown on each student's Tuition page and in balance reminders{online ? " (while online payment is connected, reminders link to Pay instead)" : ""}.
-          Include bank details, mobile money numbers and where to pay cash.
+          {online ? t("accounting.instructions.descOnline") : t("accounting.instructions.descOffline")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -60,19 +60,19 @@ export function PaymentInstructionsCard() {
           <Skeleton className="h-32" />
         ) : (
           <>
-            <Label htmlFor="payment-instructions" className="sr-only">Payment instructions</Label>
+            <Label htmlFor="payment-instructions" className="sr-only">{t("accounting.instructions.title")}</Label>
             <Textarea
               id="payment-instructions"
               rows={6}
               maxLength={MAX}
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              placeholder={"Bank transfer: First Bank, account 0123456789 (Westbrook Academy). Use the student's name as the reference.\nCash: the bursar's office, Mon–Fri 9am–4pm."}
+              placeholder={t("accounting.instructions.placeholder")}
             />
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-muted-foreground">{value.length}/{MAX}</span>
               <Button onClick={save} disabled={saving || value === saved}>
-                {saving && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}Save
+                {saving && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}{t("common.save")}
               </Button>
             </div>
           </>

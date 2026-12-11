@@ -13,28 +13,30 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiJson } from "@/lib/apiClient";
 import { downloadCsv, parseCsv } from "@/lib/csv";
 import { HelpLink } from "@/help/components/HelpLink";
+import { t } from "@/i18n";
 
 const MAX_ROWS = 500;
 type Kind = "students" | "courses";
 
+// `label` is the CSV column name (kept as is); `hint` is a translation key.
 interface ColumnSpec { key: string; label: string; required?: boolean; aliases: string[]; hint: string }
 
 const COLUMNS: Record<Kind, ColumnSpec[]> = {
   students: [
-    { key: "name", label: "name", required: true, aliases: ["name", "fullname", "studentname", "student"], hint: "Full name (or use first_name + last_name columns)" },
-    { key: "firstName", label: "first_name", aliases: ["firstname", "first", "givenname"], hint: "Optional, instead of name" },
-    { key: "lastName", label: "last_name", aliases: ["lastname", "last", "surname", "familyname"], hint: "Optional, instead of name" },
-    { key: "email", label: "email", required: true, aliases: ["email", "emailaddress", "mail"], hint: "Where the invitation is sent" },
-    { key: "program", label: "program", aliases: ["program", "programme", "programname", "programcode"], hint: "Optional. Program name or code; enrols them in all its courses" },
-    { key: "courses", label: "courses", aliases: ["courses", "course", "coursecodes", "coursecode", "coursetitles"], hint: "Optional. Course codes or titles, separated by ;" },
+    { key: "name", label: "name", required: true, aliases: ["name", "fullname", "studentname", "student"], hint: "admin.bulk.hintName" },
+    { key: "firstName", label: "first_name", aliases: ["firstname", "first", "givenname"], hint: "admin.bulk.hintInsteadOfName" },
+    { key: "lastName", label: "last_name", aliases: ["lastname", "last", "surname", "familyname"], hint: "admin.bulk.hintInsteadOfName" },
+    { key: "email", label: "email", required: true, aliases: ["email", "emailaddress", "mail"], hint: "admin.bulk.hintEmail" },
+    { key: "program", label: "program", aliases: ["program", "programme", "programname", "programcode"], hint: "admin.bulk.hintStudentProgram" },
+    { key: "courses", label: "courses", aliases: ["courses", "course", "coursecodes", "coursecode", "coursetitles"], hint: "admin.bulk.hintCourses" },
   ],
   courses: [
-    { key: "title", label: "title", required: true, aliases: ["title", "name", "coursetitle", "coursename", "course"], hint: "Course title" },
-    { key: "code", label: "code", aliases: ["code", "coursecode"], hint: "Optional, must be unique in your school" },
-    { key: "description", label: "description", aliases: ["description", "summary", "details"], hint: "Optional" },
-    { key: "teacherEmail", label: "teacher_email", aliases: ["teacheremail", "teacher", "instructoremail", "instructor"], hint: "Optional. Email of a teacher already in your school" },
-    { key: "program", label: "program", aliases: ["program", "programme", "programname", "programcode"], hint: "Optional. Program name or code" },
-    { key: "term", label: "term", aliases: ["term", "termname", "semester", "cycle"], hint: "Optional. Matches a term by name, otherwise saved as a label" },
+    { key: "title", label: "title", required: true, aliases: ["title", "name", "coursetitle", "coursename", "course"], hint: "admin.bulk.hintTitle" },
+    { key: "code", label: "code", aliases: ["code", "coursecode"], hint: "admin.bulk.hintCode" },
+    { key: "description", label: "description", aliases: ["description", "summary", "details"], hint: "admin.bulk.hintOptional" },
+    { key: "teacherEmail", label: "teacher_email", aliases: ["teacheremail", "teacher", "instructoremail", "instructor"], hint: "admin.bulk.hintTeacher" },
+    { key: "program", label: "program", aliases: ["program", "programme", "programname", "programcode"], hint: "admin.bulk.hintProgram" },
+    { key: "term", label: "term", aliases: ["term", "termname", "semester", "cycle"], hint: "admin.bulk.hintTerm" },
   ],
 };
 
@@ -92,9 +94,9 @@ function mapRows(kind: Kind, table: string[][]): { rows: Record<string, string>[
 }
 
 function StatusIcon({ r }: { r: PreviewRow }) {
-  if (r.errors.length) return <XCircle className="h-4 w-4 text-destructive" aria-label="Error" />;
-  if (r.warnings.length) return <AlertTriangle className="h-4 w-4 text-warning" aria-label="Warning" />;
-  return <CheckCircle2 className="h-4 w-4 text-success" aria-label="OK" />;
+  if (r.errors.length) return <XCircle className="h-4 w-4 text-destructive" aria-label={t("admin.bulk.statusError")} />;
+  if (r.warnings.length) return <AlertTriangle className="h-4 w-4 text-warning" aria-label={t("admin.bulk.statusWarning")} />;
+  return <CheckCircle2 className="h-4 w-4 text-success" aria-label={t("admin.bulk.statusOk")} />;
 }
 
 export default function AdminBulkImport() {
@@ -116,20 +118,20 @@ export default function AdminBulkImport() {
   const onFile = async (file: File) => {
     reset();
     setFileName(file.name);
-    if (file.size > 5 * 1024 * 1024) { toast.error("That file is too large (max 5 MB)."); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error(t("admin.bulk.tooLarge")); return; }
     const text = await file.text();
     const table = parseCsv(text);
-    if (table.length < 2) { toast.error("The file has no data rows."); return; }
+    if (table.length < 2) { toast.error(t("admin.bulk.noRows")); return; }
     const { rows, unknown, missing } = mapRows(kind, table);
     if (missing.length) {
-      toast.error(`Missing required column${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}. Download the template to see the format.`);
+      toast.error(t("admin.bulk.missingColumns", { count: missing.length, columns: missing.join(", ") }));
       return;
     }
     if (rows.length > MAX_ROWS) {
-      toast.error(`This file has ${rows.length} rows. Imports are limited to ${MAX_ROWS} rows at a time; split it into smaller files.`);
+      toast.error(t("admin.bulk.tooManyRows", { rows: rows.length, max: MAX_ROWS }));
       return;
     }
-    setNotes(unknown.length ? [`Ignored column${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}`] : []);
+    setNotes(unknown.length ? [t("admin.bulk.ignoredColumns", { count: unknown.length, columns: unknown.join(", ") })] : []);
     setRaw(rows);
     setBusy("validate");
     try {
@@ -153,7 +155,7 @@ export default function AdminBulkImport() {
       const r = await apiJson<CommitResult>(`/api/bulk-import/${kind}/commit`, { method: "POST", json: { rows: raw } });
       setResult(r);
       if (kind === "courses") qc.invalidateQueries();
-      toast.success(kind === "students" ? `${r.succeeded} invitation${r.succeeded === 1 ? "" : "s"} sent` : `${r.succeeded} course${r.succeeded === 1 ? "" : "s"} created`);
+      toast.success(kind === "students" ? t("admin.bulk.invitationsSent", { count: r.succeeded }) : t("admin.bulk.coursesCreated", { count: r.succeeded }));
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -167,16 +169,16 @@ export default function AdminBulkImport() {
   const downloadErrors = () => {
     if (result) {
       const bad = result.results.filter((r) => !r.success);
-      downloadCsv(`${kind}-import-errors.csv`, [
-        ["row", ...header.map((s) => s.label), "error"],
+      downloadCsv(t("admin.bulk.errorsCsv", { kind }), [
+        [t("admin.bulk.csvRow"), ...header.map((s) => s.label), t("admin.bulk.csvError")],
         ...bad.map((b) => {
           const src = raw?.[b.row - 2] ?? {};
           return [b.row, ...header.map((s) => src[s.key] ?? (s.key === "name" ? `${src.firstName ?? ""} ${src.lastName ?? ""}`.trim() : "")), b.error ?? ""];
         }),
       ]);
     } else if (preview) {
-      downloadCsv(`${kind}-import-errors.csv`, [
-        ["row", ...header.map((s) => s.label), "error"],
+      downloadCsv(t("admin.bulk.errorsCsv", { kind }), [
+        [t("admin.bulk.csvRow"), ...header.map((s) => s.label), t("admin.bulk.csvError")],
         ...withErrors.map((r) => [r.row, ...header.map((s) => String(r[s.key] ?? "")), r.errors.join("; ")]),
       ]);
     }
@@ -188,15 +190,15 @@ export default function AdminBulkImport() {
     <AdminLayout>
       <PageHeader
         icon={Upload}
-        title="Bulk import"
-        actions={<HelpLink slug="admin-bulk-import" label="How bulk import works" />}
-        description="Add many students or courses at once from a CSV file. Everything is checked before anything is saved."
+        title={t("admin.bulk.title")}
+        actions={<HelpLink slug="admin-bulk-import" label={t("admin.bulk.help")} />}
+        description={t("admin.bulk.description")}
       />
 
       <Tabs value={kind} onValueChange={(v) => { setKind(v as Kind); reset(); }}>
         <TabsList>
-          <TabsTrigger value="students">Students</TabsTrigger>
-          <TabsTrigger value="courses">Courses</TabsTrigger>
+          <TabsTrigger value="students">{t("admin.bulk.tabStudents")}</TabsTrigger>
+          <TabsTrigger value="courses">{t("admin.bulk.tabCourses")}</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -221,8 +223,8 @@ export default function AdminBulkImport() {
                   className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border px-4 py-10 text-center transition-colors hover:border-primary/50 hover:bg-muted/40"
                 >
                   {busy === "validate" ? <Loader2 className="h-8 w-8 animate-spin text-primary" /> : <FileSpreadsheet className="h-8 w-8 text-primary" />}
-                  <span className="font-medium">{fileName ? fileName : `Choose a ${kind} CSV file`}</span>
-                  <span className="text-sm text-muted-foreground">or drag it here · up to {MAX_ROWS} rows</span>
+                  <span className="font-medium">{fileName ? fileName : kind === "students" ? t("admin.bulk.chooseStudents") : t("admin.bulk.chooseCourses")}</span>
+                  <span className="text-sm text-muted-foreground">{t("admin.bulk.dragHere", { max: MAX_ROWS })}</span>
                 </button>
                 {notes.map((n) => <p key={n} className="mt-3 text-xs text-muted-foreground">{n}</p>)}
               </CardContent>
@@ -232,21 +234,19 @@ export default function AdminBulkImport() {
           {preview && !result && (
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-base">Check before importing</CardTitle>
+                <CardTitle className="text-base">{t("admin.bulk.checkBefore")}</CardTitle>
                 <CardDescription>
-                  {kind === "students"
-                    ? "Each valid row gets an email invitation to join your school. Rows with errors are skipped."
-                    : "Each valid row becomes a new (unpublished) course. Rows with errors are skipped."}
+                  {kind === "students" ? t("admin.bulk.checkStudents") : t("admin.bulk.checkCourses")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex flex-wrap gap-2 text-sm" data-testid="import-summary">
-                  <Badge variant="outline" className="gap-1 border-success/40 text-success"><CheckCircle2 className="h-3.5 w-3.5" /> {valid.length} ready</Badge>
-                  {withWarnings.length > 0 && <Badge variant="outline" className="gap-1 border-warning/40 text-warning"><AlertTriangle className="h-3.5 w-3.5" /> {withWarnings.length} with warnings</Badge>}
-                  {withErrors.length > 0 && <Badge variant="outline" className="gap-1 border-destructive/40 text-destructive"><XCircle className="h-3.5 w-3.5" /> {withErrors.length} with errors</Badge>}
+                  <Badge variant="outline" className="gap-1 border-success/40 text-success"><CheckCircle2 className="h-3.5 w-3.5" /> {t("admin.bulk.ready", { count: valid.length })}</Badge>
+                  {withWarnings.length > 0 && <Badge variant="outline" className="gap-1 border-warning/40 text-warning"><AlertTriangle className="h-3.5 w-3.5" /> {t("admin.bulk.withWarnings", { count: withWarnings.length })}</Badge>}
+                  {withErrors.length > 0 && <Badge variant="outline" className="gap-1 border-destructive/40 text-destructive"><XCircle className="h-3.5 w-3.5" /> {t("admin.bulk.withErrors", { count: withErrors.length })}</Badge>}
                   <div className="ml-auto flex gap-1">
-                    <Button size="sm" variant={showOnly === "all" ? "secondary" : "ghost"} onClick={() => setShowOnly("all")}>All rows</Button>
-                    <Button size="sm" variant={showOnly === "problems" ? "secondary" : "ghost"} onClick={() => setShowOnly("problems")}>Problems</Button>
+                    <Button size="sm" variant={showOnly === "all" ? "secondary" : "ghost"} onClick={() => setShowOnly("all")}>{t("admin.bulk.allRows")}</Button>
+                    <Button size="sm" variant={showOnly === "problems" ? "secondary" : "ghost"} onClick={() => setShowOnly("problems")}>{t("admin.bulk.problems")}</Button>
                   </div>
                 </div>
 
@@ -254,8 +254,8 @@ export default function AdminBulkImport() {
                   <table className="w-full min-w-[640px] text-sm">
                     <thead className="sticky top-0 bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
                       <tr>
-                        <th className="w-10 px-3 py-2">Row</th>
-                        <th className="w-8 px-1 py-2"><span className="sr-only">Status</span></th>
+                        <th className="w-10 px-3 py-2">{t("admin.bulk.row")}</th>
+                        <th className="w-8 px-1 py-2"><span className="sr-only">{t("admin.bulk.status")}</span></th>
                         {header.map((s) => <th key={s.key} className="px-3 py-2">{s.label}</th>)}
                       </tr>
                     </thead>
@@ -282,13 +282,13 @@ export default function AdminBulkImport() {
                 </div>
 
                 <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
-                  <Button variant="ghost" onClick={reset}><RotateCcw className="mr-1.5 h-4 w-4" /> Start over</Button>
+                  <Button variant="ghost" onClick={reset}><RotateCcw className="mr-1.5 h-4 w-4" /> {t("admin.bulk.startOver")}</Button>
                   {withErrors.length > 0 && (
-                    <Button variant="outline" onClick={downloadErrors}><Download className="mr-1.5 h-4 w-4" /> Download errors</Button>
+                    <Button variant="outline" onClick={downloadErrors}><Download className="mr-1.5 h-4 w-4" /> {t("admin.bulk.downloadErrors")}</Button>
                   )}
                   <Button onClick={commit} disabled={valid.length === 0 || busy === "commit"}>
                     {busy === "commit" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {kind === "students" ? `Invite ${valid.length} student${valid.length === 1 ? "" : "s"}` : `Create ${valid.length} course${valid.length === 1 ? "" : "s"}`}
+                    {kind === "students" ? t("admin.bulk.inviteStudents", { count: valid.length }) : t("admin.bulk.createCourses", { count: valid.length })}
                   </Button>
                 </div>
               </CardContent>
@@ -299,30 +299,30 @@ export default function AdminBulkImport() {
             <Card data-testid="import-result">
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <CheckCircle2 className="h-5 w-5 text-success" /> Import finished
+                  <CheckCircle2 className="h-5 w-5 text-success" /> {t("admin.bulk.finished")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-3 gap-3 text-center">
-                  <div className="rounded-lg border p-3"><div className="text-2xl font-bold text-success">{result.succeeded}</div><div className="text-xs text-muted-foreground">{kind === "students" ? "Invited" : "Created"}</div></div>
-                  <div className="rounded-lg border p-3"><div className="text-2xl font-bold text-muted-foreground">{result.skipped}</div><div className="text-xs text-muted-foreground">Skipped</div></div>
-                  <div className="rounded-lg border p-3"><div className="text-2xl font-bold text-destructive">{result.failed}</div><div className="text-xs text-muted-foreground">Failed</div></div>
+                  <div className="rounded-lg border p-3"><div className="text-2xl font-bold text-success">{result.succeeded}</div><div className="text-xs text-muted-foreground">{kind === "students" ? t("admin.bulk.invited") : t("admin.bulk.created")}</div></div>
+                  <div className="rounded-lg border p-3"><div className="text-2xl font-bold text-muted-foreground">{result.skipped}</div><div className="text-xs text-muted-foreground">{t("admin.bulk.skipped")}</div></div>
+                  <div className="rounded-lg border p-3"><div className="text-2xl font-bold text-destructive">{result.failed}</div><div className="text-xs text-muted-foreground">{t("admin.bulk.failed")}</div></div>
                 </div>
                 {result.results.some((r) => !r.success) && (
                   <ul className="max-h-60 space-y-1 overflow-auto rounded-lg border p-2 text-sm">
                     {result.results.filter((r) => !r.success).map((r) => (
-                      <li key={r.row} className="flex gap-2"><span className="w-12 shrink-0 text-muted-foreground">Row {r.row}</span><span className="truncate font-medium">{r.label}</span><span className="text-destructive">{r.error}</span></li>
+                      <li key={r.row} className="flex gap-2"><span className="w-12 shrink-0 text-muted-foreground">{t("admin.bulk.rowN", { row: r.row })}</span><span className="truncate font-medium">{r.label}</span><span className="text-destructive">{r.error}</span></li>
                     ))}
                   </ul>
                 )}
                 {kind === "students" && result.succeeded > 0 && (
-                  <p className="text-sm text-muted-foreground">Invited students appear under Users → Invitations until they accept. They’re enrolled in their program and courses when they do.</p>
+                  <p className="text-sm text-muted-foreground">{t("admin.bulk.invitedNote")}</p>
                 )}
                 <div className="flex flex-wrap justify-end gap-2">
                   {result.results.some((r) => !r.success) && (
-                    <Button variant="outline" onClick={downloadErrors}><Download className="mr-1.5 h-4 w-4" /> Download errors CSV</Button>
+                    <Button variant="outline" onClick={downloadErrors}><Download className="mr-1.5 h-4 w-4" /> {t("admin.bulk.downloadErrorsCsv")}</Button>
                   )}
-                  <Button onClick={reset}>Import another file</Button>
+                  <Button onClick={reset}>{t("admin.bulk.importAnother")}</Button>
                 </div>
               </CardContent>
             </Card>
@@ -331,24 +331,24 @@ export default function AdminBulkImport() {
 
         <Card className="h-fit">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">CSV format</CardTitle>
-            <CardDescription>First row must be the column names.</CardDescription>
+            <CardTitle className="text-base">{t("admin.bulk.csvFormat")}</CardTitle>
+            <CardDescription>{t("admin.bulk.firstRow")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <Button variant="outline" className="w-full" onClick={() => downloadCsv(`${kind}-template.csv`, TEMPLATES[kind])}>
-              <Download className="mr-1.5 h-4 w-4" /> Download {kind} template
+              <Download className="mr-1.5 h-4 w-4" /> {kind === "students" ? t("admin.bulk.downloadStudentsTemplate") : t("admin.bulk.downloadCoursesTemplate")}
             </Button>
             <dl className="space-y-2.5 text-sm">
               {specs.map((s) => (
                 <div key={s.key}>
                   <dt className="font-mono text-xs font-semibold">{s.label}{s.required ? <span className="text-destructive"> *</span> : null}</dt>
-                  <dd className="text-xs text-muted-foreground">{s.hint}</dd>
+                  <dd className="text-xs text-muted-foreground">{t(s.hint)}</dd>
                 </div>
               ))}
             </dl>
             {kind === "students" && (
               <p className="rounded-md bg-muted/60 p-2.5 text-xs text-muted-foreground">
-                Students aren’t given passwords. Each one gets an invitation email and sets up their own account.
+                {t("admin.bulk.noPasswords")}
               </p>
             )}
           </CardContent>

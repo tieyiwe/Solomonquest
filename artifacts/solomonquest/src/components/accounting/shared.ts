@@ -1,4 +1,6 @@
 import { supabase } from "@/lib/supabase";
+import { getLocale, t } from "@/i18n";
+import { formatDate, formatMoneyCents } from "@/i18n/format";
 
 /**
  * Shared types + helpers for the tuition ledger screens (admin Accounting,
@@ -24,7 +26,7 @@ export async function apiJson<T>(path: string, options: RequestInit = {}): Promi
   const res = await apiFetch(path, options);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error((body as { error?: string }).error || `Request failed (${res.status})`) as Error & { status?: number; body?: unknown };
+    const err = new Error((body as { error?: string }).error || t("accounting.requestFailed", { status: res.status })) as Error & { status?: number; body?: unknown };
     err.status = res.status;
     err.body = body;
     throw err;
@@ -33,6 +35,7 @@ export async function apiJson<T>(path: string, options: RequestInit = {}): Promi
 }
 
 export function money(cents: number | null | undefined, currency?: string | null): string {
+  if (getLocale() !== "en") return formatMoneyCents(cents, currency || "usd");
   const cur = (currency || "usd").toUpperCase();
   try {
     return new Intl.NumberFormat(undefined, { style: "currency", currency: cur }).format((cents ?? 0) / 100);
@@ -47,9 +50,14 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export function day(value: string | null | undefined): string {
   if (!value) return "—";
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (m) return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
+  const en = getLocale() === "en";
+  if (m) {
+    if (!en) return formatDate(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
+  }
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
+  if (!en) return formatDate(d);
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
@@ -65,24 +73,21 @@ export function toCents(input: string): number | null {
   return Math.round(parseFloat(s) * 100);
 }
 
-export const METHODS: { value: string; label: string }[] = [
-  { value: "cash", label: "Cash" },
-  { value: "bank_transfer", label: "Bank transfer" },
-  { value: "cheque", label: "Cheque" },
-  { value: "mobile_money", label: "Mobile money" },
-  { value: "card_in_person", label: "Card (in person)" },
-  { value: "other", label: "Other" },
-];
-export const METHOD_LABEL: Record<string, string> = Object.fromEntries([...METHODS, { value: "online", label: "Online (card)" }].map((m) => [m.value, m.label]));
+const METHOD_VALUES = ["cash", "bank_transfer", "cheque", "mobile_money", "card_in_person", "other"] as const;
+/** Payment methods an admin can record, labelled in the current language. */
+export function paymentMethods(): { value: string; label: string }[] {
+  return METHOD_VALUES.map((value) => ({ value, label: t(`accounting.methods.${value}`) }));
+}
+const KNOWN_METHODS = new Set<string>([...METHOD_VALUES, "online"]);
+export function methodLabel(method: string): string {
+  return KNOWN_METHODS.has(method) ? t(`accounting.methods.${method}`) : method;
+}
 
 export type BalanceStatus = "paid" | "partial" | "owing" | "overdue";
 
-export const STATUS_LABEL: Record<BalanceStatus, string> = {
-  paid: "Paid in full",
-  partial: "Partially paid",
-  owing: "Owing",
-  overdue: "Overdue",
-};
+export function statusLabel(status: BalanceStatus): string {
+  return t(`accounting.status.${status}`);
+}
 export const STATUS_STYLE: Record<BalanceStatus, string> = {
   paid: "bg-success/10 text-success border-success/30",
   partial: "bg-warning/10 text-warning border-warning/30",
@@ -90,13 +95,10 @@ export const STATUS_STYLE: Record<BalanceStatus, string> = {
   overdue: "bg-destructive/10 text-destructive border-destructive/30",
 };
 
-export const KIND_LABEL: Record<string, string> = {
-  payment: "Payment",
-  discount: "Discount",
-  waiver: "Waiver",
-  refund: "Refund",
-  adjustment: "Adjustment",
-};
+const KINDS = new Set(["payment", "discount", "waiver", "refund", "adjustment"]);
+export function kindLabel(kind: string): string {
+  return KINDS.has(kind) ? t(`accounting.kind.${kind}`) : kind;
+}
 
 export interface CurrencyTotals {
   currency: string;
@@ -185,13 +187,16 @@ export interface StatementPayload {
 }
 
 export function itemLabel(i: Pick<StatementItem, "planLabel" | "installmentNumber" | "installmentCount">): string {
-  return i.installmentCount > 1 ? `${i.planLabel} · installment ${i.installmentNumber} of ${i.installmentCount}` : i.planLabel;
+  return i.installmentCount > 1
+    ? t("accounting.itemInstallment", { plan: i.planLabel, n: i.installmentNumber, total: i.installmentCount })
+    : i.planLabel;
 }
 
 export function entryTitle(e: LedgerEntry): string {
-  if (e.kind === "payment") return `Payment${e.method ? ` · ${METHOD_LABEL[e.method] ?? e.method}` : ""}`;
-  if (e.kind === "refund") return `Refund${e.method ? ` · ${METHOD_LABEL[e.method] ?? e.method}` : ""}`;
-  return e.label || KIND_LABEL[e.kind] || e.kind;
+  if (e.kind === "payment" || e.kind === "refund") {
+    return e.method ? t("accounting.entryWithMethod", { kind: kindLabel(e.kind), method: methodLabel(e.method) }) : kindLabel(e.kind);
+  }
+  return e.label || kindLabel(e.kind);
 }
 
 /** Signed effect on what's owed: negative lowers the balance. */

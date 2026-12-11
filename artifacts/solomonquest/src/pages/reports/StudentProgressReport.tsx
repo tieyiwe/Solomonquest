@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams } from "wouter";
-import { format, formatDistanceToNow } from "date-fns";
+import { getLocale, t } from "@/i18n";
+import { formatDate, formatDateLong, formatDateTime, formatDistance, formatPattern } from "@/i18n/format";
+import { riskFlagLabel } from "./riskFlags";
 import {
   FileBarChart,
   Printer,
@@ -75,7 +77,18 @@ interface ProgressReport {
 }
 
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${v}%`);
-const dt = (v: string | null | undefined, f = "MMM d, yyyy") => (v ? format(new Date(v), f) : "—");
+/**
+ * Dates: English keeps the report's own patterns; other languages use the
+ * locale's usual order ("12 de mar. de 2026").
+ */
+type DtKind = "date" | "long" | "dateTime" | "full";
+const DT_PATTERN: Record<DtKind, string> = { date: "MMM d, yyyy", long: "MMMM d, yyyy h:mm a", dateTime: "MMM d, yyyy h:mm a", full: "PPpp" };
+const dt = (v: string | null | undefined, kind: DtKind = "date") => {
+  if (!v) return "—";
+  if (getLocale() === "en" || kind === "full") return formatPattern(v, DT_PATTERN[kind]);
+  if (kind === "long") return `${formatDateLong(v)} ${formatDate(v, { hour: "numeric", minute: "2-digit" })}`;
+  return kind === "dateTime" ? formatDateTime(v) : formatDate(v);
+};
 const daysLate = (mins: number) => Math.max(1, Math.ceil(mins / 1440));
 
 function gradeTone(v: number | null) {
@@ -113,17 +126,17 @@ function Stat({ icon: Icon, label, value, tone }: { icon: React.ComponentType<{ 
 
 function WorkTable({ items, kind }: { items: WorkItem[]; kind: "missing" | "late" }) {
   if (items.length === 0) {
-    return <p className="text-sm text-muted-foreground">{kind === "missing" ? "No missing work." : "No late work."}</p>;
+    return <p className="text-sm text-muted-foreground">{kind === "missing" ? t("reports.progress.noMissing") : t("reports.progress.noLate")}</p>;
   }
   return (
     <div className="overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Assignment</TableHead>
-            <TableHead>Course</TableHead>
-            <TableHead>Due</TableHead>
-            {kind === "late" && <TableHead>Late</TableHead>}
+            <TableHead>{t("reports.progress.assignment")}</TableHead>
+            <TableHead>{t("reports.progress.course")}</TableHead>
+            <TableHead>{t("reports.progress.due")}</TableHead>
+            {kind === "late" && <TableHead>{t("reports.progress.late")}</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -133,11 +146,11 @@ function WorkTable({ items, kind }: { items: WorkItem[]; kind: "missing" | "late
               <TableCell>{w.courseTitle ?? "—"}</TableCell>
               <TableCell className="whitespace-nowrap">
                 {dt(w.dueDate)}
-                {w.extended && <span className="ml-1 text-xs text-muted-foreground">(extended)</span>}
+                {w.extended && <span className="ml-1 text-xs text-muted-foreground">{t("reports.progress.extended")}</span>}
               </TableCell>
               {kind === "late" && (
                 <TableCell className="whitespace-nowrap">
-                  {daysLate(w.minutesLate)}d
+                  {t("reports.progress.daysLate", { count: daysLate(w.minutesLate) })}
                   {w.latePenaltyPercent > 0 && <span className="text-warning"> · −{w.latePenaltyPercent}%</span>}
                 </TableCell>
               )}
@@ -163,7 +176,7 @@ export default function StudentProgressReport() {
     setError(null);
     authedApi<ProgressReport>(`/students/${encodeURIComponent(id)}/progress-report`)
       .then((r) => !cancelled && setReport(r))
-      .catch((err) => !cancelled && setError(err.message || "Could not load the report"))
+      .catch((err) => !cancelled && setError(err.message || t("reports.progress.loadFailed")))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -173,20 +186,21 @@ export default function StudentProgressReport() {
   const exportCsv = () => {
     if (!report) return;
     const r = report;
+    const h = (k: string) => t(`reports.progress.${k}`);
     const rows: (string | number | null)[][] = [
-      ["Progress report", r.student.name],
-      ["Student ID", r.student.uniqueStudentId],
-      ["School", r.student.schoolName],
-      ["Generated", r.generatedAt],
+      [h("csvProgressReport"), r.student.name],
+      [h("csvStudentId"), r.student.uniqueStudentId],
+      [h("csvSchool"), r.student.schoolName],
+      [h("csvGenerated"), r.generatedAt],
       [],
-      ["Summary"],
-      ["Average grade %", r.summary.averageGrade],
-      ["Attendance %", r.summary.attendancePercent],
-      ["Missing assignments", r.summary.missingCount],
-      ["Late submissions", r.summary.lateCount],
-      ["Last login", r.summary.lastLoginAt],
+      [h("csvSummary")],
+      [h("csvAverage"), r.summary.averageGrade],
+      [h("csvAttendance"), r.summary.attendancePercent],
+      [h("csvMissingAssignments"), r.summary.missingCount],
+      [h("csvLateSubmissions"), r.summary.lateCount],
+      [h("csvLastLogin"), r.summary.lastLoginAt],
       [],
-      ["Course", "Teacher", "Grade %", "Letter", "Attendance %", "Submitted", "Published", "Missing", "Late", "Quizzes taken", "Completion %"],
+      ["course", "csvTeacher", "csvGrade", "csvLetter", "csvAttendance", "csvSubmitted", "csvPublished", "csvMissing", "csvLate", "csvQuizzes", "csvCompletion"].map(h),
       ...r.courses.map((c) => [
         c.courseTitle,
         c.teacherName,
@@ -201,17 +215,17 @@ export default function StudentProgressReport() {
         c.completionPercent,
       ]),
       [],
-      ["Missing work", "Course", "Due"],
+      [h("csvMissingWork"), h("course"), h("csvDue")],
       ...r.missingWork.map((w) => [w.title, w.courseTitle, w.dueDate]),
       [],
-      ["Late work", "Course", "Due", "Days late", "Penalty %"],
+      [h("csvLateWork"), h("course"), h("csvDue"), h("csvDaysLate"), h("csvPenalty")],
       ...r.lateWork.map((w) => [w.title, w.courseTitle, w.dueDate, daysLate(w.minutesLate), w.latePenaltyPercent]),
       [],
-      ["Recent activity", "When"],
+      [h("csvRecentActivity"), h("csvWhen")],
       ...r.recentActivity.map((a) => [a.description, a.at]),
     ];
     const safeName = r.student.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
-    downloadCsv(`progress-report-${safeName}-${format(new Date(), "yyyy-MM-dd")}.csv`, rows);
+    downloadCsv(t("reports.progress.csvFilename", { name: safeName, date: formatPattern(new Date(), "yyyy-MM-dd") }), rows);
   };
 
   const backHref =
@@ -231,8 +245,8 @@ export default function StudentProgressReport() {
           <PageHeader
             icon={FileBarChart}
             backHref={backHref}
-            title={report ? `Progress report: ${report.student.name}` : "Progress report"}
-            description={report?.scope === "teacher" ? "Showing the courses you teach this student." : "Grades, attendance, missing/late work and recent activity."}
+            title={report ? t("reports.progress.titleFor", { name: report.student.name }) : t("reports.progress.title")}
+            description={report?.scope === "teacher" ? t("reports.progress.descTeacher") : t("reports.progress.descFull")}
             actions={
               report && (
                 <>
@@ -240,7 +254,7 @@ export default function StudentProgressReport() {
                     <Download className="h-4 w-4 mr-1.5" /> CSV
                   </Button>
                   <Button size="sm" onClick={() => window.print()}>
-                    <Printer className="h-4 w-4 mr-1.5" /> Print
+                    <Printer className="h-4 w-4 mr-1.5" /> {t("reports.progress.print")}
                   </Button>
                 </>
               )
@@ -254,16 +268,16 @@ export default function StudentProgressReport() {
             <LoadingRows rows={4} />
           </>
         ) : error || !report ? (
-          <EmptyState icon={AlertCircle} title="Report unavailable" description={error ?? "Not found"} />
+          <EmptyState icon={AlertCircle} title={t("reports.progress.unavailable")} description={error ?? t("reports.progress.notFound")} />
         ) : (
           <>
             {/* Print header */}
             <div className="hidden print:block border-b-2 border-black pb-3">
               <p className="text-xs uppercase tracking-wider">{report.student.schoolName ?? "SolomonQuest"}</p>
-              <h1 className="text-2xl font-bold">Progress report — {report.student.name}</h1>
+              <h1 className="text-2xl font-bold">{t("reports.progress.printTitle", { name: report.student.name })}</h1>
               <p className="text-xs">
-                {report.student.uniqueStudentId ? `Student ID ${report.student.uniqueStudentId} · ` : ""}
-                Generated {dt(report.generatedAt, "MMMM d, yyyy h:mm a")}
+                {report.student.uniqueStudentId ? t("reports.progress.studentIdPrefix", { id: report.student.uniqueStudentId }) : ""}
+                {t("reports.progress.generated", { date: dt(report.generatedAt, "long") })}
               </p>
             </div>
 
@@ -271,10 +285,10 @@ export default function StudentProgressReport() {
               <div className="rounded-lg border border-warning/50 bg-warning/10 p-3 flex gap-2 items-start" role="note">
                 <AlertTriangle className="h-4 w-4 text-warning mt-0.5 shrink-0" />
                 <div className="text-sm">
-                  <p className="font-semibold">Needs attention</p>
+                  <p className="font-semibold">{t("reports.progress.needsAttention")}</p>
                   <ul className="list-disc pl-4 text-xs text-muted-foreground">
                     {report.summary.flags.map((f) => (
-                      <li key={f.rule}>{f.label}</li>
+                      <li key={f.rule}>{riskFlagLabel(f)}</li>
                     ))}
                   </ul>
                 </div>
@@ -282,34 +296,34 @@ export default function StudentProgressReport() {
             )}
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <Stat icon={GraduationCap} label="Average grade" value={pct(report.summary.averageGrade)} tone={gradeTone(report.summary.averageGrade)} />
-              <Stat icon={CalendarCheck} label="Attendance" value={pct(report.summary.attendancePercent)} />
-              <Stat icon={AlertCircle} label="Missing work" value={String(report.summary.missingCount)} tone={report.summary.missingCount ? "text-destructive" : undefined} />
-              <Stat icon={Clock} label="Late submissions" value={String(report.summary.lateCount)} tone={report.summary.lateCount ? "text-warning" : undefined} />
+              <Stat icon={GraduationCap} label={t("reports.progress.averageGrade")} value={pct(report.summary.averageGrade)} tone={gradeTone(report.summary.averageGrade)} />
+              <Stat icon={CalendarCheck} label={t("reports.progress.attendance")} value={pct(report.summary.attendancePercent)} />
+              <Stat icon={AlertCircle} label={t("reports.progress.missingWork")} value={String(report.summary.missingCount)} tone={report.summary.missingCount ? "text-destructive" : undefined} />
+              <Stat icon={Clock} label={t("reports.progress.lateSubmissions")} value={String(report.summary.lateCount)} tone={report.summary.lateCount ? "text-warning" : undefined} />
             </div>
 
             <section className="min-w-0">
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-base">Courses</CardTitle>
+                  <CardTitle className="text-base">{t("reports.progress.courses")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {report.courses.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Not enrolled in any courses.</p>
+                    <p className="text-sm text-muted-foreground">{t("reports.progress.notEnrolled")}</p>
                   ) : (
                     <div className="overflow-x-auto">
                       <Table>
                         <TableHeader>
                           <TableRow>
-                            <TableHead>Course</TableHead>
-                            <TableHead className="text-right">Grade</TableHead>
-                            <TableHead className="text-right">Attendance</TableHead>
-                            <TableHead className="text-right">Submitted</TableHead>
-                            <TableHead className="text-right">Missing</TableHead>
-                            <TableHead className="text-right">Late</TableHead>
+                            <TableHead>{t("reports.progress.course")}</TableHead>
+                            <TableHead className="text-right">{t("reports.progress.grade")}</TableHead>
+                            <TableHead className="text-right">{t("reports.progress.attendance")}</TableHead>
+                            <TableHead className="text-right">{t("reports.progress.submitted")}</TableHead>
+                            <TableHead className="text-right">{t("reports.progress.missing")}</TableHead>
+                            <TableHead className="text-right">{t("reports.progress.late")}</TableHead>
                             {/* Course completion % (modules/lessons) slots in here once available. */}
                             {report.courses.some((c) => c.completionPercent !== null) && (
-                              <TableHead className="text-right">Completion</TableHead>
+                              <TableHead className="text-right">{t("reports.progress.completion")}</TableHead>
                             )}
                           </TableRow>
                         </TableHeader>
@@ -346,7 +360,7 @@ export default function StudentProgressReport() {
               <section>
                 <Card className="h-full">
                   <CardHeader className="pb-2 flex flex-row items-center gap-2 space-y-0">
-                    <CardTitle className="text-base">Missing work</CardTitle>
+                    <CardTitle className="text-base">{t("reports.progress.missingWork")}</CardTitle>
                     <Badge variant="outline">{report.missingWork.length}</Badge>
                   </CardHeader>
                   <CardContent>
@@ -357,7 +371,7 @@ export default function StudentProgressReport() {
               <section>
                 <Card className="h-full">
                   <CardHeader className="pb-2 flex flex-row items-center gap-2 space-y-0">
-                    <CardTitle className="text-base">Late work</CardTitle>
+                    <CardTitle className="text-base">{t("reports.progress.lateWork")}</CardTitle>
                     <Badge variant="outline">{report.lateWork.length}</Badge>
                   </CardHeader>
                   <CardContent>
@@ -371,29 +385,32 @@ export default function StudentProgressReport() {
               <Card>
                 <CardHeader className="pb-2 flex flex-row items-center gap-2 space-y-0">
                   <Activity className="h-4 w-4 text-primary" />
-                  <CardTitle className="text-base">Recent activity</CardTitle>
+                  <CardTitle className="text-base">{t("reports.progress.recentActivity")}</CardTitle>
                   <span className="ml-auto text-xs text-muted-foreground">
-                    Attendance: {report.summary.attendance.present} present · {report.summary.attendance.late} late ·{" "}
-                    {report.summary.attendance.absent} absent
+                    {t("reports.progress.attendanceSummary", {
+                      present: report.summary.attendance.present,
+                      late: report.summary.attendance.late,
+                      absent: report.summary.attendance.absent,
+                    })}
                   </span>
                 </CardHeader>
                 <CardContent>
                   {report.recentActivity.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No recent activity.</p>
+                    <p className="text-sm text-muted-foreground">{t("reports.progress.noActivity")}</p>
                   ) : (
                     <ul className="divide-y">
                       {report.recentActivity.map((a, i) => (
                         <li key={i} className="py-2 flex items-center justify-between gap-3 text-sm">
                           <span>{a.description}</span>
-                          <span className="text-xs text-muted-foreground whitespace-nowrap" title={dt(a.at, "PPpp")}>
-                            {formatDistanceToNow(new Date(a.at), { addSuffix: true })}
+                          <span className="text-xs text-muted-foreground whitespace-nowrap" title={dt(a.at, "full")}>
+                            {formatDistance(a.at, { addSuffix: true })}
                           </span>
                         </li>
                       ))}
                     </ul>
                   )}
                   {report.summary.lastLoginAt && (
-                    <p className="text-xs text-muted-foreground mt-3">Last signed in {dt(report.summary.lastLoginAt, "MMM d, yyyy h:mm a")}</p>
+                    <p className="text-xs text-muted-foreground mt-3">{t("reports.progress.lastSignedIn", { date: dt(report.summary.lastLoginAt, "dateTime") })}</p>
                   )}
                 </CardContent>
               </Card>

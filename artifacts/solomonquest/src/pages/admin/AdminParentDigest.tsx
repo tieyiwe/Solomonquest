@@ -28,6 +28,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { apiJson, ApiError } from "@/lib/apiClient";
+import { Rich } from "@/components/accounting/Rich";
+import { bcp47, t } from "@/i18n";
 
 // ─── Types (camelCase, as /api/parent-digest returns them) ──────────────────
 
@@ -105,15 +107,17 @@ type Form = Pick<
   "enabled" | "frequency" | "weekday" | "dayOfMonth" | "sendTime" | "timezone" | "include" | "message" | "audience" | "audienceProgramIds" | "audienceCourseIds"
 >;
 
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** Weekday name, 0 = Sunday. */
+const weekdayName = (i: number) => t(`admin.digest.weekdays.${i}`);
 
-const INCLUDE_ITEMS: { key: keyof Include; label: string; hint: string }[] = [
-  { key: "grades", label: "Grades per course", hint: "Each course's grade with a plain-language cue." },
-  { key: "attendance", label: "Attendance", hint: "Attendance rate with present, late and absent counts." },
-  { key: "missingLate", label: "Missing and late work", hint: "Work that's overdue or was handed in late." },
-  { key: "completion", label: "Course completion", hint: "How much of each course's modules they've finished." },
-  { key: "upcoming", label: "Due in the next 7 days", hint: "Assignments coming up that aren't handed in yet." },
-  { key: "announcements", label: "Recent announcements", hint: "School-wide and class announcements since the last digest." },
+// Labels and hints are translated at render (admin.digest.include.<key>Label / <key>Hint).
+const INCLUDE_ITEMS: { key: keyof Include }[] = [
+  { key: "grades" },
+  { key: "attendance" },
+  { key: "missingLate" },
+  { key: "completion" },
+  { key: "upcoming" },
+  { key: "announcements" },
 ];
 
 function browserTimezone(): string {
@@ -138,7 +142,7 @@ function allTimezones(current: string): string[] {
 
 function formatInZone(iso: string, tz: string | null): string {
   try {
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat(bcp47(), {
       timeZone: tz ?? undefined,
       weekday: "short",
       month: "short",
@@ -147,7 +151,7 @@ function formatInZone(iso: string, tz: string | null): string {
       minute: "2-digit",
     }).format(new Date(iso));
   } catch {
-    return new Date(iso).toLocaleString();
+    return new Date(iso).toLocaleString(bcp47());
   }
 }
 
@@ -171,12 +175,12 @@ function scheduleSummary(f: Form): string {
   const at = (() => {
     const [h, m] = f.sendTime.split(":").map(Number);
     const d = new Date(2000, 0, 1, h, m);
-    return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    return d.toLocaleTimeString(bcp47(), { hour: "numeric", minute: "2-digit" });
   })();
-  if (f.frequency === "manual") return "Only when you press Send now";
-  if (f.frequency === "weekly") return `Every ${WEEKDAYS[f.weekday]} at ${at}`;
-  if (f.frequency === "biweekly") return `Every other ${WEEKDAYS[f.weekday]} at ${at}`;
-  return `On day ${f.dayOfMonth} of each month at ${at}${f.dayOfMonth > 28 ? " (or the last day in shorter months)" : ""}`;
+  if (f.frequency === "manual") return t("admin.digest.manualSummary");
+  if (f.frequency === "weekly") return t("admin.digest.weeklySummary", { day: weekdayName(f.weekday), time: at });
+  if (f.frequency === "biweekly") return t("admin.digest.biweeklySummary", { day: weekdayName(f.weekday), time: at });
+  return t("admin.digest.monthlySummary", { day: f.dayOfMonth, time: at }) + (f.dayOfMonth > 28 ? t("admin.digest.monthlyLastDay") : "");
 }
 
 const nativeSelect =
@@ -224,7 +228,7 @@ export default function AdminParentDigest() {
         const firstWithParent = o.students.find((x) => x.parentCount > 0) ?? o.students[0];
         if (firstWithParent) setStudentId(firstWithParent.id);
       } catch (e) {
-        setLoadError(e instanceof Error ? e.message : "Could not load the digest settings");
+        setLoadError(e instanceof Error ? e.message : t("admin.digest.loadFailed"));
       }
     })();
     loadRuns();
@@ -233,8 +237,8 @@ export default function AdminParentDigest() {
   // Keep the history fresh while a send is in progress.
   useEffect(() => {
     if (!runs?.some((r) => r.status === "running")) return;
-    const t = setTimeout(loadRuns, 3000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(loadRuns, 3000);
+    return () => clearTimeout(timer);
   }, [runs, loadRuns]);
 
   const savedForm = useMemo(() => (settings ? toForm(settings) : null), [settings]);
@@ -261,19 +265,19 @@ export default function AdminParentDigest() {
   useEffect(() => {
     if (!form || !studentId) return;
     const seq = ++previewSeq.current;
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       setPreviewLoading(true);
       setPreviewError(null);
       try {
         const p = await apiJson<Preview>("/api/parent-digest/preview", { method: "POST", json: { studentId, settings: settingsBody(form) } });
         if (seq === previewSeq.current) setPreview(p);
       } catch (e) {
-        if (seq === previewSeq.current) setPreviewError(e instanceof Error ? e.message : "Preview failed");
+        if (seq === previewSeq.current) setPreviewError(e instanceof Error ? e.message : t("admin.digest.previewFailed"));
       } finally {
         if (seq === previewSeq.current) setPreviewLoading(false);
       }
     }, 500);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form, studentId]);
 
@@ -284,9 +288,9 @@ export default function AdminParentDigest() {
       const s = await apiJson<DigestSettings>("/api/parent-digest/settings", { method: "PUT", json: settingsBody(form) });
       setSettings(s);
       setForm(toForm(s));
-      toast.success(s.enabled && s.nextRunAt ? `Saved. Next digest: ${formatInZone(s.nextRunAt, s.timezone)}` : "Digest settings saved");
+      toast.success(s.enabled && s.nextRunAt ? t("admin.digest.savedNext", { when: formatInZone(s.nextRunAt, s.timezone) }) : t("admin.digest.saved"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save");
+      toast.error(e instanceof Error ? e.message : t("admin.digest.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -300,12 +304,12 @@ export default function AdminParentDigest() {
         method: "POST",
         json: { studentId: studentId || undefined, settings: settingsBody(form) },
       });
-      if (r.email === "sent") toast.success(`Test digest sent to ${r.to}. It's in your notifications too.`);
-      else if (r.email === "not_configured") toast.success("Email isn't set up on this server, so the test went to your in-app notifications.");
-      else if (r.email === "no_address") toast.warning("Your account has no email address. The test is in your in-app notifications.");
-      else toast.error("The test email couldn't be sent. Check the SMTP settings. It's in your notifications.");
+      if (r.email === "sent") toast.success(t("admin.digest.testSent", { to: r.to }));
+      else if (r.email === "not_configured") toast.success(t("admin.digest.testNoEmail"));
+      else if (r.email === "no_address") toast.warning(t("admin.digest.testNoAddress"));
+      else toast.error(t("admin.digest.testFailedEmail"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not send the test");
+      toast.error(e instanceof Error ? e.message : t("admin.digest.testFailed"));
     } finally {
       setTesting(false);
     }
@@ -318,7 +322,7 @@ export default function AdminParentDigest() {
     try {
       setAudience(await apiJson<AudienceCount>("/api/parent-digest/audience"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not count recipients");
+      toast.error(e instanceof Error ? e.message : t("admin.digest.countFailed"));
     } finally {
       setAudienceLoading(false);
     }
@@ -328,12 +332,12 @@ export default function AdminParentDigest() {
     setSending(true);
     try {
       const r = await apiJson<{ runId: string; recipients: number }>("/api/parent-digest/send-now", { method: "POST", json: {} });
-      toast.success(`Sending to ${r.recipients} parent${r.recipients === 1 ? "" : "s"}. Progress shows in the history below.`);
+      toast.success(t("admin.digest.sending", { count: r.recipients }));
       setConfirmOpen(false);
       setSettings((s) => (s ? { ...s, sendNowRetryAfterMs: 10 * 60_000 } : s));
       loadRuns();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not send");
+      toast.error(e instanceof Error ? e.message : t("admin.digest.sendFailed"));
       if (e instanceof ApiError && e.status === 429) setConfirmOpen(false);
     } finally {
       setSending(false);
@@ -347,9 +351,9 @@ export default function AdminParentDigest() {
     <AdminLayout>
       <PageHeader
         icon={Mail}
-        title="Parent digest"
-        description="A friendly progress update for parents: grades, attendance and what's coming up. You choose what's in it and when it goes out."
-        actions={<HelpLink slug="admin-parent-digest" label="How the parent digest works" />}
+        title={t("admin.digest.title")}
+        description={t("admin.digest.description")}
+        actions={<HelpLink slug="admin-parent-digest" label={t("admin.digest.help")} />}
       />
 
       {loadError && (
@@ -370,7 +374,7 @@ export default function AdminParentDigest() {
           {!settings.smtpConfigured && (
             <Alert className="mb-5">
               <AlertDescription>
-                Email isn't set up on this server yet, so parents will get the digest in the app only (the bell). Ask your platform administrator to configure email.
+                {t("admin.digest.noSmtp")}
               </AlertDescription>
             </Alert>
           )}
@@ -381,7 +385,7 @@ export default function AdminParentDigest() {
               <Card>
                 <CardHeader className="pb-3">
                   <CardTitle className="flex items-center gap-2 text-base">
-                    <CalendarClock className="h-4 w-4" aria-hidden="true" /> Schedule
+                    <CalendarClock className="h-4 w-4" aria-hidden="true" /> {t("admin.digest.schedule")}
                   </CardTitle>
                   <CardDescription>{scheduleSummary(form)}</CardDescription>
                 </CardHeader>
@@ -389,10 +393,10 @@ export default function AdminParentDigest() {
                   <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
                     <div>
                       <Label htmlFor="digest-enabled" className="font-medium">
-                        Parent digest is {form.enabled ? "on" : "off"}
+                        {form.enabled ? t("admin.digest.isOn") : t("admin.digest.isOff")}
                       </Label>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        {form.enabled ? "Scheduled digests go out automatically." : "Nothing goes out on a schedule. You can still preview and send manually."}
+                        {form.enabled ? t("admin.digest.onHint") : t("admin.digest.offHint")}
                       </p>
                     </div>
                     <Switch id="digest-enabled" checked={form.enabled} onCheckedChange={(v) => update("enabled", v)} />
@@ -400,27 +404,27 @@ export default function AdminParentDigest() {
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="digest-frequency">How often</Label>
+                      <Label htmlFor="digest-frequency">{t("admin.digest.howOften")}</Label>
                       <select id="digest-frequency" className={nativeSelect} value={form.frequency} onChange={(e) => update("frequency", e.target.value as Frequency)}>
-                        <option value="manual">Manual only</option>
-                        <option value="weekly">Weekly</option>
-                        <option value="biweekly">Every two weeks</option>
-                        <option value="monthly">Monthly</option>
+                        <option value="manual">{t("admin.digest.manual")}</option>
+                        <option value="weekly">{t("admin.digest.weekly")}</option>
+                        <option value="biweekly">{t("admin.digest.biweekly")}</option>
+                        <option value="monthly">{t("admin.digest.monthly")}</option>
                       </select>
                     </div>
                     {(form.frequency === "weekly" || form.frequency === "biweekly") && (
                       <div className="space-y-1.5">
-                        <Label htmlFor="digest-weekday">Day</Label>
+                        <Label htmlFor="digest-weekday">{t("admin.digest.day")}</Label>
                         <select id="digest-weekday" className={nativeSelect} value={form.weekday} onChange={(e) => update("weekday", Number(e.target.value))}>
-                          {WEEKDAYS.map((d, i) => (
-                            <option key={d} value={i}>{d}</option>
+                          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                            <option key={i} value={i}>{weekdayName(i)}</option>
                           ))}
                         </select>
                       </div>
                     )}
                     {form.frequency === "monthly" && (
                       <div className="space-y-1.5">
-                        <Label htmlFor="digest-day">Day of the month</Label>
+                        <Label htmlFor="digest-day">{t("admin.digest.dayOfMonth")}</Label>
                         <select id="digest-day" className={nativeSelect} value={form.dayOfMonth} onChange={(e) => update("dayOfMonth", Number(e.target.value))}>
                           {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
                             <option key={d} value={d}>{d}</option>
@@ -431,11 +435,11 @@ export default function AdminParentDigest() {
                     {form.frequency !== "manual" && (
                       <>
                         <div className="space-y-1.5">
-                          <Label htmlFor="digest-time">Time</Label>
+                          <Label htmlFor="digest-time">{t("admin.digest.time")}</Label>
                           <Input id="digest-time" type="time" value={form.sendTime} onChange={(e) => e.target.value && update("sendTime", e.target.value)} />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="digest-tz">Time zone</Label>
+                          <Label htmlFor="digest-tz">{t("admin.digest.timeZone")}</Label>
                           <select id="digest-tz" className={nativeSelect} value={form.timezone ?? ""} onChange={(e) => update("timezone", e.target.value)}>
                             {zones.map((z) => (
                               <option key={z} value={z}>{z.replace(/_/g, " ")}</option>
@@ -446,29 +450,32 @@ export default function AdminParentDigest() {
                     )}
                   </div>
                   {form.frequency === "monthly" && form.dayOfMonth > 28 && (
-                    <p className="text-xs text-muted-foreground">In months without day {form.dayOfMonth}, it goes out on the last day of the month.</p>
+                    <p className="text-xs text-muted-foreground">{t("admin.digest.shortMonths", { day: form.dayOfMonth })}</p>
                   )}
                   <p className="text-sm text-muted-foreground" data-testid="digest-next-run">
                     {settings.enabled && settings.nextRunAt
-                      ? <>Next digest: <strong className="text-foreground">{formatInZone(settings.nextRunAt, settings.timezone)}</strong> ({settings.timezone?.replace(/_/g, " ")})</>
+                      ? <Rich
+                          text={t("admin.digest.nextDigest", { when: formatInZone(settings.nextRunAt, settings.timezone), zone: settings.timezone?.replace(/_/g, " ") })}
+                          tags={{ b: (s) => <strong className="text-foreground">{s}</strong> }}
+                        />
                       : settings.stored
-                      ? "No digest is scheduled."
-                      : "Not set up yet. Save to start."}
+                      ? t("admin.digest.noneScheduled")
+                      : t("admin.digest.notSetUp")}
                   </p>
                 </CardContent>
               </Card>
 
               <Card>
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-base">What's included</CardTitle>
-                  <CardDescription>Turn off anything you'd rather not share in the digest. Each child's section also gets a status: On track, Worth a look or Needs attention.</CardDescription>
+                  <CardTitle className="text-base">{t("admin.digest.whatsIncluded")}</CardTitle>
+                  <CardDescription>{t("admin.digest.whatsIncludedDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {INCLUDE_ITEMS.map((item) => (
                     <div key={item.key} className="flex items-start justify-between gap-4">
                       <div className="min-w-0">
-                        <Label htmlFor={`inc-${item.key}`} className="text-sm font-medium">{item.label}</Label>
-                        <p className="text-xs text-muted-foreground mt-0.5">{item.hint}</p>
+                        <Label htmlFor={`inc-${item.key}`} className="text-sm font-medium">{t(`admin.digest.include.${item.key}Label`)}</Label>
+                        <p className="text-xs text-muted-foreground mt-0.5">{t(`admin.digest.include.${item.key}Hint`)}</p>
                       </div>
                       <Switch
                         id={`inc-${item.key}`}
@@ -483,40 +490,40 @@ export default function AdminParentDigest() {
               <Card>
                 <CardHeader className="pb-3">
                   <CardTitle className="flex items-center gap-2 text-base">
-                    <Users className="h-4 w-4" aria-hidden="true" /> Message and audience
+                    <Users className="h-4 w-4" aria-hidden="true" /> {t("admin.digest.messageAudience")}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-5">
                   <div className="space-y-1.5">
-                    <Label htmlFor="digest-message">Personal message from the school (optional)</Label>
+                    <Label htmlFor="digest-message">{t("admin.digest.personalMessage")}</Label>
                     <Textarea
                       id="digest-message"
                       rows={4}
                       maxLength={messageMax}
-                      placeholder="e.g. Parent evenings are on Thursday from 5pm. We'd love to see you!"
+                      placeholder={t("admin.digest.messagePlaceholder")}
                       value={form.message ?? ""}
                       onChange={(e) => update("message", e.target.value)}
                     />
                     <p className="text-xs text-muted-foreground flex justify-between gap-2">
-                      <span>Plain text. It appears at the top of every digest.</span>
+                      <span>{t("admin.digest.messageHelp")}</span>
                       <span aria-live="polite">{(form.message ?? "").length} / {messageMax}</span>
                     </p>
                   </div>
 
                   <fieldset className="space-y-2">
-                    <legend className="text-sm font-medium mb-1">Who gets it</legend>
+                    <legend className="text-sm font-medium mb-1">{t("admin.digest.whoGetsIt")}</legend>
                     <RadioGroup value={form.audience} onValueChange={(v) => update("audience", v as Audience)} className="gap-2">
                       <div className="flex items-center gap-2">
                         <RadioGroupItem value="all" id="aud-all" />
-                        <Label htmlFor="aud-all" className="font-normal">All parents</Label>
+                        <Label htmlFor="aud-all" className="font-normal">{t("admin.digest.allParents")}</Label>
                       </div>
                       <div className="flex items-center gap-2">
                         <RadioGroupItem value="programs" id="aud-programs" disabled={options.programs.length === 0} />
-                        <Label htmlFor="aud-programs" className="font-normal">Parents of students in selected programs</Label>
+                        <Label htmlFor="aud-programs" className="font-normal">{t("admin.digest.programParents")}</Label>
                       </div>
                       <div className="flex items-center gap-2">
                         <RadioGroupItem value="courses" id="aud-courses" disabled={options.courses.length === 0} />
-                        <Label htmlFor="aud-courses" className="font-normal">Parents of students in selected courses</Label>
+                        <Label htmlFor="aud-courses" className="font-normal">{t("admin.digest.courseParents")}</Label>
                       </div>
                     </RadioGroup>
                     {form.audience !== "all" && (
@@ -541,16 +548,16 @@ export default function AdminParentDigest() {
                         })}
                       </div>
                     )}
-                    <p className="text-xs text-muted-foreground">Parents with several children get one digest with a section for each child.</p>
+                    <p className="text-xs text-muted-foreground">{t("admin.digest.severalChildren")}</p>
                   </fieldset>
                 </CardContent>
               </Card>
 
               <div className="sticky bottom-20 md:bottom-4 z-10 flex flex-wrap items-center justify-end gap-3 rounded-lg border bg-background/95 p-3 shadow-sm backdrop-blur">
-                {dirty && <span className="mr-auto text-sm text-muted-foreground">You have unsaved changes</span>}
+                {dirty && <span className="mr-auto text-sm text-muted-foreground">{t("admin.digest.unsaved")}</span>}
                 <Button onClick={save} disabled={saving || !dirty}>
                   {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Save settings
+                  {t("admin.digest.saveSettings")}
                 </Button>
               </div>
             </div>
@@ -559,52 +566,56 @@ export default function AdminParentDigest() {
             <div className="min-w-0 space-y-5">
               <Card>
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-base">Preview</CardTitle>
-                  <CardDescription>Pick a student to see exactly what their parent would get, with your changes applied.</CardDescription>
+                  <CardTitle className="text-base">{t("admin.digest.preview")}</CardTitle>
+                  <CardDescription>{t("admin.digest.previewDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {options.students.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Your school has no students yet, so there's nothing to preview.</p>
+                    <p className="text-sm text-muted-foreground">{t("admin.digest.noStudents")}</p>
                   ) : (
                     <>
                       <div className="flex items-end gap-2">
                         <div className="flex-1 min-w-0 space-y-1.5">
-                          <Label htmlFor="digest-student">Student</Label>
+                          <Label htmlFor="digest-student">{t("admin.digest.student")}</Label>
                           <select id="digest-student" className={nativeSelect} value={studentId} onChange={(e) => setStudentId(e.target.value)}>
                             {options.students.map((s) => (
                               <option key={s.id} value={s.id}>
-                                {s.name}{s.parentCount === 0 ? " (no parent linked)" : ""}
+                                {s.name}{s.parentCount === 0 ? t("admin.digest.noParentLinked") : ""}
                               </option>
                             ))}
                           </select>
                         </div>
-                        {previewLoading && <Loader2 className="mb-3 h-4 w-4 animate-spin text-muted-foreground" aria-label="Updating preview" />}
+                        {previewLoading && <Loader2 className="mb-3 h-4 w-4 animate-spin text-muted-foreground" aria-label={t("admin.digest.updatingPreview")} />}
                       </div>
 
                       {preview && (
                         <p className="text-sm text-muted-foreground" data-testid="digest-preview-recipient">
                           {preview.parentName
-                            ? <>Goes to <strong className="text-foreground">{preview.parentName}</strong>{preview.parentCount > 1 ? ` (and ${preview.parentCount - 1} other linked parent${preview.parentCount > 2 ? "s" : ""}, each with their own copy)` : ""}{preview.children.length > 1 ? `. Covers ${preview.children.map((c) => c.name).join(" and ")}.` : "."}</>
-                            : "No parent is linked to this student yet. This is how their digest would look."}
-                          {preview.parentOptedOut && <> <Badge variant="outline" className="ml-1">Turned off by this parent</Badge></>}
+                            ? <>
+                                <Rich text={t("admin.digest.goesTo", { name: preview.parentName })} tags={{ b: (s) => <strong className="text-foreground">{s}</strong> }} />
+                                {preview.parentCount > 1 ? t("admin.digest.andOthers", { count: preview.parentCount - 1 }) : ""}
+                                {preview.children.length > 1 ? t("admin.digest.covers", { names: preview.children.map((c) => c.name).join(t("admin.digest.and")) }) : "."}
+                              </>
+                            : t("admin.digest.noParentYet")}
+                          {preview.parentOptedOut && <> <Badge variant="outline" className="ml-1">{t("admin.digest.turnedOff")}</Badge></>}
                         </p>
                       )}
                       {previewError && <p className="text-sm text-destructive">{previewError}</p>}
 
                       <Tabs defaultValue="email">
                         <TabsList>
-                          <TabsTrigger value="email"><Mail className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Email</TabsTrigger>
-                          <TabsTrigger value="inapp"><Bell className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />In-app</TabsTrigger>
+                          <TabsTrigger value="email"><Mail className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />{t("admin.digest.email")}</TabsTrigger>
+                          <TabsTrigger value="inapp"><Bell className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />{t("admin.digest.inApp")}</TabsTrigger>
                         </TabsList>
                         <TabsContent value="email" className="mt-3">
                           {preview ? (
                             <div className="overflow-hidden rounded-lg border">
                               <div className="border-b bg-muted/40 px-3 py-2 text-xs">
-                                <span className="text-muted-foreground">Subject: </span>
+                                <span className="text-muted-foreground">{t("admin.digest.subject")}</span>
                                 <span className="font-medium" data-testid="digest-preview-subject">{preview.email.subject}</span>
                               </div>
                               <iframe
-                                title="Email preview"
+                                title={t("admin.digest.emailPreview")}
                                 sandbox=""
                                 srcDoc={preview.email.html}
                                 className="h-[640px] w-full bg-white"
@@ -624,7 +635,7 @@ export default function AdminParentDigest() {
                                 <div className="min-w-0">
                                   <p className="text-sm font-medium leading-snug">{preview.inApp.title}</p>
                                   <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{preview.inApp.body}</p>
-                                  <p className="mt-2 text-xs text-muted-foreground">Opens {preview.inApp.link}</p>
+                                  <p className="mt-2 text-xs text-muted-foreground">{t("admin.digest.opens", { link: preview.inApp.link })}</p>
                                 </div>
                               </div>
                             </div>
@@ -640,19 +651,19 @@ export default function AdminParentDigest() {
 
               <Card>
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-base">Send</CardTitle>
-                  <CardDescription>Send yourself a test first. Send now goes to every parent in the audience straight away (once every 10 minutes at most).</CardDescription>
+                  <CardTitle className="text-base">{t("admin.digest.send")}</CardTitle>
+                  <CardDescription>{t("admin.digest.sendDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-wrap gap-3">
                   <Button variant="outline" onClick={sendTest} disabled={testing || options.students.length === 0}>
                     {testing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <MailCheck className="mr-2 h-4 w-4" />}
-                    Send test to me
+                    {t("admin.digest.sendTest")}
                   </Button>
                   <Button onClick={openSendNow} disabled={dirty || sending}>
                     <Send className="mr-2 h-4 w-4" />
-                    Send now
+                    {t("admin.digest.sendNow")}
                   </Button>
-                  {dirty && <p className="w-full text-xs text-muted-foreground">Save your changes before sending to parents.</p>}
+                  {dirty && <p className="w-full text-xs text-muted-foreground">{t("admin.digest.saveFirst")}</p>}
                 </CardContent>
               </Card>
             </div>
@@ -663,11 +674,11 @@ export default function AdminParentDigest() {
             <CardHeader className="pb-3 flex-row items-center justify-between space-y-0">
               <div>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <History className="h-4 w-4" aria-hidden="true" /> History
+                  <History className="h-4 w-4" aria-hidden="true" /> {t("admin.digest.history")}
                 </CardTitle>
-                <CardDescription className="mt-1">Every digest that went out, scheduled or sent by hand.</CardDescription>
+                <CardDescription className="mt-1">{t("admin.digest.historyDesc")}</CardDescription>
               </div>
-              <Button variant="ghost" size="sm" onClick={loadRuns} aria-label="Refresh history">
+              <Button variant="ghost" size="sm" onClick={loadRuns} aria-label={t("admin.digest.refreshHistory")}>
                 <RefreshCw className="h-4 w-4" />
               </Button>
             </CardHeader>
@@ -675,38 +686,38 @@ export default function AdminParentDigest() {
               {!runs ? (
                 <Skeleton className="h-24 w-full" />
               ) : runs.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">No digests have been sent yet.</p>
+                <p className="py-6 text-center text-sm text-muted-foreground">{t("admin.digest.noneSent")}</p>
               ) : (
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Sent by</TableHead>
-                        <TableHead className="text-right">Parents</TableHead>
-                        <TableHead className="text-right">Emails sent</TableHead>
-                        <TableHead className="text-right">Failed</TableHead>
-                        <TableHead>Status</TableHead>
+                        <TableHead>{t("admin.digest.date")}</TableHead>
+                        <TableHead>{t("admin.digest.sentBy")}</TableHead>
+                        <TableHead className="text-right">{t("admin.digest.parents")}</TableHead>
+                        <TableHead className="text-right">{t("admin.digest.emailsSent")}</TableHead>
+                        <TableHead className="text-right">{t("admin.digest.failed")}</TableHead>
+                        <TableHead>{t("admin.digest.status")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {runs.map((r) => (
                         <TableRow key={r.id}>
                           <TableCell className="whitespace-nowrap">{formatInZone(r.startedAt, settings.timezone)}</TableCell>
-                          <TableCell>{r.trigger === "scheduled" ? <Badge variant="secondary">Scheduled</Badge> : r.triggeredByName ?? "Admin"}</TableCell>
+                          <TableCell>{r.trigger === "scheduled" ? <Badge variant="secondary">{t("admin.digest.scheduled")}</Badge> : r.triggeredByName ?? t("admin.digest.admin")}</TableCell>
                           <TableCell className="text-right">
                             {r.recipients}
-                            {r.skippedOptedOut > 0 && <span className="block text-xs text-muted-foreground">{r.skippedOptedOut} opted out</span>}
+                            {r.skippedOptedOut > 0 && <span className="block text-xs text-muted-foreground">{t("admin.digest.optedOut", { count: r.skippedOptedOut })}</span>}
                           </TableCell>
                           <TableCell className="text-right">{r.emailsSent}</TableCell>
                           <TableCell className={`text-right ${r.emailsFailed > 0 ? "font-medium text-destructive" : ""}`}>{r.emailsFailed}</TableCell>
                           <TableCell>
                             {r.status === "running" ? (
-                              <Badge variant="outline"><Loader2 className="mr-1 h-3 w-3 animate-spin" />Sending</Badge>
+                              <Badge variant="outline"><Loader2 className="mr-1 h-3 w-3 animate-spin" />{t("admin.digest.sendingStatus")}</Badge>
                             ) : r.status === "failed" ? (
-                              <Badge variant="destructive" title={r.error ?? undefined}>Failed</Badge>
+                              <Badge variant="destructive" title={r.error ?? undefined}>{t("admin.digest.failedStatus")}</Badge>
                             ) : (
-                              <Badge variant="outline">Done</Badge>
+                              <Badge variant="outline">{t("admin.digest.done")}</Badge>
                             )}
                           </TableCell>
                         </TableRow>
@@ -721,29 +732,34 @@ export default function AdminParentDigest() {
           <AlertDialog open={confirmOpen} onOpenChange={(o) => !sending && setConfirmOpen(o)}>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Send the digest now?</AlertDialogTitle>
+                <AlertDialogTitle>{t("admin.digest.confirmTitle")}</AlertDialogTitle>
                 <AlertDialogDescription asChild>
                   <div className="space-y-2 text-sm text-muted-foreground">
                     {audienceLoading ? (
-                      <p className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Counting recipients…</p>
+                      <p className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> {t("admin.digest.counting")}</p>
                     ) : audience ? (
                       <>
                         <p data-testid="digest-recipient-count">
-                          This sends a digest to <strong className="text-foreground">{audience.parents} parent{audience.parents === 1 ? "" : "s"}</strong>
-                          {" "}covering {audience.students} student{audience.students === 1 ? "" : "s"}.
+                          <Rich
+                            text={t("admin.digest.sendsTo", {
+                              parents: t("admin.digest.parentsN", { count: audience.parents }),
+                              students: t("admin.digest.studentsN", { count: audience.students }),
+                            })}
+                            tags={{ b: (s) => <strong className="text-foreground">{s}</strong> }}
+                          />
                         </p>
-                        {audience.optedOut > 0 && <p>{audience.optedOut} parent{audience.optedOut === 1 ? " has" : "s have"} turned the digest off and won't get it.</p>}
-                        <p>{settings.smtpConfigured ? "Each parent gets it in the app and by email (if they allow email)." : "Parents get it in the app (email isn't set up)."}</p>
+                        {audience.optedOut > 0 && <p>{t("admin.digest.parentsOptedOut", { count: audience.optedOut })}</p>}
+                        <p>{settings.smtpConfigured ? t("admin.digest.viaBoth") : t("admin.digest.viaApp")}</p>
                       </>
                     ) : (
-                      <p>Couldn't count recipients.</p>
+                      <p>{t("admin.digest.countFailedShort")}</p>
                     )}
-                    {settings.sendNowRetryAfterMs > 0 && <p className="text-warning">A digest went out in the last 10 minutes. Wait a little before sending again.</p>}
+                    {settings.sendNowRetryAfterMs > 0 && <p className="text-warning">{t("admin.digest.recentlySent")}</p>}
                   </div>
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel disabled={sending}>Cancel</AlertDialogCancel>
+                <AlertDialogCancel disabled={sending}>{t("common.cancel")}</AlertDialogCancel>
                 <AlertDialogAction
                   onClick={(e) => {
                     e.preventDefault();
@@ -752,7 +768,7 @@ export default function AdminParentDigest() {
                   disabled={sending || audienceLoading || !audience || audience.parents === 0}
                 >
                   {sending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Send to {audience?.parents ?? "…"} parent{audience?.parents === 1 ? "" : "s"}
+                  {audience ? t("admin.digest.sendToN", { count: audience.parents }) : t("admin.digest.sendToPending")}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

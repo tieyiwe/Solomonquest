@@ -1,4 +1,8 @@
 import { useEffect, useState } from "react";
+import { Rich } from "@/components/accounting/Rich";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
+import { roleText, statusText } from "./i18nHelpers";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { useGetMySchool } from "@workspace/api-client-react";
@@ -61,12 +65,18 @@ interface DeletionRequest {
 
 // ─── CheckRow ─────────────────────────────────────────────────────────────────
 
+const CHECK_KEYS = {
+  students: { none: "admin.danger.noStudents", some: "admin.danger.hasStudents" },
+  teachers: { none: "admin.danger.noTeachers", some: "admin.danger.hasTeachers" },
+  courses: { none: "admin.danger.noCourses", some: "admin.danger.hasCourses" },
+} as const;
+
 function CheckRow({
-  label,
+  kind,
   count,
   loading,
 }: {
-  label: string;
+  kind: keyof typeof CHECK_KEYS;
   count: number;
   loading: boolean;
 }) {
@@ -84,9 +94,9 @@ function CheckRow({
         {loading ? (
           <Skeleton className="h-4 w-48 inline-block" />
         ) : pass ? (
-          `No ${label}`
+          t(CHECK_KEYS[kind].none)
         ) : (
-          `${count} ${label} — must be removed first`
+          t(CHECK_KEYS[kind].some, { count })
         )}
       </span>
     </div>
@@ -159,17 +169,19 @@ function TransferOwnershipCard({
       });
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data?.error ?? "Failed to transfer ownership");
+        toast.error(data?.error ?? t("admin.danger.transferFailed"));
         return;
       }
       toast.success(
-        `Ownership transferred to ${[selectedUser?.firstName, selectedUser?.lastName].filter(Boolean).join(" ") || "the new owner"}.`
+        t("admin.danger.transferred", {
+          name: [selectedUser?.firstName, selectedUser?.lastName].filter(Boolean).join(" ") || t("admin.danger.theNewOwner"),
+        })
       );
       setDialogOpen(false);
       // Reload so the rest of the app picks up the new owner/role state.
       window.location.reload();
     } catch {
-      toast.error("Failed to transfer ownership");
+      toast.error(t("admin.danger.transferFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -186,9 +198,9 @@ function TransferOwnershipCard({
               <Crown className="h-5 w-5 text-warning" />
             </div>
             <div>
-              <CardTitle className="text-base text-foreground">Transfer School Ownership</CardTitle>
+              <CardTitle className="text-base text-foreground">{t("admin.danger.transferTitle")}</CardTitle>
               <CardDescription>
-                Hand full ownership of this school to another admin, staff member, or teacher.
+                {t("admin.danger.transferDesc")}
               </CardDescription>
             </div>
           </div>
@@ -197,8 +209,7 @@ function TransferOwnershipCard({
           <div className="flex items-start gap-3 p-3 rounded-lg bg-warning/10 border border-warning/30 text-warning text-sm">
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
             <p>
-              The new owner is promoted to admin if they aren't already. You will keep your own
-              admin access, but will no longer be the school's owner.
+              {t("admin.danger.transferWarning")}
             </p>
           </div>
           <Button
@@ -208,11 +219,11 @@ function TransferOwnershipCard({
             disabled={loadingUsers || users.length === 0}
           >
             <Crown className="mr-2 h-4 w-4" />
-            Transfer Ownership
+            {t("admin.danger.transferOwnership")}
           </Button>
           {!loadingUsers && users.length === 0 && (
             <p className="text-xs text-muted-foreground">
-              No other admins, staff, or teachers found to transfer ownership to.
+              {t("admin.danger.noEligible")}
             </p>
           )}
         </CardContent>
@@ -223,31 +234,31 @@ function TransferOwnershipCard({
           {step === "select" && (
             <>
               <DialogHeader>
-                <DialogTitle>Transfer Ownership</DialogTitle>
+                <DialogTitle>{t("admin.danger.transferOwnership")}</DialogTitle>
                 <DialogDescription>
-                  Choose who should become the new owner of {schoolName}.
+                  {t("admin.danger.chooseOwner", { school: schoolName })}
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4 pt-2">
                 <Select value={selectedUserId} onValueChange={setSelectedUserId}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select a new owner..." />
+                    <SelectValue placeholder={t("admin.danger.selectOwner")} />
                   </SelectTrigger>
                   <SelectContent>
                     {users.map((u) => (
                       <SelectItem key={u.id} value={u.id}>
                         {[u.firstName, u.lastName].filter(Boolean).join(" ") || u.email}{" "}
-                        <span className="text-muted-foreground capitalize">({u.role})</span>
+                        <span className="text-muted-foreground capitalize">({roleText(u.role, "")})</span>
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <div className="flex gap-2 justify-end">
                   <Button variant="outline" onClick={() => setDialogOpen(false)}>
-                    Cancel
+                    {t("common.cancel")}
                   </Button>
                   <Button disabled={!selectedUserId} onClick={handleConfirmSelection}>
-                    Continue
+                    {t("common.continue")}
                   </Button>
                 </div>
               </div>
@@ -257,20 +268,21 @@ function TransferOwnershipCard({
           {step === "confirm" && (
             <>
               <DialogHeader>
-                <DialogTitle className="text-warning">Are you absolutely sure?</DialogTitle>
+                <DialogTitle className="text-warning">{t("admin.danger.areYouSure")}</DialogTitle>
                 <DialogDescription>
-                  You are about to permanently transfer ownership of {schoolName} to{" "}
-                  <strong>
-                    {[selectedUser?.firstName, selectedUser?.lastName].filter(Boolean).join(" ")}
-                  </strong>
-                  . This cannot be undone by you — only the new owner or a platform super admin
-                  can transfer it again.
+                  <Rich
+                    text={t("admin.danger.transferConfirm", {
+                      school: schoolName,
+                      name: [selectedUser?.firstName, selectedUser?.lastName].filter(Boolean).join(" "),
+                    })}
+                    tags={{ b: (s) => <strong>{s}</strong> }}
+                  />
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4 pt-2">
                 <div className="space-y-1.5">
                   <Label>
-                    Type <span className="font-semibold text-foreground">{schoolName}</span> to confirm:
+                    <Rich text={t("admin.danger.typeToConfirm", { name: schoolName })} tags={{ b: (s) => <span className="font-semibold text-foreground">{s}</span> }} />
                   </Label>
                   <Input
                     value={nameInput}
@@ -281,7 +293,7 @@ function TransferOwnershipCard({
                 </div>
                 <div className="flex gap-2 justify-end">
                   <Button variant="outline" onClick={() => setStep("select")}>
-                    Back
+                    {t("common.back")}
                   </Button>
                   <Button
                     className="bg-warning hover:bg-warning/90"
@@ -293,7 +305,7 @@ function TransferOwnershipCard({
                     ) : (
                       <Crown className="mr-2 h-4 w-4" />
                     )}
-                    Transfer Ownership
+                    {t("admin.danger.transferOwnership")}
                   </Button>
                 </div>
               </div>
@@ -414,7 +426,7 @@ export default function AdminDangerZone() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data?.error ?? "Failed to submit deletion request.");
+        toast.error(data?.error ?? t("admin.danger.deletionFailed"));
         return;
       }
       setExistingRequest({
@@ -425,9 +437,9 @@ export default function AdminDangerZone() {
       });
       setStep("success");
       setDialogOpen(false);
-      toast.success("Deletion request submitted.");
+      toast.success(t("admin.danger.deletionSubmitted"));
     } catch {
-      toast.error("Failed to submit deletion request.");
+      toast.error(t("admin.danger.deletionFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -450,7 +462,7 @@ export default function AdminDangerZone() {
           <Link href="/dashboard/admin">
             <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
               <ArrowLeft className="h-4 w-4" />
-              Back to Dashboard
+              {t("admin.danger.backToDashboard")}
             </button>
           </Link>
         </div>
@@ -468,15 +480,15 @@ export default function AdminDangerZone() {
         <Link href="/dashboard/admin">
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("admin.danger.backToDashboard")}
           </button>
         </Link>
       </div>
       <div className="space-y-6 max-w-2xl">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Danger Zone</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.danger.title")}</h1>
           <p className="text-muted-foreground mt-0.5">
-            Irreversible actions for your school. Proceed with caution.
+            {t("admin.danger.subtitle")}
           </p>
         </div>
 
@@ -485,29 +497,26 @@ export default function AdminDangerZone() {
           <div className="flex items-start gap-3 p-4 rounded-xl border border-success/30 bg-success/10 text-success">
             <CheckCircle2 className="h-5 w-5 mt-0.5 shrink-0 text-success" />
             <div className="space-y-1">
-              <p className="font-semibold text-success">Deletion Request Submitted</p>
+              <p className="font-semibold text-success">{t("admin.danger.requestSubmitted")}</p>
               <p className="text-sm">
-                Our team has been notified and will reach out to confirm your request within
-                1-2 business days. If you change your mind, contact{" "}
-                <a
-                  href="mailto:support@solomonquest.com"
-                  className="underline font-medium"
-                >
-                  support@solomonquest.com
-                </a>
+                <Rich
+                  text={t("admin.danger.teamNotified", { email: "support@solomonquest.com" })}
+                  tags={{
+                    link: (s) => (
+                      <a href="mailto:support@solomonquest.com" className="underline font-medium">
+                        {s}
+                      </a>
+                    ),
+                  }}
+                />
               </p>
               <div className="mt-2 flex items-center gap-4 text-xs text-success">
                 <span>
-                  Status:{" "}
-                  <span className="capitalize font-semibold">{existingRequest.status}</span>
+                  {t("admin.danger.status")}
+                  <span className="capitalize font-semibold">{statusText(existingRequest.status)}</span>
                 </span>
                 <span>
-                  Submitted:{" "}
-                  {new Date(existingRequest.created_at).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })}
+                  {t("admin.danger.submitted", { date: formatDate(existingRequest.created_at) })}
                 </span>
               </div>
             </div>
@@ -535,9 +544,9 @@ export default function AdminDangerZone() {
                   <Trash2 className="h-5 w-5 text-destructive" />
                 </div>
                 <div>
-                  <CardTitle className="text-base text-foreground">School Deletion</CardTitle>
+                  <CardTitle className="text-base text-foreground">{t("admin.danger.schoolDeletion")}</CardTitle>
                   <CardDescription>
-                    Permanent and cannot be undone after 30 days.
+                    {t("admin.danger.schoolDeletionDesc")}
                   </CardDescription>
                 </div>
               </div>
@@ -548,25 +557,24 @@ export default function AdminDangerZone() {
               <div className="flex items-start gap-3 p-3 rounded-lg bg-warning/10 border border-warning/30 text-warning text-sm">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <p>
-                  Deleting your school is <strong>permanent</strong> and cannot be undone after
-                  30 days. Before you can request deletion, all of the following must be true:
+                  <Rich text={t("admin.danger.deletionWarning")} tags={{ b: (s) => <strong>{s}</strong> }} />
                 </p>
               </div>
 
               {/* Checklist */}
               <div className="divide-y rounded-lg border px-4">
                 <CheckRow
-                  label="active students"
+                  kind="students"
                   count={counts.students}
                   loading={countsLoading}
                 />
                 <CheckRow
-                  label="active teachers"
+                  kind="teachers"
                   count={counts.teachers}
                   loading={countsLoading}
                 />
                 <CheckRow
-                  label="active courses"
+                  kind="courses"
                   count={counts.courses}
                   loading={countsLoading}
                 />
@@ -579,12 +587,12 @@ export default function AdminDangerZone() {
                 className="w-full sm:w-auto"
               >
                 <Trash2 className="mr-2 h-4 w-4" />
-                Request Deletion
+                {t("admin.danger.requestDeletion")}
               </Button>
 
               {!allClear && !countsLoading && (
                 <p className="text-xs text-muted-foreground">
-                  Resolve all issues above before you can request deletion.
+                  {t("admin.danger.resolveFirst")}
                 </p>
               )}
             </CardContent>
@@ -598,21 +606,19 @@ export default function AdminDangerZone() {
             {step === "confirm" && (
               <>
                 <DialogHeader>
-                  <DialogTitle className="text-destructive">Are you absolutely sure?</DialogTitle>
+                  <DialogTitle className="text-destructive">{t("admin.danger.areYouSure")}</DialogTitle>
                   <DialogDescription>
-                    This will submit a deletion request to the SolomonQuest team. They will
-                    contact you to confirm before proceeding.
+                    {t("admin.danger.confirmDesc")}
                   </DialogDescription>
                 </DialogHeader>
 
                 <div className="space-y-4 pt-2">
                   <div className="space-y-1.5">
                     <Label>
-                      Type{" "}
-                      <span className="font-semibold text-foreground">
-                        {school?.name ?? "your school name"}
-                      </span>{" "}
-                      to confirm:
+                      <Rich
+                        text={t("admin.danger.typeToConfirm", { name: school?.name ?? t("admin.danger.yourSchoolName") })}
+                        tags={{ b: (s) => <span className="font-semibold text-foreground">{s}</span> }}
+                      />
                     </Label>
                     <Input
                       value={nameInput}
@@ -624,14 +630,14 @@ export default function AdminDangerZone() {
 
                   <div className="flex gap-2 justify-end">
                     <Button variant="outline" onClick={() => handleDialogClose(false)}>
-                      Cancel
+                      {t("common.cancel")}
                     </Button>
                     <Button
                       variant="destructive"
                       disabled={!nameMatches}
                       onClick={handleConfirmName}
                     >
-                      Yes, request deletion
+                      {t("admin.danger.yesRequest")}
                     </Button>
                   </div>
                 </div>
@@ -642,9 +648,9 @@ export default function AdminDangerZone() {
             {step === "reason" && (
               <>
                 <DialogHeader>
-                  <DialogTitle>Why do you want to delete this school?</DialogTitle>
+                  <DialogTitle>{t("admin.danger.whyTitle")}</DialogTitle>
                   <DialogDescription>
-                    This is optional, but helps our team understand your needs.
+                    {t("admin.danger.whyDesc")}
                   </DialogDescription>
                 </DialogHeader>
 
@@ -652,7 +658,7 @@ export default function AdminDangerZone() {
                   <Textarea
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
-                    placeholder="e.g. We are migrating to another platform, closing operations..."
+                    placeholder={t("admin.danger.reasonPlaceholder")}
                     rows={4}
                     autoFocus
                   />
@@ -664,7 +670,7 @@ export default function AdminDangerZone() {
                         setStep("confirm");
                       }}
                     >
-                      Back
+                      {t("common.back")}
                     </Button>
                     <Button
                       variant="destructive"
@@ -676,7 +682,7 @@ export default function AdminDangerZone() {
                       ) : (
                         <Trash2 className="mr-2 h-4 w-4" />
                       )}
-                      Submit Request
+                      {t("admin.danger.submitRequest")}
                     </Button>
                   </div>
                 </div>

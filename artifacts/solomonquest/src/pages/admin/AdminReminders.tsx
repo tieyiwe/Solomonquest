@@ -38,6 +38,9 @@ import { ArrowLeft, Bell, Loader2, Trash2, Search, Users } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/common/States";
+import { t } from "@/i18n";
+import { formatDateTime } from "@/i18n/format";
+import { roleText } from "./i18nHelpers";
 
 interface Reminder {
   id: string;
@@ -96,11 +99,11 @@ export default function AdminReminders() {
     try {
       const headers = await getAuthHeaders();
       const res = await fetch("/api/reminders", { headers });
-      if (!res.ok) throw new Error("Failed to load reminders");
+      if (!res.ok) throw new Error(t("admin.reminders.loadFailed"));
       const data = await res.json();
       setReminders(data);
     } catch (err: any) {
-      toast.error(err.message || "Failed to load reminders");
+      toast.error(err.message || t("admin.reminders.loadFailed"));
     } finally {
       setLoadingReminders(false);
     }
@@ -155,19 +158,19 @@ export default function AdminReminders() {
     e.preventDefault();
 
     if (!message.trim()) {
-      toast.error("Message is required");
+      toast.error(t("admin.reminders.messageRequired"));
       return;
     }
     if (!sendAt) {
-      toast.error("Send date/time is required");
+      toast.error(t("admin.reminders.sendAtRequired"));
       return;
     }
     if (new Date(sendAt) <= new Date()) {
-      toast.error("Send time must be in the future");
+      toast.error(t("admin.reminders.futureRequired"));
       return;
     }
     if (targetType === "specific" && !selectedTeacherId) {
-      toast.error("Please select a teacher");
+      toast.error(t("admin.reminders.selectTeacher"));
       return;
     }
 
@@ -198,10 +201,10 @@ export default function AdminReminders() {
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to create reminder");
+        throw new Error(err.error || t("admin.reminders.createFailed"));
       }
 
-      toast.success("Reminder scheduled");
+      toast.success(t("admin.reminders.scheduled"));
       setMessage("");
       setSendAt("");
       setTeacherSearch("");
@@ -210,7 +213,7 @@ export default function AdminReminders() {
       setTargetType("all");
       await fetchReminders();
     } catch (err: any) {
-      toast.error(err.message || "Failed to schedule reminder");
+      toast.error(err.message || t("admin.reminders.scheduleFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -223,18 +226,18 @@ export default function AdminReminders() {
         method: "DELETE",
         headers,
       });
-      if (!res.ok) throw new Error("Failed to delete reminder");
-      toast.success("Reminder deleted");
+      if (!res.ok) throw new Error(t("admin.reminders.deleteFailed"));
+      toast.success(t("admin.reminders.deleted"));
       setReminders((prev) => prev.filter((r) => r.id !== id));
     } catch (err: any) {
-      toast.error(err.message || "Failed to delete reminder");
+      toast.error(err.message || t("admin.reminders.deleteFailed"));
     }
   };
 
   const formatTarget = (r: Reminder) => {
     if (r.targetUserName) return r.targetUserName;
-    if (r.targetRole === "teacher") return "All Teachers";
-    return r.targetRole ?? "Unknown";
+    if (r.targetRole === "teacher") return t("admin.reminders.allTeachers");
+    return r.targetRole ? roleText(r.targetRole) : t("admin.reminders.unknown");
   };
 
   const minDateTime = new Date(Date.now() + 60_000).toISOString().slice(0, 16);
@@ -245,16 +248,16 @@ export default function AdminReminders() {
         <Link href="/dashboard/admin">
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("admin.reminders.backToDashboard")}
           </button>
         </Link>
       </div>
       <div className="space-y-6">
         {/* Header */}
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Reminders</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.reminders.title")}</h1>
           <p className="text-muted-foreground mt-0.5">
-            Schedule reminders to teachers.
+            {t("admin.reminders.subtitle")}
           </p>
         </div>
 
@@ -263,21 +266,21 @@ export default function AdminReminders() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <Bell className="h-4 w-4" />
-              Schedule Reminder
+              {t("admin.reminders.scheduleReminder")}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* Target */}
               <div className="space-y-1.5">
-                <Label htmlFor="adminreminders-target">Target</Label>
+                <Label htmlFor="adminreminders-target">{t("admin.reminders.target")}</Label>
                 <Select value={targetType} onValueChange={(v) => { setTargetType(v as "all" | "specific"); setSelectedTeacherId(null); setTeacherSearch(""); }}>
                   <SelectTrigger id="adminreminders-target">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Teachers</SelectItem>
-                    <SelectItem value="specific">Specific Teacher</SelectItem>
+                    <SelectItem value="all">{t("admin.reminders.allTeachers")}</SelectItem>
+                    <SelectItem value="specific">{t("admin.reminders.specificTeacher")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -285,43 +288,45 @@ export default function AdminReminders() {
               {/* Teacher search */}
               {targetType === "specific" && (
                 <div className="space-y-1.5">
-                  <Label htmlFor="adminreminders-search-teacher">Search Teacher</Label>
+                  <Label htmlFor="adminreminders-search-teacher">{t("admin.reminders.searchTeacher")}</Label>
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input id="adminreminders-search-teacher"
                       className="pl-9"
-                      placeholder="Type teacher name or email..."
+                      placeholder={t("admin.reminders.searchPlaceholder")}
                       value={teacherSearch}
                       onChange={(e) => { setTeacherSearch(e.target.value); setSelectedTeacherId(null); }}
                     />
                   </div>
                   {selectedTeacherId && (
                     <p className="text-sm text-success font-medium">
-                      Selected: {teachers.find((t) => t.id === selectedTeacherId)
-                        ? `${teachers.find((t) => t.id === selectedTeacherId)?.firstName ?? ""} ${teachers.find((t) => t.id === selectedTeacherId)?.lastName ?? ""}`.trim()
-                        : "Teacher selected"}
+                      {t("admin.reminders.selected", {
+                        name: teachers.find((tc) => tc.id === selectedTeacherId)
+                          ? `${teachers.find((tc) => tc.id === selectedTeacherId)?.firstName ?? ""} ${teachers.find((tc) => tc.id === selectedTeacherId)?.lastName ?? ""}`.trim()
+                          : t("admin.reminders.teacherSelected"),
+                      })}
                     </p>
                   )}
                   {loadingTeachers && (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Loader2 className="h-3 w-3 animate-spin" /> Searching...
+                      <Loader2 className="h-3 w-3 animate-spin" /> {t("admin.reminders.searching")}
                     </div>
                   )}
                   {!loadingTeachers && teachers.length > 0 && !selectedTeacherId && (
                     <div className="border rounded-md divide-y">
-                      {teachers.map((t) => (
+                      {teachers.map((tc) => (
                         <button
-                          key={t.id}
+                          key={tc.id}
                           type="button"
                           className="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 transition-colors"
                           onClick={() => {
-                            setSelectedTeacherId(t.id);
-                            setTeacherSearch(`${t.firstName ?? ""} ${t.lastName ?? ""}`.trim() || t.email || "");
+                            setSelectedTeacherId(tc.id);
+                            setTeacherSearch(`${tc.firstName ?? ""} ${tc.lastName ?? ""}`.trim() || tc.email || "");
                             setTeachers([]);
                           }}
                         >
-                          <span className="font-medium">{t.firstName} {t.lastName}</span>
-                          {t.email && <span className="text-muted-foreground ml-2 text-xs">{t.email}</span>}
+                          <span className="font-medium">{tc.firstName} {tc.lastName}</span>
+                          {tc.email && <span className="text-muted-foreground ml-2 text-xs">{tc.email}</span>}
                         </button>
                       ))}
                     </div>
@@ -331,13 +336,13 @@ export default function AdminReminders() {
 
               {/* Course (optional) */}
               <div className="space-y-1.5">
-                <Label htmlFor="adminreminders-link-to-course">Link to Course <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                <Label htmlFor="adminreminders-link-to-course">{t("admin.reminders.linkToCourse")} <span className="text-muted-foreground font-normal">{t("admin.reminders.optional")}</span></Label>
                 <Select value={selectedCourseId} onValueChange={setSelectedCourseId}>
                   <SelectTrigger id="adminreminders-link-to-course">
-                    <SelectValue placeholder="Select a course..." />
+                    <SelectValue placeholder={t("admin.reminders.selectCourse")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">None</SelectItem>
+                    <SelectItem value="">{t("admin.reminders.none")}</SelectItem>
                     {courses.map((c) => (
                       <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                     ))}
@@ -347,9 +352,9 @@ export default function AdminReminders() {
 
               {/* Message */}
               <div className="space-y-1.5">
-                <Label htmlFor="adminreminders-message">Message</Label>
+                <Label htmlFor="adminreminders-message">{t("admin.reminders.message")}</Label>
                 <Textarea id="adminreminders-message"
-                  placeholder="Enter reminder message..."
+                  placeholder={t("admin.reminders.messagePlaceholder")}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   rows={3}
@@ -358,7 +363,7 @@ export default function AdminReminders() {
 
               {/* Send At */}
               <div className="space-y-1.5">
-                <Label htmlFor="adminreminders-send-at">Send At</Label>
+                <Label htmlFor="adminreminders-send-at">{t("admin.reminders.sendAt")}</Label>
                 <Input id="adminreminders-send-at"
                   type="datetime-local"
                   value={sendAt}
@@ -369,7 +374,7 @@ export default function AdminReminders() {
 
               <Button type="submit" disabled={submitting} className="w-full sm:w-auto">
                 {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Schedule Reminder
+                {t("admin.reminders.scheduleReminder")}
               </Button>
             </form>
           </CardContent>
@@ -380,7 +385,7 @@ export default function AdminReminders() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <Users className="h-4 w-4" />
-              Scheduled Reminders
+              {t("admin.reminders.scheduledReminders")}
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -393,19 +398,19 @@ export default function AdminReminders() {
             ) : reminders.length === 0 ? (
               <EmptyState
                 icon={Bell}
-                title="No reminders scheduled"
-                description="Scheduled reminders are sent automatically to the people you choose."
+                title={t("admin.reminders.emptyTitle")}
+                description={t("admin.reminders.emptyDesc")}
                 className="m-4"
               />
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30">
-                    <TableHead className="font-semibold">Target</TableHead>
-                    <TableHead className="font-semibold">Message</TableHead>
-                    <TableHead className="font-semibold">Course</TableHead>
-                    <TableHead className="font-semibold">Send At</TableHead>
-                    <TableHead className="font-semibold">Status</TableHead>
+                    <TableHead className="font-semibold">{t("admin.reminders.target")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.reminders.message")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.reminders.course")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.reminders.sendAt")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.reminders.status")}</TableHead>
                     <TableHead />
                   </TableRow>
                 </TableHeader>
@@ -418,36 +423,36 @@ export default function AdminReminders() {
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">{r.courseName ?? "-"}</TableCell>
                       <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                        {new Date(r.sendAt).toLocaleString()}
+                        {formatDateTime(r.sendAt)}
                       </TableCell>
                       <TableCell>
                         {r.sent ? (
-                          <Badge className="bg-success/10 text-success border-success/30 border">Sent</Badge>
+                          <Badge className="bg-success/10 text-success border-success/30 border">{t("admin.reminders.sent")}</Badge>
                         ) : (
-                          <Badge className="bg-warning/10 text-warning border-warning/30 border">Pending</Badge>
+                          <Badge className="bg-warning/10 text-warning border-warning/30 border">{t("admin.reminders.pending")}</Badge>
                         )}
                       </TableCell>
                       <TableCell>
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
-                            <Button aria-label="Delete" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive">
+                            <Button aria-label={t("common.delete")} variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive">
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </AlertDialogTrigger>
                           <AlertDialogContent>
                             <AlertDialogHeader>
-                              <AlertDialogTitle>Delete Reminder?</AlertDialogTitle>
+                              <AlertDialogTitle>{t("admin.reminders.deleteTitle")}</AlertDialogTitle>
                               <AlertDialogDescription>
-                                This will permanently delete the scheduled reminder. This action cannot be undone.
+                                {t("admin.reminders.deleteDesc")}
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
-                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                               <AlertDialogAction
                                 className="bg-destructive hover:bg-destructive/90"
                                 onClick={() => handleDelete(r.id)}
                               >
-                                Delete
+                                {t("common.delete")}
                               </AlertDialogAction>
                             </AlertDialogFooter>
                           </AlertDialogContent>

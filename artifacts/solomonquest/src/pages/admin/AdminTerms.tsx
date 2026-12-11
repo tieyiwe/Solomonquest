@@ -46,6 +46,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ArrowLeft, CalendarRange, Plus, Pencil, Trash2, Loader2, Users } from "lucide-react";
 import { toast } from "sonner";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
+import { isEnglish } from "./i18nHelpers";
 
 interface Term {
   id: string;
@@ -93,6 +96,10 @@ interface TermFormData {
   status: Term["status"];
 }
 
+function termStatusText(status: Term["status"]): string {
+  return isEnglish() ? status : t(`admin.terms.${status}`);
+}
+
 const defaultForm: TermFormData = { name: "", startDate: "", endDate: "", status: "upcoming" };
 
 function TermFormDialog({
@@ -119,11 +126,11 @@ function TermFormDialog({
 
   const handleSave = async () => {
     if (!form.name.trim() || !form.startDate || !form.endDate) {
-      toast.error("Name, start date, and end date are required");
+      toast.error(t("admin.terms.required"));
       return;
     }
     if (new Date(form.endDate) < new Date(form.startDate)) {
-      toast.error("End date cannot be before start date");
+      toast.error(t("admin.terms.endBeforeStart"));
       return;
     }
     setSaving(true);
@@ -134,13 +141,13 @@ function TermFormDialog({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to save term");
+        throw new Error(err.error || t("admin.terms.saveFailed"));
       }
-      toast.success(term ? "Term updated" : "Term created");
+      toast.success(term ? t("admin.terms.updated") : t("admin.terms.created"));
       onOpenChange(false);
       onSaved();
     } catch (err: any) {
-      toast.error(err.message || "Failed to save term");
+      toast.error(err.message || t("admin.terms.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -150,20 +157,20 @@ function TermFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{term ? "Edit Term" : "New Term"}</DialogTitle>
+          <DialogTitle>{term ? t("admin.terms.editTerm") : t("admin.terms.newTerm")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 mt-2">
           <div className="space-y-1.5">
-            <Label htmlFor="adminterms-name">Name</Label>
+            <Label htmlFor="adminterms-name">{t("admin.terms.name")}</Label>
             <Input id="adminterms-name"
-              placeholder="e.g. Fall 2025, Quarter 1, Trimester 2"
+              placeholder={t("admin.terms.namePlaceholder")}
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="adminterms-start-date">Start Date</Label>
+              <Label htmlFor="adminterms-start-date">{t("admin.terms.startDate")}</Label>
               <Input id="adminterms-start-date"
                 type="date"
                 value={form.startDate}
@@ -171,7 +178,7 @@ function TermFormDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="adminterms-end-date">End Date</Label>
+              <Label htmlFor="adminterms-end-date">{t("admin.terms.endDate")}</Label>
               <Input id="adminterms-end-date"
                 type="date"
                 value={form.endDate}
@@ -180,16 +187,16 @@ function TermFormDialog({
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="adminterms-status">Status</Label>
+            <Label htmlFor="adminterms-status">{t("admin.terms.status")}</Label>
             <Select value={form.status} onValueChange={(v) => setForm((f) => ({ ...f, status: v as Term["status"] }))}>
               <SelectTrigger id="adminterms-status">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="upcoming">Upcoming</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="completed">Completed</SelectItem>
-                <SelectItem value="archived">Archived</SelectItem>
+                <SelectItem value="upcoming">{t("admin.terms.upcoming")}</SelectItem>
+                <SelectItem value="active">{t("admin.terms.active")}</SelectItem>
+                <SelectItem value="completed">{t("admin.terms.completed")}</SelectItem>
+                <SelectItem value="archived">{t("admin.terms.archived")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -197,7 +204,7 @@ function TermFormDialog({
         <DialogFooter>
           <Button onClick={handleSave} disabled={saving}>
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {term ? "Save Changes" : "Create Term"}
+            {term ? t("admin.terms.saveChanges") : t("admin.terms.createTerm")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -223,13 +230,13 @@ function TermScheduleDialog({ term }: { term: Term }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title="View schedule">
+        <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title={t("admin.terms.viewSchedule")} aria-label={t("admin.terms.viewSchedule")}>
           <Users className="h-3.5 w-3.5" />
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{term.name} — Schedule</DialogTitle>
+          <DialogTitle>{t("admin.terms.schedule", { name: term.name })}</DialogTitle>
         </DialogHeader>
         <div className="border rounded-lg divide-y max-h-96 overflow-y-auto">
           {loading ? (
@@ -238,7 +245,7 @@ function TermScheduleDialog({ term }: { term: Term }) {
               <Skeleton className="h-5 w-3/4" />
             </div>
           ) : !courses || courses.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">No classes scheduled in this term yet.</p>
+            <p className="p-4 text-sm text-muted-foreground">{t("admin.terms.noClasses")}</p>
           ) : (
             courses.map((c) => (
               <div key={c.id} className="p-3 flex items-center justify-between gap-3">
@@ -247,9 +254,9 @@ function TermScheduleDialog({ term }: { term: Term }) {
                   {c.code && <p className="text-xs text-muted-foreground font-mono">{c.code}</p>}
                 </div>
                 <div className="text-right">
-                  <p className="text-sm">{c.teacherName ?? <span className="text-muted-foreground italic">Unassigned</span>}</p>
+                  <p className="text-sm">{c.teacherName ?? <span className="text-muted-foreground italic">{t("admin.terms.unassigned")}</span>}</p>
                   <Badge variant="outline" className="text-xs mt-0.5">
-                    {c.isPublished ? "Published" : "Draft"}
+                    {c.isPublished ? t("admin.terms.published") : t("admin.terms.draft")}
                   </Badge>
                 </div>
               </div>
@@ -284,10 +291,10 @@ export default function AdminTerms() {
   const handleDelete = async (id: string) => {
     const res = await apiFetch(`/api/terms/${id}`, { method: "DELETE" });
     if (!res.ok) {
-      toast.error("Failed to delete term");
+      toast.error(t("admin.terms.deleteFailed"));
       return;
     }
-    toast.success("Term deleted");
+    toast.success(t("admin.terms.deleted"));
     fetchTerms();
   };
 
@@ -297,7 +304,7 @@ export default function AdminTerms() {
         <Link href={dashboardPathForRole(user?.role)}>
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("admin.terms.backToDashboard")}
           </button>
         </Link>
       </div>
@@ -306,10 +313,10 @@ export default function AdminTerms() {
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
               <CalendarRange className="h-6 w-6" />
-              Terms & Scheduling
+              {t("admin.terms.title")}
             </h1>
             <p className="text-muted-foreground mt-0.5">
-              Define quarters, semesters, or any other cycle, then schedule classes and teachers within them.
+              {t("admin.terms.subtitle")}
             </p>
           </div>
           <Button
@@ -319,7 +326,7 @@ export default function AdminTerms() {
             }}
           >
             <Plus className="mr-2 h-4 w-4" />
-            New Term
+            {t("admin.terms.newTerm")}
           </Button>
         </div>
 
@@ -333,16 +340,16 @@ export default function AdminTerms() {
               </div>
             ) : terms.length === 0 ? (
               <p className="p-10 text-center text-sm text-muted-foreground">
-                No terms yet. Create one to start scheduling classes for a period.
+                {t("admin.terms.empty")}
               </p>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30">
-                    <TableHead className="font-semibold">Name</TableHead>
-                    <TableHead className="font-semibold">Dates</TableHead>
-                    <TableHead className="font-semibold">Status</TableHead>
-                    <TableHead className="font-semibold text-right">Actions</TableHead>
+                    <TableHead className="font-semibold">{t("admin.terms.name")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.terms.dates")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.terms.status")}</TableHead>
+                    <TableHead className="font-semibold text-right">{t("admin.terms.actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -350,12 +357,12 @@ export default function AdminTerms() {
                     <TableRow key={term.id} className="hover:bg-muted/30">
                       <TableCell className="font-medium text-sm">{term.name}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">
-                        {new Date(term.startDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                        {formatDate(term.startDate)}
                         {" – "}
-                        {new Date(term.endDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                        {formatDate(term.endDate)}
                       </TableCell>
                       <TableCell>
-                        <Badge className={`border text-xs ${statusStyles[term.status]}`}>{term.status}</Badge>
+                        <Badge className={`border text-xs ${statusStyles[term.status]}`}>{termStatusText(term.status)}</Badge>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
@@ -364,6 +371,7 @@ export default function AdminTerms() {
                             variant="ghost"
                             size="sm"
                             className="h-8 w-8 p-0"
+                            aria-label={t("admin.terms.editLabel", { name: term.name })}
                             onClick={() => {
                               setEditTerm(term);
                               setFormOpen(true);
@@ -373,20 +381,20 @@ export default function AdminTerms() {
                           </Button>
                           <AlertDialog>
                             <AlertDialogTrigger asChild>
-                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/20">
+                              <Button variant="ghost" size="sm" aria-label={t("admin.terms.deleteLabel", { name: term.name })} className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/20">
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
                             </AlertDialogTrigger>
                             <AlertDialogContent>
                               <AlertDialogHeader>
-                                <AlertDialogTitle>Delete "{term.name}"?</AlertDialogTitle>
+                                <AlertDialogTitle>{t("admin.terms.deleteTitle", { name: term.name })}</AlertDialogTitle>
                                 <AlertDialogDescription>
-                                  Classes scheduled in this term won't be deleted — they'll just no longer be linked to a term.
+                                  {t("admin.terms.deleteDesc")}
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => handleDelete(term.id)}>Delete</AlertDialogAction>
+                                <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleDelete(term.id)}>{t("common.delete")}</AlertDialogAction>
                               </AlertDialogFooter>
                             </AlertDialogContent>
                           </AlertDialog>

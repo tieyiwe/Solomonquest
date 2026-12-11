@@ -74,6 +74,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Course } from "@workspace/api-client-react";
 import { generateSemesterOptions, CUSTOM_SEMESTER_VALUE } from "@/lib/semesters";
 import { LoadingRows } from "@/components/common/States";
+import { Rich } from "@/components/accounting/Rich";
+import { t } from "@/i18n";
+import { formatDateTime } from "@/i18n/format";
 
 interface CourseFormData {
   title: string;
@@ -119,7 +122,7 @@ function useScheduleTerms() {
   useEffect(() => {
     apiFetch("/api/terms")
       .then((res) => (res.ok ? res.json() : []))
-      .then((data) => setTerms((data ?? []).map((t: any) => ({ id: t.id, name: t.name }))))
+      .then((data) => setTerms((data ?? []).map((tm: any) => ({ id: tm.id, name: tm.name }))))
       .catch(() => {});
   }, []);
   return terms;
@@ -175,11 +178,11 @@ function TuitionTab({ courseId }: { courseId: string }) {
 
   const handleSave = async () => {
     if (!amount.trim() || parseFloat(amount) < 0) {
-      toast.error("Enter a valid tuition amount");
+      toast.error(t("admin.courses.validTuition"));
       return;
     }
     if (!allowFull && !allowInstallments) {
-      toast.error("Enable at least one payment option");
+      toast.error(t("admin.courses.enableOption"));
       return;
     }
     setSaving(true);
@@ -196,13 +199,13 @@ function TuitionTab({ courseId }: { courseId: string }) {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to save tuition");
+        throw new Error(err.error || t("admin.courses.tuitionFailed"));
       }
       const data = await res.json();
       setExistingPlanId(data.id);
-      toast.success("Tuition saved");
+      toast.success(t("admin.courses.tuitionSaved"));
     } catch (err: any) {
-      toast.error(err.message || "Failed to save tuition");
+      toast.error(err.message || t("admin.courses.tuitionFailed"));
     } finally {
       setSaving(false);
     }
@@ -213,30 +216,29 @@ function TuitionTab({ courseId }: { courseId: string }) {
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground">
-        Set the tuition for this course. Students see this at the end of enrollment — this isn't a required condition
-        yet, so applications aren't blocked on payment while this is being tested.
+        {t("admin.courses.tuitionNote")}
       </p>
       <div className="space-y-1.5">
-        <Label htmlFor="admincourses-tuition-amount-usd">Tuition Amount (USD)</Label>
+        <Label htmlFor="admincourses-tuition-amount-usd">{t("admin.courses.tuitionAmount")}</Label>
         <Input id="admincourses-tuition-amount-usd" type="number" min="0" step="0.01" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
       </div>
       <div className="flex items-center justify-between rounded-lg border p-3">
         <div>
-          <p className="text-sm font-medium">Allow Full Payment</p>
-          <p className="text-xs text-muted-foreground">Pay the full tuition in one payment</p>
+          <p className="text-sm font-medium">{t("admin.courses.allowFull")}</p>
+          <p className="text-xs text-muted-foreground">{t("admin.courses.allowFullHint")}</p>
         </div>
-        <Switch checked={allowFull} onCheckedChange={setAllowFull} />
+        <Switch checked={allowFull} onCheckedChange={setAllowFull} aria-label={t("admin.courses.allowFull")} />
       </div>
       <div className="flex items-center justify-between rounded-lg border p-3">
         <div>
-          <p className="text-sm font-medium">Allow Installments</p>
-          <p className="text-xs text-muted-foreground">Split tuition into multiple partial payments</p>
+          <p className="text-sm font-medium">{t("admin.courses.allowInstallments")}</p>
+          <p className="text-xs text-muted-foreground">{t("admin.courses.allowInstallmentsHint")}</p>
         </div>
-        <Switch checked={allowInstallments} onCheckedChange={setAllowInstallments} />
+        <Switch checked={allowInstallments} onCheckedChange={setAllowInstallments} aria-label={t("admin.courses.allowInstallments")} />
       </div>
       {allowInstallments && (
         <div className="space-y-1.5 pl-3 border-l-2">
-          <Label htmlFor="admincourses-number-of-installments">Number of Installments</Label>
+          <Label htmlFor="admincourses-number-of-installments">{t("admin.courses.installmentCount")}</Label>
           <Input id="admincourses-number-of-installments"
             type="number"
             min="2"
@@ -248,7 +250,7 @@ function TuitionTab({ courseId }: { courseId: string }) {
       )}
       <Button onClick={handleSave} disabled={saving} size="sm">
         {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-        {existingPlanId ? "Update Tuition" : "Save Tuition"}
+        {existingPlanId ? t("admin.courses.updateTuition") : t("admin.courses.saveTuition")}
       </Button>
     </div>
   );
@@ -271,18 +273,18 @@ interface CourseAuditLogEntry {
 }
 
 function describeAuditEntry(entry: CourseAuditLogEntry): string {
-  const actor = entry.performedByName ?? "Someone";
+  const actor = entry.performedByName ?? t("admin.courses.someone");
   if (entry.action === "created") {
     return entry.newTeacherName
-      ? `${actor} created this course and assigned ${entry.newTeacherName} as teacher`
-      : `${actor} created this course`;
+      ? t("admin.courses.auditCreatedAssigned", { actor, teacher: entry.newTeacherName })
+      : t("admin.courses.auditCreated", { actor });
   }
   if (entry.action === "teacher_assigned") {
     return entry.previousTeacherName
-      ? `${actor} reassigned the course from ${entry.previousTeacherName} to ${entry.newTeacherName}`
-      : `${actor} assigned ${entry.newTeacherName} as teacher`;
+      ? t("admin.courses.auditReassigned", { actor, from: entry.previousTeacherName, to: entry.newTeacherName })
+      : t("admin.courses.auditAssigned", { actor, teacher: entry.newTeacherName });
   }
-  return `${actor} removed ${entry.previousTeacherName ?? "the teacher"} from this course`;
+  return t("admin.courses.auditRemoved", { actor, teacher: entry.previousTeacherName ?? t("admin.courses.theTeacher") });
 }
 
 function CourseHistoryDialog({ course }: { course: Course }) {
@@ -306,25 +308,21 @@ function CourseHistoryDialog({ course }: { course: Course }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title="Course history">
+        <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title={t("admin.courses.courseHistory")} aria-label={t("admin.courses.courseHistory")}>
           <History className="h-3.5 w-3.5" />
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{course.title} — History</DialogTitle>
+          <DialogTitle>{t("admin.courses.historyTitle", { title: course.title })}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           {createdAt && (
             <p className="text-sm text-muted-foreground">
-              Built by <span className="font-medium text-foreground">{createdByName ?? "Unknown"}</span> on{" "}
-              {new Date(createdAt).toLocaleString(undefined, {
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-                hour: "numeric",
-                minute: "2-digit",
-              })}
+              <Rich
+                text={t("admin.courses.builtBy", { name: createdByName ?? t("admin.courses.unknown"), date: formatDateTime(createdAt) })}
+                tags={{ b: (s) => <span className="font-medium text-foreground">{s}</span> }}
+              />
             </p>
           )}
           <div className="border rounded-lg divide-y max-h-80 overflow-y-auto">
@@ -334,19 +332,13 @@ function CourseHistoryDialog({ course }: { course: Course }) {
                 <Skeleton className="h-4 w-3/4" />
               </div>
             ) : !entries || entries.length === 0 ? (
-              <p className="p-4 text-sm text-muted-foreground">No log entries yet.</p>
+              <p className="p-4 text-sm text-muted-foreground">{t("admin.courses.noLog")}</p>
             ) : (
               entries.map((entry) => (
                 <div key={entry.id} className="p-3 text-sm">
                   <p>{describeAuditEntry(entry)}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    {new Date(entry.createdAt).toLocaleString(undefined, {
-                      year: "numeric",
-                      month: "short",
-                      day: "numeric",
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
+                    {formatDateTime(entry.createdAt)}
                   </p>
                 </div>
               ))
@@ -376,7 +368,7 @@ function CourseRosterTab({ courseId }: { courseId: string }) {
   return (
     <div>
       {students.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No students enrolled in this course yet.</p>
+        <p className="text-sm text-muted-foreground">{t("admin.courses.noRoster")}</p>
       ) : (
         <ul className="divide-y rounded-lg border">
           {students.map((s) => (
@@ -422,7 +414,7 @@ async function updateLiveSettings(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || err.message || "Failed to update live settings");
+    throw new Error(err.error || err.message || t("admin.courses.liveFailed"));
   }
   return res.json();
 }
@@ -499,13 +491,13 @@ function CourseFormDialog({
 
   const handleSubmit = async () => {
     if (!form.title.trim()) {
-      toast.error("Course title is required");
+      toast.error(t("admin.courses.titleRequired"));
       return;
     }
 
     const attendanceWeightPercent = form.attendanceWeightPercent === "" ? 0 : Number(form.attendanceWeightPercent);
     if (!Number.isFinite(attendanceWeightPercent) || attendanceWeightPercent < 0 || attendanceWeightPercent > 100) {
-      toast.error("Attendance weight must be a number between 0 and 100");
+      toast.error(t("admin.courses.attendanceWeightInvalid"));
       return;
     }
 
@@ -531,12 +523,12 @@ function CourseFormDialog({
         { data: corePayload },
         {
           onSuccess: () => {
-            toast.success("Course created");
+            toast.success(t("admin.courses.created"));
             queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
             onOpenChange(false);
             setForm(defaultForm);
           },
-          onError: (err: any) => toast.error(err.message || "Failed to create course"),
+          onError: (err: any) => toast.error(err.message || t("admin.courses.createFailed")),
         }
       );
     } else if (course) {
@@ -556,11 +548,11 @@ function CourseFormDialog({
           class_date: form.isLive && form.classDate ? form.classDate : undefined,
           class_end_time: form.isLive && form.classEndTime ? form.classEndTime : undefined,
         });
-        toast.success("Course updated");
+        toast.success(t("admin.courses.updated"));
         queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
         onOpenChange(false);
       } catch (err: any) {
-        toast.error(err.message || "Failed to update course");
+        toast.error(err.message || t("admin.courses.updateFailed"));
       } finally {
         setIsSaving(false);
       }
@@ -573,28 +565,28 @@ function CourseFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{mode === "create" ? "Create New Course" : "Edit Course"}</DialogTitle>
+          <DialogTitle>{mode === "create" ? t("admin.courses.createTitle") : t("admin.courses.editTitle")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <Label htmlFor="admincourses-course-title">Course Title *</Label>
+            <Label htmlFor="admincourses-course-title">{t("admin.courses.courseTitle")}</Label>
             <Input id="admincourses-course-title"
-              placeholder="Introduction to Mathematics"
+              placeholder={t("admin.courses.titlePlaceholder")}
               value={form.title}
               onChange={(e) => set("title", e.target.value)}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="admincourses-description">Description</Label>
+            <Label htmlFor="admincourses-description">{t("admin.courses.description")}</Label>
             <Textarea id="admincourses-description"
-              placeholder="Brief description of the course..."
+              placeholder={t("admin.courses.descriptionPlaceholder")}
               rows={3}
               value={form.description}
               onChange={(e) => set("description", e.target.value)}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="admincourses-course-code">Course Code</Label>
+            <Label htmlFor="admincourses-course-code">{t("admin.courses.courseCode")}</Label>
             <Input id="admincourses-course-code"
               placeholder="MATH101"
               value={form.code}
@@ -602,10 +594,10 @@ function CourseFormDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="admincourses-semester-term">Semester / Term</Label>
+            <Label htmlFor="admincourses-semester-term">{t("admin.courses.semesterTerm")}</Label>
             <Select value={semesterChoice} onValueChange={handleSemesterChoice}>
               <SelectTrigger id="admincourses-semester-term">
-                <SelectValue placeholder="Select a semester..." />
+                <SelectValue placeholder={t("admin.courses.selectSemester")} />
               </SelectTrigger>
               <SelectContent>
                 {semesterOptions.map((o) => (
@@ -613,13 +605,13 @@ function CourseFormDialog({
                     {o.label}
                   </SelectItem>
                 ))}
-                <SelectItem value={CUSTOM_SEMESTER_VALUE}>Custom…</SelectItem>
+                <SelectItem value={CUSTOM_SEMESTER_VALUE}>{t("admin.courses.custom")}</SelectItem>
               </SelectContent>
             </Select>
             {semesterChoice === CUSTOM_SEMESTER_VALUE && (
               <div className="space-y-1.5 pt-1">
                 <Input
-                  placeholder="Custom term name, e.g. Trimester 1 2026"
+                  placeholder={t("admin.courses.customPlaceholder")}
                   value={form.term}
                   onChange={(e) => set("term", e.target.value)}
                 />
@@ -628,7 +620,7 @@ function CourseFormDialog({
             {semesterChoice && (
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <div className="space-y-1">
-                  <Label htmlFor="admincourses-start-date" className="text-xs text-muted-foreground">Start Date</Label>
+                  <Label htmlFor="admincourses-start-date" className="text-xs text-muted-foreground">{t("admin.courses.startDate")}</Label>
                   <Input id="admincourses-start-date"
                     type="date"
                     value={form.termStartDate}
@@ -636,7 +628,7 @@ function CourseFormDialog({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="admincourses-end-date" className="text-xs text-muted-foreground">End Date</Label>
+                  <Label htmlFor="admincourses-end-date" className="text-xs text-muted-foreground">{t("admin.courses.endDate")}</Label>
                   <Input id="admincourses-end-date"
                     type="date"
                     value={form.termEndDate}
@@ -647,16 +639,16 @@ function CourseFormDialog({
             )}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="admincourses-assign-teacher">Assign Teacher</Label>
+            <Label htmlFor="admincourses-assign-teacher">{t("admin.courses.assignTeacher")}</Label>
             <Select value={form.teacherId} onValueChange={(v) => set("teacherId", v)}>
               <SelectTrigger id="admincourses-assign-teacher">
-                <SelectValue placeholder="Select a teacher..." />
+                <SelectValue placeholder={t("admin.courses.selectTeacher")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">No teacher assigned</SelectItem>
-                {(teachers ?? []).map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.firstName} {t.lastName} {t.email ? `(${t.email})` : ""}
+                <SelectItem value="">{t("admin.courses.noTeacher")}</SelectItem>
+                {(teachers ?? []).map((tc) => (
+                  <SelectItem key={tc.id} value={tc.id}>
+                    {tc.firstName} {tc.lastName} {tc.email ? `(${tc.email})` : ""}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -664,13 +656,13 @@ function CourseFormDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="admincourses-program">Program</Label>
+            <Label htmlFor="admincourses-program">{t("admin.courses.program")}</Label>
             <Select value={form.programId} onValueChange={(v) => set("programId", v)}>
               <SelectTrigger id="admincourses-program">
-                <SelectValue placeholder="No program — standalone course" />
+                <SelectValue placeholder={t("admin.courses.noProgram")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">No program — standalone course</SelectItem>
+                <SelectItem value="">{t("admin.courses.noProgram")}</SelectItem>
                 {(programs ?? []).map((p) => (
                   <SelectItem key={p.id} value={p.id}>
                     {p.name}
@@ -679,34 +671,32 @@ function CourseFormDialog({
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              Students enrolled in any course of this program are automatically enrolled in all
-              of its other courses and can chat with everyone in the program.
+              {t("admin.courses.programHint")}
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="admincourses-scheduling-term">Scheduling Term</Label>
+            <Label htmlFor="admincourses-scheduling-term">{t("admin.courses.schedulingTerm")}</Label>
             <Select value={form.termId} onValueChange={(v) => set("termId", v)}>
               <SelectTrigger id="admincourses-scheduling-term">
-                <SelectValue placeholder="Not scheduled to a term" />
+                <SelectValue placeholder={t("admin.courses.notScheduled")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Not scheduled to a term</SelectItem>
-                {scheduleTerms.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.name}
+                <SelectItem value="">{t("admin.courses.notScheduled")}</SelectItem>
+                {scheduleTerms.map((tm) => (
+                  <SelectItem key={tm.id} value={tm.id}>
+                    {tm.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              Groups this class under a quarter/semester/cycle for scheduling — manage terms
-              under Admin → Terms & Scheduling.
+              {t("admin.courses.schedulingHint")}
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="admincourses-attendance-weight-in-final-gra">Attendance Weight in Final Grade (%)</Label>
+            <Label htmlFor="admincourses-attendance-weight-in-final-gra">{t("admin.courses.attendanceWeight")}</Label>
             <Input id="admincourses-attendance-weight-in-final-gra"
               type="number"
               min={0}
@@ -716,21 +706,20 @@ function CourseFormDialog({
               onChange={(e) => set("attendanceWeightPercent", e.target.value)}
             />
             <p className="text-xs text-muted-foreground">
-              0 means attendance doesn't affect the grade. Set to e.g. 10 to have attendance count
-              for 10% of each student's overall grade in this course, with assignments and quizzes
-              making up the rest.
+              {t("admin.courses.attendanceWeightHint")}
             </p>
           </div>
 
           {/* Live Class Toggle */}
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
-              <p className="text-sm font-medium">Live Class</p>
+              <p className="text-sm font-medium">{t("admin.courses.liveClass")}</p>
               <p className="text-xs text-muted-foreground">
-                Enable to schedule a live session for this course
+                {t("admin.courses.liveClassHint")}
               </p>
             </div>
             <Switch
+              aria-label={t("admin.courses.liveClass")}
               checked={form.isLive}
               onCheckedChange={(v) => set("isLive", v)}
             />
@@ -740,7 +729,7 @@ function CourseFormDialog({
           {form.isLive && (
             <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/10 p-3">
               <div className="space-y-1.5">
-                <Label htmlFor="admincourses-class-date-amp-time">Class Date &amp; Time</Label>
+                <Label htmlFor="admincourses-class-date-amp-time">{t("admin.courses.classDateTime")}</Label>
                 <Input id="admincourses-class-date-amp-time"
                   type="datetime-local"
                   value={form.classDate}
@@ -748,7 +737,7 @@ function CourseFormDialog({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="admincourses-end-time">End Time</Label>
+                <Label htmlFor="admincourses-end-time">{t("admin.courses.endTime")}</Label>
                 <Input id="admincourses-end-time"
                   type="datetime-local"
                   value={form.classEndTime}
@@ -760,12 +749,13 @@ function CourseFormDialog({
 
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
-              <p className="text-sm font-medium">Published</p>
+              <p className="text-sm font-medium">{t("admin.courses.published")}</p>
               <p className="text-xs text-muted-foreground">
-                Students can only see published courses
+                {t("admin.courses.publishedHint")}
               </p>
             </div>
             <Switch
+              aria-label={t("admin.courses.published")}
               checked={form.isPublished}
               onCheckedChange={(v) => set("isPublished", v)}
             />
@@ -774,11 +764,11 @@ function CourseFormDialog({
           {mode === "edit" && course && (
             <>
               <div className="space-y-2 pt-2 border-t">
-                <Label className="text-sm font-semibold">Enrolled Students</Label>
+                <Label className="text-sm font-semibold">{t("admin.courses.enrolledStudents")}</Label>
                 <CourseRosterTab courseId={course.id} />
               </div>
               <div className="space-y-2 pt-2 border-t">
-                <Label className="text-sm font-semibold">Tuition</Label>
+                <Label className="text-sm font-semibold">{t("admin.courses.tuition")}</Label>
                 <TuitionTab courseId={course.id} />
               </div>
             </>
@@ -786,11 +776,11 @@ function CourseFormDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button onClick={handleSubmit} disabled={isPending}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {mode === "create" ? "Create Course" : "Save Changes"}
+            {mode === "create" ? t("admin.courses.createCourse") : t("admin.courses.saveChanges")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -805,7 +795,7 @@ function InviteTeacherDialog() {
 
   const handleInvite = async () => {
     if (!email.trim()) {
-      toast.error("Email is required");
+      toast.error(t("admin.courses.emailRequired"));
       return;
     }
     setLoading(true);
@@ -823,13 +813,13 @@ function InviteTeacherDialog() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || err.message || "Failed to send invitation");
+        throw new Error(err.error || err.message || t("admin.courses.inviteFailed"));
       }
-      toast.success(`Invitation sent to ${email.trim()}`);
+      toast.success(t("admin.courses.invitationSent", { email: email.trim() }));
       setEmail("");
       setOpen(false);
     } catch (err: any) {
-      toast.error(err.message || "Failed to send invitation");
+      toast.error(err.message || t("admin.courses.inviteFailed"));
     } finally {
       setLoading(false);
     }
@@ -840,19 +830,19 @@ function InviteTeacherDialog() {
       <DialogTrigger asChild>
         <Button variant="outline">
           <UserPlus className="mr-2 h-4 w-4" />
-          Invite Teacher
+          {t("admin.courses.inviteTeacher")}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Invite Teacher</DialogTitle>
+          <DialogTitle>{t("admin.courses.inviteTeacher")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3 py-2">
           <p className="text-sm text-muted-foreground">
-            Enter the teacher's email address. They'll receive an invitation link to join your school.
+            {t("admin.courses.inviteDesc")}
           </p>
           <div className="space-y-1.5">
-            <Label htmlFor="admincourses-email-address">Email Address</Label>
+            <Label htmlFor="admincourses-email-address">{t("admin.courses.emailAddress")}</Label>
             <Input id="admincourses-email-address"
               type="email"
               placeholder="teacher@example.com"
@@ -864,11 +854,11 @@ function InviteTeacherDialog() {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)} disabled={loading}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button onClick={handleInvite} disabled={loading}>
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Send Invitation
+            {t("admin.courses.sendInvitation")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -900,10 +890,10 @@ export default function AdminCourses() {
       { id },
       {
         onSuccess: () => {
-          toast.success(`"${title}" deleted`);
+          toast.success(t("admin.courses.deleted", { title }));
           queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
         },
-        onError: (err: any) => toast.error(err.message || "Failed to delete course"),
+        onError: (err: any) => toast.error(err.message || t("admin.courses.deleteFailed")),
       }
     );
   };
@@ -914,7 +904,7 @@ export default function AdminCourses() {
         <Link href="/dashboard/admin">
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("admin.courses.backToDashboard")}
           </button>
         </Link>
       </div>
@@ -922,16 +912,16 @@ export default function AdminCourses() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Course Management</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.courses.title")}</h1>
             <p className="text-muted-foreground mt-0.5">
-              Create, edit and manage all school courses.
+              {t("admin.courses.subtitle")}
             </p>
           </div>
           <div className="flex items-center gap-2">
             <InviteTeacherDialog />
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
-              Create Course
+              {t("admin.courses.createCourse")}
             </Button>
           </div>
         </div>
@@ -941,7 +931,7 @@ export default function AdminCourses() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             className="pl-9"
-            placeholder="Search courses..."
+            placeholder={t("admin.courses.search")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -968,13 +958,13 @@ export default function AdminCourses() {
             ) : filtered.length === 0 ? (
               <div className="text-center py-20 text-muted-foreground">
                 <BookOpen className="h-10 w-10 mx-auto mb-3 opacity-30" />
-                <p className="font-medium">No courses found</p>
+                <p className="font-medium">{t("admin.courses.noneFound")}</p>
                 <p className="text-sm mt-1">
-                  {search ? "Try a different search." : "Create your first course to get started."}
+                  {search ? t("admin.courses.tryDifferent") : t("admin.courses.createFirst")}
                 </p>
                 {!search && (
                   <Button className="mt-4" size="sm" onClick={() => setCreateOpen(true)}>
-                    <Plus className="mr-2 h-4 w-4" /> Create Course
+                    <Plus className="mr-2 h-4 w-4" /> {t("admin.courses.createCourse")}
                   </Button>
                 )}
               </div>
@@ -982,12 +972,12 @@ export default function AdminCourses() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30">
-                    <TableHead className="font-semibold">Course</TableHead>
-                    <TableHead className="font-semibold">Teacher</TableHead>
-                    <TableHead className="font-semibold">Code & Term</TableHead>
-                    <TableHead className="font-semibold">Students</TableHead>
-                    <TableHead className="font-semibold">Status</TableHead>
-                    <TableHead className="font-semibold text-right">Actions</TableHead>
+                    <TableHead className="font-semibold">{t("admin.courses.colCourse")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.courses.colTeacher")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.courses.colCodeTerm")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.courses.colStudents")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.courses.colStatus")}</TableHead>
+                    <TableHead className="font-semibold text-right">{t("admin.courses.colActions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1011,11 +1001,11 @@ export default function AdminCourses() {
                                 {isLive ? (
                                   <Badge className="bg-destructive/10 text-destructive border-destructive/30 border text-xs gap-1">
                                     <Radio className="h-3 w-3" />
-                                    Live
+                                    {t("admin.courses.live")}
                                   </Badge>
                                 ) : (
                                   <Badge className="bg-muted text-muted-foreground border-border border text-xs">
-                                    Non-Live
+                                    {t("admin.courses.nonLive")}
                                   </Badge>
                                 )}
                               </div>
@@ -1034,7 +1024,7 @@ export default function AdminCourses() {
                               <span>{course.teacherName}</span>
                             </div>
                           ) : (
-                            <span className="text-sm text-muted-foreground italic">Unassigned</span>
+                            <span className="text-sm text-muted-foreground italic">{t("admin.courses.unassigned")}</span>
                           )}
                         </TableCell>
                         <TableCell>
@@ -1066,14 +1056,14 @@ export default function AdminCourses() {
                                 : "bg-muted text-muted-foreground border-border border"
                             }
                           >
-                            {course.isPublished ? "Published" : "Draft"}
+                            {course.isPublished ? t("admin.courses.published") : t("admin.courses.draft")}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
                             <CourseHistoryDialog course={course} />
-                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title="Modules & progress" asChild>
-                              <Link href={`/dashboard/admin/courses/${course.id}/modules`} aria-label="Modules & progress">
+                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title={t("admin.courses.modulesProgress")} asChild>
+                              <Link href={`/dashboard/admin/courses/${course.id}/modules`} aria-label={t("admin.courses.modulesProgress")}>
                                 <Layers className="h-3.5 w-3.5" />
                               </Link>
                             </Button>
@@ -1081,6 +1071,7 @@ export default function AdminCourses() {
                               variant="ghost"
                               size="sm"
                               className="h-8 w-8 p-0"
+                              aria-label={t("admin.courses.editLabel", { title: course.title })}
                               onClick={() => setEditCourse(course)}
                             >
                               <Pencil className="h-3.5 w-3.5" />
@@ -1091,6 +1082,7 @@ export default function AdminCourses() {
                                   variant="ghost"
                                   size="sm"
                                   className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/20"
+                                  aria-label={t("admin.courses.deleteLabel", { title: course.title })}
                                   disabled={deleteCourse.isPending}
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
@@ -1098,19 +1090,18 @@ export default function AdminCourses() {
                               </AlertDialogTrigger>
                               <AlertDialogContent>
                                 <AlertDialogHeader>
-                                  <AlertDialogTitle>Delete Course?</AlertDialogTitle>
+                                  <AlertDialogTitle>{t("admin.courses.deleteTitle")}</AlertDialogTitle>
                                   <AlertDialogDescription>
-                                    Are you sure you want to delete{" "}
-                                    <strong>{course.title}</strong>? This action cannot be undone.
+                                    <Rich text={t("admin.courses.deleteDesc", { title: course.title })} tags={{ b: (s) => <strong>{s}</strong> }} />
                                   </AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
-                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                                   <AlertDialogAction
                                     className="bg-destructive hover:bg-destructive/90"
                                     onClick={() => handleDelete(course.id, course.title)}
                                   >
-                                    Delete
+                                    {t("common.delete")}
                                   </AlertDialogAction>
                                 </AlertDialogFooter>
                               </AlertDialogContent>

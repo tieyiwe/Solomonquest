@@ -2,6 +2,7 @@ import { useParams, Link } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { TranscriptDocument } from "@/pages/student/StudentTranscript";
 import { ArrowLeft } from "lucide-react";
+import { t } from "@/i18n";
 
 export default function AdminStudentTranscript() {
   const params = useParams<{ id: string }>();
@@ -13,7 +14,7 @@ export default function AdminStudentTranscript() {
         <Link href="/dashboard/admin/users">
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Users
+            {t("admin.transcript.backToUsers")}
           </button>
         </Link>
       </div>

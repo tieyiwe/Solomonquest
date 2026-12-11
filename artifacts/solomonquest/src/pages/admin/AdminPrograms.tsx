@@ -52,6 +52,8 @@ import type { Program } from "@workspace/api-client-react";
 import { LoadingRows } from "@/components/common/States";
 import { CURRENCIES, formatMoney } from "@/lib/admissions";
 import { useQuery } from "@tanstack/react-query";
+import { Rich } from "@/components/accounting/Rich";
+import { t } from "@/i18n";
 
 interface ProgramFormData {
   name: string;
@@ -95,7 +97,7 @@ function ProgramRosterTab({ programId }: { programId: string }) {
   return (
     <div>
       {students.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No students enrolled in this program's courses yet.</p>
+        <p className="text-sm text-muted-foreground">{t("admin.programs.noRoster")}</p>
       ) : (
         <ul className="divide-y rounded-lg border">
           {students.map((s) => (
@@ -204,20 +206,20 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
           });
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw new Error(err.error || "Failed to update price");
+            throw new Error(err.error || t("admin.programs.updatePriceFailed"));
           }
         }
-        toast.success("Program is free");
+        toast.success(t("admin.programs.isFree"));
         onSaved?.();
         return;
       }
       const value = parseFloat(amount);
       if (!amount.trim() || !Number.isFinite(value) || value <= 0) {
-        toast.error("Enter a price above 0, or choose Free");
+        toast.error(t("admin.programs.priceAboveZero"));
         return;
       }
       if (!allowFull && !allowInstallments) {
-        toast.error("Enable at least one payment option");
+        toast.error(t("admin.programs.enableOption"));
         return;
       }
       const res = await apiFetch("/api/tuition-plans", {
@@ -234,14 +236,14 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to save price");
+        throw new Error(err.error || t("admin.programs.savePriceFailed"));
       }
       const data = await res.json();
       setExistingPlanId(data.id);
-      toast.success("Price saved");
+      toast.success(t("admin.programs.priceSaved"));
       onSaved?.();
     } catch (err: any) {
-      toast.error(err.message || "Failed to save price");
+      toast.error(err.message || t("admin.programs.savePriceFailed"));
     } finally {
       setSaving(false);
     }
@@ -251,10 +253,10 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
 
   return (
     <div className="space-y-4" data-testid="program-price-form">
-      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Program price">
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("admin.programs.programPrice")}>
         {[
-          { v: false, label: "Free", hint: "No tuition" },
-          { v: true, label: "Paid", hint: "Set a price" },
+          { v: false, label: t("admin.programs.free"), hint: t("admin.programs.noTuition") },
+          { v: true, label: t("admin.programs.paid"), hint: t("admin.programs.setPrice") },
         ].map((o) => (
           <button
             key={o.label}
@@ -274,11 +276,11 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
         <>
           <div className="grid grid-cols-[1fr_110px] gap-2">
             <div className="space-y-1.5">
-              <Label htmlFor="adminprograms-tuition-amount">Price</Label>
+              <Label htmlFor="adminprograms-tuition-amount">{t("admin.programs.price")}</Label>
               <Input id="adminprograms-tuition-amount" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="adminprograms-tuition-currency">Currency</Label>
+              <Label htmlFor="adminprograms-tuition-currency">{t("admin.programs.currency")}</Label>
               <select
                 id="adminprograms-tuition-currency"
                 className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm"
@@ -292,38 +294,37 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="adminprograms-pricing-note">Pricing note (optional)</Label>
-            <Input id="adminprograms-pricing-note" maxLength={200} placeholder="e.g. Includes books and lab materials" value={note} onChange={(e) => setNote(e.target.value)} />
+            <Label htmlFor="adminprograms-pricing-note">{t("admin.programs.pricingNote")}</Label>
+            <Input id="adminprograms-pricing-note" maxLength={200} placeholder={t("admin.programs.pricingNotePlaceholder")} value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
-              <p className="text-sm font-medium">Allow full payment</p>
-              <p className="text-xs text-muted-foreground">Pay the whole price at once</p>
+              <p className="text-sm font-medium">{t("admin.programs.allowFull")}</p>
+              <p className="text-xs text-muted-foreground">{t("admin.programs.allowFullHint")}</p>
             </div>
-            <Switch checked={allowFull} onCheckedChange={setAllowFull} aria-label="Allow full payment" />
+            <Switch checked={allowFull} onCheckedChange={setAllowFull} aria-label={t("admin.programs.allowFull")} />
           </div>
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
-              <p className="text-sm font-medium">Allow installments</p>
-              <p className="text-xs text-muted-foreground">Split it into monthly payments</p>
+              <p className="text-sm font-medium">{t("admin.programs.allowInstallments")}</p>
+              <p className="text-xs text-muted-foreground">{t("admin.programs.allowInstallmentsHint")}</p>
             </div>
-            <Switch checked={allowInstallments} onCheckedChange={setAllowInstallments} aria-label="Allow installments" />
+            <Switch checked={allowInstallments} onCheckedChange={setAllowInstallments} aria-label={t("admin.programs.allowInstallments")} />
           </div>
           {allowInstallments && (
             <div className="space-y-1.5 pl-3 border-l-2">
-              <Label htmlFor="adminprograms-number-of-installments">Number of installments</Label>
+              <Label htmlFor="adminprograms-number-of-installments">{t("admin.programs.installmentCount")}</Label>
               <Input id="adminprograms-number-of-installments" type="number" min="2" value={installmentCount} onChange={(e) => setInstallmentCount(e.target.value)} className="max-w-[120px]" />
             </div>
           )}
         </>
       )}
       <p className="text-xs text-muted-foreground">
-        Shown on your school page and the application form. When an application to this program is approved, the
-        student gets this tuition on their Tuition page.
+        {t("admin.programs.priceShownNote")}
       </p>
       <Button onClick={handleSave} disabled={saving} size="sm">
         {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-        Save price
+        {t("admin.programs.savePrice")}
       </Button>
     </div>
   );
@@ -331,17 +332,17 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
 
 /** Price shown in the Programs list; opens the price editor. */
 function ProgramPriceCell({ plan, onClick }: { plan: TuitionPlan | undefined; onClick: () => void }) {
-  const label = plan && plan.amountCents > 0 ? formatMoney(plan.amountCents, plan.currency) : "Free";
+  const label = plan && plan.amountCents > 0 ? formatMoney(plan.amountCents, plan.currency) : t("admin.programs.free");
   return (
     <button
       type="button"
       onClick={onClick}
       className="inline-flex flex-col items-start rounded-md px-2 py-1 -mx-2 text-left hover:bg-muted"
-      aria-label={`Price: ${label}. Edit price`}
+      aria-label={t("admin.programs.priceAria", { label })}
     >
       <span className={`text-sm font-medium ${plan && plan.amountCents > 0 ? "text-foreground" : "text-success"}`}>{label}</span>
       {plan && plan.amountCents > 0 && plan.allowInstallments && (
-        <span className="text-[11px] text-muted-foreground">{plan.allowFullPayment ? "or " : ""}{plan.installmentCount} installments</span>
+        <span className="text-[11px] text-muted-foreground">{plan.allowFullPayment ? t("admin.programs.orInstallments", { count: plan.installmentCount }) : t("admin.programs.installments", { count: plan.installmentCount })}</span>
       )}
       {plan?.pricingNote && <span className="text-[11px] text-muted-foreground line-clamp-1 max-w-[160px]">{plan.pricingNote}</span>}
     </button>
@@ -382,7 +383,7 @@ function ProgramFormDialog({
 
   const handleSubmit = () => {
     if (!form.name.trim()) {
-      toast.error("Program name is required");
+      toast.error(t("admin.programs.nameRequired"));
       return;
     }
 
@@ -399,12 +400,12 @@ function ProgramFormDialog({
         { data: payload },
         {
           onSuccess: () => {
-            toast.success("Program created");
+            toast.success(t("admin.programs.created"));
             queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
             onOpenChange(false);
             setForm(defaultForm);
           },
-          onError: (err: any) => toast.error(err.message || "Failed to create program"),
+          onError: (err: any) => toast.error(err.message || t("admin.programs.createFailed")),
         }
       );
     } else if (program) {
@@ -412,11 +413,11 @@ function ProgramFormDialog({
         { id: program.id, data: payload },
         {
           onSuccess: () => {
-            toast.success("Program updated");
+            toast.success(t("admin.programs.updated"));
             queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
             onOpenChange(false);
           },
-          onError: (err: any) => toast.error(err.message || "Failed to update program"),
+          onError: (err: any) => toast.error(err.message || t("admin.programs.updateFailed")),
         }
       );
     }
@@ -428,28 +429,28 @@ function ProgramFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{mode === "create" ? "Create New Program" : "Edit Program"}</DialogTitle>
+          <DialogTitle>{mode === "create" ? t("admin.programs.createTitle") : t("admin.programs.editTitle")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <Label htmlFor="adminprograms-program-name">Program Name *</Label>
+            <Label htmlFor="adminprograms-program-name">{t("admin.programs.programName")}</Label>
             <Input id="adminprograms-program-name"
-              placeholder="Bachelor of Science in Nursing"
+              placeholder={t("admin.programs.namePlaceholder")}
               value={form.name}
               onChange={(e) => set("name", e.target.value)}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="adminprograms-description">Description</Label>
+            <Label htmlFor="adminprograms-description">{t("admin.programs.description")}</Label>
             <Textarea id="adminprograms-description"
-              placeholder="Brief description of the program..."
+              placeholder={t("admin.programs.descriptionPlaceholder")}
               rows={3}
               value={form.description}
               onChange={(e) => set("description", e.target.value)}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="adminprograms-program-code">Program Code</Label>
+            <Label htmlFor="adminprograms-program-code">{t("admin.programs.code")}</Label>
             <Input id="adminprograms-program-code"
               placeholder="BSN"
               value={form.code}
@@ -457,18 +458,18 @@ function ProgramFormDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="adminprograms-level">Level</Label>
+            <Label htmlFor="adminprograms-level">{t("admin.programs.level")}</Label>
             <Input id="adminprograms-level"
-              placeholder="Undergraduate, Graduate, etc."
+              placeholder={t("admin.programs.levelPlaceholder")}
               value={form.level}
               onChange={(e) => set("level", e.target.value)}
             />
           </div>
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
-              <p className="text-sm font-medium">Active</p>
+              <p className="text-sm font-medium">{t("admin.programs.active")}</p>
               <p className="text-xs text-muted-foreground">
-                Inactive programs are hidden from course creation
+                {t("admin.programs.activeHint")}
               </p>
             </div>
             <Switch checked={form.isActive} onCheckedChange={(v) => set("isActive", v)} />
@@ -477,11 +478,11 @@ function ProgramFormDialog({
           {mode === "edit" && program && (
             <>
               <div className="space-y-2 pt-2 border-t">
-                <Label className="text-sm font-semibold">Enrolled Students</Label>
+                <Label className="text-sm font-semibold">{t("admin.programs.enrolledStudents")}</Label>
                 <ProgramRosterTab programId={program.id} />
               </div>
               <div className="space-y-2 pt-2 border-t">
-                <Label className="text-sm font-semibold">Price</Label>
+                <Label className="text-sm font-semibold">{t("admin.programs.price")}</Label>
                 <ProgramTuitionTab programId={program.id} onSaved={onPriceSaved} />
               </div>
             </>
@@ -489,11 +490,11 @@ function ProgramFormDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button onClick={handleSubmit} disabled={isPending}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {mode === "create" ? "Create Program" : "Save Changes"}
+            {mode === "create" ? t("admin.programs.createProgram") : t("admin.programs.saveChanges")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -539,10 +540,10 @@ export default function AdminPrograms() {
       { id },
       {
         onSuccess: () => {
-          toast.success(`"${name}" deleted`);
+          toast.success(t("admin.programs.deleted", { name }));
           queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
         },
-        onError: (err: any) => toast.error(err.message || "Failed to delete program"),
+        onError: (err: any) => toast.error(err.message || t("admin.programs.deleteFailed")),
       }
     );
   };
@@ -553,22 +554,21 @@ export default function AdminPrograms() {
         <Link href="/dashboard/admin">
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("admin.programs.backToDashboard")}
           </button>
         </Link>
       </div>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Programs</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.programs.title")}</h1>
             <p className="text-muted-foreground mt-0.5">
-              Group courses into a program. Enrolling in one course auto-enrolls students into
-              every course in the same program, and gives them a shared program chat.
+              {t("admin.programs.subtitle")}
             </p>
           </div>
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="mr-2 h-4 w-4" />
-            Create Program
+            {t("admin.programs.createProgram")}
           </Button>
         </div>
 
@@ -576,7 +576,7 @@ export default function AdminPrograms() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             className="pl-9"
-            placeholder="Search programs..."
+            placeholder={t("admin.programs.search")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -600,13 +600,13 @@ export default function AdminPrograms() {
             ) : filtered.length === 0 ? (
               <div className="text-center py-20 text-muted-foreground">
                 <Layers className="h-10 w-10 mx-auto mb-3 opacity-30" />
-                <p className="font-medium">No programs found</p>
+                <p className="font-medium">{t("admin.programs.noneFound")}</p>
                 <p className="text-sm mt-1">
-                  {search ? "Try a different search." : "Create your first program to get started."}
+                  {search ? t("admin.programs.tryDifferent") : t("admin.programs.createFirst")}
                 </p>
                 {!search && (
                   <Button className="mt-4" size="sm" onClick={() => setCreateOpen(true)}>
-                    <Plus className="mr-2 h-4 w-4" /> Create Program
+                    <Plus className="mr-2 h-4 w-4" /> {t("admin.programs.createProgram")}
                   </Button>
                 )}
               </div>
@@ -614,12 +614,12 @@ export default function AdminPrograms() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30">
-                    <TableHead className="font-semibold">Program</TableHead>
-                    <TableHead className="font-semibold">Code & Level</TableHead>
-                    <TableHead className="font-semibold">Courses</TableHead>
-                    <TableHead className="font-semibold">Price</TableHead>
-                    <TableHead className="font-semibold">Status</TableHead>
-                    <TableHead className="font-semibold text-right">Actions</TableHead>
+                    <TableHead className="font-semibold">{t("admin.programs.colProgram")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.programs.colCodeLevel")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.programs.colCourses")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.programs.price")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.programs.colStatus")}</TableHead>
+                    <TableHead className="font-semibold text-right">{t("admin.programs.colActions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -672,7 +672,7 @@ export default function AdminPrograms() {
                               : "bg-muted text-muted-foreground border-border border"
                           }
                         >
-                          {program.isActive ? "Active" : "Inactive"}
+                          {program.isActive ? t("admin.programs.active") : t("admin.programs.inactive")}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
@@ -681,6 +681,7 @@ export default function AdminPrograms() {
                             variant="ghost"
                             size="sm"
                             className="h-8 w-8 p-0"
+                            aria-label={t("admin.programs.editLabel", { name: program.name })}
                             onClick={() => setEditProgram(program)}
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -691,6 +692,7 @@ export default function AdminPrograms() {
                                 variant="ghost"
                                 size="sm"
                                 className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/20"
+                                aria-label={t("admin.programs.deleteLabel", { name: program.name })}
                                 disabled={deleteProgram.isPending}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -698,20 +700,18 @@ export default function AdminPrograms() {
                             </AlertDialogTrigger>
                             <AlertDialogContent>
                               <AlertDialogHeader>
-                                <AlertDialogTitle>Delete Program?</AlertDialogTitle>
+                                <AlertDialogTitle>{t("admin.programs.deleteTitle")}</AlertDialogTitle>
                                 <AlertDialogDescription>
-                                  Are you sure you want to delete <strong>{program.name}</strong>?
-                                  This action cannot be undone. Move or delete any courses still
-                                  assigned to this program first.
+                                  <Rich text={t("admin.programs.deleteDesc", { name: program.name })} tags={{ b: (s) => <strong>{s}</strong> }} />
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                                 <AlertDialogAction
                                   className="bg-destructive hover:bg-destructive/90"
                                   onClick={() => handleDelete(program.id, program.name)}
                                 >
-                                  Delete
+                                  {t("common.delete")}
                                 </AlertDialogAction>
                               </AlertDialogFooter>
                             </AlertDialogContent>
@@ -744,7 +744,7 @@ export default function AdminPrograms() {
       <Dialog open={!!priceProgram} onOpenChange={(v) => { if (!v) setPriceProgram(null); }}>
         <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Price · {priceProgram?.name}</DialogTitle>
+            <DialogTitle>{t("admin.programs.priceTitle", { name: priceProgram?.name })}</DialogTitle>
           </DialogHeader>
           {priceProgram && (
             <ProgramTuitionTab
