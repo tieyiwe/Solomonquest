@@ -1,0 +1,12 @@
+{
+  "lessonVideo": "Video de la lección",
+  "complete": "¡Video completado!",
+  "proceed": "Ya puedes pasar al siguiente paso.",
+  "cannotSkip": "No puedes adelantar el video",
+  "play": "Reproducir",
+  "pause": "Pausar",
+  "mute": "Silenciar",
+  "unmute": "Activar sonido",
+  "remaining": "Quedan {{time}}",
+  "watched": "Visto"
+}

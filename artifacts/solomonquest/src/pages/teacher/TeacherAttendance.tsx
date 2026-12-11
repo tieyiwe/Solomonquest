@@ -27,6 +27,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import PageHeader from "@/components/layout/PageHeader";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
 
 interface StudentAttendance {
   id: string;
@@ -45,7 +47,7 @@ interface AttendanceResponse {
 
 function formatTime(isoString: string | null): string {
   if (!isoString) return "—";
-  return new Date(isoString).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return formatDate(isoString, { hour: "2-digit", minute: "2-digit" });
 }
 
 function todayISO(): string {
@@ -84,13 +86,13 @@ export default function TeacherAttendance() {
       );
       if (!res.ok) {
         const json = await res.json();
-        setAttError(json.error ?? "Failed to load attendance");
+        setAttError(json.error ?? t("teacher.attendance.loadError"));
         setAttendance(null);
       } else {
         setAttendance(await res.json());
       }
     } catch {
-      setAttError("Network error");
+      setAttError(t("course.checkin.networkError"));
     } finally {
       setLoadingAttendance(false);
     }
@@ -139,28 +141,28 @@ export default function TeacherAttendance() {
         <Link href="/dashboard/teacher">
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("teacher.backToDashboard")}
           </button>
         </Link>
       </div>
       <div className="space-y-6 max-w-5xl mx-auto">
         <PageHeader
           icon={CalendarCheck}
-          title="Attendance"
-          description="View and manage student attendance per class session."
+          title={t("teacher.attendance.title")}
+          description={t("teacher.attendance.description")}
         />
 
         {/* Filters */}
         <Card>
           <CardContent className="pt-5 flex flex-col sm:flex-row gap-4">
             <div className="flex-1 space-y-1">
-              <Label>Course</Label>
+              <Label>{t("teacher.attendance.course")}</Label>
               {coursesLoading ? (
                 <Skeleton className="h-9 w-full" />
               ) : (
                 <Select value={selectedCourse} onValueChange={setSelectedCourse}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select a course..." />
+                    <SelectValue placeholder={t("teacher.attendance.selectCoursePlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
                     {courses.map((c) => (
@@ -174,7 +176,7 @@ export default function TeacherAttendance() {
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="teacherattendance-date">Date</Label>
+              <Label htmlFor="teacherattendance-date">{t("teacher.attendance.date")}</Label>
               <Input id="teacherattendance-date"
                 type="date"
                 value={selectedDate}
@@ -185,7 +187,7 @@ export default function TeacherAttendance() {
 
             <div className="flex items-end">
               <Button onClick={fetchAttendance} disabled={!selectedCourse || loadingAttendance} variant="outline">
-                {loadingAttendance ? "Loading..." : "Refresh"}
+                {loadingAttendance ? t("common.loading") : t("teacher.attendance.refresh")}
               </Button>
             </div>
           </CardContent>
@@ -196,10 +198,10 @@ export default function TeacherAttendance() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base">
-                {attendance.total_checked_in} / {attendance.total_enrolled} students checked in ({pct}%)
+                {t("teacher.attendance.summary", { checked: attendance.total_checked_in, total: attendance.total_enrolled, pct })}
               </CardTitle>
               <CardDescription>
-                {selectedDate === todayISO() ? "Today's session" : `Session on ${selectedDate}`}
+                {selectedDate === todayISO() ? t("teacher.attendance.todaySession") : t("teacher.attendance.sessionOn", { date: formatDate(`${selectedDate}T12:00:00`) })}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -215,7 +217,7 @@ export default function TeacherAttendance() {
 
         {/* Attendance Table */}
         {!selectedCourse && (
-          <p className="text-muted-foreground text-sm">Select a course to view attendance.</p>
+          <p className="text-muted-foreground text-sm">{t("teacher.attendance.selectCourse")}</p>
         )}
 
         {selectedCourse && loadingAttendance && (
@@ -233,18 +235,18 @@ export default function TeacherAttendance() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Student</TableHead>
-                  <TableHead>ID</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Check-in Time</TableHead>
-                  <TableHead className="text-right">Override</TableHead>
+                  <TableHead>{t("common.roles.student")}</TableHead>
+                  <TableHead>{t("teacher.attendance.id")}</TableHead>
+                  <TableHead>{t("teacher.attendance.status")}</TableHead>
+                  <TableHead>{t("teacher.attendance.checkinTime")}</TableHead>
+                  <TableHead className="text-right">{t("teacher.attendance.override")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {attendance.students.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
-                      No students enrolled in this course.
+                      {t("teacher.attendance.noStudents")}
                     </TableCell>
                   </TableRow>
                 )}
@@ -254,15 +256,15 @@ export default function TeacherAttendance() {
                     <TableCell className="text-muted-foreground text-sm">{student.unique_student_id ?? "—"}</TableCell>
                     <TableCell>
                       {student.checked_in ? (
-                        <Badge className="bg-success/10 text-success border-success/30">Present</Badge>
+                        <Badge className="bg-success/10 text-success border-success/30">{t("teacher.attendance.present")}</Badge>
                       ) : (
-                        <Badge variant="outline" className="text-muted-foreground">Not checked in</Badge>
+                        <Badge variant="outline" className="text-muted-foreground">{t("teacher.attendance.notCheckedIn")}</Badge>
                       )}
                     </TableCell>
                     <TableCell className="text-muted-foreground text-sm">{formatTime(student.checked_in_at)}</TableCell>
                     <TableCell className="text-right space-x-2">
                       {overrideLoading[student.id] ? (
-                        <span className="text-xs text-muted-foreground">Updating...</span>
+                        <span className="text-xs text-muted-foreground">{t("teacher.attendance.updating")}</span>
                       ) : (
                         <>
                           <Button
@@ -272,7 +274,7 @@ export default function TeacherAttendance() {
                             onClick={() => handleOverride(student.id, student.attendance_id, "present")}
                             disabled={student.checked_in}
                           >
-                            Mark Present
+                            {t("teacher.attendance.markPresent")}
                           </Button>
                           <Button
                             size="sm"
@@ -280,7 +282,7 @@ export default function TeacherAttendance() {
                             onClick={() => handleOverride(student.id, student.attendance_id, "absent")}
                             disabled={!student.checked_in}
                           >
-                            Mark Absent
+                            {t("teacher.attendance.markAbsent")}
                           </Button>
                         </>
                       )}

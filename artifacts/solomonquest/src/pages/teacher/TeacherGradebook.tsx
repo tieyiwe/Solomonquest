@@ -59,6 +59,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/common/States";
 import { HelpLink } from "@/help/components/HelpLink";
+import { t } from "@/i18n";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -114,7 +115,7 @@ function exportCSV(
   assignments: { id: string; title: string; pointsPossible?: number | null }[],
   submissionMap: Record<string, Record<string, { grade: number | null }>>
 ) {
-  const headers = ["Student", "Email", ...assignments.map((a) => a.title), "Average (%)"];
+  const headers = [t("common.roles.student"), t("teacher.gradebook.email"), ...assignments.map((a) => a.title), t("teacher.gradebook.averagePct")];
   const rows = students.map((s) => {
     const grades = assignments.map((a) => submissionMap[s.id]?.[a.id]?.grade ?? null);
     const avg = calcAverage(
@@ -172,7 +173,7 @@ function GradingPanel({
       const { supabase } = await import("@/lib/supabase");
       const { data: { session } } = await supabase.auth.getSession();
       const pdfResp = await fetch(selection.fileUrl);
-      if (!pdfResp.ok) throw new Error("Could not fetch PDF file");
+      if (!pdfResp.ok) throw new Error(t("teacher.gradebook.fetchPdfError"));
       const pdfBlob = await pdfResp.blob();
       const filename = selection.fileUrl.split("/").pop() || "submission.pdf";
       const formData = new FormData();
@@ -184,7 +185,7 @@ function GradingPanel({
       });
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({}));
-        throw new Error(err.error || "Conversion failed");
+        throw new Error(err.error || t("teacher.gradebook.conversionFailed"));
       }
       const blob = await resp.blob();
       const url = URL.createObjectURL(blob);
@@ -193,9 +194,9 @@ function GradingPanel({
       a.download = filename.replace(/\.pdf$/i, ".docx");
       a.click();
       URL.revokeObjectURL(url);
-      toast.success("Converted! Download started.");
+      toast.success(t("teacher.gradebook.converted"));
     } catch (err: any) {
-      toast.error(err.message || "Failed to convert PDF");
+      toast.error(err.message || t("teacher.gradebook.convertError"));
     } finally {
       setConverting(false);
     }
@@ -220,7 +221,7 @@ function GradingPanel({
 
   const handleSave = () => {
     if (!selection?.submissionId) {
-      toast.error("No submission to grade");
+      toast.error(t("teacher.gradebook.noSubmissionToGrade"));
       return;
     }
 
@@ -229,7 +230,7 @@ function GradingPanel({
       for (const c of selection!.rubric!) {
         const score = Number(rubricInputs[c.id]);
         if (!Number.isFinite(score) || score < 0 || score > c.maxPoints) {
-          toast.error(`Score for "${c.name}" must be between 0 and ${c.maxPoints}`);
+          toast.error(t("teacher.gradebook.scoreRange", { name: c.name, max: c.maxPoints }));
           return;
         }
         rubricScores[c.id] = score;
@@ -238,10 +239,10 @@ function GradingPanel({
         { id: selection.submissionId, data: { rubricScores, feedback } as any },
         {
           onSuccess: () => {
-            toast.success("Grade saved");
+            toast.success(t("teacher.gradebook.gradeSaved"));
             onSaved();
           },
-          onError: () => toast.error("Failed to save grade"),
+          onError: () => toast.error(t("teacher.gradebook.gradeSaveError")),
         }
       );
       return;
@@ -249,17 +250,17 @@ function GradingPanel({
 
     const numGrade = parseFloat(grade);
     if (isNaN(numGrade)) {
-      toast.error("Enter a valid grade");
+      toast.error(t("teacher.gradebook.enterValidGrade"));
       return;
     }
     gradeSubmission.mutate(
       { id: selection.submissionId, data: { grade: numGrade, feedback } },
       {
         onSuccess: () => {
-          toast.success("Grade saved");
+          toast.success(t("teacher.gradebook.gradeSaved"));
           onSaved();
         },
-        onError: () => toast.error("Failed to save grade"),
+        onError: () => toast.error(t("teacher.gradebook.gradeSaveError")),
       }
     );
   };
@@ -281,7 +282,7 @@ function GradingPanel({
               <SheetDescription className="mt-0.5">
                 {selection?.studentName}
                 {selection?.pointsPossible != null && (
-                  <span className="ml-2 text-xs">({selection.pointsPossible} pts possible)</span>
+                  <span className="ml-2 text-xs">{t("teacher.gradebook.ptsPossible", { count: selection.pointsPossible })}</span>
                 )}
               </SheetDescription>
             </div>
@@ -292,7 +293,7 @@ function GradingPanel({
           {/* Submission content */}
           <div>
             <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2 block">
-              Submission
+              {t("teacher.gradebook.submission")}
             </Label>
             {selection?.content ? (
               <div className="rounded-lg border bg-muted/30 p-4 text-sm whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto">
@@ -302,7 +303,7 @@ function GradingPanel({
               <div className="rounded-lg border border-dashed p-6 text-center">
                 <FileText className="h-6 w-6 mx-auto text-muted-foreground/50 mb-2" />
                 <p className="text-sm text-muted-foreground">
-                  {selection?.submissionId ? "No text content available" : "No submission yet"}
+                  {selection?.submissionId ? t("teacher.gradebook.noTextContent") : t("teacher.gradebook.noSubmissionYet")}
                 </p>
               </div>
             )}
@@ -314,7 +315,7 @@ function GradingPanel({
                   rel="noopener noreferrer"
                   className="text-xs text-primary hover:underline flex items-center gap-1"
                 >
-                  <FileText className="h-3.5 w-3.5" /> View PDF
+                  <FileText className="h-3.5 w-3.5" /> {t("teacher.gradebook.viewPdf")}
                 </a>
                 <Button
                   size="sm"
@@ -324,7 +325,7 @@ function GradingPanel({
                   className="ml-auto text-xs h-7 gap-1.5"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  {converting ? "Converting…" : "Convert to Word"}
+                  {converting ? t("teacher.gradebook.converting") : t("teacher.gradebook.convertToWord")}
                 </Button>
               </div>
             )}
@@ -332,11 +333,11 @@ function GradingPanel({
 
           {selection?.submittedLate && (
             <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground">
-              <span className="font-semibold">Submitted late</span>
-              {selection.daysLate ? ` (${selection.daysLate} day${selection.daysLate === 1 ? "" : "s"})` : ""}.{" "}
+              <span className="font-semibold">{t("teacher.gradebook.submittedLate")}</span>
+              {selection.daysLate ? ` (${t("teacher.gradebook.days", { count: selection.daysLate })})` : ""}.{" "}
               {selection.latePenaltyPercent
-                ? `Enter the score before penalty — a ${selection.latePenaltyPercent}% late penalty is applied on save.`
-                : "Any late penalty set on the assignment is applied when you save."}
+                ? t("teacher.gradebook.latePenaltyHint", { pct: selection.latePenaltyPercent })
+                : t("teacher.gradebook.latePenaltyAny")}
             </div>
           )}
 
@@ -344,7 +345,7 @@ function GradingPanel({
           {hasRubric ? (
             <div className="space-y-2">
               <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Rubric
+                {t("teacher.gradebook.rubric")}
               </Label>
               <div className="space-y-2">
                 {selection!.rubric!.map((c) => (
@@ -360,12 +361,12 @@ function GradingPanel({
                       className="w-20"
                       disabled={!selection?.submissionId}
                     />
-                    <span className="text-xs text-muted-foreground w-16 shrink-0">/ {c.maxPoints} pts</span>
+                    <span className="text-xs text-muted-foreground w-16 shrink-0">/ {t("quiz.pts", { count: c.maxPoints })}</span>
                   </div>
                 ))}
               </div>
               <div className="flex items-center justify-between pt-1 border-t">
-                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Total</span>
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("teacher.gradebook.total")}</span>
                 <span className={cn("text-sm", gradeColor(rubricMax ? Math.round((rubricTotal! / rubricMax) * 100) : null))}>
                   {rubricTotal} / {rubricMax}
                 </span>
@@ -374,7 +375,7 @@ function GradingPanel({
           ) : (
             <div className="space-y-2">
               <Label htmlFor="grade-input" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Grade
+                {t("teacher.gradebook.gradeNoun")}
               </Label>
               <div className="flex items-center gap-3">
                 <Input
@@ -401,13 +402,13 @@ function GradingPanel({
           {/* Feedback */}
           <div className="space-y-2">
             <Label htmlFor="feedback-input" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Feedback
+              {t("teacher.gradebook.feedback")}
             </Label>
             <Textarea
               id="feedback-input"
               value={feedback}
               onChange={(e) => setFeedback(e.target.value)}
-              placeholder="Write feedback for the student..."
+              placeholder={t("teacher.gradebook.feedbackPlaceholder")}
               rows={5}
               disabled={!selection?.submissionId}
             />
@@ -420,10 +421,10 @@ function GradingPanel({
             disabled={!selection?.submissionId || (!hasRubric && grade === "") || gradeSubmission.isPending}
             className="flex-1"
           >
-            {gradeSubmission.isPending ? "Saving..." : "Save Grade"}
+            {gradeSubmission.isPending ? t("common.saving") : t("teacher.gradebook.saveGrade")}
           </Button>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </Button>
         </div>
       </SheetContent>
@@ -569,12 +570,12 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
         {/* Toolbar */}
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
-            {studentList.length} student{studentList.length !== 1 ? "s" : ""} •{" "}
-            {assignmentList.length} assignment{assignmentList.length !== 1 ? "s" : ""}
+            {t("teacher.gradebook.students", { count: studentList.length })} •{" "}
+            {t("teacher.gradebook.assignments", { count: assignmentList.length })}
           </p>
           <Button variant="outline" size="sm" onClick={handleExportCSV}>
             <Download className="h-3.5 w-3.5 mr-1.5" />
-            Export CSV
+            {t("teacher.gradebook.exportCsv")}
           </Button>
         </div>
 
@@ -582,7 +583,7 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
         {studentList.length === 0 ? (
           <div className="text-center py-10 border border-dashed rounded-lg">
             <Users className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
-            <EmptyState compact icon={Users} title="No students enrolled yet" description="Grades appear once students join this course." />
+            <EmptyState compact icon={Users} title={t("teacher.gradebook.noStudentsTitle")} description={t("teacher.gradebook.noStudentsBody")} />
           </div>
         ) : (
           <div className="rounded-lg border overflow-x-auto">
@@ -590,18 +591,18 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
               <TableHeader>
                 <TableRow className="bg-muted/30">
                   <TableHead className="min-w-[180px] sticky left-0 bg-muted/30 z-10">
-                    Student
+                    {t("common.roles.student")}
                   </TableHead>
                   {assignmentList.map((a) => (
                     <TableHead key={a.id} className="min-w-[130px] text-center text-xs">
                       <div className="font-medium line-clamp-2">{a.title}</div>
                       {a.pointsPossible != null && (
-                        <div className="text-muted-foreground font-normal">{a.pointsPossible} pts</div>
+                        <div className="text-muted-foreground font-normal">{t("quiz.pts", { count: a.pointsPossible })}</div>
                       )}
                     </TableHead>
                   ))}
                   <TableHead className="min-w-[90px] text-center text-xs font-semibold">
-                    Average
+                    {t("course.progress.average")}
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -659,15 +660,15 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
                                   <span className={cn("text-xs", gradeColor(pct))}>{pct}%</span>
                                 )}
                                 {sub!.latePenaltyPercent > 0 && (
-                                  <span className="text-[11px] font-medium text-warning" title={`Raw score ${sub!.rawGrade ?? "?"} before late penalty`}>
-                                    Late −{sub!.latePenaltyPercent}%
+                                  <span className="text-[11px] font-medium text-warning" title={t("teacher.gradebook.rawScore", { score: sub!.rawGrade ?? "?" })}>
+                                    {t("teacher.gradebook.lateMinus", { pct: sub!.latePenaltyPercent })}
                                   </span>
                                 )}
                               </div>
                             ) : sub ? (
                               <Badge variant="secondary" className="text-xs">
                                 <Clock className="h-2.5 w-2.5 mr-1" />
-                                Pending
+                                {t("teacher.reminders.pending")}
                               </Badge>
                             ) : (
                               <span className="text-xs text-muted-foreground">—</span>
@@ -693,12 +694,12 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
 
         {/* Legend */}
         <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <span>Click any grade cell to open the grading panel.</span>
+          <span>{t("teacher.gradebook.legendClick")}</span>
           <div className="flex items-center gap-1">
-            <span className="inline-block w-2.5 h-2.5 rounded-full bg-success" /> Graded
+            <span className="inline-block w-2.5 h-2.5 rounded-full bg-success" /> {t("teacher.gradebook.graded")}
           </div>
           <div className="flex items-center gap-1">
-            <span className="inline-block w-2.5 h-2.5 rounded-full bg-muted-foreground/40" /> Pending
+            <span className="inline-block w-2.5 h-2.5 rounded-full bg-muted-foreground/40" /> {t("teacher.reminders.pending")}
           </div>
         </div>
       </div>
@@ -749,7 +750,7 @@ export default function TeacherGradebook() {
         <Link href="/dashboard/teacher">
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("teacher.backToDashboard")}
           </button>
         </Link>
       </div>
@@ -758,11 +759,11 @@ export default function TeacherGradebook() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight">Gradebook</h1>
-              <HelpLink slug="teacher-gradebook-rubrics" label="How grading and rubrics work" />
+              <h1 className="text-2xl font-bold tracking-tight">{t("teacher.gradebook.title")}</h1>
+              <HelpLink slug="teacher-gradebook-rubrics" label={t("teacher.gradebook.helpLabel")} />
             </div>
             <p className="text-muted-foreground mt-1">
-              View and manage student grades across all your courses.
+              {t("teacher.gradebook.description")}
             </p>
           </div>
         </div>
@@ -777,13 +778,13 @@ export default function TeacherGradebook() {
           <div className="space-y-6">
             {/* Course selector */}
             <div className="flex items-center gap-3">
-              <label className="text-sm font-medium whitespace-nowrap">Course:</label>
+              <label className="text-sm font-medium whitespace-nowrap">{t("teacher.gradebook.courseLabel")}</label>
               <Select
                 value={selectedCourseId || ""}
                 onValueChange={(v) => setSelectedCourseId(v || null)}
               >
                 <SelectTrigger className="w-72">
-                  <SelectValue placeholder="Select a course..." />
+                  <SelectValue placeholder={t("teacher.attendance.selectCoursePlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
                   {courses.map((c) => (
@@ -835,7 +836,7 @@ export default function TeacherGradebook() {
                       </div>
                       <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
                         <Users className="h-3 w-3" />
-                        {(course as any).studentCount || 0} students
+                        {t("teacher.gradebook.students", { count: (course as any).studentCount || 0 })}
                       </div>
                     </div>
                   </div>
@@ -860,7 +861,7 @@ export default function TeacherGradebook() {
                     </div>
                     <Button variant="outline" size="sm" asChild>
                       <Link href={`/dashboard/teacher/courses/${selectedCourseId}`}>
-                        Course Detail
+                        {t("teacher.gradebook.courseDetail")}
                         <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                       </Link>
                     </Button>
@@ -877,9 +878,9 @@ export default function TeacherGradebook() {
               <Card className="border-dashed">
                 <CardContent className="text-center py-12">
                   <TrendingUp className="h-10 w-10 mx-auto text-muted-foreground/50 mb-3" />
-                  <p className="text-base font-medium mb-1">Select a course to view grades</p>
+                  <p className="text-base font-medium mb-1">{t("teacher.gradebook.selectCourse")}</p>
                   <p className="text-sm text-muted-foreground">
-                    Pick a course above or use the dropdown.
+                    {t("teacher.gradebook.pickCourse")}
                   </p>
                 </CardContent>
               </Card>
@@ -889,9 +890,9 @@ export default function TeacherGradebook() {
           <Card className="border-dashed">
             <CardContent className="text-center py-16">
               <AlertCircle className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
-              <h3 className="text-lg font-semibold mb-2">No courses assigned</h3>
+              <h3 className="text-lg font-semibold mb-2">{t("teacher.overview.noCourses")}</h3>
               <p className="text-sm text-muted-foreground">
-                You are not assigned to any courses yet. Contact your administrator.
+                {t("teacher.gradebook.notAssigned")}
               </p>
             </CardContent>
           </Card>

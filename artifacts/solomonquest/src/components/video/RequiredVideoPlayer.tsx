@@ -2,6 +2,7 @@ import { useRef, useState, useCallback, useEffect } from "react";
 import { Play, Pause, Volume2, VolumeX, Lock, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase";
+import { t } from "@/i18n";
 
 interface RequiredVideoPlayerProps {
   src: string;
@@ -149,8 +150,8 @@ export function RequiredVideoPlayer({ src, onComplete, className = "", assignmen
       {completed && (
         <div className="absolute inset-0 z-10 bg-black/70 flex flex-col items-center justify-center gap-3">
           <CheckCircle2 className="h-16 w-16 text-green-400" />
-          <p className="text-white text-lg font-semibold">Video complete!</p>
-          <p className="text-white/70 text-sm">You can now proceed to the next step.</p>
+          <p className="text-white text-lg font-semibold">{t("video.complete")}</p>
+          <p className="text-white/70 text-sm">{t("video.proceed")}</p>
         </div>
       )}
 
@@ -158,7 +159,7 @@ export function RequiredVideoPlayer({ src, onComplete, className = "", assignmen
       {seekBlocked && (
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-destructive/90 text-destructive-foreground text-xs font-semibold px-3 py-1.5 rounded-full flex items-center gap-1.5 pointer-events-none">
           <Lock className="h-3.5 w-3.5" />
-          You cannot skip ahead
+          {t("video.cannotSkip")}
         </div>
       )}
 
@@ -198,6 +199,7 @@ export function RequiredVideoPlayer({ src, onComplete, className = "", assignmen
               size="icon"
               className="h-8 w-8 text-white hover:text-white hover:bg-white/10"
               onClick={togglePlay}
+              aria-label={playing ? t("video.pause") : t("video.play")}
             >
               {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             </Button>
@@ -206,6 +208,7 @@ export function RequiredVideoPlayer({ src, onComplete, className = "", assignmen
               size="icon"
               className="h-8 w-8 text-white hover:text-white hover:bg-white/10"
               onClick={toggleMute}
+              aria-label={muted ? t("video.unmute") : t("video.mute")}
             >
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </Button>
@@ -218,13 +221,13 @@ export function RequiredVideoPlayer({ src, onComplete, className = "", assignmen
             {!completed && (
               <div className="flex items-center gap-1.5 text-xs text-white/50">
                 <Lock className="h-3 w-3" />
-                <span>{formatTime(remaining)} remaining</span>
+                <span>{t("video.remaining", { time: formatTime(remaining) })}</span>
               </div>
             )}
             {completed && (
               <div className="flex items-center gap-1.5 text-xs text-green-400 font-semibold">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                Watched
+                {t("video.watched")}
               </div>
             )}
           </div>

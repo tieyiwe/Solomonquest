@@ -1,0 +1,12 @@
+{
+  "lessonVideo": "Lesson video",
+  "complete": "Video complete!",
+  "proceed": "You can now proceed to the next step.",
+  "cannotSkip": "You cannot skip ahead",
+  "play": "Play",
+  "pause": "Pause",
+  "mute": "Mute",
+  "unmute": "Unmute",
+  "remaining": "{{time}} remaining",
+  "watched": "Watched"
+}

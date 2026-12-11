@@ -1,4 +1,5 @@
 import { RequiredVideoPlayer } from "@/components/video/RequiredVideoPlayer";
+import { t } from "@/i18n";
 
 export type ParsedVideo =
   | { kind: "youtube"; embedUrl: string }
@@ -56,7 +57,7 @@ export function LessonVideo({
       <div className="relative w-full overflow-hidden rounded-xl bg-black aspect-video">
         <iframe
           src={v.embedUrl}
-          title="Lesson video"
+          title={t("video.lessonVideo")}
           className="absolute inset-0 h-full w-full"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
           allowFullScreen

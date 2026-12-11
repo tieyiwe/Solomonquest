@@ -4,6 +4,7 @@ import { Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiJson } from "@/lib/apiClient";
 import { awardName, type Certificate } from "./certApi";
+import { t } from "@/i18n";
 
 export function useMyCertificates() {
   return useQuery({
@@ -27,12 +28,12 @@ export function MyCertificatesCard() {
         </div>
         <div className="min-w-0 flex-1">
           <div className="font-semibold">
-            {valid.length === 1 ? "You've earned a certificate" : `You've earned ${valid.length} certificates`}
+            {valid.length === 1 ? t("course.certificate.earnedOne") : t("course.certificate.earnedMany", { count: valid.length })}
           </div>
           <div className="truncate text-sm text-muted-foreground">{valid.map(awardName).join(" · ")}</div>
         </div>
         <Button asChild size="sm" variant="outline">
-          <Link href="/dashboard/student/certificates">View</Link>
+          <Link href="/dashboard/student/certificates">{t("common.view")}</Link>
         </Button>
       </div>
     </div>

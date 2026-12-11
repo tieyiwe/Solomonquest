@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiJson } from "@/lib/apiClient";
 import { useAuth } from "@/contexts/AuthContext";
+import { t } from "@/i18n";
 
 export interface BankSummary {
   id: string;
@@ -46,13 +47,12 @@ interface DrawRule {
   tag: string | null;
 }
 
-export const TYPE_LABELS: Record<string, string> = {
-  multiple_choice: "Multiple choice",
-  true_false: "True / False",
-  short_answer: "Short answer",
-  essay: "Essay",
-  fill_blank: "Fill in the blank",
-};
+const QUESTION_TYPES = ["multiple_choice", "true_false", "short_answer", "essay", "fill_blank"];
+
+/** Human label for a question type ("Multiple choice"), or the raw type if unknown. */
+export function questionTypeLabel(type: string): string {
+  return QUESTION_TYPES.includes(type) ? t(`quiz.types.${type}`) : type;
+}
 
 const ALL = "__all__";
 
@@ -100,7 +100,7 @@ function AddFromBankDialog({
         json: { bankId, questionIds: ordered },
       });
       onAdded(rows);
-      toast.success(`Added ${rows.length} question${rows.length === 1 ? "" : "s"} from the bank`);
+      toast.success(t("quiz.bank.addedFromBank", { count: rows.length }));
       onOpenChange(false);
       setPicked(new Set());
     } catch (e) {
@@ -114,35 +114,35 @@ function AddFromBankDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Add questions from a bank</DialogTitle>
-          <DialogDescription>The picked questions are copied into this quiz; editing them here won't change the bank.</DialogDescription>
+          <DialogTitle>{t("quiz.bank.addFromBankTitle")}</DialogTitle>
+          <DialogDescription>{t("quiz.bank.addFromBankBody")}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label>Bank</Label>
+            <Label>{t("quiz.bank.bank")}</Label>
             <Select value={bankId} onValueChange={setBankId}>
-              <SelectTrigger><SelectValue placeholder="Choose a bank" /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder={t("quiz.bank.chooseBank")} /></SelectTrigger>
               <SelectContent>
                 {banks.map((b) => <SelectItem key={b.id} value={b.id}>{b.name} ({b.questionCount})</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Tag</Label>
+            <Label>{t("quiz.bank.tag")}</Label>
             <Select value={tag} onValueChange={setTag}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>All tags</SelectItem>
-                {(bank.data?.tags ?? []).map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                <SelectItem value={ALL}>{t("quiz.bank.allTags")}</SelectItem>
+                {(bank.data?.tags ?? []).map((tg) => <SelectItem key={tg} value={tg}>{tg}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
         </div>
         <div className="max-h-[45vh] space-y-1.5 overflow-y-auto rounded-md border p-2">
           {bank.isLoading ? (
-            <p className="p-4 text-center text-sm text-muted-foreground"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Loading…</p>
+            <p className="p-4 text-center text-sm text-muted-foreground"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />{t("common.loading")}</p>
           ) : visible.length === 0 ? (
-            <p className="p-4 text-center text-sm text-muted-foreground">No questions{tag !== ALL ? " with this tag" : " in this bank yet"}.</p>
+            <p className="p-4 text-center text-sm text-muted-foreground">{tag !== ALL ? t("quiz.bank.noQuestionsTag") : t("quiz.bank.noQuestionsBank")}</p>
           ) : (
             <>
               <button
@@ -150,17 +150,17 @@ function AddFromBankDialog({
                 className="px-2 py-1 text-xs font-medium text-primary hover:underline"
                 onClick={() => setPicked(picked.size === visible.length ? new Set() : new Set(visible.map((q) => q.id)))}
               >
-                {picked.size === visible.length ? "Clear selection" : `Select all ${visible.length}`}
+                {picked.size === visible.length ? t("quiz.bank.clearSelection") : t("quiz.bank.selectAll", { count: visible.length })}
               </button>
               {visible.map((q) => (
                 <label key={q.id} className="flex cursor-pointer items-start gap-3 rounded-md p-2 hover:bg-muted/60">
                   <Checkbox checked={picked.has(q.id)} onCheckedChange={() => toggle(q.id)} className="mt-0.5" />
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm">{q.question || <span className="italic text-muted-foreground">(no text)</span>}</div>
+                    <div className="text-sm">{q.question || <span className="italic text-muted-foreground">{t("quiz.bank.noText")}</span>}</div>
                     <div className="mt-1 flex flex-wrap gap-1">
-                      <Badge variant="outline" className="text-[11px]">{TYPE_LABELS[q.type] ?? q.type}</Badge>
-                      <Badge variant="outline" className="text-[11px]">{q.points} pt{q.points === 1 ? "" : "s"}</Badge>
-                      {q.tags.map((t) => <Badge key={t} variant="secondary" className="text-[11px]">{t}</Badge>)}
+                      <Badge variant="outline" className="text-[11px]">{questionTypeLabel(q.type)}</Badge>
+                      <Badge variant="outline" className="text-[11px]">{t("quiz.pts", { count: q.points })}</Badge>
+                      {q.tags.map((tg) => <Badge key={tg} variant="secondary" className="text-[11px]">{tg}</Badge>)}
                     </div>
                   </div>
                 </label>
@@ -169,10 +169,10 @@ function AddFromBankDialog({
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
           <Button onClick={submit} disabled={picked.size === 0 || saving}>
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Add {picked.size || ""} question{picked.size === 1 ? "" : "s"}
+            {picked.size ? t("quiz.bank.addNQuestions", { count: picked.size }) : t("quiz.bank.addQuestions")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -219,7 +219,7 @@ export function QuizBankTools({
         method: "POST",
         json: { bankId: drawBank, count: Number(drawCount), tag: drawTag === ALL ? null : drawTag },
       });
-      toast.success("Random draw added");
+      toast.success(t("quiz.bank.drawAdded"));
       qc.invalidateQueries({ queryKey: ["quiz-draws", quizId] });
     } catch (e) {
       toast.error((e as Error).message);
@@ -239,65 +239,65 @@ export function QuizBankTools({
   return (
     <Card data-testid="quiz-bank-tools">
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-sm"><Library className="h-4 w-4" /> Question banks</CardTitle>
+        <CardTitle className="flex items-center gap-2 text-sm"><Library className="h-4 w-4" /> {t("quiz.bank.questionBanks")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {banks.isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading banks…</p>
+          <p className="text-sm text-muted-foreground">{t("quiz.bank.loadingBanks")}</p>
         ) : bankList.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No question banks for this course yet.{" "}
-            <Link href={banksHref(user?.role)} className="font-medium text-primary hover:underline">Create one</Link>
+            {t("quiz.bank.noBanks")}{" "}
+            <Link href={banksHref(user?.role)} className="font-medium text-primary hover:underline">{t("quiz.bank.createOne")}</Link>
           </p>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setPickOpen(true)}>
-                <Plus className="mr-1 h-3 w-3" /> Add from bank
+                <Plus className="mr-1 h-3 w-3" /> {t("quiz.bank.addFromBank")}
               </Button>
-              <span className="text-xs text-muted-foreground">Copy specific questions into this quiz.</span>
+              <span className="text-xs text-muted-foreground">{t("quiz.bank.copyHint")}</span>
             </div>
 
             <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
-              <div className="flex items-center gap-2 text-sm font-medium"><Dices className="h-4 w-4" /> Random draw</div>
+              <div className="flex items-center gap-2 text-sm font-medium"><Dices className="h-4 w-4" /> {t("quiz.bank.randomDraw")}</div>
               <p className="text-xs text-muted-foreground">
-                Each student gets a fresh random set when they start an attempt. Answers are never sent to students.
+                {t("quiz.bank.randomDrawHint")}
               </p>
               {(draws.data ?? []).length > 0 && (
                 <ul className="space-y-1.5">
                   {(draws.data ?? []).map((d) => (
                     <li key={d.id} className="flex items-center gap-2 rounded-md border bg-card px-2.5 py-1.5 text-sm">
                       <span className="flex-1 min-w-0 truncate">
-                        <strong>{d.count}</strong> from <strong>{d.bankName}</strong>{d.tag ? <> tagged <Badge variant="secondary" className="ml-0.5 text-[11px]">{d.tag}</Badge></> : null}
+                        {t("quiz.bank.drawFrom", { count: d.count, bank: d.bankName })}{d.tag ? <> {t("quiz.bank.tagged")} <Badge variant="secondary" className="ml-0.5 text-[11px]">{d.tag}</Badge></> : null}
                       </span>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Remove draw" onClick={() => removeDraw(d.id)}>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t("quiz.bank.removeDraw")} onClick={() => removeDraw(d.id)}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </li>
                   ))}
-                  <li className="text-xs text-muted-foreground">+{totalDrawn} random question{totalDrawn === 1 ? "" : "s"} per attempt</li>
+                  <li className="text-xs text-muted-foreground">{t("quiz.bank.perAttempt", { count: totalDrawn })}</li>
                 </ul>
               )}
               <div className="grid gap-2 sm:grid-cols-[1fr_90px_1fr_auto]">
                 <Select value={drawBank} onValueChange={(v) => { setDrawBank(v); setDrawTag(ALL); }}>
-                  <SelectTrigger className="h-9" aria-label="Bank to draw from"><SelectValue placeholder="Bank…" /></SelectTrigger>
+                  <SelectTrigger className="h-9" aria-label={t("quiz.bank.bankToDraw")}><SelectValue placeholder={t("quiz.bank.bankPlaceholder")} /></SelectTrigger>
                   <SelectContent>
                     {bankList.map((b) => <SelectItem key={b.id} value={b.id}>{b.name} ({b.questionCount})</SelectItem>)}
                   </SelectContent>
                 </Select>
                 <Input
-                  type="number" min={1} max={100} value={drawCount} aria-label="Number of questions"
+                  type="number" min={1} max={100} value={drawCount} aria-label={t("quiz.bank.numberOfQuestions")}
                   onChange={(e) => setDrawCount(e.target.value)} className="h-9"
                 />
                 <Select value={drawTag} onValueChange={setDrawTag} disabled={!selectedBank}>
-                  <SelectTrigger className="h-9" aria-label="Only questions tagged"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-9" aria-label={t("quiz.bank.onlyTagged")}><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={ALL}>Any tag</SelectItem>
-                    {(selectedBank?.tags ?? []).map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                    <SelectItem value={ALL}>{t("quiz.bank.anyTag")}</SelectItem>
+                    {(selectedBank?.tags ?? []).map((tg) => <SelectItem key={tg} value={tg}>{tg}</SelectItem>)}
                   </SelectContent>
                 </Select>
                 <Button size="sm" className="h-9" onClick={addDraw} disabled={!drawBank || adding || !(Number(drawCount) >= 1)}>
-                  {adding ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add draw"}
+                  {adding ? <Loader2 className="h-4 w-4 animate-spin" /> : t("quiz.bank.addDraw")}
                 </Button>
               </div>
             </div>

@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
 
 interface Resource {
   id: string;
@@ -116,7 +117,7 @@ export default function TeacherResources() {
         results.flat().sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       );
     } catch {
-      toast.error("Failed to load resources");
+      toast.error(t("teacher.resources.loadError"));
     } finally {
       setIsLoadingResources(false);
     }
@@ -127,9 +128,9 @@ export default function TeacherResources() {
   }, [loadResources]);
 
   const handleAddLink = async () => {
-    if (!resourceTitle.trim()) { toast.error("Please enter a resource title"); return; }
-    if (!resourceUrl.trim()) { toast.error("Please enter a URL"); return; }
-    if (!resourceCourseId) { toast.error("Please select a course"); return; }
+    if (!resourceTitle.trim()) { toast.error(t("teacher.resources.errTitle")); return; }
+    if (!resourceUrl.trim()) { toast.error(t("teacher.resources.errUrl")); return; }
+    if (!resourceCourseId) { toast.error(t("teacher.reminders.errCourse")); return; }
 
     setIsUploading(true);
     try {
@@ -150,7 +151,7 @@ export default function TeacherResources() {
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        toast.error(body.error ?? "Failed to add resource");
+        toast.error(body.error ?? t("teacher.resources.addError"));
         return;
       }
 
@@ -158,19 +159,19 @@ export default function TeacherResources() {
       const courseName = courses?.find((c) => c.id === resourceCourseId)?.title || "";
       setResources((prev) => [mapResource(saved, resourceCourseId, courseName), ...prev]);
       invalidateCourseResources(resourceCourseId);
-      toast.success("Resource added");
+      toast.success(t("teacher.resources.added"));
       setResourceTitle("");
       setResourceUrl("");
       setResourceSection("");
     } catch {
-      toast.error("Failed to add resource");
+      toast.error(t("teacher.resources.addError"));
     } finally {
       setIsUploading(false);
     }
   };
 
   const handleFileUpload = async (file: File) => {
-    if (!resourceCourseId) { toast.error("Please select a course first"); return; }
+    if (!resourceCourseId) { toast.error(t("teacher.resources.errCourseFirst")); return; }
     if (isVideoOrAudio(file)) { toast.error(VIDEO_UPLOAD_HINT); return; }
 
     setIsUploading(true);
@@ -202,18 +203,18 @@ export default function TeacherResources() {
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.error ?? "Failed to save resource");
+        throw new Error(body.error ?? t("teacher.resources.saveError"));
       }
 
       const saved: RawResource = await res.json();
       const courseName = courses?.find((c) => c.id === resourceCourseId)?.title || "";
       setResources((prev) => [mapResource(saved, resourceCourseId, courseName), ...prev]);
       invalidateCourseResources(resourceCourseId);
-      toast.success("File uploaded successfully");
+      toast.success(t("teacher.resources.uploaded"));
       setResourceTitle("");
       setResourceSection("");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to upload file");
+      toast.error(err instanceof Error ? err.message : t("teacher.resources.uploadError"));
     } finally {
       setIsUploading(false);
     }
@@ -236,10 +237,10 @@ export default function TeacherResources() {
       });
       if (!res.ok) throw new Error();
       invalidateCourseResources(resource.courseId);
-      toast.success("Resource removed");
+      toast.success(t("teacher.resources.removed"));
     } catch {
       setResources(prev);
-      toast.error("Failed to remove resource");
+      toast.error(t("teacher.resources.removeError"));
     }
   };
 
@@ -249,7 +250,7 @@ export default function TeacherResources() {
       : resources.filter((r) => r.courseId === selectedCourseId);
 
   const groupedResources = filteredResources.reduce<Record<string, Resource[]>>((acc, r) => {
-    const key = r.section || "General";
+    const key = r.section || t("teacher.resources.general");
     if (!acc[key]) acc[key] = [];
     acc[key].push(r);
     return acc;
@@ -261,15 +262,15 @@ export default function TeacherResources() {
         <Link href="/dashboard/teacher">
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("teacher.backToDashboard")}
           </button>
         </Link>
       </div>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Resources</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("teacher.resources.title")}</h1>
           <p className="text-muted-foreground mt-1">
-            Upload files and add links for students across all your courses.
+            {t("teacher.resources.description")}
           </p>
         </div>
 
@@ -278,15 +279,15 @@ export default function TeacherResources() {
           <div className="lg:col-span-2 space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Add Resource</CardTitle>
-                <CardDescription>Upload a file or add an external link for students.</CardDescription>
+                <CardTitle className="text-base">{t("teacher.resources.addResource")}</CardTitle>
+                <CardDescription>{t("teacher.resources.addResourceHint")}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="teacherresources-course">Course</Label>
+                  <Label htmlFor="teacherresources-course">{t("teacher.attendance.course")}</Label>
                   <Select value={resourceCourseId} onValueChange={setResourceCourseId}>
                     <SelectTrigger id="teacherresources-course">
-                      <SelectValue placeholder="Select course..." />
+                      <SelectValue placeholder={t("teacher.resources.selectCourse")} />
                     </SelectTrigger>
                     <SelectContent>
                       {courses?.map((course) => (
@@ -299,18 +300,18 @@ export default function TeacherResources() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="teacherresources-resource-title">Resource Title</Label>
+                  <Label htmlFor="teacherresources-resource-title">{t("teacher.resources.resourceTitle")}</Label>
                   <Input id="teacherresources-resource-title"
-                    placeholder="e.g. Chapter 1 Reading"
+                    placeholder={t("teacher.resources.titlePlaceholder")}
                     value={resourceTitle}
                     onChange={(e) => setResourceTitle(e.target.value)}
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="teacherresources-section-optional">Section (optional)</Label>
+                  <Label htmlFor="teacherresources-section-optional">{t("teacher.resources.section")}</Label>
                   <Input id="teacherresources-section-optional"
-                    placeholder="e.g. Week 1, Unit 2..."
+                    placeholder={t("teacher.resources.sectionPlaceholder")}
                     value={resourceSection}
                     onChange={(e) => setResourceSection(e.target.value)}
                   />
@@ -324,7 +325,7 @@ export default function TeacherResources() {
                     className="flex-1"
                   >
                     <Link2 className="h-3.5 w-3.5 mr-1.5" />
-                    Link
+                    {t("teacher.resources.link")}
                   </Button>
                   <Button
                     variant={addType === "file" ? "default" : "outline"}
@@ -333,7 +334,7 @@ export default function TeacherResources() {
                     className="flex-1"
                   >
                     <Upload className="h-3.5 w-3.5 mr-1.5" />
-                    File Upload
+                    {t("teacher.resources.fileUpload")}
                   </Button>
                 </div>
 
@@ -354,7 +355,7 @@ export default function TeacherResources() {
                       ) : (
                         <Plus className="h-4 w-4 mr-2" />
                       )}
-                      Add Link
+                      {t("teacher.resources.addLink")}
                     </Button>
                   </>
                 ) : (
@@ -373,16 +374,16 @@ export default function TeacherResources() {
                     {isUploading ? (
                       <div className="flex flex-col items-center gap-2">
                         <Loader2 className="h-8 w-8 text-primary animate-spin" />
-                        <p className="text-sm text-muted-foreground">Uploading...</p>
+                        <p className="text-sm text-muted-foreground">{t("teacher.resources.uploading")}</p>
                       </div>
                     ) : (
                       <>
                         <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
                         <p className="text-sm font-medium">
-                          {isDragging ? "Drop file here" : "Click or drag to upload"}
+                          {isDragging ? t("teacher.resources.dropHere") : t("teacher.resources.clickOrDrag")}
                         </p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          PDF, DOCX, PPTX, images up to 50MB. For videos, add a YouTube or Vimeo link.
+                          {t("teacher.resources.fileHint")}
                         </p>
                       </>
                     )}
@@ -405,7 +406,7 @@ export default function TeacherResources() {
             {!isCoursesLoading && courses && courses.length > 0 && (
               <Card>
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-sm">Filter by Course</CardTitle>
+                  <CardTitle className="text-sm">{t("teacher.resources.filterByCourse")}</CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
                   <button
@@ -418,7 +419,7 @@ export default function TeacherResources() {
                     <div className="h-7 w-7 rounded bg-muted flex items-center justify-center shrink-0">
                       <FolderOpen className="h-3.5 w-3.5 text-muted-foreground" />
                     </div>
-                    <span className="text-sm">All Courses</span>
+                    <span className="text-sm">{t("teacher.resources.allCourses")}</span>
                     <Badge variant="secondary" className="text-xs ml-auto">{resources.length}</Badge>
                   </button>
                   {courses.map((course) => {
@@ -453,13 +454,13 @@ export default function TeacherResources() {
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">
                 {selectedCourseId === "all"
-                  ? `All Resources (${resources.length})`
-                  : `${courses?.find((c) => c.id === selectedCourseId)?.title || ""} Resources`}
+                  ? t("teacher.resources.allResources", { count: resources.length })
+                  : t("teacher.resources.courseResources", { course: courses?.find((c) => c.id === selectedCourseId)?.title || "" })}
               </h2>
               {selectedCourseId !== "all" && (
                 <Button variant="ghost" size="sm" onClick={() => setSelectedCourseId("all")}>
                   <X className="h-3.5 w-3.5 mr-1" />
-                  Show All
+                  {t("teacher.resources.showAll")}
                 </Button>
               )}
             </div>
@@ -502,12 +503,12 @@ export default function TeacherResources() {
                                   {resource.courseName}
                                 </span>
                                 <Badge variant="outline" className="text-xs py-0 capitalize">
-                                  {resource.type}
+                                  {resource.type === "file" ? t("teacher.resources.typeFile") : t("teacher.resources.typeLink")}
                                 </Badge>
                               </div>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
-                              <Button aria-label="Open in new tab"
+                              <Button aria-label={t("teacher.resources.openNewTab")}
                                 variant="ghost"
                                 size="icon"
                                 className="h-9 w-9 sm:h-7 sm:w-7 text-muted-foreground hover:text-foreground"
@@ -515,7 +516,7 @@ export default function TeacherResources() {
                               >
                                 <ExternalLink className="h-3.5 w-3.5" />
                               </Button>
-                              <Button aria-label="Delete"
+                              <Button aria-label={t("common.delete")}
                                 variant="ghost"
                                 size="icon"
                                 className="h-9 w-9 sm:h-7 sm:w-7 text-muted-foreground hover:text-destructive"
@@ -535,11 +536,11 @@ export default function TeacherResources() {
               <Card className="border-dashed">
                 <CardContent className="text-center py-16">
                   <FolderOpen className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
-                  <h3 className="font-semibold text-base mb-2">No resources yet</h3>
+                  <h3 className="font-semibold text-base mb-2">{t("teacher.resources.emptyTitle")}</h3>
                   <p className="text-sm text-muted-foreground max-w-sm mx-auto">
                     {selectedCourseId === "all"
-                      ? "Use the form on the left to upload files or add links for your students."
-                      : "No resources added for this course yet."}
+                      ? t("teacher.resources.emptyAll")
+                      : t("teacher.resources.emptyCourse")}
                   </p>
                   {(isCoursesLoading || isLoadingResources) && (
                     <div className="mt-4 space-y-2">
@@ -551,7 +552,7 @@ export default function TeacherResources() {
                   {!isCoursesLoading && courses && courses.length === 0 && (
                     <div className="mt-4 flex items-center gap-2 justify-center text-sm text-muted-foreground">
                       <AlertCircle className="h-4 w-4" />
-                      You need to be assigned to a course first.
+                      {t("teacher.resources.needCourse")}
                     </div>
                   )}
                 </CardContent>

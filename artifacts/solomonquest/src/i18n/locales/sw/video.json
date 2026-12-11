@@ -1,0 +1,12 @@
+{
+  "lessonVideo": "Video ya somo",
+  "complete": "Video imekamilika!",
+  "proceed": "Sasa unaweza kuendelea na hatua inayofuata.",
+  "cannotSkip": "Huwezi kuruka mbele",
+  "play": "Cheza",
+  "pause": "Sitisha",
+  "mute": "Zima sauti",
+  "unmute": "Washa sauti",
+  "remaining": "Imebaki {{time}}",
+  "watched": "Imetazamwa"
+}

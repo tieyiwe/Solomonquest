@@ -75,6 +75,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { ExtensionsPanel } from "@/components/assignments/ExtensionsPanel";
+import { t } from "@/i18n";
+import { formatDate, formatDateTime } from "@/i18n/format";
 
 interface RubricCriterionForm {
   id: string;
@@ -212,6 +214,11 @@ function toFormData(a: Assignment & { instructions?: string | null; fileUrl?: st
   };
 }
 
+const SUBMISSION_STATUSES = ["submitted", "graded", "pending", "late", "returned", "draft", "missing"];
+function submissionStatusLabel(status: string): string {
+  return SUBMISSION_STATUSES.includes(status) ? t(`assignment.status.${status}`) : status;
+}
+
 function SubmissionsPanel({
   assignmentId,
   assignmentTitle,
@@ -235,10 +242,10 @@ function SubmissionsPanel({
       { id: submissionId, data: { grade } },
       {
         onSuccess: () => {
-          toast.success("Grade saved");
+          toast.success(t("teacher.gradebook.gradeSaved"));
           refetch();
         },
-        onError: () => toast.error("Failed to save grade"),
+        onError: () => toast.error(t("teacher.gradebook.gradeSaveError")),
       }
     );
   };
@@ -247,12 +254,12 @@ function SubmissionsPanel({
     <Card className="border-primary/30 bg-primary/5">
       <CardHeader className="pb-3 flex flex-row items-center justify-between">
         <div>
-          <CardTitle className="text-sm">Submissions: {assignmentTitle}</CardTitle>
+          <CardTitle className="text-sm">{t("assignment.submissionsFor", { title: assignmentTitle })}</CardTitle>
           <CardDescription className="text-xs mt-0.5">
-            {submissions?.length ?? 0} submission{submissions?.length !== 1 ? "s" : ""}
+            {t("assignment.submissionCount", { count: submissions?.length ?? 0 })}
           </CardDescription>
         </div>
-        <Button variant="ghost" size="sm" onClick={onClose}>
+        <Button variant="ghost" size="sm" onClick={onClose} aria-label={t("common.close")}>
           <X className="h-4 w-4" />
         </Button>
       </CardHeader>
@@ -268,10 +275,10 @@ function SubmissionsPanel({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="text-xs">Student</TableHead>
-                <TableHead className="text-xs">File / Content</TableHead>
-                <TableHead className="text-xs">Status</TableHead>
-                <TableHead className="text-xs w-36">Grade</TableHead>
+                <TableHead className="text-xs">{t("common.roles.student")}</TableHead>
+                <TableHead className="text-xs">{t("assignment.fileContent")}</TableHead>
+                <TableHead className="text-xs">{t("teacher.attendance.status")}</TableHead>
+                <TableHead className="text-xs w-36">{t("teacher.gradebook.gradeNoun")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -290,7 +297,7 @@ function SubmissionsPanel({
                         className="text-xs text-primary flex items-center gap-1 hover:underline"
                       >
                         <ExternalLink className="h-3 w-3" />
-                        {(sub as any).fileName || "Download"}
+                        {(sub as any).fileName || t("common.download")}
                       </a>
                     )}
                     {sub.content ? (
@@ -313,18 +320,18 @@ function SubmissionsPanel({
                         }
                         className="text-xs capitalize"
                       >
-                        {sub.status}
+                        {submissionStatusLabel(sub.status)}
                       </Badge>
                       {(sub as any).submittedLate && (
                         <Badge variant="outline" className="text-[11px] border-warning/50 text-warning">
-                          Late {(sub as any).daysLate ? `${(sub as any).daysLate}d` : ""}
+                          {t("assignment.late")} {(sub as any).daysLate ? t("assignment.daysShort", { count: (sub as any).daysLate }) : ""}
                           {(sub as any).latePenaltyPercent > 0 ? ` · −${(sub as any).latePenaltyPercent}%` : ""}
                         </Badge>
                       )}
                       {(sub as any).extension && (
                         <span className="text-[11px] text-muted-foreground">
-                          Ext. to {format(new Date((sub as any).extension.extendedDueAt), "MMM d")}
-                          {(sub as any).extension.waivePenalty ? " (waived)" : ""}
+                          {t("assignment.extTo", { date: formatDate((sub as any).extension.extendedDueAt, { month: "short", day: "numeric" }) })}
+                          {(sub as any).extension.waivePenalty ? ` ${t("assignment.waived")}` : ""}
                         </span>
                       )}
                     </div>
@@ -333,7 +340,7 @@ function SubmissionsPanel({
                     <div className="flex items-center gap-1">
                       <Input
                         type="number"
-                        aria-label={`Score for ${sub.studentName || "student"} before late penalty`}
+                        aria-label={t("assignment.scoreFor", { name: sub.studentName || t("assignment.extensions.studentLower") })}
                         // The raw (pre-penalty) score — grade has any late
                         // penalty applied already; re-saving it would
                         // apply the penalty twice.
@@ -351,7 +358,7 @@ function SubmissionsPanel({
                       </span>
                     </div>
                     {(sub as any).latePenaltyPercent > 0 && sub.grade != null && (
-                      <p className="text-[11px] text-warning mt-0.5">Counts as {sub.grade}</p>
+                      <p className="text-[11px] text-warning mt-0.5">{t("assignment.countsAs", { grade: sub.grade })}</p>
                     )}
                   </TableCell>
                 </TableRow>
@@ -362,7 +369,7 @@ function SubmissionsPanel({
         ) : (
           <div className="text-center py-6">
             <Clock className="h-7 w-7 mx-auto text-muted-foreground/50 mb-2" />
-            <p className="text-xs text-muted-foreground">No submissions yet.</p>
+            <p className="text-xs text-muted-foreground">{t("assignment.noSubmissions")}</p>
           </div>
         )}
         <div className="mt-4">
@@ -407,37 +414,37 @@ function AssignmentFormDialog({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim()) {
-      toast.error("Title is required");
+      toast.error(t("assignment.form.errTitle"));
       return;
     }
     if (form.due_date && isNaN(Date.parse(form.due_date))) {
-      toast.error("Please enter a valid due date");
+      toast.error(t("assignment.form.errDueDate"));
       return;
     }
 
     const isVideo = form.assignment_type === "video";
     if (isVideo && !form.video_url.trim()) {
-      toast.error("Video URL is required for video assignments");
+      toast.error(t("assignment.form.errVideoUrl"));
       return;
     }
     const videoDuration = isVideo ? parseVideoDuration(form.video_duration) : null;
     if (isVideo && videoDuration !== null && (!Number.isFinite(videoDuration) || videoDuration <= 0 || videoDuration > MAX_VIDEO_SECONDS)) {
-      toast.error("Enter the video length as minutes:seconds (e.g. 12:30), up to 12 hours");
+      toast.error(t("assignment.form.errVideoLength"));
       return;
     }
 
     const perDay = Number(form.late_penalty_per_day || 0);
     const maxPenalty = Number(form.late_penalty_max || 100);
     if (!Number.isFinite(perDay) || perDay < 0 || perDay > 100 || !Number.isFinite(maxPenalty) || maxPenalty < 0 || maxPenalty > 100) {
-      toast.error("Late penalties must be between 0 and 100%");
+      toast.error(t("assignment.form.errPenalty"));
       return;
     }
     if (form.late_cutoff_at && isNaN(Date.parse(form.late_cutoff_at))) {
-      toast.error("Please enter a valid cutoff date");
+      toast.error(t("assignment.form.errCutoff"));
       return;
     }
     if (form.late_cutoff_at && form.due_date && Date.parse(form.late_cutoff_at) < Date.parse(form.due_date)) {
-      toast.error("The cutoff must be after the due date");
+      toast.error(t("assignment.form.errCutoffAfter"));
       return;
     }
 
@@ -445,7 +452,7 @@ function AssignmentFormDialog({
     for (const c of rubricRows) {
       const max = Number(c.maxPoints);
       if (!c.name.trim() || !Number.isFinite(max) || max <= 0) {
-        toast.error(`Rubric criterion "${c.name || "(unnamed)"}" needs a name and a positive point value`);
+        toast.error(t("assignment.form.errCriterion", { name: c.name || t("assignment.form.unnamed") }));
         return;
       }
     }
@@ -484,11 +491,11 @@ function AssignmentFormDialog({
         },
         {
           onSuccess: () => {
-            toast.success("Assignment updated");
+            toast.success(t("assignment.form.updated"));
             onOpenChange(false);
             onSuccess();
           },
-          onError: () => toast.error("Failed to update assignment"),
+          onError: () => toast.error(t("assignment.form.updateError")),
         }
       );
     } else {
@@ -505,11 +512,11 @@ function AssignmentFormDialog({
         },
         {
           onSuccess: () => {
-            toast.success("Assignment created");
+            toast.success(t("assignment.form.created"));
             onOpenChange(false);
             onSuccess();
           },
-          onError: () => toast.error("Failed to create assignment"),
+          onError: () => toast.error(t("assignment.form.createError")),
         }
       );
     }
@@ -538,12 +545,12 @@ function AssignmentFormDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{isEditing ? "Edit Assignment" : "Create Assignment"}</DialogTitle>
+          <DialogTitle>{isEditing ? t("assignment.form.editTitle") : t("assignment.form.createTitle")}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Assignment Type Selector */}
           <div className="space-y-1.5">
-            <Label>Assignment Type</Label>
+            <Label>{t("assignment.form.type")}</Label>
             <div className="grid grid-cols-2 gap-2">
               {(["standard", "video"] as const).map((type) => (
                 <button
@@ -557,7 +564,7 @@ function AssignmentFormDialog({
                   }`}
                 >
                   {type === "video" ? <Video className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
-                  {type === "standard" ? "Standard" : "Video Watch"}
+                  {type === "standard" ? t("assignment.form.typeStandard") : t("assignment.form.typeVideo")}
                 </button>
               ))}
             </div>
@@ -567,20 +574,20 @@ function AssignmentFormDialog({
           {form.assignment_type === "video" && (
             <div className="space-y-3 bg-muted/40 border border-dashed rounded-lg p-4">
               <div className="space-y-1.5">
-                <Label htmlFor="video_url">Video URL *</Label>
+                <Label htmlFor="video_url">{t("assignment.form.videoUrl")}</Label>
                 <Input
                   id="video_url"
                   type="url"
-                  placeholder="https://... (direct .mp4 link, or hosted video URL)"
+                  placeholder={t("assignment.form.videoUrlPlaceholder")}
                   value={form.video_url}
                   onChange={set("video_url")}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Use a direct video file URL (e.g. from Supabase Storage). Skip-prevention works best with direct .mp4 links.
+                  {t("assignment.form.videoUrlHint")}
                 </p>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="video_duration">Video length</Label>
+                <Label htmlFor="video_duration">{t("assignment.form.videoLength")}</Label>
                 <div className="flex items-center gap-2">
                   <Input
                     id="video_duration"
@@ -591,14 +598,14 @@ function AssignmentFormDialog({
                     onChange={set("video_duration")}
                     aria-describedby="video_duration_help"
                   />
-                  {meta.status === "loading" && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Reading video length" />}
+                  {meta.status === "loading" && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label={t("assignment.form.readingLength")} />}
                 </div>
                 <p id="video_duration_help" className="text-xs text-muted-foreground" aria-live="polite">
                   {meta.status === "ok"
-                    ? "Read from the video file. Students' progress is checked against this length."
+                    ? t("assignment.form.lengthRead")
                     : meta.status === "error"
-                    ? "Couldn't read the length from this link (hosted pages and some files block it). Type it in, e.g. 12:30."
-                    : "Filled in automatically from the video file. Students' progress is checked against this length."}
+                    ? t("assignment.form.lengthError")
+                    : t("assignment.form.lengthAuto")}
                 </p>
                 {meta.probe}
               </div>
@@ -606,8 +613,8 @@ function AssignmentFormDialog({
                 <div className="flex items-center gap-2">
                   <Lock className="h-4 w-4 text-warning" />
                   <div>
-                    <p className="text-sm font-medium">Require full watch</p>
-                    <p className="text-xs text-muted-foreground">Students cannot skip ahead or proceed until the video ends</p>
+                    <p className="text-sm font-medium">{t("assignment.form.requireFullWatch")}</p>
+                    <p className="text-xs text-muted-foreground">{t("assignment.form.requireFullWatchHint")}</p>
                   </div>
                 </div>
                 <Switch
@@ -619,10 +626,10 @@ function AssignmentFormDialog({
           )}
 
           <div className="space-y-1.5">
-            <Label htmlFor="title">Title *</Label>
+            <Label htmlFor="title">{t("assignment.form.titleLabel")}</Label>
             <Input
               id="title"
-              placeholder="Midterm Essay"
+              placeholder={t("assignment.form.titlePlaceholder")}
               value={form.title}
               onChange={set("title")}
               required
@@ -630,10 +637,10 @@ function AssignmentFormDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="description">Description</Label>
+            <Label htmlFor="description">{t("assignment.form.description")}</Label>
             <Textarea
               id="description"
-              placeholder="Brief description of the assignment..."
+              placeholder={t("assignment.form.descriptionPlaceholder")}
               className="resize-none"
               rows={3}
               value={form.description}
@@ -642,10 +649,10 @@ function AssignmentFormDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="instructions">Instructions</Label>
+            <Label htmlFor="instructions">{t("assignment.form.instructions")}</Label>
             <Textarea
               id="instructions"
-              placeholder="Detailed instructions for students..."
+              placeholder={t("assignment.form.instructionsPlaceholder")}
               className="resize-none"
               rows={4}
               value={form.instructions}
@@ -654,7 +661,7 @@ function AssignmentFormDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="file_url">Document / File URL</Label>
+            <Label htmlFor="file_url">{t("assignment.form.fileUrl")}</Label>
             <Input
               id="file_url"
               type="url"
@@ -663,13 +670,13 @@ function AssignmentFormDialog({
               onChange={set("file_url")}
             />
             <p className="text-xs text-muted-foreground">
-              Attach a link to a document, Google Drive file, or Supabase Storage URL.
+              {t("assignment.form.fileUrlHint")}
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="due_date">Due Date</Label>
+              <Label htmlFor="due_date">{t("assignment.form.dueDate")}</Label>
               <Input
                 id="due_date"
                 type="datetime-local"
@@ -678,7 +685,7 @@ function AssignmentFormDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="points">Points</Label>
+              <Label htmlFor="points">{t("assignment.form.points")}</Label>
               <Input
                 id="points"
                 type="number"
@@ -692,13 +699,13 @@ function AssignmentFormDialog({
           <div className="space-y-3 rounded-lg border border-dashed p-4" data-testid="late-policy">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium">Accept late submissions</p>
+                <p className="text-sm font-medium">{t("assignment.form.acceptLate")}</p>
                 <p className="text-xs text-muted-foreground">
-                  Off: nothing can be handed in after the due date (unless you grant an extension).
+                  {t("assignment.form.acceptLateHint")}
                 </p>
               </div>
               <Switch
-                aria-label="Accept late submissions"
+                aria-label={t("assignment.form.acceptLate")}
                 checked={form.allow_late_submissions}
                 onCheckedChange={(v) => setForm((f) => ({ ...f, allow_late_submissions: v }))}
               />
@@ -706,7 +713,7 @@ function AssignmentFormDialog({
             {form.allow_late_submissions && (
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="late_penalty_per_day">Penalty per day late (%)</Label>
+                  <Label htmlFor="late_penalty_per_day">{t("assignment.form.penaltyPerDay")}</Label>
                   <Input
                     id="late_penalty_per_day"
                     type="number"
@@ -718,7 +725,7 @@ function AssignmentFormDialog({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="late_penalty_max">Maximum penalty (%)</Label>
+                  <Label htmlFor="late_penalty_max">{t("assignment.form.penaltyMax")}</Label>
                   <Input
                     id="late_penalty_max"
                     type="number"
@@ -731,7 +738,7 @@ function AssignmentFormDialog({
               </div>
             )}
             <div className="space-y-1.5">
-              <Label htmlFor="late_cutoff_at">Hard cutoff (optional)</Label>
+              <Label htmlFor="late_cutoff_at">{t("assignment.form.cutoff")}</Label>
               <Input
                 id="late_cutoff_at"
                 type="datetime-local"
@@ -739,14 +746,14 @@ function AssignmentFormDialog({
                 onChange={set("late_cutoff_at")}
               />
               <p className="text-xs text-muted-foreground">
-                Submissions are refused after this time. A student's extension past the cutoff still lets them submit.
+                {t("assignment.form.cutoffHint")}
               </p>
             </div>
           </div>
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <Label>Rubric (optional)</Label>
+              <Label>{t("assignment.form.rubric")}</Label>
               <Button
                 type="button"
                 variant="ghost"
@@ -760,19 +767,19 @@ function AssignmentFormDialog({
                 }
               >
                 <Plus className="mr-1 h-3 w-3" />
-                Add Criterion
+                {t("assignment.form.addCriterion")}
               </Button>
             </div>
             {form.rubric.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                No rubric — this assignment grades with a single point value.
+                {t("assignment.form.noRubric")}
               </p>
             ) : (
               <div className="space-y-2">
                 {form.rubric.map((c, i) => (
                   <div key={c.id} className="flex items-center gap-2">
                     <Input
-                      placeholder="Criterion name (e.g. Thesis)"
+                      placeholder={t("assignment.form.criterionPlaceholder")}
                       value={c.name}
                       onChange={(e) =>
                         setForm((f) => ({
@@ -785,7 +792,7 @@ function AssignmentFormDialog({
                     <Input
                       type="number"
                       min={1}
-                      placeholder="Pts"
+                      placeholder={t("assignment.form.pts")}
                       value={c.maxPoints}
                       onChange={(e) =>
                         setForm((f) => ({
@@ -801,14 +808,14 @@ function AssignmentFormDialog({
                       size="icon"
                       className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
                       onClick={() => setForm((f) => ({ ...f, rubric: f.rubric.filter((_, ri) => ri !== i) }))}
+                        aria-label={t("assignment.form.removeCriterion")}
                     >
                       <X className="h-3.5 w-3.5" />
                     </Button>
                   </div>
                 ))}
                 <p className="text-xs text-muted-foreground">
-                  Total: {form.rubric.reduce((sum, c) => sum + (Number(c.maxPoints) || 0), 0)} points across{" "}
-                  {form.rubric.length} criteria — grading will score each one and sum them.
+                  {t("assignment.form.rubricTotal", { points: form.rubric.reduce((sum, c) => sum + (Number(c.maxPoints) || 0), 0), criteria: form.rubric.length })}
                 </p>
               </div>
             )}
@@ -816,11 +823,11 @@ function AssignmentFormDialog({
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+                {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={isPending}>
               {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isEditing ? "Save Changes" : "Create Assignment"}
+              {isEditing ? t("assignment.form.saveChanges") : t("assignment.form.createTitle")}
             </Button>
           </DialogFooter>
         </form>
@@ -884,13 +891,13 @@ function CourseAssignmentsPanel({
                       {(assignment as any).assignmentType === "video" && (
                         <Badge variant="outline" className="text-xs gap-1 border-primary/30 text-primary">
                           <Video className="h-2.5 w-2.5" />
-                          Video
+                          {t("assignment.list.video")}
                           {(assignment as any).requireFullWatch && <Lock className="h-2.5 w-2.5 ml-0.5" />}
                         </Badge>
                       )}
                       {!assignment.isPublished && (
                         <Badge variant="secondary" className="text-xs">
-                          Draft
+                          {t("course.modules.draft")}
                         </Badge>
                       )}
                     </div>
@@ -898,20 +905,20 @@ function CourseAssignmentsPanel({
                       {assignment.dueDate && (
                         <span className="flex items-center gap-1">
                           <Clock className="h-3 w-3" />
-                          Due {format(new Date(assignment.dueDate), "MMM d, yyyy h:mm a")}
+                          {t("assignment.list.due", { date: formatDateTime(assignment.dueDate) })}
                         </span>
                       )}
-                      <span>{assignment.pointsPossible ?? 0} pts</span>
+                      <span>{t("quiz.pts", { count: assignment.pointsPossible ?? 0 })}</span>
                       {(assignment as any).allowLateSubmissions === false ? (
-                        <span>No late work</span>
+                        <span>{t("assignment.list.noLateWork")}</span>
                       ) : (assignment as any).latePenaltyPerDay > 0 ? (
                         <span>
-                          Late: −{(assignment as any).latePenaltyPerDay}%/day
-                          {(assignment as any).latePenaltyMax < 100 ? ` (max ${(assignment as any).latePenaltyMax}%)` : ""}
+                          {t("assignment.list.latePerDay", { pct: (assignment as any).latePenaltyPerDay })}
+                          {(assignment as any).latePenaltyMax < 100 ? ` ${t("assignment.list.maxPct", { pct: (assignment as any).latePenaltyMax })}` : ""}
                         </span>
                       ) : null}
                       {(assignment as any).lateCutoffAt && (
-                        <span>Cutoff {format(new Date((assignment as any).lateCutoffAt), "MMM d, h:mm a")}</span>
+                        <span>{t("assignment.list.cutoff", { date: formatDate((assignment as any).lateCutoffAt, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) })}</span>
                       )}
                     </div>
                   </div>
@@ -921,6 +928,7 @@ function CourseAssignmentsPanel({
                       variant="ghost"
                       onClick={() => onEdit(assignment)}
                       className="h-8 px-2"
+                      aria-label={t("common.edit")}
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
@@ -929,6 +937,7 @@ function CourseAssignmentsPanel({
                       variant="ghost"
                       onClick={() => onDelete(assignment)}
                       className="h-8 px-2 text-destructive hover:text-destructive"
+                      aria-label={t("common.delete")}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -942,7 +951,7 @@ function CourseAssignmentsPanel({
                       }
                     >
                       <Eye className="h-3.5 w-3.5 mr-1.5" />
-                      {viewSubmissionsFor === assignment.id ? "Hide" : "Submissions"}
+                      {viewSubmissionsFor === assignment.id ? t("assignment.list.hide") : t("assignment.list.submissions")}
                     </Button>
                   </div>
                 </div>
@@ -951,7 +960,7 @@ function CourseAssignmentsPanel({
           ))
         ) : (
           <div className="text-center py-6 border border-dashed rounded-lg">
-            <p className="text-sm text-muted-foreground">No assignments in this course.</p>
+            <p className="text-sm text-muted-foreground">{t("assignment.list.noneInCourse")}</p>
           </div>
         )}
 
@@ -999,11 +1008,11 @@ export default function TeacherAssignments() {
       { id: deleteTarget.id },
       {
         onSuccess: () => {
-          toast.success("Assignment deleted");
+          toast.success(t("assignment.list.deleted"));
           setDeleteTarget(null);
           queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey(deleteTarget.courseId) });
         },
-        onError: () => toast.error("Failed to delete assignment"),
+        onError: () => toast.error(t("assignment.list.deleteError")),
       }
     );
   };
@@ -1027,7 +1036,7 @@ export default function TeacherAssignments() {
         <Link href="/dashboard/teacher">
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("teacher.backToDashboard")}
           </button>
         </Link>
       </div>
@@ -1035,14 +1044,14 @@ export default function TeacherAssignments() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Assignments</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("teacher.nav.assignments")}</h1>
             <p className="text-muted-foreground mt-1">
-              Manage assignments and grade student submissions across all your courses.
+              {t("assignment.list.description")}
             </p>
           </div>
           <Button onClick={handleCreate} disabled={!courses?.length}>
             <Plus className="mr-2 h-4 w-4" />
-            New Assignment
+            {t("assignment.list.new")}
           </Button>
         </div>
 
@@ -1050,17 +1059,17 @@ export default function TeacherAssignments() {
         {!isCoursesLoading && courses && courses.length > 0 && (
           <div className="flex items-center gap-3">
             <label className="text-sm font-medium text-muted-foreground whitespace-nowrap">
-              Filter by course:
+              {t("assignment.list.filterByCourse")}
             </label>
             <Select
               value={selectedCourseId || "__all__"}
               onValueChange={(v) => setSelectedCourseId(v === "__all__" ? "" : v)}
             >
               <SelectTrigger className="w-64">
-                <SelectValue placeholder="All courses" />
+                <SelectValue placeholder={t("assignment.list.allCourses")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__all__">All courses</SelectItem>
+                <SelectItem value="__all__">{t("assignment.list.allCourses")}</SelectItem>
                 {courses.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.title}
@@ -1082,7 +1091,7 @@ export default function TeacherAssignments() {
                 </div>
                 <div>
                   <div className="text-2xl font-bold">{courses.length}</div>
-                  <div className="text-xs text-muted-foreground">Courses</div>
+                  <div className="text-xs text-muted-foreground">{t("assignment.list.courses")}</div>
                 </div>
               </div>
             </Card>
@@ -1093,7 +1102,7 @@ export default function TeacherAssignments() {
                 </div>
                 <div>
                   <div className="text-2xl font-bold">—</div>
-                  <div className="text-xs text-muted-foreground">Total Assignments</div>
+                  <div className="text-xs text-muted-foreground">{t("assignment.list.totalAssignments")}</div>
                 </div>
               </div>
             </Card>
@@ -1104,7 +1113,7 @@ export default function TeacherAssignments() {
                 </div>
                 <div>
                   <div className="text-2xl font-bold">—</div>
-                  <div className="text-xs text-muted-foreground">Pending Grading</div>
+                  <div className="text-xs text-muted-foreground">{t("teacher.overview.pendingGrading")}</div>
                 </div>
               </div>
             </Card>
@@ -1137,9 +1146,9 @@ export default function TeacherAssignments() {
           <Card className="border-dashed">
             <CardContent className="text-center py-16">
               <AlertCircle className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
-              <h3 className="font-semibold text-lg mb-2">No courses assigned</h3>
+              <h3 className="font-semibold text-lg mb-2">{t("teacher.overview.noCourses")}</h3>
               <p className="text-muted-foreground text-sm">
-                You need to be assigned to a course before creating assignments.
+                {t("assignment.list.needCourse")}
               </p>
             </CardContent>
           </Card>
@@ -1161,14 +1170,13 @@ export default function TeacherAssignments() {
       <AlertDialog open={!!deleteTarget} onOpenChange={(v) => !v && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Assignment</AlertDialogTitle>
+            <AlertDialogTitle>{t("assignment.list.deleteTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete "{deleteTarget?.title}"? This action cannot be undone
-              and will remove all associated submissions.
+              {t("assignment.list.deleteBody", { title: deleteTarget?.title ?? "" })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteConfirm}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -1176,7 +1184,7 @@ export default function TeacherAssignments() {
               {deleteAssignment.isPending ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : null}
-              Delete
+              {t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

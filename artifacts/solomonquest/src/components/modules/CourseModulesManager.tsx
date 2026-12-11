@@ -60,9 +60,11 @@ import {
   type ModulesResponse,
   type PrerequisiteMode,
 } from "./api";
+import { t } from "@/i18n";
+import { formatNumber } from "@/i18n/format";
 
 const itemIcon = { lesson: BookOpen, assignment: ClipboardList, quiz: FileQuestion } as const;
-const itemLabel = { lesson: "Lesson", assignment: "Assignment", quiz: "Quiz" } as const;
+const itemLabelKey = { lesson: "course.modules.itemType.lesson", assignment: "course.modules.itemType.assignment", quiz: "course.modules.itemType.quiz" } as const;
 
 function swap<T>(list: T[], i: number, j: number): T[] {
   const next = list.slice();
@@ -102,7 +104,7 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
       if (ok) toast.success(ok);
       refresh();
     } catch (e) {
-      toast.error((e as Error).message || "Something went wrong");
+      toast.error((e as Error).message || t("common.errors.generic"));
     } finally {
       setBusy(false);
     }
@@ -128,7 +130,7 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
       <EmptyState
         compact
         icon={Layers}
-        title="Modules couldn't load"
+        title={t("course.modules.loadError")}
         description={(error as Error).message}
       />
     );
@@ -138,24 +140,24 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
     <div className="space-y-4" data-testid="modules-manager">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="font-serif text-xl font-semibold">Modules</h3>
+          <h3 className="font-serif text-xl font-semibold">{t("course.modules.heading")}</h3>
           <p className="text-sm text-muted-foreground">
-            Organise the course into modules of lessons, assignments and quizzes. Students only see published modules and items.
+            {t("course.modules.managerIntro")}
           </p>
         </div>
         <Button size="sm" onClick={() => setModuleDialog({ open: true, module: null })} className="shrink-0">
-          <Plus className="mr-2 h-4 w-4" /> New module
+          <Plus className="mr-2 h-4 w-4" /> {t("course.modules.newModule")}
         </Button>
       </div>
 
       {modules.length === 0 ? (
         <EmptyState
           icon={Layers}
-          title="No modules yet"
-          description="Create the first module, then add lessons and link existing assignments or quizzes."
+          title={t("course.modules.emptyTitle")}
+          description={t("course.modules.emptyManager")}
           action={
             <Button size="sm" onClick={() => setModuleDialog({ open: true, module: null })}>
-              <Plus className="mr-2 h-4 w-4" /> Create module
+              <Plus className="mr-2 h-4 w-4" /> {t("course.modules.createModule")}
             </Button>
           }
         />
@@ -175,15 +177,15 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold uppercase tracking-wide text-gold">Module {mIdx + 1}</span>
+                      <span className="text-xs font-semibold uppercase tracking-wide text-gold">{t("course.modules.moduleN", { n: mIdx + 1 })}</span>
                       {mod.isPublished ? (
-                        <Badge className="bg-success/10 text-success border border-success/30 text-xs">Published</Badge>
+                        <Badge className="bg-success/10 text-success border border-success/30 text-xs">{t("course.modules.published")}</Badge>
                       ) : (
-                        <Badge variant="secondary" className="text-xs">Draft</Badge>
+                        <Badge variant="secondary" className="text-xs">{t("course.modules.draft")}</Badge>
                       )}
                       {prereqTitle && (
                         <Badge variant="outline" className="gap-1 text-xs">
-                          <Lock className="h-3 w-3" /> Requires “{prereqTitle}”
+                          <Lock className="h-3 w-3" /> {t("course.modules.requires", { title: prereqTitle })}
                         </Badge>
                       )}
                     </div>
@@ -197,30 +199,30 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
                         checked={mod.isPublished}
                         disabled={busy}
                         onCheckedChange={(v) =>
-                          run(() => modulesApi(`/modules/${mod.id}`, { method: "PATCH", body: { isPublished: v } }), v ? "Module published" : "Module unpublished")
+                          run(() => modulesApi(`/modules/${mod.id}`, { method: "PATCH", body: { isPublished: v } }), v ? t("course.modules.toastModulePublished") : t("course.modules.toastModuleUnpublished"))
                         }
                       />
-                      <Label htmlFor={`pub-${mod.id}`} className="text-xs">Published</Label>
+                      <Label htmlFor={`pub-${mod.id}`} className="text-xs">{t("course.modules.published")}</Label>
                     </div>
-                    <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8" aria-label="Move module up" disabled={busy || mIdx === 0} onClick={() => moveModule(mIdx, -1)}>
+                    <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8" aria-label={t("course.modules.moveModuleUp")} disabled={busy || mIdx === 0} onClick={() => moveModule(mIdx, -1)}>
                       <ArrowUp className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8" aria-label="Move module down" disabled={busy || mIdx === modules.length - 1} onClick={() => moveModule(mIdx, 1)}>
+                    <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8" aria-label={t("course.modules.moveModuleDown")} disabled={busy || mIdx === modules.length - 1} onClick={() => moveModule(mIdx, 1)}>
                       <ArrowDown className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8" aria-label="Edit module" onClick={() => setModuleDialog({ open: true, module: mod })}>
+                    <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8" aria-label={t("course.modules.editModule")} onClick={() => setModuleDialog({ open: true, module: mod })}>
                       <Pencil className="h-4 w-4" />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
                       className="h-10 w-10 sm:h-8 sm:w-8 text-destructive hover:text-destructive"
-                      aria-label="Delete module"
+                      aria-label={t("course.modules.deleteModule")}
                       onClick={() =>
                         setConfirm({
-                          title: `Delete “${mod.title}”?`,
-                          description: "Its lessons are deleted too. Linked assignments and quizzes are kept, just unlinked.",
-                          run: () => run(() => modulesApi(`/modules/${mod.id}`, { method: "DELETE" }), "Module deleted"),
+                          title: t("course.modules.confirmDeleteModule", { title: mod.title }),
+                          description: t("course.modules.confirmDeleteModuleBody"),
+                          run: () => run(() => modulesApi(`/modules/${mod.id}`, { method: "DELETE" }), t("course.modules.toastModuleDeleted")),
                         })
                       }
                     >
@@ -232,7 +234,7 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
               <CardContent className="space-y-2">
                 {mod.items.length === 0 ? (
                   <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-                    This module is empty.
+                    {t("course.modules.moduleEmpty")}
                   </p>
                 ) : (
                   <ol className="space-y-2">
@@ -249,16 +251,16 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
                           run(() => modulesApi(`/module-items/${item.id}`, { method: "PATCH", body: { isSequential: v } }))
                         }
                         onTogglePublish={(v) =>
-                          run(() => modulesApi(`/lessons/${item.lessonId}`, { method: "PATCH", body: { isPublished: v } }), v ? "Lesson published" : "Lesson unpublished")
+                          run(() => modulesApi(`/lessons/${item.lessonId}`, { method: "PATCH", body: { isPublished: v } }), v ? t("course.modules.toastLessonPublished") : t("course.modules.toastLessonUnpublished"))
                         }
                         onRemove={() =>
                           setConfirm({
-                            title: item.itemType === "lesson" ? `Delete lesson “${item.title}”?` : `Remove “${item.title}” from this module?`,
+                            title: item.itemType === "lesson" ? t("course.modules.confirmDeleteLesson", { title: item.title }) : t("course.modules.confirmRemoveItem", { title: item.title }),
                             description:
                               item.itemType === "lesson"
-                                ? "The lesson and students' completion records for it are deleted."
-                                : `The ${item.itemType} itself is not deleted.`,
-                            run: () => run(() => modulesApi(`/module-items/${item.id}`, { method: "DELETE" }), "Removed"),
+                                ? t("course.modules.confirmDeleteLessonBody")
+                                : item.itemType === "quiz" ? t("course.modules.quizNotDeleted") : t("course.modules.assignmentNotDeleted"),
+                            run: () => run(() => modulesApi(`/module-items/${item.id}`, { method: "DELETE" }), t("course.modules.toastRemoved")),
                           })
                         }
                       />
@@ -267,10 +269,10 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
                 )}
                 <div className="flex flex-wrap gap-2 pt-1">
                   <Button size="sm" variant="outline" onClick={() => setLessonDialog({ open: true, moduleId: mod.id, lessonId: null })}>
-                    <Plus className="mr-1.5 h-3.5 w-3.5" /> Add lesson
+                    <Plus className="mr-1.5 h-3.5 w-3.5" /> {t("course.modules.addLesson")}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => setAttachDialog({ open: true, moduleId: mod.id })}>
-                    <Link2 className="mr-1.5 h-3.5 w-3.5" /> Add assignment / quiz
+                    <Link2 className="mr-1.5 h-3.5 w-3.5" /> {t("course.modules.addAssignmentQuiz")}
                   </Button>
                 </div>
               </CardContent>
@@ -313,7 +315,7 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
             <AlertDialogDescription>{confirm?.description}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive hover:bg-destructive/90"
               onClick={() => {
@@ -322,7 +324,7 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
                 c?.run();
               }}
             >
-              Confirm
+              {t("common.confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -363,16 +365,16 @@ function ManagerItemRow({
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">{item.title}</p>
             <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-              <span>{itemLabel[item.itemType]}</span>
+              <span>{t(itemLabelKey[item.itemType])}</span>
               {item.hasVideo && (
                 <span className="inline-flex items-center gap-0.5">
-                  · <Video className="h-3 w-3" /> video{item.requireVideoWatch ? " (must watch)" : ""}
+                  · <Video className="h-3 w-3" /> {item.requireVideoWatch ? t("course.modules.videoMustWatch") : t("course.modules.video")}
                 </span>
               )}
-              {!item.isPublished && <Badge variant="secondary" className="h-5 px-1.5 text-[11px]">Draft</Badge>}
+              {!item.isPublished && <Badge variant="secondary" className="h-5 px-1.5 text-[11px]">{t("course.modules.draft")}</Badge>}
               {item.isSequential && (
                 <Badge variant="outline" className="h-5 gap-0.5 px-1.5 text-[11px]">
-                  <ListOrdered className="h-2.5 w-2.5" /> Sequential
+                  <ListOrdered className="h-2.5 w-2.5" /> {t("course.modules.sequential")}
                 </Badge>
               )}
             </div>
@@ -381,26 +383,26 @@ function ManagerItemRow({
         <div className="flex flex-wrap items-center gap-1 sm:justify-end">
           {item.itemType === "lesson" && (
             <label className="mr-1 flex items-center gap-1.5 text-xs">
-              <Switch checked={item.isPublished} disabled={busy} onCheckedChange={onTogglePublish} aria-label="Lesson published" />
-              Published
+              <Switch checked={item.isPublished} disabled={busy} onCheckedChange={onTogglePublish} aria-label={t("course.modules.lessonPublished")} />
+              {t("course.modules.published")}
             </label>
           )}
-          <label className="mr-1 flex items-center gap-1.5 text-xs" title="Students must complete the previous item first">
-            <Switch checked={item.isSequential} disabled={busy || index === 0} onCheckedChange={onToggleSequential} aria-label="Sequential" />
-            Sequential
+          <label className="mr-1 flex items-center gap-1.5 text-xs" title={t("course.modules.sequentialHint")}>
+            <Switch checked={item.isSequential} disabled={busy || index === 0} onCheckedChange={onToggleSequential} aria-label={t("course.modules.sequential")} />
+            {t("course.modules.sequential")}
           </label>
-          <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7" aria-label="Move up" disabled={busy || index === 0} onClick={() => onMove(-1)}>
+          <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7" aria-label={t("course.modules.moveUp")} disabled={busy || index === 0} onClick={() => onMove(-1)}>
             <ArrowUp className="h-3.5 w-3.5" />
           </Button>
-          <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7" aria-label="Move down" disabled={busy || index === count - 1} onClick={() => onMove(1)}>
+          <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7" aria-label={t("course.modules.moveDown")} disabled={busy || index === count - 1} onClick={() => onMove(1)}>
             <ArrowDown className="h-3.5 w-3.5" />
           </Button>
           {item.itemType === "lesson" && (
-            <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7" aria-label="Edit lesson" onClick={onEdit}>
+            <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7" aria-label={t("course.modules.editLesson")} onClick={onEdit}>
               <Pencil className="h-3.5 w-3.5" />
             </Button>
           )}
-          <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7 text-destructive hover:text-destructive" aria-label="Remove" onClick={onRemove}>
+          <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7 text-destructive hover:text-destructive" aria-label={t("common.remove")} onClick={onRemove}>
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -432,11 +434,11 @@ function ModuleDialog({
 
   const save = async () => {
     if (!title.trim()) {
-      toast.error("Give the module a title");
+      toast.error(t("course.modules.errTitle"));
       return;
     }
     if (mode === "module" && !prereqId) {
-      toast.error("Choose which module must be completed first");
+      toast.error(t("course.modules.errPrereq"));
       return;
     }
     setSaving(true);
@@ -450,7 +452,7 @@ function ModuleDialog({
       };
       if (module) await modulesApi(`/modules/${module.id}`, { method: "PATCH", body });
       else await modulesApi(`/courses/${courseId}/modules`, { method: "POST", body });
-      toast.success(module ? "Module saved" : "Module created");
+      toast.success(module ? t("course.modules.toastModuleSaved") : t("course.modules.toastModuleCreated"));
       onSaved();
       onClose();
     } catch (e) {
@@ -464,33 +466,33 @@ function ModuleDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-serif text-xl">{module ? "Edit module" : "New module"}</DialogTitle>
+          <DialogTitle className="font-serif text-xl">{module ? t("course.modules.editModule") : t("course.modules.newModule")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="module-title">Title</Label>
-            <Input id="module-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Week 1: Foundations" maxLength={200} />
+            <Label htmlFor="module-title">{t("course.modules.title")}</Label>
+            <Input id="module-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("course.modules.titlePlaceholder")} maxLength={200} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="module-desc">Description (optional)</Label>
+            <Label htmlFor="module-desc">{t("course.modules.descriptionOptional")}</Label>
             <Textarea id="module-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label>Prerequisite</Label>
+            <Label>{t("course.modules.prerequisite")}</Label>
             <Select value={mode} onValueChange={(v) => setMode(v as PrerequisiteMode)}>
-              <SelectTrigger aria-label="Prerequisite">
+              <SelectTrigger aria-label={t("course.modules.prerequisite")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">None — always open</SelectItem>
-                <SelectItem value="previous">Complete the previous module first</SelectItem>
-                <SelectItem value="module" disabled={others.length === 0}>Complete a chosen module first</SelectItem>
+                <SelectItem value="none">{t("course.modules.prereqNone")}</SelectItem>
+                <SelectItem value="previous">{t("course.modules.prereqPrevious")}</SelectItem>
+                <SelectItem value="module" disabled={others.length === 0}>{t("course.modules.prereqModule")}</SelectItem>
               </SelectContent>
             </Select>
             {mode === "module" && (
               <Select value={prereqId} onValueChange={setPrereqId}>
-                <SelectTrigger aria-label="Required module">
-                  <SelectValue placeholder="Choose module" />
+                <SelectTrigger aria-label={t("course.modules.requiredModule")}>
+                  <SelectValue placeholder={t("course.modules.chooseModule")} />
                 </SelectTrigger>
                 <SelectContent>
                   {others.map((m) => (
@@ -501,13 +503,13 @@ function ModuleDialog({
             )}
           </div>
           <label className="flex items-center gap-2 text-sm">
-            <Switch checked={isPublished} onCheckedChange={setIsPublished} /> Published (visible to students)
+            <Switch checked={isPublished} onCheckedChange={setIsPublished} /> {t("course.modules.publishedVisible")}
           </label>
         </div>
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button variant="outline" onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
           <Button onClick={save} disabled={saving}>
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Save
+            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("common.save")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -518,7 +520,7 @@ function ModuleDialog({
 function formatSize(bytes: number | null): string {
   if (!bytes) return "";
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${formatNumber(bytes / (1024 * 1024), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
 }
 
 // ─── Lesson images ──────────────────────────────────────────────────────────
@@ -570,7 +572,7 @@ function LessonDialog({
       <Dialog open onOpenChange={(o) => !o && onClose()}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Loading lesson…</DialogTitle>
+            <DialogTitle>{t("course.modules.loadingLesson")}</DialogTitle>
           </DialogHeader>
           <LoadingRows rows={3} />
         </DialogContent>
@@ -631,9 +633,9 @@ function LessonForm({
         added.push({ name: file.name, url: pub.publicUrl, size: file.size, contentType: file.type || null });
       }
       setAttachments((a) => [...a, ...added]);
-      toast.success(added.length === 1 ? "File attached" : `${added.length} files attached`);
+      toast.success(t("course.modules.filesAttached", { count: added.length }));
     } catch (e) {
-      toast.error((e as Error).message || "Upload failed");
+      toast.error((e as Error).message || t("course.modules.uploadFailed"));
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -664,11 +666,11 @@ function LessonForm({
     if (imageRef.current) imageRef.current.value = "";
     if (!file) return;
     if (!LESSON_IMAGE_TYPES.includes(file.type)) {
-      toast.error("Images must be PNG, JPG, WebP or GIF");
+      toast.error(t("course.modules.errImageType"));
       return;
     }
     if (file.size > LESSON_IMAGE_MAX_BYTES) {
-      toast.error("Images can be at most 5 MB");
+      toast.error(t("course.modules.errImageSize"));
       return;
     }
     setImageUploading(true);
@@ -681,9 +683,9 @@ function LessonForm({
       if (error) throw error;
       const { data: pub } = supabase.storage.from("course-resources").getPublicUrl(data.path);
       insertAtCursor(imageMarkdown(base.replace(/_/g, " "), pub.publicUrl));
-      toast.success("Image inserted");
+      toast.success(t("course.modules.imageInserted"));
     } catch (e) {
-      toast.error((e as Error).message || "Image upload failed");
+      toast.error((e as Error).message || t("course.modules.imageUploadFailed"));
     } finally {
       setImageUploading(false);
     }
@@ -691,7 +693,7 @@ function LessonForm({
 
   const insertImageUrl = () => {
     if (!safeImageSrc(imageUrl)) {
-      toast.error("Paste a full image link that starts with https://");
+      toast.error(t("course.modules.errImageLink"));
       return;
     }
     insertAtCursor(imageMarkdown(imageAlt, imageUrl));
@@ -702,11 +704,11 @@ function LessonForm({
 
   const save = async () => {
     if (!title.trim()) {
-      toast.error("Give the lesson a title");
+      toast.error(t("course.modules.errLessonTitle"));
       return;
     }
     if (videoUrl.trim() && !parsed) {
-      toast.error("The video link must be a full http(s) URL");
+      toast.error(t("course.modules.errVideoUrl"));
       return;
     }
     setSaving(true);
@@ -722,7 +724,7 @@ function LessonForm({
       };
       if (lesson) await modulesApi(`/lessons/${lesson.id}`, { method: "PATCH", body: payload });
       else await modulesApi(`/modules/${moduleId}/lessons`, { method: "POST", body: payload });
-      toast.success(lesson ? "Lesson saved" : "Lesson created");
+      toast.success(lesson ? t("course.modules.toastLessonSaved") : t("course.modules.toastLessonCreated"));
       onSaved();
       onClose();
     } catch (e) {
@@ -736,18 +738,18 @@ function LessonForm({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="font-serif text-xl">{lesson ? "Edit lesson" : "New lesson"}</DialogTitle>
-          <DialogDescription>Write in plain text or simple markdown (# heading, - list, **bold**, [link](https://…), ![image](https://…)).</DialogDescription>
+          <DialogTitle className="font-serif text-xl">{lesson ? t("course.modules.editLesson") : t("course.modules.newLesson")}</DialogTitle>
+          <DialogDescription>{t("course.modules.markdownHint")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="lesson-title">Title</Label>
+            <Label htmlFor="lesson-title">{t("course.modules.title")}</Label>
             <Input id="lesson-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
           </div>
           <Tabs defaultValue="write">
             <TabsList>
-              <TabsTrigger value="write">Write</TabsTrigger>
-              <TabsTrigger value="preview">Preview</TabsTrigger>
+              <TabsTrigger value="write">{t("course.modules.write")}</TabsTrigger>
+              <TabsTrigger value="preview">{t("course.modules.preview")}</TabsTrigger>
             </TabsList>
             <TabsContent value="write" className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -761,49 +763,49 @@ function LessonForm({
                 />
                 <Button type="button" variant="outline" size="sm" disabled={imageUploading} onClick={() => imageRef.current?.click()}>
                   {imageUploading ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="mr-2 h-3.5 w-3.5" />}
-                  Insert image
+                  {t("course.modules.insertImage")}
                 </Button>
                 <Button type="button" variant="ghost" size="sm" aria-expanded={urlFormOpen} onClick={() => setUrlFormOpen((o) => !o)}>
-                  <Link2 className="mr-2 h-3.5 w-3.5" /> Image from link
+                  <Link2 className="mr-2 h-3.5 w-3.5" /> {t("course.modules.imageFromLink")}
                 </Button>
-                <span className="text-xs text-muted-foreground">PNG, JPG, WebP or GIF, up to 5 MB. Large images are resized.</span>
+                <span className="text-xs text-muted-foreground">{t("course.modules.imageHint")}</span>
               </div>
               {urlFormOpen && (
                 <div className="flex flex-col gap-2 rounded-md border bg-muted/30 p-2 sm:flex-row sm:items-end">
                   <div className="min-w-0 flex-1 space-y-1">
-                    <Label htmlFor="lesson-image-url" className="text-xs">Image link</Label>
+                    <Label htmlFor="lesson-image-url" className="text-xs">{t("course.modules.imageLink")}</Label>
                     <Input id="lesson-image-url" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://…/picture.png" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); insertImageUrl(); } }} />
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
-                    <Label htmlFor="lesson-image-alt" className="text-xs">Description (alt text)</Label>
-                    <Input id="lesson-image-alt" value={imageAlt} maxLength={200} onChange={(e) => setImageAlt(e.target.value)} placeholder="What the image shows" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); insertImageUrl(); } }} />
+                    <Label htmlFor="lesson-image-alt" className="text-xs">{t("course.modules.altText")}</Label>
+                    <Input id="lesson-image-alt" value={imageAlt} maxLength={200} onChange={(e) => setImageAlt(e.target.value)} placeholder={t("course.modules.altPlaceholder")} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); insertImageUrl(); } }} />
                   </div>
-                  <Button type="button" size="sm" onClick={insertImageUrl} disabled={!imageUrl.trim()}>Insert</Button>
+                  <Button type="button" size="sm" onClick={insertImageUrl} disabled={!imageUrl.trim()}>{t("course.modules.insert")}</Button>
                 </div>
               )}
-              <Textarea ref={bodyRef} id="lesson-body" aria-label="Lesson content" rows={10} value={body} onChange={(e) => setBody(e.target.value)} className="font-mono text-sm" />
+              <Textarea ref={bodyRef} id="lesson-body" aria-label={t("course.modules.lessonContent")} rows={10} value={body} onChange={(e) => setBody(e.target.value)} className="font-mono text-sm" />
             </TabsContent>
             <TabsContent value="preview">
               <div className="min-h-[12rem] rounded-md border p-3">
-                {body.trim() ? <SafeMarkdown source={body} /> : <p className="text-sm text-muted-foreground">Nothing to preview yet.</p>}
+                {body.trim() ? <SafeMarkdown source={body} /> : <p className="text-sm text-muted-foreground">{t("course.modules.nothingToPreview")}</p>}
               </div>
             </TabsContent>
           </Tabs>
           <div className="space-y-1.5">
-            <Label htmlFor="lesson-video">Video URL (optional)</Label>
-            <Input id="lesson-video" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="YouTube, Vimeo or a direct .mp4 link" />
+            <Label htmlFor="lesson-video">{t("course.modules.videoUrl")}</Label>
+            <Input id="lesson-video" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder={t("course.modules.videoPlaceholder")} />
             {parsed && (
               <p className="text-xs text-muted-foreground">
-                Detected: {parsed.kind === "youtube" ? "YouTube" : parsed.kind === "vimeo" ? "Vimeo" : "direct video file"}
+                {t("course.modules.detected", { kind: parsed.kind === "youtube" ? "YouTube" : parsed.kind === "vimeo" ? "Vimeo" : t("course.modules.directFile") })}
               </p>
             )}
             <label className={cn("flex items-center gap-2 text-sm", !isDirectFile && "opacity-50")}>
               <Switch checked={isDirectFile && requireVideoWatch} disabled={!isDirectFile} onCheckedChange={setRequireVideoWatch} />
-              Require watching the whole video (completes the lesson automatically; direct video files only)
+              {t("course.modules.requireWatch")}
             </label>
           </div>
           <div className="space-y-2">
-            <Label>Attachments</Label>
+            <Label>{t("course.modules.attachments")}</Label>
             {attachments.length > 0 && (
               <ul className="space-y-1">
                 {attachments.map((a, i) => (
@@ -811,7 +813,7 @@ function LessonForm({
                     <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1 truncate">{a.name}</span>
                     <span className="text-xs text-muted-foreground">{formatSize(a.size)}</span>
-                    <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-6 sm:w-6" aria-label={`Remove ${a.name}`} onClick={() => setAttachments((list) => list.filter((_, j) => j !== i))}>
+                    <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-6 sm:w-6" aria-label={t("course.modules.removeNamed", { name: a.name })} onClick={() => setAttachments((list) => list.filter((_, j) => j !== i))}>
                       <X className="h-3.5 w-3.5" />
                     </Button>
                   </li>
@@ -821,22 +823,22 @@ function LessonForm({
             <input ref={fileRef} type="file" multiple className="hidden" onChange={(e) => upload(e.target.files)} />
             <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
               {uploading ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-2 h-3.5 w-3.5" />}
-              Upload files
+              {t("course.modules.uploadFiles")}
             </Button>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:gap-6">
             <label className="flex items-center gap-2 text-sm">
-              <Switch checked={isPublished} onCheckedChange={setIsPublished} /> Published
+              <Switch checked={isPublished} onCheckedChange={setIsPublished} /> {t("course.modules.published")}
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <Switch checked={isSequential} onCheckedChange={setIsSequential} /> Sequential (previous item must be done first)
+              <Switch checked={isSequential} onCheckedChange={setIsSequential} /> {t("course.modules.sequentialLong")}
             </label>
           </div>
         </div>
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button variant="outline" onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
           <Button onClick={save} disabled={saving || uploading || imageUploading}>
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Save lesson
+            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("course.modules.saveLesson")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -882,7 +884,7 @@ function AttachDialog({
         method: "POST",
         body: { itemType: kind, assignmentId: kind === "assignment" ? targetId : undefined, quizId: kind === "quiz" ? targetId : undefined, isSequential },
       });
-      toast.success(`${kind === "assignment" ? "Assignment" : "Quiz"} added to module`);
+      toast.success(kind === "assignment" ? t("course.modules.assignmentAdded") : t("course.modules.quizAdded"));
       onSaved();
       onClose();
     } catch (e) {
@@ -896,26 +898,26 @@ function AttachDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-serif text-xl">Add to “{module?.title}”</DialogTitle>
-          <DialogDescription>Link an existing assignment or quiz from this course.</DialogDescription>
+          <DialogTitle className="font-serif text-xl">{t("course.modules.addTo", { title: module?.title ?? "" })}</DialogTitle>
+          <DialogDescription>{t("course.modules.attachIntro")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2">
             <Button variant={kind === "assignment" ? "default" : "outline"} size="sm" onClick={() => { setKind("assignment"); setTargetId(""); }}>
-              <FileText className="mr-1.5 h-3.5 w-3.5" /> Assignment
+              <FileText className="mr-1.5 h-3.5 w-3.5" /> {t("course.modules.itemType.assignment")}
             </Button>
             <Button variant={kind === "quiz" ? "default" : "outline"} size="sm" onClick={() => { setKind("quiz"); setTargetId(""); }}>
-              <FileQuestion className="mr-1.5 h-3.5 w-3.5" /> Quiz
+              <FileQuestion className="mr-1.5 h-3.5 w-3.5" /> {t("course.modules.itemType.quiz")}
             </Button>
           </div>
           {aLoading || qLoading ? (
             <LoadingRows rows={2} />
           ) : options.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No {kind === "assignment" ? "assignments" : "quizzes"} left to add. Create one in its tab first.</p>
+            <p className="text-sm text-muted-foreground">{kind === "assignment" ? t("course.modules.noAssignmentsLeft") : t("course.modules.noQuizzesLeft")}</p>
           ) : (
             <Select value={targetId} onValueChange={setTargetId}>
-              <SelectTrigger aria-label={`Choose ${kind}`}>
-                <SelectValue placeholder={`Choose ${kind}`} />
+              <SelectTrigger aria-label={kind === "assignment" ? t("course.modules.chooseAssignment") : t("course.modules.chooseQuiz")}>
+                <SelectValue placeholder={kind === "assignment" ? t("course.modules.chooseAssignment") : t("course.modules.chooseQuiz")} />
               </SelectTrigger>
               <SelectContent>
                 {options.map((o) => {
@@ -923,7 +925,7 @@ function AttachDialog({
                   return (
                     <SelectItem key={o.id} value={o.id}>
                       {o.title}
-                      {published === false ? " (draft)" : ""}
+                      {published === false ? ` (${t("course.modules.draftLower")})` : ""}
                     </SelectItem>
                   );
                 })}
@@ -931,13 +933,13 @@ function AttachDialog({
             </Select>
           )}
           <label className="flex items-center gap-2 text-sm">
-            <Switch checked={isSequential} onCheckedChange={setIsSequential} /> Sequential (previous item must be done first)
+            <Switch checked={isSequential} onCheckedChange={setIsSequential} /> {t("course.modules.sequentialLong")}
           </label>
         </div>
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button variant="outline" onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
           <Button onClick={save} disabled={saving || !targetId}>
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Add
+            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("common.add")}
           </Button>
         </DialogFooter>
       </DialogContent>

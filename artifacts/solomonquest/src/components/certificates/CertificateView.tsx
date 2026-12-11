@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { SafeImage } from "@/components/common/SafeImage";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
 
 // ---------------------------------------------------------------------------
 // The certificate itself. Drawn at a fixed A4-landscape size (1123 x 794 px,
@@ -44,7 +46,7 @@ export function renderCertificateTemplate(
 
 export function formatCertDate(iso: string | Date): string {
   const d = typeof iso === "string" ? new Date(iso) : iso;
-  return d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+  return formatDate(d, { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 }
 
 export function verifyUrlFor(code: string): string {
@@ -99,7 +101,7 @@ function Seal({ color, label }: { color: string; label: string }) {
       <circle cx="70" cy="70" r="46" fill="none" stroke={color} strokeWidth="1.5" />
       <circle cx="70" cy="70" r="30" fill="none" stroke={color} strokeWidth="1" strokeDasharray="2 3" />
       <text fill={color} fontSize="8" letterSpacing="1.2" fontFamily="Inter, sans-serif" fontWeight="600">
-        <textPath href="#cert-seal-arc" startOffset="0">★ OFFICIAL ★ CERTIFICATE ★ VERIFIED</textPath>
+        <textPath href="#cert-seal-arc" startOffset="0">{t("course.certificate.seal")}</textPath>
       </text>
       <text x="70" y="78" textAnchor="middle" fill={color} fontSize="24" fontFamily="'Cormorant Garamond', Georgia, serif" fontWeight="700">
         {label || "★"}
@@ -194,7 +196,7 @@ export function CertificateCanvas({ data }: { data: CertificateData }) {
         </div>
 
         <div className="mt-5 text-[13px] uppercase tracking-[0.28em]" style={{ color: INK }}>
-          This certificate is proudly presented to
+          {t("course.certificate.presentedTo")}
         </div>
         {/* Long names shrink to fit on one line rather than being cut off with "…". */}
         <div
@@ -217,7 +219,7 @@ export function CertificateCanvas({ data }: { data: CertificateData }) {
             <div className="flex w-[250px] flex-col items-center">
               <div className="text-[19px] font-semibold" style={{ fontFamily: serif }}>{formatCertDate(data.issuedAt)}</div>
               <div className="mt-2 h-px w-full" style={{ background: `linear-gradient(90deg, transparent, ${NAVY}, transparent)` }} />
-              <div className="mt-2 text-[11px] uppercase tracking-[0.18em]" style={{ color: INK }}>Date of issue</div>
+              <div className="mt-2 text-[11px] uppercase tracking-[0.18em]" style={{ color: INK }}>{t("course.certificate.dateOfIssue")}</div>
             </div>
           )}
           <div className="-mb-2">
@@ -229,7 +231,7 @@ export function CertificateCanvas({ data }: { data: CertificateData }) {
             <div className="flex w-[250px] flex-col items-center">
               <div className="text-[19px] font-semibold" style={{ fontFamily: serif }}>{formatCertDate(data.issuedAt)}</div>
               <div className="mt-2 h-px w-full" style={{ background: `linear-gradient(90deg, transparent, ${NAVY}, transparent)` }} />
-              <div className="mt-2 text-[11px] uppercase tracking-[0.18em]" style={{ color: INK }}>Date of issue</div>
+              <div className="mt-2 text-[11px] uppercase tracking-[0.18em]" style={{ color: INK }}>{t("course.certificate.dateOfIssue")}</div>
             </div>
           ) : (
             <div className="w-[250px]" />
@@ -237,10 +239,10 @@ export function CertificateCanvas({ data }: { data: CertificateData }) {
         </div>
 
         <div className="mt-4 text-[10.5px] uppercase tracking-[0.2em]" style={{ color: INK, opacity: 0.85 }}>
-          Issued {formatCertDate(data.issuedAt)} &nbsp;·&nbsp; Certificate No. {data.verificationCode}
+          {t("course.certificate.issued", { date: formatCertDate(data.issuedAt) })} &nbsp;·&nbsp; {t("course.certificate.number", { code: data.verificationCode })}
         </div>
         <div className="mt-0.5 text-[10.5px] tracking-[0.06em]" style={{ color: INK, opacity: 0.85 }}>
-          Verify this certificate at <span style={{ color: NAVY, fontWeight: 600 }}>{data.verifyUrl.replace(/^https?:\/\//, "")}</span>
+          {t("course.certificate.verifyAt")} <span style={{ color: NAVY, fontWeight: 600 }}>{data.verifyUrl.replace(/^https?:\/\//, "")}</span>
         </div>
       </div>
 
@@ -250,7 +252,7 @@ export function CertificateCanvas({ data }: { data: CertificateData }) {
             className="rotate-[-18deg] rounded-md border-[6px] px-10 py-2 text-[96px] font-bold tracking-[0.2em]"
             style={{ color: "rgba(176,32,32,0.55)", borderColor: "rgba(176,32,32,0.55)", fontFamily: serif }}
           >
-            REVOKED
+            {t("course.certificate.revoked")}
           </div>
         </div>
       )}
