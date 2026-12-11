@@ -5,7 +5,7 @@ router = "application"
 deploymentTarget = "autoscale"
 
 [deployment.postBuild]
-args = ["pnpm", "store", "prune"]
+args = ["bash", "scripts/slim-deploy.sh"]
 env = { "CI" = "true" }
 
 [workflows]

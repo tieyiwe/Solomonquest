@@ -1,9 +1,18 @@
 import { Router, type IRouter } from "express";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } from "docx";
-import * as pdfParseModule from "pdf-parse";
-const pdfParse: (buf: Buffer) => Promise<{ text: string; numpages: number }> =
-  (pdfParseModule as any).default ?? (pdfParseModule as any);
+import { PDFParse } from "pdf-parse";
+
+// pdf-parse v2 is class-based (the v1 `pdfParse(buffer)` function is gone).
+async function pdfParse(buf: Buffer): Promise<{ text: string; numpages: number }> {
+  const parser = new PDFParse({ data: buf });
+  try {
+    const r = await parser.getText();
+    return { text: r.text, numpages: r.total };
+  } finally {
+    await parser.destroy().catch(() => {});
+  }
+}
 import multer from "multer";
 
 const router: IRouter = Router();
