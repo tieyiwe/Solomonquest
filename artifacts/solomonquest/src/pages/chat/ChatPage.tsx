@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Hash, Lock, MessageSquare, Phone, Upload, Video } from "lucide-react";
+import { ArrowLeft, Hash, Languages, Lock, MessageSquare, Phone, Upload, Video } from "lucide-react";
+import { adoptAccountSetting, setAutoTranslate, useAutoTranslate } from "@/components/chat/translation";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -66,6 +67,9 @@ function deletedPreview(c: Channel, messageId: string): Partial<Channel> {
 
 export default function ChatPage() {
   const { user } = useAuth();
+  const autoTranslate = useAutoTranslate();
+  const accountAutoTranslate = (user as { chat_auto_translate?: boolean | null } | null)?.chat_auto_translate;
+  useEffect(() => adoptAccountSetting(accountAutoTranslate), [accountAutoTranslate]);
   const isMobile = useIsMobile();
   const vv = useVisualViewport(isMobile);
 
@@ -1015,6 +1019,21 @@ export default function ChatPage() {
                     )}
                   </div>
                   <div className="flex items-center gap-1 md:gap-2 shrink-0">
+                    <Button
+                      size="sm"
+                      variant={autoTranslate ? "secondary" : "ghost"}
+                      onClick={() => {
+                        setAutoTranslate(!autoTranslate);
+                        toast.success(autoTranslate ? t("chat.translate.turnedOff") : t("chat.translate.turnedOn"));
+                      }}
+                      className="h-10 w-10 p-0 md:h-9 md:w-9 rounded-full"
+                      aria-pressed={autoTranslate}
+                      aria-label={autoTranslate ? t("chat.translate.toggleOffLabel") : t("chat.translate.toggleOnLabel")}
+                      title={autoTranslate ? t("chat.translate.toggleOffLabel") : t("chat.translate.toggleOnLabel")}
+                      data-testid="chat-auto-translate-toggle"
+                    >
+                      <Languages className="w-4 h-4" />
+                    </Button>
                     {activeChannel.active_call ? (
                       <Button size="sm" onClick={joinCall} className="h-10 md:h-9 rounded-full" aria-label={t("chat.page.joinCall")}>
                         <Phone className="w-4 h-4 md:mr-1.5" />

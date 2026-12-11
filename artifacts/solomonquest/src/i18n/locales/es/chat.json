@@ -218,5 +218,14 @@
     "their": "esa persona",
     "deleteOthers": "Esto elimina el mensaje de {{name}} para todos. Las respuestas del hilo se conservan. No se puede deshacer.",
     "deleteOwn": "Esto elimina el mensaje para todos. Las respuestas del hilo se conservan. No se puede deshacer."
+  },
+  "translate": {
+    "translatedFrom": "Traducido del {{lang}}",
+    "seeOriginal": "Ver original",
+    "seeTranslation": "Ver traducción",
+    "toggleOnLabel": "Traducir los mensajes a mi idioma",
+    "toggleOffLabel": "Dejar de traducir los mensajes",
+    "turnedOn": "Los mensajes se mostrarán en su idioma.",
+    "turnedOff": "Los mensajes se mostrarán como fueron escritos."
   }
 }

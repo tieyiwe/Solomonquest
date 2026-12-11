@@ -218,5 +218,14 @@
     "their": "cette personne",
     "deleteOthers": "Cela supprime le message de {{name}} pour tout le monde. Les réponses du fil restent. Action irréversible.",
     "deleteOwn": "Cela supprime le message pour tout le monde. Les réponses du fil restent. Action irréversible."
+  },
+  "translate": {
+    "translatedFrom": "Traduit de : {{lang}}",
+    "seeOriginal": "Voir l'original",
+    "seeTranslation": "Voir la traduction",
+    "toggleOnLabel": "Traduire les messages dans ma langue",
+    "toggleOffLabel": "Ne plus traduire les messages",
+    "turnedOn": "Les messages s'afficheront dans votre langue.",
+    "turnedOff": "Les messages s'afficheront tels qu'ils ont été écrits."
   }
 }

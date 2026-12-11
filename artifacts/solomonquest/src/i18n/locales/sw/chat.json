@@ -218,5 +218,14 @@
     "their": "mtu huyu",
     "deleteOthers": "Hii inaondoa ujumbe wa {{name}} kwa kila mtu. Majibu kwenye mfululizo wake yatabaki. Haiwezi kutenduliwa.",
     "deleteOwn": "Hii inaondoa ujumbe kwa kila mtu. Majibu kwenye mfululizo wake yatabaki. Haiwezi kutenduliwa."
+  },
+  "translate": {
+    "translatedFrom": "Imetafsiriwa kutoka {{lang}}",
+    "seeOriginal": "Ona asili",
+    "seeTranslation": "Ona tafsiri",
+    "toggleOnLabel": "Tafsiri ujumbe kwa lugha yangu",
+    "toggleOffLabel": "Acha kutafsiri ujumbe",
+    "turnedOn": "Ujumbe utaonyeshwa kwa lugha yako.",
+    "turnedOff": "Ujumbe utaonyeshwa kama ulivyoandikwa."
   }
 }

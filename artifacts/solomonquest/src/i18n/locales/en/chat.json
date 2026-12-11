@@ -218,5 +218,14 @@
     "their": "their",
     "deleteOthers": "This removes {{name}}'s message for everyone. Replies in its thread stay. This can't be undone.",
     "deleteOwn": "This removes the message for everyone. Replies in its thread stay. This can't be undone."
+  },
+  "translate": {
+    "translatedFrom": "Translated from {{lang}}",
+    "seeOriginal": "See original",
+    "seeTranslation": "See translation",
+    "toggleOnLabel": "Translate messages into my language",
+    "toggleOffLabel": "Stop translating messages",
+    "turnedOn": "Messages will be shown in your language.",
+    "turnedOff": "Messages will be shown as written."
   }
 }

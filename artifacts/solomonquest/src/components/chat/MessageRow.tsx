@@ -15,6 +15,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ChatAvatar } from "./ChatAvatar";
 import { RichText } from "./RichText";
+import { languageName, useAutoTranslate, useMessageTranslation } from "./translation";
 import { AttachmentView } from "./Attachment";
 import { EmojiPopover, QUICK_REACTIONS } from "./EmojiPicker";
 import { apiFetch } from "./chatApi";
@@ -370,6 +371,10 @@ export const MessageRow = memo(function MessageRow({
   const time = timeLabel(msg.created_at);
   const ts = fullTimestamp(msg.created_at);
   const failed = !!msg._failed;
+  const autoTranslate = useAutoTranslate();
+  const translation = useMessageTranslation(hasText && !isOwn && !msg.deleted ? msg : null, autoTranslate);
+  const [showOriginal, setShowOriginal] = useState(false);
+  const translated = translation?.status === "translated" ? translation : null;
 
   if (msg.deleted) {
     return (
@@ -389,9 +394,32 @@ export const MessageRow = memo(function MessageRow({
   }
 
   const content = hasText ? (
-    <p className="text-[15px] md:text-sm whitespace-pre-wrap break-words leading-relaxed [overflow-wrap:anywhere]">
-      <RichText text={msg.content} />
-    </p>
+    <>
+      <p
+        className="text-[15px] md:text-sm whitespace-pre-wrap break-words leading-relaxed [overflow-wrap:anywhere]"
+        lang={translated && !showOriginal ? undefined : translated?.sourceLang || undefined}
+      >
+        <RichText text={translated && !showOriginal ? translated.text : msg.content} />
+      </p>
+      {translated && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowOriginal((v) => !v);
+          }}
+          className="mt-0.5 inline-flex min-h-[28px] items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground hover:underline underline-offset-2"
+          data-testid="chat-translation-toggle"
+        >
+          <span aria-hidden>文A</span>
+          {showOriginal
+            ? t("chat.translate.seeTranslation")
+            : t("chat.translate.translatedFrom", { lang: languageName(translated.sourceLang) })}
+          {!showOriginal && <span aria-hidden>·</span>}
+          {!showOriginal && <span className="underline underline-offset-2">{t("chat.translate.seeOriginal")}</span>}
+        </button>
+      )}
+    </>
   ) : (
     <AttachmentView msg={msg} own={bubbles && isOwn && !isImageMsg(msg)} />
   );

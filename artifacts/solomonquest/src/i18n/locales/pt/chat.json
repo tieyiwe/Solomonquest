@@ -218,5 +218,14 @@
     "their": "dessa pessoa",
     "deleteOthers": "Isso remove a mensagem de {{name}} para todos. As respostas na conversa permanecem. Não é possível desfazer.",
     "deleteOwn": "Isso remove a mensagem para todos. As respostas na conversa permanecem. Não é possível desfazer."
+  },
+  "translate": {
+    "translatedFrom": "Traduzido do {{lang}}",
+    "seeOriginal": "Ver original",
+    "seeTranslation": "Ver tradução",
+    "toggleOnLabel": "Traduzir mensagens para o meu idioma",
+    "toggleOffLabel": "Parar de traduzir mensagens",
+    "turnedOn": "As mensagens serão exibidas no seu idioma.",
+    "turnedOff": "As mensagens serão exibidas como foram escritas."
   }
 }
