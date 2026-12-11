@@ -11,6 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, ClipboardList, Video, Bell, CalendarDays } from "lucide-react";
 import PageHeader from "@/components/layout/PageHeader";
+import { t } from "@/i18n";
+import { formatDate, formatTime } from "@/i18n/format";
 
 interface CalendarEvent {
   id: string;
@@ -23,9 +25,9 @@ interface CalendarEvent {
 }
 
 const EVENT_META: Record<CalendarEvent["type"], { label: string; icon: typeof ClipboardList; color: string }> = {
-  assignment_due: { label: "Assignment due", icon: ClipboardList, color: "bg-warning/10 text-warning border-warning/30" },
-  video_session: { label: "Live session", icon: Video, color: "bg-primary/10 text-primary border-primary/30" },
-  reminder: { label: "Reminder", icon: Bell, color: "bg-chart-5/10 text-chart-5 border-chart-5/30" },
+  assignment_due: { label: "calendar.types.assignment_due", icon: ClipboardList, color: "bg-warning/10 text-warning border-warning/30" },
+  video_session: { label: "calendar.types.video_session", icon: Video, color: "bg-primary/10 text-primary border-primary/30" },
+  reminder: { label: "calendar.types.reminder", icon: Bell, color: "bg-chart-5/10 text-chart-5 border-chart-5/30" },
 };
 
 function groupByDay(events: CalendarEvent[]): { day: string; events: CalendarEvent[] }[] {
@@ -51,7 +53,7 @@ function CalendarContent() {
       const res = await fetch(`/api/calendar?start=${start}&end=${end}`, {
         headers: { Authorization: `Bearer ${session?.access_token}` },
       });
-      if (!res.ok) throw new Error("Failed to load calendar");
+      if (!res.ok) throw new Error(t("calendar.loadFailed"));
       return res.json();
     },
     enabled: !!user,
@@ -68,15 +70,15 @@ function CalendarContent() {
         <Link href={dashboardPath}>
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("calendar.backToDashboard")}
           </button>
         </Link>
       </div>
 
       <PageHeader
         icon={CalendarDays}
-        title="Calendar"
-        description="Assignment due dates, live sessions, and reminders in one place."
+        title={t("calendar.title")}
+        description={t("calendar.description")}
       />
 
       {isLoading ? (
@@ -89,7 +91,7 @@ function CalendarContent() {
         <Card className="border-0 shadow-sm">
           <CardContent className="py-16 text-center text-muted-foreground">
             <CalendarDays className="h-10 w-10 mx-auto mb-3 opacity-30" />
-            <p className="text-sm">Nothing coming up in the next {rangeDays.forward} days.</p>
+            <p className="text-sm">{t("calendar.empty", { count: rangeDays.forward })}</p>
           </CardContent>
         </Card>
       ) : (
@@ -102,8 +104,8 @@ function CalendarContent() {
               <div key={day}>
                 <p className={`text-xs font-semibold uppercase tracking-wide mb-2 ${isPast ? "text-muted-foreground/60" : "text-muted-foreground"}`}>
                   {isToday
-                    ? "Today"
-                    : dayDate.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+                    ? t("common.today")
+                    : formatDate(dayDate, { weekday: "long", month: "long", day: "numeric" })}
                 </p>
                 <div className="space-y-2">
                   {events.map((event) => {
@@ -122,11 +124,11 @@ function CalendarContent() {
                             <p className="text-sm font-medium text-foreground truncate">{event.title}</p>
                             <p className="text-xs text-muted-foreground truncate">
                               {event.courseTitle ? `${event.courseTitle} · ` : ""}
-                              {new Date(event.date).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+                              {formatTime(event.date)}
                             </p>
                           </div>
                           <Badge variant="outline" className={`text-xs shrink-0 ${meta.color}`}>
-                            {meta.label}
+                            {t(meta.label)}
                           </Badge>
                         </CardContent>
                       </Card>

@@ -48,7 +48,9 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { format, isToday, isFuture, parseISO } from "date-fns";
+import { isToday, isFuture, parseISO } from "date-fns";
+import { t, hasKey } from "@/i18n";
+import { formatDateTime, formatDayShort, formatTime, formatDate as fmtDate } from "@/i18n/format";
 import { navIconActive, navIconIdle, navItemClass } from "@/components/layout/navStyles";
 import AttendanceCheckin from "@/components/AttendanceCheckin";
 import { MyCourseProgressBar } from "@/components/modules/MyCourseProgress";
@@ -132,7 +134,7 @@ function formatStudentId(id?: string | null) {
 function formatDate(raw?: string | null) {
   if (!raw) return null;
   try {
-    return format(new Date(raw), "MMM d, yyyy h:mm a");
+    return formatDateTime(raw);
   } catch {
     return raw;
   }
@@ -152,11 +154,13 @@ function liveClassLabel(classDate?: string | null, classEndTime?: string | null)
   if (!classDate) return null;
   try {
     const d = parseISO(classDate);
-    const until = classEndTime ? ` · until ${classEndTime}` : "";
+    const until = classEndTime ? t("student.overview.until", { time: classEndTime }) : "";
     if (classDate.length > 10) {
-      return isToday(d) ? `Today at ${format(d, "h:mm a")}` : format(d, "EEE, MMM d 'at' h:mm a");
+      return isToday(d)
+        ? t("student.overview.todayAt", { time: formatTime(d) })
+        : t("student.overview.dayAt", { day: formatDayShort(d), time: formatTime(d) });
     }
-    return `${isToday(d) ? "Today" : format(d, "EEE, MMM d")}${until}`;
+    return `${isToday(d) ? t("common.today") : formatDayShort(d)}${until}`;
   } catch {
     return classDate;
   }
@@ -165,16 +169,16 @@ function liveClassLabel(classDate?: string | null, classEndTime?: string | null)
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
 
 const NAV_LINKS = [
-  { href: "/dashboard/student", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/student", label: "My Courses", icon: BookOpen, exact: true },
-  { href: "/dashboard/student/assignments", label: "Assignments", icon: ClipboardList },
-  { href: "/dashboard/student/quizzes", label: "Quizzes", icon: HelpCircle },
-  { href: "/dashboard/student/transcript", label: "Transcript", icon: FileText },
-  { href: "/forum", label: "Forum", icon: MessageSquare },
-  { href: "/chat", label: "Chat", icon: MessageCircle },
-  { href: "/messages", label: "Messages", icon: MessageSquare },
-  { href: "/dashboard/student/tuition", label: "Tuition", icon: Wallet },
-  { href: "/dashboard/student/certificates", label: "Certificates", icon: Award },
+  { href: "/dashboard/student", label: "student.nav.dashboard", icon: LayoutDashboard, exact: true },
+  { href: "/dashboard/student", label: "student.nav.myCourses", icon: BookOpen, exact: true },
+  { href: "/dashboard/student/assignments", label: "student.nav.assignments", icon: ClipboardList },
+  { href: "/dashboard/student/quizzes", label: "student.nav.quizzes", icon: HelpCircle },
+  { href: "/dashboard/student/transcript", label: "student.nav.transcript", icon: FileText },
+  { href: "/forum", label: "student.nav.forum", icon: MessageSquare },
+  { href: "/chat", label: "student.nav.chat", icon: MessageCircle },
+  { href: "/messages", label: "student.nav.messages", icon: MessageSquare },
+  { href: "/dashboard/student/tuition", label: "student.nav.tuition", icon: Wallet },
+  { href: "/dashboard/student/certificates", label: "student.nav.certificates", icon: Award },
 ];
 
 function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: () => void }) {
@@ -186,17 +190,17 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
       {/* Logo */}
       <div className="px-4 h-16 border-b border-sidebar-border flex items-center justify-between shrink-0">
         <Link href="/dashboard/student">
-          <SidebarSchoolBrand subtitle="Student Portal" />
+          <SidebarSchoolBrand subtitle={t("student.nav.portal")} />
         </Link>
         {onClose && (
-          <button onClick={onClose} aria-label="Close navigation" className="p-1.5 rounded-md text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent/60 md:hidden">
+          <button onClick={onClose} aria-label={t("student.nav.closeNavigation")} className="p-1.5 rounded-md text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent/60 md:hidden">
             <X className="h-4 w-4" />
           </button>
         )}
       </div>
 
       {/* Nav */}
-      <nav aria-label="Main navigation" className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
+      <nav aria-label={t("student.nav.mainNavigation")} className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
         {NAV_LINKS.map(({ href, label, icon: Icon, exact }, idx) => {
           const active = exact ? location === href : location.startsWith(href);
           return (
@@ -207,7 +211,7 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
                 className={navItemClass(active)}
               >
                 <Icon className={active ? navIconActive : navIconIdle} aria-hidden="true" />
-                <span className="flex-1 text-left">{label}</span>
+                <span className="flex-1 text-left">{t(label)}</span>
               </button>
             </Link>
           );
@@ -223,7 +227,7 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
           onClick={onOpenHelp}
         >
           <HelpCircle className="mr-2 h-3.5 w-3.5" />
-          Help Center
+          {t("student.nav.helpCenter")}
         </Button>
         <Button
           variant="ghost"
@@ -232,7 +236,7 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
           onClick={signOut}
         >
           <LogOut className="mr-2 h-3.5 w-3.5" />
-          Sign Out
+          {t("student.nav.signOut")}
         </Button>
       </div>
     </div>
@@ -350,7 +354,7 @@ export default function StudentOverview() {
     return () => window.removeEventListener("click", handler);
   }, [notifOpen]);
 
-  const firstName = (user as any)?.firstName || (user as any)?.first_name || "Student";
+  const firstName = (user as any)?.firstName || (user as any)?.first_name || t("common.roles.student");
   const studentId = formatStudentId(
     (user as any)?.uniqueStudentId || (user as any)?.unique_student_id || (user as any)?.id
   );
@@ -393,7 +397,7 @@ export default function StudentOverview() {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
         <header className="h-16 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 border-b flex items-center px-4 md:px-6 gap-3 sticky top-0 z-20">
-          <Button aria-label="Open menu"
+          <Button aria-label={t("student.nav.openMenu")}
             variant="ghost"
             size="icon"
             className="md:hidden shrink-0"
@@ -403,7 +407,7 @@ export default function StudentOverview() {
           </Button>
           <div className="flex-1 min-w-0">
             <h1 className="text-base font-semibold text-foreground hidden md:block">
-              Student Dashboard
+              {t("student.overview.title")}
             </h1>
             <h1 className="text-base font-semibold text-foreground md:hidden min-w-0"><SchoolHeaderName /></h1>
           </div>
@@ -414,7 +418,7 @@ export default function StudentOverview() {
               variant="ghost"
               size="icon"
               className="relative"
-              aria-label={pendingAssignments > 0 ? `${pendingAssignments} pending assignment${pendingAssignments > 1 ? "s" : ""}` : "Pending assignments"}
+              aria-label={pendingAssignments > 0 ? t("student.overview.pendingAria", { count: pendingAssignments }) : t("student.overview.pendingAssignments")}
               aria-expanded={notifOpen}
               onClick={(e) => {
                 e.stopPropagation();
@@ -435,10 +439,10 @@ export default function StudentOverview() {
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="px-4 py-3 border-b flex items-center justify-between">
-                  <p className="text-sm font-semibold text-foreground">Notifications</p>
+                  <p className="text-sm font-semibold text-foreground">{t("student.overview.notifications")}</p>
                   <button
                     className="-m-2 p-2 text-muted-foreground hover:text-foreground"
-                    aria-label="Close"
+                    aria-label={t("common.close")}
                     onClick={() => setNotifOpen(false)}
                   >
                     <X className="h-4 w-4" />
@@ -451,12 +455,12 @@ export default function StudentOverview() {
                     </div>
                     <div>
                       <p className="text-sm font-medium text-foreground">
-                        {pendingAssignments} assignment{pendingAssignments > 1 ? "s" : ""} pending
+                        {t("student.overview.assignmentsPending", { count: pendingAssignments })}
                       </p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Don&apos;t fall behind!</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{t("student.overview.dontFallBehind")}</p>
                       <Link href="/dashboard/student/assignments">
                         <span className="text-xs text-primary font-medium cursor-pointer mt-1 inline-block hover:underline">
-                          View assignments
+                          {t("student.overview.viewAssignments")}
                         </span>
                       </Link>
                     </div>
@@ -464,7 +468,7 @@ export default function StudentOverview() {
                 ) : (
                   <div className="px-4 py-8 text-center">
                     <Bell className="h-8 w-8 text-muted-foreground/60 mx-auto mb-2" />
-                    <p className="text-sm text-muted-foreground">You are all caught up!</p>
+                    <p className="text-sm text-muted-foreground">{t("student.overview.allCaughtUp")}</p>
                   </div>
                 )}
               </div>
@@ -491,18 +495,18 @@ export default function StudentOverview() {
               </Avatar>
               <div className="flex-1 min-w-0">
                 <h2 className="text-2xl font-bold tracking-tight text-foreground">
-                  Welcome back, {firstName}!
+                  {t("student.overview.welcomeBack", { name: firstName })}
                 </h2>
                 <p className="text-muted-foreground mt-0.5 text-sm">
-                  Here&apos;s what&apos;s happening with your learning today.
+                  {t("student.overview.welcomeSub")}
                 </p>
                 <div className="flex flex-wrap items-center gap-3 mt-2">
                   <Badge variant="secondary" className="text-xs font-mono tracking-wide">
-                    ID: {studentId}
+                    {t("student.overview.id", { id: studentId })}
                   </Badge>
                   <span className="text-xs text-muted-foreground flex items-center gap-1">
                     <Calendar className="h-3.5 w-3.5" />
-                    {format(new Date(), "EEEE, MMMM d, yyyy")}
+                    {fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
                   </span>
                 </div>
               </div>
@@ -512,7 +516,7 @@ export default function StudentOverview() {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <Link href="/dashboard/student">
                 <StatCard
-                  title="Enrolled Courses"
+                  title={t("student.overview.enrolledCourses")}
                   value={stats?.enrolledCourses ?? 0}
                   icon={BookOpen}
                   color="text-primary"
@@ -522,7 +526,7 @@ export default function StudentOverview() {
               </Link>
               <Link href="/dashboard/student/assignments">
                 <StatCard
-                  title="Pending Assignments"
+                  title={t("student.overview.pendingAssignments")}
                   value={pendingAssignments}
                   icon={ClipboardList}
                   color="text-warning"
@@ -533,8 +537,8 @@ export default function StudentOverview() {
               </Link>
               <Link href="/dashboard/student/transcript">
                 <StatCard
-                  title="Average Grade"
-                  value={avgGrade != null ? `${avgGrade}%` : "N/A"}
+                  title={t("student.overview.averageGrade")}
+                  value={avgGrade != null ? `${avgGrade}%` : t("student.overview.na")}
                   icon={TrendingUp}
                   color="text-success"
                   bg="bg-success/10"
@@ -543,8 +547,8 @@ export default function StudentOverview() {
               </Link>
               <div>
                 <StatCard
-                  title="Application Status"
-                  value={appStatus ? appStatus.replace(/_/g, " ") : "N/A"}
+                  title={t("student.overview.applicationStatus")}
+                  value={appStatus ? (hasKey(`student.overview.appStatuses.${appStatus}`) ? t(`student.overview.appStatuses.${appStatus}`) : appStatus.replace(/_/g, " ")) : t("student.overview.na")}
                   icon={Inbox}
                   color="text-primary"
                   bg="bg-primary/10"
@@ -564,11 +568,11 @@ export default function StudentOverview() {
                   <div className="flex items-center justify-between">
                     <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
                       <BookOpen className="h-5 w-5 text-primary" />
-                      My Courses
+                      {t("student.nav.myCourses")}
                     </h3>
                     <Link href="/dashboard/student">
                       <Button variant="ghost" size="sm" className="text-xs text-muted-foreground gap-1">
-                        View all <ChevronRight className="h-3 w-3" />
+                        {t("common.viewAll")} <ChevronRight className="h-3 w-3" />
                       </Button>
                     </Link>
                   </div>
@@ -597,7 +601,7 @@ export default function StudentOverview() {
                                   {course.isLive && (
                                     <Badge className="text-xs gap-1 bg-destructive hover:bg-destructive/90">
                                       <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-                                      Live
+                                      {t("student.overview.live")}
                                     </Badge>
                                   )}
                                 </div>
@@ -636,7 +640,7 @@ export default function StudentOverview() {
                                     }
                                   >
                                     <Video className="h-3 w-3" />
-                                    Join Now
+                                    {t("student.overview.joinNow")}
                                   </Button>
                                 ) : null}
                                 <Button
@@ -646,7 +650,7 @@ export default function StudentOverview() {
                                   asChild
                                 >
                                   <Link href={`/dashboard/student/courses/${course.id}`}>
-                                    Open <ChevronRight className="h-3 w-3" />
+                                    {t("common.open")} <ChevronRight className="h-3 w-3" />
                                   </Link>
                                 </Button>
                               </div>
@@ -659,9 +663,9 @@ export default function StudentOverview() {
                     <Card className="bg-muted/30 border-dashed">
                       <CardContent className="flex flex-col items-center justify-center p-10 text-center">
                         <Star className="h-10 w-10 text-muted-foreground mb-3 opacity-40" />
-                        <h3 className="text-base font-medium mb-1">No courses yet</h3>
+                        <h3 className="text-base font-medium mb-1">{t("student.overview.noCourses")}</h3>
                         <p className="text-sm text-muted-foreground">
-                          Once enrolled, your courses will appear here.
+                          {t("student.overview.noCoursesHint")}
                         </p>
                       </CardContent>
                     </Card>
@@ -685,7 +689,7 @@ export default function StudentOverview() {
                   <div className="space-y-4">
                     <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
                       <Video className="h-5 w-5 text-primary" />
-                      Upcoming Live Classes
+                      {t("student.overview.upcomingLive")}
                     </h3>
                     <div className="space-y-3">
                       {upcomingLive.map((course) => {
@@ -725,11 +729,11 @@ export default function StudentOverview() {
                                     }
                                   >
                                     <Video className="h-3.5 w-3.5" />
-                                    Join Now
+                                    {t("student.overview.joinNow")}
                                   </Button>
                                 ) : (
                                   <Badge variant="outline" className="text-xs shrink-0">
-                                    Scheduled
+                                    {t("student.overview.scheduled")}
                                   </Badge>
                                 )}
                               </div>
@@ -745,13 +749,13 @@ export default function StudentOverview() {
               {/* Right: Recent Grades + Quick Links */}
               <div className="space-y-8">
 
-                <AnnouncementsPanel title="Announcements" limit={5} />
+                <AnnouncementsPanel title={t("student.overview.announcements")} limit={5} />
 
                 {/* Recent Grades */}
                 <div className="space-y-4">
                   <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
                     <Star className="h-5 w-5 text-primary" />
-                    Recent Grades
+                    {t("student.overview.recentGrades")}
                   </h3>
                   <Card>
                     <CardContent className="p-0">
@@ -762,7 +766,7 @@ export default function StudentOverview() {
                       ) : grades.length > 0 ? (
                         <div className="divide-y">
                           {grades.map((g) => {
-                            const title = g.assignmentTitle || g.assignment_title || "Assignment";
+                            const title = g.assignmentTitle || g.assignment_title || t("student.overview.assignment");
                             const score = g.score ?? 0;
                             const max = g.maxScore || g.max_score || 100;
                             const pct = max > 0 ? Math.round((score / max) * 100) : 0;
@@ -795,7 +799,7 @@ export default function StudentOverview() {
                       ) : (
                         <div className="p-8 text-center">
                           <Star className="h-8 w-8 text-muted-foreground/40 mx-auto mb-2" />
-                          <p className="text-sm text-muted-foreground">No grades yet.</p>
+                          <p className="text-sm text-muted-foreground">{t("student.overview.noGrades")}</p>
                         </div>
                       )}
                     </CardContent>
@@ -803,7 +807,7 @@ export default function StudentOverview() {
                       <div className="px-3 pb-3">
                         <Link href="/dashboard/student/transcript">
                           <Button variant="ghost" size="sm" className="w-full text-xs text-muted-foreground gap-1">
-                            View Full Transcript <ChevronRight className="h-3 w-3" />
+                            {t("student.overview.viewTranscript")} <ChevronRight className="h-3 w-3" />
                           </Button>
                         </Link>
                       </div>
@@ -813,13 +817,13 @@ export default function StudentOverview() {
 
                 {/* Quick Links */}
                 <div className="space-y-3">
-                  <h3 className="text-base font-semibold text-foreground">Quick Links</h3>
+                  <h3 className="text-base font-semibold text-foreground">{t("student.overview.quickLinks")}</h3>
                   <div className="grid grid-cols-2 gap-2">
                     {[
-                      { label: "Assignments", href: "/dashboard/student/assignments", icon: ClipboardList },
-                      { label: "Quizzes", href: "/dashboard/student/quizzes", icon: HelpCircle },
-                      { label: "Transcript", href: "/dashboard/student/transcript", icon: FileText },
-                      { label: "Forum", href: "/forum", icon: MessageSquare },
+                      { label: t("student.nav.assignments"), href: "/dashboard/student/assignments", icon: ClipboardList },
+                      { label: t("student.nav.quizzes"), href: "/dashboard/student/quizzes", icon: HelpCircle },
+                      { label: t("student.nav.transcript"), href: "/dashboard/student/transcript", icon: FileText },
+                      { label: t("student.nav.forum"), href: "/forum", icon: MessageSquare },
                     ].map(({ label, href, icon: Icon }) => (
                       <Button
                         key={href}

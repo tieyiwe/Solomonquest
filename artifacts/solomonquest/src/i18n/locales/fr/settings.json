@@ -1,0 +1,58 @@
+{
+  "loadFailed": "Impossible de charger les préférences de notification.",
+  "saved": "Préférences enregistrées",
+  "saveFailed": "Impossible d'enregistrer les préférences.",
+  "title": "Préférences de notification",
+  "subtitle": "Choisissez comment et quand vous recevez des notifications.",
+  "saving": "Enregistrement...",
+  "delivery": "Réception",
+  "deliveryDesc": "Choisissez comment recevoir les notifications.",
+  "notifyAbout": "Me prévenir pour",
+  "notifyAboutDesc": "Sélectionnez les types d'activité qui déclenchent une notification.",
+  "items": {
+    "inApp": {
+      "label": "Notifications dans l'app",
+      "description": "Recevez les notifications dans l'application."
+    },
+    "email": {
+      "label": "Notifications par e-mail",
+      "description": "Recevez les notifications par e-mail."
+    },
+    "chatMessages": {
+      "label": "Messages du chat",
+      "description": "Notifications pour les nouveaux messages directs et de canal."
+    },
+    "forumActivity": {
+      "label": "Activité du forum",
+      "description": "Commentaires et réactions sur les publications du forum."
+    },
+    "assignmentUpdates": {
+      "label": "Devoirs",
+      "description": "Notifications sur les changements de devoirs et les échéances."
+    },
+    "announcements": {
+      "label": "Annonces",
+      "description": "Annonces de l'école et des cours."
+    },
+    "gradeNotifications": {
+      "label": "Notes",
+      "description": "Alertes quand des notes ou des commentaires sont publiés, ou quand des résultats de quiz sont publiés (parents : pour vos enfants)."
+    },
+    "newResources": {
+      "label": "Ressources",
+      "description": "Notifications quand de nouvelles ressources pédagogiques sont ajoutées."
+    },
+    "applicationStatusUpdates": {
+      "label": "Candidatures",
+      "description": "Mises à jour sur le statut de vos candidatures."
+    },
+    "progressDigest": {
+      "label": "Synthèse des progrès",
+      "description": "Le résumé régulier de l'école sur vos enfants : notes, présence et travaux à rendre."
+    },
+    "tuition": {
+      "label": "Frais et soldes",
+      "description": "Rappels de solde de votre école (parents : pour vos enfants). Les reçus de paiement sont toujours envoyés."
+    }
+  }
+}

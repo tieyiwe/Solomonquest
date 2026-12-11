@@ -1,0 +1,39 @@
+{
+  "requestFailed": "Request failed: {{status}}",
+  "overview": {
+    "title": "My Children",
+    "subtitle": "Grades, attendance, and tuition at a glance.",
+    "noChildren": "No linked students yet. Contact your school's admin office to link your account.",
+    "id": "ID: {{id}}",
+    "progressReport": "Progress report",
+    "recentGrades": "Recent Grades",
+    "noGrades": "No graded work yet.",
+    "attendance30": "Attendance (30d)",
+    "present": "Present: {{n}}",
+    "absent": "Absent: {{n}}",
+    "late": "Late: {{n}}",
+    "noData": "No data.",
+    "noTuition": "No tuition records.",
+    "tuitionLink": "Balance, payments and receipts",
+    "announcements": "School & class announcements"
+  },
+  "tuition": {
+    "title": "Tuition",
+    "back": "Back to overview",
+    "subtitle": "Balance, payment schedule and receipts.",
+    "subtitleFor": "Balance, payment schedule and receipts for {{name}}.",
+    "chooseStudent": "Choose a student",
+    "noChildren": "No students are linked to your account yet.",
+    "noTuitionFor": "No tuition on file for {{name}}.",
+    "noTuitionThis": "No tuition on file for this student.",
+    "schedule": "Payment schedule",
+    "due": "Due {{date}}",
+    "overdueSuffix": " · overdue",
+    "leftSuffix": " · {{amount}} left",
+    "status": {
+      "paid": "Paid",
+      "partial": "Part paid",
+      "pending": "Unpaid"
+    }
+  }
+}

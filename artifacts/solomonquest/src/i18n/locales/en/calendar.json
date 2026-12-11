@@ -1,0 +1,13 @@
+{
+  "types": {
+    "assignment_due": "Assignment due",
+    "video_session": "Live session",
+    "reminder": "Reminder"
+  },
+  "loadFailed": "Failed to load calendar",
+  "backToDashboard": "Back to Dashboard",
+  "title": "Calendar",
+  "description": "Assignment due dates, live sessions, and reminders in one place.",
+  "empty_one": "Nothing coming up in the next {{count}} day.",
+  "empty_other": "Nothing coming up in the next {{count}} days."
+}

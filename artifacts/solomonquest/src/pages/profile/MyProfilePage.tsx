@@ -12,7 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { Camera, KeyRound, Loader2, Mail, Save } from "lucide-react";
+import { Camera, Globe, KeyRound, Loader2, Mail, Save } from "lucide-react";
+import { SUPPORTED_LANGUAGES, getLocale, hasKey, setLocale, t, type Locale } from "@/i18n";
 import { getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -22,6 +23,7 @@ function getInitials(firstName?: string | null, lastName?: string | null) {
 
 function roleLabel(role?: string | null) {
   if (!role) return "";
+  if (hasKey(`common.roles.${role}`)) return t(`common.roles.${role}`);
   return role.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
@@ -52,29 +54,29 @@ function ChangePasswordCard({ email }: { email: string }) {
 
   const handleChange = async () => {
     if (next.length < 8) {
-      toast.error("New password must be at least 8 characters");
+      toast.error(t("profile.password.tooShort"));
       return;
     }
     if (next !== confirm) {
-      toast.error("New passwords do not match");
+      toast.error(t("profile.password.mismatch"));
       return;
     }
     if (!email) {
-      toast.error("Your account has no email address to verify against");
+      toast.error(t("profile.noEmailToVerify"));
       return;
     }
     setSaving(true);
     try {
       const { error: verifyError } = await supabase.auth.signInWithPassword({ email, password: current });
-      if (verifyError) throw new Error("Current password is incorrect");
+      if (verifyError) throw new Error(t("profile.password.currentIncorrect"));
       const { error } = await supabase.auth.updateUser({ password: next });
       if (error) throw error;
       setCurrent("");
       setNext("");
       setConfirm("");
-      toast.success("Password changed");
+      toast.success(t("profile.password.changed"));
     } catch (err: any) {
-      toast.error(err.message ?? "Failed to change password");
+      toast.error(err.message ?? t("profile.password.failed"));
     } finally {
       setSaving(false);
     }
@@ -83,27 +85,27 @@ function ChangePasswordCard({ email }: { email: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Change Password</CardTitle>
-        <CardDescription>Use at least 8 characters.</CardDescription>
+        <CardTitle className="text-base">{t("profile.password.title")}</CardTitle>
+        <CardDescription>{t("profile.password.hint")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="myprofilepage-current-password">Current password</Label>
+          <Label htmlFor="myprofilepage-current-password">{t("profile.currentPassword")}</Label>
           <Input id="myprofilepage-current-password" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="myprofilepage-new-password">New password</Label>
+            <Label htmlFor="myprofilepage-new-password">{t("profile.password.new")}</Label>
             <Input id="myprofilepage-new-password" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="myprofilepage-confirm-password">Confirm new password</Label>
+            <Label htmlFor="myprofilepage-confirm-password">{t("profile.password.confirm")}</Label>
             <Input id="myprofilepage-confirm-password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           </div>
         </div>
         <Button onClick={handleChange} disabled={saving || !current || !next || !confirm}>
           {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
-          Change Password
+          {t("profile.password.title")}
         </Button>
       </CardContent>
     </Card>
@@ -147,21 +149,21 @@ function ChangeEmailCard({ email }: { email: string }) {
   const handleChange = async () => {
     const target = nextEmail.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
-      toast.error("Enter a valid email address");
+      toast.error(t("profile.email.invalid"));
       return;
     }
     if (target === email.trim().toLowerCase()) {
-      toast.error("That is already your email address");
+      toast.error(t("profile.email.same"));
       return;
     }
     if (!email) {
-      toast.error("Your account has no email address to verify against");
+      toast.error(t("profile.noEmailToVerify"));
       return;
     }
     setSaving(true);
     try {
       const { error: verifyError } = await supabase.auth.signInWithPassword({ email, password });
-      if (verifyError) throw new Error("Password is incorrect");
+      if (verifyError) throw new Error(t("profile.email.passwordIncorrect"));
       const { error } = await supabase.auth.updateUser(
         { email: target },
         { emailRedirectTo: `${window.location.origin}/profile` }
@@ -170,9 +172,9 @@ function ChangeEmailCard({ email }: { email: string }) {
       setPendingEmail(target);
       setPassword("");
       setNextEmail("");
-      toast.success("Check your inbox to confirm the change");
+      toast.success(t("profile.email.checkInbox"));
     } catch (err: any) {
-      toast.error(err.message ?? "Failed to change email");
+      toast.error(err.message ?? t("profile.email.failed"));
     } finally {
       setSaving(false);
     }
@@ -181,33 +183,92 @@ function ChangeEmailCard({ email }: { email: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Change Email</CardTitle>
+        <CardTitle className="text-base">{t("profile.email.title")}</CardTitle>
         <CardDescription>
-          You sign in with this address. We'll send confirmation links before anything changes.
+          {t("profile.email.description")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {pendingEmail && (
           <div className="rounded-lg border border-gold/40 bg-gold/10 px-3 py-2 text-sm">
-            Change to <span className="font-medium">{pendingEmail}</span> is waiting for confirmation.
-            Open the links sent to <span className="font-medium">{email}</span> and{" "}
-            <span className="font-medium">{pendingEmail}</span>. Until then, keep signing in with your current email.
+            {renderBold(t("profile.email.pending", { pending: "\u0001", current: "\u0002" }), {
+              "\u0001": pendingEmail,
+              "\u0002": email,
+            })}
           </div>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="myprofilepage-new-email">New email</Label>
+            <Label htmlFor="myprofilepage-new-email">{t("profile.email.new")}</Label>
             <Input id="myprofilepage-new-email" type="email" autoComplete="email" value={nextEmail} onChange={(e) => setNextEmail(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="myprofilepage-email-password">Current password</Label>
+            <Label htmlFor="myprofilepage-email-password">{t("profile.currentPassword")}</Label>
             <Input id="myprofilepage-email-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
         </div>
         <Button onClick={handleChange} disabled={saving || !password || !nextEmail}>
           {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}
-          Change Email
+          {t("profile.email.title")}
         </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Splits a translated sentence on marker characters and bolds the value each marker stands for. */
+function renderBold(text: string, values: Record<string, string>) {
+  const parts = text.split(/([\u0001-\u0003])/);
+  return parts.map((p, i) =>
+    p in values ? <span key={i} className="font-medium">{values[p]}</span> : <span key={i}>{p}</span>
+  );
+}
+
+/** Language for the app and for the emails we send. Saved to the account. */
+function LanguageCard() {
+  const languages = SUPPORTED_LANGUAGES.filter((l) => l.ready);
+  const [saving, setSaving] = useState(false);
+  const change = async (next: Locale) => {
+    setSaving(true);
+    try {
+      const res = await authedFetch("/api/users/me/locale", { method: "PUT", body: JSON.stringify({ locale: next }) });
+      if (!res.ok) throw new Error();
+    } catch {
+      toast.error(t("profile.language.saveFailed"));
+    }
+    setSaving(false);
+    await setLocale(next);
+  };
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <Globe className="h-4 w-4 text-primary" aria-hidden />
+          {t("profile.language.title")}
+        </CardTitle>
+        <CardDescription>{t("profile.language.description")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-1.5 max-w-xs">
+          <Label htmlFor="myprofilepage-language">{t("common.language")}</Label>
+          <div className="relative">
+            <select
+              id="myprofilepage-language"
+              data-testid="profile-language"
+              value={getLocale()}
+              disabled={saving}
+              onChange={(e) => void change(e.target.value as Locale)}
+              translate="no"
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+            >
+              {languages.map((l) => (
+                <option key={l.code} value={l.code} lang={l.bcp47}>
+                  {l.nativeLabel}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );
@@ -241,7 +302,7 @@ function ProfileForm() {
         setAvatarUrl(data.avatarUrl ?? data.avatar_url ?? "");
         setEmail(data.email ?? "");
       })
-      .catch(() => toast.error("Failed to load your profile"))
+      .catch(() => toast.error(t("profile.loadFailed")))
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [user?.id]);
@@ -250,7 +311,7 @@ function ProfileForm() {
     const file = e.target.files?.[0];
     if (!file || !user?.id) return;
     if (file.size > 2 * 1024 * 1024) {
-      toast.error("Image must be under 2 MB");
+      toast.error(t("profile.picture.tooBig"));
       return;
     }
     setUploading(true);
@@ -271,14 +332,14 @@ function ProfileForm() {
         method: "POST",
         body: JSON.stringify({ avatar_url: versionedUrl }),
       });
-      if (!res.ok) throw new Error("Failed to save avatar");
+      if (!res.ok) throw new Error(t("profile.picture.saveFailed"));
 
       setAvatarUrl(versionedUrl);
       // The header/sidebar avatar comes from the cached /auth/me profile.
       queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-      toast.success("Profile picture updated");
+      toast.success(t("profile.picture.updated"));
     } catch (err: any) {
-      toast.error(err.message ?? "Failed to upload picture");
+      toast.error(err.message ?? t("profile.picture.uploadFailed"));
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -294,13 +355,13 @@ function ProfileForm() {
         body: JSON.stringify({ firstName, lastName, bio, phone }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json?.error ?? "Failed to save");
+      if (!res.ok) throw new Error(json?.error ?? t("profile.saveFailedShort"));
       // Refresh the signed-in profile so the name in the header, sidebar
       // and profile menu updates without a reload.
       queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-      toast.success("Profile updated");
+      toast.success(t("profile.updated"));
     } catch (err: any) {
-      toast.error(err.message ?? "Failed to save profile");
+      toast.error(err.message ?? t("profile.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -315,20 +376,20 @@ function ProfileForm() {
     );
   }
 
-  const fullName = [firstName, lastName].filter(Boolean).join(" ") || "User";
+  const fullName = [firstName, lastName].filter(Boolean).join(" ") || t("profile.user");
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">My Profile</h1>
-        <p className="text-muted-foreground mt-0.5">Manage your personal information and profile picture.</p>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("profile.title")}</h1>
+        <p className="text-muted-foreground mt-0.5">{t("profile.subtitle")}</p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Profile Picture</CardTitle>
+          <CardTitle className="text-base">{t("profile.picture.title")}</CardTitle>
           <CardDescription>
-            Defaults to your initials until you upload a photo (max 2 MB).
+            {t("profile.picture.hint")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex items-center gap-5">
@@ -344,7 +405,8 @@ function ProfileForm() {
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
               className="absolute -bottom-1 -right-1 h-9 w-9 sm:h-7 sm:w-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md hover:opacity-90 disabled:opacity-60"
-              title="Change profile picture"
+              title={t("profile.picture.change")}
+              aria-label={t("profile.picture.change")}
             >
               {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
             </button>
@@ -368,43 +430,44 @@ function ProfileForm() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Personal Information</CardTitle>
+          <CardTitle className="text-base">{t("profile.personal")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="myprofilepage-first-name">First Name</Label>
+              <Label htmlFor="myprofilepage-first-name">{t("profile.firstName")}</Label>
               <Input id="myprofilepage-first-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="myprofilepage-last-name">Last Name</Label>
+              <Label htmlFor="myprofilepage-last-name">{t("profile.lastName")}</Label>
               <Input id="myprofilepage-last-name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="myprofilepage-email">Email</Label>
+            <Label htmlFor="myprofilepage-email">{t("profile.emailLabel")}</Label>
             <Input id="myprofilepage-email" value={email} readOnly disabled className="bg-muted" />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="myprofilepage-phone">Phone</Label>
-            <Input id="myprofilepage-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Optional" maxLength={40} />
+            <Label htmlFor="myprofilepage-phone">{t("profile.phone")}</Label>
+            <Input id="myprofilepage-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t("common.optional")} maxLength={40} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="myprofilepage-bio">Bio</Label>
+            <Label htmlFor="myprofilepage-bio">{t("profile.bio")}</Label>
             <Textarea id="myprofilepage-bio"
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               rows={3}
-              placeholder="Tell us a little about yourself..."
+              placeholder={t("profile.bioPlaceholder")}
             />
           </div>
           <Button onClick={handleSave} disabled={saving}>
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            Save Changes
+            {t("profile.saveChanges")}
           </Button>
         </CardContent>
       </Card>
 
+      <LanguageCard />
       <ChangeEmailCard email={user?.email || email || ""} />
       <ChangePasswordCard email={email || user?.email || ""} />
     </div>

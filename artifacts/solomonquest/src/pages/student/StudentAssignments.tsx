@@ -45,7 +45,9 @@ import {
   Upload,
   Send,
 } from "lucide-react";
-import { format, isPast, isToday, isWithinInterval, addDays, isValid } from "date-fns";
+import { isPast, isToday, isWithinInterval, addDays, isValid } from "date-fns";
+import { t } from "@/i18n";
+import { formatDate, formatDateTime, formatTime } from "@/i18n/format";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
@@ -85,20 +87,22 @@ function effectiveCutoff(info: LateInfo): string | null {
 function submissionClosedReason(a: { dueDate?: string | null }, info: LateInfo): string | null {
   const now = Date.now();
   const cutoff = effectiveCutoff(info);
-  if (cutoff && now > new Date(cutoff).getTime()) return "Submissions closed — the cutoff has passed.";
+  if (cutoff && now > new Date(cutoff).getTime()) return t("student.assignments.closedCutoff");
   if (info.allowLateSubmissions === false && a.dueDate && now > new Date(a.dueDate).getTime()) {
-    return "This assignment doesn't accept late work.";
+    return t("student.assignments.closedNoLate");
   }
   return null;
 }
 
 /** "Late work loses 10% per day (max 50%)" — null when there's no penalty. */
 function latePolicyText(info: LateInfo): string | null {
-  if (info.allowLateSubmissions === false) return "Late work is not accepted.";
+  if (info.allowLateSubmissions === false) return t("student.assignments.lateNotAccepted");
   if (!info.latePenaltyPerDay) return null;
-  if (info.penaltyWaived) return "Your late penalty is waived.";
-  const cap = info.latePenaltyMax != null && info.latePenaltyMax < 100 ? ` (max ${info.latePenaltyMax}%)` : "";
-  return `Late work loses ${info.latePenaltyPerDay}% per day${cap}.`;
+  if (info.penaltyWaived) return t("student.assignments.penaltyWaived");
+  if (info.latePenaltyMax != null && info.latePenaltyMax < 100) {
+    return t("student.assignments.latePolicyCapped", { pct: info.latePenaltyPerDay, max: info.latePenaltyMax });
+  }
+  return t("student.assignments.latePolicy", { pct: info.latePenaltyPerDay });
 }
 
 function getDuePriority(dueDate?: string | null): DuePriority {
@@ -112,9 +116,9 @@ function getDuePriority(dueDate?: string | null): DuePriority {
 }
 
 function DueDateBadge({ dueDate, extended }: { dueDate?: string | null; extended?: boolean }) {
-  if (!dueDate) return <span className="text-xs text-muted-foreground">No due date</span>;
+  if (!dueDate) return <span className="text-xs text-muted-foreground">{t("student.assignments.noDueDate")}</span>;
   const date = new Date(dueDate);
-  if (!isValid(date)) return <span className="text-xs text-muted-foreground">No due date</span>;
+  if (!isValid(date)) return <span className="text-xs text-muted-foreground">{t("student.assignments.noDueDate")}</span>;
   const priority = getDuePriority(dueDate);
 
   const colorMap: Record<DuePriority, string> = {
@@ -125,19 +129,21 @@ function DueDateBadge({ dueDate, extended }: { dueDate?: string | null; extended
     none: "text-muted-foreground",
   };
 
-  const labels: Record<DuePriority, string> = {
-    overdue: "Overdue: ",
-    today: "Due today: ",
-    soon: "Due: ",
-    future: "Due: ",
-    none: "",
+  const labelKey: Record<DuePriority, string> = {
+    overdue: "student.assignments.dueLabel.overdue",
+    today: "student.assignments.dueLabel.today",
+    soon: "student.assignments.dueLabel.due",
+    future: "student.assignments.dueLabel.due",
+    none: "student.assignments.dueLabel.none",
   };
+  const when = formatDateTime(date);
 
   return (
     <span className={cn("inline-flex items-center gap-1 text-xs font-medium", colorMap[priority])}>
       <Calendar className="h-3 w-3" />
-      {extended ? (priority === "overdue" ? "Overdue (extended): " : "Extended to ") : labels[priority]}
-      {format(date, "MMM d, yyyy h:mm a")}
+      {extended
+        ? t(priority === "overdue" ? "student.assignments.dueLabel.overdueExtended" : "student.assignments.dueLabel.extendedTo", { date: when })
+        : t(labelKey[priority], { date: when })}
     </span>
   );
 }
@@ -161,7 +167,7 @@ function SubmitDialog({
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > ATTACHMENT_MAX_BYTES) {
-      toast.error(`Files can be at most ${ATTACHMENT_MAX_LABEL}. For bigger files, paste a link instead.`);
+      toast.error(t("student.assignments.fileTooBig", { max: ATTACHMENT_MAX_LABEL }));
       return;
     }
     setUploading(true);
@@ -175,10 +181,10 @@ function SubmitDialog({
         body: form,
       });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error ?? "Upload failed");
+      if (!res.ok) throw new Error(body.error ?? t("student.assignments.uploadFailed"));
       setAttached({ fileUrl: body.fileUrl, fileName: body.fileName ?? file.name });
     } catch (err: any) {
-      toast.error(err.message || "Upload failed");
+      toast.error(err.message || t("student.assignments.uploadFailed"));
     } finally {
       setUploading(false);
     }
@@ -231,7 +237,7 @@ function SubmitDialog({
           setTimeout(onClose, 2000);
         },
         onError: (err: any) => {
-          toast.error(err.message || "Failed to submit assignment");
+          toast.error(err.message || t("student.assignments.submitFailed"));
         },
       }
     );
@@ -250,10 +256,9 @@ function SubmitDialog({
             <CheckCircle2 className="h-10 w-10 text-success" />
           </div>
           <div>
-            <h3 className="text-xl font-bold text-foreground">Submitted! 🎉</h3>
+            <h3 className="text-xl font-bold text-foreground">{t("student.assignments.submittedTitle")}</h3>
             <p className="text-muted-foreground mt-1 text-sm">
-              Your work for <strong>{assignment.title}</strong> has been sent to your teacher.
-              You'll be notified when it's graded.
+              {t("student.assignments.submittedBodyBefore")}<strong>{assignment.title}</strong>{t("student.assignments.submittedBodyAfter")}
             </p>
           </div>
         </div>
@@ -290,10 +295,17 @@ function SubmitDialog({
           )}
         >
           <Clock className="h-4 w-4 shrink-0" />
-          {priority === "overdue" ? "⚠️ Overdue since " : info.extendedDueDate ? "Extended to: " : "Due: "}
-          {format(new Date(assignment.dueDate), "EEEE, MMMM d, yyyy 'at' h:mm a")}
+          {t(
+            priority === "overdue" ? "student.assignments.banner.overdueSince" : info.extendedDueDate ? "student.assignments.banner.extendedTo" : "student.assignments.banner.due",
+            {
+              date: t("student.assignments.dateAt", {
+                date: formatDate(assignment.dueDate, { weekday: "long", month: "long", day: "numeric", year: "numeric" }),
+                time: formatTime(assignment.dueDate),
+              }),
+            },
+          )}
           {assignment.pointsPossible != null && (
-            <span className="ml-auto font-semibold">{assignment.pointsPossible} pts</span>
+            <span className="ml-auto font-semibold">{t("student.assignments.pts", { count: assignment.pointsPossible })}</span>
           )}
         </div>
       )}
@@ -302,14 +314,13 @@ function SubmitDialog({
         <div className="text-xs rounded-lg border px-3 py-2 space-y-0.5" data-testid="late-policy-note">
           {info.extendedDueDate && info.originalDueDate && (
             <p>
-              You have an extension (class due date was{" "}
-              {format(new Date(info.originalDueDate), "MMM d, h:mm a")}).
+              {t("student.assignments.extensionNote", { date: formatDate(info.originalDueDate, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) })}
             </p>
           )}
           {policyText && <p className="text-muted-foreground">{policyText}</p>}
           {effectiveCutoff(info) && !closedReason && (
             <p className="text-muted-foreground">
-              No submissions after {format(new Date(effectiveCutoff(info)!), "MMM d, yyyy h:mm a")}.
+              {t("student.assignments.noSubmissionsAfter", { date: formatDateTime(effectiveCutoff(info)) })}
             </p>
           )}
           {closedReason && <p className="font-semibold text-destructive">{closedReason}</p>}
@@ -320,7 +331,7 @@ function SubmitDialog({
       {assignment.description && (
         <div className="bg-muted/40 rounded-lg p-4 border border-border/50">
           <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
-            Instructions
+            {t("student.assignments.instructions")}
           </p>
           <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
             {assignment.description}
@@ -333,10 +344,10 @@ function SubmitDialog({
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground/80">
             <Video className="h-4 w-4 text-primary" />
-            Watch the video
+            {t("student.assignments.watchVideo")}
             {requireFullWatch && (
               <span className="flex items-center gap-1 text-xs text-warning font-normal ml-auto">
-                <Lock className="h-3 w-3" /> Must watch in full to submit
+                <Lock className="h-3 w-3" /> {t("student.assignments.mustWatch")}
               </span>
             )}
           </div>
@@ -347,13 +358,13 @@ function SubmitDialog({
           />
           {requireFullWatch && !videoWatched && (
             <p className="text-xs text-muted-foreground text-center">
-              Watch the entire video to unlock the submit button.
+              {t("student.assignments.watchToUnlock")}
             </p>
           )}
           {videoWatched && (
             <div className="flex items-center gap-2 text-xs text-success font-semibold bg-success/10 border border-success/30 rounded-lg px-3 py-2">
               <CheckCircle2 className="h-4 w-4" />
-              Video fully watched — you may now submit.
+              {t("student.assignments.videoWatched")}
             </div>
           )}
         </div>
@@ -365,14 +376,14 @@ function SubmitDialog({
           <div className="space-y-1.5">
             <Label htmlFor="submission_file" className="flex items-center gap-1.5">
               <Upload className="h-3.5 w-3.5" />
-              Upload a file
-              <span className="text-muted-foreground font-normal text-xs">(optional, max {ATTACHMENT_MAX_LABEL})</span>
+              {t("student.assignments.uploadFile")}
+              <span className="text-muted-foreground font-normal text-xs">{t("student.assignments.optionalMax", { max: ATTACHMENT_MAX_LABEL })}</span>
             </Label>
             {attached ? (
               <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
                 <span className="truncate">{attached.fileName}</span>
                 <Button type="button" variant="ghost" size="sm" onClick={() => setAttached(null)}>
-                  Remove
+                  {t("common.remove")}
                 </Button>
               </div>
             ) : (
@@ -385,7 +396,7 @@ function SubmitDialog({
             )}
             {uploading && (
               <p className="text-xs text-muted-foreground flex items-center gap-1">
-                <Loader2 className="h-3 w-3 animate-spin" /> Uploading…
+                <Loader2 className="h-3 w-3 animate-spin" /> {t("student.assignments.uploading")}
               </p>
             )}
           </div>
@@ -393,29 +404,29 @@ function SubmitDialog({
           <div className="space-y-1.5">
             <Label htmlFor="file_url" className="flex items-center gap-1.5">
               <Upload className="h-3.5 w-3.5" />
-              Or paste a link
-              {!isVideoType && <span className="text-muted-foreground font-normal text-xs">(optional)</span>}
+              {t("student.assignments.orPasteLink")}
+              {!isVideoType && <span className="text-muted-foreground font-normal text-xs">{t("student.assignments.optionalParen")}</span>}
             </Label>
             <Input
               id="file_url"
               type="url"
-              placeholder="https://drive.google.com/... or Supabase URL"
+              placeholder={t("student.assignments.linkPlaceholder")}
               value={fileUrl}
               onChange={(e) => setFileUrl(e.target.value)}
             />
             <p className="text-xs text-muted-foreground">
-              Paste a shareable link to your document, Google Drive file, or uploaded file.
+              {t("student.assignments.linkHint")}
             </p>
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="comment">
-              Note to teacher
-              <span className="text-muted-foreground font-normal text-xs ml-1">(optional)</span>
+              {t("student.assignments.noteToTeacher")}
+              <span className="text-muted-foreground font-normal text-xs ml-1">{t("student.assignments.optionalParen")}</span>
             </Label>
             <Textarea
               id="comment"
-              placeholder="Any notes or context for your teacher..."
+              placeholder={t("student.assignments.notePlaceholder")}
               className="min-h-[80px] resize-none text-sm"
               value={comment}
               onChange={(e) => setComment(e.target.value)}
@@ -426,7 +437,7 @@ function SubmitDialog({
 
       <DialogFooter className="gap-2">
         <Button variant="outline" onClick={onClose}>
-          Cancel
+          {t("common.cancel")}
         </Button>
         <Button
           onClick={handleSubmit}
@@ -438,7 +449,7 @@ function SubmitDialog({
           ) : (
             <Send className="h-4 w-4" />
           )}
-          Submit to Teacher
+          {t("student.assignments.submitToTeacher")}
         </Button>
       </DialogFooter>
     </DialogContent>
@@ -515,7 +526,7 @@ function AssignmentRow({
             </div>
             {assignment.pointsPossible != null && (
               <Badge variant="secondary" className="shrink-0 text-xs">
-                {assignment.pointsPossible} pts
+                {t("student.assignments.pts", { count: assignment.pointsPossible })}
               </Badge>
             )}
           </div>
@@ -533,15 +544,15 @@ function AssignmentRow({
               <div className="flex items-center gap-2 flex-wrap">
                 {assignment.submittedLate && (
                   <Badge variant="outline" className="text-xs border-warning/50 text-warning" data-testid="late-badge">
-                    Late{penalty > 0 ? ` — ${penalty}% penalty` : assignment.penaltyWaived ? " — penalty waived" : ""}
+                    {penalty > 0 ? t("student.assignments.latePenalty", { pct: penalty }) : assignment.penaltyWaived ? t("student.assignments.lateWaived") : t("student.assignments.late")}
                   </Badge>
                 )}
                 {graded && assignment.grade != null ? (
                   <span className="text-xs font-semibold text-chart-5 flex items-center gap-1">
                     <Star className="h-3 w-3" />
-                    Grade: {assignment.grade}/{assignment.pointsPossible ?? "?"}
+                    {t("student.assignments.grade", { grade: assignment.grade, max: assignment.pointsPossible ?? "?" })}
                     {penalty > 0 && assignment.rawGrade != null && (
-                      <span className="font-normal text-muted-foreground">(raw {assignment.rawGrade})</span>
+                      <span className="font-normal text-muted-foreground">{t("student.assignments.raw", { raw: assignment.rawGrade })}</span>
                     )}
                   </span>
                 ) : null}
@@ -554,7 +565,7 @@ function AssignmentRow({
                       : "border-success/30 text-success "
                   )}
                 >
-                  {graded ? "Graded" : "Submitted"} ✓
+                  {graded ? t("student.assignments.graded") : t("student.assignments.submitted")} ✓
                 </Badge>
               </div>
             ) : closedReason ? (
@@ -565,7 +576,7 @@ function AssignmentRow({
                 onClick={onSubmit}
                 variant={priority === "overdue" ? "destructive" : "default"}
               >
-                {priority === "overdue" ? "Submit Late" : "Submit Work"}
+                {priority === "overdue" ? t("student.assignments.submitLate") : t("student.assignments.submitWork")}
                 <ArrowRight className="ml-1.5 h-3 w-3" />
               </Button>
             )}
@@ -596,7 +607,7 @@ function CourseAssignmentsList({ courseId, courseName }: { courseId: string; cou
   if (!assignments || assignments.length === 0) {
     return (
       <div className="text-center py-4 border border-dashed rounded-lg">
-        <EmptyState compact icon={FileText} title="No assignments yet" description="When your teachers post work, it will show up here." />
+        <EmptyState compact icon={FileText} title={t("student.assignments.emptyTitle")} description={t("student.assignments.emptyDesc")} />
       </div>
     );
   }
@@ -651,15 +662,15 @@ export default function StudentAssignments() {
         <Link href="/dashboard/student">
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("student.backToDashboard")}
           </button>
         </Link>
       </div>
       <div className="space-y-6 max-w-5xl mx-auto">
         <PageHeader
           icon={FileText}
-          title="My Assignments"
-          description="View and submit your coursework across all enrolled courses."
+          title={t("student.assignments.title")}
+          description={t("student.assignments.description")}
         />
 
         {/* Summary Stats */}
@@ -667,7 +678,7 @@ export default function StudentAssignments() {
           <Card className="border-destructive/30 bg-destructive/5">
             <CardContent className="p-4 text-center">
               <p className="text-2xl font-bold text-destructive">{overdueAssignments.length}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Overdue</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{t("student.assignments.overdue")}</p>
             </CardContent>
           </Card>
           <Card className="border-warning/30 bg-warning/10  ">
@@ -675,13 +686,13 @@ export default function StudentAssignments() {
               <p className="text-2xl font-bold text-warning ">
                 {upcomingAssignments.length}
               </p>
-              <p className="text-xs text-muted-foreground mt-0.5">Due This Week</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{t("student.assignments.dueThisWeek")}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-4 text-center">
               <p className="text-2xl font-bold text-foreground">{pendingAssignments?.length ?? 0}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Total Pending</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{t("student.assignments.totalPending")}</p>
             </CardContent>
           </Card>
         </div>
@@ -699,7 +710,7 @@ export default function StudentAssignments() {
               <section>
                 <h2 className="text-sm font-semibold text-destructive uppercase tracking-wide mb-3 flex items-center gap-1.5">
                   <AlertCircle className="h-4 w-4" />
-                  Overdue
+                  {t("student.assignments.overdue")}
                 </h2>
                 <div className="space-y-3">
                   {overdueAssignments.map((assignment) => (
@@ -717,7 +728,7 @@ export default function StudentAssignments() {
               <section>
                 <h2 className="text-sm font-semibold text-warning uppercase tracking-wide mb-3 flex items-center gap-1.5">
                   <Clock className="h-4 w-4" />
-                  Due This Week
+                  {t("student.assignments.dueThisWeek")}
                 </h2>
                 <div className="space-y-3">
                   {upcomingAssignments.map((assignment) => (
@@ -741,7 +752,7 @@ export default function StudentAssignments() {
                 <section>
                   <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-1.5">
                     <FileText className="h-4 w-4" />
-                    Other Assignments
+                    {t("student.assignments.other")}
                   </h2>
                   <div className="space-y-3">
                     {others.map((assignment) => (
@@ -760,9 +771,9 @@ export default function StudentAssignments() {
           <Card className="border-dashed bg-muted/20">
             <CardContent className="flex flex-col items-center justify-center p-16 text-center">
               <CheckCircle2 className="h-14 w-14 text-success mb-4" />
-              <h3 className="text-xl font-semibold text-foreground mb-1">All Caught Up!</h3>
+              <h3 className="text-xl font-semibold text-foreground mb-1">{t("student.assignments.allCaughtUp")}</h3>
               <p className="text-muted-foreground max-w-sm">
-                You have no pending assignments right now.
+                {t("student.assignments.noPending")}
               </p>
             </CardContent>
           </Card>
@@ -772,7 +783,7 @@ export default function StudentAssignments() {
         <div className="pt-4 border-t">
           <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
             <BookOpen className="h-5 w-5 text-primary" />
-            All Assignments by Course
+            {t("student.assignments.byCourse")}
           </h2>
 
           {isCoursesLoading ? (
@@ -801,7 +812,7 @@ export default function StudentAssignments() {
             <Card className="border-dashed">
               <CardContent className="text-center py-10">
                 <p className="text-muted-foreground text-sm">
-                  You are not enrolled in any courses yet.
+                  {t("student.assignments.notEnrolled")}
                 </p>
               </CardContent>
             </Card>

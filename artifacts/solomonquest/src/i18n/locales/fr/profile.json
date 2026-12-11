@@ -1,0 +1,87 @@
+{
+  "noEmailToVerify": "Votre compte n'a pas d'adresse e-mail pour vérifier votre identité",
+  "currentPassword": "Mot de passe actuel",
+  "password": {
+    "tooShort": "Le nouveau mot de passe doit contenir au moins 8 caractères",
+    "mismatch": "Les nouveaux mots de passe ne correspondent pas",
+    "currentIncorrect": "Le mot de passe actuel est incorrect",
+    "changed": "Mot de passe modifié",
+    "failed": "Impossible de modifier le mot de passe",
+    "title": "Changer le mot de passe",
+    "hint": "Utilisez au moins 8 caractères.",
+    "new": "Nouveau mot de passe",
+    "confirm": "Confirmer le nouveau mot de passe"
+  },
+  "email": {
+    "invalid": "Saisissez une adresse e-mail valide",
+    "same": "C'est déjà votre adresse e-mail",
+    "passwordIncorrect": "Mot de passe incorrect",
+    "checkInbox": "Consultez votre boîte de réception pour confirmer le changement",
+    "failed": "Impossible de modifier l'e-mail",
+    "title": "Changer l'e-mail",
+    "description": "Vous vous connectez avec cette adresse. Nous enverrons des liens de confirmation avant tout changement.",
+    "pending": "Le passage à {{pending}} attend une confirmation. Ouvrez les liens envoyés à {{current}} et à {{pending}}. D'ici là, continuez à vous connecter avec votre adresse actuelle.",
+    "new": "Nouvel e-mail"
+  },
+  "loadFailed": "Impossible de charger votre profil",
+  "picture": {
+    "tooBig": "L'image doit faire moins de 2 Mo",
+    "saveFailed": "Impossible d'enregistrer l'avatar",
+    "updated": "Photo de profil mise à jour",
+    "uploadFailed": "Impossible d'envoyer la photo",
+    "title": "Photo de profil",
+    "hint": "Vos initiales s'affichent tant que vous n'avez pas ajouté de photo (max. 2 Mo).",
+    "change": "Changer la photo de profil"
+  },
+  "saveFailedShort": "Échec de l'enregistrement",
+  "updated": "Profil mis à jour",
+  "saveFailed": "Impossible d'enregistrer le profil",
+  "user": "Utilisateur",
+  "title": "Mon profil",
+  "subtitle": "Gérez vos informations personnelles et votre photo de profil.",
+  "personal": "Informations personnelles",
+  "firstName": "Prénom",
+  "lastName": "Nom",
+  "emailLabel": "E-mail",
+  "phone": "Téléphone",
+  "bio": "Bio",
+  "bioPlaceholder": "Parlez-nous un peu de vous...",
+  "saveChanges": "Enregistrer",
+  "language": {
+    "title": "Langue",
+    "description": "Choisissez la langue d'affichage de SolomonQuest. Les e-mails que nous vous envoyons l'utiliseront aussi.",
+    "saveFailed": "Impossible d'enregistrer la langue sur votre compte. Elle reste appliquée dans ce navigateur."
+  },
+  "student": {
+    "requestFailed": "La requête a échoué : {{status}}",
+    "loadFailed": "Impossible de charger le profil",
+    "idCopied": "Identifiant unique copié !",
+    "notFound": "Profil introuvable.",
+    "uniqueId": "Identifiant unique de l'élève",
+    "enrolledCourses": "Cours suivis",
+    "noCourses": "Aucun cours suivi pour l'instant.",
+    "applicationStatuses": "Statut des candidatures",
+    "application": "Candidature",
+    "courseStatus": {
+      "active": "actif",
+      "completed": "terminé",
+      "draft": "brouillon",
+      "archived": "archivé",
+      "published": "publié",
+      "enrolled": "inscrit",
+      "dropped": "abandonné"
+    }
+  },
+  "avatar": {
+    "alt": "Avatar",
+    "selectOne": "Choisissez un avatar par défaut ou saisissez l'URL d'une image.",
+    "error": "Une erreur s'est produite",
+    "title": "Changer la photo de profil",
+    "chooseDefault": "Choisir un avatar par défaut",
+    "defaultN": "Avatar par défaut {{n}}",
+    "customUrl": "URL d'image personnalisée",
+    "customHint": "Déposez votre image dans Supabase Storage et collez ici l'URL publique.",
+    "preview": "Aperçu",
+    "saving": "Enregistrement..."
+  }
+}
