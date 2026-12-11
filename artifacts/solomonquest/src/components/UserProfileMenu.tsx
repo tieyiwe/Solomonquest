@@ -11,13 +11,15 @@ import {
 import Avatar from "@/components/Avatar";
 import AvatarUploader from "@/components/AvatarUploader";
 import { useAuth } from "@/contexts/AuthContext";
+import { roleLabel } from "@/lib/roleHome";
+import { t } from "@/i18n";
 
 export default function UserProfileMenu() {
   const { user, signOut } = useAuth();
   const [uploaderOpen, setUploaderOpen] = useState(false);
 
   const fullName =
-    [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "User";
+    [user?.firstName, user?.lastName].filter(Boolean).join(" ") || t("layout.user");
 
   const avatarUser = user
     ? {
@@ -34,7 +36,7 @@ export default function UserProfileMenu() {
           <button
             type="button"
             className="rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
-            aria-label="User menu"
+            aria-label={t("layout.userMenu")}
           >
             <Avatar user={avatarUser} size="md" />
           </button>
@@ -47,11 +49,11 @@ export default function UserProfileMenu() {
             <div className="flex flex-col min-w-0">
               <span className="font-semibold text-sm truncate">{fullName}</span>
               {user?.role && (
-                <span className="text-xs text-muted-foreground capitalize">{user.role}</span>
+                <span className="text-xs text-muted-foreground">{roleLabel(user.role)}</span>
               )}
               {user?.role === "student" && (user as { uniqueStudentId?: string }).uniqueStudentId && (
                 <span className="text-xs text-muted-foreground font-mono">
-                  ID: {(user as { uniqueStudentId?: string }).uniqueStudentId}
+                  {t("layout.idLabel")} {(user as { uniqueStudentId?: string }).uniqueStudentId}
                 </span>
               )}
             </div>
@@ -63,12 +65,12 @@ export default function UserProfileMenu() {
             onClick={() => setUploaderOpen(true)}
             className="cursor-pointer"
           >
-            Edit Profile
+            {t("layout.editProfile")}
           </DropdownMenuItem>
 
           <DropdownMenuItem asChild>
             <Link href="/settings/notifications" className="cursor-pointer w-full">
-              Notification Preferences
+              {t("layout.notificationPreferences")}
             </Link>
           </DropdownMenuItem>
 
@@ -78,7 +80,7 @@ export default function UserProfileMenu() {
             onClick={() => signOut()}
             className="cursor-pointer text-destructive focus:text-destructive"
           >
-            Sign Out
+            {t("layout.signOut")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

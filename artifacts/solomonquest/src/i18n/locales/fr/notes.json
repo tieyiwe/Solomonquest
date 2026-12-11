@@ -1,0 +1,29 @@
+{
+  "title": "Notes",
+  "new": "Nouvelle",
+  "close": "Fermer les notes",
+  "loading": "Chargement des notes...",
+  "empty": "Aucune note pour l'instant. Cliquez sur « Nouvelle » pour en créer une.",
+  "shareHint": "Vous pouvez aussi partager des notes avec d'autres membres du personnel.",
+  "untitled": "Note sans titre",
+  "stickyNote": "Note adhésive",
+  "writeSomething": "Écrivez quelque chose...",
+  "pin": "Épingler à l'écran",
+  "unpin": "Détacher de l'écran",
+  "stickyDesktopOnly": "Les notes adhésives ne sont disponibles que sur tablette et ordinateur. Ouvrez-la sur un écran plus grand pour l'épingler à votre bureau.",
+  "permission": {
+    "owner": "Propriétaire",
+    "edit": "Modification",
+    "view": "Lecture"
+  },
+  "shareTitle": "Partager la note",
+  "searchPeople": "Rechercher par nom ou e-mail...",
+  "searching": "Recherche...",
+  "sharedWith": "Partagée avec",
+  "notShared": "Pas encore partagée.",
+  "unshare": "Arrêter le partage",
+  "shared": "Note partagée",
+  "shareFailed": "Impossible de partager la note",
+  "createFailed": "Impossible de créer la note — vérifiez votre connexion et réessayez.",
+  "createFailedStatus": "Impossible de créer la note ({{status}})"
+}

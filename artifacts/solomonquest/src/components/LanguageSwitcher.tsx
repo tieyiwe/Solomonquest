@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
 /** Saves the choice to the account when signed in (so emails follow it too). */
-async function saveToAccount(locale: Locale) {
+export async function saveToAccount(locale: Locale) {
   try {
     const { data } = await supabase.auth.getSession();
     if (!data.session) return;

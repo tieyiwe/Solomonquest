@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
 
 interface MentionUser {
   id: string;
@@ -25,7 +26,7 @@ interface MentionTextareaProps {
 }
 
 function mentionName(u: MentionUser) {
-  return [u.firstName, u.lastName].filter(Boolean).join(" ") || "User";
+  return [u.firstName, u.lastName].filter(Boolean).join(" ") || t("layout.user");
 }
 
 /**

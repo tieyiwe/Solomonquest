@@ -3,6 +3,7 @@ import { ArrowDown, Loader2 } from "lucide-react";
 import { MessageRow, type MessageHandlers } from "./MessageRow";
 import { GROUP_GAP_MS, dayKey, dayLabel } from "./format";
 import type { ChatMessage } from "./types";
+import { t } from "@/i18n";
 
 export function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -259,7 +260,7 @@ export function MessageList({
               <div className="flex justify-center py-3 min-h-[44px]">
                 {loadingOlder ? (
                   <span className="inline-flex items-center gap-2 text-xs text-muted-foreground" role="status">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Loading older messages…
+                    <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> {t("chat.list.loadingOlder")}
                   </span>
                 ) : hasMore ? (
                   <button
@@ -267,10 +268,10 @@ export function MessageList({
                     onClick={loadOlder}
                     className="text-xs font-medium text-muted-foreground hover:text-foreground h-9 px-3 rounded-full hover:bg-muted"
                   >
-                    Load older messages
+                    {t("chat.list.loadOlder")}
                   </button>
                 ) : (
-                  <span className="text-xs text-muted-foreground">This is the beginning of the conversation</span>
+                  <span className="text-xs text-muted-foreground">{t("chat.list.beginning")}</span>
                 )}
               </div>
               {days.map((day) => (
@@ -283,10 +284,10 @@ export function MessageList({
                   <ul role="list" className="list-none m-0 p-0">
                     {day.items.map((it) =>
                       it.kind === "unread" ? (
-                        <li key={it.key} data-unread-divider className="flex items-center gap-3 px-4 my-2" role="separator" aria-label="New messages">
+                        <li key={it.key} data-unread-divider className="flex items-center gap-3 px-4 my-2" role="separator" aria-label={t("chat.list.newMessages")}>
                           <span className="h-px flex-1 bg-gold" />
                           <span className="text-[11px] font-bold uppercase tracking-wider text-gold-foreground bg-gold px-2 py-0.5 rounded-full">
-                            New messages
+                            {t("chat.list.newMessages")}
                           </span>
                           <span className="h-px flex-1 bg-gold" />
                         </li>
@@ -322,15 +323,15 @@ export function MessageList({
           type="button"
           onClick={() => scrollToBottom(true)}
           className="absolute right-4 bottom-4 z-10 inline-flex items-center gap-1.5 h-11 pl-3 pr-4 rounded-full bg-primary text-primary-foreground shadow-lg border border-primary-foreground/10 text-sm font-medium hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          aria-label={newCount > 0 ? `Jump to latest, ${newCount} new` : "Jump to latest"}
+          aria-label={newCount > 0 ? t("chat.list.jumpToLatestNew", { count: newCount }) : t("chat.list.jumpToLatest")}
         >
           <ArrowDown className="w-4 h-4" aria-hidden="true" />
           {newCount > 0 ? (
             <span>
-              {newCount} new
+              {t("chat.list.newCount", { count: newCount })}
             </span>
           ) : (
-            <span className="hidden sm:inline">Latest</span>
+            <span className="hidden sm:inline">{t("chat.list.latest")}</span>
           )}
         </button>
       )}

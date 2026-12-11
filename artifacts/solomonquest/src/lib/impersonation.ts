@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { t } from "@/i18n";
 
 const ADMIN_SESSION_KEY = "sq_impersonation_admin_session";
 const TARGET_KEY = "sq_impersonation_target";
@@ -25,7 +26,7 @@ function dashboardPathFor(role: string): string {
  */
 export async function startImpersonation(userId: string): Promise<void> {
   const { data: { session: originSession } } = await supabase.auth.getSession();
-  if (!originSession) throw new Error("Not signed in");
+  if (!originSession) throw new Error(t("ui.lib.notSignedIn"));
 
   const [impersonateRes, meRes] = await Promise.all([
     fetch(`/api/admin/impersonate/${userId}`, {
@@ -39,7 +40,7 @@ export async function startImpersonation(userId: string): Promise<void> {
 
   if (!impersonateRes.ok) {
     const body = await impersonateRes.json().catch(() => ({}));
-    throw new Error(body.error ?? "Failed to start view-as session");
+    throw new Error(body.error ?? t("superAdmin.failedToStartViewAsSession"));
   }
 
   const { emailOtp, targetUser } = await impersonateRes.json();

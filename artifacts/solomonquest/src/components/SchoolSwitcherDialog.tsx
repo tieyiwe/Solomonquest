@@ -19,14 +19,9 @@ import {
   switchToLinkedSchool,
   type LinkedSchool,
 } from "@/lib/schoolSwitch";
+import { t } from "@/i18n";
+import { roleLabel } from "@/lib/roleHome";
 
-const ROLE_LABELS: Record<string, string> = {
-  admin: "Admin",
-  super_admin: "Super Admin",
-  teacher: "Teacher",
-  staff: "Staff",
-  student: "Student",
-};
 
 export function SchoolSwitcherDialog({
   open,
@@ -59,7 +54,7 @@ export function SchoolSwitcherDialog({
     try {
       await switchToLinkedSchool(schoolId);
     } catch (err: any) {
-      toast.error(err.message || "Failed to switch school");
+      toast.error(err.message || t("layout.switcher.switchFailed"));
       setLinked(getLinkedSchools());
       setSwitchingId(null);
     }
@@ -73,7 +68,7 @@ export function SchoolSwitcherDialog({
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password) {
-      toast.error("Enter your email and password");
+      toast.error(t("layout.switcher.enterCredentials"));
       return;
     }
     setLoggingIn(true);
@@ -81,7 +76,7 @@ export function SchoolSwitcherDialog({
       await loginToSchool(email.trim(), password, remember);
       // loginToSchool redirects on success; nothing else to do here.
     } catch (err: any) {
-      toast.error(err.message || "Failed to log in");
+      toast.error(err.message || t("layout.switcher.loginFailed"));
       setLoggingIn(false);
     }
   };
@@ -94,10 +89,10 @@ export function SchoolSwitcherDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-primary" />
-            Switch School
+            {t("layout.switchSchool")}
           </DialogTitle>
           <DialogDescription>
-            Switch between schools you have an account at.
+            {t("layout.switcher.description")}
           </DialogDescription>
         </DialogHeader>
 
@@ -118,7 +113,7 @@ export function SchoolSwitcherDialog({
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium truncate">{s.schoolName}</p>
                         <p className="text-xs text-muted-foreground truncate">
-                          {ROLE_LABELS[s.role] ?? s.role} · {s.email}
+                          {roleLabel(s.role)} · {s.email}
                         </p>
                       </div>
                       {switchingId === s.schoolId && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
@@ -126,7 +121,7 @@ export function SchoolSwitcherDialog({
                     <button
                       onClick={() => handleRemove(s.schoolId)}
                       className="text-muted-foreground hover:text-destructive shrink-0 p-1"
-                      title="Forget this school on this device"
+                      title={t("layout.switcher.forget")}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -137,19 +132,19 @@ export function SchoolSwitcherDialog({
 
             {otherLinked.length === 0 && (
               <p className="text-sm text-muted-foreground text-center py-4">
-                No other schools linked on this device yet.
+                {t("layout.switcher.noneLinked")}
               </p>
             )}
 
             <Button variant="outline" className="w-full gap-2" onClick={() => setShowLoginForm(true)}>
               <LogIn className="w-4 h-4" />
-              Log in to another school
+              {t("layout.switcher.loginAnother")}
             </Button>
           </div>
         ) : (
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="switch-email">Email</Label>
+              <Label htmlFor="switch-email">{t("layout.switcher.email")}</Label>
               <Input
                 id="switch-email"
                 type="email"
@@ -160,7 +155,7 @@ export function SchoolSwitcherDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="switch-password">Password</Label>
+              <Label htmlFor="switch-password">{t("layout.switcher.password")}</Label>
               <Input
                 id="switch-password"
                 type="password"
@@ -172,16 +167,16 @@ export function SchoolSwitcherDialog({
             <div className="flex items-center gap-2">
               <Checkbox id="remember" checked={remember} onCheckedChange={(v) => setRemember(v === true)} />
               <Label htmlFor="remember" className="text-sm font-normal cursor-pointer">
-                Remember this school on this device — switch instantly next time
+                {t("layout.switcher.remember")}
               </Label>
             </div>
             <div className="flex gap-2">
               <Button type="button" variant="outline" className="flex-1" onClick={() => setShowLoginForm(false)}>
-                Back
+                {t("common.back")}
               </Button>
               <Button type="submit" className="flex-1" disabled={loggingIn}>
                 {loggingIn && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                Log In &amp; Switch
+                {t("layout.switcher.loginSwitch")}
               </Button>
             </div>
           </form>

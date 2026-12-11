@@ -7,6 +7,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Send, Inbox, ArrowLeft, Search, Edit, Reply } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { t } from "@/i18n";
+import { formatDate as formatDateI18n, formatDateTime } from "@/i18n/format";
+import { tRich } from "@/components/common/RichText";
 
 async function apiFetch(url: string, options: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
@@ -74,7 +77,7 @@ function normalizeUser(raw: Record<string, any>): UserResult {
     raw.name ?? `${raw.first_name ?? ""} ${raw.last_name ?? ""}`.trim();
   return {
     id: raw.id,
-    name: name || raw.internal_email || "Unknown",
+    name: name || raw.internal_email || t("common.unknown"),
     internal_email: raw.internal_email ?? "",
   };
 }
@@ -97,11 +100,11 @@ function formatDate(dateStr: string): string {
   const diff = now.getTime() - date.getTime();
   const days = Math.floor(diff / (1000 * 60 * 60 * 24));
   if (days === 0) {
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return formatDateI18n(date, { hour: "2-digit", minute: "2-digit" });
   } else if (days < 7) {
-    return date.toLocaleDateString([], { weekday: "short" });
+    return formatDateI18n(date, { weekday: "short" });
   } else {
-    return date.toLocaleDateString([], { month: "short", day: "numeric" });
+    return formatDateI18n(date, { month: "short", day: "numeric" });
   }
 }
 
@@ -181,8 +184,8 @@ export default function MessagesPage() {
           if (folder === "inbox") {
             setMessages((prev) => [newMsg, ...prev]);
           }
-          const fromName = newMsg.from_name ?? "Someone";
-          toast.info(`New message from ${fromName}`);
+          const fromName = newMsg.from_name ?? t("chat.typing.someone");
+          toast.info(t("messages.newFrom", { name: fromName }));
         }
       )
       .subscribe();
@@ -295,15 +298,15 @@ export default function MessagesPage() {
 
   async function handleSend() {
     if (!composeToUser) {
-      toast.error("Please select a recipient.");
+      toast.error(t("messages.selectRecipient"));
       return;
     }
     if (!composeSubject.trim()) {
-      toast.error("Subject is required.");
+      toast.error(t("messages.subjectRequired"));
       return;
     }
     if (!composeBody.trim()) {
-      toast.error("Message body is required.");
+      toast.error(t("messages.bodyRequired"));
       return;
     }
     setSending(true);
@@ -318,16 +321,16 @@ export default function MessagesPage() {
         }),
       });
       if (res.ok) {
-        toast.success("Message sent!");
+        toast.success(t("messages.sent"));
         setPanelState("empty");
         setReplyContext(null);
         if (folder === "sent") fetchMessages();
       } else {
         const err = await res.json().catch(() => ({}));
-        toast.error(err.error ?? "Failed to send message.");
+        toast.error(err.error ?? t("messages.sendFailed"));
       }
     } catch {
-      toast.error("Network error. Please try again.");
+      toast.error(t("messages.networkError"));
     } finally {
       setSending(false);
     }
@@ -435,7 +438,7 @@ export default function MessagesPage() {
       >
         <Button
           onClick={() => openCompose()}
-          aria-label="Compose a new message"
+          aria-label={t("messages.composeAria")}
           style={{
             width: isMobile ? 40 : "100%",
             minHeight: isMobile ? 40 : undefined,
@@ -454,7 +457,7 @@ export default function MessagesPage() {
           }}
         >
           <Edit size={16} />
-          {!isMobile && "Compose"}
+          {!isMobile && t("messages.compose")}
         </Button>
 
         {/* Folder: Inbox */}
@@ -484,7 +487,7 @@ export default function MessagesPage() {
           }}
         >
           <Inbox size={16} />
-          <span style={{ flex: isMobile ? undefined : 1 }}>Inbox</span>
+          <span style={{ flex: isMobile ? undefined : 1 }}>{t("messages.inbox")}</span>
           {unreadCount > 0 && (
             <span
               style={{
@@ -532,7 +535,7 @@ export default function MessagesPage() {
           }}
         >
           <Send size={16} />
-          Sent
+          {t("messages.sentFolder")}
         </button>
 
         {/* Folder: Search */}
@@ -562,7 +565,7 @@ export default function MessagesPage() {
           }}
         >
           <Search size={16} />
-          Search
+          {t("messages.search")}
         </button>
 
         {/* Recent contacts */}
@@ -579,7 +582,7 @@ export default function MessagesPage() {
                 marginBottom: 6,
               }}
             >
-              Recent
+              {t("messages.recent")}
             </p>
             {recentContacts.map((c) => (
               <button
@@ -644,7 +647,7 @@ export default function MessagesPage() {
             }}
           >
             <Input
-              placeholder="Search messages..."
+              placeholder={t("messages.searchPlaceholder")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && searchMessages()}
@@ -667,10 +670,10 @@ export default function MessagesPage() {
           }}
         >
           {folder === "inbox"
-            ? "Inbox"
+            ? t("messages.inbox")
             : folder === "sent"
-            ? "Sent"
-            : "Search Results"}
+            ? t("messages.sentFolder")
+            : t("messages.searchResults")}
         </div>
 
         {/* Messages */}
@@ -686,7 +689,7 @@ export default function MessagesPage() {
                 fontSize: 14,
               }}
             >
-              Loading...
+              {t("common.loading")}
             </div>
           ) : displayMessages.length === 0 ? (
             <div
@@ -701,7 +704,7 @@ export default function MessagesPage() {
               }}
             >
               <Inbox size={40} strokeWidth={1} />
-              <p style={{ fontSize: 14 }}>No messages yet</p>
+              <p style={{ fontSize: 14 }}>{t("messages.empty")}</p>
             </div>
           ) : (
             displayMessages.map((msg) => {
@@ -838,24 +841,27 @@ export default function MessagesPage() {
           >
             <Inbox size={56} strokeWidth={1} />
             <p style={{ fontSize: 16, fontWeight: 500 }}>
-              Select a message to read
+              {t("messages.selectToRead")}
             </p>
             <p style={{ fontSize: 13 }}>
-              Or{" "}
-              <button
-                onClick={() => openCompose()}
-                style={{
-                  color: "hsl(var(--primary))",
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                  fontWeight: 600,
-                  fontSize: 13,
-                  padding: 0,
-                }}
-              >
-                compose a new message
-              </button>
+              {tRich("messages.orCompose", {
+                link: (
+                <button
+                  onClick={() => openCompose()}
+                  style={{
+                    color: "hsl(var(--primary))",
+                    background: "none",
+                    border: "none",
+                    cursor: "pointer",
+                    fontWeight: 600,
+                    fontSize: 13,
+                    padding: 0,
+                  }}
+                >
+                  {t("messages.composeNew")}
+                </button>
+                ),
+              })}
             </p>
           </div>
         )}
@@ -880,7 +886,7 @@ export default function MessagesPage() {
                   style={{ minHeight: 40, paddingLeft: 8, display: "flex", alignItems: "center", gap: 6 }}
                 >
                   <ArrowLeft size={18} />
-                  {folder === "sent" ? "Sent" : folder === "search" ? "Results" : "Inbox"}
+                  {folder === "sent" ? t("messages.sentFolder") : folder === "search" ? t("messages.results") : t("messages.inbox")}
                 </Button>
                 <Button
                   variant="outline"
@@ -888,7 +894,7 @@ export default function MessagesPage() {
                   style={{ minHeight: 40, display: "flex", alignItems: "center", gap: 6 }}
                 >
                   <Reply size={16} />
-                  Reply
+                  {t("messages.reply")}
                 </Button>
               </div>
             )}
@@ -921,7 +927,7 @@ export default function MessagesPage() {
                   style={{ display: "flex", alignItems: "center", gap: 6 }}
                 >
                   <Reply size={14} />
-                  Reply
+                  {t("messages.reply")}
                 </Button>
                 <Button
                   variant="ghost"
@@ -949,7 +955,7 @@ export default function MessagesPage() {
               }}
             >
               <div style={{ display: "flex", gap: 8, marginBottom: 6 }}>
-                <span style={{ color: "hsl(var(--muted-foreground))", width: 44, flexShrink: 0 }}>From:</span>
+                <span style={{ color: "hsl(var(--muted-foreground))", minWidth: 44, flexShrink: 0 }}>{t("messages.from")}</span>
                 <span style={{ fontWeight: 500 }}>
                   {selectedMessage.from_name ?? selectedMessage.from_user_id}
                   {selectedMessage.from_email
@@ -958,7 +964,7 @@ export default function MessagesPage() {
                 </span>
               </div>
               <div style={{ display: "flex", gap: 8, marginBottom: 6 }}>
-                <span style={{ color: "hsl(var(--muted-foreground))", width: 44, flexShrink: 0 }}>To:</span>
+                <span style={{ color: "hsl(var(--muted-foreground))", minWidth: 44, flexShrink: 0 }}>{t("messages.to")}</span>
                 <span style={{ fontWeight: 500 }}>
                   {selectedMessage.to_name ?? selectedMessage.to_user_id}
                   {selectedMessage.to_email
@@ -967,9 +973,9 @@ export default function MessagesPage() {
                 </span>
               </div>
               <div style={{ display: "flex", gap: 8 }}>
-                <span style={{ color: "hsl(var(--muted-foreground))", width: 44, flexShrink: 0 }}>Date:</span>
+                <span style={{ color: "hsl(var(--muted-foreground))", minWidth: 44, flexShrink: 0 }}>{t("messages.date")}</span>
                 <span>
-                  {new Date(selectedMessage.created_at).toLocaleString()}
+                  {formatDateTime(selectedMessage.created_at)}
                 </span>
               </div>
             </div>
@@ -1009,7 +1015,7 @@ export default function MessagesPage() {
               <h2
                 style={{ fontSize: 20, fontWeight: 700, color: "hsl(var(--foreground))" }}
               >
-                {replyContext ? "Reply" : "New Message"}
+                {replyContext ? t("messages.reply") : t("messages.newMessage")}
               </h2>
               <Button
                 variant="ghost"
@@ -1020,7 +1026,7 @@ export default function MessagesPage() {
                 }}
               >
                 <ArrowLeft size={14} />
-                Cancel
+                {t("common.cancel")}
               </Button>
             </div>
 
@@ -1058,10 +1064,10 @@ export default function MessagesPage() {
                     marginBottom: 6,
                   }}
                 >
-                  To
+                  {t("messages.toLabel")}
                 </label>
                 <Input
-                  placeholder="Search by name or email..."
+                  placeholder={t("messages.searchPeople")}
                   value={composeTo}
                   onChange={(e) => handleUserSearch(e.target.value)}
                   onFocus={() => {
@@ -1144,6 +1150,7 @@ export default function MessagesPage() {
                     <AvatarCircle name={composeToUser.name} size={20} />
                     {composeToUser.name}
                     <button
+                      aria-label={t("messages.removeRecipient")}
                       onClick={() => {
                         setComposeToUser(null);
                         setComposeTo("");
@@ -1175,10 +1182,10 @@ export default function MessagesPage() {
                     marginBottom: 6,
                   }}
                 >
-                  Subject
+                  {t("messages.subject")}
                 </label>
                 <Input
-                  placeholder="Subject"
+                  placeholder={t("messages.subject")}
                   value={composeSubject}
                   onChange={(e) => setComposeSubject(e.target.value)}
                 />
@@ -1195,10 +1202,10 @@ export default function MessagesPage() {
                     marginBottom: 6,
                   }}
                 >
-                  Message
+                  {t("messages.message")}
                 </label>
                 <Textarea
-                  placeholder="Write your message..."
+                  placeholder={t("messages.writePlaceholder")}
                   value={composeBody}
                   onChange={(e) => setComposeBody(e.target.value)}
                   style={{ minHeight: isMobile ? 160 : 200, resize: "vertical", fontSize: isMobile ? 16 : undefined }}
@@ -1223,7 +1230,7 @@ export default function MessagesPage() {
                   }}
                 >
                   <Send size={15} />
-                  {sending ? "Sending..." : "Send"}
+                  {sending ? t("messages.sending") : t("common.send")}
                 </Button>
                 <Button
                   variant="outline"
@@ -1232,7 +1239,7 @@ export default function MessagesPage() {
                     setReplyContext(null);
                   }}
                 >
-                  Cancel
+                  {t("common.cancel")}
                 </Button>
               </div>
             </div>

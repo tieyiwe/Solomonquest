@@ -3,6 +3,8 @@ import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
+import { formatDateTime } from "@/i18n/format";
 
 interface Notification {
   id: string;
@@ -89,7 +91,7 @@ export function NotificationBell() {
         size="icon"
         className="relative"
         onClick={() => setOpen((v) => !v)}
-        aria-label="Notifications"
+        aria-label={t("layout.notifications")}
       >
         <Bell className="h-5 w-5" />
         {unreadCount > 0 && (
@@ -102,20 +104,20 @@ export function NotificationBell() {
       {open && (
         <div className="absolute right-0 top-10 z-50 w-80 rounded-xl border bg-popover shadow-lg">
           <div className="flex items-center justify-between px-4 py-3 border-b">
-            <span className="font-semibold text-sm">Notifications</span>
+            <span className="font-semibold text-sm">{t("layout.notifications")}</span>
             {unreadCount > 0 && (
               <button
                 onClick={markAllRead}
                 className="text-xs text-primary hover:underline"
               >
-                Mark all read
+                {t("layout.bell.markAllRead")}
               </button>
             )}
           </div>
           <ul className="max-h-80 overflow-y-auto divide-y">
             {notifications.length === 0 && (
               <li className="px-4 py-6 text-center text-sm text-muted-foreground">
-                No notifications
+                {t("layout.bell.noNotifications")}
               </li>
             )}
             {notifications.map((n) => (
@@ -136,7 +138,7 @@ export function NotificationBell() {
                     {n.message}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    {new Date(n.created_at).toLocaleString()}
+                    {formatDateTime(n.created_at)}
                   </p>
                 </div>
                 {!n.is_read && (

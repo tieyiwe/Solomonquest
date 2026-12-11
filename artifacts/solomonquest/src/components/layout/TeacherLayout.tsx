@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils";
 import { navIconActive, navIconIdle, navItemActive, navItemBase, navItemIdle, navSectionLabel } from "@/components/layout/navStyles";
 
 import { SchoolLogoTile } from "@/components/brand/SchoolLogo";
+import { t } from "@/i18n";
 interface TeacherLayoutProps {
   children: React.ReactNode;
 }
@@ -60,18 +61,18 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
   };
 
   const navLinks = [
-    { href: "/dashboard/teacher", label: "Overview", icon: LayoutDashboard, exact: true },
-    { href: "/calendar", label: "Calendar", icon: CalendarDays, exact: false },
-    { href: "/dashboard/teacher/assignments", label: "Assignments", icon: FileText, exact: false },
-    { href: "/dashboard/teacher/gradebook", label: "Gradebook", icon: ClipboardList, exact: false },
-    { href: "/dashboard/teacher/attendance", label: "Attendance", icon: CalendarCheck, exact: false },
-    { href: "/dashboard/teacher/resources", label: "Resources", icon: FolderOpen, exact: false },
-    { href: "/dashboard/teacher/analytics", label: "Analytics", icon: BarChart2, exact: false },
-    { href: "/dashboard/teacher/at-risk", label: "At-risk students", icon: AlertTriangle, exact: false },
-    { href: "/dashboard/teacher/reminders", label: "Reminders", icon: AlarmClock, exact: false },
-    { href: "/dashboard/teacher/question-banks", label: "Question Banks", icon: Library, exact: false },
-    { href: "/chat", label: "Chat", icon: MessageSquare, exact: false },
-    { href: "/help", label: "Help Center", icon: HelpCircle, exact: false },
+    { href: "/dashboard/teacher", label: t("nav.overview"), icon: LayoutDashboard, exact: true },
+    { href: "/calendar", label: t("nav.calendar"), icon: CalendarDays, exact: false },
+    { href: "/dashboard/teacher/assignments", label: t("nav.assignments"), icon: FileText, exact: false },
+    { href: "/dashboard/teacher/gradebook", label: t("nav.gradebook"), icon: ClipboardList, exact: false },
+    { href: "/dashboard/teacher/attendance", label: t("nav.attendance"), icon: CalendarCheck, exact: false },
+    { href: "/dashboard/teacher/resources", label: t("nav.resources"), icon: FolderOpen, exact: false },
+    { href: "/dashboard/teacher/analytics", label: t("nav.analytics"), icon: BarChart2, exact: false },
+    { href: "/dashboard/teacher/at-risk", label: t("nav.atRisk"), shortLabel: t("nav.short.atRisk"), icon: AlertTriangle, exact: false },
+    { href: "/dashboard/teacher/reminders", label: t("nav.reminders"), icon: AlarmClock, exact: false },
+    { href: "/dashboard/teacher/question-banks", label: t("nav.questionBanks"), icon: Library, exact: false },
+    { href: "/chat", label: t("nav.chat"), icon: MessageSquare, exact: false },
+    { href: "/help", label: t("nav.helpCenter"), icon: HelpCircle, exact: false },
   ];
 
   // Only the 4 most-used destinations get their own bottom-nav tab — the
@@ -101,7 +102,7 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
       </div>
 
       {/* Main Nav */}
-      <nav aria-label="Main navigation" className="flex-1 overflow-y-auto p-3 space-y-0.5">
+      <nav aria-label={t("layout.mainNavigation")} className="flex-1 overflow-y-auto p-3 space-y-0.5">
         {navLinks.map((link) => {
           const Icon = link.icon;
           const active = isActive(link.href, link.exact);
@@ -128,7 +129,7 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
             aria-expanded={coursesExpanded}
             className={cn(navSectionLabel, "w-full flex items-center justify-between rounded-md hover:text-sidebar-foreground/80 transition-colors")}
           >
-            <span>My Courses</span>
+            <span>{t("nav.myCourses")}</span>
             {coursesExpanded ? (
               <ChevronDown className="h-3 w-3" />
             ) : (
@@ -175,7 +176,7 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
                 })
               ) : (
                 <div className="px-3 py-2 text-xs text-sidebar-foreground/55">
-                  No courses assigned
+                  {t("layout.noCoursesAssigned")}
                 </div>
               )}
             </div>
@@ -197,7 +198,7 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
               {user?.firstName} {user?.lastName}
             </span>
             <Badge variant="outline" className="w-fit text-[11px] py-0 border-sidebar-border text-sidebar-foreground/70">
-              Teacher
+              {t("common.roles.teacher")}
             </Badge>
           </div>
         </div>
@@ -207,9 +208,9 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
           onClick={signOut}
         >
           <LogOut className="mr-2.5 h-4 w-4" />
-          Sign Out
+          {t("layout.signOut")}
         </Button>
-        <p className="text-center text-[8px] text-sidebar-foreground/40 tracking-[0.2em] uppercase mt-2">Powered by TIBLOGICS</p>
+        <p className="text-center text-[8px] text-sidebar-foreground/40 tracking-[0.2em] uppercase mt-2">{t("layout.poweredBy")}</p>
       </div>
     </div>
   );
@@ -229,18 +230,18 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
             {/* Mobile Menu Trigger */}
             <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="md:hidden shrink-0" aria-label="Open navigation menu">
+                <Button variant="ghost" size="icon" className="md:hidden shrink-0" aria-label={t("layout.openNavigation")}>
                   <Menu className="h-5 w-5" />
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-[min(18rem,85vw)] p-0 gap-0 bg-sidebar text-sidebar-foreground border-sidebar-border [&>button]:text-sidebar-foreground">
-                <SheetTitle className="sr-only">Navigation</SheetTitle>
+                <SheetTitle className="sr-only">{t("layout.navigation")}</SheetTitle>
                 <SidebarContent />
               </SheetContent>
             </Sheet>
 
             <span className="font-semibold text-foreground hidden md:block">
-              Teacher Dashboard
+              {t("layout.teacherDashboard")}
             </span>
             <span className="md:hidden flex items-center gap-2 min-w-0 font-semibold text-foreground">
               <SchoolLogoTile school={school} className="h-7 w-7" />
@@ -250,7 +251,7 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
 
           <div className="flex items-center gap-2">
             <GlobalSearch />
-            <Button variant="ghost" size="icon" className="rounded-full relative" aria-label="Notifications">
+            <Button variant="ghost" size="icon" className="rounded-full relative" aria-label={t("layout.notifications")}>
               <Bell className="h-5 w-5 text-muted-foreground" />
             </Button>
             <ProfileMenu />

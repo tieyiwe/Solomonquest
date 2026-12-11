@@ -1,9 +1,12 @@
 import { Link, useLocation } from "wouter";
 import { MoreHorizontal, type LucideIcon } from "lucide-react";
+import { t } from "@/i18n";
 
 interface NavItem {
   href: string;
   label: string;
+  /** Shorter label for the tab bar, where long translations get cut off. */
+  shortLabel?: string;
   icon: LucideIcon;
 }
 
@@ -29,7 +32,7 @@ export function BottomNav({ links, onItemClick, moreCount, onMoreClick, moreActi
   const showMore = !!onMoreClick && (moreCount ?? 0) > 0;
 
   return (
-    <nav aria-label="Primary" className="bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85 border-t shadow-[0_-1px_3px_hsl(var(--foreground)/0.04)] flex md:hidden">
+    <nav aria-label={t("layout.primary")} className="bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85 border-t shadow-[0_-1px_3px_hsl(var(--foreground)/0.04)] flex md:hidden">
       {primaryLinks.map((link) => {
         const Icon = link.icon;
         // A role's dashboard root ("/dashboard/teacher") only lights up on itself,
@@ -52,7 +55,7 @@ export function BottomNav({ links, onItemClick, moreCount, onMoreClick, moreActi
               <Icon className="h-5 w-5" strokeWidth={isActive ? 2.4 : 1.8} aria-hidden="true" />
             </span>
             <span className={`text-[11px] leading-none truncate max-w-full px-1 ${isActive ? "font-semibold" : "font-medium"}`}>
-              {link.label}
+              {link.shortLabel ?? link.label}
             </span>
             {isActive && (
               <span className="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 bg-gold rounded-full" aria-hidden="true" />
@@ -63,7 +66,7 @@ export function BottomNav({ links, onItemClick, moreCount, onMoreClick, moreActi
       {showMore && (
         <button
           onClick={onMoreClick}
-          aria-label="More navigation options"
+          aria-label={t("layout.moreNavigation")}
           className={`relative flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-2 min-h-[56px] transition-colors ${
             moreActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
           }`}
@@ -71,7 +74,7 @@ export function BottomNav({ links, onItemClick, moreCount, onMoreClick, moreActi
           <span className={`flex items-center justify-center h-7 w-12 rounded-full transition-colors ${moreActive ? "bg-primary/10" : ""}`}>
             <MoreHorizontal className="h-5 w-5" strokeWidth={moreActive ? 2.4 : 1.8} aria-hidden="true" />
           </span>
-          <span className={`text-[11px] leading-none ${moreActive ? "font-semibold" : "font-medium"}`}>More</span>
+          <span className={`text-[11px] leading-none ${moreActive ? "font-semibold" : "font-medium"}`}>{t("layout.more")}</span>
         </button>
       )}
     </nav>

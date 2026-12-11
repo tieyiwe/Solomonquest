@@ -1,3 +1,5 @@
+import { hasKey, t } from "@/i18n";
+import { formatDate, formatNumber } from "@/i18n/format";
 // Kept in lockstep with the presence ping cadence in ChatPage (ping every
 // 7 min while visible, so a still-open tab is at most one missed ping away).
 /** Someone counts as online if their last presence ping is newer than this.
@@ -15,16 +17,16 @@ export function isOnline(onlineAt?: string | null): boolean {
 }
 
 export function formatLastSeen(onlineAt?: string | null): string {
-  if (!onlineAt) return "Offline";
+  if (!onlineAt) return t("chat.presence.offline");
   const diffMs = Date.now() - new Date(onlineAt).getTime();
-  if (diffMs < ONLINE_THRESHOLD_MS) return "Online";
+  if (diffMs < ONLINE_THRESHOLD_MS) return t("chat.presence.online");
   const mins = Math.floor(diffMs / 60000);
-  if (mins < 60) return `Active ${mins}m ago`;
+  if (mins < 60) return t("chat.presence.activeMinutes", { count: mins });
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `Active ${hours}h ago`;
+  if (hours < 24) return t("chat.presence.activeHours", { count: hours });
   const days = Math.floor(hours / 24);
-  if (days < 7) return `Active ${days}d ago`;
-  return `Last seen ${new Date(onlineAt).toLocaleDateString()}`;
+  if (days < 7) return t("chat.presence.activeDays", { count: days });
+  return t("chat.presence.lastSeen", { date: formatDate(onlineAt, { year: "numeric", month: "numeric", day: "numeric" }) });
 }
 
 export function initials(name: string): string {
@@ -51,21 +53,21 @@ export function dayLabel(iso: string): string {
   const d = new Date(iso);
   const now = new Date();
   const diffDays = Math.round((startOfDay(now) - startOfDay(d)) / 86400000);
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Yesterday";
-  if (diffDays > 1 && diffDays < 7) return d.toLocaleDateString([], { weekday: "long" });
+  if (diffDays === 0) return t("common.today");
+  if (diffDays === 1) return t("common.yesterday");
+  if (diffDays > 1 && diffDays < 7) return formatDate(d, { weekday: "long" });
   if (d.getFullYear() === now.getFullYear())
-    return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
-  return d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+    return formatDate(d, { weekday: "short", month: "short", day: "numeric" });
+  return formatDate(d, { month: "short", day: "numeric", year: "numeric" });
 }
 
 export function timeLabel(iso: string): string {
-  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return formatDate(iso, { hour: "numeric", minute: "2-digit" });
 }
 
 /** Full timestamp for tooltips / screen readers. */
 export function fullTimestamp(iso: string): string {
-  return new Date(iso).toLocaleString([], {
+  return formatDate(iso, {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -82,36 +84,29 @@ export function listTime(iso?: string | null): string {
   const now = new Date();
   const diffDays = Math.round((startOfDay(now) - startOfDay(d)) / 86400000);
   if (diffDays === 0) return timeLabel(iso);
-  if (diffDays === 1) return "Yesterday";
-  if (diffDays < 7) return d.toLocaleDateString([], { weekday: "short" });
-  if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString([], { month: "short", day: "numeric" });
-  return d.toLocaleDateString([], { month: "short", day: "numeric", year: "2-digit" });
+  if (diffDays === 1) return t("common.yesterday");
+  if (diffDays < 7) return formatDate(d, { weekday: "short" });
+  if (d.getFullYear() === now.getFullYear()) return formatDate(d, { month: "short", day: "numeric" });
+  return formatDate(d, { month: "short", day: "numeric", year: "2-digit" });
 }
 
 export function formatFileSize(bytes?: number | null): string {
   if (!bytes) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  const one = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
+  if (bytes < 1024) return `${formatNumber(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${formatNumber(bytes / 1024, one)} KB`;
+  return `${formatNumber(bytes / (1024 * 1024), one)} MB`;
 }
 
 export function fileExtension(name?: string | null): string {
   const m = /\.([a-z0-9]{1,5})$/i.exec(name ?? "");
-  return m ? m[1].toUpperCase() : "FILE";
+  return m ? m[1].toUpperCase() : t("chat.file");
 }
-
-const ROLE_LABELS: Record<string, string> = {
-  super_admin: "Super Admin",
-  admin: "Admin",
-  teacher: "Teacher",
-  staff: "Staff",
-  student: "Student",
-  parent: "Parent",
-};
 
 export function roleLabel(role?: string | null): string | null {
   if (!role) return null;
-  return ROLE_LABELS[role] ?? null;
+  const key = `layout.roles.${role}`;
+  return hasKey(key) ? t(key) : null;
 }
 
 export function isImageAttachment(type?: string | null): boolean {

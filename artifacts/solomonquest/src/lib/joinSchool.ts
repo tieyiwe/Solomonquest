@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { t } from "@/i18n";
 
 /** user_metadata key Register stores the chosen school under, so a join
  *  survives the email-confirmation round trip (signUp returns no session
@@ -20,7 +21,7 @@ export async function joinSchool(schoolId: string, accessToken?: string): Promis
     return null;
   }
   const body = await res.json().catch(() => ({}));
-  return (body as { error?: string }).error ?? `Could not join the school (${res.status})`;
+  return (body as { error?: string }).error ?? t("ui.lib.joinFailed", { status: res.status });
 }
 
 /** user_metadata key for an invitation accepted at sign-up time when email
@@ -39,7 +40,7 @@ export async function acceptInvite(
     headers: { "Content-Type": "application/json", ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
   });
   const body = (await res.json().catch(() => ({}))) as { error?: string; role?: string };
-  if (!res.ok) return { error: body.error ?? `Failed to accept invitation (${res.status})` };
+  if (!res.ok) return { error: body.error ?? t("ui.lib.acceptInviteFailed", { status: res.status }) };
   await supabase.auth.updateUser({ data: { [PENDING_INVITE_KEY]: null } }).catch(() => {});
   return { role: body.role ?? "student" };
 }

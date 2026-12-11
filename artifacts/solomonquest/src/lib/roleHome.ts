@@ -1,3 +1,5 @@
+import { hasKey, t } from "@/i18n";
+
 /**
  * The dashboard root each role lands on. Mirrors the redirect table in
  * ProtectedRoute — parents have their own dashboard and can't open any
@@ -9,4 +11,12 @@ export function dashboardPathForRole(role: string | null | undefined): string {
   if (role === "teacher") return "/dashboard/teacher";
   if (role === "parent") return "/dashboard/parent";
   return "/dashboard/student"; // student + staff share the student dashboard
+}
+
+/** The role's display name in the current language ("Super Admin", "Teacher", …). */
+export function roleLabel(role: string | null | undefined): string {
+  if (!role) return "";
+  const key = `layout.roles.${role}`;
+  if (hasKey(key)) return t(key);
+  return role.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }

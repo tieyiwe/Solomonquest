@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
 
 /**
  * Shared empty / loading states so list pages read the same everywhere:
@@ -55,7 +56,7 @@ export function EmptyState({
 export function LoadingRows({ rows = 5, className }: { rows?: number; className?: string }) {
   return (
     <div className={cn("space-y-2", className)} aria-busy="true" aria-live="polite">
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{t("common.loading")}</span>
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="flex items-center gap-3 rounded-lg border border-border bg-card p-3">
           <Skeleton className="h-8 w-8 rounded-full shrink-0" />
@@ -74,7 +75,7 @@ export function LoadingRows({ rows = 5, className }: { rows?: number; className?
 export function LoadingStats({ count = 4, className }: { count?: number; className?: string }) {
   return (
     <div className={cn("grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4", className)} aria-busy="true">
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{t("common.loading")}</span>
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="rounded-lg border border-border bg-card p-4 flex items-center gap-4">
           <Skeleton className="h-12 w-12 rounded-lg" />

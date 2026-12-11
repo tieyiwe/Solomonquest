@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "@/i18n";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -49,38 +50,40 @@ import {
   navSectionLabel,
 } from "@/components/layout/navStyles";
 
-const adminLinks = [
-  { href: "/dashboard/admin", label: "Overview", icon: LayoutDashboard },
-  { href: "/calendar", label: "Calendar", icon: CalendarDays },
-  { href: "/dashboard/admin/users", label: "Users", icon: Users },
-  { href: "/dashboard/admin/courses", label: "Courses", icon: BookOpen },
-  { href: "/dashboard/admin/tuition", label: "Tuition", icon: DollarSign },
-  { href: "/dashboard/admin/accounting", label: "Accounting", icon: Wallet },
-  { href: "/dashboard/admin/programs", label: "Programs", icon: Layers },
-  { href: "/dashboard/admin/terms", label: "Terms & Scheduling", icon: CalendarRange },
-  { href: "/dashboard/admin/admissions", label: "Admissions", icon: CheckSquare },
-  { href: "/dashboard/admin/resources", label: "Resources", icon: FolderOpen },
-  { href: "/dashboard/admin/certificates", label: "Certificates", icon: Award },
-  { href: "/dashboard/admin/question-banks", label: "Question Banks", icon: Library },
-  { href: "/dashboard/admin/bulk-import", label: "Bulk Import", icon: Upload },
-  { href: "/dashboard/admin/analytics", label: "Analytics", icon: BarChart2 },
-  { href: "/dashboard/admin/at-risk", label: "At-risk students", icon: AlertTriangle },
-  { href: "/dashboard/admin/audit-log", label: "Audit Log", icon: History },
-  { href: "/chat", label: "Chat", icon: MessageSquare },
-  { href: "/dashboard/admin/parent-digest", label: "Parent digest", icon: Mail },
-  { href: "/help", label: "Help Center", icon: HelpCircle },
+function getAdminLinks() {
+  return [
+  { href: "/dashboard/admin", label: t("nav.overview"), icon: LayoutDashboard },
+  { href: "/calendar", label: t("nav.calendar"), icon: CalendarDays },
+  { href: "/dashboard/admin/users", label: t("nav.users"), icon: Users },
+  { href: "/dashboard/admin/courses", label: t("nav.courses"), icon: BookOpen },
+  { href: "/dashboard/admin/tuition", label: t("nav.tuition"), icon: DollarSign },
+  { href: "/dashboard/admin/accounting", label: t("nav.accounting"), icon: Wallet },
+  { href: "/dashboard/admin/programs", label: t("nav.programs"), icon: Layers },
+  { href: "/dashboard/admin/terms", label: t("nav.termsScheduling"), icon: CalendarRange },
+  { href: "/dashboard/admin/admissions", label: t("nav.admissions"), icon: CheckSquare },
+  { href: "/dashboard/admin/resources", label: t("nav.resources"), icon: FolderOpen },
+  { href: "/dashboard/admin/certificates", label: t("nav.certificates"), icon: Award },
+  { href: "/dashboard/admin/question-banks", label: t("nav.questionBanks"), icon: Library },
+  { href: "/dashboard/admin/bulk-import", label: t("nav.bulkImport"), icon: Upload },
+  { href: "/dashboard/admin/analytics", label: t("nav.analytics"), icon: BarChart2 },
+  { href: "/dashboard/admin/at-risk", label: t("nav.atRisk"), icon: AlertTriangle },
+  { href: "/dashboard/admin/audit-log", label: t("nav.auditLog"), icon: History },
+  { href: "/chat", label: t("nav.chat"), icon: MessageSquare },
+  { href: "/dashboard/admin/parent-digest", label: t("nav.parentDigest"), icon: Mail },
+  { href: "/help", label: t("nav.helpCenter"), icon: HelpCircle },
   // Settings sub-links kept here so BottomNav includes them
-  { href: "/dashboard/admin/reminders", label: "Reminders", icon: Bell },
-  { href: "/dashboard/admin/branding", label: "Branding", icon: Paintbrush },
-  { href: "/dashboard/admin/danger-zone", label: "Danger Zone", icon: AlertTriangle },
-  { href: "/dashboard/admin/settings", label: "Settings", icon: Settings },
-];
+  { href: "/dashboard/admin/reminders", label: t("nav.reminders"), icon: Bell },
+  { href: "/dashboard/admin/branding", label: t("nav.branding"), icon: Paintbrush },
+  { href: "/dashboard/admin/danger-zone", label: t("nav.dangerZone"), icon: AlertTriangle },
+  { href: "/dashboard/admin/settings", label: t("nav.settings"), icon: Settings },
+  ];
+}
 
 // Sidebar sections (display grouping only — routes and order of adminLinks are unchanged).
-const NAV_GROUPS: { label: string; hrefs: string[] }[] = [
-  { label: "Overview", hrefs: ["/dashboard/admin", "/calendar", "/dashboard/admin/analytics"] },
+const NAV_GROUPS: { labelKey: string; hrefs: string[] }[] = [
+  { labelKey: "nav.groups.overview", hrefs: ["/dashboard/admin", "/calendar", "/dashboard/admin/analytics"] },
   {
-    label: "Academics",
+    labelKey: "nav.groups.academics",
     hrefs: [
       "/dashboard/admin/users",
       "/dashboard/admin/courses",
@@ -93,46 +96,56 @@ const NAV_GROUPS: { label: string; hrefs: string[] }[] = [
       "/dashboard/admin/question-banks",
     ],
   },
-  { label: "Finance", hrefs: ["/dashboard/admin/tuition", "/dashboard/admin/accounting"] },
-  { label: "Communication", hrefs: ["/chat", "/dashboard/admin/parent-digest", "/help"] },
+  { labelKey: "nav.groups.finance", hrefs: ["/dashboard/admin/tuition", "/dashboard/admin/accounting"] },
+  { labelKey: "nav.groups.communication", hrefs: ["/chat", "/dashboard/admin/parent-digest", "/help"] },
   // Danger Zone lives under Settings (after Branding), not here.
-  { label: "Administration", hrefs: ["/dashboard/admin/audit-log", "/dashboard/admin/bulk-import"] },
+  { labelKey: "nav.groups.administration", hrefs: ["/dashboard/admin/audit-log", "/dashboard/admin/bulk-import"] },
 ];
 
-const settingsSubLinks = [
-  { href: "/dashboard/admin/reminders", label: "Reminders", icon: Bell },
-  { href: "/dashboard/admin/branding", label: "Branding", icon: Paintbrush },
-  { href: "/dashboard/admin/danger-zone", label: "Danger Zone", icon: AlertTriangle },
-];
+function getSettingsSubLinks() {
+  return [
+    { href: "/dashboard/admin/reminders", label: t("nav.reminders"), icon: Bell },
+    { href: "/dashboard/admin/branding", label: t("nav.branding"), icon: Paintbrush },
+    { href: "/dashboard/admin/danger-zone", label: t("nav.dangerZone"), icon: AlertTriangle },
+  ];
+}
 
-const settingsHrefs = new Set(settingsSubLinks.map((l) => l.href));
-const mainLinks = adminLinks.filter(
-  (l) => l.href !== "/dashboard/admin/settings" && !settingsHrefs.has(l.href)
-);
+const SETTINGS_SUB_HREFS = ["/dashboard/admin/reminders", "/dashboard/admin/branding", "/dashboard/admin/danger-zone"];
+const settingsHrefs = new Set(SETTINGS_SUB_HREFS);
+function getMainLinks() {
+  return getAdminLinks().filter(
+    (l) => l.href !== "/dashboard/admin/settings" && !settingsHrefs.has(l.href)
+  );
+}
 
 // Only the 4 most-used destinations get a bottom-nav tab of their own — the
 // rest live behind "More", which opens the same drawer as the hamburger.
-const bottomNavPrimaryLinks = [
-  adminLinks[0], // Overview
-  adminLinks[1], // Users
-  adminLinks[2], // Courses
-  { href: "/chat", label: "Chat", icon: MessageSquare },
-];
-const bottomNavPrimaryHrefs = new Set(bottomNavPrimaryLinks.map((l) => l.href));
-const bottomNavOverflowLinks = adminLinks.filter((l) => !bottomNavPrimaryHrefs.has(l.href));
+function getBottomNav() {
+  const adminLinks = getAdminLinks();
+  const primary = [
+    adminLinks[0], // Overview
+    adminLinks[1], // Users
+    adminLinks[2], // Courses
+    { href: "/chat", label: t("nav.chat"), icon: MessageSquare },
+  ];
+  const primaryHrefs = new Set(primary.map((l) => l.href));
+  return { primary, overflow: adminLinks.filter((l) => !primaryHrefs.has(l.href)) };
+}
 
 function NavLinks({ onClose }: { onClose?: () => void }) {
   const { user } = useAuth();
   const [location] = useLocation();
   const isInSettings =
     location.startsWith("/dashboard/admin/settings") ||
-    settingsSubLinks.some((l) => location.startsWith(l.href));
+    SETTINGS_SUB_HREFS.some((href) => location.startsWith(href));
+  const mainLinks = getMainLinks();
+  const settingsSubLinks = getSettingsSubLinks();
 
   // Submenu is open when on any settings page, OR when user manually opened it
   const [manualOpen, setManualOpen] = useState(false);
   const settingsOpen = isInSettings || manualOpen;
 
-  const renderLink = (link: (typeof mainLinks)[number]) => {
+  const renderLink = (link: ReturnType<typeof getMainLinks>[number]) => {
     const Icon = link.icon;
     const isActive =
       link.href === "/dashboard/admin"
@@ -157,15 +170,15 @@ function NavLinks({ onClose }: { onClose?: () => void }) {
   const ungrouped = mainLinks.filter((l) => !grouped.has(l.href));
 
   return (
-    <nav aria-label="Admin navigation" className="flex flex-col gap-0.5 px-3 pb-3 pt-1">
+    <nav aria-label={t("layout.adminNavigation")} className="flex flex-col gap-0.5 px-3 pb-3 pt-1">
       {NAV_GROUPS.map((group) => {
         const links = group.hrefs
           .map((href) => mainLinks.find((l) => l.href === href))
-          .filter((l): l is (typeof mainLinks)[number] => !!l);
+          .filter((l): l is ReturnType<typeof getMainLinks>[number] => !!l);
         if (!links.length) return null;
         return (
-          <div key={group.label} role="group" aria-label={group.label} className="flex flex-col gap-0.5">
-            <p className={navSectionLabel}>{group.label}</p>
+          <div key={group.labelKey} role="group" aria-label={t(group.labelKey)} className="flex flex-col gap-0.5">
+            <p className={navSectionLabel}>{t(group.labelKey)}</p>
             {links.map(renderLink)}
           </div>
         );
@@ -174,7 +187,7 @@ function NavLinks({ onClose }: { onClose?: () => void }) {
 
       {/* Settings group — always last, sub-items expand downward */}
       <div className="flex flex-col gap-0.5">
-        <p className={navSectionLabel}>School</p>
+        <p className={navSectionLabel}>{t("nav.groups.school")}</p>
         <Link href="/dashboard/admin/settings">
           <button
             onClick={() => { setManualOpen(true); onClose?.(); }}
@@ -183,7 +196,7 @@ function NavLinks({ onClose }: { onClose?: () => void }) {
             className={navItemClass(location === "/dashboard/admin/settings")}
           >
             <Settings className={isInSettings ? navIconActive : navIconIdle} aria-hidden="true" />
-            <span>Settings</span>
+            <span>{t("nav.settings")}</span>
             <span className="ml-auto">
               {settingsOpen
                 ? <ChevronDown className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
@@ -222,7 +235,7 @@ function NavLinks({ onClose }: { onClose?: () => void }) {
           <Link href="/super_admin">
             <button onClick={onClose} className={navItemClass(false)}>
               <Shield className={navIconIdle} aria-hidden="true" />
-              <span>Platform Admin</span>
+              <span>{t("nav.platformAdmin")}</span>
             </button>
           </Link>
         </div>
@@ -238,6 +251,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const [helpOpen, setHelpOpen] = useState(false);
   const { data: school } = useGetMySchool({ query: { enabled: !!user?.schoolId } });
   const { showTour, launchTour, closeTour } = useTour(user?.role as "admin" | "super_admin");
+  const { primary: bottomNavPrimaryLinks, overflow: bottomNavOverflowLinks } = getBottomNav();
 
   return (
     <div className="min-h-screen bg-background flex">
@@ -252,7 +266,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
                 <p className="text-sidebar-accent-foreground font-semibold text-sm truncate leading-tight">
                   {school?.name || "SolomonQuest"}
                 </p>
-                <p className="text-sidebar-foreground/60 text-xs">Admin Panel</p>
+                <p className="text-sidebar-foreground/60 text-xs">{t("layout.adminPanel")}</p>
               </div>
             </div>
           </Link>
@@ -272,7 +286,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             onClick={() => setHelpOpen(true)}
           >
             <HelpCircle className="mr-2 h-3.5 w-3.5" />
-            Help Center
+            {t("nav.helpCenter")}
           </Button>
           <Button
             variant="ghost"
@@ -281,9 +295,9 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             onClick={signOut}
           >
             <LogOut className="mr-2 h-3.5 w-3.5" />
-            Sign Out
+            {t("layout.signOut")}
           </Button>
-          <p className="text-center text-[8px] text-sidebar-foreground/40 tracking-[0.2em] uppercase mt-2">Powered by TIBLOGICS</p>
+          <p className="text-center text-[8px] text-sidebar-foreground/40 tracking-[0.2em] uppercase mt-2">{t("layout.poweredBy")}</p>
         </div>
       </aside>
 
@@ -294,12 +308,12 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           {/* Mobile menu trigger */}
           <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden shrink-0" aria-label="Open navigation menu">
+              <Button variant="ghost" size="icon" className="md:hidden shrink-0" aria-label={t("layout.openNavigation")}>
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="w-[min(18rem,85vw)] p-0 bg-sidebar text-sidebar-foreground border-r-0 flex flex-col gap-0 [&>button]:text-sidebar-foreground">
-              <SheetTitle className="sr-only">Navigation</SheetTitle>
+              <SheetTitle className="sr-only">{t("layout.navigation")}</SheetTitle>
               <div className="px-4 h-16 flex items-center border-b border-sidebar-border">
                 <div className="flex items-center gap-2.5">
                   <SchoolLogoTile school={school} />
@@ -307,7 +321,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
                     <p className="text-sidebar-accent-foreground font-semibold text-sm truncate">
                       {school?.name || "SolomonQuest"}
                     </p>
-                    <p className="text-sidebar-foreground/60 text-xs">Admin Panel</p>
+                    <p className="text-sidebar-foreground/60 text-xs">{t("layout.adminPanel")}</p>
                   </div>
                 </div>
               </div>

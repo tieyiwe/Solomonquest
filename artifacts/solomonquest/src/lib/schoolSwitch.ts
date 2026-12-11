@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { t } from "@/i18n";
 
 const STORAGE_KEY = "sq_linked_schools";
 
@@ -91,7 +92,7 @@ export async function linkCurrentSession(): Promise<void> {
 /** Instantly switches into a previously-linked school's saved session. */
 export async function switchToLinkedSchool(schoolId: string): Promise<void> {
   const entry = readLinked().find((s) => s.schoolId === schoolId);
-  if (!entry) throw new Error("This school isn't linked yet");
+  if (!entry) throw new Error(t("ui.lib.schoolNotLinked"));
 
   const { data, error } = await supabase.auth.setSession({
     access_token: entry.access_token,
@@ -102,7 +103,7 @@ export async function switchToLinkedSchool(schoolId: string): Promise<void> {
     // The saved refresh token expired/was revoked — drop it so the UI
     // falls back to showing the login box next time.
     removeLinkedSchool(schoolId);
-    throw new Error("Your saved login for this school expired. Please log in again.");
+    throw new Error(t("ui.lib.savedLoginExpired"));
   }
 
   // Supabase rotates refresh tokens on use — persist the new one so the
@@ -127,14 +128,14 @@ export async function loginToSchool(
 
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error || !data.session) {
-    throw new Error(error?.message ?? "Invalid email or password");
+    throw new Error(error?.message ?? t("ui.lib.invalidCredentials"));
   }
 
   const [me, school] = await Promise.all([
     fetchMe(data.session.access_token),
     fetchCurrentSchool(data.session.access_token),
   ]);
-  if (!me || !school) throw new Error("Failed to load account details");
+  if (!me || !school) throw new Error(t("ui.lib.accountDetailsFailed"));
 
   if (remember) {
     saveLinkedSchool({

@@ -5,6 +5,8 @@ import { supabase } from "@/lib/supabase";
 import { Bell } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
 
 interface NotificationItem {
   id: string;
@@ -47,12 +49,12 @@ function timeAgo(dateStr: string): string {
   const diffHr = Math.floor(diffMin / 60);
   const diffDay = Math.floor(diffHr / 24);
 
-  if (diffSec < 60) return "Just now";
-  if (diffMin < 60) return `${diffMin} min ago`;
-  if (diffHr < 24) return `${diffHr}h ago`;
-  if (diffDay === 1) return "Yesterday";
-  if (diffDay < 7) return `${diffDay} days ago`;
-  return date.toLocaleDateString();
+  if (diffSec < 60) return t("layout.time.justNow");
+  if (diffMin < 60) return t("layout.time.minAgo", { count: diffMin });
+  if (diffHr < 24) return t("layout.time.hoursAgo", { count: diffHr });
+  if (diffDay === 1) return t("common.yesterday");
+  if (diffDay < 7) return t("layout.time.daysAgo", { count: diffDay });
+  return formatDate(date);
 }
 
 function dotColorByType(type: string): string {
@@ -138,7 +140,7 @@ export function NotificationBell() {
           setNotifCount((c) => c + 1);
           triggerFlash();
           const row = payload.new as { title?: string; body?: string; message?: string };
-          toast(row.title || row.message || "New notification", {
+          toast(row.title || row.message || t("layout.bell.newNotification"), {
             description: row.title ? row.body : undefined,
           });
         }
@@ -159,7 +161,7 @@ export function NotificationBell() {
           setMsgCount((c) => c + 1);
           triggerFlash();
           const row = payload.new as { subject?: string };
-          toast(`New message: ${row.subject ?? ""}`.trim());
+          toast(t("layout.bell.newMessage", { subject: row.subject ?? "" }).trim());
         }
       )
       .subscribe();
@@ -195,7 +197,7 @@ export function NotificationBell() {
       const data = await res.json();
       setNotifications(data.notifications ?? data ?? []);
     } catch {
-      toast.error("Failed to load notifications");
+      toast.error(t("layout.bell.loadNotificationsFailed"));
     } finally {
       setLoadingNotifs(false);
     }
@@ -211,7 +213,7 @@ export function NotificationBell() {
       setMessages(
         raw.map((m) => ({
           id: m.id,
-          sender_name: m.from_user?.name ?? m.sender_name ?? "Unknown",
+          sender_name: m.from_user?.name ?? m.sender_name ?? t("common.unknown"),
           sender_avatar: m.from_user?.avatar_url ?? m.sender_avatar ?? undefined,
           subject: m.subject ?? m.body_preview ?? "",
           created_at: m.created_at,
@@ -219,7 +221,7 @@ export function NotificationBell() {
         }))
       );
     } catch {
-      toast.error("Failed to load messages");
+      toast.error(t("layout.bell.loadMessagesFailed"));
     } finally {
       setLoadingMsgs(false);
     }
@@ -231,7 +233,7 @@ export function NotificationBell() {
       setNotifCount(0);
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     } catch {
-      toast.error("Failed to mark as read");
+      toast.error(t("layout.bell.markReadFailed"));
     }
   }, []);
 
@@ -284,7 +286,7 @@ export function NotificationBell() {
         ]
           .filter(Boolean)
           .join(" ")}
-        aria-label={`Notifications${totalCount > 0 ? `, ${totalCount} unread` : ""}`}
+        aria-label={totalCount > 0 ? t("layout.notificationsUnread", { count: totalCount }) : t("layout.notifications")}
       >
         <Bell
           className={[
@@ -320,13 +322,13 @@ export function NotificationBell() {
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-border">
             <span className="font-semibold text-foreground text-base">
-              Notifications
+              {t("layout.notifications")}
             </span>
             <button
               onClick={markAllRead}
               className="text-sm text-warning hover:text-warning font-medium transition-colors"
             >
-              Mark all read
+              {t("layout.bell.markAllRead")}
             </button>
           </div>
 
@@ -341,7 +343,7 @@ export function NotificationBell() {
                   : "text-muted-foreground hover:text-foreground/80",
               ].join(" ")}
             >
-              Notifications
+              {t("layout.notifications")}
               {notifCount > 0 && (
                 <span className="ml-1.5 px-1.5 py-0.5 bg-warning/10 text-warning text-xs rounded-full">
                   {notifCount > 99 ? "99+" : notifCount}
@@ -357,7 +359,7 @@ export function NotificationBell() {
                   : "text-muted-foreground hover:text-foreground/80",
               ].join(" ")}
             >
-              Messages
+              {t("layout.bell.messages")}
               {msgCount > 0 && (
                 <span className="ml-1.5 px-1.5 py-0.5 bg-warning/10 text-warning text-xs rounded-full">
                   {msgCount > 99 ? "99+" : msgCount}
@@ -372,11 +374,11 @@ export function NotificationBell() {
               <>
                 {loadingNotifs ? (
                   <div className="py-8 text-center text-muted-foreground text-sm">
-                    Loading...
+                    {t("common.loading")}
                   </div>
                 ) : notifications.length === 0 ? (
                   <div className="py-8 text-center text-muted-foreground text-sm">
-                    No notifications
+                    {t("layout.bell.noNotifications")}
                   </div>
                 ) : (
                   <ul>
@@ -418,7 +420,7 @@ export function NotificationBell() {
                     className="text-sm text-warning hover:text-warning font-medium"
                     onClick={() => setOpen(false)}
                   >
-                    View all notifications
+                    {t("layout.bell.viewAll")}
                   </Link>
                 </div>
               </>
@@ -428,11 +430,11 @@ export function NotificationBell() {
               <>
                 {loadingMsgs ? (
                   <div className="py-8 text-center text-muted-foreground text-sm">
-                    Loading...
+                    {t("common.loading")}
                   </div>
                 ) : messages.length === 0 ? (
                   <div className="py-8 text-center text-muted-foreground text-sm">
-                    No unread messages
+                    {t("layout.bell.noUnreadMessages")}
                   </div>
                 ) : (
                   <ul>
@@ -481,7 +483,7 @@ export function NotificationBell() {
                     className="text-sm text-warning hover:text-warning font-medium"
                     onClick={() => setOpen(false)}
                   >
-                    Open inbox
+                    {t("layout.bell.openInbox")}
                   </Link>
                 </div>
               </>
@@ -495,7 +497,7 @@ export function NotificationBell() {
               className="text-xs text-muted-foreground hover:text-foreground/80 transition-colors"
               onClick={() => setOpen(false)}
             >
-              Notification preferences
+              {t("layout.bell.preferences")}
             </Link>
           </div>
         </div>

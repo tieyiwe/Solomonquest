@@ -1,0 +1,28 @@
+{
+  "chatWith": "Chatear con {{name}}",
+  "aiAssistant": "Asistente de IA",
+  "close": "Cerrar asistente",
+  "intro": "Hola, soy {{name}}. Pregúntame lo que quieras sobre tu escuela o pídeme que redacte un recordatorio, un anuncio o una nota en el foro, o simplemente di \"abrir analíticas\" para ir directo a una página.",
+  "confirmAction": "Confirma esta acción",
+  "placeholder": "Mensaje para {{name}}...",
+  "requestFailed": "La solicitud al asistente falló",
+  "somethingWrong": "Algo salió mal al hablar con el asistente",
+  "actionFailed": "No se pudo realizar la acción",
+  "action": {
+    "recipients": "destinatarios",
+    "reminder": "Programar un recordatorio para {{target}}: \"{{message}}\"",
+    "announcement": "Publicar anuncio: \"{{title}}\"",
+    "viaEmail": "correo electrónico",
+    "viaChat": "chat de la app",
+    "broadcast": "Enviar por {{via}} a todos los {{target}} — \"{{subject}}\": {{message}}",
+    "forumNote": "Publicar en el foro: \"{{title}}\" — {{content}}",
+    "generic": "Realizar acción: {{name}}"
+  },
+  "targets": {
+    "teacher": "docentes",
+    "student": "estudiantes",
+    "parent": "padres",
+    "staff": "miembros del personal",
+    "admin": "administradores"
+  }
+}

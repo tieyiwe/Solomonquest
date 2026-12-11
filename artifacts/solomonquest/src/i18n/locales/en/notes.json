@@ -1,0 +1,29 @@
+{
+  "title": "Notes",
+  "new": "New",
+  "close": "Close notes",
+  "loading": "Loading notes...",
+  "empty": "No notes yet. Click \"New\" to create one.",
+  "shareHint": "You can share notes with other staff too.",
+  "untitled": "Untitled note",
+  "stickyNote": "Sticky note",
+  "writeSomething": "Write something...",
+  "pin": "Pin to screen",
+  "unpin": "Unpin from screen",
+  "stickyDesktopOnly": "Sticky notes are only available on tablets and computers. Open this on a larger screen to pin it to your desktop.",
+  "permission": {
+    "owner": "Owner",
+    "edit": "Edit",
+    "view": "View"
+  },
+  "shareTitle": "Share Note",
+  "searchPeople": "Search by name or email...",
+  "searching": "Searching...",
+  "sharedWith": "Shared with",
+  "notShared": "Not shared with anyone yet.",
+  "unshare": "Stop sharing",
+  "shared": "Note shared",
+  "shareFailed": "Failed to share note",
+  "createFailed": "Failed to create note — check your connection and try again.",
+  "createFailedStatus": "Failed to create note ({{status}})"
+}

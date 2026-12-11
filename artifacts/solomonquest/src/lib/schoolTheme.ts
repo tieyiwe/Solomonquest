@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 /**
  * School branding inside the app.
  *
@@ -145,7 +146,7 @@ function modeTokens(primary: Hsl, accent: Hsl, dark: boolean, warn: (m: string) 
   // ≥ 4.5:1 white-or-ink label when it is used as a button fill.
   const onPage = (c: Hsl) => contrast(c, bg) >= MIN_TEXT_CONTRAST && contrast(c, readableOn(c)) >= MIN_TEXT_CONTRAST;
   const p = nudge(primary, dark ? 1 : -1, onPage);
-  if (p.adjusted) warn(`Primary colour was ${dark ? "lightened" : "darkened"} to ${hslHex(p.color)} in ${dark ? "dark" : "light"} mode so buttons and links stay readable.`);
+  if (p.adjusted) warn(t(dark ? "ui.branding.primaryLightened" : "ui.branding.primaryDarkened", { color: hslHex(p.color) }));
 
   // Sidebar: a deep surface tinted with the school's hue, near-white text.
   const sat = Math.min(primary[1], 40);
@@ -165,7 +166,7 @@ function modeTokens(primary: Hsl, accent: Hsl, dark: boolean, warn: (m: string) 
   const graphic = (c: Hsl) => contrast(c, sidebar) >= 3 && contrast(c, active) >= 3 && contrast(c, readableOn(c)) >= MIN_TEXT_CONTRAST;
   const sp = nudge(accent, 1, graphic);
   const gold = fillWithText(accent);
-  if (gold.adjusted && !dark) warn(`Accent colour was adjusted to ${hslHex(gold.fill)} so text on it stays readable.`);
+  if (gold.adjusted && !dark) warn(t("ui.branding.accentAdjusted", { color: hslHex(gold.fill) }));
 
   const tint: Hsl = dark ? [primary[0], Math.min(primary[1], 30), 16] : [primary[0], Math.min(primary[1], 35), 94];
   const tintFg = nudge(p.color, dark ? 1 : -1, (c) => contrast(c, tint) >= MIN_TEXT_CONTRAST).color;

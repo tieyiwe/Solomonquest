@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 
 import { BrandTile } from "@/components/brand/BrandMark";
+import { t } from "@/i18n";
 interface AppShellProps {
   children: ReactNode;
   title?: string;
@@ -29,7 +30,7 @@ export default function AppShell({ children, title, sidebar }: AppShellProps) {
             <BrandTile className="h-7 w-7" />
             <span className="flex flex-col leading-tight">
             <span className="text-base font-bold text-primary">SolomonQuest</span>
-            <span className="text-[7.5px] text-muted-foreground tracking-[0.2em] uppercase">Powered by TIBLOGICS</span>
+            <span className="text-[7.5px] text-muted-foreground tracking-[0.2em] uppercase">{t("layout.poweredBy")}</span>
             </span>
           </a>
         </Link>
@@ -45,7 +46,7 @@ export default function AppShell({ children, title, sidebar }: AppShellProps) {
             <Link href="/notifications">
               <a>
                 <Bell className="h-5 w-5" />
-                <span className="sr-only">Notifications</span>
+                <span className="sr-only">{t("layout.notifications")}</span>
               </a>
             </Link>
           </Button>

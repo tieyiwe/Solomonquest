@@ -31,6 +31,7 @@ import { apiFetch, errorMessage, markDeleted, normalizeChannel, normalizeMessage
 import { formatLastSeen, isOnline, PRESENCE_PING_MS } from "@/components/chat/format";
 import { useVisualViewport } from "@/components/chat/useVisualViewport";
 import type { ActiveCall, Channel, ChatMessage, IncomingCall } from "@/components/chat/types";
+import { t } from "@/i18n";
 
 const PAGE_SIZE = 50;
 
@@ -99,7 +100,7 @@ export default function ChatPage() {
     (user as any)?.full_name ||
     (user as any)?.name ||
     user?.email ||
-    "You";
+    t("chat.row.you");
 
   // Refs so long-lived callbacks (realtime, memoised row handlers) always
   // see current values without being recreated on every render.
@@ -127,7 +128,7 @@ export default function ChatPage() {
       // ?archived=true returns archived and active channels; they're split
       // client-side so the Archived section needs no second round trip.
       const res = await apiFetch("/api/chat/channels?archived=true");
-      if (!res.ok) throw new Error(await errorMessage(res, "Failed to load channels"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.loadChannels")));
       const data: Channel[] = ((await res.json()) as any[]).map(normalizeChannel);
       setChannels(data);
       // Desktop opens the first conversation; phones start on the list.
@@ -137,7 +138,7 @@ export default function ChatPage() {
       }
       return data;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load channels");
+      toast.error(err instanceof Error ? err.message : t("chat.errors.loadChannels"));
       return null;
     } finally {
       setChannelsLoading(false);
@@ -215,24 +216,24 @@ export default function ChatPage() {
   async function archiveChannel(ch: Channel, archived: boolean) {
     try {
       const res = await apiFetch(`/api/chat/channels/${ch.id}/archive`, { method: "PUT", body: JSON.stringify({ archived }) });
-      if (!res.ok) throw new Error(await errorMessage(res, "Request failed"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.requestFailed")));
       patchChannel(ch.id, { isArchived: archived });
       if (archived && activeChannelRef.current?.id === ch.id) leaveDeletedOrArchived(ch.id);
-      toast.success(archived ? `Archived "${ch.name}"` : `Unarchived "${ch.name}"`);
+      toast.success(archived ? t("chat.page.archived", { name: ch.name }) : t("chat.page.unarchived", { name: ch.name }));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update channel");
+      toast.error(err instanceof Error ? err.message : t("chat.errors.updateChannel"));
     }
   }
 
   async function deleteChannel(ch: Channel) {
     try {
       const res = await apiFetch(`/api/chat/channels/${ch.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error(await errorMessage(res, "Request failed"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.requestFailed")));
       setChannels((prev) => prev.filter((c) => c.id !== ch.id));
       if (activeChannelRef.current?.id === ch.id) leaveDeletedOrArchived(ch.id);
-      toast.success(`Deleted "${ch.name}"`);
+      toast.success(t("chat.page.deleted", { name: ch.name }));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to delete channel");
+      toast.error(err instanceof Error ? err.message : t("chat.errors.deleteChannel"));
     }
   }
 
@@ -270,11 +271,11 @@ export default function ChatPage() {
         }
         return true;
       }
-      if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`);
+      if (!res.ok) throw new Error(body.error ?? t("chat.errors.requestFailedStatus", { status: res.status }));
       handleChannelCreated(normalizeChannel(body));
       return true;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to open conversation");
+      toast.error(err instanceof Error ? err.message : t("chat.errors.openConversation"));
       return false;
     }
   }
@@ -313,7 +314,7 @@ export default function ChatPage() {
     (async () => {
       try {
         const res = await apiFetch(`/api/chat/channels/${ch.id}/messages?limit=${PAGE_SIZE}`);
-        if (!res.ok) throw new Error(await errorMessage(res, "Failed to load messages"));
+        if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.loadMessages")));
         const loaded: ChatMessage[] = ((await res.json()) as any[]).map(normalizeMessage);
         if (!alive) return;
         cacheSenders(loaded);
@@ -330,7 +331,7 @@ export default function ChatPage() {
           setUnreadAnchorId(first?.id ?? null);
         }
       } catch (err) {
-        if (alive) toast.error(err instanceof Error ? err.message : "Failed to load messages");
+        if (alive) toast.error(err instanceof Error ? err.message : t("chat.errors.loadMessages"));
       } finally {
         if (alive) setMessagesLoading(false);
       }
@@ -346,7 +347,7 @@ export default function ChatPage() {
     if (!ch || !oldest) return 0;
     try {
       const res = await apiFetch(`/api/chat/channels/${ch.id}/messages?limit=${PAGE_SIZE}&before=${encodeURIComponent(oldest.id)}`);
-      if (!res.ok) throw new Error(await errorMessage(res, "Failed to load older messages"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.loadOlder")));
       const loaded: ChatMessage[] = ((await res.json()) as any[]).map(normalizeMessage);
       if (activeChannelRef.current?.id !== ch.id) return 0;
       cacheSenders(loaded);
@@ -357,7 +358,7 @@ export default function ChatPage() {
       setHasMore(page.length >= PAGE_SIZE);
       return older.length;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load older messages");
+      toast.error(err instanceof Error ? err.message : t("chat.errors.loadOlder"));
       return 0;
     }
   }, [cacheSenders, withKnownSenders]);
@@ -374,7 +375,7 @@ export default function ChatPage() {
         if (!profile) return;
         const resolved = {
           id: profile.id,
-          name: [profile.firstName, profile.lastName].filter(Boolean).join(" ") || "Unknown",
+          name: [profile.firstName, profile.lastName].filter(Boolean).join(" ") || t("common.unknown"),
           avatar_url: profile.avatarUrl ?? null,
         };
         senderCacheRef.current.set(resolved.id, resolved);
@@ -411,9 +412,9 @@ export default function ChatPage() {
           }
           setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
           if (msg.sender.id !== currentUserId) {
-            const who = msg.sender.name || "Someone";
-            const body = msg.attachmentName ? `sent ${msg.attachmentName}` : msg.content.slice(0, 120);
-            setAnnouncement(`New message from ${who}: ${body}`);
+            const who = msg.sender.name || t("chat.typing.someone");
+            const body = msg.attachmentName ? t("chat.page.sentFile", { name: msg.attachmentName }) : msg.content.slice(0, 120);
+            setAnnouncement(t("chat.page.newMessageFrom", { who, body }));
             if (document.visibilityState === "visible") {
               apiFetch(`/api/chat/channels/${channelId}/read`, { method: "POST" }).catch(() => {});
             }
@@ -649,12 +650,12 @@ export default function ChatPage() {
       setMessages((prev) => (retryId ? [...prev.filter((m) => m.id !== retryId), optimistic] : [...prev, optimistic]));
       try {
         const res = await apiFetch(`/api/chat/channels/${ch.id}/messages`, { method: "POST", body: JSON.stringify({ content }) });
-        if (!res.ok) throw new Error(await errorMessage(res, "Message not sent"));
+        if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.messageNotSent")));
         const saved = normalizeMessage(await res.json());
         pendingTexts.current.delete(id);
         settleOptimistic(id, { ...saved, sender: saved.sender?.name ? saved.sender : optimistic.sender });
       } catch (err) {
-        failOptimistic(id, err, "Message not sent");
+        failOptimistic(id, err, t("chat.errors.messageNotSent"));
       }
     },
     [currentUserId, currentUserName, user?.avatarUrl, settleOptimistic, failOptimistic]
@@ -689,7 +690,7 @@ export default function ChatPage() {
         pendingFiles.current.delete(id);
         settleOptimistic(id, { ...saved, sender: saved.sender?.name ? saved.sender : optimistic.sender });
       } catch (err) {
-        failOptimistic(id, err, "File not sent");
+        failOptimistic(id, err, t("chat.errors.fileNotSent"));
       } finally {
         // Give the real image a moment to replace the local preview.
         if (previewUrl) setTimeout(() => URL.revokeObjectURL(previewUrl), 30000);
@@ -709,12 +710,12 @@ export default function ChatPage() {
   async function saveEdit(id: string, content: string): Promise<boolean> {
     try {
       const res = await apiFetch(`/api/chat/messages/${id}`, { method: "PATCH", body: JSON.stringify({ content }) });
-      if (!res.ok) throw new Error(await errorMessage(res, "Failed to edit message"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.editFailed")));
       const data = await res.json();
       setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, content: data.content, isEdited: data.isEdited, editedAt: data.editedAt } : m)));
       return true;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to edit message");
+      toast.error(err instanceof Error ? err.message : t("chat.errors.editFailed"));
       return false;
     }
   }
@@ -743,7 +744,7 @@ export default function ChatPage() {
     applyDeletion(msg.id, new Date().toISOString(), msg.thread_parent_id ?? null);
     try {
       const res = await apiFetch(`/api/chat/messages/${msg.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error(await errorMessage(res, "Couldn't delete message"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.deleteMessage")));
     } catch (err) {
       if (msg.thread_parent_id) {
         threadListeners.current.forEach((fn) => fn(msg, "replace" as ThreadEventMode));
@@ -752,7 +753,7 @@ export default function ChatPage() {
         if (prevPreview?.id === msg.id) patchChannel(channelId, { lastMessage: prevPreview });
       }
       if (threadParentCache.current?.id === msg.id) threadParentCache.current = msg;
-      toast.error(err instanceof Error ? err.message : "Couldn't delete message");
+      toast.error(err instanceof Error ? err.message : t("chat.errors.deleteMessage"));
     }
   }
 
@@ -780,12 +781,12 @@ export default function ChatPage() {
         if (before) setMessages((prev) => prev.map((m) => (m.id === messageId ? toggleReactionLocally(m, emoji, currentUserId) : m)));
         try {
           const res = await apiFetch(`/api/chat/messages/${messageId}/reactions`, { method: "POST", body: JSON.stringify({ emoji }) });
-          if (!res.ok) throw new Error(await errorMessage(res, "Couldn't add reaction"));
+          if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.addReaction")));
           const data = await res.json();
           setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, reactions: data.reactions } : m)));
         } catch (err) {
           if (before) setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, reactions: before.reactions } : m)));
-          toast.error(err instanceof Error ? err.message : "Couldn't add reaction");
+          toast.error(err instanceof Error ? err.message : t("chat.errors.addReaction"));
         }
       },
       onOpenThread: (msg) => {
@@ -807,8 +808,8 @@ export default function ChatPage() {
       onCopy: (msg) => {
         navigator.clipboard
           ?.writeText(msg.content)
-          .then(() => toast.success("Copied"))
-          .catch(() => toast.error("Couldn't copy"));
+          .then(() => toast.success(t("common.copied")))
+          .catch(() => toast.error(t("chat.errors.copyFailed")));
       },
       onOpenActions: (msg) => setSheetMsg(msg),
       onDelete: (msg) => setConfirmDelete(msg),
@@ -847,11 +848,11 @@ export default function ChatPage() {
     if (!ch) return;
     try {
       const res = await apiFetch("/api/video/chat-calls", { method: "POST", body: JSON.stringify({ channel_id: ch.id }) });
-      if (!res.ok) throw new Error(await errorMessage(res, "Failed to start video call"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.startCall")));
       const data = await res.json();
       setActiveCall({ id: data.id, jitsiRoom: data.jitsi_room, channelId: ch.id, channelName: ch.name });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to start video call");
+      toast.error(err instanceof Error ? err.message : t("chat.errors.startCall"));
     }
   }
 
@@ -901,10 +902,10 @@ export default function ChatPage() {
     ? isDirect
       ? other
         ? formatLastSeen(other.onlineAt)
-        : "Direct message"
+        : t("chat.newConv.directMessage")
       : [
-          activeChannel.member_count != null ? `${activeChannel.member_count} ${activeChannel.member_count === 1 ? "member" : "members"}` : null,
-          activeChannel.description || (activeChannel.type === "course" ? "Course channel" : activeChannel.type === "private" ? "Private channel" : null),
+          activeChannel.member_count != null ? t("chat.page.members", { count: activeChannel.member_count }) : null,
+          activeChannel.description || (activeChannel.type === "course" ? t("chat.page.courseChannel") : activeChannel.type === "private" ? t("chat.newConv.privateChannel") : null),
         ]
           .filter(Boolean)
           .join(" · ")
@@ -920,12 +921,12 @@ export default function ChatPage() {
         </div>
       )}
       <h3 className="font-semibold text-lg mt-4">
-        {isDirect ? `Say hello to ${activeChannel.name.split(" ")[0]}` : `Welcome to #${activeChannel.name}`}
+        {isDirect ? t("chat.page.sayHello", { name: activeChannel.name.split(" ")[0] }) : t("chat.page.welcomeTo", { name: activeChannel.name })}
       </h3>
       <p className="text-muted-foreground text-sm mt-1 max-w-sm">
         {isDirect
-          ? "This is the start of your direct message history."
-          : `This is the very beginning of #${activeChannel.name}. Send a message to get the conversation going.`}
+          ? t("chat.page.dmStart")
+          : t("chat.page.channelStart", { name: activeChannel.name })}
       </p>
     </div>
   ) : null;
@@ -945,7 +946,7 @@ export default function ChatPage() {
         <DashboardRail role={user?.role} />
 
         {showList && (
-          <aside className="flex-shrink-0 w-full md:w-[300px] lg:w-[320px] min-h-0 border-r border-sidebar-border" aria-label="Conversations">
+          <aside className="flex-shrink-0 w-full md:w-[300px] lg:w-[320px] min-h-0 border-r border-sidebar-border" aria-label={t("chat.list.conversations")}>
             <ConversationList
               channels={channels}
               activeId={activeChannel?.id ?? null}
@@ -968,7 +969,7 @@ export default function ChatPage() {
           (activeChannel ? (
             <main
               className="relative flex flex-1 min-w-0 min-h-0"
-              aria-label={`Conversation: ${activeChannel.name}`}
+              aria-label={t("chat.page.conversationLabel", { name: activeChannel.name })}
               onDragOver={(e) => {
                 if (Array.from(e.dataTransfer.types).includes("Files") && !editing) {
                   e.preventDefault();
@@ -992,8 +993,8 @@ export default function ChatPage() {
                       type="button"
                       onClick={closeConversation}
                       className="h-10 w-10 inline-flex items-center justify-center rounded-full hover:bg-muted shrink-0"
-                      aria-label="Back to conversations"
-                      title="Back to conversations"
+                      aria-label={t("chat.page.backToConversations")}
+                      title={t("chat.page.backToConversations")}
                     >
                       <ArrowLeft className="w-5 h-5" />
                     </button>
@@ -1015,9 +1016,9 @@ export default function ChatPage() {
                   </div>
                   <div className="flex items-center gap-1 md:gap-2 shrink-0">
                     {activeChannel.active_call ? (
-                      <Button size="sm" onClick={joinCall} className="h-10 md:h-9 rounded-full" aria-label="Join call">
+                      <Button size="sm" onClick={joinCall} className="h-10 md:h-9 rounded-full" aria-label={t("chat.page.joinCall")}>
                         <Phone className="w-4 h-4 md:mr-1.5" />
-                        <span className="hidden md:inline">Join call</span>
+                        <span className="hidden md:inline">{t("chat.page.joinCall")}</span>
                       </Button>
                     ) : (
                       <Button
@@ -1025,11 +1026,11 @@ export default function ChatPage() {
                         variant="outline"
                         onClick={startVideoCall}
                         className="h-10 w-10 p-0 md:w-auto md:px-3 md:h-9 rounded-full"
-                        aria-label="Start video call"
-                        title="Start video call"
+                        aria-label={t("chat.page.startCall")}
+                        title={t("chat.page.startCall")}
                       >
                         <Video className="w-4 h-4 md:mr-1.5" />
-                        <span className="hidden md:inline">Video call</span>
+                        <span className="hidden md:inline">{t("chat.call.videoCall")}</span>
                       </Button>
                     )}
                     {!isMobile && <NotificationBell />}
@@ -1050,7 +1051,7 @@ export default function ChatPage() {
                   isDirect={isDirect}
                   handlers={listHandlers}
                   emptyState={emptyConversation}
-                  label={`Messages in ${isDirect ? "" : "#"}${activeChannel.name}`}
+                  label={t("chat.page.messagesIn", { name: `${isDirect ? "" : "#"}${activeChannel.name}` })}
                 />
 
                 <TypingIndicator typers={mainTypers} />
@@ -1059,7 +1060,7 @@ export default function ChatPage() {
                   key={activeChannel.id}
                   ref={composerRef}
                   channelKey={activeChannel.id}
-                  placeholder={`Message ${isDirect ? activeChannel.name : "#" + activeChannel.name}`}
+                  placeholder={t("chat.page.messagePlaceholder", { name: isDirect ? activeChannel.name : "#" + activeChannel.name })}
                   onSend={onComposerSend}
                   editing={editing}
                   onSaveEdit={saveEdit}
@@ -1093,7 +1094,7 @@ export default function ChatPage() {
                 <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/80 border-2 border-dashed border-gold rounded-lg m-2 pointer-events-none">
                   <div className="text-center">
                     <Upload className="w-8 h-8 mx-auto text-gold" aria-hidden="true" />
-                    <p className="mt-2 font-semibold">Drop files to attach</p>
+                    <p className="mt-2 font-semibold">{t("chat.page.dropFiles")}</p>
                   </div>
                 </div>
               )}
@@ -1109,8 +1110,8 @@ export default function ChatPage() {
                 <div className="w-20 h-20 rounded-full bg-primary/10 text-primary dark:text-gold flex items-center justify-center mx-auto">
                   <MessageSquare className="w-9 h-9" />
                 </div>
-                <h2 className="text-xl font-semibold">{channelsLoading ? "Loading conversations…" : "Pick a conversation"}</h2>
-                <p className="text-muted-foreground text-sm">Choose a channel or direct message on the left, or start a new one.</p>
+                <h2 className="text-xl font-semibold">{channelsLoading ? t("chat.page.loadingConversations") : t("chat.page.pickConversation")}</h2>
+                <p className="text-muted-foreground text-sm">{t("chat.page.pickHint")}</p>
               </div>
             </main>
           ))}
@@ -1122,16 +1123,15 @@ export default function ChatPage() {
         <AlertDialog open={!!confirmDelete} onOpenChange={(o) => !o && setConfirmDelete(null)}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete this message?</AlertDialogTitle>
+              <AlertDialogTitle>{t("chat.page.deleteMessageTitle")}</AlertDialogTitle>
               <AlertDialogDescription>
                 {confirmDelete && confirmDelete.sender?.id !== currentUserId
-                  ? `This removes ${confirmDelete.sender?.name?.split(" ")[0] || "their"}'s message for everyone. `
-                  : "This removes the message for everyone. "}
-                Replies in its thread stay. This can't be undone.
+                  ? t("chat.page.deleteOthers", { name: confirmDelete.sender?.name?.split(" ")[0] || t("chat.page.their") })
+                  : t("chat.page.deleteOwn")}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
               <AlertDialogAction
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 onClick={() => {
@@ -1140,7 +1140,7 @@ export default function ChatPage() {
                   if (msg) void performDelete(msg);
                 }}
               >
-                Delete
+                {t("common.delete")}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

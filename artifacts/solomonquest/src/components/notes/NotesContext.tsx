@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import type { Note } from "./types";
+import { t } from "@/i18n";
 
 async function authedFetch(path: string, init?: RequestInit) {
   const { data: { session } } = await supabase.auth.getSession();
@@ -64,13 +65,13 @@ export function NotesProvider({ children }: { children: ReactNode }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(data?.error ?? `Failed to create note (${res.status})`);
+        toast.error(data?.error ?? t("notes.createFailedStatus", { status: res.status }));
         return null;
       }
       setNotes((prev) => [data, ...prev]);
       return data as Note;
     } catch {
-      toast.error("Failed to create note — check your connection and try again.");
+      toast.error(t("notes.createFailed"));
       return null;
     }
   }, []);

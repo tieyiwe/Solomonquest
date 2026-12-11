@@ -21,6 +21,9 @@ import {
   SmilePlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
+import { formatDate as formatDateI18n } from "@/i18n/format";
+import { tRich } from "@/components/common/RichText";
 
 // ─── API helper ──────────────────────────────────────────────────────────────
 
@@ -89,7 +92,7 @@ function defaultReactionCounts(): ReactionCounts {
 function normalizeTopic(raw: any): ForumTopic {
   const authorName =
     [raw.postedByProfile?.first_name, raw.postedByProfile?.last_name].filter(Boolean).join(" ") ||
-    "Unknown";
+    t("common.unknown");
   return {
     id: raw.id,
     title: raw.title,
@@ -113,7 +116,7 @@ function normalizeTopic(raw: any): ForumTopic {
 function normalizeComment(raw: any): ForumComment {
   const authorName =
     [raw.postedByProfile?.first_name, raw.postedByProfile?.last_name].filter(Boolean).join(" ") ||
-    "Unknown";
+    t("common.unknown");
   return {
     id: raw.id,
     topic_id: raw.topicId,
@@ -130,7 +133,7 @@ function normalizeComment(raw: any): ForumComment {
 // ─── Utilities ────────────────────────────────────────────────────────────────
 
 function formatDate(dateStr: string) {
-  return new Date(dateStr).toLocaleString(undefined, {
+  return formatDateI18n(dateStr, {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -146,10 +149,10 @@ function formatRelative(dateStr: string) {
   const diffMins = Math.floor(diffMs / 60_000);
   const diffHours = Math.floor(diffMins / 60);
   const diffDays = Math.floor(diffHours / 24);
-  if (diffMins < 1) return "just now";
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays < 7) return `${diffDays}d ago`;
+  if (diffMins < 1) return t("forum.time.justNow");
+  if (diffMins < 60) return t("forum.time.minutesAgo", { count: diffMins });
+  if (diffHours < 24) return t("forum.time.hoursAgo", { count: diffHours });
+  if (diffDays < 7) return t("forum.time.daysAgo", { count: diffDays });
   return formatDate(dateStr);
 }
 
@@ -206,10 +209,10 @@ function Avatar({
 
 // ─── Reaction Bar ─────────────────────────────────────────────────────────────
 
-const REACTIONS: { type: ReactionType; emoji: string; label: string }[] = [
-  { type: "like", emoji: "👍", label: "Like" },
-  { type: "heart", emoji: "❤️", label: "Love" },
-  { type: "celebrate", emoji: "🎉", label: "Celebrate" },
+const REACTIONS: { type: ReactionType; emoji: string; labelKey: string }[] = [
+  { type: "like", emoji: "👍", labelKey: "forum.topic.like" },
+  { type: "heart", emoji: "❤️", labelKey: "forum.topic.love" },
+  { type: "celebrate", emoji: "🎉", labelKey: "forum.topic.celebrate" },
 ];
 
 function ReactionBar({
@@ -225,7 +228,7 @@ function ReactionBar({
 }) {
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
-      {REACTIONS.map(({ type, emoji, label }) => {
+      {REACTIONS.map(({ type, emoji, labelKey }) => {
         const count = counts[type] ?? 0;
         const active = myReaction === type;
         return (
@@ -233,7 +236,7 @@ function ReactionBar({
             key={type}
             onClick={() => onReact(type)}
             disabled={disabled}
-            title={label}
+            title={t(labelKey)}
             className={cn(
               "inline-flex items-center gap-1 px-2.5 py-1 min-h-9 sm:min-h-0 rounded-full text-xs font-medium border transition-all",
               "hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -302,10 +305,10 @@ function CommentCard({
                   "text-muted-foreground hover:text-destructive text-xs flex items-center gap-1 rounded px-1.5 py-0.5",
                   "hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 )}
-                title="Delete comment"
+                title={t("forum.topic.deleteComment")}
               >
                 <Trash2 size={12} />
-                Delete
+                {t("common.delete")}
               </button>
             )}
           </div>
@@ -361,12 +364,12 @@ export default function ForumTopicPage() {
     setIsLoadingComments(true);
     try {
       const res = await apiFetch(`/api/forum/topics/${topicId}`);
-      if (!res.ok) throw new Error("Topic not found");
+      if (!res.ok) throw new Error(t("forum.topic.notFound"));
       const raw = await res.json();
       setTopic(normalizeTopic(raw));
       setComments(((raw.comments ?? []) as any[]).map(normalizeComment));
     } catch (err: any) {
-      toast.error(err?.message ?? "Could not load topic.");
+      toast.error(err?.message ?? t("forum.topic.loadError"));
     } finally {
       setIsLoadingTopic(false);
       setIsLoadingComments(false);
@@ -459,7 +462,7 @@ export default function ForumTopicPage() {
         method: "POST",
         body: JSON.stringify({ reaction: type }),
       });
-      if (!res.ok) throw new Error("Failed to react");
+      if (!res.ok) throw new Error(t("forum.topic.reactFailed"));
       const data = await res.json().catch(() => null);
       if (data?.reactionCounts) {
         setTopic((prev) =>
@@ -468,7 +471,7 @@ export default function ForumTopicPage() {
       }
     } catch (err: any) {
       setTopic((prev) => (prev ? { ...prev, reaction_counts: prevCounts, my_reaction: prevMyReaction } : prev));
-      toast.error(err?.message ?? "Could not react.");
+      toast.error(err?.message ?? t("forum.topic.reactError"));
     } finally {
       setTopicReacting(false);
     }
@@ -499,7 +502,7 @@ export default function ForumTopicPage() {
         method: "POST",
         body: JSON.stringify({ reaction: type }),
       });
-      if (!res.ok) throw new Error("Failed to react");
+      if (!res.ok) throw new Error(t("forum.topic.reactFailed"));
       const data = await res.json().catch(() => null);
       if (data?.reactionCounts) {
         setComments((prev) =>
@@ -512,23 +515,23 @@ export default function ForumTopicPage() {
       setComments((prev) =>
         prev.map((c) => (c.id === commentId ? { ...c, reaction_counts: prevCounts, my_reaction: prevMyReaction } : c))
       );
-      toast.error(err?.message ?? "Could not react.");
+      toast.error(err?.message ?? t("forum.topic.reactError"));
     }
   }
 
   // ── Delete comment ──
   async function handleDeleteComment(commentId: string) {
-    if (!window.confirm("Delete this comment?")) return;
+    if (!window.confirm(t("forum.topic.confirmDelete"))) return;
     setDeletingIds((prev) => new Set(prev).add(commentId));
     try {
       const res = await apiFetch(`/api/forum/comments/${commentId}`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error("Failed to delete comment");
+      if (!res.ok) throw new Error(t("forum.topic.deleteFailed"));
       setComments((prev) => prev.filter((c) => c.id !== commentId));
-      toast.success("Comment deleted.");
+      toast.success(t("forum.topic.deleted"));
     } catch (err: any) {
-      toast.error(err?.message ?? "Could not delete comment.");
+      toast.error(err?.message ?? t("forum.topic.deleteError"));
     } finally {
       setDeletingIds((prev) => {
         const next = new Set(prev);
@@ -541,7 +544,7 @@ export default function ForumTopicPage() {
   // ── Submit comment ──
   async function handleSubmitComment(e: React.FormEvent) {
     e.preventDefault();
-    if (!newComment.trim()) return toast.error("Comment cannot be empty.");
+    if (!newComment.trim()) return toast.error(t("forum.topic.empty"));
     setSubmitting(true);
     try {
       const res = await apiFetch(`/api/forum/topics/${topicId}/comments`, {
@@ -550,15 +553,15 @@ export default function ForumTopicPage() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error((err as any).message ?? "Failed to post comment");
+        throw new Error((err as any).message ?? t("forum.topic.postFailed"));
       }
       setNewComment("");
       setMentionedUserIds([]);
       fetchComments(); // fallback refresh; realtime handles live append
-      toast.success("Comment posted.");
+      toast.success(t("forum.topic.posted"));
       setTimeout(() => commentEndRef.current?.scrollIntoView({ behavior: "smooth" }), 200);
     } catch (err: any) {
-      toast.error(err?.message ?? "Could not post comment.");
+      toast.error(err?.message ?? t("forum.topic.postError"));
     } finally {
       setSubmitting(false);
     }
@@ -604,10 +607,10 @@ export default function ForumTopicPage() {
     return (
       <div className="max-w-3xl mx-auto px-4 py-20 flex flex-col items-center gap-4 text-muted-foreground">
         <MessageSquare size={48} className="opacity-20" />
-        <p className="text-lg font-semibold">Topic not found</p>
+        <p className="text-lg font-semibold">{t("forum.topic.notFound")}</p>
         <Button variant="outline" onClick={() => setLocation("/forum")}>
           <ArrowLeft size={15} className="mr-1.5" />
-          Back to Forum
+          {t("forum.topic.back")}
         </Button>
       </div>
     );
@@ -628,7 +631,7 @@ export default function ForumTopicPage() {
           size={15}
           className="group-hover:-translate-x-0.5 transition-transform"
         />
-        Back to Forum
+        {t("forum.topic.back")}
       </button>
 
       {/* ── Topic card ── */}
@@ -640,23 +643,23 @@ export default function ForumTopicPage() {
             {topic.is_pinned && (
               <Badge className="bg-warning/10 text-warning border-0 gap-1 text-xs">
                 <Pin size={10} />
-                Pinned
+                {t("forum.pinned")}
               </Badge>
             )}
             {topic.course_id ? (
               <Badge className="bg-primary/10 text-primary border-0 gap-1 text-xs hover:bg-primary/10">
                 <BookOpen size={10} />
-                {topic.course_name ?? "Class"}
+                {topic.course_name ?? t("forum.new.class")}
               </Badge>
             ) : topic.program_id ? (
               <Badge className="bg-primary/10 text-primary border-0 gap-1 text-xs hover:bg-primary/20">
                 <BookOpen size={10} />
-                Program
+                {t("forum.program")}
               </Badge>
             ) : (
               <Badge className="bg-success/10 text-success border-0 gap-1 text-xs hover:bg-success/20">
                 <School size={10} />
-                School-wide
+                {t("forum.schoolWide")}
               </Badge>
             )}
           </div>
@@ -702,7 +705,7 @@ export default function ForumTopicPage() {
           <div className="flex items-center gap-3">
             <span className="text-xs text-muted-foreground font-medium flex items-center gap-1">
               <SmilePlus size={13} />
-              React:
+              {t("forum.topic.react")}
             </span>
             <ReactionBar
               counts={topic.reaction_counts ?? defaultReactions()}
@@ -720,8 +723,8 @@ export default function ForumTopicPage() {
           <h2 className="text-base font-semibold flex items-center gap-2">
             <MessageSquare size={16} className="text-primary" />
             {isLoadingComments
-              ? "Replies"
-              : `${comments.length} ${comments.length === 1 ? "Reply" : "Replies"}`}
+              ? t("forum.topic.repliesHeading")
+              : t("forum.topic.repliesCount", { count: comments.length })}
           </h2>
         </div>
 
@@ -744,8 +747,8 @@ export default function ForumTopicPage() {
         ) : comments.length === 0 ? (
           <div className="rounded-xl border border-dashed bg-muted/20 py-12 flex flex-col items-center gap-2 text-muted-foreground">
             <MessageSquare size={32} className="opacity-30" />
-            <p className="text-sm font-medium">No replies yet</p>
-            <p className="text-xs">Be the first to respond to this topic.</p>
+            <p className="text-sm font-medium">{t("forum.topic.noReplies")}</p>
+            <p className="text-xs">{t("forum.topic.beFirst")}</p>
           </div>
         ) : (
           <div className="space-y-5">
@@ -769,18 +772,18 @@ export default function ForumTopicPage() {
           <div className="px-5 py-4 border-b bg-muted/20">
             <div className="flex items-center gap-3">
               <Avatar
-                name={[user.first_name, user.last_name].filter(Boolean).join(" ") || "Me"}
+                name={[user.first_name, user.last_name].filter(Boolean).join(" ") || t("forum.topic.me")}
                 url={(user as any).avatar_url}
                 size="sm"
               />
               <span className="text-sm font-medium text-foreground">
-                Leave a reply
+                {t("forum.topic.leaveReply")}
               </span>
             </div>
           </div>
           <form onSubmit={handleSubmitComment} className="p-4 space-y-3">
             <MentionTextarea
-              placeholder="Share your thoughts, ask a question, or add context… Type @ to tag someone."
+              placeholder={t("forum.topic.replyPlaceholder")}
               value={newComment}
               onChange={setNewComment}
               mentionedUserIds={mentionedUserIds}
@@ -799,10 +802,10 @@ export default function ForumTopicPage() {
             />
             <div className="flex items-center justify-end sm:justify-between">
               <p className="hidden sm:block text-xs text-muted-foreground">
-                <kbd className="px-1 py-0.5 rounded border text-[10px] font-mono">Ctrl</kbd>
-                {" + "}
-                <kbd className="px-1 py-0.5 rounded border text-[10px] font-mono">Enter</kbd>
-                {" to submit"}
+                {tRich("forum.topic.submitHint", {
+                  ctrl: <kbd className="px-1 py-0.5 rounded border text-[10px] font-mono">Ctrl</kbd>,
+                  enter: <kbd className="px-1 py-0.5 rounded border text-[10px] font-mono">Enter</kbd>,
+                })}
               </p>
               <Button
                 type="submit"
@@ -810,14 +813,14 @@ export default function ForumTopicPage() {
                 className="gap-2"
               >
                 <Send size={14} />
-                {submitting ? "Posting…" : "Post Reply"}
+                {submitting ? t("forum.topic.posting") : t("forum.topic.postReply")}
               </Button>
             </div>
           </form>
         </div>
       ) : (
         <div className="rounded-xl border border-dashed bg-muted/20 py-10 text-center text-muted-foreground">
-          <p className="text-sm">Sign in to leave a reply.</p>
+          <p className="text-sm">{t("forum.topic.signIn")}</p>
         </div>
       )}
     </div>

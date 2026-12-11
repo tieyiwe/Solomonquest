@@ -14,6 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { getImpersonationTarget, startImpersonation } from "@/lib/impersonation";
+import { t } from "@/i18n";
+import { roleLabel } from "@/lib/roleHome";
 
 interface SearchResult {
   id: string;
@@ -24,11 +26,6 @@ interface SearchResult {
   internal_email: string | null;
 }
 
-const ROLE_LABELS: Record<string, string> = {
-  teacher: "Teacher",
-  staff: "Staff",
-  student: "Student",
-};
 
 function getInitials(first?: string | null, last?: string | null) {
   return `${first?.[0] ?? ""}${last?.[0] ?? ""}`.toUpperCase() || "U";
@@ -83,7 +80,7 @@ export function TestModeSwitcher() {
     try {
       await startImpersonation(target.id);
     } catch (err: any) {
-      toast.error(err.message || "Failed to switch profile");
+      toast.error(err.message || t("layout.testMode.switchFailed"));
       setSwitchingId(null);
     }
   };
@@ -93,17 +90,17 @@ export function TestModeSwitcher() {
       <DialogTrigger asChild>
         <button
           className="fixed bottom-5 right-5 z-40 flex items-center gap-2 bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold px-4 py-2.5 rounded-full shadow-lg transition-colors"
-          title="Test Mode: switch into another account for testing"
+          title={t("layout.testMode.tooltip")}
         >
           <FlaskConical className="w-4 h-4" />
-          Switch Profile
+          {t("layout.testMode.switchProfile")}
         </button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FlaskConical className="w-4 h-4 text-violet-600" />
-            Switch Profile (Test Mode)
+            {t("layout.testMode.title")}
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
@@ -111,7 +108,7 @@ export function TestModeSwitcher() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
             <Input
               autoFocus
-              placeholder="Search by name..."
+              placeholder={t("layout.testMode.searchPlaceholder")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="pl-8"
@@ -119,9 +116,9 @@ export function TestModeSwitcher() {
           </div>
           <div className="max-h-80 overflow-y-auto -mx-1 px-1 space-y-1">
             {loading ? (
-              <p className="text-sm text-muted-foreground text-center py-6">Loading…</p>
+              <p className="text-sm text-muted-foreground text-center py-6">{t("common.loading")}</p>
             ) : results.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-6">No users found.</p>
+              <p className="text-sm text-muted-foreground text-center py-6">{t("layout.testMode.noUsers")}</p>
             ) : (
               results.map((u) => (
                 <button
@@ -144,7 +141,7 @@ export function TestModeSwitcher() {
                   </div>
                   {u.role && (
                     <Badge variant="outline" className="text-xs shrink-0">
-                      {ROLE_LABELS[u.role] ?? u.role}
+                      {roleLabel(u.role)}
                     </Badge>
                   )}
                   {switchingId === u.id && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import { t } from "@/i18n";
 
 /**
  * "Typing…" over a PRIVATE Supabase Realtime broadcast channel,
@@ -84,7 +85,7 @@ export function useTyping({
       const name =
         resolveRef.current?.(p.userId) ||
         (typeof p.name === "string" ? p.name.trim().slice(0, 60) : "") ||
-        "Someone";
+        t("chat.typing.someone");
       const userId = p.userId;
       setTypers((prev) =>
         prev.some((x) => x.userId === userId && x.threadParentId === thread) ? prev : [...prev, { userId, name, threadParentId: thread }]
@@ -116,7 +117,7 @@ export function useTyping({
       closed = true;
       readyRef.current = false;
       if (channelRef.current === channel) channelRef.current = null;
-      timerMap.forEach((t) => clearTimeout(t));
+      timerMap.forEach((timer) => clearTimeout(timer));
       timerMap.clear();
       supabase.removeChannel(channel).catch(() => {});
     };
@@ -157,9 +158,9 @@ export function useTyping({
 
 /** "Alex is typing…", "Alex and Sam are typing…", "Alex and 2 others are typing…" */
 export function typingLabel(typers: Typer[]): string {
-  const first = (t: Typer) => t.name.split(" ")[0] || t.name;
+  const first = (typer: Typer) => typer.name.split(" ")[0] || typer.name;
   if (typers.length === 0) return "";
-  if (typers.length === 1) return `${first(typers[0])} is typing…`;
-  if (typers.length === 2) return `${first(typers[0])} and ${first(typers[1])} are typing…`;
-  return `${first(typers[0])} and ${typers.length - 1} others are typing…`;
+  if (typers.length === 1) return t("chat.typing.one", { name: first(typers[0]) });
+  if (typers.length === 2) return t("chat.typing.two", { a: first(typers[0]), b: first(typers[1]) });
+  return t("chat.typing.many", { name: first(typers[0]), count: typers.length - 1 });
 }
