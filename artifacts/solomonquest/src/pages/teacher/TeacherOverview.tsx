@@ -43,8 +43,9 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { format } from "date-fns";
 import { navIconActive, navIconIdle, navItemClass } from "@/components/layout/navStyles";
+import { t } from "@/i18n";
+import { formatDate as fmtDate, formatDateTime } from "@/i18n/format";
 
 // ─── apiFetch helper ──────────────────────────────────────────────────────────
 
@@ -61,7 +62,7 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).message ?? `Request failed: ${res.status}`);
+    throw new Error((err as any).message ?? t("course.errors.requestFailed", { status: String(res.status) }));
   }
   return res.json() as Promise<T>;
 }
@@ -107,25 +108,21 @@ function getInitials(first?: string | null, last?: string | null) {
 
 function formatDate(raw?: string | null) {
   if (!raw) return null;
-  try {
-    return format(new Date(raw), "MMM d, yyyy h:mm a");
-  } catch {
-    return raw;
-  }
+  return formatDateTime(raw) || raw;
 }
 
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
 
 const NAV_LINKS = [
-  { href: "/dashboard/teacher", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/teacher", label: "My Courses", icon: BookOpen, exact: true },
-  { href: "/dashboard/teacher/assignments", label: "Assignments", icon: ClipboardList },
-  { href: "/dashboard/teacher/gradebook", label: "Gradebook", icon: Star },
-  { href: "/dashboard/teacher/quizzes", label: "Quizzes", icon: HelpCircle },
-  { href: "/dashboard/teacher/resources", label: "Resources", icon: FolderOpen },
-  { href: "/forum", label: "Forum", icon: MessageSquare },
-  { href: "/chat", label: "Chat", icon: MessageCircle },
-  { href: "/messages", label: "Messages", icon: MessageSquare },
+  { href: "/dashboard/teacher", label: "dashboard", icon: LayoutDashboard, exact: true },
+  { href: "/dashboard/teacher", label: "myCourses", icon: BookOpen, exact: true },
+  { href: "/dashboard/teacher/assignments", label: "assignments", icon: ClipboardList },
+  { href: "/dashboard/teacher/gradebook", label: "gradebook", icon: Star },
+  { href: "/dashboard/teacher/quizzes", label: "quizzes", icon: HelpCircle },
+  { href: "/dashboard/teacher/resources", label: "resources", icon: FolderOpen },
+  { href: "/forum", label: "forum", icon: MessageSquare },
+  { href: "/chat", label: "chat", icon: MessageCircle },
+  { href: "/messages", label: "messages", icon: MessageSquare },
 ];
 
 function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: () => void }) {
@@ -137,17 +134,17 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
       {/* Logo */}
       <div className="px-4 h-16 border-b border-sidebar-border flex items-center justify-between shrink-0">
         <Link href="/dashboard/teacher">
-          <SidebarSchoolBrand subtitle="Teacher Portal" />
+          <SidebarSchoolBrand subtitle={t("teacher.nav.portal")} />
         </Link>
         {onClose && (
-          <button onClick={onClose} aria-label="Close navigation" className="p-1.5 rounded-md text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent/60 md:hidden">
+          <button onClick={onClose} aria-label={t("teacher.nav.closeNavigation")} className="p-1.5 rounded-md text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent/60 md:hidden">
             <X className="h-4 w-4" />
           </button>
         )}
       </div>
 
       {/* Nav */}
-      <nav aria-label="Main navigation" className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
+      <nav aria-label={t("teacher.nav.mainNavigation")} className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
         {NAV_LINKS.map(({ href, label, icon: Icon, exact }, idx) => {
           const active = exact ? location === href : location.startsWith(href);
           // Deduplicate My Courses / Dashboard — show Dashboard as first active match only
@@ -159,7 +156,7 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
                 className={navItemClass(active)}
               >
                 <Icon className={active ? navIconActive : navIconIdle} aria-hidden="true" />
-                <span className="flex-1 text-left">{label}</span>
+                <span className="flex-1 text-left">{t(`teacher.nav.${label}`)}</span>
               </button>
             </Link>
           );
@@ -175,7 +172,7 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
           onClick={onOpenHelp}
         >
           <HelpCircle className="mr-2 h-3.5 w-3.5" />
-          Help Center
+          {t("teacher.nav.helpCenter")}
         </Button>
         <Button
           variant="ghost"
@@ -184,7 +181,7 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
           onClick={signOut}
         >
           <LogOut className="mr-2 h-3.5 w-3.5" />
-          Sign Out
+          {t("teacher.nav.signOut")}
         </Button>
       </div>
     </div>
@@ -281,7 +278,7 @@ export default function TeacherOverview() {
       });
   }, []);
 
-  const firstName = (user as any)?.firstName || (user as any)?.first_name || "Teacher";
+  const firstName = (user as any)?.firstName || (user as any)?.first_name || t("common.roles.teacher");
 
   async function startLiveClass(courseId: string) {
     setStartingSession(courseId);
@@ -294,10 +291,10 @@ export default function TeacherOverview() {
       if (room) {
         window.open(`https://meet.jit.si/${room}`, "_blank", "noopener,noreferrer");
       } else {
-        toast.error("No room URL returned from server.");
+        toast.error(t("teacher.overview.noRoom"));
       }
     } catch (err: any) {
-      toast.error(err.message || "Failed to start live class.");
+      toast.error(err.message || t("teacher.overview.startFailed"));
     } finally {
       setStartingSession(null);
     }
@@ -324,7 +321,7 @@ export default function TeacherOverview() {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
         <header className="h-16 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 border-b flex items-center px-4 md:px-6 gap-3 sticky top-0 z-20">
-          <Button aria-label="Open menu"
+          <Button aria-label={t("teacher.nav.openMenu")}
             variant="ghost"
             size="icon"
             className="md:hidden shrink-0"
@@ -334,13 +331,13 @@ export default function TeacherOverview() {
           </Button>
           <div className="flex-1 min-w-0">
             <h1 className="text-base font-semibold text-foreground hidden md:block">
-              Teacher Dashboard
+              {t("teacher.overview.title")}
             </h1>
             <h1 className="text-base font-semibold text-foreground md:hidden min-w-0"><SchoolHeaderName /></h1>
           </div>
           <div className="hidden sm:flex items-center gap-2 text-xs text-muted-foreground bg-muted px-3 py-1.5 rounded-full">
             <Calendar className="h-3.5 w-3.5" />
-            {format(new Date(), "MMM d, yyyy")}
+            {fmtDate(new Date())}
           </div>
           <NotificationBell />
           <ProfileMenu />
@@ -353,17 +350,17 @@ export default function TeacherOverview() {
             {/* Welcome */}
             <div>
               <h2 className="text-2xl font-bold tracking-tight text-foreground">
-                Welcome, {firstName}!
+                {t("teacher.overview.welcome", { name: firstName })}
               </h2>
               <p className="text-muted-foreground mt-0.5">
-                Here&apos;s what&apos;s happening in your classes today.
+                {t("teacher.overview.subtitle")}
               </p>
             </div>
 
             {/* Stats */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <StatCard
-                title="My Courses"
+                title={t("teacher.nav.myCourses")}
                 value={stats?.totalCourses}
                 icon={BookOpen}
                 color="text-primary"
@@ -371,7 +368,7 @@ export default function TeacherOverview() {
                 loading={statsLoading}
               />
               <StatCard
-                title="Total Students"
+                title={t("teacher.overview.totalStudents")}
                 value={stats?.totalStudents}
                 icon={Users}
                 color="text-primary"
@@ -379,7 +376,7 @@ export default function TeacherOverview() {
                 loading={statsLoading}
               />
               <StatCard
-                title="Pending Grading"
+                title={t("teacher.overview.pendingGrading")}
                 value={stats?.pendingGrading}
                 icon={ClipboardList}
                 color="text-warning"
@@ -387,7 +384,7 @@ export default function TeacherOverview() {
                 loading={statsLoading}
               />
               <StatCard
-                title="Due This Week"
+                title={t("teacher.overview.dueThisWeek")}
                 value={stats?.dueThisWeek}
                 icon={Calendar}
                 color="text-success"
@@ -402,10 +399,10 @@ export default function TeacherOverview() {
               {/* Left: Course cards */}
               <div className="lg:col-span-2 space-y-6">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-foreground">My Courses</h3>
+                  <h3 className="text-lg font-semibold text-foreground">{t("teacher.nav.myCourses")}</h3>
                   <Link href="/dashboard/teacher/assignments">
                     <Button variant="ghost" size="sm" className="text-xs text-muted-foreground gap-1">
-                      View Assignments <ArrowRight className="h-3 w-3" />
+                      {t("teacher.overview.viewAssignments")} <ArrowRight className="h-3 w-3" />
                     </Button>
                   </Link>
                 </div>
@@ -436,7 +433,7 @@ export default function TeacherOverview() {
                                 {isLive && (
                                   <Badge className="bg-destructive hover:bg-destructive/90 text-xs gap-1">
                                     <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-                                    Live
+                                    {t("teacher.overview.live")}
                                   </Badge>
                                 )}
                                 <Badge
@@ -445,7 +442,7 @@ export default function TeacherOverview() {
                                   }
                                   className="text-xs"
                                 >
-                                  {course.isPublished || course.is_published ? "Published" : "Draft"}
+                                  {course.isPublished || course.is_published ? t("course.modules.published") : t("course.modules.draft")}
                                 </Badge>
                               </div>
                             </div>
@@ -459,12 +456,12 @@ export default function TeacherOverview() {
                           <CardContent className="pt-0 mt-auto space-y-3">
                             <div className="flex items-center gap-1 text-xs text-muted-foreground">
                               <Users className="h-3 w-3" />
-                              {studentCount} student{studentCount !== 1 ? "s" : ""} enrolled
+                              {t("teacher.overview.studentsEnrolled", { count: studentCount })}
                             </div>
                             {nextClass && (
                               <div className="flex items-center gap-1 text-xs text-muted-foreground">
                                 <Clock className="h-3 w-3" />
-                                Next class: {formatDate(nextClass)}
+                                {t("teacher.overview.nextClass", { date: formatDate(nextClass) })}
                               </div>
                             )}
                             <div className="flex items-center justify-between pt-2 border-t">
@@ -479,7 +476,7 @@ export default function TeacherOverview() {
                                 ) : (
                                   <Video className="h-3 w-3" />
                                 )}
-                                Start Live Class
+                                {t("teacher.overview.startLive")}
                               </Button>
                               <Button
                                 variant="ghost"
@@ -488,7 +485,7 @@ export default function TeacherOverview() {
                                 asChild
                               >
                                 <Link href={`/dashboard/teacher/courses/${course.id}`}>
-                                  Manage <ArrowRight className="h-3 w-3" />
+                                  {t("teacher.overview.manage")} <ArrowRight className="h-3 w-3" />
                                 </Link>
                               </Button>
                             </div>
@@ -501,9 +498,9 @@ export default function TeacherOverview() {
                   <Card className="bg-muted/30 border-dashed">
                     <CardContent className="flex flex-col items-center justify-center p-12 text-center">
                       <BookOpen className="h-10 w-10 text-muted-foreground mb-3 opacity-40" />
-                      <h3 className="text-base font-medium mb-1">No courses assigned</h3>
+                      <h3 className="text-base font-medium mb-1">{t("teacher.overview.noCourses")}</h3>
                       <p className="text-sm text-muted-foreground">
-                        You don&apos;t have any courses assigned yet.
+                        {t("teacher.overview.noCoursesBody")}
                       </p>
                     </CardContent>
                   </Card>
@@ -513,10 +510,10 @@ export default function TeacherOverview() {
               {/* Right: Recent submissions */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-foreground">Recent Submissions</h3>
+                  <h3 className="text-lg font-semibold text-foreground">{t("teacher.analytics.recentSubmissions")}</h3>
                   <Link href="/dashboard/teacher/gradebook">
                     <Button variant="ghost" size="sm" className="text-xs text-muted-foreground gap-1">
-                      Gradebook <ArrowRight className="h-3 w-3" />
+                      {t("teacher.nav.gradebook")} <ArrowRight className="h-3 w-3" />
                     </Button>
                   </Link>
                 </div>
@@ -530,8 +527,8 @@ export default function TeacherOverview() {
                     ) : submissions.length > 0 ? (
                       <div className="divide-y">
                         {submissions.map((sub) => {
-                          const studentName = sub.studentName || sub.student_name || "Unknown student";
-                          const assignmentTitle = sub.assignmentTitle || sub.assignment_title || "Assignment";
+                          const studentName = sub.studentName || sub.student_name || t("teacher.overview.unknownStudent");
+                          const assignmentTitle = sub.assignmentTitle || sub.assignment_title || t("course.modules.itemType.assignment");
                           const submittedAt = sub.submittedAt || sub.submitted_at;
                           return (
                             <div key={sub.id} className="p-3 flex items-start gap-3 hover:bg-muted/50 transition-colors">
@@ -553,7 +550,7 @@ export default function TeacherOverview() {
                                   variant="outline"
                                   className="h-7 text-xs shrink-0"
                                 >
-                                  Grade
+                                  {t("teacher.overview.grade")}
                                 </Button>
                               </Link>
                             </div>
@@ -563,7 +560,7 @@ export default function TeacherOverview() {
                     ) : (
                       <div className="p-8 text-center">
                         <CheckCircle2 className="h-8 w-8 mx-auto text-success mb-2" />
-                        <p className="text-sm text-muted-foreground">All caught up! No pending submissions.</p>
+                        <p className="text-sm text-muted-foreground">{t("teacher.overview.allCaughtUp")}</p>
                       </div>
                     )}
                   </CardContent>

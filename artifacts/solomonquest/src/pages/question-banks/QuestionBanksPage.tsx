@@ -20,10 +20,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useAuth } from "@/contexts/AuthContext";
 import { apiJson } from "@/lib/apiClient";
 import {
-  QuestionCard, fromApiQuestion, makeQuestion, questionToApiPayload, questionTypeLabels,
+  QuestionCard, fromApiQuestion, makeQuestion, questionToApiPayload, questionTypeLabel, QUESTION_TYPES,
   type Question, type QuestionType,
 } from "@/pages/teacher/TeacherQuizBuilder";
 import { type BankQuestion, type BankSummary } from "@/components/quiz/QuizBankTools";
+import { t } from "@/i18n";
 
 interface CourseLite { id: string; title: string; code?: string | null }
 interface QuizLite { id: string; title: string }
@@ -38,21 +39,21 @@ function toEditor(q: BankQuestion): Question {
 
 // ─── Tag editor ─────────────────────────────────────────────────────────────
 
-function TagEditor({ tags, onChange, disabled }: { tags: string[]; onChange: (t: string[]) => void; disabled?: boolean }) {
+function TagEditor({ tags, onChange, disabled }: { tags: string[]; onChange: (tags: string[]) => void; disabled?: boolean }) {
   const [v, setV] = useState("");
   const add = () => {
-    const t = v.trim().toLowerCase().slice(0, 40);
-    if (t && !tags.includes(t)) onChange([...tags, t]);
+    const tg = v.trim().toLowerCase().slice(0, 40);
+    if (tg && !tags.includes(tg)) onChange([...tags, tg]);
     setV("");
   };
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <Tag className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-      {tags.map((t) => (
-        <Badge key={t} variant="secondary" className="gap-1 pr-1 text-xs">
-          {t}
+      {tags.map((tg) => (
+        <Badge key={tg} variant="secondary" className="gap-1 pr-1 text-xs">
+          {tg}
           {!disabled && (
-            <button type="button" aria-label={`Remove tag ${t}`} onClick={() => onChange(tags.filter((x) => x !== t))} className="rounded hover:bg-foreground/10">
+            <button type="button" aria-label={t("questionBank.removeTag", { tag: tg })} onClick={() => onChange(tags.filter((x) => x !== tg))} className="rounded hover:bg-foreground/10">
               <X className="h-3 w-3" />
             </button>
           )}
@@ -66,8 +67,8 @@ function TagEditor({ tags, onChange, disabled }: { tags: string[]; onChange: (t:
             if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); }
           }}
           onBlur={add}
-          placeholder="Add tag"
-          aria-label="Add tag"
+          placeholder={t("questionBank.addTag")}
+          aria-label={t("questionBank.addTag")}
           className="h-7 w-28 text-xs"
         />
       )}
@@ -104,7 +105,7 @@ function BankQuestionItem({
         });
         onSaved(saved);
       } catch (e) {
-        toast.error((e as Error).message || "Failed to save question");
+        toast.error((e as Error).message || t("quiz.builder.saveQuestionError"));
       }
     }, 600);
   };
@@ -125,8 +126,8 @@ function BankQuestionItem({
         <CardContent className="space-y-2 pt-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold text-muted-foreground">Q{index + 1}</span>
-            <Badge variant="outline" className="text-xs">{questionTypeLabels[editor.type] ?? editor.type}</Badge>
-            <Badge variant="outline" className="text-xs">{editor.points} pt{editor.points === 1 ? "" : "s"}</Badge>
+            <Badge variant="outline" className="text-xs">{questionTypeLabel(editor.type)}</Badge>
+            <Badge variant="outline" className="text-xs">{t("quiz.pts", { count: editor.points })}</Badge>
           </div>
           <p className="text-sm">{editor.text}</p>
           <TagEditor tags={tags} onChange={() => {}} disabled />
@@ -146,7 +147,7 @@ function BankQuestionItem({
         onMove={onMove}
       />
       <div className="px-1">
-        <TagEditor tags={tags} onChange={(t) => { setTags(t); save(editor, t); }} />
+        <TagEditor tags={tags} onChange={(next) => { setTags(next); save(editor, next); }} />
       </div>
     </div>
   );
@@ -193,25 +194,25 @@ function BankFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{initial ? "Edit bank" : "New question bank"}</DialogTitle>
-          <DialogDescription>Banks hold reusable questions you can add to quizzes or draw from at random.</DialogDescription>
+          <DialogTitle>{initial ? t("questionBank.editBank") : t("questionBank.newBankTitle")}</DialogTitle>
+          <DialogDescription>{t("questionBank.formHint")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="bank-name">Name</Label>
-            <Input id="bank-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="e.g. Unit 3: Polynomials" />
+            <Label htmlFor="bank-name">{t("questionBank.name")}</Label>
+            <Input id="bank-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder={t("questionBank.namePlaceholder")} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="bank-desc">Description (optional)</Label>
+            <Label htmlFor="bank-desc">{t("course.modules.descriptionOptional")}</Label>
             <Textarea id="bank-desc" rows={2} value={description} maxLength={1000} onChange={(e) => setDescription(e.target.value)} />
           </div>
           {!initial && (
             <div className="space-y-1.5">
-              <Label>Belongs to</Label>
+              <Label>{t("questionBank.belongsTo")}</Label>
               <Select value={scope} onValueChange={setScope}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={SHARED}>Shared with the whole school</SelectItem>
+                  <SelectItem value={SHARED}>{t("questionBank.sharedWholeSchool")}</SelectItem>
                   {courses.map((c) => <SelectItem key={c.id} value={c.id}>{c.title}{c.code ? ` (${c.code})` : ""}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -219,9 +220,9 @@ function BankFormDialog({
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
           <Button onClick={submit} disabled={!name.trim() || saving}>
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{initial ? "Save" : "Create bank"}
+            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{initial ? t("common.save") : t("questionBank.createBank")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -266,7 +267,7 @@ function ImportQuizDialog({
         method: "POST",
         json: { quizId, questionIds: Array.from(picked), tags },
       });
-      toast.success(`Imported ${r.imported} question${r.imported === 1 ? "" : "s"}`);
+      toast.success(t("questionBank.imported", { count: r.imported }));
       onImported();
       onOpenChange(false);
     } catch (e) {
@@ -280,23 +281,23 @@ function ImportQuizDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Import from a quiz</DialogTitle>
-          <DialogDescription>Copies the chosen questions (with their answers) into “{bank.name}”.</DialogDescription>
+          <DialogTitle>{t("questionBank.importTitle")}</DialogTitle>
+          <DialogDescription>{t("questionBank.importHint", { name: bank.name })}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label>Course</Label>
+            <Label>{t("teacher.attendance.course")}</Label>
             <Select value={courseId} onValueChange={(v) => { setCourseId(v); setQuizId(""); }} disabled={!!bank.courseId}>
-              <SelectTrigger><SelectValue placeholder="Choose a course" /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder={t("questionBank.chooseCourse")} /></SelectTrigger>
               <SelectContent>
                 {courses.map((c) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Quiz</Label>
+            <Label>{t("course.modules.itemType.quiz")}</Label>
             <Select value={quizId} onValueChange={setQuizId} disabled={!courseId}>
-              <SelectTrigger><SelectValue placeholder={quizzes.data?.length === 0 ? "No quizzes" : "Choose a quiz"} /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder={quizzes.data?.length === 0 ? t("questionBank.noQuizzes") : t("questionBank.chooseQuiz")} /></SelectTrigger>
               <SelectContent>
                 {(quizzes.data ?? []).map((q) => <SelectItem key={q.id} value={q.id}>{q.title}</SelectItem>)}
               </SelectContent>
@@ -306,9 +307,9 @@ function ImportQuizDialog({
         {quizId && (
           <div className="max-h-[40vh] space-y-1 overflow-y-auto rounded-md border p-2">
             {quiz.isLoading ? (
-              <p className="p-4 text-center text-sm text-muted-foreground">Loading…</p>
+              <p className="p-4 text-center text-sm text-muted-foreground">{t("common.loading")}</p>
             ) : qs.length === 0 ? (
-              <p className="p-4 text-center text-sm text-muted-foreground">This quiz has no questions.</p>
+              <p className="p-4 text-center text-sm text-muted-foreground">{t("questionBank.quizNoQuestions")}</p>
             ) : (
               qs.map((q) => {
                 const id = String(q.id);
@@ -319,7 +320,7 @@ function ImportQuizDialog({
                       onCheckedChange={() => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
                       className="mt-0.5"
                     />
-                    <span className="text-sm">{String(q.question ?? q.question_text ?? "") || <em className="text-muted-foreground">(no text)</em>}</span>
+                    <span className="text-sm">{String(q.question ?? q.question_text ?? "") || <em className="text-muted-foreground">{t("quiz.bank.noText")}</em>}</span>
                   </label>
                 );
               })
@@ -327,13 +328,13 @@ function ImportQuizDialog({
           </div>
         )}
         <div className="space-y-1.5">
-          <Label className="text-xs">Tag the imported questions (optional)</Label>
+          <Label className="text-xs">{t("questionBank.tagImported")}</Label>
           <TagEditor tags={tags} onChange={setTags} />
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
           <Button onClick={submit} disabled={!quizId || picked.size === 0 || saving}>
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Import {picked.size || ""}
+            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{picked.size ? t("questionBank.importN", { count: picked.size }) : t("questionBank.import")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -392,7 +393,7 @@ function BankDetailPanel({
       await apiJson(`/api/question-banks/${bankId}/questions/order`, { method: "PUT", json: { questionIds: next.map((q) => q.id) } });
     } catch (e) {
       patchLocal(() => prev);
-      toast.error((e as Error).message || "Couldn't save the new order");
+      toast.error((e as Error).message || t("questionBank.orderError"));
     } finally {
       moving.current = false;
     }
@@ -421,7 +422,7 @@ function BankDetailPanel({
   const deleteBank = async () => {
     try {
       await apiJson(`/api/question-banks/${bankId}`, { method: "DELETE" });
-      toast.success("Bank deleted");
+      toast.success(t("questionBank.deleted"));
       qc.invalidateQueries({ queryKey: ["qbanks"] });
       onDeleted();
     } catch (e) {
@@ -437,27 +438,27 @@ function BankDetailPanel({
         <div className="min-w-0">
           <h2 className="truncate text-xl font-bold">{bank.name}</h2>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <Badge variant="outline">{bank.courseTitle ?? "Shared with school"}</Badge>
-            <span>{bank.questions.length} question{bank.questions.length === 1 ? "" : "s"}</span>
+            <Badge variant="outline">{bank.courseTitle ?? t("questionBank.sharedWithSchool")}</Badge>
+            <span>{t("questionBank.questions", { count: bank.questions.length })}</span>
           </div>
           {bank.description && <p className="mt-2 text-sm text-muted-foreground">{bank.description}</p>}
         </div>
         {bank.canEdit && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}><Download className="mr-1.5 h-3.5 w-3.5" /> Import from quiz</Button>
-            <Button variant="ghost" size="sm" onClick={() => onEdit(bank)}><Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit</Button>
-            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setConfirmDelete(true)}><Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete</Button>
+            <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}><Download className="mr-1.5 h-3.5 w-3.5" /> {t("questionBank.importFromQuiz")}</Button>
+            <Button variant="ghost" size="sm" onClick={() => onEdit(bank)}><Pencil className="mr-1.5 h-3.5 w-3.5" /> {t("common.edit")}</Button>
+            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setConfirmDelete(true)}><Trash2 className="mr-1.5 h-3.5 w-3.5" /> {t("common.delete")}</Button>
           </div>
         )}
       </div>
 
       {bank.canEdit && (
         <Card>
-          <CardHeader className="pb-3"><CardTitle className="text-sm">Add question</CardTitle></CardHeader>
+          <CardHeader className="pb-3"><CardTitle className="text-sm">{t("questionBank.addQuestion")}</CardTitle></CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            {(Object.entries(questionTypeLabels) as [QuestionType, string][]).map(([type, label]) => (
+            {QUESTION_TYPES.map((type) => (
               <Button key={type} variant="outline" size="sm" className="h-8 text-xs" disabled={!!adding} onClick={() => addQuestion(type)}>
-                {adding === type ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Plus className="mr-1 h-3 w-3" />}{label}
+                {adding === type ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Plus className="mr-1 h-3 w-3" />}{questionTypeLabel(type)}
               </Button>
             ))}
           </CardContent>
@@ -465,16 +466,16 @@ function BankDetailPanel({
       )}
 
       {allTags.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by tag">
-          <span className="mr-1 text-xs text-muted-foreground">Filter:</span>
-          {[ALL, ...allTags].map((t) => (
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("questionBank.filterByTag")}>
+          <span className="mr-1 text-xs text-muted-foreground">{t("questionBank.filter")}</span>
+          {[ALL, ...allTags].map((tg) => (
             <button
-              key={t}
+              key={tg}
               type="button"
-              onClick={() => setTag(t)}
-              className={`rounded-full border px-2.5 py-0.5 text-xs ${tag === t ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`}
+              onClick={() => setTag(tg)}
+              className={`rounded-full border px-2.5 py-0.5 text-xs ${tag === tg ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`}
             >
-              {t === ALL ? "All" : t}
+              {tg === ALL ? t("common.all") : tg}
             </button>
           ))}
         </div>
@@ -484,8 +485,8 @@ function BankDetailPanel({
         <EmptyState
           icon={Library}
           compact
-          title={bank.questions.length === 0 ? "No questions in this bank yet" : "No questions with this tag"}
-          description={bank.canEdit && bank.questions.length === 0 ? "Add a question above or import one from an existing quiz." : undefined}
+          title={bank.questions.length === 0 ? t("questionBank.emptyBank") : t("questionBank.emptyTag")}
+          description={bank.canEdit && bank.questions.length === 0 ? t("questionBank.emptyBankHint") : undefined}
         />
       ) : (
         <div className="space-y-3">
@@ -509,14 +510,14 @@ function BankDetailPanel({
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete “{bank.name}”?</AlertDialogTitle>
+            <AlertDialogTitle>{t("course.modules.confirmDeleteModule", { title: bank.name })}</AlertDialogTitle>
             <AlertDialogDescription>
-              Its {bank.questions.length} question(s) and any random-draw rules that use it are removed. Questions already copied into quizzes stay.
+              {t("questionBank.deleteBody", { count: bank.questions.length })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={deleteBank} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={deleteBank} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">{t("common.delete")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -555,17 +556,17 @@ export default function QuestionBanksPage() {
     <RoleLayout>
       <PageHeader
         icon={Library}
-        title="Question banks"
-        description="Reusable questions for your quizzes. Add them to a quiz, or have each student draw a random set."
-        actions={<Button onClick={() => { setEditing(null); setFormOpen(true); }}><Plus className="mr-1.5 h-4 w-4" /> New bank</Button>}
+        title={t("quiz.bank.questionBanks")}
+        description={t("questionBank.pageDescription")}
+        actions={<Button onClick={() => { setEditing(null); setFormOpen(true); }}><Plus className="mr-1.5 h-4 w-4" /> {t("questionBank.newBank")}</Button>}
       />
       <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
         <div className={`space-y-3 ${selected ? "hidden lg:block" : ""}`}>
           <Select value={filter} onValueChange={setFilter}>
-            <SelectTrigger aria-label="Filter banks"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label={t("questionBank.filterBanks")}><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>All banks</SelectItem>
-              <SelectItem value={SHARED}>Shared with school</SelectItem>
+              <SelectItem value={ALL}>{t("questionBank.allBanks")}</SelectItem>
+              <SelectItem value={SHARED}>{t("questionBank.sharedWithSchool")}</SelectItem>
               {(courses.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
             </SelectContent>
           </Select>
@@ -574,7 +575,7 @@ export default function QuestionBanksPage() {
           ) : banks.error ? (
             <p className="text-sm text-destructive">{(banks.error as Error).message}</p>
           ) : list.length === 0 ? (
-            <EmptyState icon={Library} compact title="No banks yet" description="Create one to start collecting questions." />
+            <EmptyState icon={Library} compact title={t("questionBank.noBanks")} description={t("questionBank.noBanksHint")} />
           ) : (
             <div className="space-y-1.5">
               {list.map((b) => (
@@ -588,7 +589,7 @@ export default function QuestionBanksPage() {
                     <span className="truncate text-sm font-medium">{b.name}</span>
                     <Badge variant="secondary" className="shrink-0 text-xs">{b.questionCount}</Badge>
                   </div>
-                  <div className="mt-0.5 truncate text-xs text-muted-foreground">{b.courseTitle ?? "Shared with school"}</div>
+                  <div className="mt-0.5 truncate text-xs text-muted-foreground">{b.courseTitle ?? t("questionBank.sharedWithSchool")}</div>
                 </button>
               ))}
             </div>
@@ -597,7 +598,7 @@ export default function QuestionBanksPage() {
         <div className={`min-w-0 ${selected ? "" : "hidden lg:block"}`}>
           {selected ? (
             <>
-              <Button variant="ghost" size="sm" className="-ml-2 mb-2 lg:hidden" onClick={() => setSelected(null)}>← All banks</Button>
+              <Button variant="ghost" size="sm" className="-ml-2 mb-2 lg:hidden" onClick={() => setSelected(null)}>← {t("questionBank.allBanks")}</Button>
               <BankDetailPanel
                 bankId={selected}
                 courses={courses.data ?? []}
@@ -608,7 +609,7 @@ export default function QuestionBanksPage() {
           ) : (
             <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed text-muted-foreground">
               <Library className="mb-3 h-10 w-10 opacity-30" />
-              <p className="text-sm">Select a bank or create a new one</p>
+              <p className="text-sm">{t("questionBank.selectBank")}</p>
             </div>
           )}
         </div>

@@ -34,8 +34,9 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { format } from "date-fns";
 import { navIconActive, navIconIdle, navItemClass } from "@/components/layout/navStyles";
+import { t } from "@/i18n";
+import { formatDate as fmtDate, formatNumber } from "@/i18n/format";
 
 // ─── apiFetch ─────────────────────────────────────────────────────────────────
 
@@ -52,7 +53,7 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).message ?? `Request failed: ${res.status}`);
+    throw new Error((err as any).message ?? t("course.errors.requestFailed", { status: String(res.status) }));
   }
   return res.json() as Promise<T>;
 }
@@ -92,7 +93,7 @@ function getInitials(first?: string | null, last?: string | null) {
 
 function formatDate(raw?: string | null) {
   if (!raw) return "—";
-  try { return format(new Date(raw), "MMM d, h:mm a"); } catch { return raw ?? "—"; }
+  return fmtDate(raw, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) || raw;
 }
 
 function gradeColor(g: number | null) {
@@ -111,7 +112,7 @@ function gradeBadge(g: number | null) {
     "bg-destructive/10 text-destructive border-destructive/30";
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${cls}`}>
-      {g}%
+      {formatNumber(g)}%
     </span>
   );
 }
@@ -119,15 +120,15 @@ function gradeBadge(g: number | null) {
 // ─── Sidebar ──────────────────────────────────────────────────────────────────
 
 const NAV_LINKS = [
-  { href: "/dashboard/teacher", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/teacher", label: "My Courses", icon: BookOpen },
-  { href: "/dashboard/teacher/assignments", label: "Assignments", icon: ClipboardList },
-  { href: "/dashboard/teacher/gradebook", label: "Gradebook", icon: Star },
-  { href: "/dashboard/teacher/quizzes", label: "Quizzes", icon: HelpCircle },
-  { href: "/dashboard/teacher/resources", label: "Resources", icon: FolderOpen },
-  { href: "/forum", label: "Forum", icon: MessageSquare },
-  { href: "/chat", label: "Chat", icon: MessageCircle },
-  { href: "/dashboard/teacher/analytics", label: "Analytics", icon: BarChart2 },
+  { href: "/dashboard/teacher", label: "dashboard", icon: LayoutDashboard, exact: true },
+  { href: "/dashboard/teacher", label: "myCourses", icon: BookOpen },
+  { href: "/dashboard/teacher/assignments", label: "assignments", icon: ClipboardList },
+  { href: "/dashboard/teacher/gradebook", label: "gradebook", icon: Star },
+  { href: "/dashboard/teacher/quizzes", label: "quizzes", icon: HelpCircle },
+  { href: "/dashboard/teacher/resources", label: "resources", icon: FolderOpen },
+  { href: "/forum", label: "forum", icon: MessageSquare },
+  { href: "/chat", label: "chat", icon: MessageCircle },
+  { href: "/dashboard/teacher/analytics", label: "analytics", icon: BarChart2 },
 ];
 
 function Sidebar({ onClose }: { onClose?: () => void }) {
@@ -138,16 +139,16 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
     <div className="flex flex-col h-full bg-sidebar text-sidebar-foreground">
       <div className="px-4 h-16 border-b border-sidebar-border flex items-center justify-between shrink-0">
         <Link href="/dashboard/teacher">
-          <SidebarSchoolBrand subtitle="Teacher Portal" />
+          <SidebarSchoolBrand subtitle={t("teacher.nav.portal")} />
         </Link>
         {onClose && (
-          <button onClick={onClose} aria-label="Close navigation" className="p-1.5 rounded-md text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent/60 md:hidden">
+          <button onClick={onClose} aria-label={t("teacher.nav.closeNavigation")} className="p-1.5 rounded-md text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent/60 md:hidden">
             <X className="h-4 w-4" />
           </button>
         )}
       </div>
 
-      <nav aria-label="Main navigation" className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
+      <nav aria-label={t("teacher.nav.mainNavigation")} className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
         {NAV_LINKS.map(({ href, label, icon: Icon, exact }) => {
           const active = exact ? location === href : location.startsWith(href);
           return (
@@ -158,7 +159,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
                 className={navItemClass(active)}
               >
                 <Icon className={active ? navIconActive : navIconIdle} aria-hidden="true" />
-                <span className="flex-1 text-left">{label}</span>
+                <span className="flex-1 text-left">{t(`teacher.nav.${label}`)}</span>
               </button>
             </Link>
           );
@@ -177,7 +178,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
             <p className="text-sidebar-accent-foreground text-sm font-medium truncate">
               {(user as any)?.firstName} {(user as any)?.lastName}
             </p>
-            <p className="text-sidebar-foreground/60 text-xs capitalize truncate">Teacher</p>
+            <p className="text-sidebar-foreground/60 text-xs capitalize truncate">{t("common.roles.teacher")}</p>
           </div>
         </div>
         <Button
@@ -187,7 +188,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
           onClick={signOut}
         >
           <LogOut className="mr-2 h-3.5 w-3.5" />
-          Sign Out
+          {t("teacher.nav.signOut")}
         </Button>
       </div>
     </div>
@@ -200,7 +201,7 @@ function Metric({ label, value, suffix = "" }: { label: string; value: number | 
   return (
     <div className="text-center">
       <p className={`text-xl font-bold ${value === null ? "text-muted-foreground/60" : "text-foreground"}`}>
-        {value === null ? "—" : `${value}${suffix}`}
+        {value === null ? "—" : `${formatNumber(value)}${suffix}`}
       </p>
       <p className="text-[11px] text-muted-foreground mt-0.5">{label}</p>
     </div>
@@ -238,7 +239,7 @@ export default function TeacherAnalytics() {
   useEffect(() => {
     apiFetch<TeacherAnalyticsData>("/api/analytics/teacher")
       .then(setAnalytics)
-      .catch(() => toast.error("Failed to load analytics"))
+      .catch(() => toast.error(t("teacher.analytics.loadError")))
       .finally(() => setLoading(false));
   }, []);
 
@@ -265,7 +266,7 @@ export default function TeacherAnalytics() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         <header className="h-16 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 border-b flex items-center px-4 md:px-6 gap-3 sticky top-0 z-20">
-          <Button aria-label="Open menu"
+          <Button aria-label={t("teacher.nav.openMenu")}
             variant="ghost"
             size="icon"
             className="md:hidden shrink-0"
@@ -274,7 +275,7 @@ export default function TeacherAnalytics() {
             <Menu className="h-5 w-5" />
           </Button>
           <div className="flex-1">
-            <h1 className="text-base font-semibold text-foreground">Analytics</h1>
+            <h1 className="text-base font-semibold text-foreground">{t("teacher.analytics.title")}</h1>
           </div>
           <Avatar className="h-8 w-8 border">
             <AvatarImage src={(user as any)?.avatarUrl || (user as any)?.avatar_url || ""} />
@@ -289,21 +290,21 @@ export default function TeacherAnalytics() {
             <Link href="/dashboard/teacher">
               <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
                 <ArrowLeft className="h-4 w-4" />
-                Back to Dashboard
+                {t("teacher.backToDashboard")}
               </button>
             </Link>
           </div>
           <div className="max-w-6xl mx-auto p-4 md:p-6 lg:p-8 space-y-8">
 
             <div>
-              <h2 className="text-2xl font-bold tracking-tight text-foreground">Your Analytics</h2>
-              <p className="text-muted-foreground mt-0.5">Performance insights across all your courses.</p>
+              <h2 className="text-2xl font-bold tracking-tight text-foreground">{t("teacher.analytics.yourAnalytics")}</h2>
+              <p className="text-muted-foreground mt-0.5">{t("teacher.analytics.subtitle")}</p>
             </div>
 
             {/* Course Performance Cards */}
             <section>
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-                Course Performance
+                {t("teacher.analytics.coursePerformance")}
               </h3>
               {loading ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -321,7 +322,7 @@ export default function TeacherAnalytics() {
                             <CardTitle className="text-sm font-semibold text-foreground leading-tight">{c.name}</CardTitle>
                             <CardDescription className="mt-0.5 flex items-center gap-1">
                               <Users className="h-3 w-3" />
-                              {c.enrolled_count} enrolled
+                              {t("teacher.analytics.enrolled", { count: c.enrolled_count })}
                             </CardDescription>
                           </div>
                           <div className="shrink-0">
@@ -331,16 +332,16 @@ export default function TeacherAnalytics() {
                       </CardHeader>
                       <CardContent>
                         <div className="grid grid-cols-3 gap-3 divide-x divide-border">
-                          <Metric label="Assignment Completion" value={c.assignment_completion_rate} suffix="%" />
-                          <Metric label="Attendance Rate" value={c.attendance_rate} suffix="%" />
-                          <Metric label="Quiz Avg" value={c.quiz_avg_score} suffix="%" />
+                          <Metric label={t("teacher.analytics.assignmentCompletion")} value={c.assignment_completion_rate} suffix="%" />
+                          <Metric label={t("teacher.analytics.attendanceRate")} value={c.attendance_rate} suffix="%" />
+                          <Metric label={t("teacher.analytics.quizAvg")} value={c.quiz_avg_score} suffix="%" />
                         </div>
                         {/* Mini grade bar */}
                         {c.avg_grade !== null && (
                           <div className="mt-3 pt-3 border-t">
                             <div className="flex justify-between text-xs text-muted-foreground mb-1">
-                              <span>Avg Grade</span>
-                              <span className={gradeColor(c.avg_grade)}>{c.avg_grade}%</span>
+                              <span>{t("teacher.analytics.avgGrade")}</span>
+                              <span className={gradeColor(c.avg_grade)}>{formatNumber(c.avg_grade)}%</span>
                             </div>
                             <div className="h-1.5 bg-muted rounded-full overflow-hidden">
                               <div
@@ -361,7 +362,7 @@ export default function TeacherAnalytics() {
                 <Card className="shadow-sm">
                   <CardContent className="py-12 text-center">
                     <BookOpen className="h-10 w-10 text-muted-foreground/60 mx-auto mb-3" />
-                    <p className="text-sm text-muted-foreground">No courses found. Create your first course to see analytics.</p>
+                    <p className="text-sm text-muted-foreground">{t("teacher.analytics.noCourses")}</p>
                   </CardContent>
                 </Card>
               )}
@@ -373,11 +374,11 @@ export default function TeacherAnalytics() {
               {/* Grade Distribution */}
               <Card className="shadow-sm">
                 <CardHeader>
-                  <CardTitle className="text-base font-semibold">Grade Distribution</CardTitle>
+                  <CardTitle className="text-base font-semibold">{t("teacher.analytics.gradeDistribution")}</CardTitle>
                   <CardDescription>
                     {totalGrades > 0
-                      ? `${totalGrades} graded submissions across all courses`
-                      : "Grade breakdown once submissions are graded"}
+                      ? t("teacher.analytics.gradedAcross", { count: totalGrades })
+                      : t("teacher.analytics.breakdownHint")}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
@@ -391,7 +392,7 @@ export default function TeacherAnalytics() {
                       <GradeBar letter="D" count={dist?.D ?? 0} total={totalGrades} color="text-warning" />
                       <GradeBar letter="F" count={dist?.F ?? 0} total={totalGrades} color="text-destructive" />
                       <div className="pt-2 border-t text-xs text-muted-foreground">
-                        Pass rate (≥70%): <span className="font-semibold text-foreground">
+                        {t("teacher.analytics.passRate")} <span className="font-semibold text-foreground">
                           {totalGrades > 0
                             ? Math.round((((dist?.A ?? 0) + (dist?.B ?? 0) + (dist?.C ?? 0)) / totalGrades) * 100)
                             : 0}%
@@ -401,7 +402,7 @@ export default function TeacherAnalytics() {
                   ) : (
                     <div className="py-8 text-center">
                       <Star className="h-8 w-8 text-muted-foreground/60 mx-auto mb-2" />
-                      <p className="text-sm text-muted-foreground">No graded submissions yet.</p>
+                      <p className="text-sm text-muted-foreground">{t("teacher.analytics.noGraded")}</p>
                     </div>
                   )}
                 </CardContent>
@@ -410,8 +411,8 @@ export default function TeacherAnalytics() {
               {/* Recent Activity Feed */}
               <Card className="shadow-sm">
                 <CardHeader>
-                  <CardTitle className="text-base font-semibold">Recent Submissions</CardTitle>
-                  <CardDescription>Latest student assignment submissions</CardDescription>
+                  <CardTitle className="text-base font-semibold">{t("teacher.analytics.recentSubmissions")}</CardTitle>
+                  <CardDescription>{t("teacher.analytics.latest")}</CardDescription>
                 </CardHeader>
                 <CardContent className="p-0">
                   {loading ? (
@@ -447,7 +448,7 @@ export default function TeacherAnalytics() {
                   ) : (
                     <div className="py-12 text-center">
                       <ClipboardList className="h-8 w-8 text-muted-foreground/60 mx-auto mb-2" />
-                      <p className="text-sm text-muted-foreground">No recent submissions.</p>
+                      <p className="text-sm text-muted-foreground">{t("teacher.analytics.noRecent")}</p>
                     </div>
                   )}
                 </CardContent>

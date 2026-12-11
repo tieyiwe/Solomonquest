@@ -3,6 +3,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/lib/supabase";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
 
 interface LiveCourse {
   id: string;
@@ -16,7 +18,7 @@ interface AttendanceCheckinProps {
 
 function formatTime(isoString: string): string {
   const date = new Date(isoString);
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return formatDate(date, { hour: "2-digit", minute: "2-digit" });
 }
 
 interface CheckinState {
@@ -53,7 +55,7 @@ export default function AttendanceCheckin({ courses }: AttendanceCheckinProps) {
       if (!res.ok) {
         setStates((prev) => ({
           ...prev,
-          [courseId]: { loading: false, checked_in_at: null, error: json.error ?? "Check-in failed" },
+          [courseId]: { loading: false, checked_in_at: null, error: json.error ?? t("course.checkin.failed") },
         }));
         return;
       }
@@ -65,7 +67,7 @@ export default function AttendanceCheckin({ courses }: AttendanceCheckinProps) {
     } catch (err) {
       setStates((prev) => ({
         ...prev,
-        [courseId]: { loading: false, checked_in_at: null, error: "Network error" },
+        [courseId]: { loading: false, checked_in_at: null, error: t("course.checkin.networkError") },
       }));
     }
   }
@@ -82,13 +84,13 @@ export default function AttendanceCheckin({ courses }: AttendanceCheckinProps) {
           <Card key={course.id} className="border-warning/30 bg-warning/10">
             <CardContent className="flex items-center justify-between py-4 px-5">
               <div className="flex items-center gap-3">
-                <Badge className="bg-destructive text-destructive-foreground animate-pulse">LIVE</Badge>
+                <Badge className="bg-destructive text-destructive-foreground animate-pulse">{t("course.checkin.live")}</Badge>
                 <div>
-                  <p className="font-semibold text-foreground">Live class today!</p>
+                  <p className="font-semibold text-foreground">{t("course.checkin.liveToday")}</p>
                   <p className="text-sm text-muted-foreground">
                     {course.name}
                     {/* courses.class_date is a DATE column — only show a time when one is present. */}
-                    {course.class_date.includes("T") ? ` at ${formatTime(course.class_date)}` : ""}
+                    {course.class_date.includes("T") ? ` ${t("course.checkin.atTime", { time: formatTime(course.class_date) })}` : ""}
                   </p>
                   {error && <p className="text-xs text-destructive mt-1">{error}</p>}
                 </div>
@@ -100,7 +102,7 @@ export default function AttendanceCheckin({ courses }: AttendanceCheckinProps) {
                     <svg className="w-5 h-5 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                     </svg>
-                    Checked in at {formatTime(state.checked_in_at!)}
+                    {t("course.checkin.checkedInAt", { time: formatTime(state.checked_in_at!) })}
                   </span>
                 ) : (
                   <Button
@@ -108,7 +110,7 @@ export default function AttendanceCheckin({ courses }: AttendanceCheckinProps) {
                     disabled={loading}
                     className="bg-warning hover:bg-warning/90 text-warning-foreground"
                   >
-                    {loading ? "Checking in..." : "Check In"}
+                    {loading ? t("course.checkin.checkingIn") : t("course.checkin.checkIn")}
                   </Button>
                 )}
               </div>

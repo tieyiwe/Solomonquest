@@ -39,6 +39,7 @@ import {
 import { toast } from "sonner";
 import { QuizBankTools } from "@/components/quiz/QuizBankTools";
 import { HelpLink } from "@/help/components/HelpLink";
+import { t } from "@/i18n";
 
 async function apiFetch(url: string, options: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
@@ -94,13 +95,17 @@ interface Analytics {
   attempt_count: number;
 }
 
-export const questionTypeLabels: Record<QuestionType, string> = {
-  multiple_choice: "Multiple Choice",
-  true_false: "True / False",
-  short_answer: "Short Answer",
-  essay: "Essay",
-  fill_blank: "Fill in the Blank",
-};
+export const QUESTION_TYPES: QuestionType[] = ["multiple_choice", "true_false", "short_answer", "essay", "fill_blank"];
+
+/** "Multiple Choice", "True / False"… in the current language. */
+export function questionTypeLabel(type: QuestionType | string): string {
+  return (QUESTION_TYPES as string[]).includes(type) ? t(`quiz.builder.types.${type}`) : type;
+}
+
+/** True/False options are stored as the literal "True"/"False" (graded on that text); show them translated. */
+function trueFalseLabel(text: string): string {
+  return text === "True" ? t("quiz.builder.true") : text === "False" ? t("quiz.builder.false") : text;
+}
 
 function makeId() {
   return Math.random().toString(36).slice(2, 9);
@@ -218,14 +223,14 @@ export function QuestionCard({
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <span className="text-sm font-semibold text-muted-foreground shrink-0">Q{index + 1}</span>
             <Badge variant="outline" className="text-xs shrink-0">
-              {questionTypeLabels[question.type]}
+              {questionTypeLabel(question.type)}
             </Badge>
             {question.text && (
               <span className="text-sm text-foreground truncate">{question.text}</span>
             )}
           </div>
           <div className="flex items-center gap-1 shrink-0 ml-auto">
-            <Button aria-label="Move up"
+            <Button aria-label={t("course.modules.moveUp")}
               variant="ghost"
               size="icon"
               className="h-7 w-7"
@@ -234,7 +239,7 @@ export function QuestionCard({
             >
               <ArrowUp className="h-3.5 w-3.5" />
             </Button>
-            <Button aria-label="Move down"
+            <Button aria-label={t("course.modules.moveDown")}
               variant="ghost"
               size="icon"
               className="h-7 w-7"
@@ -248,10 +253,11 @@ export function QuestionCard({
               size="icon"
               className="h-7 w-7"
               onClick={() => setExpanded(!expanded)}
+              aria-label={expanded ? t("quiz.builder.collapse") : t("quiz.builder.expand")}
             >
               {expanded ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />}
             </Button>
-            <Button aria-label="Delete"
+            <Button aria-label={t("common.delete")}
               variant="ghost"
               size="icon"
               className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10"
@@ -267,17 +273,17 @@ export function QuestionCard({
         <CardContent className="space-y-4 pt-0">
           <div className="flex gap-4">
             <div className="flex-1 space-y-1.5">
-              <Label htmlFor="teacherquizbuilder-question-text" className="text-xs">Question Text</Label>
+              <Label htmlFor="teacherquizbuilder-question-text" className="text-xs">{t("quiz.builder.questionText")}</Label>
               <Textarea id="teacherquizbuilder-question-text"
                 value={question.text}
                 onChange={(e) => onUpdate({ ...question, text: e.target.value })}
-                placeholder="Enter your question here..."
+                placeholder={t("quiz.builder.questionPlaceholder")}
                 rows={2}
                 className="resize-none"
               />
             </div>
             <div className="w-24 space-y-1.5 shrink-0">
-              <Label htmlFor="teacherquizbuilder-points" className="text-xs">Points</Label>
+              <Label htmlFor="teacherquizbuilder-points" className="text-xs">{t("assignment.form.points")}</Label>
               <Input id="teacherquizbuilder-points"
                 type="number"
                 min={0}
@@ -291,11 +297,11 @@ export function QuestionCard({
           {question.type === "multiple_choice" && (
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">
-                Answer Options (click circle to mark correct)
+                {t("quiz.builder.answerOptions")}
               </Label>
               {question.options.map((option, i) => (
                 <div key={option.id} className="flex items-center gap-2">
-                  <button type="button" onClick={() => setCorrectOption(option.id)} className="shrink-0">
+                  <button type="button" onClick={() => setCorrectOption(option.id)} className="shrink-0" aria-label={t("quiz.builder.markCorrect")} aria-pressed={option.isCorrect}>
                     {option.isCorrect ? (
                       <CheckCircle2 className="h-5 w-5 text-success" />
                     ) : (
@@ -305,20 +311,20 @@ export function QuestionCard({
                   <Input
                     value={option.text}
                     onChange={(e) => updateOptionText(option.id, e.target.value)}
-                    placeholder={`Option ${String.fromCharCode(65 + i)}`}
+                    placeholder={t("quiz.builder.optionN", { letter: String.fromCharCode(65 + i) })}
                     className="h-8 text-sm"
                   />
                 </div>
               ))}
               {question.options.filter((o) => o.isCorrect).length === 0 && (
-                <p className="text-xs text-warning">Please mark a correct answer.</p>
+                <p className="text-xs text-warning">{t("quiz.builder.markCorrectWarning")}</p>
               )}
             </div>
           )}
 
           {question.type === "true_false" && (
             <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">Correct Answer</Label>
+              <Label className="text-xs text-muted-foreground">{t("quiz.builder.correctAnswer")}</Label>
               <div className="flex gap-3">
                 {question.options.map((option) => (
                   <button
@@ -336,7 +342,7 @@ export function QuestionCard({
                     ) : (
                       <Circle className="h-4 w-4" />
                     )}
-                    {option.text}
+                    {trueFalseLabel(option.text)}
                   </button>
                 ))}
               </div>
@@ -347,36 +353,36 @@ export function QuestionCard({
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">
                 {question.type === "short_answer"
-                  ? "Expected Answer (for reference)"
-                  : "Grading Rubric / Notes"}
+                  ? t("quiz.builder.expectedAnswer")
+                  : t("quiz.builder.gradingNotes")}
               </Label>
               <Textarea
                 value={question.correctAnswer || ""}
                 onChange={(e) => onUpdate({ ...question, correctAnswer: e.target.value })}
                 placeholder={
                   question.type === "short_answer"
-                    ? "Enter expected answer..."
-                    : "Enter grading rubric..."
+                    ? t("quiz.builder.expectedPlaceholder")
+                    : t("quiz.builder.rubricPlaceholder")
                 }
                 rows={question.type === "essay" ? 3 : 2}
                 className="resize-none text-sm"
               />
               {question.type === "essay" && (
-                <p className="text-xs text-muted-foreground">Essay questions require manual grading.</p>
+                <p className="text-xs text-muted-foreground">{t("quiz.builder.essayManual")}</p>
               )}
             </div>
           )}
 
           {question.type === "fill_blank" && (
             <div className="space-y-1.5">
-              <Label htmlFor="teacherquizbuilder-correct-answer-s" className="text-xs text-muted-foreground">Correct Answer(s)</Label>
+              <Label htmlFor="teacherquizbuilder-correct-answer-s" className="text-xs text-muted-foreground">{t("quiz.builder.correctAnswers")}</Label>
               <Input id="teacherquizbuilder-correct-answer-s"
                 value={question.correctAnswer || ""}
                 onChange={(e) => onUpdate({ ...question, correctAnswer: e.target.value })}
-                placeholder="Correct answer (separate multiple with commas)"
+                placeholder={t("quiz.builder.correctAnswersPlaceholder")}
               />
               <p className="text-xs text-muted-foreground">
-                Use underscores in the question text to indicate blanks (e.g. "The capital is ___.")
+                {t("quiz.builder.blankHint")}
               </p>
             </div>
           )}
@@ -405,8 +411,8 @@ function CreateQuizForm({ courses, onCreated, onCancel }: CreateQuizFormProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) { toast.error("Please enter a quiz title"); return; }
-    if (!courseId) { toast.error("Please select a course"); return; }
+    if (!title.trim()) { toast.error(t("quiz.builder.errTitle")); return; }
+    if (!courseId) { toast.error(t("teacher.reminders.errCourse")); return; }
 
     setSaving(true);
     try {
@@ -428,10 +434,10 @@ function CreateQuizForm({ courses, onCreated, onCancel }: CreateQuizFormProps) {
         ...payload,
         is_published: false,
       };
-      toast.success("Quiz created");
+      toast.success(t("quiz.builder.created"));
       onCreated(quiz);
     } catch {
-      toast.error("Failed to create quiz");
+      toast.error(t("quiz.builder.createError"));
     } finally {
       setSaving(false);
     }
@@ -440,37 +446,37 @@ function CreateQuizForm({ courses, onCreated, onCancel }: CreateQuizFormProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Create New Quiz</CardTitle>
-        <CardDescription>Set up quiz details before adding questions.</CardDescription>
+        <CardTitle>{t("quiz.builder.createNew")}</CardTitle>
+        <CardDescription>{t("quiz.builder.createNewHint")}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="quiz-title">Title</Label>
+            <Label htmlFor="quiz-title">{t("course.modules.title")}</Label>
             <Input
               id="quiz-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Chapter 3 Quiz"
+              placeholder={t("quiz.builder.titlePlaceholder")}
               required
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="quiz-description">Description</Label>
+            <Label htmlFor="quiz-description">{t("assignment.form.description")}</Label>
             <Textarea
               id="quiz-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Optional description..."
+              placeholder={t("quiz.builder.descriptionPlaceholder")}
               rows={2}
               className="resize-none"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="teacherquizbuilder-course">Course</Label>
+            <Label htmlFor="teacherquizbuilder-course">{t("teacher.attendance.course")}</Label>
             <Select value={courseId} onValueChange={setCourseId}>
               <SelectTrigger id="teacherquizbuilder-course">
-                <SelectValue placeholder="Select a course..." />
+                <SelectValue placeholder={t("teacher.attendance.selectCoursePlaceholder")} />
               </SelectTrigger>
               <SelectContent>
                 {courses.map((c) => (
@@ -483,47 +489,48 @@ function CreateQuizForm({ courses, onCreated, onCancel }: CreateQuizFormProps) {
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="time-limit">Time Limit (minutes)</Label>
+              <Label htmlFor="time-limit">{t("quiz.builder.timeLimit")}</Label>
               <Input
                 id="time-limit"
                 type="number"
                 min={1}
                 value={timeLimitMinutes}
                 onChange={(e) => setTimeLimitMinutes(e.target.value)}
-                placeholder="No limit"
+                placeholder={t("quiz.builder.noLimit")}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="attempt-limit">Attempt Limit</Label>
+              <Label htmlFor="attempt-limit">{t("quiz.builder.attemptLimit")}</Label>
               <Input
                 id="attempt-limit"
                 type="number"
                 min={1}
                 value={attemptLimit}
                 onChange={(e) => setAttemptLimit(e.target.value)}
-                placeholder="Unlimited"
+                placeholder={t("quiz.builder.unlimited")}
               />
             </div>
           </div>
           <div className="flex items-center justify-between py-2">
             <div>
-              <div className="text-sm font-medium">Release Scores Immediately</div>
+              <div className="text-sm font-medium">{t("quiz.builder.releaseScores")}</div>
               <div className="text-xs text-muted-foreground">
-                Students see their score right after submission
+                {t("quiz.builder.releaseScoresHint")}
               </div>
             </div>
             <Switch
               checked={releaseScoresImmediately}
               onCheckedChange={setReleaseScoresImmediately}
+              aria-label={t("quiz.builder.releaseScores")}
             />
           </div>
           <div className="flex gap-2 pt-2">
             <Button type="submit" disabled={saving}>
               {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              Create Quiz
+              {t("course.detail.createQuiz")}
             </Button>
             <Button type="button" variant="outline" onClick={onCancel}>
-              Cancel
+              {t("common.cancel")}
             </Button>
           </div>
         </form>
@@ -560,7 +567,7 @@ function AnalyticsPanel({ quizId }: { quizId: string }) {
   if (!analytics) {
     return (
       <div className="text-center py-12 text-muted-foreground text-sm">
-        No analytics data available yet.
+        {t("quiz.builder.noAnalytics")}
       </div>
     );
   }
@@ -575,13 +582,13 @@ function AnalyticsPanel({ quizId }: { quizId: string }) {
                 ? `${Math.round(analytics.average_score)}%`
                 : "—"}
             </div>
-            <div className="text-sm text-muted-foreground mt-1">Average Score</div>
+            <div className="text-sm text-muted-foreground mt-1">{t("quiz.builder.averageScore")}</div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-6">
             <div className="text-3xl font-bold text-primary">{analytics.attempt_count}</div>
-            <div className="text-sm text-muted-foreground mt-1">Total Attempts</div>
+            <div className="text-sm text-muted-foreground mt-1">{t("quiz.builder.totalAttempts")}</div>
           </CardContent>
         </Card>
       </div>
@@ -620,11 +627,11 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
       if (!res.ok) throw new Error();
       const updated = await res.json();
       onPublished({ ...quiz, is_published: true, ...updated });
-      toast.success("Quiz published successfully");
+      toast.success(t("quiz.builder.publishedSuccess"));
     } catch {
       // Optimistically mark published
       onPublished({ ...quiz, is_published: true });
-      toast.success("Quiz published");
+      toast.success(t("quiz.builder.published"));
     } finally {
       setPublishing(false);
     }
@@ -650,7 +657,7 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        toast.error(body.error ?? "Failed to add question");
+        toast.error(body.error ?? t("quiz.builder.addQuestionError"));
         return;
       }
       const saved = await res.json();
@@ -659,7 +666,7 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
       // real row instead of the client-generated placeholder id.
       setQuestions((prev) => [...prev, { ...q, id: saved.id ?? q.id }]);
     } catch {
-      toast.error("Failed to add question");
+      toast.error(t("quiz.builder.addQuestionError"));
     } finally {
       setSavingQuestion(false);
       setAddingType(null);
@@ -675,10 +682,10 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        toast.error(body.error ?? "Failed to save question");
+        toast.error(body.error ?? t("quiz.builder.saveQuestionError"));
       }
     } catch {
-      toast.error("Failed to save question");
+      toast.error(t("quiz.builder.saveQuestionError"));
     }
   };
 
@@ -703,8 +710,8 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
   };
 
   const tabs = [
-    { key: "questions" as const, label: "Questions", icon: ClipboardList },
-    { key: "analytics" as const, label: "Analytics", icon: BarChart2 },
+    { key: "questions" as const, label: t("quiz.builder.questions"), icon: ClipboardList },
+    { key: "analytics" as const, label: t("teacher.nav.analytics"), icon: BarChart2 },
   ];
 
   return (
@@ -718,23 +725,23 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
           <div className="flex items-center gap-2 mt-2">
             {quiz.is_published ? (
               <Badge variant="default" className="gap-1">
-                <Check className="h-3 w-3" /> Published
+                <Check className="h-3 w-3" /> {t("course.modules.published")}
               </Badge>
             ) : (
-              <Badge variant="secondary">Draft</Badge>
+              <Badge variant="secondary">{t("course.modules.draft")}</Badge>
             )}
             {quiz.time_limit_minutes && (
-              <Badge variant="outline">{quiz.time_limit_minutes} min</Badge>
+              <Badge variant="outline">{t("quiz.minutes", { count: quiz.time_limit_minutes })}</Badge>
             )}
             {quiz.attempt_limit && (
-              <Badge variant="outline">{quiz.attempt_limit} attempt(s)</Badge>
+              <Badge variant="outline">{t("quiz.builder.attempts", { count: quiz.attempt_limit })}</Badge>
             )}
           </div>
         </div>
         {!quiz.is_published && (
           <Button onClick={handlePublish} disabled={publishing} className="shrink-0">
             {publishing && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            Publish
+            {t("course.detail.publish")}
           </Button>
         )}
       </div>
@@ -761,12 +768,12 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
           {/* Add question panel */}
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm">Add Question</CardTitle>
+              <CardTitle className="text-sm">{t("quiz.builder.addQuestion")}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="flex flex-wrap gap-2">
-                {(Object.entries(questionTypeLabels) as [QuestionType, string][]).map(
-                  ([type, label]) => (
+                {QUESTION_TYPES.map(
+                  (type) => (
                     <Button
                       key={type}
                       variant="outline"
@@ -783,7 +790,7 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
                       ) : (
                         <Plus className="h-3 w-3 mr-1" />
                       )}
-                      {label}
+                      {questionTypeLabel(type)}
                     </Button>
                   )
                 )}
@@ -827,9 +834,9 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
             <Card className="border-dashed">
               <CardContent className="text-center py-12">
                 <ClipboardList className="h-10 w-10 mx-auto text-muted-foreground/50 mb-3" />
-                <p className="text-base font-medium mb-1">No questions yet</p>
+                <p className="text-base font-medium mb-1">{t("quiz.builder.noQuestions")}</p>
                 <p className="text-sm text-muted-foreground">
-                  Click a question type above to get started.
+                  {t("quiz.builder.noQuestionsHint")}
                 </p>
               </CardContent>
             </Card>
@@ -897,15 +904,15 @@ export default function TeacherQuizBuilder() {
           <Button variant="ghost" size="sm" asChild className="mb-3 -ml-2 text-muted-foreground">
             <Link href="/dashboard/teacher">
               <ArrowLeft className="mr-2 h-4 w-4" />
-              Dashboard
+              {t("teacher.nav.dashboard")}
             </Link>
           </Button>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">Quiz Builder</h1>
-            <HelpLink slug="teacher-quiz-builder" label="How to build a quiz" />
+            <h1 className="text-2xl font-bold tracking-tight">{t("quiz.builder.title")}</h1>
+            <HelpLink slug="teacher-quiz-builder" label={t("quiz.builder.helpLabel")} />
           </div>
           <p className="text-muted-foreground mt-1">
-            Create and manage quizzes for your courses.
+            {t("quiz.builder.description")}
           </p>
         </div>
 
@@ -913,13 +920,13 @@ export default function TeacherQuizBuilder() {
           {/* Left: quiz list */}
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">Course</Label>
+              <Label className="text-xs text-muted-foreground">{t("teacher.attendance.course")}</Label>
               {loadingCourses ? (
                 <Skeleton className="h-9 w-full" />
               ) : (
                 <Select value={selectedCourseId} onValueChange={setSelectedCourseId}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select a course..." />
+                    <SelectValue placeholder={t("teacher.attendance.selectCoursePlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
                     {courses.map((c) => (
@@ -942,7 +949,7 @@ export default function TeacherQuizBuilder() {
               disabled={!selectedCourseId}
             >
               <Plus className="h-4 w-4 mr-2" />
-              Create Quiz
+              {t("course.detail.createQuiz")}
             </Button>
 
             <div className="space-y-1">
@@ -954,7 +961,7 @@ export default function TeacherQuizBuilder() {
               ) : quizzes.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground text-sm border border-dashed rounded-lg">
                   <BookOpen className="h-8 w-8 mx-auto mb-2 opacity-40" />
-                  No quizzes yet
+                  {t("course.detail.noQuizzesTitle")}
                 </div>
               ) : (
                 quizzes.map((quiz) => (
@@ -974,17 +981,17 @@ export default function TeacherQuizBuilder() {
                       <span className="text-sm font-medium truncate">{quiz.title}</span>
                       {quiz.is_published ? (
                         <Badge variant="default" className="text-xs shrink-0">
-                          Published
+                          {t("course.modules.published")}
                         </Badge>
                       ) : (
                         <Badge variant="secondary" className="text-xs shrink-0">
-                          Draft
+                          {t("course.modules.draft")}
                         </Badge>
                       )}
                     </div>
                     {quiz.time_limit_minutes && (
                       <div className="text-xs text-muted-foreground mt-0.5">
-                        {quiz.time_limit_minutes} min
+                        {t("quiz.minutes", { count: quiz.time_limit_minutes })}
                       </div>
                     )}
                   </button>
@@ -1010,7 +1017,7 @@ export default function TeacherQuizBuilder() {
             ) : (
               <div className="flex flex-col items-center justify-center h-64 text-muted-foreground border border-dashed rounded-xl">
                 <ClipboardList className="h-12 w-12 mb-3 opacity-30" />
-                <p className="text-sm">Select a quiz or create a new one</p>
+                <p className="text-sm">{t("quiz.builder.selectQuiz")}</p>
               </div>
             )}
           </div>

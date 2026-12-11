@@ -3,6 +3,7 @@ import { ImageOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SafeImage } from "@/components/common/SafeImage";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { t } from "@/i18n";
 
 /**
  * A deliberately small markdown renderer for lesson bodies. It builds React
@@ -56,12 +57,12 @@ function LessonImage({ src, alt }: { src: string; alt: string }) {
   const fallback = (
     <span
       role="img"
-      aria-label={alt ? `Image unavailable: ${alt}` : "Image unavailable"}
+      aria-label={alt ? t("course.markdown.imageUnavailableAlt", { alt }) : t("course.markdown.imageUnavailable")}
       data-lesson-image-fallback=""
       className="my-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-dashed bg-muted/40 px-3 py-2 align-middle text-sm text-muted-foreground"
     >
       <ImageOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 truncate">{alt ? `Image unavailable: ${alt}` : "Image unavailable"}</span>
+      <span className="min-w-0 truncate">{alt ? t("course.markdown.imageUnavailableAlt", { alt }) : t("course.markdown.imageUnavailable")}</span>
     </span>
   );
   if (failed) return fallback;
@@ -71,7 +72,7 @@ function LessonImage({ src, alt }: { src: string; alt: string }) {
         type="button"
         onClick={() => setOpen(true)}
         className="my-2 block max-w-full cursor-zoom-in rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        aria-label={alt ? `Open image: ${alt}` : "Open image"}
+        aria-label={alt ? t("course.markdown.openImageAlt", { alt }) : t("course.markdown.openImage")}
       >
         <SafeImage
           src={src}
@@ -85,7 +86,7 @@ function LessonImage({ src, alt }: { src: string; alt: string }) {
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-auto max-w-[95vw] border-0 bg-transparent p-0 shadow-none sm:max-w-[95vw]" aria-describedby={undefined}>
-          <DialogTitle className="sr-only">{alt || "Lesson image"}</DialogTitle>
+          <DialogTitle className="sr-only">{alt || t("course.markdown.lessonImage")}</DialogTitle>
           <figure className="flex flex-col items-center gap-2">
             <img src={src} alt={alt} referrerPolicy="no-referrer" className="max-h-[85vh] max-w-full rounded-lg bg-background object-contain" />
             {alt && <figcaption className="rounded bg-background/90 px-2 py-1 text-sm text-foreground">{alt}</figcaption>}

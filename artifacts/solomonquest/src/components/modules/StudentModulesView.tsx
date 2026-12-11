@@ -38,21 +38,22 @@ import {
   type ModuleItem,
   type ModulesResponse,
 } from "./api";
+import { t } from "@/i18n";
 
 const itemIcon = { lesson: BookOpen, assignment: ClipboardList, quiz: FileQuestion } as const;
-const itemLabel = { lesson: "Lesson", assignment: "Assignment", quiz: "Quiz" } as const;
+const itemLabelKey = { lesson: "course.modules.itemType.lesson", assignment: "course.modules.itemType.assignment", quiz: "course.modules.itemType.quiz" } as const;
 
 export function CourseProgressSummary({ progress, className }: { progress: CourseProgress; className?: string }) {
   return (
     <div className={cn("rounded-xl border bg-card p-4", className)} data-testid="course-progress">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-sm font-medium">Course progress</p>
+        <p className="text-sm font-medium">{t("course.modules.courseProgress")}</p>
         <p className="font-serif text-2xl font-semibold tabular-nums">{progress.percent}%</p>
       </div>
       <Progress value={progress.percent} className="mt-2 h-2" />
       <p className="mt-1.5 text-xs text-muted-foreground">
-        {progress.completedItems} of {progress.totalItems} items complete
-        {progress.completedAt ? " · Course complete" : ""}
+        {t("course.modules.itemsComplete", { done: progress.completedItems, total: progress.totalItems })}
+        {progress.completedAt ? ` · ${t("course.modules.courseComplete")}` : ""}
       </p>
     </div>
   );
@@ -82,9 +83,9 @@ export function StudentModulesView({
   );
 
   if (isLoading) return <LoadingRows rows={4} />;
-  if (error) return <EmptyState compact icon={Layers} title="Modules couldn't load" description={(error as Error).message} />;
+  if (error) return <EmptyState compact icon={Layers} title={t("course.modules.loadError")} description={(error as Error).message} />;
   if (modules.length === 0) {
-    return <EmptyState icon={Layers} title="No modules yet" description="Your instructor hasn't published any modules for this course." />;
+    return <EmptyState icon={Layers} title={t("course.modules.emptyTitle")} description={t("course.modules.emptyStudent")} />;
   }
 
   if (lessonId) {
@@ -131,7 +132,7 @@ function ItemLink({
 }) {
   if (item.locked) {
     return (
-      <div className={cn(className, "cursor-not-allowed opacity-70")} aria-disabled="true" title={item.lockReason ?? "Locked"}>
+      <div className={cn(className, "cursor-not-allowed opacity-70")} aria-disabled="true" title={item.lockReason ?? t("course.modules.locked")}>
         {children}
       </div>
     );
@@ -171,15 +172,15 @@ function ModuleOutline({
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gold">Module {index + 1}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gold">{t("course.modules.moduleN", { n: index + 1 })}</p>
             <h3 className="font-serif text-lg font-semibold leading-tight break-words">{m.title}</h3>
             {m.description && <p className="mt-0.5 text-sm text-muted-foreground">{m.description}</p>}
           </div>
           <div className="shrink-0 text-right">
             {m.locked ? (
-              <Badge variant="outline" className="gap-1"><Lock className="h-3 w-3" /> Locked</Badge>
+              <Badge variant="outline" className="gap-1"><Lock className="h-3 w-3" /> {t("course.modules.locked")}</Badge>
             ) : m.completed && m.totalItems ? (
-              <Badge className="gap-1 bg-success/10 text-success border border-success/30"><CheckCircle2 className="h-3 w-3" /> Done</Badge>
+              <Badge className="gap-1 bg-success/10 text-success border border-success/30"><CheckCircle2 className="h-3 w-3" /> {t("course.modules.done")}</Badge>
             ) : (
               <span className="text-xs text-muted-foreground tabular-nums">{m.completedItems ?? 0}/{m.totalItems ?? 0}</span>
             )}
@@ -192,7 +193,7 @@ function ModuleOutline({
       </CardHeader>
       <CardContent className="pt-0">
         {m.items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing here yet.</p>
+          <p className="text-sm text-muted-foreground">{t("course.modules.nothingYet")}</p>
         ) : (
           <ol className="divide-y rounded-lg border">
             {m.items.map((item) => {
@@ -207,18 +208,18 @@ function ModuleOutline({
                   >
                     <span className="shrink-0">
                       {item.completed ? (
-                        <CheckCircle2 className="h-5 w-5 text-success" aria-label="Complete" />
+                        <CheckCircle2 className="h-5 w-5 text-success" aria-label={t("course.modules.complete")} />
                       ) : item.locked ? (
-                        <Lock className="h-5 w-5 text-muted-foreground" aria-label="Locked" />
+                        <Lock className="h-5 w-5 text-muted-foreground" aria-label={t("course.modules.locked")} />
                       ) : (
-                        <Circle className="h-5 w-5 text-muted-foreground/50" aria-label="Not started" />
+                        <Circle className="h-5 w-5 text-muted-foreground/50" aria-label={t("course.modules.notStarted")} />
                       )}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{item.title}</span>
                       <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                        <Icon className="h-3 w-3" /> {itemLabel[item.itemType]}
-                        {item.hasVideo && <><span>·</span><Video className="h-3 w-3" /> video</>}
+                        <Icon className="h-3 w-3" /> {t(itemLabelKey[item.itemType])}
+                        {item.hasVideo && <><span>·</span><Video className="h-3 w-3" /> {t("course.modules.video")}</>}
                         {item.locked && item.lockReason && <span className="basis-full sm:basis-auto">· {item.lockReason}</span>}
                       </span>
                     </span>
@@ -251,7 +252,7 @@ function NavButton({
     <>
       {dir === "prev" && <ChevronLeft className="mr-1 h-4 w-4 shrink-0" />}
       <span className="min-w-0 truncate">
-        <span className="hidden sm:inline">{dir === "prev" ? "Previous: " : "Next: "}</span>
+        <span className="hidden sm:inline">{dir === "prev" ? t("course.modules.previousPrefix") : t("course.modules.nextPrefix")}</span>
         {item.title}
       </span>
       {dir === "next" && (item.locked ? <Lock className="ml-1 h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="ml-1 h-4 w-4 shrink-0" />)}
@@ -260,7 +261,7 @@ function NavButton({
   const cls = cn("max-w-[48%] sm:max-w-[45%]", dir === "next" && "ml-auto");
   if (item.locked) {
     return (
-      <Button variant="outline" size="sm" className={cls} disabled title={item.lockReason ?? "Locked"}>
+      <Button variant="outline" size="sm" className={cls} disabled title={item.lockReason ?? t("course.modules.locked")}>
         {label}
       </Button>
     );
@@ -327,7 +328,7 @@ function LessonReader({
         qc.invalidateQueries({ queryKey: modulesKey(courseId) }),
         qc.invalidateQueries({ queryKey: ["my-course-progress"] }),
       ]);
-      if (complete) toast.success(source === "video" ? "Video watched — lesson complete" : "Lesson marked complete");
+      if (complete) toast.success(source === "video" ? t("course.modules.toastVideoComplete") : t("course.modules.toastMarkedComplete"));
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -342,7 +343,7 @@ function LessonReader({
   return (
     <div className="space-y-4" data-testid="lesson-reader">
       <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={onBack}>
-        <ArrowLeft className="mr-2 h-4 w-4" /> All modules
+        <ArrowLeft className="mr-2 h-4 w-4" /> {t("course.modules.allModules")}
       </Button>
 
       {isLoading ? (
@@ -350,9 +351,9 @@ function LessonReader({
       ) : error ? (
         <EmptyState
           icon={error.status === 403 ? Lock : BookOpen}
-          title={error.status === 403 ? "This lesson is locked" : "Lesson unavailable"}
+          title={error.status === 403 ? t("course.modules.lessonLocked") : t("course.modules.lessonUnavailable")}
           description={error.message}
-          action={<Button size="sm" variant="outline" onClick={onBack}>Back to modules</Button>}
+          action={<Button size="sm" variant="outline" onClick={onBack}>{t("course.modules.backToModules")}</Button>}
         />
       ) : lesson ? (
         <article className="space-y-5">
@@ -361,7 +362,7 @@ function LessonReader({
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-serif text-2xl font-semibold leading-tight sm:text-3xl">{lesson.title}</h2>
               {lesson.completed && (
-                <Badge className="gap-1 bg-success/10 text-success border border-success/30"><CheckCircle2 className="h-3 w-3" /> Complete</Badge>
+                <Badge className="gap-1 bg-success/10 text-success border border-success/30"><CheckCircle2 className="h-3 w-3" /> {t("course.modules.complete")}</Badge>
               )}
             </div>
           </header>
@@ -391,7 +392,7 @@ function LessonReader({
 
           {lesson.attachments.length > 0 && (
             <div className="space-y-2">
-              <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Paperclip className="h-4 w-4" /> Attachments</h3>
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Paperclip className="h-4 w-4" /> {t("course.modules.attachments")}</h3>
               <ul className="grid gap-2 sm:grid-cols-2">
                 {lesson.attachments.map((a) => (
                   <li key={a.url}>
@@ -413,19 +414,19 @@ function LessonReader({
           <div className="flex flex-col gap-2 rounded-xl border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
             {lesson.completed ? (
               <>
-                <p className="flex items-center gap-2 text-sm"><CheckCircle2 className="h-4 w-4 text-success" /> You've completed this lesson.</p>
+                <p className="flex items-center gap-2 text-sm"><CheckCircle2 className="h-4 w-4 text-success" /> {t("course.modules.youCompleted")}</p>
                 <Button variant="ghost" size="sm" disabled={saving} onClick={() => setComplete(false)}>
-                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Mark as not complete
+                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> {t("course.modules.markNotComplete")}
                 </Button>
               </>
             ) : (
               <>
                 <p className="text-sm text-muted-foreground">
-                  {canComplete ? "Finished reading? Mark it complete to track your progress." : "Watch the whole video to complete this lesson."}
+                  {canComplete ? t("course.modules.finishedReading") : t("course.modules.watchWholeVideo")}
                 </p>
                 <Button disabled={saving || !canComplete} onClick={() => setComplete(true)} className="sm:shrink-0">
                   {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
-                  Mark complete
+                  {t("course.modules.markComplete")}
                 </Button>
               </>
             )}
@@ -433,7 +434,7 @@ function LessonReader({
         </article>
       ) : null}
 
-      <nav className="flex items-center gap-2 border-t pt-4" aria-label="Lesson navigation">
+      <nav className="flex items-center gap-2 border-t pt-4" aria-label={t("course.modules.lessonNavigation")}>
         <NavButton entry={prev} dir="prev" onNavigate={onNavigate} onOpenAssignment={onOpenAssignment} />
         <NavButton entry={next} dir="next" onNavigate={onNavigate} onOpenAssignment={onOpenAssignment} />
       </nav>

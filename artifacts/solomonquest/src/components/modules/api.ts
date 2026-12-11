@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { t } from "@/i18n";
 
 // Mirrors the camelCase shapes produced by api-server routes/course-modules.ts
 // and lib/courseProgress.ts. Keep in sync when adding fields.
@@ -119,7 +120,7 @@ export async function modulesApi<T>(path: string, init?: { method?: string; body
   if (res.status === 204) return undefined as T;
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new ApiError(res.status, (json as { error?: string }).error ?? `Request failed (${res.status})`, json as Record<string, unknown>);
+    throw new ApiError(res.status, (json as { error?: string }).error ?? t("course.errors.requestFailed", { status: String(res.status) }), json as Record<string, unknown>);
   }
   return json as T;
 }

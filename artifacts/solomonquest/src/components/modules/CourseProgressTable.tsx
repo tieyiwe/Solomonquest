@@ -8,15 +8,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, LoadingRows } from "@/components/common/States";
 import { modulesApi, progressKey, type StudentProgressRow } from "./api";
+import { t } from "@/i18n";
+import { formatDate as fmtDate } from "@/i18n/format";
 
 function name(r: StudentProgressRow) {
-  return [r.firstName, r.lastName].filter(Boolean).join(" ") || r.email || "Student";
+  return [r.firstName, r.lastName].filter(Boolean).join(" ") || r.email || t("common.roles.student");
 }
 
 function formatDate(iso: string | null) {
   if (!iso) return null;
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return fmtDate(iso) || null;
 }
 
 /** Per-student module completion for teachers / admins. */
@@ -40,19 +41,19 @@ export function CourseProgressTable({ courseId }: { courseId: string }) {
       <CardHeader className="pb-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <CardTitle className="font-serif text-xl">Student progress</CardTitle>
+            <CardTitle className="font-serif text-xl">{t("course.progress.title")}</CardTitle>
             <CardDescription>
-              Completion across published modules: lessons marked complete, assignments submitted, quizzes attempted.
+              {t("course.progress.description")}
             </CardDescription>
           </div>
           {rows.length > 0 && (
             <div className="flex gap-4 text-sm">
               <div>
-                <p className="text-xs text-muted-foreground">Average</p>
+                <p className="text-xs text-muted-foreground">{t("course.progress.average")}</p>
                 <p className="font-semibold">{avg}%</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Completed</p>
+                <p className="text-xs text-muted-foreground">{t("course.progress.completed")}</p>
                 <p className="font-semibold">{finished} / {rows.length}</p>
               </div>
             </div>
@@ -63,15 +64,15 @@ export function CourseProgressTable({ courseId }: { courseId: string }) {
         {isLoading ? (
           <LoadingRows rows={3} />
         ) : error ? (
-          <EmptyState compact icon={TrendingUp} title="Progress couldn't load" description={(error as Error).message} />
+          <EmptyState compact icon={TrendingUp} title={t("course.progress.loadError")} description={(error as Error).message} />
         ) : rows.length === 0 ? (
-          <EmptyState compact icon={TrendingUp} title="No enrolled students" description="Progress appears here once students are enrolled." />
+          <EmptyState compact icon={TrendingUp} title={t("course.progress.emptyTitle")} description={t("course.progress.emptyBody")} />
         ) : (
           <div className="space-y-3">
             {rows.length > 6 && (
               <div className="relative max-w-xs">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search students" className="pl-8" aria-label="Search students" />
+                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("course.progress.searchStudents")} className="pl-8" aria-label={t("course.progress.searchStudents")} />
               </div>
             )}
             {/* Phone: stacked list */}
@@ -84,8 +85,8 @@ export function CourseProgressTable({ courseId }: { courseId: string }) {
                   </div>
                   <Progress value={r.percent} className="mt-2 h-1.5" />
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {r.completedItems} of {r.totalItems} items
-                    {r.completedAt ? ` · completed ${formatDate(r.completedAt)}` : ""}
+                    {t("course.progress.itemsOf", { done: r.completedItems, total: r.totalItems })}
+                    {r.completedAt ? ` · ${t("course.progress.completedOn", { date: formatDate(r.completedAt) })}` : ""}
                   </p>
                 </li>
               ))}
@@ -94,10 +95,10 @@ export function CourseProgressTable({ courseId }: { courseId: string }) {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Student</TableHead>
-                    <TableHead className="w-[40%]">Progress</TableHead>
-                    <TableHead className="text-right">Items</TableHead>
-                    <TableHead className="text-right">Completed</TableHead>
+                    <TableHead>{t("common.roles.student")}</TableHead>
+                    <TableHead className="w-[40%]">{t("course.progress.progress")}</TableHead>
+                    <TableHead className="text-right">{t("course.progress.items")}</TableHead>
+                    <TableHead className="text-right">{t("course.progress.completed")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
