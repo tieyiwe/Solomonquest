@@ -444,31 +444,129 @@ html, body {
   padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
 }
 
-/* ─── Home hero slideshow ─────────────────────────────────────────────────── */
-@keyframes hero-kenburns {
-  from { transform: scale(1.04) translate3d(0, 0, 0); }
-  to   { transform: scale(1.14) translate3d(-1.5%, -1%, 0); }
+/* ─── Public pages ("quiet luxury") ───────────────────────────────────────────
+   Tokens used only by the public pages (home, sign-in, onboarding, verify,
+   school pages' platform chrome). They sit beside the app tokens above and do
+   not change any dashboard. Contrast (WCAG 2.1):
+     light  ink #141d33 / paper #faf7f0 15.7:1 · ink-soft #4b5266 7.3:1 (6.7 on paper-2)
+            gold-ink #7f6027 on paper 5.6:1 (5.2 on paper-2) · verdant #2e5e4e 6.9:1
+     dark   ink #efe9dc / paper #0b101d 15.6:1 · ink-soft #aab0bd 8.3:1 on paper-2
+            gold-ink #d6b673 9.8:1 · verdant #86bfa9 8.7:1
+     gold fill #c9a054 carries ink #141d33 text at 6.9:1. */
+:root {
+  --paper: #faf7f0;
+  --paper-2: #f3eee3;
+  --paper-card: #fffdf9;
+  --ink: #141d33;
+  --ink-soft: #4b5266;
+  --gold-ink: #7f6027;
+  --gold-fill: #c9a054;
+  --hairline: #e3dccd;
+  --verdant: #2e5e4e;
+  --night: #0e1527;
 }
-@keyframes hero-rise {
-  from { opacity: 0; transform: translate3d(0, 18px, 0); }
-  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+.dark {
+  --paper: #0b101d;
+  --paper-2: #0f1627;
+  --paper-card: #131b2e;
+  --ink: #efe9dc;
+  --ink-soft: #aab0bd;
+  --gold-ink: #d6b673;
+  --hairline: #232c41;
+  --verdant: #86bfa9;
+  --night: #080c17;
 }
-@keyframes hero-progress {
-  from { width: 0%; }
-  to   { width: 100%; }
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-paper-card: var(--paper-card);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-gold-ink: var(--gold-ink);
+  --color-gold-fill: var(--gold-fill);
+  --color-hairline: var(--hairline);
+  --color-verdant: var(--verdant);
+  --color-night: var(--night);
 }
-.hero-kenburns { animation: hero-kenburns 9s ease-out forwards; will-change: transform; }
-.hero-rise > * { animation: hero-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.hero-rise > *:nth-child(2) { animation-delay: 0.08s; }
-.hero-rise > *:nth-child(3) { animation-delay: 0.16s; }
-.hero-rise > *:nth-child(4) { animation-delay: 0.24s; }
-.hero-progress { animation-name: hero-progress; animation-timing-function: linear; animation-fill-mode: forwards; width: 0%; }
-.hero-grain {
+
+/* Type scale (public). Display/H2 scale fluidly between 360px and 1440px. */
+@utility sq-display {
+  font-family: var(--app-font-serif);
+  font-weight: 500;
+  font-size: clamp(2.6rem, 1.55rem + 4.6vw, 5.4rem);
+  line-height: 1.02;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+@utility sq-h2 {
+  font-family: var(--app-font-serif);
+  font-weight: 500;
+  font-size: clamp(2.1rem, 1.5rem + 2.5vw, 3.6rem);
+  line-height: 1.06;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+@utility sq-h3 {
+  font-family: var(--app-font-serif);
+  font-weight: 600;
+  font-size: clamp(1.4rem, 1.25rem + 0.5vw, 1.7rem);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+@utility sq-eyebrow {
+  font-family: var(--app-font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+@utility sq-lead {
+  font-size: clamp(1.05rem, 0.98rem + 0.35vw, 1.25rem);
+  line-height: 1.6;
+}
+
+/* Paper grain: a 1.6 KB inline SVG noise, used at very low opacity. */
+.sq-grain, .hero-grain {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-@media (prefers-reduced-motion: reduce) {
-  .hero-kenburns, .hero-rise > *, .hero-progress { animation: none !important; }
+
+/* Serif numerals: Cormorant defaults to old-style figures ("01" reads "OI"). */
+.sq-num { font-variant-numeric: lining-nums tabular-nums; }
+
+/* Gold hairline rule with fading ends */
+.sq-rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--gold-fill) 70%, transparent), transparent);
 }
+
+/* Entrance: short fade-up, staggered by --i. Off for reduced motion. */
+@keyframes sq-rise {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes sq-fill {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+@keyframes sq-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.sq-rise { animation: sq-rise 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 80ms); }
+.sq-fade { animation: sq-fade 500ms ease-out both; animation-delay: calc(var(--i, 0) * 80ms + 200ms); }
+.sq-fill { transform-origin: left; animation: sq-fill 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 90ms + 450ms); }
+@media (prefers-reduced-motion: reduce) {
+  .sq-rise, .sq-fade, .sq-fill { animation: none !important; }
+  html:focus-within { scroll-behavior: auto !important; }
+}
+html:focus-within { scroll-behavior: smooth; }
+
+/* FAQ disclosure marker */
+.sq-faq summary { list-style: none; }
+.sq-faq summary::-webkit-details-marker { display: none; }
+.sq-faq[open] .sq-faq-icon { transform: rotate(45deg); }
 
 /* Native-feeling horizontal swipe rows (home page on phones) */
 @utility no-scrollbar {
