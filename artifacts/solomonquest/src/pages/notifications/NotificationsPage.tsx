@@ -7,6 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Bell, CheckCheck } from "lucide-react";
 import { toast } from "sonner";
 import PageHeader from "@/components/layout/PageHeader";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
 
 interface NotificationItem {
   id: string;
@@ -22,12 +24,12 @@ function timeAgo(dateStr: string): string {
   const diffMin = Math.floor(diffMs / 60000);
   const diffHr = Math.floor(diffMin / 60);
   const diffDay = Math.floor(diffHr / 24);
-  if (diffMin < 1) return "Just now";
-  if (diffMin < 60) return `${diffMin} min ago`;
-  if (diffHr < 24) return `${diffHr}h ago`;
-  if (diffDay === 1) return "Yesterday";
-  if (diffDay < 7) return `${diffDay} days ago`;
-  return new Date(dateStr).toLocaleDateString();
+  if (diffMin < 1) return t("notifications.justNow");
+  if (diffMin < 60) return t("notifications.minAgo", { count: diffMin });
+  if (diffHr < 24) return t("notifications.hoursAgo", { count: diffHr });
+  if (diffDay === 1) return t("common.yesterday");
+  if (diffDay < 7) return t("notifications.daysAgo", { count: diffDay });
+  return formatDate(dateStr, {});
 }
 
 function NotificationsList() {
@@ -39,11 +41,11 @@ function NotificationsList() {
     setIsLoading(true);
     try {
       const res = await fetch("/api/notifications?limit=50");
-      if (!res.ok) throw new Error("Failed to load notifications");
+      if (!res.ok) throw new Error(t("notifications.loadFailed"));
       const data = await res.json();
       setNotifications(data ?? []);
     } catch {
-      toast.error("Failed to load notifications");
+      toast.error(t("notifications.loadFailed"));
     } finally {
       setIsLoading(false);
     }
@@ -58,7 +60,7 @@ function NotificationsList() {
       await fetch("/api/notifications/read-all", { method: "PUT" });
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     } catch {
-      toast.error("Failed to mark as read");
+      toast.error(t("notifications.markFailed"));
     }
   };
 
@@ -74,12 +76,12 @@ function NotificationsList() {
     <div className="space-y-6">
       <PageHeader
         icon={Bell}
-        title="Notifications"
-        description="Everything you've been notified about."
+        title={t("notifications.title")}
+        description={t("notifications.description")}
         actions={
           <Button variant="outline" size="sm" onClick={markAllRead}>
             <CheckCheck className="mr-2 h-4 w-4" />
-            Mark all read
+            {t("notifications.markAllRead")}
           </Button>
         }
       />
@@ -98,7 +100,7 @@ function NotificationsList() {
           ) : notifications.length === 0 ? (
             <div className="text-center py-20 text-muted-foreground">
               <Bell className="h-10 w-10 mx-auto mb-3 opacity-30" />
-              <p className="font-medium">No notifications yet</p>
+              <p className="font-medium">{t("notifications.empty")}</p>
             </div>
           ) : (
             <ul className="divide-y">

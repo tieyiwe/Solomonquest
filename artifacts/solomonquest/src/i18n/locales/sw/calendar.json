@@ -1,0 +1,13 @@
+{
+  "types": {
+    "assignment_due": "Mwisho wa kazi",
+    "video_session": "Kipindi mubashara",
+    "reminder": "Kikumbusho"
+  },
+  "loadFailed": "Imeshindwa kupakia kalenda",
+  "backToDashboard": "Rudi kwenye dashibodi",
+  "title": "Kalenda",
+  "description": "Tarehe za mwisho za kazi, vipindi vya mubashara na vikumbusho mahali pamoja.",
+  "empty_one": "Hakuna kinachokuja katika siku {{count}} ijayo.",
+  "empty_other": "Hakuna kinachokuja katika siku {{count}} zijazo."
+}

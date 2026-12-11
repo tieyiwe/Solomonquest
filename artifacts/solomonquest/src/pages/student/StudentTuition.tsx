@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { CreditCard, Loader2, Wallet } from "lucide-react";
-import { format, parseISO } from "date-fns";
+import { t, hasKey, getLocale } from "@/i18n";
+import { formatDate, formatMoneyCents } from "@/i18n/format";
 import { BalanceSummary, PaymentHistory, PaymentInstructions } from "@/components/accounting/TuitionStatementView";
 import type { StatementPayload } from "@/components/accounting/shared";
 
@@ -40,17 +41,15 @@ async function authHeaders(): Promise<Record<string, string>> {
 }
 
 function money(cents: number, currency?: string | null) {
-  return new Intl.NumberFormat(undefined, { style: "currency", currency: (currency || "usd").toUpperCase() }).format(cents / 100);
+  return formatMoneyCents(cents, currency || "usd");
 }
 
 function safeDate(d: string | null) {
   if (!d) return "—";
-  try {
-    return format(parseISO(d), "MMM d, yyyy");
-  } catch {
-    return d;
-  }
+  return formatDate(d) || d;
 }
+
+const capFirst = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
 
 /**
  * The student's own tuition: what's owed, what's paid, and a button to pay
@@ -67,7 +66,7 @@ export default function StudentTuition() {
     queryKey: ["tuition-payments-me"],
     queryFn: async () => {
       const res = await fetch("/api/tuition-payments/me", { headers: await authHeaders() });
-      if (!res.ok) throw new Error("Failed to load tuition");
+      if (!res.ok) throw new Error(t("student.tuition.loadFailed"));
       return res.json();
     },
   });
@@ -91,11 +90,11 @@ export default function StudentTuition() {
   useEffect(() => {
     const checkout = new URLSearchParams(search).get("checkout");
     if (checkout === "success") {
-      toast.success("Payment received — it can take a moment to show here.");
+      toast.success(t("student.tuition.paymentReceived"));
       queryClient.invalidateQueries({ queryKey: ["tuition-payments-me"] });
       queryClient.invalidateQueries({ queryKey: ["tuition-statement-me"] });
     } else if (checkout === "cancelled") {
-      toast.info("Payment cancelled.");
+      toast.info(t("student.tuition.paymentCancelled"));
     }
   }, [search, queryClient]);
 
@@ -108,10 +107,10 @@ export default function StudentTuition() {
         body: JSON.stringify({ returnTo: "dashboard" }),
       });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body.url) throw new Error(body.error ?? "Couldn't start the payment");
+      if (!res.ok || !body.url) throw new Error(body.error ?? t("student.tuition.startFailed"));
       window.location.href = body.url;
     } catch (err: any) {
-      toast.error(err.message || "Couldn't start the payment");
+      toast.error(err.message || t("student.tuition.startFailed"));
       setPayingId(null);
     }
   };
@@ -131,7 +130,7 @@ export default function StudentTuition() {
   return (
     <StudentLayout>
       <div className="space-y-6">
-        <PageHeader title="Tuition" icon={Wallet} description="Your balance, payment schedule and receipts." />
+        <PageHeader title={t("student.tuition.title")} icon={Wallet} description={t("student.tuition.description")} />
 
         {isLoading ? (
           <div className="space-y-3">
@@ -140,14 +139,14 @@ export default function StudentTuition() {
           </div>
         ) : isError ? (
           <Card>
-            <CardContent className="py-10 text-center text-muted-foreground">Couldn't load your tuition. Try again later.</CardContent>
+            <CardContent className="py-10 text-center text-muted-foreground">{t("student.tuition.loadError")}</CardContent>
           </Card>
         ) : all.length === 0 ? (
           <Card>
             <CardContent className="py-12 text-center space-y-2">
               <Wallet className="h-8 w-8 mx-auto text-muted-foreground" aria-hidden="true" />
-              <p className="font-medium text-foreground">No tuition on file</p>
-              <p className="text-sm text-muted-foreground">When your school sets up tuition for you, it will appear here.</p>
+              <p className="font-medium text-foreground">{t("student.tuition.emptyTitle")}</p>
+              <p className="text-sm text-muted-foreground">{t("student.tuition.emptyDesc")}</p>
             </CardContent>
           </Card>
         ) : (
@@ -159,9 +158,9 @@ export default function StudentTuition() {
               </>
             ) : (
               <div className="grid gap-4 sm:grid-cols-3">
-                <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">Total</p><p className="text-2xl font-semibold">{money(totalOwed, currency)}</p></CardContent></Card>
-                <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">Paid</p><p className="text-2xl font-semibold text-success">{money(totalPaid, currency)}</p></CardContent></Card>
-                <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">Balance</p><p className="text-2xl font-semibold">{money(Math.max(totalOwed - totalPaid, 0), currency)}</p></CardContent></Card>
+                <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">{t("student.tuition.total")}</p><p className="text-2xl font-semibold">{money(totalOwed, currency)}</p></CardContent></Card>
+                <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">{t("student.tuition.paid")}</p><p className="text-2xl font-semibold text-success">{money(totalPaid, currency)}</p></CardContent></Card>
+                <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">{t("student.tuition.balance")}</p><p className="text-2xl font-semibold">{money(Math.max(totalOwed - totalPaid, 0), currency)}</p></CardContent></Card>
               </div>
             )}
 
@@ -173,18 +172,18 @@ export default function StudentTuition() {
                   <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
                     <div>
                       <CardTitle className="text-base">
-                        {p.paymentMethod === "installments" ? `Installment plan · ${p.installmentCount ?? p.installments.length} payments` : "Tuition"}
+                        {p.paymentMethod === "installments" ? t("student.tuition.installmentPlan", { count: p.installmentCount ?? p.installments.length }) : t("student.tuition.title")}
                       </CardTitle>
-                      <p className="text-sm text-muted-foreground">{money(p.amountCents, p.currency)} · started {safeDate(p.createdAt)}</p>
+                      <p className="text-sm text-muted-foreground">{t("student.tuition.amountStarted", { amount: money(p.amountCents, p.currency), date: safeDate(p.createdAt) })}</p>
                     </div>
                     {fullyPaid ? (
-                      <Badge className="bg-success/10 text-success">Paid in full</Badge>
+                      <Badge className="bg-success/10 text-success">{t("student.tuition.paidInFull")}</Badge>
                     ) : !canPayOnline ? (
-                      <Badge variant="outline" className="shrink-0">Pay the school directly</Badge>
+                      <Badge variant="outline" className="shrink-0">{t("student.tuition.payDirectly")}</Badge>
                     ) : (
                       <Button onClick={() => payNext(p.id)} disabled={payingId !== null} className="gap-2 shrink-0">
                         {payingId === p.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
-                        {nextUnpaid ? `Pay ${money(remainingById.get(nextUnpaid.id)?.remainingCents ?? nextUnpaid.amountCents, p.currency)}` : "Pay now"}
+                        {nextUnpaid ? t("student.tuition.payAmount", { amount: money(remainingById.get(nextUnpaid.id)?.remainingCents ?? nextUnpaid.amountCents, p.currency) }) : t("student.tuition.payNow")}
                       </Button>
                     )}
                   </CardHeader>
@@ -193,17 +192,19 @@ export default function StudentTuition() {
                       <div className="divide-y rounded-md border">
                         {p.installments.map((i) => (
                           <div key={i.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-sm">
-                            <span>Payment {i.installmentNumber}</span>
-                            <span className="text-muted-foreground">Due {safeDate(i.dueDate)}</span>
+                            <span>{t("student.tuition.paymentN", { n: i.installmentNumber })}</span>
+                            <span className="text-muted-foreground">{t("student.tuition.due", { date: safeDate(i.dueDate) })}</span>
                             <span>{money(i.amountCents, p.currency)}</span>
-                            <Badge variant={i.status === "paid" ? "default" : "outline"} className="capitalize">
-                              {i.status === "paid" && i.paidAt
-                                ? `Paid ${safeDate(i.paidAt)}`
+                            {/* Title-casing every word is an English convention; other languages only capitalize the first letter. */}
+                            <Badge variant={i.status === "paid" ? "default" : "outline"} className={getLocale() === "en" ? "capitalize" : undefined}>
+                              {capFirst(
+                                i.status === "paid" && i.paidAt
+                                ? t("student.tuition.paidOn", { date: safeDate(i.paidAt) })
                                 : i.status === "partial"
-                                ? `Part paid · ${money(remainingById.get(i.id)?.remainingCents ?? 0, p.currency)} left`
+                                ? t("student.tuition.partPaid", { amount: money(remainingById.get(i.id)?.remainingCents ?? 0, p.currency) })
                                 : remainingById.get(i.id)?.overdue
-                                ? "Overdue"
-                                : i.status}
+                                ? t("student.tuition.overdue")
+                                : hasKey(`student.tuition.status.${i.status}`) ? t(`student.tuition.status.${i.status}`) : i.status)}
                             </Badge>
                           </div>
                         ))}

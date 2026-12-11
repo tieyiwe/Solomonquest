@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ClipboardList, Clock, FileQuestion } from "lucide-react";
+import { t } from "@/i18n";
 
 // Raw quizzes rows from GET /quizzes?course_id= (students only get
 // published ones).
@@ -52,7 +53,7 @@ export default function StudentQuizzes() {
   return (
     <StudentLayout>
       <div className="space-y-6">
-        <PageHeader title="Quizzes" icon={ClipboardList} description="Published quizzes from all of your courses." />
+        <PageHeader title={t("student.quizzes.title")} icon={ClipboardList} description={t("student.quizzes.description")} />
 
         {loading ? (
           <div className="space-y-3">
@@ -62,8 +63,8 @@ export default function StudentQuizzes() {
           <Card className="border-dashed bg-muted/20">
             <CardContent className="flex flex-col items-center justify-center p-12 text-center">
               <FileQuestion className="h-10 w-10 text-muted-foreground/40 mb-3" aria-hidden="true" />
-              <p className="font-medium text-foreground">No quizzes yet</p>
-              <p className="text-sm text-muted-foreground mt-1">When your teachers publish a quiz, it will show up here.</p>
+              <p className="font-medium text-foreground">{t("student.quizzes.emptyTitle")}</p>
+              <p className="text-sm text-muted-foreground mt-1">{t("student.quizzes.emptyDesc")}</p>
             </CardContent>
           </Card>
         ) : (
@@ -77,13 +78,13 @@ export default function StudentQuizzes() {
                       <p className="font-medium text-foreground truncate">{quiz.title}</p>
                       <div className="flex items-center gap-3 mt-1 flex-wrap text-xs text-muted-foreground">
                         {quiz.time_limit_minutes ? (
-                          <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{quiz.time_limit_minutes} min</span>
+                          <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{t("student.minutes", { count: quiz.time_limit_minutes })}</span>
                         ) : null}
-                        {quiz.attempt_limit ? <span>{quiz.attempt_limit} attempt{quiz.attempt_limit === 1 ? "" : "s"}</span> : null}
+                        {quiz.attempt_limit ? <span>{t("student.quizzes.attempts", { count: quiz.attempt_limit })}</span> : null}
                       </div>
                     </div>
                     <Button size="sm" asChild className="shrink-0">
-                      <Link href={`/dashboard/student/quiz/${quiz.id}`}>Open</Link>
+                      <Link href={`/dashboard/student/quiz/${quiz.id}`}>{t("common.open")}</Link>
                     </Button>
                   </CardContent>
                 </Card>

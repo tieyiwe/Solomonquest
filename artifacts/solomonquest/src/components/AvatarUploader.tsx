@@ -8,6 +8,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Avatar from "@/components/Avatar";
+import { t } from "@/i18n";
 
 const DEFAULT_AVATARS = ["🦁", "🐻", "🦊", "🐼", "🦋", "🌟", "🎯", "🚀"];
 
@@ -63,7 +64,7 @@ export default function AvatarUploader({ open, onOpenChange, user, onSaved }: Av
       } else if (customUrl.trim()) {
         body = { avatar_url: customUrl.trim() };
       } else {
-        setError("Please select a default avatar or enter an image URL.");
+        setError(t("profile.avatar.selectOne"));
         setIsSaving(false);
         return;
       }
@@ -76,7 +77,7 @@ export default function AvatarUploader({ open, onOpenChange, user, onSaved }: Av
 
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        throw new Error((json as { error?: string }).error ?? "Failed to save avatar");
+        throw new Error((json as { error?: string }).error ?? t("profile.picture.saveFailed"));
       }
 
       onOpenChange(false);
@@ -86,7 +87,7 @@ export default function AvatarUploader({ open, onOpenChange, user, onSaved }: Av
         window.location.reload();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred");
+      setError(err instanceof Error ? err.message : t("profile.avatar.error"));
     } finally {
       setIsSaving(false);
     }
@@ -96,7 +97,7 @@ export default function AvatarUploader({ open, onOpenChange, user, onSaved }: Av
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Change Profile Picture</DialogTitle>
+          <DialogTitle>{t("profile.avatar.title")}</DialogTitle>
         </DialogHeader>
 
         <div className="flex flex-col items-center gap-6 py-2">
@@ -105,7 +106,7 @@ export default function AvatarUploader({ open, onOpenChange, user, onSaved }: Av
 
           {/* Default avatar grid */}
           <div className="w-full">
-            <p className="text-sm font-medium text-foreground/80 mb-2">Choose a Default Avatar</p>
+            <p className="text-sm font-medium text-foreground/80 mb-2">{t("profile.avatar.chooseDefault")}</p>
             <div className="grid grid-cols-4 gap-3">
               {DEFAULT_AVATARS.map((emoji, idx) => (
                 <button
@@ -122,7 +123,7 @@ export default function AvatarUploader({ open, onOpenChange, user, onSaved }: Av
                       ? "ring-4 ring-primary ring-offset-2 scale-110"
                       : "opacity-80 hover:opacity-100 hover:scale-105"
                     }`}
-                  aria-label={`Default avatar ${idx + 1}`}
+                  aria-label={t("profile.avatar.defaultN", { n: idx + 1 })}
                 >
                   {emoji}
                 </button>
@@ -132,9 +133,9 @@ export default function AvatarUploader({ open, onOpenChange, user, onSaved }: Av
 
           {/* Custom image URL */}
           <div className="w-full">
-            <p className="text-sm font-medium text-foreground/80 mb-1">Custom Image URL</p>
+            <p className="text-sm font-medium text-foreground/80 mb-1">{t("profile.avatar.customUrl")}</p>
             <p className="text-xs text-muted-foreground mb-2">
-              Upload your image to Supabase Storage and paste the public URL here.
+              {t("profile.avatar.customHint")}
             </p>
             <div className="flex gap-2">
               <Input
@@ -154,7 +155,7 @@ export default function AvatarUploader({ open, onOpenChange, user, onSaved }: Av
                 onClick={() => setPreviewUrl(customUrl.trim())}
                 disabled={!customUrl.trim()}
               >
-                Preview
+                {t("profile.avatar.preview")}
               </Button>
             </div>
           </div>
@@ -170,10 +171,10 @@ export default function AvatarUploader({ open, onOpenChange, user, onSaved }: Av
               onClick={() => onOpenChange(false)}
               disabled={isSaving}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button onClick={handleSave} disabled={isSaving}>
-              {isSaving ? "Saving..." : "Save"}
+              {isSaving ? t("profile.avatar.saving") : t("common.save")}
             </Button>
           </div>
         </div>

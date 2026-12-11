@@ -1,0 +1,39 @@
+{
+  "requestFailed": "Falha na solicitação: {{status}}",
+  "overview": {
+    "title": "Meus filhos",
+    "subtitle": "Notas, frequência e mensalidades num relance.",
+    "noChildren": "Nenhum aluno vinculado ainda. Fale com a secretaria da escola para vincular sua conta.",
+    "id": "ID: {{id}}",
+    "progressReport": "Boletim de progresso",
+    "recentGrades": "Notas recentes",
+    "noGrades": "Nenhum trabalho corrigido ainda.",
+    "attendance30": "Frequência (30 dias)",
+    "present": "Presenças: {{n}}",
+    "absent": "Faltas: {{n}}",
+    "late": "Atrasos: {{n}}",
+    "noData": "Sem dados.",
+    "noTuition": "Nenhuma mensalidade registrada.",
+    "tuitionLink": "Saldo, pagamentos e recibos",
+    "announcements": "Avisos da escola e das turmas"
+  },
+  "tuition": {
+    "title": "Mensalidades",
+    "back": "Voltar à visão geral",
+    "subtitle": "Saldo, cronograma de pagamentos e recibos.",
+    "subtitleFor": "Saldo, cronograma de pagamentos e recibos de {{name}}.",
+    "chooseStudent": "Escolha um aluno",
+    "noChildren": "Nenhum aluno está vinculado à sua conta ainda.",
+    "noTuitionFor": "Nenhuma mensalidade registrada para {{name}}.",
+    "noTuitionThis": "Nenhuma mensalidade registrada para este aluno.",
+    "schedule": "Cronograma de pagamentos",
+    "due": "Vence em {{date}}",
+    "overdueSuffix": " · vencida",
+    "leftSuffix": " · faltam {{amount}}",
+    "status": {
+      "paid": "Pago",
+      "partial": "Pago em parte",
+      "pending": "Em aberto"
+    }
+  }
+}

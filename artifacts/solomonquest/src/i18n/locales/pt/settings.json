@@ -1,0 +1,58 @@
+{
+  "loadFailed": "Não foi possível carregar as preferências de notificação.",
+  "saved": "Preferências salvas",
+  "saveFailed": "Não foi possível salvar as preferências.",
+  "title": "Preferências de notificação",
+  "subtitle": "Controle como e quando você recebe notificações.",
+  "saving": "Salvando...",
+  "delivery": "Entrega",
+  "deliveryDesc": "Escolha como você quer receber as notificações.",
+  "notifyAbout": "Avise-me sobre",
+  "notifyAboutDesc": "Selecione quais tipos de atividade devem gerar notificações.",
+  "items": {
+    "inApp": {
+      "label": "Notificações no app",
+      "description": "Receba notificações dentro do aplicativo."
+    },
+    "email": {
+      "label": "Notificações por e-mail",
+      "description": "Receba notificações por e-mail."
+    },
+    "chatMessages": {
+      "label": "Mensagens do chat",
+      "description": "Notificações de novas mensagens diretas e de canais."
+    },
+    "forumActivity": {
+      "label": "Atividade no fórum",
+      "description": "Comentários e reações em publicações do fórum."
+    },
+    "assignmentUpdates": {
+      "label": "Tarefas",
+      "description": "Notificações sobre mudanças em tarefas e prazos."
+    },
+    "announcements": {
+      "label": "Avisos",
+      "description": "Avisos da escola e dos cursos."
+    },
+    "gradeNotifications": {
+      "label": "Notas",
+      "description": "Alertas quando notas ou comentários são publicados, ou quando resultados de questionários são liberados (responsáveis: dos seus filhos)."
+    },
+    "newResources": {
+      "label": "Materiais",
+      "description": "Notificações quando novos materiais de estudo são adicionados."
+    },
+    "applicationStatusUpdates": {
+      "label": "Inscrições",
+      "description": "Atualizações sobre o status das suas inscrições."
+    },
+    "progressDigest": {
+      "label": "Resumo de progresso",
+      "description": "O resumo periódico da escola sobre como seus filhos estão indo: notas, frequência e prazos."
+    },
+    "tuition": {
+      "label": "Mensalidades e saldos",
+      "description": "Lembretes de saldo da escola (responsáveis: dos seus filhos). Os recibos de pagamento são sempre enviados."
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "title": "Vyeti vyangu",
+  "description": "Vyeti ambavyo shule yako imekutunuku. Vipakue kama PDF au shiriki kiungo cha uthibitisho.",
+  "loadError": "Imeshindwa kupakia vyeti vyako",
+  "emptyTitle": "Bado hakuna vyeti",
+  "emptyDesc": "Ukimaliza kozi, cheti chako kitaonekana hapa.",
+  "openAria": "Fungua {{title}} cha {{name}}",
+  "issued": "Kimetolewa {{date}}",
+  "revoked": "Kimefutwa",
+  "viewDownload": "Tazama na pakua"
+}

@@ -1,0 +1,11 @@
+{
+  "title": "Mes certificats",
+  "description": "Les certificats décernés par votre école. Téléchargez-les en PDF ou partagez le lien de vérification.",
+  "loadError": "Impossible de charger vos certificats",
+  "emptyTitle": "Aucun certificat pour l'instant",
+  "emptyDesc": "Quand vous terminerez un cours, votre certificat apparaîtra ici.",
+  "openAria": "Ouvrir {{title}} de {{name}}",
+  "issued": "Délivré le {{date}}",
+  "revoked": "Révoqué",
+  "viewDownload": "Voir et télécharger"
+}

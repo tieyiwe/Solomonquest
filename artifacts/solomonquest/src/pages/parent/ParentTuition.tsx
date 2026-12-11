@@ -6,7 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeft, Wallet } from "lucide-react";
-import { apiJson, day, itemLabel, money, type StatementPayload } from "@/components/accounting/shared";
+import { apiJson, itemLabel, type StatementPayload } from "@/components/accounting/shared";
+import { formatMoneyCents, formatPattern } from "@/i18n/format";
+import { t } from "@/i18n";
 import { BalanceSummary, PaymentHistory, PaymentInstructions } from "@/components/accounting/TuitionStatementView";
 
 interface Child {
@@ -15,7 +17,17 @@ interface Child {
   lastName: string | null;
 }
 
-const ITEM_STATUS: Record<string, string> = { paid: "Paid", partial: "Part paid", pending: "Unpaid" };
+/** "12 Mar 2026" in the reader's language; date-only values stay on their calendar day. */
+function day(value: string | null | undefined): string {
+  if (!value) return "—";
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return formatPattern(d, "d MMM yyyy");
+}
+const money = (cents: number | null | undefined, currency?: string | null) => formatMoneyCents(cents, currency || "usd");
+
+const ITEM_STATUS: Record<string, string> = { paid: "parent.tuition.status.paid", partial: "parent.tuition.status.partial", pending: "parent.tuition.status.pending" };
 
 /** A parent's view of each linked student's balance, schedule and receipts. */
 export default function ParentTuition() {
@@ -50,14 +62,14 @@ export default function ParentTuition() {
     <ParentLayout>
       <div className="space-y-5">
         <Link href="/dashboard/parent" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> Back to overview
+          <ArrowLeft className="h-4 w-4" /> {t("parent.tuition.back")}
         </Link>
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2"><Wallet className="h-6 w-6 text-primary" />Tuition</h1>
-          <p className="text-muted-foreground text-sm">Balance, payment schedule and receipts{name ? ` for ${name}` : ""}.</p>
+          <h1 className="text-2xl font-bold flex items-center gap-2"><Wallet className="h-6 w-6 text-primary" />{t("parent.tuition.title")}</h1>
+          <p className="text-muted-foreground text-sm">{name ? t("parent.tuition.subtitleFor", { name }) : t("parent.tuition.subtitle")}</p>
         </div>
         {children && children.length > 1 && (
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Choose a student">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("parent.tuition.chooseStudent")}>
             {children.map((c) => (
               <Button key={c.id} size="sm" variant={c.id === childId ? "default" : "outline"} onClick={() => setChildId(c.id)} role="tab" aria-selected={c.id === childId}>
                 {c.firstName} {c.lastName}
@@ -66,31 +78,31 @@ export default function ParentTuition() {
           </div>
         )}
         {children && children.length === 0 ? (
-          <Card><CardContent className="py-10 text-center text-muted-foreground">No students are linked to your account yet.</CardContent></Card>
+          <Card><CardContent className="py-10 text-center text-muted-foreground">{t("parent.tuition.noChildren")}</CardContent></Card>
         ) : error ? (
           <Card><CardContent className="py-10 text-center text-muted-foreground">{error}</CardContent></Card>
         ) : !data ? (
           <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-48" /></div>
         ) : data.statement.items.length === 0 && data.entries.length === 0 ? (
-          <Card><CardContent className="py-10 text-center text-muted-foreground">No tuition on file for {name || "this student"}.</CardContent></Card>
+          <Card><CardContent className="py-10 text-center text-muted-foreground">{name ? t("parent.tuition.noTuitionFor", { name }) : t("parent.tuition.noTuitionThis")}</CardContent></Card>
         ) : (
           <>
             <BalanceSummary data={data} />
             <PaymentInstructions data={data} />
             <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-base">Payment schedule</CardTitle></CardHeader>
+              <CardHeader className="pb-2"><CardTitle className="text-base">{t("parent.tuition.schedule")}</CardTitle></CardHeader>
               <CardContent>
                 <ul className="divide-y rounded-md border text-sm">
                   {data.statement.items.map((i) => (
                     <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                       <div className="min-w-0">
                         <p className="font-medium">{itemLabel(i)}</p>
-                        <p className={`text-xs ${i.overdue ? "text-destructive" : "text-muted-foreground"}`}>{i.dueDate ? `Due ${day(i.dueDate)}` : ""}{i.overdue ? " · overdue" : ""}</p>
+                        <p className={`text-xs ${i.overdue ? "text-destructive" : "text-muted-foreground"}`}>{i.dueDate ? t("parent.tuition.due", { date: day(i.dueDate) }) : ""}{i.overdue ? t("parent.tuition.overdueSuffix") : ""}</p>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="tabular-nums">{money(i.amountCents, i.currency)}</span>
                         <Badge variant={i.status === "paid" ? "default" : "outline"}>
-                          {ITEM_STATUS[i.status]}{i.status === "partial" ? ` · ${money(i.remainingCents, i.currency)} left` : ""}
+                          {ITEM_STATUS[i.status] ? t(ITEM_STATUS[i.status]) : undefined}{i.status === "partial" ? t("parent.tuition.leftSuffix", { amount: money(i.remainingCents, i.currency) }) : ""}
                         </Badge>
                       </div>
                     </li>

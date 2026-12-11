@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { t } from "@/i18n";
 
 export interface AvatarProps {
   user?: {
@@ -85,7 +86,7 @@ export default function Avatar({ user, size = "md", className = "", onClick }: A
       return (
         <img
           src={url}
-          alt={`${user?.first_name ?? ""} ${user?.last_name ?? ""}`.trim() || "Avatar"}
+          alt={`${user?.first_name ?? ""} ${user?.last_name ?? ""}`.trim() || t("profile.avatar.alt")}
           width={px}
           height={px}
           onError={() => setFailedUrl(url)}
@@ -119,7 +120,7 @@ export default function Avatar({ user, size = "md", className = "", onClick }: A
         onClick={onClick}
         className={`rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${className}`}
         style={{ width: px, height: px }}
-        aria-label="Avatar"
+        aria-label={t("profile.avatar.alt")}
       >
         {content}
       </button>

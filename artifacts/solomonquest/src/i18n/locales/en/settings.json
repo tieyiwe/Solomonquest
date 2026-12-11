@@ -1,0 +1,58 @@
+{
+  "loadFailed": "Could not load notification preferences.",
+  "saved": "Preferences saved",
+  "saveFailed": "Could not save preferences.",
+  "title": "Notification Preferences",
+  "subtitle": "Control how and when you receive notifications.",
+  "saving": "Saving...",
+  "delivery": "Delivery",
+  "deliveryDesc": "Choose how you want to receive notifications.",
+  "notifyAbout": "Notify Me About",
+  "notifyAboutDesc": "Select which types of activity should trigger notifications.",
+  "items": {
+    "inApp": {
+      "label": "In-App Notifications",
+      "description": "Receive notifications inside the app."
+    },
+    "email": {
+      "label": "Email Notifications",
+      "description": "Receive notifications via email."
+    },
+    "chatMessages": {
+      "label": "Chat Messages",
+      "description": "Notifications for new direct and channel messages."
+    },
+    "forumActivity": {
+      "label": "Forum Activity",
+      "description": "Comments and reactions on forum posts."
+    },
+    "assignmentUpdates": {
+      "label": "Assignments",
+      "description": "Notifications about assignment changes and deadlines."
+    },
+    "announcements": {
+      "label": "Announcements",
+      "description": "School-wide and course announcements."
+    },
+    "gradeNotifications": {
+      "label": "Grades",
+      "description": "Alerts when grades or feedback are posted, or quiz scores are released (parents: for your children)."
+    },
+    "newResources": {
+      "label": "Resources",
+      "description": "Notifications when new learning resources are added."
+    },
+    "applicationStatusUpdates": {
+      "label": "Applications",
+      "description": "Updates on the status of your applications."
+    },
+    "progressDigest": {
+      "label": "Progress digest",
+      "description": "Your school's regular summary of how your children are doing: grades, attendance and what's due."
+    },
+    "tuition": {
+      "label": "Tuition & balances",
+      "description": "Balance reminders from your school (parents: for your children). Payment receipts are always sent."
+    }
+  }
+}
