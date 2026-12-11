@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { formatDistanceToNow, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { t } from "@/i18n";
+import { formatDistance } from "@/i18n/format";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,7 +33,7 @@ async function authHeaders(): Promise<Record<string, string>> {
 
 function ago(d: string) {
   try {
-    return formatDistanceToNow(parseISO(d), { addSuffix: true });
+    return formatDistance(parseISO(d), { addSuffix: true });
   } catch {
     return "";
   }
@@ -46,7 +48,7 @@ function ago(d: string) {
 export function AnnouncementsPanel({
   courseId,
   canPost = false,
-  title = "Announcements",
+  title,
   limit,
 }: {
   courseId?: string;
@@ -73,7 +75,7 @@ export function AnnouncementsPanel({
 
   const post = async () => {
     if (!composeTitle.trim()) {
-      toast.error("Give the announcement a title");
+      toast.error(t("people.announcements.needTitle"));
       return;
     }
     setPosting(true);
@@ -84,13 +86,13 @@ export function AnnouncementsPanel({
         body: JSON.stringify({ title: composeTitle.trim(), content: composeBody.trim() || null, courseId: courseId ?? null }),
       });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error ?? "Failed to post announcement");
+      if (!res.ok) throw new Error(body.error ?? t("people.announcements.postFailed"));
       setComposeTitle("");
       setComposeBody("");
-      toast.success("Announcement posted");
+      toast.success(t("people.announcements.posted"));
       queryClient.invalidateQueries({ queryKey: ["announcements"] });
     } catch (err: any) {
-      toast.error(err.message || "Failed to post announcement");
+      toast.error(err.message || t("people.announcements.postFailed"));
     } finally {
       setPosting(false);
     }
@@ -99,7 +101,7 @@ export function AnnouncementsPanel({
   const remove = async (id: string) => {
     const res = await fetch(`/api/announcements/${id}`, { method: "DELETE", headers: await authHeaders() });
     if (!res.ok) {
-      toast.error("Failed to delete announcement");
+      toast.error(t("people.announcements.deleteFailed"));
       return;
     }
     queryClient.invalidateQueries({ queryKey: ["announcements"] });
@@ -116,22 +118,22 @@ export function AnnouncementsPanel({
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
           <Megaphone className="h-4 w-4 text-primary" aria-hidden="true" />
-          {title}
+          {title ?? t("people.announcements.title")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {canPost && (
           <div className="space-y-2 rounded-lg border p-3">
             <Input
-              aria-label="Announcement title"
-              placeholder="Title"
+              aria-label={t("people.announcements.titleLabel")}
+              placeholder={t("people.announcements.titlePlaceholder")}
               value={composeTitle}
               onChange={(e) => setComposeTitle(e.target.value)}
               maxLength={200}
             />
             <Textarea
-              aria-label="Announcement message"
-              placeholder={courseId ? "Message for everyone in this course…" : "Message for the whole school…"}
+              aria-label={t("people.announcements.messageLabel")}
+              placeholder={courseId ? t("people.announcements.courseMessage") : t("people.announcements.schoolMessage")}
               value={composeBody}
               onChange={(e) => setComposeBody(e.target.value)}
               rows={3}
@@ -139,7 +141,7 @@ export function AnnouncementsPanel({
             <div className="flex justify-end">
               <Button size="sm" onClick={post} disabled={posting} className="gap-1.5">
                 {posting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                Post
+                {t("people.announcements.post")}
               </Button>
             </div>
           </div>
@@ -151,7 +153,7 @@ export function AnnouncementsPanel({
             <Skeleton className="h-14 w-full" />
           </div>
         ) : items.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-4">No announcements yet.</p>
+          <p className="text-sm text-muted-foreground text-center py-4">{t("people.announcements.empty")}</p>
         ) : (
           <ul className="space-y-3">
             {items.map((a) => (
@@ -159,16 +161,16 @@ export function AnnouncementsPanel({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-medium text-sm text-foreground flex items-center gap-1.5">
-                      {a.isPinned && <Pin className="h-3.5 w-3.5 text-primary shrink-0" aria-label="Pinned" />}
+                      {a.isPinned && <Pin className="h-3.5 w-3.5 text-primary shrink-0" aria-label={t("people.announcements.pinned")} />}
                       <span className="truncate">{a.title}</span>
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      {a.postedByName ?? "Staff"} · {ago(a.createdAt)}
-                      {!courseId && a.courseId && <Badge variant="outline" className="ml-2 text-[11px] py-0">Course</Badge>}
+                      {a.postedByName ?? t("people.announcements.staff")} · {ago(a.createdAt)}
+                      {!courseId && a.courseId && <Badge variant="outline" className="ml-2 text-[11px] py-0">{t("people.announcements.course")}</Badge>}
                     </p>
                   </div>
                   {canPost && (isAdmin || a.postedBy === user?.id) && (
-                    <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7 shrink-0" onClick={() => remove(a.id)} aria-label="Delete announcement">
+                    <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7 shrink-0" onClick={() => remove(a.id)} aria-label={t("people.announcements.delete")}>
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   )}

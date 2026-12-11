@@ -7,6 +7,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Bell, CheckCircle2, Loader2, Mail, AlertTriangle } from "lucide-react";
 import { apiJson } from "./shared";
+import { Rich } from "./Rich";
+import { t } from "@/i18n";
 
 const NOTE_MAX = 500;
 
@@ -66,7 +68,7 @@ export function BulkRemindDialog({
 
   useEffect(() => {
     if (!open) return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setLoading(true);
       apiJson<Preview>("/api/accounting/reminders/preview", {
         method: "POST",
@@ -76,7 +78,7 @@ export function BulkRemindDialog({
         .catch((e) => setError(e.message))
         .finally(() => setLoading(false));
     }, note ? 350 : 0);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [open, studentIds, note, override]);
 
   const send = async () => {
@@ -90,7 +92,7 @@ export function BulkRemindDialog({
       setSummary(s);
       onSent?.(s);
     } catch (e: any) {
-      setError(e.message || "Couldn't send reminders");
+      setError(e.message || t("accounting.remind.sendFailed"));
     } finally {
       setSending(false);
     }
@@ -108,10 +110,10 @@ export function BulkRemindDialog({
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto" data-testid="bulk-remind-dialog">
         <DialogHeader>
-          <DialogTitle>{summary ? "Reminders sent" : title ?? "Send balance reminders"}</DialogTitle>
+          <DialogTitle>{summary ? t("accounting.remind.sentTitle") : title ?? t("accounting.remind.defaultTitle")}</DialogTitle>
           {!summary && (
             <DialogDescription>
-              Each student gets their own balance, item by item, by email and in-app notification.
+              {t("accounting.remind.description")}
             </DialogDescription>
           )}
         </DialogHeader>
@@ -119,15 +121,15 @@ export function BulkRemindDialog({
         {summary ? (
           <div className="space-y-3" data-testid="remind-summary">
             <div className="grid grid-cols-3 gap-2 text-center">
-              <SummaryStat icon={<CheckCircle2 className="h-4 w-4 text-success" />} label="Reminded" value={summary.sent} />
-              <SummaryStat icon={<Mail className="h-4 w-4 text-primary" />} label="Emails sent" value={summary.emailed} />
-              <SummaryStat icon={<AlertTriangle className="h-4 w-4 text-destructive" />} label="Failed" value={summary.failed} />
+              <SummaryStat icon={<CheckCircle2 className="h-4 w-4 text-success" />} label={t("accounting.remind.reminded")} value={summary.sent} />
+              <SummaryStat icon={<Mail className="h-4 w-4 text-primary" />} label={t("accounting.remind.emailsSent")} value={summary.emailed} />
+              <SummaryStat icon={<AlertTriangle className="h-4 w-4 text-destructive" />} label={t("accounting.remind.failed")} value={summary.failed} />
             </div>
             <ul className="text-sm text-muted-foreground list-disc pl-5 space-y-1">
-              {summary.parentsNotified > 0 && <li>{summary.parentsNotified} parent/guardian notification{summary.parentsNotified === 1 ? "" : "s"}.</li>}
-              {summary.skippedRecent > 0 && <li>{summary.skippedRecent} skipped: reminded in the last 24 hours.</li>}
-              {summary.skippedNoBalance > 0 && <li>{summary.skippedNoBalance} skipped: nothing owed.</li>}
-              {!summary.emailEnabled && <li>Email isn't set up on this platform, so reminders went in-app only.</li>}
+              {summary.parentsNotified > 0 && <li>{t("accounting.remind.parentNotifications", { count: summary.parentsNotified })}</li>}
+              {summary.skippedRecent > 0 && <li>{t("accounting.remind.skippedRecent", { count: summary.skippedRecent })}</li>}
+              {summary.skippedNoBalance > 0 && <li>{t("accounting.remind.skippedNoBalance", { count: summary.skippedNoBalance })}</li>}
+              {!summary.emailEnabled && <li>{t("accounting.remind.inAppOnlySent")}</li>}
             </ul>
             {summary.results.filter((r) => r.outcome === "failed").length > 0 && (
               <div className="rounded-md border border-destructive/30 p-2 text-sm">
@@ -144,35 +146,35 @@ export function BulkRemindDialog({
             ) : preview ? (
               <>
                 <p className="text-sm" data-testid="remind-count">
-                  <strong>{preview.eligible}</strong> student{preview.eligible === 1 ? "" : "s"} will be reminded.
-                  {preview.skippedRecent > 0 && <> {preview.skippedRecent} reminded in the last 24 hours will be skipped.</>}
-                  {preview.skippedNoBalance > 0 && <> {preview.skippedNoBalance} with nothing owed will be skipped.</>}
+                  <Rich text={t("accounting.remind.willRemind", { count: preview.eligible })} tags={{ b: (s) => <strong>{s}</strong> }} />
+                  {preview.skippedRecent > 0 && <> {t("accounting.remind.willSkipRecent", { count: preview.skippedRecent })}</>}
+                  {preview.skippedNoBalance > 0 && <> {t("accounting.remind.willSkipNoBalance", { count: preview.skippedNoBalance })}</>}
                 </p>
                 {preview.sample && (
                   <div className="rounded-md border bg-muted/40 p-3 text-sm" data-testid="remind-sample">
-                    <p className="text-xs text-muted-foreground mb-1">Sample, for {preview.sample.studentName}</p>
+                    <p className="text-xs text-muted-foreground mb-1">{t("accounting.remind.sampleFor", { name: preview.sample.studentName })}</p>
                     <p className="font-medium mb-1">{preview.sample.subject}</p>
                     <p className="whitespace-pre-wrap break-words">{preview.sample.text}</p>
                   </div>
                 )}
                 {!preview.emailEnabled && (
-                  <p className="text-xs text-warning">Email isn't set up on this platform yet, so reminders will be in-app only.</p>
+                  <p className="text-xs text-warning">{t("accounting.remind.inAppOnlyWill")}</p>
                 )}
               </>
             ) : null}
             <div>
-              <Label htmlFor="remind-note">Add a note <span className="text-muted-foreground font-normal">(optional)</span></Label>
-              <Textarea id="remind-note" rows={3} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. The bursar's office is open until 4pm on weekdays." />
+              <Label htmlFor="remind-note">{t("accounting.remind.addNote")} <span className="text-muted-foreground font-normal">{t("accounting.remind.optionalParen")}</span></Label>
+              <Textarea id="remind-note" rows={3} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("accounting.remind.notePlaceholder")} />
               <p className="text-xs text-muted-foreground text-right">{note.length}/{NOTE_MAX}</p>
             </div>
             <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <Checkbox checked={notifyParents} onCheckedChange={(v) => setNotifyParents(v === true)} aria-label="Also notify parents/guardians" />
-              Also notify parents/guardians
+              <Checkbox checked={notifyParents} onCheckedChange={(v) => setNotifyParents(v === true)} aria-label={t("accounting.remind.notifyParents")} />
+              {t("accounting.remind.notifyParents")}
             </label>
             {(preview?.skippedRecent ?? 0) > 0 || override ? (
               <label className="flex items-center gap-2 text-sm cursor-pointer">
-                <Checkbox checked={override} onCheckedChange={(v) => setOverride(v === true)} aria-label="Include students reminded in the last 24 hours" />
-                Include students reminded in the last 24 hours
+                <Checkbox checked={override} onCheckedChange={(v) => setOverride(v === true)} aria-label={t("accounting.remind.includeRecent")} />
+                {t("accounting.remind.includeRecent")}
               </label>
             ) : null}
             {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
@@ -181,13 +183,13 @@ export function BulkRemindDialog({
 
         <DialogFooter className="gap-2">
           {summary ? (
-            <Button onClick={close}>Done</Button>
+            <Button onClick={close}>{t("common.done")}</Button>
           ) : (
             <>
-              <Button variant="outline" onClick={close}>Cancel</Button>
+              <Button variant="outline" onClick={close}>{t("common.cancel")}</Button>
               <Button onClick={send} disabled={sending || loading || !preview || preview.eligible === 0}>
                 {sending ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Bell className="h-4 w-4 mr-1.5" />}
-                Send {preview?.eligible ?? ""} reminder{preview?.eligible === 1 ? "" : "s"}
+                {preview ? t("accounting.remind.sendN", { count: preview.eligible }) : t("accounting.remind.sendAll")}
               </Button>
             </>
           )}

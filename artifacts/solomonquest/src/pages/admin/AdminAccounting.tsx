@@ -46,6 +46,8 @@ import { EmptyState } from "@/components/common/States";
 import { HelpLink } from "@/help/components/HelpLink";
 import { StudentBalancesTab } from "@/components/accounting/StudentBalancesTab";
 import { PaymentInstructionsCard } from "@/components/accounting/PaymentInstructionsCard";
+import { getLocale, t } from "@/i18n";
+import { formatMoneyCents } from "@/i18n/format";
 
 async function apiFetch(path: string, options: RequestInit = {}) {
   const {
@@ -64,7 +66,7 @@ async function apiFetch(path: string, options: RequestInit = {}) {
 async function apiDownload(path: string, filename: string) {
   const res = await apiFetch(path);
   if (!res.ok) {
-    toast.error("Export failed");
+    toast.error(t("accounting.page.exportFailed"));
     return;
   }
   const blob = await res.blob();
@@ -77,6 +79,7 @@ async function apiDownload(path: string, filename: string) {
 }
 
 function money(cents: number): string {
+  if (getLocale() !== "en") return formatMoneyCents(cents, "usd");
   return `$${(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
@@ -117,6 +120,23 @@ function defaultRange() {
 }
 
 const EXPENSE_CATEGORIES = ["payroll", "facilities", "supplies", "software", "marketing", "other"];
+
+/** Expense categories are stored as these values; anything else is shown as saved. */
+function categoryLabel(c: string): string {
+  return EXPENSE_CATEGORIES.includes(c) ? t(`accounting.expenseCategory.${c}`) : c;
+}
+
+/** Stored category as shown in badges (English shows the stored value as is). */
+function categoryText(c: string): string {
+  return getLocale() === "en" ? c : categoryLabel(c);
+}
+
+/** Revenue categories come from the server in English. */
+function revenueCategoryLabel(c: string): string {
+  if (c === "Tuition") return t("accounting.page.catTuition");
+  if (c === "Application fees") return t("accounting.page.catApplicationFees");
+  return c;
+}
 
 export default function AdminAccounting() {
   const [tab, setTab] = useState("overview");
@@ -173,7 +193,7 @@ export default function AdminAccounting() {
   async function saveExpense() {
     const amountCents = Math.round(parseFloat(expenseForm.amount) * 100);
     if (!expenseForm.description.trim() || isNaN(amountCents) || amountCents < 0) {
-      toast.error("Enter a description and a valid amount");
+      toast.error(t("accounting.page.enterDescAmount"));
       return;
     }
     setSavingExpense(true);
@@ -189,10 +209,10 @@ export default function AdminAccounting() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        toast.error(data.error ?? "Failed to save expense");
+        toast.error(data.error ?? t("accounting.page.saveExpenseFailed"));
         return;
       }
-      toast.success(editingExpense ? "Expense updated" : "Expense added");
+      toast.success(editingExpense ? t("accounting.page.expenseUpdated") : t("accounting.page.expenseAdded"));
       setExpenseDialogOpen(false);
       fetchExpenses();
       fetchSummary();
@@ -204,10 +224,10 @@ export default function AdminAccounting() {
   async function deleteExpense(id: string) {
     const res = await apiFetch(`/api/accounting/expenses/${id}`, { method: "DELETE" });
     if (!res.ok) {
-      toast.error("Failed to delete expense");
+      toast.error(t("accounting.page.deleteExpenseFailed"));
       return;
     }
-    toast.success("Expense deleted");
+    toast.success(t("accounting.page.expenseDeleted"));
     fetchExpenses();
     fetchSummary();
   }
@@ -219,19 +239,19 @@ export default function AdminAccounting() {
           <div>
             <h1 className="text-2xl font-bold flex items-center gap-2">
               <Wallet className="h-6 w-6 text-primary" />
-              Accounting
+              {t("accounting.page.title")}
             </h1>
-            <p className="text-muted-foreground text-sm">Tuition received, expenses, student balances and reminders in one place.</p>
+            <p className="text-muted-foreground text-sm">{t("accounting.page.subtitle")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <HelpLink slug="admin-accounting" label="How accounting works" />
-            <Button variant="outline" size="sm" onClick={() => apiDownload(`/api/accounting/export/payments?from=${range.from}&to=${range.to}`, "tuition-ledger.csv")}>
+            <HelpLink slug="admin-accounting" label={t("accounting.page.howItWorks")} />
+            <Button variant="outline" size="sm" onClick={() => apiDownload(`/api/accounting/export/payments?from=${range.from}&to=${range.to}`, t("accounting.page.ledgerCsv"))}>
               <Download className="h-4 w-4 mr-1.5" />
-              Export payments (ledger)
+              {t("accounting.page.exportPayments")}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => apiDownload(`/api/accounting/export/expenses?from=${range.from}&to=${range.to}`, "expenses.csv")}>
+            <Button variant="outline" size="sm" onClick={() => apiDownload(`/api/accounting/export/expenses?from=${range.from}&to=${range.to}`, t("accounting.page.expensesCsv"))}>
               <Download className="h-4 w-4 mr-1.5" />
-              Export expenses
+              {t("accounting.page.exportExpenses")}
             </Button>
           </div>
         </div>
@@ -239,31 +259,31 @@ export default function AdminAccounting() {
         <Tabs value={tab} onValueChange={setTab}>
           <div className="overflow-x-auto -mx-1 px-1">
             <TabsList>
-              <TabsTrigger value="overview">Overview (P&amp;L)</TabsTrigger>
-              <TabsTrigger value="students">Student Balances</TabsTrigger>
-              <TabsTrigger value="expenses">Expenses</TabsTrigger>
-              <TabsTrigger value="settings">Payment settings</TabsTrigger>
+              <TabsTrigger value="overview">{t("accounting.page.tabOverview")}</TabsTrigger>
+              <TabsTrigger value="students">{t("accounting.page.tabStudents")}</TabsTrigger>
+              <TabsTrigger value="expenses">{t("accounting.page.tabExpenses")}</TabsTrigger>
+              <TabsTrigger value="settings">{t("accounting.page.tabSettings")}</TabsTrigger>
             </TabsList>
           </div>
 
           {(tab === "overview" || tab === "expenses") && (
             <div className="flex flex-wrap items-end gap-3 mt-4" data-testid="date-range">
               <div>
-                <Label htmlFor="acc-from">From</Label>
+                <Label htmlFor="acc-from">{t("accounting.page.from")}</Label>
                 <Input id="acc-from" type="date" value={range.from} max={range.to} onChange={(e) => e.target.value && setRange((r) => ({ ...r, from: e.target.value }))} className="w-[160px]" />
               </div>
               <div>
-                <Label htmlFor="acc-to">To</Label>
+                <Label htmlFor="acc-to">{t("accounting.page.to")}</Label>
                 <Input id="acc-to" type="date" value={range.to} min={range.from} onChange={(e) => e.target.value && setRange((r) => ({ ...r, to: e.target.value }))} className="w-[160px]" />
               </div>
               {tab === "expenses" && (
                 <div>
-                  <Label htmlFor="acc-cat">Category</Label>
+                  <Label htmlFor="acc-cat">{t("accounting.page.category")}</Label>
                   <Select value={categoryFilter} onValueChange={setCategoryFilter}>
                     <SelectTrigger id="acc-cat" className="w-[160px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">All categories</SelectItem>
-                      {EXPENSE_CATEGORIES.map((c) => <SelectItem key={c} value={c} className="capitalize">{c[0].toUpperCase() + c.slice(1)}</SelectItem>)}
+                      <SelectItem value="all">{t("accounting.page.allCategories")}</SelectItem>
+                      {EXPENSE_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{categoryLabel(c)}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -284,14 +304,14 @@ export default function AdminAccounting() {
                   <Card>
                     <CardContent className="pt-6">
                       <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
-                        <TrendingUp className="h-4 w-4 text-success" /> Tuition revenue
+                        <TrendingUp className="h-4 w-4 text-success" /> {t("accounting.page.tuitionRevenue")}
                       </div>
                       <div className="text-2xl font-bold text-success tabular-nums" data-testid="pl-revenue">{money(summary.revenueCents)}</div>
                       {summary.revenueByCategory && summary.revenueByCategory.some((c) => c.amountCents > 0) && (
                         <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground" data-testid="revenue-by-category">
                           {summary.revenueByCategory.map((c) => (
                             <li key={c.category} className="flex justify-between gap-2">
-                              <span>{c.category}</span>
+                              <span>{revenueCategoryLabel(c.category)}</span>
                               <span className="tabular-nums">{money(c.amountCents)}</span>
                             </li>
                           ))}
@@ -299,18 +319,18 @@ export default function AdminAccounting() {
                       )}
                       {(summary.refundsCents ?? 0) > 0 && (
                         <p className="text-xs text-muted-foreground mt-1">
-                          Tuition: {money(summary.tuitionCollectedCents ?? summary.revenueCents)} collected − {money(summary.refundsCents ?? 0)} refunded
+                          {t("accounting.page.tuitionNet", { collected: money(summary.tuitionCollectedCents ?? summary.revenueCents), refunded: money(summary.refundsCents ?? 0) })}
                         </p>
                       )}
                       {(summary.discountsCents ?? 0) > 0 && (
-                        <p className="text-xs text-muted-foreground">{money(summary.discountsCents ?? 0)} in discounts and waivers (not revenue)</p>
+                        <p className="text-xs text-muted-foreground">{t("accounting.page.discountsNote", { amount: money(summary.discountsCents ?? 0) })}</p>
                       )}
                     </CardContent>
                   </Card>
                   <Card>
                     <CardContent className="pt-6">
                       <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
-                        <TrendingDown className="h-4 w-4 text-destructive" /> Expenses
+                        <TrendingDown className="h-4 w-4 text-destructive" /> {t("accounting.page.expenses")}
                       </div>
                       <div className="text-2xl font-bold text-destructive tabular-nums">{money(summary.expensesCents)}</div>
                     </CardContent>
@@ -318,7 +338,7 @@ export default function AdminAccounting() {
                   <Card>
                     <CardContent className="pt-6">
                       <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
-                        <DollarSign className="h-4 w-4 text-primary" /> Net
+                        <DollarSign className="h-4 w-4 text-primary" /> {t("accounting.page.net")}
                       </div>
                       <div className={`text-2xl font-bold tabular-nums ${summary.netCents >= 0 ? "text-success" : "text-destructive"}`}>{money(summary.netCents)}</div>
                     </CardContent>
@@ -327,11 +347,11 @@ export default function AdminAccounting() {
 
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-base">Monthly trend</CardTitle>
+                    <CardTitle className="text-base">{t("accounting.page.monthlyTrend")}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     {summary.monthly.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No activity in this range yet.</p>
+                      <p className="text-sm text-muted-foreground">{t("accounting.page.noActivity")}</p>
                     ) : (
                       <div className="space-y-2">
                         {summary.monthly.map((m) => {
@@ -357,16 +377,16 @@ export default function AdminAccounting() {
 
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-base">Expenses by category</CardTitle>
+                    <CardTitle className="text-base">{t("accounting.page.byCategory")}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     {summary.expensesByCategory.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No expenses recorded in this range.</p>
+                      <p className="text-sm text-muted-foreground">{t("accounting.page.noExpensesRange")}</p>
                     ) : (
                       <div className="flex flex-wrap gap-2">
                         {summary.expensesByCategory.map((c) => (
                           <Badge key={c.category} variant="outline" className="text-sm py-1">
-                            {c.category}: {money(c.amountCents)}
+                            {categoryText(c.category)}: {money(c.amountCents)}
                           </Badge>
                         ))}
                       </div>
@@ -381,7 +401,7 @@ export default function AdminAccounting() {
             <div className="flex justify-end">
               <Button size="sm" onClick={openNewExpense}>
                 <Plus className="h-4 w-4 mr-1.5" />
-                Add expense
+                {t("accounting.page.addExpense")}
               </Button>
             </div>
             <Card>
@@ -389,18 +409,18 @@ export default function AdminAccounting() {
                 {expensesLoading ? (
                   <Skeleton className="h-40" />
                 ) : expenses.length === 0 ? (
-                  <EmptyState compact icon={Receipt} title="No expenses in this range" description="Add an expense to see it in your P&L." />
+                  <EmptyState compact icon={Receipt} title={t("accounting.page.emptyTitle")} description={t("accounting.page.emptyDesc")} />
                 ) : (
                   <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Category</TableHead>
-                        <TableHead>Description</TableHead>
-                        <TableHead className="text-right">Amount</TableHead>
-                        <TableHead>Added by</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                        <TableHead>{t("accounting.page.date")}</TableHead>
+                        <TableHead>{t("accounting.page.category")}</TableHead>
+                        <TableHead>{t("accounting.page.description")}</TableHead>
+                        <TableHead className="text-right">{t("accounting.page.amount")}</TableHead>
+                        <TableHead>{t("accounting.page.addedBy")}</TableHead>
+                        <TableHead className="text-right">{t("accounting.page.actions")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -408,16 +428,16 @@ export default function AdminAccounting() {
                         <TableRow key={e.id}>
                           <TableCell>{e.expenseDate}</TableCell>
                           <TableCell>
-                            <Badge variant="outline">{e.category}</Badge>
+                            <Badge variant="outline">{categoryText(e.category)}</Badge>
                           </TableCell>
                           <TableCell>{e.description}</TableCell>
                           <TableCell className="text-destructive font-medium text-right tabular-nums">{money(e.amountCents)}</TableCell>
                           <TableCell className="text-muted-foreground text-sm">{e.createdByName || "—"}</TableCell>
                           <TableCell className="text-right">
-                            <Button aria-label="Edit" variant="ghost" size="icon" onClick={() => openEditExpense(e)}>
+                            <Button aria-label={t("common.edit")} variant="ghost" size="icon" onClick={() => openEditExpense(e)}>
                               <Pencil className="h-4 w-4" />
                             </Button>
-                            <Button aria-label="Delete" variant="ghost" size="icon" onClick={() => deleteExpense(e.id)}>
+                            <Button aria-label={t("common.delete")} variant="ghost" size="icon" onClick={() => deleteExpense(e.id)}>
                               <Trash2 className="h-4 w-4 text-destructive" />
                             </Button>
                           </TableCell>
@@ -444,43 +464,38 @@ export default function AdminAccounting() {
       <Dialog open={expenseDialogOpen} onOpenChange={setExpenseDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingExpense ? "Edit expense" : "Add expense"}</DialogTitle>
+            <DialogTitle>{editingExpense ? t("accounting.page.editExpense") : t("accounting.page.addExpense")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label htmlFor="adminaccounting-category">Category</Label>
+              <Label htmlFor="adminaccounting-category">{t("accounting.page.category")}</Label>
               <Select value={expenseForm.category} onValueChange={(v) => setExpenseForm((f) => ({ ...f, category: v }))}>
                 <SelectTrigger id="adminaccounting-category">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="payroll">Payroll</SelectItem>
-                  <SelectItem value="facilities">Facilities</SelectItem>
-                  <SelectItem value="supplies">Supplies</SelectItem>
-                  <SelectItem value="software">Software</SelectItem>
-                  <SelectItem value="marketing">Marketing</SelectItem>
-                  <SelectItem value="other">Other</SelectItem>
+                  {EXPENSE_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{categoryLabel(c)}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div>
-              <Label htmlFor="adminaccounting-description">Description</Label>
-              <Input id="adminaccounting-description" value={expenseForm.description} onChange={(e) => setExpenseForm((f) => ({ ...f, description: e.target.value }))} placeholder="e.g. Classroom supplies" />
+              <Label htmlFor="adminaccounting-description">{t("accounting.page.description")}</Label>
+              <Input id="adminaccounting-description" value={expenseForm.description} onChange={(e) => setExpenseForm((f) => ({ ...f, description: e.target.value }))} placeholder={t("accounting.page.descPlaceholder")} />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="adminaccounting-amount">Amount ($)</Label>
+                <Label htmlFor="adminaccounting-amount">{t("accounting.page.amountUsd")}</Label>
                 <Input id="adminaccounting-amount" type="number" step="0.01" min="0" value={expenseForm.amount} onChange={(e) => setExpenseForm((f) => ({ ...f, amount: e.target.value }))} />
               </div>
               <div>
-                <Label htmlFor="adminaccounting-date">Date</Label>
+                <Label htmlFor="adminaccounting-date">{t("accounting.page.date")}</Label>
                 <Input id="adminaccounting-date" type="date" value={expenseForm.date} onChange={(e) => setExpenseForm((f) => ({ ...f, date: e.target.value }))} />
               </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setExpenseDialogOpen(false)}>Cancel</Button>
-            <Button onClick={saveExpense} disabled={savingExpense}>{savingExpense ? "Saving..." : "Save"}</Button>
+            <Button variant="outline" onClick={() => setExpenseDialogOpen(false)}>{t("common.cancel")}</Button>
+            <Button onClick={saveExpense} disabled={savingExpense}>{savingExpense ? t("accounting.page.savingDots") : t("common.save")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "wouter";
-import { formatDistanceToNow } from "date-fns";
+import { t } from "@/i18n";
+import { formatDistance } from "@/i18n/format";
+import { riskFlagLabel } from "./riskFlags";
 import { AlertTriangle, Settings2, Loader2, FileBarChart, ShieldCheck, Download } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -50,11 +52,12 @@ interface AtRiskResponse {
   students: AtRiskStudent[];
 }
 
+// Translation keys, translated at render.
 const RULE_LABEL: Record<RiskRule, string> = {
-  grade: "Low grade",
-  attendance: "Low attendance",
-  missing_late: "Missing / late work",
-  inactive: "Inactive",
+  grade: "reports.atRisk.ruleGrade",
+  attendance: "reports.atRisk.ruleAttendance",
+  missing_late: "reports.atRisk.ruleMissingLate",
+  inactive: "reports.atRisk.ruleInactive",
 };
 
 const RULE_STYLE: Record<RiskRule, string> = {
@@ -106,11 +109,11 @@ function ThresholdsDialog({
           inactiveDays: Number(form.inactiveDays),
         }),
       });
-      toast.success("Thresholds saved");
+      toast.success(t("reports.atRisk.thresholdsSaved"));
       onOpenChange(false);
       onSaved();
     } catch (err: any) {
-      toast.error(err.message || "Could not save thresholds");
+      toast.error(err.message || t("reports.atRisk.thresholdsFailed"));
     } finally {
       setSaving(false);
     }
@@ -134,22 +137,22 @@ function ThresholdsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>At-risk thresholds</DialogTitle>
-          <DialogDescription>A student is flagged when any rule below matches. Applies to your whole school.</DialogDescription>
+          <DialogTitle>{t("reports.atRisk.thresholdsTitle")}</DialogTitle>
+          <DialogDescription>{t("reports.atRisk.thresholdsDesc")}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
-          {field("minGradePercent", "Average grade below (%)", "Default 70", { min: 0, max: 100 })}
-          {field("minAttendancePercent", "Attendance below (%)", "Default 80", { min: 0, max: 100 })}
-          {field("maxMissingOrLate", "Missing or late (count)", "In the last 14 days. Default 2", { min: 1, max: 100, step: "1" })}
-          {field("inactiveDays", "No login for (days)", "Default 14", { min: 1, max: 365, step: "1" })}
+          {field("minGradePercent", t("reports.atRisk.minGrade"), t("reports.atRisk.default", { value: 70 }), { min: 0, max: 100 })}
+          {field("minAttendancePercent", t("reports.atRisk.minAttendance"), t("reports.atRisk.default", { value: 80 }), { min: 0, max: 100 })}
+          {field("maxMissingOrLate", t("reports.atRisk.maxMissing"), t("reports.atRisk.missingHint"), { min: 1, max: 100, step: "1" })}
+          {field("inactiveDays", t("reports.atRisk.inactiveDays"), t("reports.atRisk.default", { value: 14 }), { min: 1, max: 365, step: "1" })}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button onClick={save} disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            Save
+            {t("common.save")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -173,7 +176,7 @@ export default function AtRiskStudents() {
     try {
       setData(await authedApi<AtRiskResponse>(`/at-risk${courseId ? `?courseId=${encodeURIComponent(courseId)}` : ""}`));
     } catch (err: any) {
-      setError(err.message || "Could not load at-risk students");
+      setError(err.message || t("reports.atRisk.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -187,12 +190,12 @@ export default function AtRiskStudents() {
   const countByRule = (rule: RiskRule) => (data?.students ?? []).filter((s) => s.flags.some((f) => f.rule === rule)).length;
 
   const exportCsv = () => {
-    downloadCsv("at-risk-students.csv", [
-      ["Student", "Email", "Flags", "Average grade %", "Attendance %", "Missing (14d)", "Late (14d)", "Last login"],
+    downloadCsv(t("reports.atRisk.csvFilename"), [
+      ["csvStudent", "csvEmail", "csvFlags", "csvAverage", "csvAttendance", "csvMissing", "csvLate", "csvLastLogin"].map((k) => t(`reports.atRisk.${k}`)),
       ...students.map((s) => [
         s.name,
         s.email,
-        s.flags.map((f) => f.label).join("; "),
+        s.flags.map((f) => riskFlagLabel(f)).join("; "),
         s.averageGrade,
         s.attendancePercent,
         s.recentMissingCount,
@@ -202,48 +205,44 @@ export default function AtRiskStudents() {
     ]);
   };
 
-  const t = data?.thresholds;
+  const thr = data?.thresholds;
 
   return (
     <RoleLayout>
       <div className="space-y-6 max-w-6xl mx-auto">
         <PageHeader
           icon={AlertTriangle}
-          title="At-risk students"
-          description={
-            isAdmin
-              ? "Students across your school who match one or more early-warning rules."
-              : "Students in your courses who match one or more early-warning rules."
-          }
+          title={t("reports.atRisk.title")}
+          description={isAdmin ? t("reports.atRisk.descAdmin") : t("reports.atRisk.descTeacher")}
           actions={
             <>
               <Button variant="outline" size="sm" onClick={exportCsv} disabled={!students.length}>
                 <Download className="h-4 w-4 mr-1.5" /> CSV
               </Button>
-              {isAdmin && t && (
+              {isAdmin && thr && (
                 <Button size="sm" onClick={() => setEditOpen(true)}>
-                  <Settings2 className="h-4 w-4 mr-1.5" /> Thresholds
+                  <Settings2 className="h-4 w-4 mr-1.5" /> {t("reports.atRisk.thresholds")}
                 </Button>
               )}
             </>
           }
         />
 
-        {t && (
+        {thr && (
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Rules</CardTitle>
+              <CardTitle className="text-sm">{t("reports.atRisk.rules")}</CardTitle>
               <CardDescription className="text-xs">
-                Click a rule to filter. {t.stored ? "Custom thresholds for your school." : "Default thresholds."}
+                {t("reports.atRisk.clickToFilter")} {thr.stored ? t("reports.atRisk.customThresholds") : t("reports.atRisk.defaultThresholds")}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-2 lg:grid-cols-4 gap-2">
               {(
                 [
-                  ["grade", `Average grade < ${t.minGradePercent}%`],
-                  ["attendance", `Attendance < ${t.minAttendancePercent}%`],
-                  ["missing_late", `${t.maxMissingOrLate}+ missing/late in ${data?.recentWindowDays ?? 14} days`],
-                  ["inactive", `No login in ${t.inactiveDays} days`],
+                  ["grade", t("reports.atRisk.ruleGradeText", { value: thr.minGradePercent })],
+                  ["attendance", t("reports.atRisk.ruleAttendanceText", { value: thr.minAttendancePercent })],
+                  ["missing_late", t("reports.atRisk.ruleMissingText", { count: thr.maxMissingOrLate, days: data?.recentWindowDays ?? 14 })],
+                  ["inactive", t("reports.atRisk.ruleInactiveText", { days: thr.inactiveDays })],
                 ] as [RiskRule, string][]
               ).map(([rule, text]) => (
                 <button
@@ -257,7 +256,7 @@ export default function AtRiskStudents() {
                   )}
                 >
                   <p className="text-2xl font-bold">{countByRule(rule)}</p>
-                  <p className="text-xs font-medium">{RULE_LABEL[rule]}</p>
+                  <p className="text-xs font-medium">{t(RULE_LABEL[rule])}</p>
                   <p className="text-[11px] text-muted-foreground">{text}</p>
                 </button>
               ))}
@@ -268,11 +267,11 @@ export default function AtRiskStudents() {
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           {data && data.courses.length > 1 && (
             <Select value={courseId || "__all__"} onValueChange={(v) => setCourseId(v === "__all__" ? "" : v)}>
-              <SelectTrigger className="w-full sm:w-72" aria-label="Filter by course">
-                <SelectValue placeholder="All courses" />
+              <SelectTrigger className="w-full sm:w-72" aria-label={t("reports.atRisk.filterByCourse")}>
+                <SelectValue placeholder={t("reports.atRisk.allCourses")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__all__">All courses</SelectItem>
+                <SelectItem value="__all__">{t("reports.atRisk.allCourses")}</SelectItem>
                 {data.courses.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.title}
@@ -283,7 +282,7 @@ export default function AtRiskStudents() {
           )}
           {data && (
             <p className="text-sm text-muted-foreground sm:ml-auto">
-              {data.students.length} of {data.totalStudents} student{data.totalStudents === 1 ? "" : "s"} flagged
+              {t("reports.atRisk.flagged", { flagged: data.students.length, count: data.totalStudents })}
             </p>
           )}
         </div>
@@ -291,12 +290,12 @@ export default function AtRiskStudents() {
         {loading ? (
           <LoadingRows rows={5} />
         ) : error ? (
-          <EmptyState icon={AlertTriangle} title="Couldn't load at-risk students" description={error} action={<Button onClick={load}>Try again</Button>} />
+          <EmptyState icon={AlertTriangle} title={t("reports.atRisk.loadErrorTitle")} description={error} action={<Button onClick={load}>{t("common.retry")}</Button>} />
         ) : students.length === 0 ? (
           <EmptyState
             icon={ShieldCheck}
-            title={ruleFilter ? "No students match this rule" : "No students are flagged"}
-            description="Everyone is above your thresholds right now."
+            title={ruleFilter ? t("reports.atRisk.noRuleMatch") : t("reports.atRisk.noneFlagged")}
+            description={t("reports.atRisk.allAbove")}
           />
         ) : (
           <ul className="space-y-3" data-testid="at-risk-list">
@@ -319,30 +318,30 @@ export default function AtRiskStudents() {
                     <div className="flex flex-wrap gap-1.5 flex-1">
                       {s.flags.map((f) => (
                         <Badge key={f.rule} variant="outline" className={cn("text-xs font-normal", RULE_STYLE[f.rule])}>
-                          {f.label}
+                          {riskFlagLabel(f)}
                         </Badge>
                       ))}
                     </div>
                     <div className="flex items-center justify-between gap-4 md:justify-end">
                       <dl className="grid grid-cols-3 gap-3 text-center text-xs">
                         <div>
-                          <dt className="text-muted-foreground">Grade</dt>
+                          <dt className="text-muted-foreground">{t("reports.atRisk.grade")}</dt>
                           <dd className="font-semibold">{s.averageGrade != null ? `${s.averageGrade}%` : "—"}</dd>
                         </div>
                         <div>
-                          <dt className="text-muted-foreground">Attend.</dt>
+                          <dt className="text-muted-foreground">{t("reports.atRisk.attendShort")}</dt>
                           <dd className="font-semibold">{s.attendancePercent != null ? `${s.attendancePercent}%` : "—"}</dd>
                         </div>
                         <div>
-                          <dt className="text-muted-foreground">Login</dt>
+                          <dt className="text-muted-foreground">{t("reports.atRisk.login")}</dt>
                           <dd className="font-semibold whitespace-nowrap">
-                            {s.lastLoginAt ? formatDistanceToNow(new Date(s.lastLoginAt), { addSuffix: false }) : "90d+"}
+                            {s.lastLoginAt ? formatDistance(s.lastLoginAt, { addSuffix: false }) : t("reports.atRisk.loginOld")}
                           </dd>
                         </div>
                       </dl>
                       <Button asChild size="sm" variant="outline">
                         <Link href={`/reports/students/${s.studentId}`}>
-                          <FileBarChart className="h-4 w-4 mr-1.5" /> Report
+                          <FileBarChart className="h-4 w-4 mr-1.5" /> {t("reports.atRisk.report")}
                         </Link>
                       </Button>
                     </div>
@@ -354,7 +353,7 @@ export default function AtRiskStudents() {
         )}
       </div>
 
-      {isAdmin && t && <ThresholdsDialog open={editOpen} onOpenChange={setEditOpen} initial={t} onSaved={load} />}
+      {isAdmin && thr && <ThresholdsDialog open={editOpen} onOpenChange={setEditOpen} initial={thr} onSaved={load} />}
     </RoleLayout>
   );
 }

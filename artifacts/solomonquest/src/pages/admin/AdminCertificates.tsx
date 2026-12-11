@@ -31,17 +31,18 @@ import type { CertificateSignatory } from "@/components/certificates/Certificate
 import {
   PLACEHOLDERS, awardName, type Certificate, type CertificateSettings, type PendingCertificate,
 } from "@/components/certificates/certApi";
+import { t } from "@/i18n";
 
 const GOLD = "#c9a054";
-const DEFAULT_BODY =
-  "This is to certify that {studentName} has successfully completed {courseName} at {schoolName}, awarded on {date}.";
+// Default wording (in the admin's language), saved as the school's template.
+const defaultBody = () => t("admin.certificates.defaultBody");
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 
 /** Uploads to school-assets/school-logos/<schoolId>/<name>.<ext> (the only
  *  path admins may write per storage-buckets.sql) and returns a fresh URL. */
 async function uploadSchoolAsset(schoolId: string, name: string, file: File): Promise<string> {
-  if (!IMAGE_TYPES.includes(file.type)) throw new Error("Use a PNG, JPG, WebP or GIF image");
-  if (file.size > 5 * 1024 * 1024) throw new Error("Image must be 5 MB or smaller");
+  if (!IMAGE_TYPES.includes(file.type)) throw new Error(t("admin.certificates.imageType"));
+  if (file.size > 5 * 1024 * 1024) throw new Error(t("admin.certificates.imageSize"));
   // Shrink to 1024px before upload (logos / signatures print small).
   const image = await shrinkLogo(file);
   const type = image.type || file.type;
@@ -98,8 +99,8 @@ function draftFrom(s: CertificateSettings): Draft {
     enabled: s.configured ? s.enabled : true,
     logoUrl: s.logoUrl,
     title: s.title,
-    bodyTemplate: s.bodyTemplate || DEFAULT_BODY,
-    signatories: s.signatories.length ? s.signatories : [{ name: "", title: "Principal", signatureUrl: null }],
+    bodyTemplate: s.bodyTemplate || defaultBody(),
+    signatories: s.signatories.length ? s.signatories : [{ name: "", title: t("admin.certificates.principal"), signatureUrl: null }],
     accentColor: s.accentColor || GOLD,
     issueMode: s.issueMode,
     passPercent: s.passPercent,
@@ -112,7 +113,7 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
-  const schoolName = settings.school?.name || "Your School";
+  const schoolName = settings.school?.name || t("admin.certificates.yourSchool");
 
   useEffect(() => setDraft(draftFrom(settings)), [settings]);
 
@@ -136,9 +137,9 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
     setUploading(key);
     try {
       apply(await uploadSchoolAsset(settings.schoolId, name, file));
-      toast.success("Image uploaded. Save to apply it.");
+      toast.success(t("admin.certificates.imageUploaded"));
     } catch (e) {
-      toast.error((e as Error).message || "Upload failed");
+      toast.error((e as Error).message || t("admin.certificates.uploadFailed"));
     } finally {
       setUploading(null);
     }
@@ -154,7 +155,7 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
           signatories: draft.signatories.filter((s) => s.name.trim() || s.title.trim() || s.signatureUrl),
         },
       });
-      toast.success(draft.enabled ? "Certificate settings saved. Certificates can now be issued." : "Certificate settings saved.");
+      toast.success(draft.enabled ? t("admin.certificates.savedEnabled") : t("admin.certificates.saved"));
       qc.invalidateQueries({ queryKey: ["cert-settings"] });
       qc.invalidateQueries({ queryKey: ["cert-pending"] });
     } catch (e) {
@@ -166,7 +167,7 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
 
   const sampleDate = formatCertDate(new Date());
   const preview = {
-    title: draft.title || "Certificate of Completion",
+    title: draft.title || t("admin.certificates.defaultTitle"),
     body: renderCertificateTemplate(draft.bodyTemplate, {
       studentName: "Amara Okafor",
       courseName: "Algebra II",
@@ -185,9 +186,9 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
   };
 
   const swatches = [
-    { label: "Gold", value: GOLD },
-    ...(settings.school?.secondaryColor ? [{ label: "School accent", value: settings.school.secondaryColor }] : []),
-    ...(settings.school?.primaryColor ? [{ label: "School colour", value: settings.school.primaryColor }] : []),
+    { label: t("admin.certificates.gold"), value: GOLD },
+    ...(settings.school?.secondaryColor ? [{ label: t("admin.certificates.schoolAccent"), value: settings.school.secondaryColor }] : []),
+    ...(settings.school?.primaryColor ? [{ label: t("admin.certificates.schoolColour"), value: settings.school.primaryColor }] : []),
   ].filter((s, i, a) => /^#[0-9a-fA-F]{6}$/.test(s.value) && a.findIndex((x) => x.value.toLowerCase() === s.value.toLowerCase()) === i);
 
   return (
@@ -196,8 +197,8 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
         <Card>
           <CardContent className="flex items-start justify-between gap-4 pt-6">
             <div>
-              <Label htmlFor="cert-enabled" className="text-sm font-semibold">Issue certificates</Label>
-              <p className="mt-1 text-xs text-muted-foreground">When off, no certificates are issued (existing ones stay valid).</p>
+              <Label htmlFor="cert-enabled" className="text-sm font-semibold">{t("admin.certificates.issueCertificates")}</Label>
+              <p className="mt-1 text-xs text-muted-foreground">{t("admin.certificates.issueOffNote")}</p>
             </div>
             <Switch id="cert-enabled" checked={draft.enabled} onCheckedChange={(v) => set("enabled", v)} />
           </CardContent>
@@ -205,24 +206,24 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
 
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Logo</CardTitle>
-            <CardDescription>Shown at the top of every certificate. Defaults to your school logo.</CardDescription>
+            <CardTitle className="text-base">{t("admin.certificates.logo")}</CardTitle>
+            <CardDescription>{t("admin.certificates.logoDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-3">
             <div className="flex h-16 w-28 items-center justify-center rounded-md border bg-muted/40">
-              <SafeImage src={draft.logoUrl ?? undefined} alt="Certificate logo" className="max-h-14 max-w-24 object-contain" fallback={<span className="text-xs text-muted-foreground">No logo</span>} />
+              <SafeImage src={draft.logoUrl ?? undefined} alt={t("admin.certificates.certLogo")} className="max-h-14 max-w-24 object-contain" fallback={<span className="text-xs text-muted-foreground">{t("admin.certificates.noLogo")}</span>} />
             </div>
             <div className="flex flex-wrap gap-2">
               <ImagePickButton
-                label="Upload logo"
+                label={t("admin.certificates.uploadLogo")}
                 busy={uploading === "logo"}
                 onPick={(f) => upload("logo", "certificate-logo", f, (url) => set("logoUrl", url))}
               />
               {settings.school?.logoUrl && draft.logoUrl !== settings.school.logoUrl && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => set("logoUrl", settings.school!.logoUrl)}>Use school logo</Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => set("logoUrl", settings.school!.logoUrl)}>{t("admin.certificates.useSchoolLogo")}</Button>
               )}
               {draft.logoUrl && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => set("logoUrl", null)}>Remove</Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => set("logoUrl", null)}>{t("common.remove")}</Button>
               )}
             </div>
           </CardContent>
@@ -230,17 +231,17 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
 
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Wording</CardTitle>
+            <CardTitle className="text-base">{t("admin.certificates.wording")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="cert-title">Certificate title</Label>
+              <Label htmlFor="cert-title">{t("admin.certificates.certTitle")}</Label>
               <Input id="cert-title" value={draft.title} maxLength={120} onChange={(e) => set("title", e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="cert-body">Body text</Label>
+              <Label htmlFor="cert-body">{t("admin.certificates.bodyText")}</Label>
               <Textarea id="cert-body" ref={bodyRef} rows={4} maxLength={1000} value={draft.bodyTemplate} onChange={(e) => set("bodyTemplate", e.target.value)} />
-              <div className="flex flex-wrap gap-1.5 pt-1" aria-label="Insert a placeholder">
+              <div className="flex flex-wrap gap-1.5 pt-1" aria-label={t("admin.certificates.insertPlaceholder")}>
                 {PLACEHOLDERS.map((p) => (
                   <button
                     key={p}
@@ -253,7 +254,7 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">
-                Tap a placeholder to insert it. For a program certificate, {"{courseName}"} shows the program name.
+                {t("admin.certificates.placeholderHelp")}
               </p>
             </div>
           </CardContent>
@@ -261,16 +262,16 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
 
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Signatories</CardTitle>
-            <CardDescription>Up to two people who sign the certificate.</CardDescription>
+            <CardTitle className="text-base">{t("admin.certificates.signatories")}</CardTitle>
+            <CardDescription>{t("admin.certificates.signatoriesDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {draft.signatories.map((s, i) => (
               <div key={i} className="space-y-3 rounded-lg border p-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Signatory {i + 1}</span>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("admin.certificates.signatoryN", { n: i + 1 })}</span>
                   <Button
-                    type="button" variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7" aria-label={`Remove signatory ${i + 1}`}
+                    type="button" variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7" aria-label={t("admin.certificates.removeSignatory", { n: i + 1 })}
                     onClick={() => set("signatories", draft.signatories.filter((_, j) => j !== i))}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -278,34 +279,34 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor={`sig-name-${i}`} className="text-xs">Name</Label>
+                    <Label htmlFor={`sig-name-${i}`} className="text-xs">{t("admin.certificates.name")}</Label>
                     <Input id={`sig-name-${i}`} value={s.name} maxLength={120} placeholder="Dr. Jane Mensah" onChange={(e) => setSig(i, { name: e.target.value })} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor={`sig-title-${i}`} className="text-xs">Title</Label>
-                    <Input id={`sig-title-${i}`} value={s.title} maxLength={120} placeholder="Principal" onChange={(e) => setSig(i, { title: e.target.value })} />
+                    <Label htmlFor={`sig-title-${i}`} className="text-xs">{t("admin.certificates.title")}</Label>
+                    <Input id={`sig-title-${i}`} value={s.title} maxLength={120} placeholder={t("admin.certificates.principal")} onChange={(e) => setSig(i, { title: e.target.value })} />
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {s.signatureUrl && (
                     <div className="flex h-10 w-28 items-center justify-center rounded border bg-white">
-                      <SafeImage src={s.signatureUrl} alt="Signature" loading="lazy" className="max-h-9 max-w-26 object-contain" fallback={<span className="text-xs text-muted-foreground">Unavailable</span>} />
+                      <SafeImage src={s.signatureUrl} alt={t("admin.certificates.signature")} loading="lazy" className="max-h-9 max-w-26 object-contain" fallback={<span className="text-xs text-muted-foreground">{t("admin.certificates.unavailable")}</span>} />
                     </div>
                   )}
                   <ImagePickButton
-                    label={s.signatureUrl ? "Replace signature" : "Upload signature (optional)"}
+                    label={s.signatureUrl ? t("admin.certificates.replaceSignature") : t("admin.certificates.uploadSignature")}
                     busy={uploading === `sig${i}`}
                     onPick={(f) => upload(`sig${i}`, `certificate-signature-${i + 1}`, f, (url) => setSig(i, { signatureUrl: url }))}
                   />
                   {s.signatureUrl && (
-                    <Button type="button" variant="ghost" size="sm" onClick={() => setSig(i, { signatureUrl: null })}>Remove</Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setSig(i, { signatureUrl: null })}>{t("common.remove")}</Button>
                   )}
                 </div>
               </div>
             ))}
             {draft.signatories.length < 2 && (
               <Button type="button" variant="outline" size="sm" onClick={() => set("signatories", [...draft.signatories, { name: "", title: "", signatureUrl: null }])}>
-                <Plus className="mr-1.5 h-3.5 w-3.5" /> Add signatory
+                <Plus className="mr-1.5 h-3.5 w-3.5" /> {t("admin.certificates.addSignatory")}
               </Button>
             )}
           </CardContent>
@@ -313,7 +314,7 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
 
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base"><Palette className="h-4 w-4" /> Accent colour</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-base"><Palette className="h-4 w-4" /> {t("admin.certificates.accentColour")}</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-2">
             {swatches.map((s) => (
@@ -329,41 +330,41 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
             ))}
             <input
               type="color"
-              aria-label="Custom colour"
+              aria-label={t("admin.certificates.customColour")}
               value={/^#[0-9a-fA-F]{6}$/.test(draft.accentColor) ? draft.accentColor : GOLD}
               onChange={(e) => set("accentColor", e.target.value)}
               className="h-9 w-12 cursor-pointer rounded border bg-transparent"
             />
-            <Input aria-label="Hex colour" className="w-28 font-mono" value={draft.accentColor} maxLength={7} onChange={(e) => set("accentColor", e.target.value)} />
+            <Input aria-label={t("admin.certificates.hexColour")} className="w-28 font-mono" value={draft.accentColor} maxLength={7} onChange={(e) => set("accentColor", e.target.value)} />
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Issuing</CardTitle>
+            <CardTitle className="text-base">{t("admin.certificates.issuing")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <RadioGroup value={draft.issueMode} onValueChange={(v) => set("issueMode", v as Draft["issueMode"])} className="space-y-2">
               <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[button[data-state=checked]]:border-primary">
                 <RadioGroupItem value="approval" id="mode-approval" className="mt-0.5" />
                 <div>
-                  <div className="text-sm font-medium">An admin approves each certificate</div>
-                  <div className="text-xs text-muted-foreground">Students who complete a course appear under “Pending approval”. Recommended.</div>
+                  <div className="text-sm font-medium">{t("admin.certificates.modeApproval")}</div>
+                  <div className="text-xs text-muted-foreground">{t("admin.certificates.modeApprovalDesc")}</div>
                 </div>
               </label>
               <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[button[data-state=checked]]:border-primary">
                 <RadioGroupItem value="auto" id="mode-auto" className="mt-0.5" />
                 <div>
-                  <div className="text-sm font-medium">Issue automatically on completion</div>
-                  <div className="text-xs text-muted-foreground">The certificate is issued as soon as a student completes the course.</div>
+                  <div className="text-sm font-medium">{t("admin.certificates.modeAuto")}</div>
+                  <div className="text-xs text-muted-foreground">{t("admin.certificates.modeAutoDesc")}</div>
                 </div>
               </label>
             </RadioGroup>
             <div className="space-y-1.5">
-              <Label htmlFor="cert-pass">Pass mark (%)</Label>
+              <Label htmlFor="cert-pass">{t("admin.certificates.passMark")}</Label>
               <Input id="cert-pass" type="number" min={0} max={100} className="w-28" value={draft.passPercent} onChange={(e) => set("passPercent", Number(e.target.value))} />
               <p className="text-xs text-muted-foreground">
-                A course counts as completed when every published assignment is submitted and graded and the course grade is at least this.
+                {t("admin.certificates.passMarkHelp")}
               </p>
             </div>
           </CardContent>
@@ -372,7 +373,7 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
         <div className="sticky bottom-20 z-10 flex justify-end md:bottom-4">
           <Button onClick={save} disabled={saving || !!uploading} size="lg" className="shadow-lg">
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Save certificate settings
+            {t("admin.certificates.saveSettings")}
           </Button>
         </div>
       </div>
@@ -380,8 +381,8 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
       <div className="min-w-0">
         <div className="xl:sticky xl:top-20 space-y-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-muted-foreground">Live preview</h2>
-            <span className="text-xs text-muted-foreground">Sample student and course</span>
+            <h2 className="text-sm font-semibold text-muted-foreground">{t("admin.certificates.livePreview")}</h2>
+            <span className="text-xs text-muted-foreground">{t("admin.certificates.sampleNote")}</span>
           </div>
           <div data-testid="cert-preview">
             <CertificateView data={preview} />
@@ -410,7 +411,7 @@ function PendingTab({ ready }: { ready: boolean }) {
   if (error) return <p className="text-sm text-destructive">{(error as Error).message}</p>;
   const rows = data?.pending ?? [];
   if (rows.length === 0) {
-    return <EmptyState icon={CheckCircle2} title="Nothing waiting for approval" description="Students appear here once they complete a course and pass." />;
+    return <EmptyState icon={CheckCircle2} title={t("admin.certificates.nothingPending")} description={t("admin.certificates.nothingPendingDesc")} />;
   }
 
   const approve = async (p: PendingCertificate) => {
@@ -418,7 +419,7 @@ function PendingTab({ ready }: { ready: boolean }) {
     setBusy(k);
     try {
       await apiJson("/api/certificates/issue", { method: "POST", json: { studentId: p.studentId, courseId: p.courseId, approved: true } });
-      toast.success(`Certificate issued to ${p.studentName}`);
+      toast.success(t("admin.certificates.issuedTo", { name: p.studentName }));
       qc.invalidateQueries({ queryKey: ["cert-pending"] });
       qc.invalidateQueries({ queryKey: ["cert-list"] });
     } catch (e) {
@@ -443,7 +444,7 @@ function PendingTab({ ready }: { ready: boolean }) {
             {p.finalPercent != null && <Badge variant="outline" className="w-fit">{Math.round(p.finalPercent)}%</Badge>}
             <Button size="sm" onClick={() => approve(p)} disabled={busy === k}>
               {busy === k ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Award className="mr-1.5 h-3.5 w-3.5" />}
-              Approve &amp; issue
+              {t("admin.certificates.approveIssue")}
             </Button>
           </div>
         );
@@ -487,7 +488,7 @@ function IssueDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: 
         method: "POST",
         json: kind === "course" ? { studentId, courseId: targetId } : { studentId, programId: targetId },
       });
-      toast.success("Certificate issued");
+      toast.success(t("admin.certificates.issued"));
       qc.invalidateQueries({ queryKey: ["cert-list"] });
       qc.invalidateQueries({ queryKey: ["cert-pending"] });
       onOpenChange(false);
@@ -498,24 +499,24 @@ function IssueDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: 
     }
   };
 
-  const personName = (p: Person) => `${p.firstName ?? ""} ${p.lastName ?? ""}`.trim() || p.email || "Student";
+  const personName = (p: Person) => `${p.firstName ?? ""} ${p.lastName ?? ""}`.trim() || p.email || t("admin.certificates.student");
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Issue a certificate</DialogTitle>
-          <DialogDescription>Issue manually, for example for work completed outside the platform.</DialogDescription>
+          <DialogTitle>{t("admin.certificates.issueTitle")}</DialogTitle>
+          <DialogDescription>{t("admin.certificates.issueDesc")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <RadioGroup value={kind} onValueChange={(v) => { setKind(v as "course" | "program"); setTargetId(""); }} className="flex gap-4">
-            <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="course" /> Course</label>
-            <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="program" /> Program</label>
+            <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="course" /> {t("admin.certificates.course")}</label>
+            <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="program" /> {t("admin.certificates.program")}</label>
           </RadioGroup>
           <div className="space-y-1.5">
-            <Label>{kind === "course" ? "Course" : "Program"}</Label>
+            <Label>{kind === "course" ? t("admin.certificates.course") : t("admin.certificates.program")}</Label>
             <Select value={targetId} onValueChange={setTargetId}>
-              <SelectTrigger><SelectValue placeholder={`Choose a ${kind}…`} /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder={kind === "course" ? t("admin.certificates.chooseCourse") : t("admin.certificates.chooseProgram")} /></SelectTrigger>
               <SelectContent>
                 {kind === "course"
                   ? (courses.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.title}{c.code ? ` (${c.code})` : ""}</SelectItem>)
@@ -524,22 +525,22 @@ function IssueDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: 
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Student</Label>
+            <Label>{t("admin.certificates.student")}</Label>
             <Select value={studentId} onValueChange={setStudentId} disabled={kind === "course" && !targetId}>
-              <SelectTrigger><SelectValue placeholder={kind === "course" && !targetId ? "Choose a course first" : "Choose a student…"} /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder={kind === "course" && !targetId ? t("admin.certificates.chooseCourseFirst") : t("admin.certificates.chooseStudent")} /></SelectTrigger>
               <SelectContent>
                 {(students.data ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{personName(p)}</SelectItem>)}
               </SelectContent>
             </Select>
             {kind === "course" && targetId && students.data && students.data.length === 0 && (
-              <p className="text-xs text-muted-foreground">No students are enrolled in this course.</p>
+              <p className="text-xs text-muted-foreground">{t("admin.certificates.noStudents")}</p>
             )}
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
           <Button onClick={submit} disabled={!studentId || !targetId || saving}>
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Issue certificate
+            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("admin.certificates.issueCertificate")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -557,7 +558,7 @@ function RevokeDialog({ cert, onClose }: { cert: Certificate | null; onClose: ()
     setSaving(true);
     try {
       await apiJson(`/api/certificates/${cert.id}/revoke`, { method: "POST", json: { reason } });
-      toast.success("Certificate revoked. The verification page now shows it as revoked.");
+      toast.success(t("admin.certificates.revoked"));
       qc.invalidateQueries({ queryKey: ["cert-list"] });
       qc.invalidateQueries({ queryKey: ["cert-pending"] });
       onClose();
@@ -571,19 +572,19 @@ function RevokeDialog({ cert, onClose }: { cert: Certificate | null; onClose: ()
     <Dialog open={!!cert} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Revoke certificate?</DialogTitle>
+          <DialogTitle>{t("admin.certificates.revokeTitle")}</DialogTitle>
           <DialogDescription>
-            {cert ? `${cert.studentName}, ${awardName(cert)}. ` : ""}Anyone checking its verification code will see it as revoked. This can’t be undone, but you can issue a new one.
+            {cert ? `${t("admin.certificates.revokeWho", { name: cert.studentName, award: awardName(cert) })} ` : ""}{t("admin.certificates.revokeDesc")}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
-          <Label htmlFor="revoke-reason">Reason (internal, optional)</Label>
+          <Label htmlFor="revoke-reason">{t("admin.certificates.revokeReason")}</Label>
           <Textarea id="revoke-reason" rows={2} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="destructive" onClick={submit} disabled={saving}>
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Revoke
+            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("admin.certificates.revoke")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -611,8 +612,8 @@ function IssuedTab({ ready }: { ready: boolean }) {
 
   const copy = (c: Certificate) => {
     navigator.clipboard?.writeText(verifyUrlFor(c.verificationCode)).then(
-      () => toast.success("Verification link copied"),
-      () => toast.error("Couldn't copy the link"),
+      () => toast.success(t("admin.certificates.linkCopied")),
+      () => toast.error(t("admin.certificates.copyFailed")),
     );
   };
 
@@ -621,18 +622,18 @@ function IssuedTab({ ready }: { ready: boolean }) {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search student, course or code" className="pl-9" aria-label="Search certificates" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("admin.certificates.searchPlaceholder")} className="pl-9" aria-label={t("admin.certificates.searchLabel")} />
         </div>
         <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>
-          <SelectTrigger className="sm:w-36" aria-label="Status filter"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="sm:w-36" aria-label={t("admin.certificates.statusFilter")}><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All</SelectItem>
-            <SelectItem value="valid">Valid</SelectItem>
-            <SelectItem value="revoked">Revoked</SelectItem>
+            <SelectItem value="all">{t("admin.certificates.all")}</SelectItem>
+            <SelectItem value="valid">{t("admin.certificates.valid")}</SelectItem>
+            <SelectItem value="revoked">{t("admin.certificates.revokedStatus")}</SelectItem>
           </SelectContent>
         </Select>
         <Button onClick={() => setIssueOpen(true)} disabled={!ready}>
-          <Plus className="mr-1.5 h-4 w-4" /> Issue certificate
+          <Plus className="mr-1.5 h-4 w-4" /> {t("admin.certificates.issueCertificate")}
         </Button>
       </div>
       {!ready && <SetupPrompt compact />}
@@ -641,7 +642,7 @@ function IssuedTab({ ready }: { ready: boolean }) {
       ) : error ? (
         <p className="text-sm text-destructive">{(error as Error).message}</p>
       ) : rows.length === 0 ? (
-        <EmptyState icon={Award} title={data?.length ? "No certificates match" : "No certificates issued yet"} compact />
+        <EmptyState icon={Award} title={data?.length ? t("admin.certificates.noMatch") : t("admin.certificates.noneIssued")} compact />
       ) : (
         <div className="space-y-2">
           {rows.map((c) => (
@@ -649,7 +650,7 @@ function IssuedTab({ ready }: { ready: boolean }) {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="truncate font-medium">{c.studentName}</span>
-                  {c.status === "revoked" ? <Badge variant="destructive">Revoked</Badge> : <Badge variant="outline" className="border-success/40 text-success">Valid</Badge>}
+                  {c.status === "revoked" ? <Badge variant="destructive">{t("admin.certificates.revokedStatus")}</Badge> : <Badge variant="outline" className="border-success/40 text-success">{t("admin.certificates.valid")}</Badge>}
                 </div>
                 <div className="truncate text-sm text-muted-foreground">
                   {awardName(c)} · {formatCertDate(c.issuedAt)} · <span className="font-mono text-xs">{c.verificationCode}</span>
@@ -657,12 +658,12 @@ function IssuedTab({ ready }: { ready: boolean }) {
               </div>
               <div className="flex flex-wrap gap-1.5">
                 <Button asChild size="sm" variant="outline">
-                  <Link href={`/certificates/${c.id}`}><ExternalLink className="mr-1.5 h-3.5 w-3.5" /> View</Link>
+                  <Link href={`/certificates/${c.id}`}><ExternalLink className="mr-1.5 h-3.5 w-3.5" /> {t("admin.certificates.view")}</Link>
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => copy(c)}><Copy className="mr-1.5 h-3.5 w-3.5" /> Link</Button>
+                <Button size="sm" variant="ghost" onClick={() => copy(c)}><Copy className="mr-1.5 h-3.5 w-3.5" /> {t("admin.certificates.link")}</Button>
                 {c.status === "valid" && (
                   <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setRevoking(c)}>
-                    <ShieldOff className="mr-1.5 h-3.5 w-3.5" /> Revoke
+                    <ShieldOff className="mr-1.5 h-3.5 w-3.5" /> {t("admin.certificates.revoke")}
                   </Button>
                 )}
               </div>
@@ -683,12 +684,12 @@ function SetupPrompt({ compact = false, onSetup }: { compact?: boolean; onSetup?
         <Sparkles className="h-5 w-5" />
       </div>
       <div className="flex-1">
-        <div className="font-semibold">Set up your certificate</div>
+        <div className="font-semibold">{t("admin.certificates.setupTitle")}</div>
         <p className="text-sm text-muted-foreground">
-          Confirm your logo, wording and signatories, turn certificates on and save. Nothing is issued to students until you do.
+          {t("admin.certificates.setupDesc")}
         </p>
       </div>
-      {onSetup && <Button onClick={onSetup}>Set up now</Button>}
+      {onSetup && <Button onClick={onSetup}>{t("admin.certificates.setupNow")}</Button>}
     </div>
   );
 }
@@ -705,27 +706,27 @@ export default function AdminCertificates() {
     <AdminLayout>
       <PageHeader
         icon={Award}
-        title="Certificates"
-        actions={<HelpLink slug="admin-certificate-settings" label="How certificates work" />}
-        description="Design your school's certificate and issue it to students who complete their courses."
+        title={t("admin.certificates.pageTitle")}
+        actions={<HelpLink slug="admin-certificate-settings" label={t("admin.certificates.help")} />}
+        description={t("admin.certificates.pageDesc")}
       />
       {isLoading ? (
         <LoadingRows rows={5} />
       ) : error || !settings ? (
-        <EmptyState icon={Award} title="Couldn't load certificate settings" description={(error as Error)?.message} />
+        <EmptyState icon={Award} title={t("admin.certificates.loadFailed")} description={(error as Error)?.message} />
       ) : (
         <div className="space-y-5">
           {!settings.configured && <SetupPrompt onSetup={() => setTab("settings")} />}
           {settings.configured && !settings.enabled && (
             <p className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
-              Certificates are turned off. Turn them on under Design &amp; settings to issue new ones.
+              {t("admin.certificates.turnedOff")}
             </p>
           )}
           <Tabs value={tab} onValueChange={setTab}>
             <TabsList className="w-full justify-start overflow-x-auto sm:w-auto">
-              <TabsTrigger value="settings">Design &amp; settings</TabsTrigger>
-              <TabsTrigger value="pending">Pending approval</TabsTrigger>
-              <TabsTrigger value="issued">Issued</TabsTrigger>
+              <TabsTrigger value="settings">{t("admin.certificates.tabSettings")}</TabsTrigger>
+              <TabsTrigger value="pending">{t("admin.certificates.tabPending")}</TabsTrigger>
+              <TabsTrigger value="issued">{t("admin.certificates.tabIssued")}</TabsTrigger>
             </TabsList>
             <TabsContent value="settings" className="mt-5"><SettingsTab settings={settings} /></TabsContent>
             <TabsContent value="pending" className="mt-5"><PendingTab ready={ready} /></TabsContent>

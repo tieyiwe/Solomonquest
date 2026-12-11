@@ -57,8 +57,11 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { format } from "date-fns";
+
 import { navIconActive, navIconIdle, navItemClass } from "@/components/layout/navStyles";
+import { t } from "@/i18n";
+import { formatDateTime, formatPattern } from "@/i18n/format";
+import { isEnglish, roleText, statusText } from "./i18nHelpers";
 
 // ─── apiFetch helper ──────────────────────────────────────────────────────────
 
@@ -75,7 +78,7 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).message ?? `Request failed: ${res.status}`);
+    throw new Error((err as any).message ?? t("admin.overview.requestFailed", { status: res.status }));
   }
   return res.json() as Promise<T>;
 }
@@ -122,7 +125,8 @@ function displayName(u: UserRow) {
 function formatDate(raw?: string | null) {
   if (!raw) return "—";
   try {
-    return format(new Date(raw), "MMM d, yyyy h:mm a");
+    if (Number.isNaN(new Date(raw).getTime())) return raw;
+    return isEnglish() ? formatPattern(raw, "MMM d, yyyy h:mm a") : formatDateTime(raw);
   } catch {
     return raw;
   }
@@ -172,17 +176,18 @@ function TableSkeleton({ cols, rows = 5 }: { cols: number; rows?: number }) {
 
 // ─── Sidebar ──────────────────────────────────────────────────────────────────
 
+// Labels are translation keys, translated at render.
 const NAV_LINKS = [
-  { href: "/dashboard/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/admin/users", label: "Users", icon: Users },
-  { href: "/dashboard/admin/courses", label: "Courses", icon: BookOpen },
-  { href: "/dashboard/admin/admissions", label: "Admissions", icon: FileText },
-  { href: "/dashboard/admin/resources", label: "Resources", icon: FolderOpen },
-  { href: "/forum", label: "Forum", icon: MessageSquare },
-  { href: "/chat", label: "Chat", icon: MessageCircle },
-  { href: "/messages", label: "Messages", icon: MessageSquare },
-  { href: "/dashboard/admin/analytics", label: "Analytics", icon: BarChart2 },
-  { href: "/dashboard/admin/settings", label: "Settings", icon: Settings },
+  { href: "/dashboard/admin", label: "admin.overview.navDashboard", icon: LayoutDashboard, exact: true },
+  { href: "/dashboard/admin/users", label: "admin.overview.navUsers", icon: Users },
+  { href: "/dashboard/admin/courses", label: "admin.overview.navCourses", icon: BookOpen },
+  { href: "/dashboard/admin/admissions", label: "admin.overview.navAdmissions", icon: FileText },
+  { href: "/dashboard/admin/resources", label: "admin.overview.navResources", icon: FolderOpen },
+  { href: "/forum", label: "admin.overview.navForum", icon: MessageSquare },
+  { href: "/chat", label: "admin.overview.navChat", icon: MessageCircle },
+  { href: "/messages", label: "admin.overview.navMessages", icon: MessageSquare },
+  { href: "/dashboard/admin/analytics", label: "admin.overview.navAnalytics", icon: BarChart2 },
+  { href: "/dashboard/admin/settings", label: "admin.overview.navSettings", icon: Settings },
 ];
 
 function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: () => void }) {
@@ -194,17 +199,17 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
       {/* Logo */}
       <div className="px-4 h-16 border-b border-sidebar-border flex items-center justify-between shrink-0">
         <Link href="/dashboard/admin">
-          <SidebarSchoolBrand subtitle="Admin Panel" />
+          <SidebarSchoolBrand subtitle={t("admin.overview.adminPanel")} />
         </Link>
         {onClose && (
-          <button onClick={onClose} aria-label="Close navigation" className="p-1.5 rounded-md text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent/60 md:hidden">
+          <button onClick={onClose} aria-label={t("admin.overview.closeNav")} className="p-1.5 rounded-md text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent/60 md:hidden">
             <X className="h-4 w-4" />
           </button>
         )}
       </div>
 
       {/* Nav */}
-      <nav aria-label="Admin navigation" className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
+      <nav aria-label={t("admin.overview.adminNav")} className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
         {NAV_LINKS.map(({ href, label, icon: Icon, exact }) => {
           const active = exact ? location === href : location.startsWith(href);
           return (
@@ -215,7 +220,7 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
                 className={navItemClass(active)}
               >
                 <Icon className={active ? navIconActive : navIconIdle} aria-hidden="true" />
-                <span className="flex-1 text-left">{label}</span>
+                <span className="flex-1 text-left">{t(label)}</span>
               </button>
             </Link>
           );
@@ -231,7 +236,7 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
           onClick={onOpenHelp}
         >
           <HelpCircle className="mr-2 h-3.5 w-3.5" />
-          Help Center
+          {t("admin.overview.helpCenter")}
         </Button>
         <Button
           variant="ghost"
@@ -240,7 +245,7 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
           onClick={signOut}
         >
           <LogOut className="mr-2 h-3.5 w-3.5" />
-          Sign Out
+          {t("admin.overview.signOut")}
         </Button>
       </div>
     </div>
@@ -317,12 +322,12 @@ export default function AdminOverview() {
         method: "POST",
         body: JSON.stringify({ semester: releaseSemester || undefined, message: releaseMessage || undefined }),
       });
-      toast.success(`Transcripts released. ${result.notified} student(s) notified.`);
+      toast.success(t("admin.overview.released", { count: result.notified }));
       setReleaseDialogOpen(false);
       setReleaseSemester("");
       setReleaseMessage("");
     } catch (e: any) {
-      toast.error(e.message ?? "Failed to release transcripts");
+      toast.error(e.message ?? t("admin.overview.releaseFailed"));
     } finally {
       setReleasing(false);
     }
@@ -331,7 +336,7 @@ export default function AdminOverview() {
   useEffect(() => {
     apiFetch<DashboardStats>("/api/dashboard/admin/stats")
       .then(setStats)
-      .catch(() => toast.error("Failed to load dashboard stats"))
+      .catch(() => toast.error(t("admin.overview.statsFailed")))
       .finally(() => setStatsLoading(false));
 
     apiFetch<UserRow[]>("/api/users?role=student")
@@ -379,7 +384,7 @@ export default function AdminOverview() {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
         <header className="h-16 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 border-b flex items-center px-4 md:px-6 gap-3 sticky top-0 z-20">
-          <Button aria-label="Open menu"
+          <Button aria-label={t("admin.overview.openMenu")}
             variant="ghost"
             size="icon"
             className="md:hidden shrink-0"
@@ -390,14 +395,14 @@ export default function AdminOverview() {
 
           <div className="flex-1 min-w-0">
             <h1 className="text-base font-semibold text-foreground hidden md:block">
-              Dashboard Overview
+              {t("admin.overview.title")}
             </h1>
             <h1 className="text-base font-semibold text-foreground md:hidden min-w-0"><SchoolHeaderName /></h1>
           </div>
 
           {/* Notification Bell */}
           <div className="relative">
-            <Button aria-label="Notifications"
+            <Button aria-label={t("admin.overview.notifications")}
               variant="ghost"
               size="icon"
               className="relative"
@@ -418,8 +423,9 @@ export default function AdminOverview() {
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="px-4 py-3 border-b flex items-center justify-between">
-                  <p className="text-sm font-semibold text-foreground">Notifications</p>
+                  <p className="text-sm font-semibold text-foreground">{t("admin.overview.notifications")}</p>
                   <button
+                    aria-label={t("admin.overview.closeNotifications")}
                     className="text-muted-foreground hover:text-foreground"
                     onClick={() => setNotifOpen(false)}
                   >
@@ -433,12 +439,12 @@ export default function AdminOverview() {
                     </div>
                     <div>
                       <p className="text-sm font-medium text-foreground">
-                        {pendingCount} pending application{pendingCount > 1 ? "s" : ""}
+                        {t("admin.overview.pendingApplications", { count: pendingCount })}
                       </p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Requires your review</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{t("admin.overview.requiresYourReview")}</p>
                       <Link href="/dashboard/admin/admissions">
                         <span className="text-xs text-primary font-medium cursor-pointer mt-1 inline-block hover:underline">
-                          Review now
+                          {t("admin.overview.reviewNow")}
                         </span>
                       </Link>
                     </div>
@@ -446,7 +452,7 @@ export default function AdminOverview() {
                 ) : (
                   <div className="px-4 py-8 text-center">
                     <Bell className="h-8 w-8 text-muted-foreground/60 mx-auto mb-2" />
-                    <p className="text-sm text-muted-foreground">You are all caught up!</p>
+                    <p className="text-sm text-muted-foreground">{t("admin.overview.caughtUp")}</p>
                   </div>
                 )}
               </div>
@@ -465,23 +471,23 @@ export default function AdminOverview() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h2 className="text-2xl font-bold tracking-tight text-foreground">
-                  Welcome back{(user as any)?.firstName ? `, ${(user as any).firstName}` : ""}!
+                  {(user as any)?.firstName ? t("admin.overview.welcomeName", { name: (user as any).firstName }) : t("admin.overview.welcome")}
                 </h2>
                 <p className="text-muted-foreground mt-0.5">
-                  Here&apos;s what&apos;s happening at your school today.
+                  {t("admin.overview.happening")}
                 </p>
               </div>
               <div className="flex gap-2 flex-wrap">
                 <Link href="/dashboard/admin/users">
                   <Button size="sm" variant="outline">
                     <UserPlus className="mr-2 h-4 w-4" />
-                    Invite Teacher
+                    {t("admin.overview.inviteTeacher")}
                   </Button>
                 </Link>
                 <Link href="/dashboard/admin/courses">
                   <Button size="sm">
                     <BookOpen className="mr-2 h-4 w-4" />
-                    Create Course
+                    {t("admin.overview.createCourse")}
                   </Button>
                 </Link>
               </div>
@@ -490,60 +496,60 @@ export default function AdminOverview() {
             {/* Stats Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <StatCard
-                title="Total Students"
+                title={t("admin.overview.totalStudents")}
                 value={stats?.totalStudents}
                 icon={GraduationCap}
                 color="bg-success/10 text-success"
                 loading={statsLoading}
               />
               <StatCard
-                title="Total Teachers"
+                title={t("admin.overview.totalTeachers")}
                 value={stats?.totalTeachers}
                 icon={Users}
                 color="bg-primary/10 text-primary"
                 loading={statsLoading}
               />
               <StatCard
-                title="Active Courses"
+                title={t("admin.overview.activeCourses")}
                 value={stats?.totalCourses}
                 icon={BookOpen}
                 color="bg-chart-5/10 text-chart-5"
                 loading={statsLoading}
               />
               <StatCard
-                title="Pending Applications"
+                title={t("admin.overview.pendingApps")}
                 value={stats?.pendingApplications}
                 icon={ClipboardList}
                 color="bg-warning/10 text-warning"
                 loading={statsLoading}
-                sub={pendingCount > 0 ? "Requires review" : "All caught up"}
+                sub={pendingCount > 0 ? t("admin.overview.requiresReview") : t("admin.overview.allCaughtUp")}
               />
             </div>
 
-            <AnnouncementsPanel canPost title="School announcements" limit={5} />
+            <AnnouncementsPanel canPost title={t("admin.overview.schoolAnnouncements")} limit={5} />
 
             {/* Quick Actions tiles */}
             <div>
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-                Quick Actions
+                {t("admin.overview.quickActions")}
               </h3>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                 <Link href="/dashboard/admin/users">
                   <div className="flex items-center gap-3 p-4 rounded-xl border border-primary/30 bg-primary/10 hover:bg-primary/20 transition-colors cursor-pointer">
                     <UserPlus className="h-5 w-5 text-primary shrink-0" />
-                    <span className="text-sm font-medium text-primary">Invite Teacher</span>
+                    <span className="text-sm font-medium text-primary">{t("admin.overview.inviteTeacher")}</span>
                   </div>
                 </Link>
                 <Link href="/dashboard/admin/courses">
                   <div className="flex items-center gap-3 p-4 rounded-xl border border-chart-5/30 bg-chart-5/10 hover:bg-chart-5/20 transition-colors cursor-pointer">
                     <BookOpen className="h-5 w-5 text-chart-5 shrink-0" />
-                    <span className="text-sm font-medium text-chart-5">Create Course</span>
+                    <span className="text-sm font-medium text-chart-5">{t("admin.overview.createCourse")}</span>
                   </div>
                 </Link>
                 <Link href="/dashboard/admin/admissions">
                   <div className="flex items-center gap-3 p-4 rounded-xl border border-warning/30 bg-warning/10 hover:bg-warning/20 transition-colors cursor-pointer">
                     <ClipboardList className="h-5 w-5 text-warning shrink-0" />
-                    <span className="text-sm font-medium text-warning">Manage Applications</span>
+                    <span className="text-sm font-medium text-warning">{t("admin.overview.manageApplications")}</span>
                   </div>
                 </Link>
               </div>
@@ -554,12 +560,12 @@ export default function AdminOverview() {
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <CardTitle className="text-base font-semibold">Recent Students</CardTitle>
-                    <CardDescription>Latest enrolled students</CardDescription>
+                    <CardTitle className="text-base font-semibold">{t("admin.overview.recentStudents")}</CardTitle>
+                    <CardDescription>{t("admin.overview.latestEnrolled")}</CardDescription>
                   </div>
                   <Link href="/dashboard/admin/users">
                     <Button variant="ghost" size="sm" className="text-xs h-7 gap-1">
-                      View all <ChevronRight className="h-3 w-3" />
+                      {t("admin.overview.viewAll")} <ChevronRight className="h-3 w-3" />
                     </Button>
                   </Link>
                 </div>
@@ -569,7 +575,7 @@ export default function AdminOverview() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b bg-muted/40">
-                        {["Name", "Student ID", "Email", "Role", "Joined", "Status"].map((h) => (
+                        {[t("admin.overview.colName"), t("admin.overview.colStudentId"), t("admin.overview.colEmail"), t("admin.overview.colRole"), t("admin.overview.colJoined"), t("admin.overview.colStatus")].map((h) => (
                           <th
                             key={h}
                             className="text-left px-4 py-2.5 font-medium text-muted-foreground text-xs uppercase tracking-wide whitespace-nowrap"
@@ -617,7 +623,7 @@ export default function AdminOverview() {
                                 <span
                                   className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border capitalize ${roleBadgeClass(s.role)}`}
                                 >
-                                  {s.role || "student"}
+                                  {roleText(s.role)}
                                 </span>
                               </td>
                               <td className="px-4 py-3 text-muted-foreground whitespace-nowrap text-xs">
@@ -627,7 +633,7 @@ export default function AdminOverview() {
                                 <span
                                   className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border capitalize ${statusBadgeClass(s.status || "active")}`}
                                 >
-                                  {s.status || "Active"}
+                                  {s.status ? statusText(s.status) : t("admin.overview.statusActive")}
                                 </span>
                               </td>
                             </tr>
@@ -639,7 +645,7 @@ export default function AdminOverview() {
                             colSpan={6}
                             className="px-4 py-10 text-center text-muted-foreground text-sm"
                           >
-                            No students enrolled yet.
+                            {t("admin.overview.noStudents")}
                           </td>
                         </tr>
                       )}
@@ -654,12 +660,12 @@ export default function AdminOverview() {
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <CardTitle className="text-base font-semibold">Recent Teachers</CardTitle>
-                    <CardDescription>Teaching staff at your school</CardDescription>
+                    <CardTitle className="text-base font-semibold">{t("admin.overview.recentTeachers")}</CardTitle>
+                    <CardDescription>{t("admin.overview.teachingStaff")}</CardDescription>
                   </div>
                   <Link href="/dashboard/admin/users">
                     <Button variant="ghost" size="sm" className="text-xs h-7 gap-1">
-                      View all <ChevronRight className="h-3 w-3" />
+                      {t("admin.overview.viewAll")} <ChevronRight className="h-3 w-3" />
                     </Button>
                   </Link>
                 </div>
@@ -669,7 +675,7 @@ export default function AdminOverview() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b bg-muted/40">
-                        {["Name", "Email", "Courses Assigned", "Joined"].map((h) => (
+                        {[t("admin.overview.colName"), t("admin.overview.colEmail"), t("admin.overview.colCoursesAssigned"), t("admin.overview.colJoined")].map((h) => (
                           <th
                             key={h}
                             className="text-left px-4 py-2.5 font-medium text-muted-foreground text-xs uppercase tracking-wide whitespace-nowrap"
@@ -683,14 +689,14 @@ export default function AdminOverview() {
                       {teachersLoading ? (
                         <TableSkeleton cols={4} />
                       ) : teachers.length > 0 ? (
-                        teachers.map((t) => {
-                          const createdAt = t.createdAt || t.created_at;
-                          const first = t.firstName || t.first_name || "";
-                          const last = t.lastName || t.last_name || "";
-                          const avatar = t.avatarUrl || t.avatar_url || "";
+                        teachers.map((tc) => {
+                          const createdAt = tc.createdAt || tc.created_at;
+                          const first = tc.firstName || tc.first_name || "";
+                          const last = tc.lastName || tc.last_name || "";
+                          const avatar = tc.avatarUrl || tc.avatar_url || "";
                           return (
                             <tr
-                              key={t.id}
+                              key={tc.id}
                               className="border-b last:border-0 hover:bg-muted/50 transition-colors"
                             >
                               <td className="px-4 py-3">
@@ -707,10 +713,10 @@ export default function AdminOverview() {
                                 </div>
                               </td>
                               <td className="px-4 py-3 text-muted-foreground max-w-[200px] truncate">
-                                {t.email || <span className="text-muted-foreground/60">—</span>}
+                                {tc.email || <span className="text-muted-foreground/60">—</span>}
                               </td>
                               <td className="px-4 py-3 text-center text-muted-foreground">
-                                {t.courses_count != null ? t.courses_count : <span className="text-muted-foreground/60">—</span>}
+                                {tc.courses_count != null ? tc.courses_count : <span className="text-muted-foreground/60">—</span>}
                               </td>
                               <td className="px-4 py-3 text-muted-foreground whitespace-nowrap text-xs">
                                 {formatDate(createdAt)}
@@ -724,7 +730,7 @@ export default function AdminOverview() {
                             colSpan={4}
                             className="px-4 py-10 text-center text-muted-foreground text-sm"
                           >
-                            No teachers found.
+                            {t("admin.overview.noTeachers")}
                           </td>
                         </tr>
                       )}
@@ -742,14 +748,14 @@ export default function AdminOverview() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <GraduationCap className="h-4 w-4" />
-                  Transcripts
+                  {t("admin.overview.transcripts")}
                 </CardTitle>
-                <CardDescription>Notify all students that their transcripts are available.</CardDescription>
+                <CardDescription>{t("admin.overview.transcriptsDesc")}</CardDescription>
               </CardHeader>
               <CardContent>
                 <Button onClick={() => setReleaseDialogOpen(true)} className="gap-2">
                   <Send className="h-4 w-4" />
-                  Release Transcripts
+                  {t("admin.overview.releaseTranscripts")}
                 </Button>
               </CardContent>
             </Card>
@@ -762,26 +768,26 @@ export default function AdminOverview() {
       <Dialog open={releaseDialogOpen} onOpenChange={setReleaseDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Release Transcripts</DialogTitle>
+            <DialogTitle>{t("admin.overview.releaseTranscripts")}</DialogTitle>
             <DialogDescription>
-              Send a notification to all students that their transcripts are available.
+              {t("admin.overview.releaseDesc")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1">
-              <Label htmlFor="semester">Semester (optional)</Label>
+              <Label htmlFor="semester">{t("admin.overview.semesterOptional")}</Label>
               <Input
                 id="semester"
-                placeholder="e.g. Spring 2026"
+                placeholder={t("admin.overview.semesterPlaceholder")}
                 value={releaseSemester}
                 onChange={(e) => setReleaseSemester(e.target.value)}
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="release-message">Custom Message (optional)</Label>
+              <Label htmlFor="release-message">{t("admin.overview.customMessage")}</Label>
               <Textarea
                 id="release-message"
-                placeholder="Your transcript is now available..."
+                placeholder={t("admin.overview.messagePlaceholder")}
                 value={releaseMessage}
                 onChange={(e) => setReleaseMessage(e.target.value)}
                 rows={3}
@@ -790,11 +796,11 @@ export default function AdminOverview() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setReleaseDialogOpen(false)} disabled={releasing}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button onClick={handleReleaseTranscripts} disabled={releasing} className="gap-2">
               {releasing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              {releasing ? "Releasing..." : "Release"}
+              {releasing ? t("admin.overview.releasing") : t("admin.overview.release")}
             </Button>
           </DialogFooter>
         </DialogContent>

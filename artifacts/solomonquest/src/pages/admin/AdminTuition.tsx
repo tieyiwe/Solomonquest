@@ -21,6 +21,9 @@ import { EmptyState } from "@/components/common/States";
 import PageHeader from "@/components/layout/PageHeader";
 import { HelpLink } from "@/help/components/HelpLink";
 import { RecordPaymentDialog } from "@/components/accounting/RecordPaymentDialog";
+import { Rich } from "@/components/accounting/Rich";
+import { getLocale, t } from "@/i18n";
+import { formatDate, formatMoneyCents } from "@/i18n/format";
 
 async function apiFetch(path: string, options: RequestInit = {}) {
   const {
@@ -66,17 +69,25 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 function formatCents(cents: number) {
+  if (getLocale() !== "en") return formatMoneyCents(cents, "usd");
   return `$${(cents / 100).toFixed(2)}`;
 }
 
 type ConnectStatus = "not_connected" | "pending" | "connected" | "restricted";
 
-const CONNECT_STATUS_LABEL: Record<ConnectStatus, string> = {
-  not_connected: "Not connected",
-  pending: "Setup incomplete",
-  connected: "Connected",
-  restricted: "Action needed",
-};
+function connectStatusLabel(s: ConnectStatus): string {
+  if (s === "pending") return t("accounting.tuition.pending");
+  if (s === "connected") return t("accounting.tuition.connected");
+  if (s === "restricted") return t("accounting.tuition.restricted");
+  return t("accounting.tuition.notConnected");
+}
+
+function paymentStatusLabel(s: string): string {
+  if (s === "pending") return t("accounting.tuition.statusPending");
+  if (s === "partial") return t("accounting.tuition.statusPartial");
+  if (s === "paid") return t("accounting.tuition.statusPaid");
+  return s;
+}
 
 const CONNECT_STATUS_STYLE: Record<ConnectStatus, string> = {
   not_connected: "bg-muted text-muted-foreground",
@@ -102,9 +113,9 @@ export default function AdminTuition() {
       ]);
       if (plansRes.ok) setPlans(await plansRes.json());
       if (paymentsRes.ok) setPayments(await paymentsRes.json());
-      if (!plansRes.ok || !paymentsRes.ok) toast.error("Failed to load tuition data");
+      if (!plansRes.ok || !paymentsRes.ok) toast.error(t("accounting.tuition.loadFailed"));
     } catch {
-      toast.error("Failed to load tuition data");
+      toast.error(t("accounting.tuition.loadFailed"));
     }
   }, []);
 
@@ -132,10 +143,10 @@ export default function AdminTuition() {
     try {
       const res = await apiFetch(`/api/schools/${schoolId}/stripe/connect`, { method: "POST" });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to start Stripe setup");
+      if (!res.ok) throw new Error(data.error || t("accounting.tuition.stripeSetupFailed"));
       window.location.href = data.url;
     } catch (err: any) {
-      toast.error(err.message || "Failed to start Stripe setup");
+      toast.error(err.message || t("accounting.tuition.stripeSetupFailed"));
       setConnectLoading(false);
     }
   };
@@ -146,10 +157,10 @@ export default function AdminTuition() {
     try {
       const res = await apiFetch(`/api/schools/${schoolId}/stripe/dashboard-link`, { method: "POST" });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to open Stripe dashboard");
+      if (!res.ok) throw new Error(data.error || t("accounting.tuition.stripeDashboardFailed"));
       window.open(data.url, "_blank");
     } catch (err: any) {
-      toast.error(err.message || "Failed to open Stripe dashboard");
+      toast.error(err.message || t("accounting.tuition.stripeDashboardFailed"));
     } finally {
       setConnectLoading(false);
     }
@@ -167,14 +178,14 @@ export default function AdminTuition() {
       <div className="space-y-6">
         <PageHeader
           icon={DollarSign}
-          title="Tuition"
-          actions={<HelpLink slug="admin-stripe-connect" label="Tuition and Stripe help" />}
+          title={t("accounting.tuition.title")}
+          actions={<HelpLink slug="admin-stripe-connect" label={t("accounting.tuition.help")} />}
           description={
             <>
-              Track tuition plans and payments across your school.{" "}
+              {t("accounting.tuition.intro")}{" "}
               {connectStatus === "connected"
-                ? "Online payments go directly to your school's own Stripe account."
-                : "Connect Stripe below to take online payments, or record money received outside the platform (cash, bank transfer, cheque, mobile money) with \"Record payment\". Balances, receipts and reminders are in Accounting."}
+                ? t("accounting.tuition.introConnected")
+                : t("accounting.tuition.introNotConnected")}
             </>
           }
         />
@@ -186,27 +197,26 @@ export default function AdminTuition() {
             </div>
             <div className="flex-1 min-w-[200px]">
               <div className="flex items-center gap-2">
-                <p className="text-sm font-semibold">Online Payments (Stripe)</p>
+                <p className="text-sm font-semibold">{t("accounting.tuition.onlinePayments")}</p>
                 {connectStatus && (
                   <Badge className={CONNECT_STATUS_STYLE[connectStatus]} variant="secondary">
-                    {CONNECT_STATUS_LABEL[connectStatus]}
+                    {connectStatusLabel(connectStatus)}
                   </Badge>
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Your school connects its own Stripe account — payments go straight to you, independent of the
-                SolomonQuest platform. We never see or hold your funds.
+                {t("accounting.tuition.stripeExplain")}
               </p>
             </div>
             {connectStatus === "connected" ? (
               <Button size="sm" variant="outline" onClick={handleOpenDashboard} disabled={connectLoading}>
                 {connectLoading ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5 mr-1.5" />}
-                Open Stripe Dashboard
+                {t("accounting.tuition.openDashboard")}
               </Button>
             ) : (
               <Button size="sm" onClick={handleConnectStripe} disabled={connectLoading || !schoolId}>
                 {connectLoading ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5 mr-1.5" />}
-                {connectStatus === "pending" ? "Finish Connecting Stripe" : "Connect Stripe Account"}
+                {connectStatus === "pending" ? t("accounting.tuition.finishConnecting") : t("accounting.tuition.connectStripe")}
               </Button>
             )}
           </CardContent>
@@ -215,13 +225,13 @@ export default function AdminTuition() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Card>
             <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground">Tuition Plans Set</p>
+              <p className="text-xs text-muted-foreground">{t("accounting.tuition.plansSet")}</p>
               <p className="text-2xl font-bold mt-1">{plans === null ? <Skeleton className="h-8 w-12" /> : plans.length}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground">Collected</p>
+              <p className="text-xs text-muted-foreground">{t("accounting.tuition.collected")}</p>
               <p className="text-2xl font-bold mt-1 text-success">
                 {payments === null ? <Skeleton className="h-8 w-20" /> : formatCents(totalCollected)}
               </p>
@@ -229,7 +239,7 @@ export default function AdminTuition() {
           </Card>
           <Card>
             <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground">Outstanding</p>
+              <p className="text-xs text-muted-foreground">{t("accounting.tuition.outstanding")}</p>
               <p className="text-2xl font-bold mt-1 text-warning">
                 {payments === null ? <Skeleton className="h-8 w-20" /> : formatCents(totalOutstanding)}
               </p>
@@ -240,10 +250,12 @@ export default function AdminTuition() {
         <Card>
           <CardContent className="p-0">
             <div className="px-4 py-3 border-b">
-              <h2 className="font-semibold text-sm">Tuition Plans</h2>
+              <h2 className="font-semibold text-sm">{t("accounting.tuition.plans")}</h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Set per-course tuition from the course's edit page in{" "}
-                <Link href="/dashboard/admin/courses"><a className="text-primary hover:underline">Courses</a></Link>.
+                <Rich
+                  text={t("accounting.tuition.plansHint")}
+                  tags={{ link: (s) => <Link href="/dashboard/admin/courses"><a className="text-primary hover:underline">{s}</a></Link> }}
+                />
               </p>
             </div>
             {plans === null ? (
@@ -252,27 +264,29 @@ export default function AdminTuition() {
                 <Skeleton className="h-8 w-full" />
               </div>
             ) : plans.length === 0 ? (
-              <EmptyState compact icon={DollarSign} title="No tuition plans yet" description="Set a plan per program or grade to start tracking what each family owes." className="m-4" />
+              <EmptyState compact icon={DollarSign} title={t("accounting.tuition.noPlansTitle")} description={t("accounting.tuition.noPlansDesc")} className="m-4" />
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Scope</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                    <TableHead>Payment Options</TableHead>
+                    <TableHead>{t("accounting.tuition.scope")}</TableHead>
+                    <TableHead className="text-right">{t("accounting.tuition.amount")}</TableHead>
+                    <TableHead>{t("accounting.tuition.paymentOptions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {plans.map((plan) => (
                     <TableRow key={plan.id}>
                       <TableCell className="text-xs font-mono text-muted-foreground">
-                        {plan.courseId ? `Course ${plan.courseId.slice(0, 8)}…` : `Program ${plan.programId?.slice(0, 8)}…`}
+                        {plan.courseId
+                          ? t("accounting.tuition.coursePrefix", { id: plan.courseId.slice(0, 8) })
+                          : t("accounting.tuition.programPrefix", { id: plan.programId?.slice(0, 8) })}
                       </TableCell>
                       <TableCell className="font-medium text-right tabular-nums">{formatCents(plan.amountCents)}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {[
-                          plan.allowFullPayment && "Full payment",
-                          plan.allowInstallments && `Installments (${plan.installmentCount})`,
+                          plan.allowFullPayment && t("accounting.tuition.fullPayment"),
+                          plan.allowInstallments && t("accounting.tuition.installments", { count: plan.installmentCount }),
                         ]
                           .filter(Boolean)
                           .join(", ")}
@@ -288,7 +302,7 @@ export default function AdminTuition() {
         <Card>
           <CardContent className="p-0">
             <div className="px-4 py-3 border-b">
-              <h2 className="font-semibold text-sm">Payments</h2>
+              <h2 className="font-semibold text-sm">{t("accounting.tuition.payments")}</h2>
             </div>
             {payments === null ? (
               <div className="p-4 space-y-2">
@@ -296,17 +310,17 @@ export default function AdminTuition() {
                 <Skeleton className="h-8 w-full" />
               </div>
             ) : payments.length === 0 ? (
-              <EmptyState compact icon={Receipt} title="No payments recorded yet" description="Payments appear here as soon as they are recorded." className="m-4" />
+              <EmptyState compact icon={Receipt} title={t("accounting.tuition.noPaymentsTitle")} description={t("accounting.tuition.noPaymentsDesc")} className="m-4" />
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Student</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                    <TableHead>Method</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Started</TableHead>
-                    <TableHead>Actions</TableHead>
+                    <TableHead>{t("accounting.tuition.student")}</TableHead>
+                    <TableHead className="text-right">{t("accounting.tuition.amount")}</TableHead>
+                    <TableHead>{t("accounting.tuition.method")}</TableHead>
+                    <TableHead>{t("accounting.tuition.status")}</TableHead>
+                    <TableHead>{t("accounting.tuition.started")}</TableHead>
+                    <TableHead>{t("accounting.tuition.actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -316,26 +330,26 @@ export default function AdminTuition() {
                       <TableCell className="text-right tabular-nums">{formatCents(payment.amountCents)}</TableCell>
                       <TableCell className="text-sm text-muted-foreground capitalize">
                         {payment.paymentMethod === "installments"
-                          ? `Installments (${payment.installmentCount})`
-                          : "Full payment"}
+                          ? t("accounting.tuition.installments", { count: payment.installmentCount })
+                          : t("accounting.tuition.fullPayment")}
                       </TableCell>
                       <TableCell>
                         <Badge className={STATUS_STYLES[payment.status] ?? ""} variant="secondary">
-                          {payment.status}
+                          {paymentStatusLabel(payment.status)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
-                        {new Date(payment.createdAt).toLocaleDateString()}
+                        {formatDate(payment.createdAt)}
                       </TableCell>
                       <TableCell>
                         {payment.status !== "paid" ? (
                           <Button size="sm" variant="outline" onClick={() => setRecordFor(payment)}>
                             <DollarSign className="h-3.5 w-3.5 mr-1" />
-                            Record payment
+                            {t("accounting.tuition.recordPayment")}
                           </Button>
                         ) : (
                           <span className="text-xs text-success flex items-center gap-1">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Paid
+                            <CheckCircle2 className="h-3.5 w-3.5" /> {t("accounting.tuition.paid")}
                           </span>
                         )}
                       </TableCell>

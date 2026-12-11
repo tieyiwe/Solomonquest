@@ -74,6 +74,10 @@ import {
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { EmptyState } from "@/components/common/States";
+import { Rich } from "@/components/accounting/Rich";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
+import { isEnglish, roleText } from "./i18nHelpers";
 
 function getInitials(firstName?: string | null, lastName?: string | null) {
   return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase() || "U";
@@ -83,15 +87,15 @@ function roleBadge(role?: string | null) {
   switch (role) {
     case "admin":
     case "super_admin":
-      return <Badge className="bg-chart-5/10 text-chart-5 border-chart-5/30 border">{role?.replace("_", " ")}</Badge>;
+      return <Badge className="bg-chart-5/10 text-chart-5 border-chart-5/30 border">{isEnglish() ? role?.replace("_", " ") : roleText(role)}</Badge>;
     case "teacher":
-      return <Badge className="bg-primary/10 text-primary border-primary/30 border">Teacher</Badge>;
+      return <Badge className="bg-primary/10 text-primary border-primary/30 border">{t("admin.users.teacher")}</Badge>;
     case "student":
-      return <Badge className="bg-success/10 text-success border-success/30 border">Student</Badge>;
+      return <Badge className="bg-success/10 text-success border-success/30 border">{t("admin.users.student")}</Badge>;
     case "staff":
-      return <Badge className="bg-warning/10 text-warning border-warning/30 border">Staff</Badge>;
+      return <Badge className="bg-warning/10 text-warning border-warning/30 border">{t("admin.users.staff")}</Badge>;
     default:
-      return <Badge variant="outline" className="capitalize">{role || "No role"}</Badge>;
+      return <Badge variant="outline" className="capitalize">{role ? roleText(role) : t("admin.users.noRole")}</Badge>;
   }
 }
 
@@ -106,10 +110,10 @@ function PasswordResetButton({ userId, userName }: { userId: string; userName: s
         method: "POST",
         headers: { Authorization: `Bearer ${session?.access_token}` },
       });
-      if (!res.ok) throw new Error("Failed to send reset email");
-      toast.success(`Password reset email sent to ${userName}`);
+      if (!res.ok) throw new Error(t("admin.users.resetFailed"));
+      toast.success(t("admin.users.resetSent", { name: userName }));
     } catch (err: any) {
-      toast.error(err.message || "Failed to send reset email");
+      toast.error(err.message || t("admin.users.resetFailed"));
     } finally {
       setLoading(false);
     }
@@ -120,21 +124,21 @@ function PasswordResetButton({ userId, userName }: { userId: string; userName: s
       <AlertDialogTrigger asChild>
         <Button variant="ghost" size="sm" className="h-8 text-muted-foreground hover:text-foreground">
           <KeyRound className="h-3.5 w-3.5 mr-1.5" />
-          Reset Password
+          {t("admin.users.resetPassword")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Send Password Reset?</AlertDialogTitle>
+          <AlertDialogTitle>{t("admin.users.resetTitle")}</AlertDialogTitle>
           <AlertDialogDescription>
-            This will send a password reset email to <strong>{userName}</strong>.
+            <Rich text={t("admin.users.resetDesc", { name: userName })} tags={{ b: (s) => <strong>{s}</strong> }} />
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
           <AlertDialogAction onClick={handleReset} disabled={loading}>
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Send Reset Email
+            {t("admin.users.sendResetEmail")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -172,12 +176,12 @@ function TestModeToggle({
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || "Failed to update Test Mode");
+        throw new Error(body.error || t("admin.users.testModeFailed"));
       }
       toast.success(successMessage);
     } catch (err: any) {
       onChanged(enabled, adminAccess);
-      toast.error(err.message || "Failed to update Test Mode");
+      toast.error(err.message || t("admin.users.testModeFailed"));
     } finally {
       setLoading(false);
     }
@@ -187,26 +191,26 @@ function TestModeToggle({
     patchTestMode(
       next,
       next ? adminAccess : false,
-      next ? `Test Mode enabled for ${userName} — they've been notified` : `Test Mode disabled for ${userName}`
+      next ? t("admin.users.testModeOn", { name: userName }) : t("admin.users.testModeOff", { name: userName })
     );
 
   const handleAdminAccessToggle = (next: boolean) =>
     patchTestMode(
       enabled,
       next,
-      next ? `${userName} can now also view as admin in Test Mode` : `Admin access removed from ${userName}'s Test Mode`
+      next ? t("admin.users.adminAccessOn", { name: userName }) : t("admin.users.adminAccessOff", { name: userName })
     );
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1.5" title="Test Mode: lets this user self-switch between teacher/staff/student accounts for testing">
-        <Switch checked={enabled} onCheckedChange={handleToggle} disabled={loading} className="scale-75" />
-        <span className="text-xs text-muted-foreground">Test Mode</span>
+      <div className="flex items-center gap-1.5" title={t("admin.users.testModeTitle")}>
+        <Switch checked={enabled} onCheckedChange={handleToggle} disabled={loading} className="scale-75" aria-label={t("admin.users.testMode")} />
+        <span className="text-xs text-muted-foreground">{t("admin.users.testMode")}</span>
       </div>
       {enabled && (
         <label
           className="flex items-center gap-1.5 pl-0.5 cursor-pointer"
-          title="Also let this known tester view as admin in Test Mode — normally Test Mode is capped at their own role or below"
+          title={t("admin.users.adminAccessTitle")}
         >
           <input
             type="checkbox"
@@ -215,7 +219,7 @@ function TestModeToggle({
             disabled={loading}
             className="h-3 w-3"
           />
-          <span className="text-[11px] text-muted-foreground">Admin access</span>
+          <span className="text-[11px] text-muted-foreground">{t("admin.users.adminAccess")}</span>
         </label>
       )}
     </div>
@@ -231,7 +235,7 @@ function ViewAsButton({ userId, userName, role }: { userId: string; userName: st
       const { startImpersonation } = await import("@/lib/impersonation");
       await startImpersonation(userId);
     } catch (err: any) {
-      toast.error(err.message || "Failed to start view-as session");
+      toast.error(err.message || t("admin.users.viewAsFailed"));
       setLoading(false);
     }
   };
@@ -241,22 +245,21 @@ function ViewAsButton({ userId, userName, role }: { userId: string; userName: st
       <AlertDialogTrigger asChild>
         <Button variant="ghost" size="sm" className="h-8 text-muted-foreground hover:text-foreground">
           <Eye className="h-3.5 w-3.5 mr-1.5" />
-          View As
+          {t("admin.users.viewAs")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>View the app as {userName}?</AlertDialogTitle>
+          <AlertDialogTitle>{t("admin.users.viewAsTitle", { name: userName })}</AlertDialogTitle>
           <AlertDialogDescription>
-            You'll be signed in as this {role} until you click "Return to Admin" in the banner at the
-            top of the page. This lets you check exactly what they see.
+            {t("admin.users.viewAsDesc", { role: isEnglish() ? role : roleText(role).toLowerCase() })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
           <AlertDialogAction onClick={handleViewAs} disabled={loading}>
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            View As {userName}
+            {t("admin.users.viewAsName", { name: userName })}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -285,13 +288,13 @@ function AddToProgramButton({ studentId, studentName }: { studentId: string; stu
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to add student to program");
+        throw new Error(err.error || t("admin.users.addToProgramFailed"));
       }
-      toast.success(`${studentName} enrolled in the program's courses`);
+      toast.success(t("admin.users.enrolledInProgram", { name: studentName }));
       setProgramId("");
       setOpen(false);
     } catch (err: any) {
-      toast.error(err.message || "Failed to add student to program");
+      toast.error(err.message || t("admin.users.addToProgramFailed"));
     } finally {
       setLoading(false);
     }
@@ -302,20 +305,20 @@ function AddToProgramButton({ studentId, studentName }: { studentId: string; stu
       <DialogTrigger asChild>
         <Button variant="ghost" size="sm" className="h-8 text-muted-foreground hover:text-foreground">
           <GraduationCap className="h-3.5 w-3.5 mr-1.5" />
-          Add to Program
+          {t("admin.users.addToProgram")}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Add {studentName} to a Program</DialogTitle>
+          <DialogTitle>{t("admin.users.addNameToProgram", { name: studentName })}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3 py-2">
           <p className="text-sm text-muted-foreground">
-            Enrolls them in every course currently in the chosen program.
+            {t("admin.users.addToProgramDesc")}
           </p>
           <Select value={programId} onValueChange={setProgramId}>
             <SelectTrigger>
-              <SelectValue placeholder="Select a program..." />
+              <SelectValue placeholder={t("admin.users.selectProgram")} />
             </SelectTrigger>
             <SelectContent>
               {(programs ?? []).map((p) => (
@@ -328,11 +331,11 @@ function AddToProgramButton({ studentId, studentName }: { studentId: string; stu
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)} disabled={loading}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button onClick={handleAdd} disabled={loading || !programId}>
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Add
+            {t("admin.users.add")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -366,10 +369,10 @@ function UserTable({
       { id: userId, data: { role: newRole } },
       {
         onSuccess: () => {
-          toast.success("Role updated");
+          toast.success(t("admin.users.roleUpdated"));
           queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
         },
-        onError: (err: any) => toast.error(err.message || "Failed to update role"),
+        onError: (err: any) => toast.error(err.message || t("admin.users.roleFailed")),
       }
     );
   };
@@ -396,15 +399,21 @@ function UserTable({
     return (
       <EmptyState
         icon={Users}
-        title={search ? "No users match your search" : "No users here yet"}
-        description={search ? "Check the spelling or try a different name or email." : "Invite people with the button above, or import a CSV."}
+        title={search ? t("admin.users.noMatchTitle") : t("admin.users.noUsersTitle")}
+        description={search ? t("admin.users.noMatchDesc") : t("admin.users.noUsersDesc")}
         className="m-4"
       />
     );
   }
 
   const handleExport = () => {
-    const headers = ["First Name", "Last Name", "Email", "Role", "Unique Student ID"];
+    const headers = [
+      t("admin.users.csvFirstName"),
+      t("admin.users.csvLastName"),
+      t("admin.users.csvEmail"),
+      t("admin.users.csvRole"),
+      t("admin.users.csvStudentId"),
+    ];
     const rows = filtered.map((u) => [
       u.firstName ?? "",
       u.lastName ?? "",
@@ -439,18 +448,18 @@ function UserTable({
     <div className="flex justify-end px-4 pt-3">
       <Button size="sm" variant="outline" onClick={handleExport}>
         <Download className="mr-2 h-4 w-4" />
-        Export CSV
+        {t("admin.users.exportCsv")}
       </Button>
     </div>
     <Table>
       <TableHeader>
         <TableRow className="bg-muted/30">
-          <TableHead className="font-semibold">Name</TableHead>
-          <TableHead className="font-semibold">Email</TableHead>
-          <TableHead className="font-semibold">Role</TableHead>
-          <TableHead className="font-semibold">Change Role</TableHead>
-          <TableHead className="font-semibold">Test Mode</TableHead>
-          <TableHead className="font-semibold">Actions</TableHead>
+          <TableHead className="font-semibold">{t("admin.users.colName")}</TableHead>
+          <TableHead className="font-semibold">{t("admin.users.colEmail")}</TableHead>
+          <TableHead className="font-semibold">{t("admin.users.colRole")}</TableHead>
+          <TableHead className="font-semibold">{t("admin.users.colChangeRole")}</TableHead>
+          <TableHead className="font-semibold">{t("admin.users.testMode")}</TableHead>
+          <TableHead className="font-semibold">{t("admin.users.colActions")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -496,21 +505,24 @@ function UserTable({
                 onValueChange={(val) => handleRoleChange(user.id, val)}
                 disabled={updateUserRole.isPending}
               >
-                <SelectTrigger className="h-8 w-32 text-xs">
-                  <SelectValue placeholder="Select role" />
+                <SelectTrigger
+                  className="h-8 w-32 text-xs"
+                  aria-label={t("admin.users.changeRoleFor", { name: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || "" })}
+                >
+                  <SelectValue placeholder={t("admin.users.selectRole")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="student">Student</SelectItem>
-                  <SelectItem value="teacher">Teacher</SelectItem>
-                  <SelectItem value="staff">Staff</SelectItem>
-                  <SelectItem value="admin">Admin</SelectItem>
+                  <SelectItem value="student">{t("admin.users.student")}</SelectItem>
+                  <SelectItem value="teacher">{t("admin.users.teacher")}</SelectItem>
+                  <SelectItem value="staff">{t("admin.users.staff")}</SelectItem>
+                  <SelectItem value="admin">{t("admin.users.adminRole")}</SelectItem>
                 </SelectContent>
               </Select>
             </TableCell>
             <TableCell>
               <TestModeToggle
                 userId={user.id}
-                userName={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || "User"}
+                userName={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.user")}
                 enabled={testModeOverrides[user.id]?.enabled ?? (user as any).testModeEnabled ?? false}
                 adminAccess={testModeOverrides[user.id]?.adminAccess ?? (user as any).testModeAdminAccess ?? false}
                 onChanged={(enabled, adminAccess) =>
@@ -522,19 +534,19 @@ function UserTable({
               <div className="flex items-center gap-1">
                 <PasswordResetButton
                   userId={user.id}
-                  userName={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || "User"}
+                  userName={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.user")}
                 />
                 {(user.role === "student" || user.role === "teacher" || user.role === "staff") && (
                   <ViewAsButton
                     userId={user.id}
-                    userName={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || "User"}
+                    userName={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.user")}
                     role={user.role}
                   />
                 )}
                 {user.role === "student" && (
                   <AddToProgramButton
                     studentId={user.id}
-                    studentName={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || "Student"}
+                    studentName={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.student")}
                   />
                 )}
               </div>
@@ -569,8 +581,22 @@ function InviteButton({
   const [programId, setProgramId] = useState("");
   const [studentId, setStudentId] = useState("");
   const [loading, setLoading] = useState(false);
-  const roleLabel =
-    role === "teacher" ? "Teacher" : role === "staff" ? "Staff Member" : role === "parent" ? "Parent/Guardian" : "Student";
+  const inviteLabel =
+    role === "teacher"
+      ? t("admin.users.inviteTeacher")
+      : role === "staff"
+        ? t("admin.users.inviteStaff")
+        : role === "parent"
+          ? t("admin.users.inviteParent")
+          : t("admin.users.inviteStudent");
+  const joinAsText =
+    role === "teacher"
+      ? t("admin.users.joinAsTeacher")
+      : role === "staff"
+        ? t("admin.users.joinAsStaff")
+        : role === "parent"
+          ? t("admin.users.joinAsParent")
+          : t("admin.users.joinAsStudent");
   const placeholder =
     role === "teacher" ? "teacher@school.edu" : role === "staff" ? "staff@school.edu" : role === "parent" ? "parent@example.com" : "student@school.edu";
   const { data: programs } = useListPrograms({ query: { enabled: role === "student" && open } });
@@ -580,15 +606,15 @@ function InviteButton({
     if (!email.trim()) return;
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email.trim())) {
-      toast.error("Please enter a valid email address");
+      toast.error(t("admin.users.invalidEmail"));
       return;
     }
     if (role === "student" && !programId) {
-      toast.error("Select a program before sending a student invitation");
+      toast.error(t("admin.users.needProgram"));
       return;
     }
     if (role === "parent" && !studentId) {
-      toast.error("Select the student before sending a parent invitation");
+      toast.error(t("admin.users.needStudent"));
       return;
     }
     setLoading(true);
@@ -609,16 +635,16 @@ function InviteButton({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || err.message || "Failed to send invitation");
+        throw new Error(err.error || err.message || t("admin.users.inviteFailed"));
       }
       onSent();
-      toast.success(`Invitation sent to ${email.trim()}`);
+      toast.success(t("admin.users.invitationSent", { email: email.trim() }));
       setEmail("");
       setProgramId("");
       setStudentId("");
       setOpen(false);
     } catch (err: any) {
-      toast.error(err.message || "Failed to send invitation");
+      toast.error(err.message || t("admin.users.inviteFailed"));
     } finally {
       setLoading(false);
     }
@@ -629,16 +655,16 @@ function InviteButton({
       <DialogTrigger asChild>
         <Button size="sm">
           <UserPlus className="mr-2 h-4 w-4" />
-          Invite {roleLabel}
+          {inviteLabel}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Invite {roleLabel}</DialogTitle>
+          <DialogTitle>{inviteLabel}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 mt-2">
           <div className="space-y-1.5">
-            <Label htmlFor="adminusers-email-address">Email Address</Label>
+            <Label htmlFor="adminusers-email-address">{t("admin.users.emailAddress")}</Label>
             <Input id="adminusers-email-address"
               type="email"
               placeholder={placeholder}
@@ -650,10 +676,10 @@ function InviteButton({
           </div>
           {role === "student" && (
             <div className="space-y-1.5">
-              <Label htmlFor="adminusers-program">Program *</Label>
+              <Label htmlFor="adminusers-program">{t("admin.users.programRequired")}</Label>
               <Select value={programId} onValueChange={setProgramId}>
                 <SelectTrigger id="adminusers-program">
-                  <SelectValue placeholder="Select a program..." />
+                  <SelectValue placeholder={t("admin.users.selectProgram")} />
                 </SelectTrigger>
                 <SelectContent>
                   {(programs ?? []).map((p) => (
@@ -664,16 +690,16 @@ function InviteButton({
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                They're automatically enrolled in every course in this program as soon as they accept.
+                {t("admin.users.programAutoEnroll")}
               </p>
             </div>
           )}
           {role === "parent" && (
             <div className="space-y-1.5">
-              <Label htmlFor="adminusers-student">Student *</Label>
+              <Label htmlFor="adminusers-student">{t("admin.users.studentRequired")}</Label>
               <Select value={studentId} onValueChange={setStudentId}>
                 <SelectTrigger id="adminusers-student">
-                  <SelectValue placeholder="Select the student..." />
+                  <SelectValue placeholder={t("admin.users.selectStudent")} />
                 </SelectTrigger>
                 <SelectContent>
                   {(students ?? []).map((s) => (
@@ -685,13 +711,12 @@ function InviteButton({
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                They'll be linked to this student's grades, attendance, and tuition as soon as they accept.
+                {t("admin.users.parentLinked")}
               </p>
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            They'll receive an email to create their account and join your school as a{" "}
-            {roleLabel.toLowerCase()}.
+            {joinAsText}
           </p>
           <Button
             className="w-full"
@@ -708,7 +733,7 @@ function InviteButton({
             ) : (
               <Send className="mr-2 h-4 w-4" />
             )}
-            Send Invitation
+            {t("admin.users.sendInvitation")}
           </Button>
         </div>
       </DialogContent>
@@ -746,7 +771,7 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
   const parseCsv = (text: string) => {
     const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     if (lines.length === 0) {
-      setParseError("The file is empty");
+      setParseError(t("admin.users.fileEmpty"));
       setRows([]);
       return;
     }
@@ -756,7 +781,7 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
     const programIdx = header.indexOf("program");
     const studentIdx = header.indexOf("student");
     if (emailIdx === -1) {
-      setParseError('CSV must have an "email" column (role, program, and student columns are optional).');
+      setParseError(t("admin.users.needEmailColumn"));
       setRows([]);
       return;
     }
@@ -772,12 +797,12 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
     }).filter((r) => r.email);
 
     if (parsed.length === 0) {
-      setParseError("No rows with an email address were found.");
+      setParseError(t("admin.users.noEmailRows"));
       setRows([]);
       return;
     }
     if (parsed.length > 500) {
-      setParseError(`This file has ${parsed.length} rows — split it into batches of 500 or fewer.`);
+      setParseError(t("admin.users.tooManyRows", { count: parsed.length }));
       setRows([]);
       return;
     }
@@ -831,17 +856,17 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
         body: JSON.stringify({ rows: payloadRows }),
       });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || "Bulk import failed");
+      if (!res.ok) throw new Error(body.error || t("admin.users.bulkFailed"));
 
       setResults(body.results ?? []);
       onImported();
       if (body.failed === 0) {
-        toast.success(`Invited all ${body.succeeded} ${body.succeeded === 1 ? "person" : "people"}`);
+        toast.success(t("admin.users.invitedAll", { count: body.succeeded }));
       } else {
-        toast.warning(`Invited ${body.succeeded} of ${body.total} — ${body.failed} failed`);
+        toast.warning(t("admin.users.invitedSome", { succeeded: body.succeeded, total: body.total, failed: body.failed }));
       }
     } catch (err: any) {
-      toast.error(err.message || "Bulk import failed");
+      toast.error(err.message || t("admin.users.bulkFailed"));
     } finally {
       setImporting(false);
     }
@@ -859,30 +884,26 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
       <DialogTrigger asChild>
         <Button size="sm" variant="outline">
           <Upload className="mr-2 h-4 w-4" />
-          Import CSV
+          {t("admin.users.importCsv")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Bulk Import Roster</DialogTitle>
+          <DialogTitle>{t("admin.users.bulkTitle")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 mt-2">
           <p className="text-xs text-muted-foreground">
-            CSV with columns <code className="bg-muted px-1 rounded">email</code>,{" "}
-            <code className="bg-muted px-1 rounded">role</code> (teacher/staff/student/parent, defaults to
-            student — mix roles freely in one file), <code className="bg-muted px-1 rounded">program</code>{" "}
-            (program name, required for student rows), and <code className="bg-muted px-1 rounded">student</code>{" "}
-            (the student's unique ID or full name, required for parent rows). Everyone gets an invite email, same
-            as inviting one at a time.
+            <Rich text={t("admin.users.bulkHelp")} tags={{ c: (s) => <code className="bg-muted px-1 rounded">{s}</code> }} />
           </p>
           <Input
             type="file"
+            aria-label={t("admin.users.importCsv")}
             accept=".csv,text/csv"
             onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
           />
           {fileName && !parseError && rows.length > 0 && !results && (
             <p className="text-sm text-muted-foreground">
-              {fileName}: {rows.length} row{rows.length === 1 ? "" : "s"} ready to import.
+              {t("admin.users.rowsReady", { file: fileName, count: rows.length })}
             </p>
           )}
           {parseError && <p className="text-sm text-destructive">{parseError}</p>}
@@ -893,10 +914,10 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
                 <div key={r.email} className="flex items-center justify-between text-xs gap-2">
                   <span className="truncate">{r.email}</span>
                   {r.success ? (
-                    <Badge variant="outline" className="text-success border-success/30 bg-success/10 shrink-0">Invited</Badge>
+                    <Badge variant="outline" className="text-success border-success/30 bg-success/10 shrink-0">{t("admin.users.invited")}</Badge>
                   ) : (
                     <Badge variant="outline" className="text-destructive border-destructive/30 bg-destructive/5 shrink-0" title={r.error}>
-                      Failed
+                      {t("admin.users.failed")}
                     </Badge>
                   )}
                 </div>
@@ -910,7 +931,7 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
             disabled={importing || rows.length === 0 || !!parseError || !!results}
           >
             {importing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {results ? "Done" : `Import ${rows.length || ""} ${rows.length === 1 ? "Person" : "People"}`.trim()}
+            {results ? t("admin.users.done") : rows.length ? t("admin.users.importN", { count: rows.length }) : t("admin.users.importPeople")}
           </Button>
         </div>
       </DialogContent>
@@ -933,11 +954,11 @@ interface Invitation {
 function statusBadge(status: string) {
   switch (status) {
     case "accepted":
-      return <Badge className="bg-success/10 text-success border-success/30 border">Accepted</Badge>;
+      return <Badge className="bg-success/10 text-success border-success/30 border">{t("admin.users.accepted")}</Badge>;
     case "expired":
-      return <Badge className="bg-destructive/10 text-destructive border-destructive/30 border">Expired</Badge>;
+      return <Badge className="bg-destructive/10 text-destructive border-destructive/30 border">{t("admin.users.expired")}</Badge>;
     default:
-      return <Badge className="bg-warning/10 text-warning border-warning/30 border">Pending</Badge>;
+      return <Badge className="bg-warning/10 text-warning border-warning/30 border">{t("admin.users.pending")}</Badge>;
   }
 }
 
@@ -971,7 +992,7 @@ function InvitationsTab({
             else setInvitations(data.invitations ?? []);
           }
         })
-        .catch(() => { if (!cancelled) setFetchError("Failed to load invitations"); })
+        .catch(() => { if (!cancelled) setFetchError(t("admin.users.loadInvitationsFailed")); })
         .finally(() => { if (!cancelled) setLoading(false); });
     });
     return () => { cancelled = true; };
@@ -991,13 +1012,13 @@ function InvitationsTab({
         },
         body: JSON.stringify({ archived: !inv.archived }),
       });
-      if (!res.ok) throw new Error("Failed to update invitation");
+      if (!res.ok) throw new Error(t("admin.users.updateInvitationFailed"));
       setInvitations((prev) =>
         prev.map((i) => (i.id === inv.id ? { ...i, archived: !inv.archived } : i))
       );
-      toast.success(inv.archived ? "Invitation unarchived" : "Invitation archived");
+      toast.success(inv.archived ? t("admin.users.unarchived") : t("admin.users.archived"));
     } catch (err: any) {
-      toast.error(err.message || "Failed to update invitation");
+      toast.error(err.message || t("admin.users.updateInvitationFailed"));
     } finally {
       setBusyId(null);
     }
@@ -1011,11 +1032,11 @@ function InvitationsTab({
         method: "DELETE",
         headers: { Authorization: `Bearer ${session?.access_token}` },
       });
-      if (!res.ok) throw new Error("Failed to delete invitation");
+      if (!res.ok) throw new Error(t("admin.users.deleteInvitationFailed"));
       setInvitations((prev) => prev.filter((i) => i.id !== inv.id));
-      toast.success("Invitation deleted");
+      toast.success(t("admin.users.invitationDeleted"));
     } catch (err: any) {
-      toast.error(err.message || "Failed to delete invitation");
+      toast.error(err.message || t("admin.users.deleteInvitationFailed"));
     } finally {
       setBusyId(null);
     }
@@ -1054,13 +1075,13 @@ function InvitationsTab({
       {!roleFilter && (
         <div className="flex items-center justify-between px-4 py-3 border-b">
           <p className="text-sm text-muted-foreground">
-            {showArchived ? "Archived invitations." : "Invitations sent to prospective users."}
+            {showArchived ? t("admin.users.archivedInvitations") : t("admin.users.sentInvitations")}
           </p>
           <Button variant="outline" size="sm" onClick={() => setShowArchived((v) => !v)}>
             {showArchived ? (
-              <><ArchiveRestore className="mr-2 h-3.5 w-3.5" />View Active</>
+              <><ArchiveRestore className="mr-2 h-3.5 w-3.5" />{t("admin.users.viewActive")}</>
             ) : (
-              <><Archive className="mr-2 h-3.5 w-3.5" />View Archived</>
+              <><Archive className="mr-2 h-3.5 w-3.5" />{t("admin.users.viewArchived")}</>
             )}
           </Button>
         </div>
@@ -1071,20 +1092,20 @@ function InvitationsTab({
           <Mail className="h-10 w-10 mx-auto mb-3 opacity-30" />
           <p className="text-sm">
             {showingArchived
-              ? "No archived invitations."
-              : "No invitations sent yet. Use the Invite buttons in the Teachers, Students, or Staff tabs."}
+              ? t("admin.users.noArchived")
+              : t("admin.users.noInvitations")}
           </p>
         </div>
       ) : (
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/30">
-              <TableHead className="font-semibold">Email</TableHead>
-              <TableHead className="font-semibold">Role</TableHead>
-              <TableHead className="font-semibold">Status</TableHead>
-              <TableHead className="font-semibold">Sent</TableHead>
-              <TableHead className="font-semibold">Accepted / Expires</TableHead>
-              <TableHead className="font-semibold text-right">Actions</TableHead>
+              <TableHead className="font-semibold">{t("admin.users.colEmail")}</TableHead>
+              <TableHead className="font-semibold">{t("admin.users.colRole")}</TableHead>
+              <TableHead className="font-semibold">{t("admin.users.colStatus")}</TableHead>
+              <TableHead className="font-semibold">{t("admin.users.colSent")}</TableHead>
+              <TableHead className="font-semibold">{t("admin.users.colAcceptedExpires")}</TableHead>
+              <TableHead className="font-semibold text-right">{t("admin.users.colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -1094,13 +1115,13 @@ function InvitationsTab({
                 <TableCell>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {inv.role === "teacher" ? (
-                      <Badge className="bg-primary/10 text-primary border-primary/30 border">Teacher</Badge>
+                      <Badge className="bg-primary/10 text-primary border-primary/30 border">{t("admin.users.teacher")}</Badge>
                     ) : inv.role === "staff" ? (
-                      <Badge className="bg-warning/10 text-warning border-warning/30 border">Staff</Badge>
+                      <Badge className="bg-warning/10 text-warning border-warning/30 border">{t("admin.users.staff")}</Badge>
                     ) : inv.role === "student" ? (
-                      <Badge className="bg-success/10 text-success border-success/30 border">Student</Badge>
+                      <Badge className="bg-success/10 text-success border-success/30 border">{t("admin.users.student")}</Badge>
                     ) : (
-                      <Badge variant="outline" className="capitalize">{inv.role}</Badge>
+                      <Badge variant="outline" className="capitalize">{roleText(inv.role)}</Badge>
                     )}
                     {inv.programName && (
                       <Badge className="bg-primary/10 text-primary border-primary/30 border text-xs">
@@ -1111,14 +1132,14 @@ function InvitationsTab({
                 </TableCell>
                 <TableCell>{statusBadge(inv.status)}</TableCell>
                 <TableCell className="text-sm text-muted-foreground">
-                  {new Date(inv.created_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
+                  {formatDate(inv.created_at)}
                 </TableCell>
                 <TableCell className="text-sm text-muted-foreground">
                   {inv.status === "accepted" && inv.accepted_at
-                    ? new Date(inv.accepted_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+                    ? formatDate(inv.accepted_at)
                     : inv.status === "expired"
                     ? "—"
-                    : `Expires ${new Date(inv.expires_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
+                    : t("admin.users.expires", { date: formatDate(inv.expires_at, { month: "short", day: "numeric" }) })}
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex items-center justify-end gap-1">
@@ -1128,8 +1149,8 @@ function InvitationsTab({
                       className="h-8 w-8 text-muted-foreground hover:text-foreground"
                       disabled={busyId === inv.id}
                       onClick={() => handleArchive(inv)}
-                      title={inv.archived ? "Unarchive" : "Archive"}
-                      aria-label={inv.archived ? `Unarchive invitation for ${inv.email}` : `Archive invitation for ${inv.email}`}
+                      title={inv.archived ? t("admin.users.unarchive") : t("admin.users.archive")}
+                      aria-label={inv.archived ? t("admin.users.unarchiveFor", { email: inv.email }) : t("admin.users.archiveFor", { email: inv.email })}
                     >
                       {inv.archived ? <ArchiveRestore className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
                     </Button>
@@ -1140,26 +1161,26 @@ function InvitationsTab({
                           size="icon"
                           className="h-8 w-8 text-muted-foreground hover:text-destructive"
                           disabled={busyId === inv.id}
-                          title="Delete"
-                          aria-label={`Delete invitation for ${inv.email}`}
+                          title={t("common.delete")}
+                          aria-label={t("admin.users.deleteFor", { email: inv.email })}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </AlertDialogTrigger>
                       <AlertDialogContent>
                         <AlertDialogHeader>
-                          <AlertDialogTitle>Delete Invitation?</AlertDialogTitle>
+                          <AlertDialogTitle>{t("admin.users.deleteInvitationTitle")}</AlertDialogTitle>
                           <AlertDialogDescription>
-                            This will permanently delete the invitation sent to <strong>{inv.email}</strong>. This cannot be undone.
+                            <Rich text={t("admin.users.deleteInvitationDesc", { email: inv.email })} tags={{ b: (s) => <strong>{s}</strong> }} />
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                           <AlertDialogAction
                             onClick={() => handleDelete(inv)}
                             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                           >
-                            Delete
+                            {t("common.delete")}
                           </AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
@@ -1187,7 +1208,7 @@ export default function AdminUsers() {
         <Link href="/dashboard/admin">
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("admin.users.backToDashboard")}
           </button>
         </Link>
       </div>
@@ -1195,9 +1216,9 @@ export default function AdminUsers() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">User Management</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.users.title")}</h1>
             <p className="text-muted-foreground mt-0.5">
-              Manage all users, roles, and invitations.
+              {t("admin.users.subtitle")}
             </p>
           </div>
         </div>
@@ -1207,7 +1228,7 @@ export default function AdminUsers() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             className="pl-9"
-            placeholder="Search by name or email..."
+            placeholder={t("admin.users.search")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -1217,11 +1238,11 @@ export default function AdminUsers() {
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="border-b rounded-none bg-transparent p-0 h-auto gap-0">
             {[
-              { value: "teachers", label: "Teachers", icon: Users },
-              { value: "students", label: "Students", icon: GraduationCap },
-              { value: "staff", label: "Staff", icon: Briefcase },
-              { value: "parents", label: "Parents", icon: Users },
-              { value: "invitations", label: "Invitations", icon: Mail },
+              { value: "teachers", label: t("admin.users.tabTeachers"), icon: Users },
+              { value: "students", label: t("admin.users.tabStudents"), icon: GraduationCap },
+              { value: "staff", label: t("admin.users.tabStaff"), icon: Briefcase },
+              { value: "parents", label: t("admin.users.tabParents"), icon: Users },
+              { value: "invitations", label: t("admin.users.tabInvitations"), icon: Mail },
             ].map((tab) => {
               const Icon = tab.icon;
               return (
@@ -1240,7 +1261,7 @@ export default function AdminUsers() {
           <TabsContent value="teachers" className="mt-0 space-y-4">
             <Card className="border-0 shadow-sm">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-3 border-b">
-                <p className="text-sm text-muted-foreground">Teachers enrolled in your school.</p>
+                <p className="text-sm text-muted-foreground">{t("admin.users.teachersDesc")}</p>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <BulkImportButton onImported={addInvite} />
                   <InviteButton role="teacher" onSent={addInvite} />
@@ -1252,7 +1273,7 @@ export default function AdminUsers() {
             </Card>
             <Card className="border-0 shadow-sm overflow-hidden">
               <div className="px-4 py-2.5 border-b bg-muted/30">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Pending Invitations</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("admin.users.pendingInvitations")}</p>
               </div>
               <InvitationsTab refreshKey={inviteRefreshKey} roleFilter="teacher" hideAccepted />
             </Card>
@@ -1262,8 +1283,7 @@ export default function AdminUsers() {
             <Card className="border-0 shadow-sm">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-3 border-b">
                 <p className="text-sm text-muted-foreground">
-                  Students enrolled in your school. New applicants should still go through Admissions —
-                  use Invite Student for students transferring in from another school who don't need to apply.
+                  {t("admin.users.studentsDesc")}
                 </p>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <BulkImportButton onImported={addInvite} />
@@ -1276,7 +1296,7 @@ export default function AdminUsers() {
             </Card>
             <Card className="border-0 shadow-sm overflow-hidden">
               <div className="px-4 py-2.5 border-b bg-muted/30">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Pending Invitations</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("admin.users.pendingInvitations")}</p>
               </div>
               <InvitationsTab refreshKey={inviteRefreshKey} roleFilter="student" hideAccepted />
             </Card>
@@ -1285,7 +1305,7 @@ export default function AdminUsers() {
           <TabsContent value="staff" className="mt-0 space-y-4">
             <Card className="border-0 shadow-sm">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-3 border-b">
-                <p className="text-sm text-muted-foreground">Staff members associated with your school.</p>
+                <p className="text-sm text-muted-foreground">{t("admin.users.staffDesc")}</p>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <BulkImportButton onImported={addInvite} />
                   <InviteButton role="staff" onSent={addInvite} />
@@ -1297,7 +1317,7 @@ export default function AdminUsers() {
             </Card>
             <Card className="border-0 shadow-sm overflow-hidden">
               <div className="px-4 py-2.5 border-b bg-muted/30">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Pending Invitations</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("admin.users.pendingInvitations")}</p>
               </div>
               <InvitationsTab refreshKey={inviteRefreshKey} roleFilter="staff" hideAccepted />
             </Card>
@@ -1306,7 +1326,7 @@ export default function AdminUsers() {
           <TabsContent value="parents" className="mt-0 space-y-4">
             <Card className="border-0 shadow-sm">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-3 border-b">
-                <p className="text-sm text-muted-foreground">Parent/guardian accounts linked to your students.</p>
+                <p className="text-sm text-muted-foreground">{t("admin.users.parentsDesc")}</p>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <BulkImportButton onImported={addInvite} />
                   <InviteButton role="parent" onSent={addInvite} />
@@ -1318,7 +1338,7 @@ export default function AdminUsers() {
             </Card>
             <Card className="border-0 shadow-sm overflow-hidden">
               <div className="px-4 py-2.5 border-b bg-muted/30">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Pending Invitations</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("admin.users.pendingInvitations")}</p>
               </div>
               <InvitationsTab refreshKey={inviteRefreshKey} roleFilter="parent" hideAccepted />
             </Card>

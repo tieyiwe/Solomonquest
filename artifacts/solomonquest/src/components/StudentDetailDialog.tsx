@@ -12,6 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Mail, Phone, GraduationCap, BookOpen, CalendarCheck, CalendarDays, ScrollText } from "lucide-react";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
 
 interface StudentDetail {
   id: string;
@@ -67,7 +69,7 @@ export function StudentDetailDialog({
           if (data.error) setError(data.error);
           else setDetail(data);
         })
-        .catch(() => { if (!cancelled) setError("Failed to load student details"); })
+        .catch(() => { if (!cancelled) setError(t("people.studentLoadFailed")); })
         .finally(() => { if (!cancelled) setLoading(false); });
     });
     return () => { cancelled = true; };
@@ -77,7 +79,7 @@ export function StudentDetailDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Student Details</DialogTitle>
+          <DialogTitle>{t("people.studentDetails")}</DialogTitle>
         </DialogHeader>
 
         {loading && (
@@ -121,15 +123,12 @@ export function StudentDetailDialog({
 
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <CalendarDays className="h-3.5 w-3.5" />
-              Enrolled since{" "}
-              {detail.enrolledSince
-                ? new Date(detail.enrolledSince).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
-                : "—"}
+              {t("people.enrolledSince", { date: detail.enrolledSince ? formatDate(detail.enrolledSince) : "—" })}
             </div>
 
             {(detail.email !== undefined || detail.phone !== undefined) && (
               <div className="rounded-lg border p-3 space-y-2">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Contact Info</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("people.contactInfo")}</p>
                 {detail.email && (
                   <div className="flex items-center gap-2 text-sm">
                     <Mail className="h-3.5 w-3.5 text-muted-foreground" />
@@ -143,14 +142,14 @@ export function StudentDetailDialog({
                   </div>
                 )}
                 {!detail.email && !detail.phone && (
-                  <p className="text-sm text-muted-foreground">No contact info on file.</p>
+                  <p className="text-sm text-muted-foreground">{t("people.noContact")}</p>
                 )}
               </div>
             )}
 
             {detail.programs !== undefined && (
               <div className="rounded-lg border p-3 space-y-2">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Program & Courses</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("people.programCourses")}</p>
                 {detail.programs.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {detail.programs.map((p) => (
@@ -171,25 +170,25 @@ export function StudentDetailDialog({
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-sm text-muted-foreground">Not enrolled in any courses yet.</p>
+                  <p className="text-sm text-muted-foreground">{t("people.notEnrolled")}</p>
                 )}
               </div>
             )}
 
             {detail.attendance !== undefined && (
               <div className="rounded-lg border p-3 space-y-2">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Attendance</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("people.attendance")}</p>
                 <div className="flex items-center gap-2 text-sm">
                   <CalendarCheck className="h-3.5 w-3.5 text-muted-foreground" />
                   {detail.attendance.total > 0 ? (
                     <span>
-                      {detail.attendance.present} present · {detail.attendance.late} late · {detail.attendance.absent} absent
+                      {t("people.attendanceSummary", { present: detail.attendance.present, late: detail.attendance.late, absent: detail.attendance.absent })}
                       {detail.attendance.attendanceRate !== null && (
                         <span className="text-muted-foreground"> ({detail.attendance.attendanceRate}%)</span>
                       )}
                     </span>
                   ) : (
-                    <span className="text-muted-foreground">No attendance recorded yet.</span>
+                    <span className="text-muted-foreground">{t("people.noAttendance")}</span>
                   )}
                 </div>
               </div>
@@ -198,7 +197,7 @@ export function StudentDetailDialog({
             <Link href={`/dashboard/admin/students/${studentId}/transcript`}>
               <Button variant="outline" size="sm" className="w-full gap-2" onClick={() => onOpenChange(false)}>
                 <ScrollText className="h-3.5 w-3.5" />
-                View Full Transcript
+                {t("people.viewTranscript")}
               </Button>
             </Link>
           </div>

@@ -35,6 +35,8 @@ import {
   type NextStep,
   type ProgramPrice,
 } from "@/lib/admissions";
+import { Rich } from "@/components/accounting/Rich";
+import { t } from "@/i18n";
 
 interface StripeView {
   platformConfigured: boolean;
@@ -63,18 +65,19 @@ interface SettingsResponse {
   minFeeCents: number;
 }
 
+// Translation keys for the placeholder tooltips.
 const PLACEHOLDER_HELP: Record<string, string> = {
-  "{studentName}": "Applicant's name",
-  "{programName}": "Program they applied to",
-  "{schoolName}": "Your school's name",
-  "{startDate}": "Start / orientation date",
+  "{studentName}": "admin.admissionSettings.phStudentName",
+  "{programName}": "admin.admissionSettings.phProgramName",
+  "{schoolName}": "admin.admissionSettings.phSchoolName",
+  "{startDate}": "admin.admissionSettings.phStartDate",
 };
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
   useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(timer);
   }, [value, ms]);
   return v;
 }
@@ -94,7 +97,7 @@ function FeeSettings({ data, onSaved }: { data: SettingsResponse; onSaved: () =>
     try {
       const cents = Math.round(parseFloat(amount || "0") * 100);
       if (nextEnabled && (!Number.isFinite(cents) || cents < data.minFeeCents)) {
-        toast.error(`Enter a fee of at least ${formatMoney(data.minFeeCents, currency)}`);
+        toast.error(t("admin.admissionSettings.minFee", { amount: formatMoney(data.minFeeCents, currency) }));
         return;
       }
       await api("/admissions/settings/fee", {
@@ -102,14 +105,14 @@ function FeeSettings({ data, onSaved }: { data: SettingsResponse; onSaved: () =>
         body: JSON.stringify({ enabled: nextEnabled, amountCents: Number.isFinite(cents) ? cents : 0, currency }),
       });
       setEnabled(nextEnabled);
-      toast.success(nextEnabled ? "Application fee is on" : "Applications are free");
+      toast.success(nextEnabled ? t("admin.admissionSettings.feeOn") : t("admin.admissionSettings.feeOff"));
       onSaved();
     } catch (err) {
       if (err instanceof ApiError && err.code === "stripe_not_ready") {
         setStripeError(err.message);
         setEnabled(false);
       } else {
-        toast.error((err as Error).message || "Failed to save");
+        toast.error((err as Error).message || t("admin.admissionSettings.saveFailed"));
       }
     } finally {
       setSaving(false);
@@ -120,11 +123,10 @@ function FeeSettings({ data, onSaved }: { data: SettingsResponse; onSaved: () =>
     <Card>
       <CardHeader>
         <CardTitle className="text-base flex items-center gap-2">
-          <CreditCard className="h-4 w-4 text-primary" /> Application fee
+          <CreditCard className="h-4 w-4 text-primary" /> {t("admin.admissionSettings.applicationFee")}
         </CardTitle>
         <CardDescription>
-          Applying is free unless you turn this on. Applicants then pay online, on your school's own Stripe account,
-          right after they submit.
+          {t("admin.admissionSettings.feeDesc")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -132,17 +134,17 @@ function FeeSettings({ data, onSaved }: { data: SettingsResponse; onSaved: () =>
           <div className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3" role="status" data-testid="stripe-required">
             <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
             <div className="text-sm">
-              <p className="font-medium text-foreground">Connect Stripe to charge an application fee</p>
+              <p className="font-medium text-foreground">{t("admin.admissionSettings.connectToCharge")}</p>
               <p className="text-muted-foreground mt-0.5">
                 {!stripe.platformConfigured
-                  ? "Online payments aren't available on this platform yet."
+                  ? t("admin.admissionSettings.noPlatformPayments")
                   : !stripe.connected
-                  ? "Your school hasn't connected a Stripe account yet."
-                  : "Your Stripe account is connected but can't take card payments yet. Finish Stripe's setup."}
+                  ? t("admin.admissionSettings.notConnected")
+                  : t("admin.admissionSettings.notReady")}
               </p>
               {stripe.platformConfigured && (
                 <Link href="/dashboard/admin/tuition" className="inline-flex items-center gap-1 mt-1.5 text-primary font-medium hover:underline">
-                  {stripe.connected ? "Finish connecting Stripe" : "Connect Stripe"} <ExternalLink className="h-3 w-3" />
+                  {stripe.connected ? t("admin.admissionSettings.finishConnecting") : t("admin.admissionSettings.connectStripe")} <ExternalLink className="h-3 w-3" />
                 </Link>
               )}
             </div>
@@ -151,8 +153,8 @@ function FeeSettings({ data, onSaved }: { data: SettingsResponse; onSaved: () =>
 
         <div className="flex items-center justify-between rounded-lg border p-3">
           <div>
-            <p className="text-sm font-medium">Charge an application fee</p>
-            <p className="text-xs text-muted-foreground">{enabled ? "On: applicants pay to apply" : "Off: applying is free"}</p>
+            <p className="text-sm font-medium">{t("admin.admissionSettings.chargeFee")}</p>
+            <p className="text-xs text-muted-foreground">{enabled ? t("admin.admissionSettings.onState") : t("admin.admissionSettings.offState")}</p>
           </div>
           <Switch
             checked={enabled}
@@ -161,7 +163,7 @@ function FeeSettings({ data, onSaved }: { data: SettingsResponse; onSaved: () =>
               if (!v) save(false);
               else setEnabled(true);
             }}
-            aria-label="Charge an application fee"
+            aria-label={t("admin.admissionSettings.chargeFee")}
           />
         </div>
 
@@ -169,11 +171,11 @@ function FeeSettings({ data, onSaved }: { data: SettingsResponse; onSaved: () =>
           <div className="space-y-3">
             <div className="grid grid-cols-[1fr_110px] gap-2 max-w-sm">
               <div className="space-y-1.5">
-                <Label htmlFor="fee-amount">Fee amount</Label>
+                <Label htmlFor="fee-amount">{t("admin.admissionSettings.feeAmount")}</Label>
                 <Input id="fee-amount" type="number" inputMode="decimal" min="0.5" step="0.01" placeholder="50.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="fee-currency">Currency</Label>
+                <Label htmlFor="fee-currency">{t("admin.admissionSettings.currency")}</Label>
                 <select id="fee-currency" className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm" value={currency} onChange={(e) => setCurrency(e.target.value)}>
                   {CURRENCIES.map((c) => (
                     <option key={c} value={c}>{c.toUpperCase()}</option>
@@ -183,7 +185,7 @@ function FeeSettings({ data, onSaved }: { data: SettingsResponse; onSaved: () =>
             </div>
             <Button onClick={() => save(true)} disabled={saving} size="sm">
               {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              Save fee
+              {t("admin.admissionSettings.saveFee")}
             </Button>
           </div>
         )}
@@ -193,9 +195,9 @@ function FeeSettings({ data, onSaved }: { data: SettingsResponse; onSaved: () =>
         )}
 
         <div className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground space-y-1">
-          <p>Programs can have their own fee (or be free) under the Programs tab.</p>
-          <p>Unpaid applications stay visible in Admissions, marked "Awaiting payment". You can waive the fee for an individual applicant.</p>
-          <p><strong>Refunds</strong> aren't handled here: issue them from your Stripe dashboard.</p>
+          <p>{t("admin.admissionSettings.programsOwnFee")}</p>
+          <p>{t("admin.admissionSettings.unpaidVisible")}</p>
+          <p><Rich text={t("admin.admissionSettings.refundsNote")} tags={{ b: (s) => <strong>{s}</strong> }} /></p>
         </div>
       </CardContent>
     </Card>
@@ -217,44 +219,58 @@ function StepsEditor({ steps, onChange, idPrefix }: { steps: NextStep[]; onChang
         <div key={i} className="rounded-lg border p-3 space-y-2" data-testid="next-step">
           <div className="flex items-center gap-2">
             <span className="h-6 w-6 rounded-full bg-primary text-primary-foreground text-xs font-semibold flex items-center justify-center shrink-0">{i + 1}</span>
-            <Input aria-label={`Step ${i + 1} title`} id={`${idPrefix}-title-${i}`} placeholder="Step title" maxLength={120} value={s.title} onChange={(e) => update(i, { title: e.target.value })} />
-            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move step up">
+            <Input aria-label={t("admin.admissionSettings.stepTitle", { n: i + 1 })} id={`${idPrefix}-title-${i}`} placeholder={t("admin.admissionSettings.stepTitlePlaceholder")} maxLength={120} value={s.title} onChange={(e) => update(i, { title: e.target.value })} />
+            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t("admin.admissionSettings.moveUp")}>
               <ArrowUp className="h-3.5 w-3.5" />
             </Button>
-            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" disabled={i === steps.length - 1} onClick={() => move(i, 1)} aria-label="Move step down">
+            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" disabled={i === steps.length - 1} onClick={() => move(i, 1)} aria-label={t("admin.admissionSettings.moveDown")}>
               <ArrowDown className="h-3.5 w-3.5" />
             </Button>
-            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-destructive" onClick={() => onChange(steps.filter((_, j) => j !== i))} aria-label="Remove step">
+            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-destructive" onClick={() => onChange(steps.filter((_, j) => j !== i))} aria-label={t("admin.admissionSettings.removeStep")}>
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </div>
-          <Textarea aria-label={`Step ${i + 1} description`} rows={2} maxLength={600} placeholder="What should they do?" value={s.description} onChange={(e) => update(i, { description: e.target.value })} />
-          <Input aria-label={`Step ${i + 1} link`} type="url" placeholder="Optional link, https://…" maxLength={500} value={s.url ?? ""} onChange={(e) => update(i, { url: e.target.value || null })} />
+          <Textarea aria-label={t("admin.admissionSettings.stepDescription", { n: i + 1 })} rows={2} maxLength={600} placeholder={t("admin.admissionSettings.stepDescPlaceholder")} value={s.description} onChange={(e) => update(i, { description: e.target.value })} />
+          <Input aria-label={t("admin.admissionSettings.stepLink", { n: i + 1 })} type="url" placeholder={t("admin.admissionSettings.stepLinkPlaceholder")} maxLength={500} value={s.url ?? ""} onChange={(e) => update(i, { url: e.target.value || null })} />
         </div>
       ))}
       {steps.length < 10 && (
         <Button type="button" variant="outline" size="sm" onClick={() => onChange([...steps, { title: "", description: "", url: null }])}>
-          <Plus className="h-4 w-4 mr-1" /> Add step
+          <Plus className="h-4 w-4 mr-1" /> {t("admin.admissionSettings.addStep")}
         </Button>
       )}
     </div>
   );
 }
 
-function ListEditor({ items, onChange, placeholder, label }: { items: string[]; onChange: (v: string[]) => void; placeholder: string; label: string }) {
+function ListEditor({
+  items,
+  onChange,
+  placeholder,
+  itemLabel,
+  removeLabel,
+  addLabel,
+}: {
+  items: string[];
+  onChange: (v: string[]) => void;
+  placeholder: string;
+  itemLabel: (n: number) => string;
+  removeLabel: string;
+  addLabel: string;
+}) {
   return (
     <div className="space-y-2">
       {items.map((d, i) => (
         <div key={i} className="flex gap-2">
-          <Input aria-label={`${label} ${i + 1}`} maxLength={200} value={d} placeholder={placeholder} onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))} />
-          <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-destructive" onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label={`Remove ${label.toLowerCase()}`}>
+          <Input aria-label={itemLabel(i + 1)} maxLength={200} value={d} placeholder={placeholder} onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))} />
+          <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-destructive" onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label={removeLabel}>
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
       ))}
       {items.length < 20 && (
         <Button type="button" variant="outline" size="sm" onClick={() => onChange([...items, ""])}>
-          <Plus className="h-4 w-4 mr-1" /> Add {label.toLowerCase()}
+          <Plus className="h-4 w-4 mr-1" /> {addLabel}
         </Button>
       )}
     </div>
@@ -266,16 +282,16 @@ function LinksEditor({ links, onChange }: { links: ExtraLink[]; onChange: (v: Ex
     <div className="space-y-2">
       {links.map((l, i) => (
         <div key={i} className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto] gap-2">
-          <Input aria-label={`Link ${i + 1} label`} maxLength={100} placeholder="Student handbook" value={l.label} onChange={(e) => onChange(links.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
-          <Input aria-label={`Link ${i + 1} address`} type="url" maxLength={500} placeholder="https://…" value={l.url} onChange={(e) => onChange(links.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} />
-          <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-destructive" onClick={() => onChange(links.filter((_, j) => j !== i))} aria-label="Remove link">
+          <Input aria-label={t("admin.admissionSettings.linkLabel", { n: i + 1 })} maxLength={100} placeholder={t("admin.admissionSettings.linkLabelPlaceholder")} value={l.label} onChange={(e) => onChange(links.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
+          <Input aria-label={t("admin.admissionSettings.linkAddress", { n: i + 1 })} type="url" maxLength={500} placeholder="https://…" value={l.url} onChange={(e) => onChange(links.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} />
+          <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-destructive" onClick={() => onChange(links.filter((_, j) => j !== i))} aria-label={t("admin.admissionSettings.removeLink")}>
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
       ))}
       {links.length < 10 && (
         <Button type="button" variant="outline" size="sm" onClick={() => onChange([...links, { label: "", url: "" }])}>
-          <Plus className="h-4 w-4 mr-1" /> Add link
+          <Plus className="h-4 w-4 mr-1" /> {t("admin.admissionSettings.addLink")}
         </Button>
       )}
     </div>
@@ -307,10 +323,10 @@ function EmailPreview({ body }: { body: Record<string, unknown> }) {
     <div className="rounded-xl border bg-muted/30 overflow-hidden" data-testid="email-preview">
       <div className="px-3 py-2 border-b bg-card text-xs flex items-center gap-2">
         <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-        <span className="truncate"><span className="text-muted-foreground">Subject:</span> {subject || "…"}</span>
+        <span className="truncate"><span className="text-muted-foreground">{t("admin.admissionSettings.subject")}</span> {subject || "…"}</span>
         {loading && <Loader2 className="h-3 w-3 animate-spin ml-auto" />}
       </div>
-      <iframe title="Email preview" sandbox="" srcDoc={html} className="w-full h-[640px] bg-white" />
+      <iframe title={t("admin.admissionSettings.emailPreview")} sandbox="" srcDoc={html} className="w-full h-[640px] bg-white" />
     </div>
   );
 }
@@ -337,10 +353,10 @@ function DetailsSettings({ data, onSaved }: { data: SettingsResponse; onSaved: (
     try {
       const r = await api<{ details: AdmissionDetails }>("/admissions/settings/details", { method: "PUT", body: JSON.stringify(d) });
       setD(r.details);
-      toast.success("Admission details saved");
+      toast.success(t("admin.admissionSettings.detailsSaved"));
       onSaved();
     } catch (err) {
-      toast.error((err as Error).message || "Failed to save");
+      toast.error((err as Error).message || t("admin.admissionSettings.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -353,9 +369,9 @@ function DetailsSettings({ data, onSaved }: { data: SettingsResponse; onSaved: (
         method: "POST",
         body: JSON.stringify({ details: d, programId: previewProgram || null }),
       });
-      toast.success(`Test email sent to ${r.to}`);
+      toast.success(t("admin.admissionSettings.testSent", { to: r.to }));
     } catch (err) {
-      toast.error((err as Error).message || "Couldn't send the test email");
+      toast.error((err as Error).message || t("admin.admissionSettings.testFailed"));
     } finally {
       setTesting(false);
     }
@@ -368,31 +384,31 @@ function DetailsSettings({ data, onSaved }: { data: SettingsResponse; onSaved: (
       <div className="space-y-6 min-w-0">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Congratulations message</CardTitle>
+            <CardTitle className="text-base">{t("admin.admissionSettings.congratsMessage")}</CardTitle>
             <CardDescription>
-              Sent to the applicant, with your school's name and logo, the moment you approve them.
-              {data.isDefaultDetails && " You're using the default text. Edit it to make it yours."}
+              {t("admin.admissionSettings.congratsDesc")}
+              {data.isDefaultDetails && ` ${t("admin.admissionSettings.usingDefault")}`}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="adm-headline">Headline</Label>
+              <Label htmlFor="adm-headline">{t("admin.admissionSettings.headline")}</Label>
               <Input id="adm-headline" maxLength={150} value={d.headline} onChange={(e) => set("headline", e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="adm-message">Message</Label>
+              <Label htmlFor="adm-message">{t("admin.admissionSettings.message")}</Label>
               <Textarea id="adm-message" ref={messageRef} rows={6} maxLength={3000} value={d.message} onChange={(e) => set("message", e.target.value)} />
-              <div className="flex flex-wrap gap-1.5" aria-label="Insert a placeholder">
+              <div className="flex flex-wrap gap-1.5" aria-label={t("admin.admissionSettings.insertPlaceholder")}>
                 {data.placeholders.map((ph) => (
-                  <button key={ph} type="button" onClick={() => insertPlaceholder(ph)} title={PLACEHOLDER_HELP[ph]} className="rounded-full border bg-muted/50 px-2 py-0.5 text-xs font-mono hover:bg-muted">
+                  <button key={ph} type="button" onClick={() => insertPlaceholder(ph)} title={PLACEHOLDER_HELP[ph] ? t(PLACEHOLDER_HELP[ph]) : undefined} className="rounded-full border bg-muted/50 px-2 py-0.5 text-xs font-mono hover:bg-muted">
                     {ph}
                   </button>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">Placeholders are filled in for each student. Plain text only; a blank line starts a new paragraph.</p>
+              <p className="text-xs text-muted-foreground">{t("admin.admissionSettings.placeholdersHelp")}</p>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="adm-start">Program start / orientation date</Label>
+              <Label htmlFor="adm-start">{t("admin.admissionSettings.startDate")}</Label>
               <Input id="adm-start" type="date" className="max-w-[200px]" value={d.startDate ?? ""} onChange={(e) => set("startDate", e.target.value || null)} />
             </div>
           </CardContent>
@@ -400,8 +416,8 @@ function DetailsSettings({ data, onSaved }: { data: SettingsResponse; onSaved: (
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Next steps</CardTitle>
-            <CardDescription>Numbered, in this order. Links must start with http:// or https://.</CardDescription>
+            <CardTitle className="text-base">{t("admin.admissionSettings.nextSteps")}</CardTitle>
+            <CardDescription>{t("admin.admissionSettings.nextStepsDesc")}</CardDescription>
           </CardHeader>
           <CardContent>
             <StepsEditor steps={d.nextSteps} onChange={(v) => set("nextSteps", v)} idPrefix="adm-step" />
@@ -410,28 +426,35 @@ function DetailsSettings({ data, onSaved }: { data: SettingsResponse; onSaved: (
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Required documents</CardTitle>
+            <CardTitle className="text-base">{t("admin.admissionSettings.requiredDocuments")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <ListEditor items={d.requiredDocuments} onChange={(v) => set("requiredDocuments", v)} placeholder="e.g. Copy of passport" label="Document" />
+            <ListEditor
+              items={d.requiredDocuments}
+              onChange={(v) => set("requiredDocuments", v)}
+              placeholder={t("admin.admissionSettings.documentPlaceholder")}
+              itemLabel={(n) => t("admin.admissionSettings.documentN", { n })}
+              removeLabel={t("admin.admissionSettings.removeDocument")}
+              addLabel={t("admin.admissionSettings.addDocument")}
+            />
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Contact person</CardTitle>
+            <CardTitle className="text-base">{t("admin.admissionSettings.contactPerson")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1.5">
-              <Label htmlFor="adm-cname">Name</Label>
+              <Label htmlFor="adm-cname">{t("admin.admissionSettings.name")}</Label>
               <Input id="adm-cname" maxLength={120} value={d.contactName} onChange={(e) => set("contactName", e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="adm-cemail">Email</Label>
+              <Label htmlFor="adm-cemail">{t("admin.admissionSettings.email")}</Label>
               <Input id="adm-cemail" type="email" maxLength={200} value={d.contactEmail} onChange={(e) => set("contactEmail", e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="adm-cphone">Phone</Label>
+              <Label htmlFor="adm-cphone">{t("admin.admissionSettings.phone")}</Label>
               <Input id="adm-cphone" type="tel" maxLength={50} value={d.contactPhone} onChange={(e) => set("contactPhone", e.target.value)} />
             </div>
           </CardContent>
@@ -439,8 +462,8 @@ function DetailsSettings({ data, onSaved }: { data: SettingsResponse; onSaved: (
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Extra links</CardTitle>
-            <CardDescription>For example your handbook or a campus map.</CardDescription>
+            <CardTitle className="text-base">{t("admin.admissionSettings.extraLinks")}</CardTitle>
+            <CardDescription>{t("admin.admissionSettings.extraLinksDesc")}</CardDescription>
           </CardHeader>
           <CardContent>
             <LinksEditor links={d.extraLinks} onChange={(v) => set("extraLinks", v)} />
@@ -450,22 +473,22 @@ function DetailsSettings({ data, onSaved }: { data: SettingsResponse; onSaved: (
         <div className="flex flex-wrap gap-2 sticky bottom-0 bg-background/95 py-3 border-t">
           <Button onClick={save} disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            Save admission details
+            {t("admin.admissionSettings.saveDetails")}
           </Button>
           <Button variant="outline" onClick={sendTest} disabled={testing}>
             {testing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
-            Send test to me
+            {t("admin.admissionSettings.sendTest")}
           </Button>
-          <Button variant="ghost" onClick={() => setD(data.defaults)}>Reset to default text</Button>
+          <Button variant="ghost" onClick={() => setD(data.defaults)}>{t("admin.admissionSettings.resetDefault")}</Button>
         </div>
       </div>
 
       <div className="space-y-2 min-w-0 xl:sticky xl:top-4 self-start">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-semibold">Live preview</p>
+          <p className="text-sm font-semibold">{t("admin.admissionSettings.livePreview")}</p>
           {data.programs.length > 0 && (
-            <select aria-label="Preview as program" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={previewProgram} onChange={(e) => setPreviewProgram(e.target.value)}>
-              <option value="">Sample program</option>
+            <select aria-label={t("admin.admissionSettings.previewAsProgram")} className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={previewProgram} onChange={(e) => setPreviewProgram(e.target.value)}>
+              <option value="">{t("admin.admissionSettings.sampleProgram")}</option>
               {data.programs.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
@@ -503,7 +526,10 @@ function ProgramOverrides({ data, onSaved }: { data: SettingsResponse; onSaved: 
     return (
       <Card>
         <CardContent className="p-6 text-sm text-muted-foreground">
-          You have no programs yet. <Link href="/dashboard/admin/programs" className="text-primary hover:underline">Create one</Link> to set its price and admission details.
+          <Rich
+            text={t("admin.admissionSettings.noPrograms")}
+            tags={{ link: (s) => <Link href="/dashboard/admin/programs" className="text-primary hover:underline">{s}</Link> }}
+          />
         </CardContent>
       </Card>
     );
@@ -517,45 +543,46 @@ function ProgramOverrides({ data, onSaved }: { data: SettingsResponse; onSaved: 
         method: "PUT",
         body: JSON.stringify({ applicationFeeCents: cents, congratsMessage: message.trim() || null, nextSteps: useOwnSteps ? steps : null }),
       });
-      toast.success(`${program?.name} saved`);
+      toast.success(t("admin.admissionSettings.programSaved", { name: program?.name }));
       onSaved();
     } catch (err) {
-      toast.error((err as Error).message || "Failed to save");
+      toast.error((err as Error).message || t("admin.admissionSettings.saveFailed"));
     } finally {
       setSaving(false);
     }
   };
 
-  const schoolFee = data.fee.enabled ? formatMoney(data.fee.amountCents, data.fee.currency) : "free";
+  const schoolFee = data.fee.enabled ? formatMoney(data.fee.amountCents, data.fee.currency) : t("admin.admissionSettings.free");
 
   return (
     <div className="grid gap-6 xl:grid-cols-2">
       <Card className="min-w-0">
         <CardHeader>
-          <CardTitle className="text-base">Program overrides</CardTitle>
-          <CardDescription>Optional. Anything left blank uses your school-wide settings.</CardDescription>
+          <CardTitle className="text-base">{t("admin.admissionSettings.programOverrides")}</CardTitle>
+          <CardDescription>{t("admin.admissionSettings.programOverridesDesc")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="space-y-1.5">
-            <Label htmlFor="ovr-program">Program</Label>
+            <Label htmlFor="ovr-program">{t("admin.admissionSettings.program")}</Label>
             <select id="ovr-program" className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm" value={programId} onChange={(e) => setProgramId(e.target.value)}>
               {data.programs.map((p) => (
                 <option key={p.id} value={p.id}>{p.name} · {priceLabel(p.price)}</option>
               ))}
             </select>
             <p className="text-xs text-muted-foreground">
-              Price: {priceLabel(program?.price)}. <Link href="/dashboard/admin/programs" className="text-primary hover:underline">Change it in Programs</Link>
+              {t("admin.admissionSettings.price", { price: priceLabel(program?.price) })}{" "}
+              <Link href="/dashboard/admin/programs" className="text-primary hover:underline">{t("admin.admissionSettings.changeInPrograms")}</Link>
             </p>
           </div>
 
           <div className="space-y-2">
-            <Label>Application fee for this program</Label>
-            <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Application fee for this program">
+            <Label>{t("admin.admissionSettings.feeForProgram")}</Label>
+            <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t("admin.admissionSettings.feeForProgram")}>
               {(
                 [
-                  ["default", `School default (${schoolFee})`],
-                  ["free", "Free"],
-                  ["custom", "Its own amount"],
+                  ["default", t("admin.admissionSettings.schoolDefault", { fee: schoolFee })],
+                  ["free", t("admin.admissionSettings.freeOption")],
+                  ["custom", t("admin.admissionSettings.ownAmount")],
                 ] as const
               ).map(([v, label]) => (
                 <button key={v} type="button" role="radio" aria-checked={feeMode === v} onClick={() => setFeeMode(v)} className={`rounded-lg border p-2.5 text-left text-sm ${feeMode === v ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:border-primary/40"}`}>
@@ -565,39 +592,39 @@ function ProgramOverrides({ data, onSaved }: { data: SettingsResponse; onSaved: 
             </div>
             {feeMode === "custom" && (
               <div className="flex items-center gap-2 max-w-xs">
-                <Input aria-label="Program application fee" type="number" min="0.5" step="0.01" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="25.00" />
+                <Input aria-label={t("admin.admissionSettings.programFee")} type="number" min="0.5" step="0.01" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="25.00" />
                 <span className="text-sm text-muted-foreground">{data.fee.currency.toUpperCase()}</span>
               </div>
             )}
             {!data.fee.enabled && feeMode !== "default" && (
-              <p className="text-xs text-muted-foreground">The school-wide fee is off, so applications stay free until you turn it on.</p>
+              <p className="text-xs text-muted-foreground">{t("admin.admissionSettings.schoolFeeOff")}</p>
             )}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ovr-message">Congratulations message for this program</Label>
-            <Textarea id="ovr-message" rows={4} maxLength={3000} value={message} placeholder="Leave blank to use the school message" onChange={(e) => setMessage(e.target.value)} />
+            <Label htmlFor="ovr-message">{t("admin.admissionSettings.programMessage")}</Label>
+            <Textarea id="ovr-message" rows={4} maxLength={3000} value={message} placeholder={t("admin.admissionSettings.programMessagePlaceholder")} onChange={(e) => setMessage(e.target.value)} />
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between rounded-lg border p-3">
               <div>
-                <p className="text-sm font-medium">Own next steps</p>
-                <p className="text-xs text-muted-foreground">Off: uses the school's next steps</p>
+                <p className="text-sm font-medium">{t("admin.admissionSettings.ownSteps")}</p>
+                <p className="text-xs text-muted-foreground">{t("admin.admissionSettings.ownStepsOff")}</p>
               </div>
-              <Switch checked={useOwnSteps} onCheckedChange={setUseOwnSteps} aria-label="Own next steps" />
+              <Switch checked={useOwnSteps} onCheckedChange={setUseOwnSteps} aria-label={t("admin.admissionSettings.ownSteps")} />
             </div>
             {useOwnSteps && <StepsEditor steps={steps} onChange={setSteps} idPrefix="ovr-step" />}
           </div>
 
           <Button onClick={save} disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            Save program settings
+            {t("admin.admissionSettings.saveProgram")}
           </Button>
         </CardContent>
       </Card>
       <div className="space-y-2 min-w-0">
-        <p className="text-sm font-semibold">Preview for {program?.name}</p>
+        <p className="text-sm font-semibold">{t("admin.admissionSettings.previewFor", { name: program?.name })}</p>
         <EmailPreview body={{ programId, programOverride: { congratsMessage: message.trim() || null, nextSteps: useOwnSteps ? steps : null } }} />
       </div>
     </div>
@@ -618,27 +645,27 @@ export default function AdminAdmissionSettings() {
         <Link href="/dashboard/admin/admissions">
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Admissions
+            {t("admin.admissionSettings.backToAdmissions")}
           </button>
         </Link>
       </div>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Admission settings</h1>
-          <p className="text-muted-foreground mt-0.5">Application fee, and the email students get when you approve them.</p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.admissionSettings.title")}</h1>
+          <p className="text-muted-foreground mt-0.5">{t("admin.admissionSettings.subtitle")}</p>
         </div>
         {isLoading ? (
           <Skeleton className="h-64 w-full" />
         ) : isError || !data ? (
           <Card>
-            <CardContent className="p-6 text-sm text-destructive">{(error as Error)?.message || "Couldn't load admission settings."}</CardContent>
+            <CardContent className="p-6 text-sm text-destructive">{(error as Error)?.message || t("admin.admissionSettings.loadFailed")}</CardContent>
           </Card>
         ) : (
           <Tabs defaultValue="details">
             <TabsList className="flex-wrap h-auto">
-              <TabsTrigger value="details">Admission details</TabsTrigger>
-              <TabsTrigger value="fee">Application fee</TabsTrigger>
-              <TabsTrigger value="programs">Programs</TabsTrigger>
+              <TabsTrigger value="details">{t("admin.admissionSettings.tabDetails")}</TabsTrigger>
+              <TabsTrigger value="fee">{t("admin.admissionSettings.applicationFee")}</TabsTrigger>
+              <TabsTrigger value="programs">{t("admin.admissionSettings.tabPrograms")}</TabsTrigger>
             </TabsList>
             <TabsContent value="details" className="mt-4">
               <DetailsSettings data={data} onSaved={refresh} />

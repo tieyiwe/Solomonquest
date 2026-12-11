@@ -49,6 +49,9 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { navIconActive, navIconIdle, navItemClass } from "@/components/layout/navStyles";
+import { t } from "@/i18n";
+import { formatDate, formatDateTime } from "@/i18n/format";
+import { isEnglish, roleText } from "./i18nHelpers";
 
 // ─── apiFetch ─────────────────────────────────────────────────────────────────
 
@@ -65,7 +68,7 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).message ?? `Request failed: ${res.status}`);
+    throw new Error((err as any).message ?? t("admin.analytics.requestFailed", { status: res.status }));
   }
   return res.json() as Promise<T>;
 }
@@ -114,16 +117,17 @@ function getInitials(first?: string | null, last?: string | null) {
 
 // ─── Sidebar ──────────────────────────────────────────────────────────────────
 
+// Labels are translation keys, translated at render.
 const NAV_LINKS = [
-  { href: "/dashboard/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/admin/users", label: "Users", icon: Users },
-  { href: "/dashboard/admin/courses", label: "Courses", icon: BookOpen },
-  { href: "/dashboard/admin/admissions", label: "Admissions", icon: FileText },
-  { href: "/dashboard/admin/resources", label: "Resources", icon: FolderOpen },
-  { href: "/forum", label: "Forum", icon: MessageSquare },
-  { href: "/chat", label: "Chat", icon: MessageCircle },
-  { href: "/dashboard/admin/analytics", label: "Analytics", icon: BarChart2 },
-  { href: "/dashboard/admin/settings", label: "Settings", icon: Settings },
+  { href: "/dashboard/admin", label: "admin.overview.navDashboard", icon: LayoutDashboard, exact: true },
+  { href: "/dashboard/admin/users", label: "admin.overview.navUsers", icon: Users },
+  { href: "/dashboard/admin/courses", label: "admin.overview.navCourses", icon: BookOpen },
+  { href: "/dashboard/admin/admissions", label: "admin.overview.navAdmissions", icon: FileText },
+  { href: "/dashboard/admin/resources", label: "admin.overview.navResources", icon: FolderOpen },
+  { href: "/forum", label: "admin.overview.navForum", icon: MessageSquare },
+  { href: "/chat", label: "admin.overview.navChat", icon: MessageCircle },
+  { href: "/dashboard/admin/analytics", label: "admin.overview.navAnalytics", icon: BarChart2 },
+  { href: "/dashboard/admin/settings", label: "admin.overview.navSettings", icon: Settings },
 ];
 
 function Sidebar({ onClose }: { onClose?: () => void }) {
@@ -134,16 +138,16 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
     <div className="flex flex-col h-full bg-sidebar text-sidebar-foreground">
       <div className="px-4 h-16 border-b border-sidebar-border flex items-center justify-between shrink-0">
         <Link href="/dashboard/admin">
-          <SidebarSchoolBrand subtitle="Admin Panel" />
+          <SidebarSchoolBrand subtitle={t("admin.overview.adminPanel")} />
         </Link>
         {onClose && (
-          <button onClick={onClose} aria-label="Close navigation" className="p-1.5 rounded-md text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent/60 md:hidden">
+          <button onClick={onClose} aria-label={t("admin.overview.closeNav")} className="p-1.5 rounded-md text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent/60 md:hidden">
             <X className="h-4 w-4" />
           </button>
         )}
       </div>
 
-      <nav aria-label="Admin navigation" className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
+      <nav aria-label={t("admin.overview.adminNav")} className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
         {NAV_LINKS.map(({ href, label, icon: Icon, exact }) => {
           const active = exact ? location === href : location.startsWith(href);
           return (
@@ -154,7 +158,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
                 className={navItemClass(active)}
               >
                 <Icon className={active ? navIconActive : navIconIdle} aria-hidden="true" />
-                <span className="flex-1 text-left">{label}</span>
+                <span className="flex-1 text-left">{t(label)}</span>
               </button>
             </Link>
           );
@@ -174,7 +178,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
               {(user as any)?.firstName} {(user as any)?.lastName}
             </p>
             <p className="text-sidebar-foreground/60 text-xs capitalize truncate">
-              {(user as any)?.role?.replace("_", " ")}
+              {isEnglish() ? (user as any)?.role?.replace("_", " ") : roleText((user as any)?.role, "")}
             </p>
           </div>
         </div>
@@ -185,7 +189,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
           onClick={signOut}
         >
           <LogOut className="mr-2 h-3.5 w-3.5" />
-          Sign Out
+          {t("admin.overview.signOut")}
         </Button>
       </div>
     </div>
@@ -253,7 +257,7 @@ function EnrollmentsChart({ data, loading }: { data: EnrollmentPoint[]; loading:
               <div
                 className="w-full bg-primary/80 hover:bg-primary rounded-t transition-all cursor-default"
                 style={{ height: `${Math.max(pct, 2)}%` }}
-                title={`${d.month}: ${d.count} enrollments`}
+                title={t("admin.analytics.enrollmentsTitle", { month: d.month, count: d.count })}
               />
               {/* Tooltip */}
               <span className="absolute -top-7 left-1/2 -translate-x-1/2 hidden group-hover:block bg-foreground text-background text-[11px] px-1.5 py-0.5 rounded whitespace-nowrap z-10">
@@ -290,7 +294,7 @@ function FunnelBar({ label, value, total, color }: { label: string; value: numbe
           style={{ width: `${pct}%` }}
         />
       </div>
-      <p className="text-[11px] text-muted-foreground text-right">{pct}% of total</p>
+      <p className="text-[11px] text-muted-foreground text-right">{t("admin.analytics.ofTotal", { pct })}</p>
     </div>
   );
 }
@@ -336,12 +340,12 @@ export default function AdminAnalytics() {
   useEffect(() => {
     apiFetch<DashboardStats>("/api/dashboard/admin/stats")
       .then(setStats)
-      .catch(() => toast.error("Failed to load stats"))
+      .catch(() => toast.error(t("admin.analytics.statsFailed")))
       .finally(() => setStatsLoading(false));
 
     apiFetch<AdminAnalyticsData>("/api/analytics/admin")
       .then(setAnalytics)
-      .catch(() => toast.error("Failed to load analytics"))
+      .catch(() => toast.error(t("admin.analytics.analyticsFailed")))
       .finally(() => setAnalyticsLoading(false));
   }, []);
 
@@ -370,7 +374,7 @@ export default function AdminAnalytics() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         <header className="h-16 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 border-b flex items-center px-4 md:px-6 gap-3 sticky top-0 z-20">
-          <Button aria-label="Open menu"
+          <Button aria-label={t("admin.overview.openMenu")}
             variant="ghost"
             size="icon"
             className="md:hidden shrink-0"
@@ -379,42 +383,44 @@ export default function AdminAnalytics() {
             <Menu className="h-5 w-5" />
           </Button>
           <div className="flex-1">
-            <h1 className="text-base font-semibold text-foreground">Analytics</h1>
+            <h1 className="text-base font-semibold text-foreground">{t("admin.analytics.title")}</h1>
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="gap-2">
                 <Download className="h-4 w-4" />
-                Export
+                {t("admin.analytics.export")}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => {
+                const metric = t("admin.analytics.csvMetric");
+                const value = t("admin.analytics.csvValue");
                 const rows = [
-                  { metric: "Total Students", value: stats?.totalStudents ?? 0 },
-                  { metric: "Total Teachers", value: stats?.totalTeachers ?? 0 },
-                  { metric: "Active Courses", value: stats?.totalCourses ?? 0 },
-                  { metric: "Pending Applications", value: stats?.pendingApplications ?? 0 },
-                  { metric: "Applications Submitted", value: analytics?.application_funnel?.submitted ?? 0 },
-                  { metric: "Applications Approved", value: analytics?.application_funnel?.approved ?? 0 },
-                  { metric: "Applications Rejected", value: analytics?.application_funnel?.rejected ?? 0 },
+                  { [metric]: t("admin.analytics.totalStudents"), [value]: stats?.totalStudents ?? 0 },
+                  { [metric]: t("admin.analytics.totalTeachers"), [value]: stats?.totalTeachers ?? 0 },
+                  { [metric]: t("admin.analytics.activeCourses"), [value]: stats?.totalCourses ?? 0 },
+                  { [metric]: t("admin.analytics.pendingApplications"), [value]: stats?.pendingApplications ?? 0 },
+                  { [metric]: t("admin.analytics.applicationsSubmitted"), [value]: analytics?.application_funnel?.submitted ?? 0 },
+                  { [metric]: t("admin.analytics.applicationsApproved"), [value]: analytics?.application_funnel?.approved ?? 0 },
+                  { [metric]: t("admin.analytics.applicationsRejected"), [value]: analytics?.application_funnel?.rejected ?? 0 },
                 ];
-                exportCSV(rows, "analytics-summary.csv");
+                exportCSV(rows, t("admin.analytics.summaryCsv"));
               }}>
-                Summary (CSV)
+                {t("admin.analytics.summary")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => {
                 const rows = (analytics?.enrollments_over_time ?? []).map((d: any) => ({
-                  month: d.month, enrollments: d.count
+                  [t("admin.analytics.csvMonth")]: d.month, [t("admin.analytics.csvEnrollments")]: d.count
                 }));
-                exportCSV(rows, "enrollment-trend.csv");
+                exportCSV(rows, t("admin.analytics.trendCsv"));
               }}>
-                Enrollment Trend (CSV)
+                {t("admin.analytics.trend")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => {
                 exportJSON({ stats, analytics }, "analytics-full.json");
               }}>
-                Full Data (JSON)
+                {t("admin.analytics.fullData")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -431,23 +437,23 @@ export default function AdminAnalytics() {
             <Link href="/dashboard/admin">
               <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
                 <ArrowLeft className="h-4 w-4" />
-                Back to Dashboard
+                {t("admin.analytics.backToDashboard")}
               </button>
             </Link>
           </div>
           <div className="max-w-7xl mx-auto p-4 md:p-6 lg:p-8 space-y-8">
 
             <div>
-              <h2 className="text-2xl font-bold tracking-tight text-foreground">School Analytics</h2>
-              <p className="text-muted-foreground mt-0.5">Overview of school performance and activity.</p>
+              <h2 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.analytics.schoolAnalytics")}</h2>
+              <p className="text-muted-foreground mt-0.5">{t("admin.analytics.subtitle")}</p>
             </div>
 
             {/* Stats Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <StatCard title="Total Students" value={stats?.totalStudents} icon={GraduationCap} color="bg-success/10 text-success" loading={statsLoading} />
-              <StatCard title="Total Teachers" value={stats?.totalTeachers} icon={Users} color="bg-primary/10 text-primary" loading={statsLoading} />
-              <StatCard title="Active Courses" value={stats?.totalCourses} icon={BookOpen} color="bg-chart-5/10 text-chart-5" loading={statsLoading} />
-              <StatCard title="Applications" value={funnelTotal || stats?.pendingApplications} icon={ClipboardList} color="bg-warning/10 text-warning" loading={statsLoading || analyticsLoading} />
+              <StatCard title={t("admin.analytics.totalStudents")} value={stats?.totalStudents} icon={GraduationCap} color="bg-success/10 text-success" loading={statsLoading} />
+              <StatCard title={t("admin.analytics.totalTeachers")} value={stats?.totalTeachers} icon={Users} color="bg-primary/10 text-primary" loading={statsLoading} />
+              <StatCard title={t("admin.analytics.activeCourses")} value={stats?.totalCourses} icon={BookOpen} color="bg-chart-5/10 text-chart-5" loading={statsLoading} />
+              <StatCard title={t("admin.analytics.applications")} value={funnelTotal || stats?.pendingApplications} icon={ClipboardList} color="bg-warning/10 text-warning" loading={statsLoading || analyticsLoading} />
             </div>
 
             {/* Enrollments Chart + Application Funnel */}
@@ -456,9 +462,9 @@ export default function AdminAnalytics() {
                 <CardHeader>
                   <CardTitle className="text-base font-semibold flex items-center gap-2">
                     <TrendingUp className="h-4 w-4 text-primary" />
-                    Enrollments Over Time
+                    {t("admin.analytics.enrollmentsOverTime")}
                   </CardTitle>
-                  <CardDescription>Monthly active enrollments — last 12 months</CardDescription>
+                  <CardDescription>{t("admin.analytics.enrollmentsDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <EnrollmentsChart
@@ -472,22 +478,22 @@ export default function AdminAnalytics() {
                 <CardHeader>
                   <CardTitle className="text-base font-semibold flex items-center gap-2">
                     <Activity className="h-4 w-4 text-primary" />
-                    Application Funnel
+                    {t("admin.analytics.funnel")}
                   </CardTitle>
-                  <CardDescription>Status breakdown of all applications</CardDescription>
+                  <CardDescription>{t("admin.analytics.funnelDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-5">
                   {analyticsLoading ? (
                     Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)
                   ) : funnel ? (
                     <>
-                      <FunnelBar label="Submitted" value={funnel.submitted} total={funnelTotal} color="bg-warning" />
-                      <FunnelBar label="Under Review" value={funnel.under_review} total={funnelTotal} color="bg-primary" />
-                      <FunnelBar label="Approved" value={funnel.approved} total={funnelTotal} color="bg-success" />
-                      <FunnelBar label="Rejected" value={funnel.rejected} total={funnelTotal} color="bg-destructive" />
+                      <FunnelBar label={t("admin.analytics.submitted")} value={funnel.submitted} total={funnelTotal} color="bg-warning" />
+                      <FunnelBar label={t("admin.analytics.underReview")} value={funnel.under_review} total={funnelTotal} color="bg-primary" />
+                      <FunnelBar label={t("admin.analytics.approved")} value={funnel.approved} total={funnelTotal} color="bg-success" />
+                      <FunnelBar label={t("admin.analytics.rejected")} value={funnel.rejected} total={funnelTotal} color="bg-destructive" />
                     </>
                   ) : (
-                    <p className="text-sm text-muted-foreground text-center py-4">No application data.</p>
+                    <p className="text-sm text-muted-foreground text-center py-4">{t("admin.analytics.noApplicationData")}</p>
                   )}
                 </CardContent>
               </Card>
@@ -496,15 +502,15 @@ export default function AdminAnalytics() {
             {/* Top Courses Table */}
             <Card className="shadow-sm">
               <CardHeader>
-                <CardTitle className="text-base font-semibold">Top Courses</CardTitle>
-                <CardDescription>Most enrolled courses and their performance</CardDescription>
+                <CardTitle className="text-base font-semibold">{t("admin.analytics.topCourses")}</CardTitle>
+                <CardDescription>{t("admin.analytics.topCoursesDesc")}</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b bg-muted/40">
-                        {["Course", "Enrolled", "Avg Grade"].map((h) => (
+                        {[t("admin.analytics.course"), t("admin.analytics.enrolled"), t("admin.analytics.avgGrade")].map((h) => (
                           <th key={h} className="text-left px-4 py-2.5 font-medium text-muted-foreground text-xs uppercase tracking-wide whitespace-nowrap">
                             {h}
                           </th>
@@ -548,7 +554,7 @@ export default function AdminAnalytics() {
                       ) : (
                         <tr>
                           <td colSpan={3} className="px-4 py-10 text-center text-muted-foreground text-sm">
-                            No course data available.
+                            {t("admin.analytics.noCourseData")}
                           </td>
                         </tr>
                       )}
@@ -563,8 +569,8 @@ export default function AdminAnalytics() {
               {/* Student Activity */}
               <Card className="shadow-sm">
                 <CardHeader>
-                  <CardTitle className="text-base font-semibold">Student Activity</CardTitle>
-                  <CardDescription>Engagement metrics across the school</CardDescription>
+                  <CardTitle className="text-base font-semibold">{t("admin.analytics.studentActivity")}</CardTitle>
+                  <CardDescription>{t("admin.analytics.studentActivityDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {analyticsLoading ? (
@@ -573,7 +579,7 @@ export default function AdminAnalytics() {
                     <>
                       <div className="flex items-center justify-between p-4 bg-success/10 rounded-xl border border-success/30">
                         <div>
-                          <p className="text-sm font-medium text-success">Active This Week</p>
+                          <p className="text-sm font-medium text-success">{t("admin.analytics.activeThisWeek")}</p>
                           <p className="text-2xl font-bold text-success mt-0.5">
                             {analytics.student_activity.active_this_week}
                           </p>
@@ -584,7 +590,7 @@ export default function AdminAnalytics() {
                       </div>
                       <div className="flex items-center justify-between p-4 bg-primary/10 rounded-xl border border-primary/30">
                         <div>
-                          <p className="text-sm font-medium text-primary">Avg Assignments Submitted</p>
+                          <p className="text-sm font-medium text-primary">{t("admin.analytics.avgSubmitted")}</p>
                           <p className="text-2xl font-bold text-primary mt-0.5">
                             {analytics.student_activity.avg_assignments_submitted}
                           </p>
@@ -595,7 +601,7 @@ export default function AdminAnalytics() {
                       </div>
                     </>
                   ) : (
-                    <p className="text-sm text-muted-foreground text-center py-4">No activity data.</p>
+                    <p className="text-sm text-muted-foreground text-center py-4">{t("admin.analytics.noActivityData")}</p>
                   )}
                 </CardContent>
               </Card>
@@ -603,15 +609,15 @@ export default function AdminAnalytics() {
               {/* Teacher Performance */}
               <Card className="shadow-sm">
                 <CardHeader>
-                  <CardTitle className="text-base font-semibold">Teacher Performance</CardTitle>
-                  <CardDescription>Courses taught and average student grades</CardDescription>
+                  <CardTitle className="text-base font-semibold">{t("admin.analytics.teacherPerformance")}</CardTitle>
+                  <CardDescription>{t("admin.analytics.teacherPerformanceDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent className="p-0">
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="border-b bg-muted/40">
-                          {["Teacher", "Courses", "Avg Student Grade"].map((h) => (
+                          {[t("admin.analytics.teacher"), t("admin.analytics.courses"), t("admin.analytics.avgStudentGrade")].map((h) => (
                             <th key={h} className="text-left px-4 py-2.5 font-medium text-muted-foreground text-xs uppercase tracking-wide whitespace-nowrap">
                               {h}
                             </th>
@@ -628,18 +634,18 @@ export default function AdminAnalytics() {
                             </tr>
                           ))
                         ) : (analytics?.teacher_performance ?? []).length > 0 ? (
-                          (analytics?.teacher_performance ?? []).map((t) => (
-                            <tr key={t.teacher_id} className="border-b last:border-0 hover:bg-muted/50 transition-colors">
-                              <td className="px-4 py-3 font-medium text-foreground">{t.name}</td>
-                              <td className="px-4 py-3 text-muted-foreground">{t.courses}</td>
+                          (analytics?.teacher_performance ?? []).map((tp) => (
+                            <tr key={tp.teacher_id} className="border-b last:border-0 hover:bg-muted/50 transition-colors">
+                              <td className="px-4 py-3 font-medium text-foreground">{tp.name}</td>
+                              <td className="px-4 py-3 text-muted-foreground">{tp.courses}</td>
                               <td className="px-4 py-3">
-                                {t.avg_student_grade !== null ? (
+                                {tp.avg_student_grade !== null ? (
                                   <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                                    t.avg_student_grade >= 90 ? "bg-success/10 text-success" :
-                                    t.avg_student_grade >= 70 ? "bg-warning/10 text-warning" :
+                                    tp.avg_student_grade >= 90 ? "bg-success/10 text-success" :
+                                    tp.avg_student_grade >= 70 ? "bg-warning/10 text-warning" :
                                     "bg-destructive/10 text-destructive"
                                   }`}>
-                                    {t.avg_student_grade}%
+                                    {tp.avg_student_grade}%
                                   </span>
                                 ) : (
                                   <span className="text-muted-foreground/60">—</span>
@@ -650,7 +656,7 @@ export default function AdminAnalytics() {
                         ) : (
                           <tr>
                             <td colSpan={3} className="px-4 py-10 text-center text-muted-foreground text-sm">
-                              No teacher data available.
+                              {t("admin.analytics.noTeacherData")}
                             </td>
                           </tr>
                         )}
@@ -678,13 +684,14 @@ export default function AdminAnalytics() {
 
 type ActivitySortKey = "activityScore" | "forumPosts" | "forumReplies" | "quizzesCreated" | "resourcesUploaded" | "chatMessages" | "loginCount";
 
+// Labels are translation keys, translated at render.
 const ACTIVITY_COLUMNS: { key: ActivitySortKey; label: string; icon: React.ElementType }[] = [
-  { key: "forumPosts", label: "Forum Posts", icon: MessagesSquare },
-  { key: "forumReplies", label: "Forum Replies", icon: Reply },
-  { key: "quizzesCreated", label: "Quizzes Created", icon: ClipboardCheck },
-  { key: "resourcesUploaded", label: "Resources", icon: Upload },
-  { key: "chatMessages", label: "Chat Messages", icon: MessageCircle },
-  { key: "loginCount", label: "Logins", icon: LogIn },
+  { key: "forumPosts", label: "admin.analytics.colForumPosts", icon: MessagesSquare },
+  { key: "forumReplies", label: "admin.analytics.colForumReplies", icon: Reply },
+  { key: "quizzesCreated", label: "admin.analytics.colQuizzes", icon: ClipboardCheck },
+  { key: "resourcesUploaded", label: "admin.analytics.colResources", icon: Upload },
+  { key: "chatMessages", label: "admin.analytics.colChat", icon: MessageCircle },
+  { key: "loginCount", label: "admin.analytics.colLogins", icon: LogIn },
 ];
 
 function getInitialsFromName(name: string) {
@@ -693,16 +700,16 @@ function getInitialsFromName(name: string) {
 }
 
 function timeAgo(iso: string | null): string {
-  if (!iso) return "Never";
+  if (!iso) return t("admin.analytics.never");
   const diffMs = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return t("admin.analytics.justNow");
+  if (mins < 60) return t("admin.analytics.minutesAgo", { count: mins });
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return t("admin.analytics.hoursAgo", { count: hours });
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString();
+  if (days < 30) return t("admin.analytics.daysAgo", { count: days });
+  return formatDate(iso);
 }
 
 function TeacherActivityRanking() {
@@ -713,7 +720,7 @@ function TeacherActivityRanking() {
   useEffect(() => {
     apiFetch<{ teachers: TeacherActivity[] }>("/api/analytics/admin/teacher-activity")
       .then((d) => setTeachers(d.teachers ?? []))
-      .catch(() => toast.error("Failed to load teacher activity"))
+      .catch(() => toast.error(t("admin.analytics.teacherActivityFailed")))
       .finally(() => setLoading(false));
   }, []);
 
@@ -726,11 +733,10 @@ function TeacherActivityRanking() {
           <div>
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Trophy className="h-4 w-4 text-primary" />
-              Teacher Activity Ranking
+              {t("admin.analytics.ranking")}
             </CardTitle>
             <CardDescription>
-              Who's actively using the platform — forum posts, replies, quizzes created, resources
-              uploaded, chat messages, and logins.
+              {t("admin.analytics.rankingDesc")}
             </CardDescription>
           </div>
           {!loading && teachers.length > 0 && (
@@ -739,24 +745,24 @@ function TeacherActivityRanking() {
               size="sm"
               className="gap-2"
               onClick={() => {
-                const rows = sorted.map((t) => ({
-                  rank: t.rank,
-                  name: t.name,
-                  activity_score: t.activityScore,
-                  forum_posts: t.forumPosts,
-                  forum_replies: t.forumReplies,
-                  quizzes_created: t.quizzesCreated,
-                  resources_uploaded: t.resourcesUploaded,
-                  chat_messages: t.chatMessages,
-                  logins: t.loginCount,
-                  last_login: t.lastLoginAt ?? "",
-                  last_active: t.lastOnlineAt ?? "",
+                const rows = sorted.map((ta) => ({
+                  [t("admin.analytics.csvRank")]: ta.rank,
+                  [t("admin.analytics.csvName")]: ta.name,
+                  [t("admin.analytics.csvScore")]: ta.activityScore,
+                  [t("admin.analytics.csvForumPosts")]: ta.forumPosts,
+                  [t("admin.analytics.csvForumReplies")]: ta.forumReplies,
+                  [t("admin.analytics.csvQuizzes")]: ta.quizzesCreated,
+                  [t("admin.analytics.csvResources")]: ta.resourcesUploaded,
+                  [t("admin.analytics.csvChat")]: ta.chatMessages,
+                  [t("admin.analytics.csvLogins")]: ta.loginCount,
+                  [t("admin.analytics.csvLastLogin")]: ta.lastLoginAt ?? "",
+                  [t("admin.analytics.csvLastActive")]: ta.lastOnlineAt ?? "",
                 }));
-                exportCSV(rows, "teacher-activity-ranking.csv");
+                exportCSV(rows, t("admin.analytics.rankingCsv"));
               }}
             >
               <Download className="h-3.5 w-3.5" />
-              Export CSV
+              {t("admin.analytics.exportCsv")}
             </Button>
           )}
         </div>
@@ -767,30 +773,30 @@ function TeacherActivityRanking() {
             <thead>
               <tr className="border-b bg-muted/40">
                 <th className="text-left px-4 py-2.5 font-medium text-muted-foreground text-xs uppercase tracking-wide whitespace-nowrap">
-                  Rank
+                  {t("admin.analytics.rank")}
                 </th>
                 <th className="text-left px-4 py-2.5 font-medium text-muted-foreground text-xs uppercase tracking-wide whitespace-nowrap">
-                  Teacher
+                  {t("admin.analytics.teacher")}
                 </th>
                 {ACTIVITY_COLUMNS.map(({ key, label, icon: Icon }) => (
                   <th
                     key={key}
                     className="text-left px-4 py-2.5 font-medium text-muted-foreground text-xs uppercase tracking-wide whitespace-nowrap cursor-pointer hover:text-foreground select-none"
                     onClick={() => setSortKey(key)}
-                    title={`Sort by ${label}`}
+                    title={t("admin.analytics.sortBy", { label: t(label) })}
                   >
                     <span className="inline-flex items-center gap-1">
                       <Icon className="h-3 w-3" />
-                      {label}
+                      {t(label)}
                       {sortKey === key && <ArrowUpDown className="h-3 w-3" />}
                     </span>
                   </th>
                 ))}
                 <th className="text-left px-4 py-2.5 font-medium text-muted-foreground text-xs uppercase tracking-wide whitespace-nowrap">
-                  Last Active
+                  {t("admin.analytics.lastActive")}
                 </th>
                 <th className="text-left px-4 py-2.5 font-medium text-muted-foreground text-xs uppercase tracking-wide whitespace-nowrap">
-                  Last Login
+                  {t("admin.analytics.lastLogin")}
                 </th>
               </tr>
             </thead>
@@ -804,8 +810,8 @@ function TeacherActivityRanking() {
                   </tr>
                 ))
               ) : sorted.length > 0 ? (
-                sorted.map((t, idx) => (
-                  <tr key={t.teacherId} className="border-b last:border-0 hover:bg-muted/50 transition-colors">
+                sorted.map((ta, idx) => (
+                  <tr key={ta.teacherId} className="border-b last:border-0 hover:bg-muted/50 transition-colors">
                     <td className="px-4 py-3">
                       <span
                         className={`inline-flex items-center justify-center h-6 w-6 rounded-full text-xs font-bold ${
@@ -821,31 +827,31 @@ function TeacherActivityRanking() {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
                         <Avatar className="h-7 w-7 border shrink-0">
-                          <AvatarImage src={t.avatarUrl || ""} />
+                          <AvatarImage src={ta.avatarUrl || ""} />
                           <AvatarFallback className="text-[10px] bg-primary/10 text-primary font-semibold">
-                            {getInitialsFromName(t.name)}
+                            {getInitialsFromName(ta.name)}
                           </AvatarFallback>
                         </Avatar>
                         <div>
-                          <p className="font-medium text-foreground whitespace-nowrap">{t.name}</p>
-                          <p className="text-[11px] text-muted-foreground">Score: {t.activityScore}</p>
+                          <p className="font-medium text-foreground whitespace-nowrap">{ta.name}</p>
+                          <p className="text-[11px] text-muted-foreground">{t("admin.analytics.score", { score: ta.activityScore })}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">{t.forumPosts}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{t.forumReplies}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{t.quizzesCreated}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{t.resourcesUploaded}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{t.chatMessages}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{t.loginCount}</td>
-                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{timeAgo(t.lastOnlineAt)}</td>
-                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{timeAgo(t.lastLoginAt)}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{ta.forumPosts}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{ta.forumReplies}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{ta.quizzesCreated}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{ta.resourcesUploaded}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{ta.chatMessages}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{ta.loginCount}</td>
+                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{timeAgo(ta.lastOnlineAt)}</td>
+                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{timeAgo(ta.lastLoginAt)}</td>
                   </tr>
                 ))
               ) : (
                 <tr>
                   <td colSpan={9} className="px-4 py-10 text-center text-muted-foreground text-sm">
-                    No teacher activity data available.
+                    {t("admin.analytics.noTeacherActivity")}
                   </td>
                 </tr>
               )}
@@ -879,17 +885,8 @@ function ActivityLog() {
     return () => { cancelled = true; };
   }, []);
 
-  const ACTION_LABELS: Record<string, string> = {
-    login: "Logged in",
-    logout: "Logged out",
-    assignment_submitted: "Submitted assignment",
-    assignment_graded: "Graded assignment",
-    course_enrolled: "Enrolled in course",
-    topic_created: "Created forum topic",
-    comment_posted: "Posted a comment",
-    deletion_requested: "Requested school deletion",
-    branding_updated: "Updated school branding",
-  };
+  const KNOWN_ACTIONS = ["login", "logout", "assignment_submitted", "assignment_graded", "course_enrolled", "topic_created", "comment_posted", "deletion_requested", "branding_updated"];
+  const ACTION_LABELS: Record<string, string> = Object.fromEntries(KNOWN_ACTIONS.map((a) => [a, t(`admin.analytics.actions.${a}`)]));
 
   return (
     <Card className="border-0 shadow-sm">
@@ -898,9 +895,9 @@ function ActivityLog() {
           <div>
             <CardTitle className="text-base flex items-center gap-2">
               <Activity className="h-4 w-4 text-primary" />
-              Activity Log
+              {t("admin.analytics.activityLog")}
             </CardTitle>
-            <CardDescription>Recent user actions across your school</CardDescription>
+            <CardDescription>{t("admin.analytics.activityLogDesc")}</CardDescription>
           </div>
           <Button
             variant="outline"
@@ -914,17 +911,18 @@ function ActivityLog() {
                 action: ACTION_LABELS[e.action] ?? e.action,
                 target: e.targetName ?? e.targetId ?? "",
               }));
-              const lines = ["date,user,role,action,target", ...rows.map((r) =>
+              const header = ["csvDate", "csvUser", "csvRole", "csvAction", "csvTarget"].map((k) => t(`admin.analytics.${k}`)).join(",");
+              const lines = [header, ...rows.map((r) =>
                 Object.values(r).map((v) => JSON.stringify(v ?? "")).join(",")
               )];
               const blob = new Blob([lines.join("\n")], { type: "text/csv" });
               const url = URL.createObjectURL(blob);
-              const a = document.createElement("a"); a.href = url; a.download = "activity-log.csv"; a.click();
+              const a = document.createElement("a"); a.href = url; a.download = t("admin.analytics.activityCsv"); a.click();
               URL.revokeObjectURL(url);
             }}
           >
             <Download className="h-3.5 w-3.5" />
-            Export CSV
+            {t("admin.analytics.exportCsv")}
           </Button>
         </div>
       </CardHeader>
@@ -944,7 +942,7 @@ function ActivityLog() {
           </div>
         ) : entries.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground text-sm">
-            No activity recorded yet.
+            {t("admin.analytics.noActivity")}
           </div>
         ) : (
           <div className="divide-y max-h-96 overflow-y-auto">
@@ -956,7 +954,7 @@ function ActivityLog() {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-foreground truncate">
                     {e.performerName}
-                    <span className="ml-1.5 text-xs font-normal text-muted-foreground capitalize">{e.performerRole}</span>
+                    <span className="ml-1.5 text-xs font-normal text-muted-foreground capitalize">{roleText(e.performerRole, "")}</span>
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {ACTION_LABELS[e.action] ?? e.action}
@@ -964,7 +962,7 @@ function ActivityLog() {
                   </p>
                 </div>
                 <span className="text-xs text-muted-foreground whitespace-nowrap shrink-0">
-                  {new Date(e.createdAt).toLocaleString()}
+                  {formatDateTime(e.createdAt)}
                 </span>
               </div>
             ))}

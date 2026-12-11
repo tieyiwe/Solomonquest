@@ -10,7 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import { Bell, Download, Plus, Search, SlidersHorizontal, AlertTriangle } from "lucide-react";
-import { apiFetch, apiJson, day, money, STATUS_LABEL, STATUS_STYLE, type BalanceStatus, type CurrencyTotals } from "./shared";
+import { apiFetch, apiJson, day, money, statusLabel, STATUS_STYLE, type BalanceStatus, type CurrencyTotals } from "./shared";
+import { t } from "@/i18n";
 import { RecordPaymentDialog } from "./RecordPaymentDialog";
 import { StudentLedgerSheet } from "./StudentLedgerSheet";
 import { BulkRemindDialog } from "./BulkRemindDialog";
@@ -46,13 +47,13 @@ interface BalancesResponse {
 }
 
 function relTime(iso: string | null): string {
-  if (!iso) return "Never";
+  if (!iso) return t("accounting.balances.never");
   const ms = Date.now() - new Date(iso).getTime();
   const h = Math.floor(ms / 3600_000);
-  if (h < 1) return "Just now";
-  if (h < 24) return `${h}h ago`;
+  if (h < 1) return t("accounting.balances.justNow");
+  if (h < 24) return t("accounting.balances.hoursAgo", { count: h });
   const d = Math.floor(h / 24);
-  return d < 30 ? `${d}d ago` : day(iso);
+  return d < 30 ? t("accounting.balances.daysAgo", { count: d }) : day(iso);
 }
 
 export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataChanged?: () => void; onOpenSettings?: () => void }) {
@@ -90,15 +91,15 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
     try {
       setData(await apiJson<BalancesResponse>(`/api/accounting/balances?${query}`));
     } catch (e: any) {
-      toast.error(e.message || "Couldn't load balances");
+      toast.error(e.message || t("accounting.balances.loadFailed"));
     } finally {
       setLoading(false);
     }
   }, [query]);
 
   useEffect(() => {
-    const t = setTimeout(load, q || minOwed || maxOwed ? 250 : 0);
-    return () => clearTimeout(t);
+    const timer = setTimeout(load, q || minOwed || maxOwed ? 250 : 0);
+    return () => clearTimeout(timer);
   }, [load, q, minOwed, maxOwed]);
 
   const rows = data?.rows ?? [];
@@ -126,13 +127,13 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
   const exportCsv = async () => {
     const res = await apiFetch(`/api/accounting/export/balances?${query}`);
     if (!res.ok) {
-      toast.error("Export failed");
+      toast.error(t("accounting.balances.exportFailed"));
       return;
     }
     const url = URL.createObjectURL(await res.blob());
     const a = document.createElement("a");
     a.href = url;
-    a.download = "student-balances.csv";
+    a.download = t("accounting.balances.csvFilename");
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -147,50 +148,50 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
       {data?.legacy && (
         <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm flex gap-2">
           <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
-          The tuition ledger isn't set up yet, so balances come from installment statuses and payments can't be recorded here. Ask your platform admin to run tuition-ledger.sql.
+          {t("accounting.balances.legacy")}
         </div>
       )}
       {data && !data.onlinePayments && !data.hasPaymentInstructions && (
         <div className="rounded-md border p-3 text-sm flex flex-wrap items-center gap-2">
-          <span className="flex-1 min-w-[200px]">Online payment isn't connected. Add payment instructions (bank details, where to pay cash) so students and reminders say how to pay.</span>
-          {onOpenSettings && <Button size="sm" variant="outline" onClick={onOpenSettings}>Set payment instructions</Button>}
+          <span className="flex-1 min-w-[200px]">{t("accounting.balances.noOnline")}</span>
+          {onOpenSettings && <Button size="sm" variant="outline" onClick={onOpenSettings}>{t("accounting.balances.setInstructions")}</Button>}
         </div>
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <MiniStat label="Students shown" value={String(rows.length)} />
-        <MiniStat label="Outstanding" value={money(outstandingTotal, currency)} tone="text-destructive" />
-        <MiniStat label="Overdue" value={money(overdueTotal, currency)} tone={overdueTotal ? "text-destructive" : ""} />
-        <MiniStat label="Owing / overdue" value={`${owingIds.length} / ${overdueIds.length}`} />
+        <MiniStat label={t("accounting.balances.studentsShown")} value={String(rows.length)} />
+        <MiniStat label={t("accounting.balances.outstanding")} value={money(outstandingTotal, currency)} tone="text-destructive" />
+        <MiniStat label={t("accounting.balances.overdue")} value={money(overdueTotal, currency)} tone={overdueTotal ? "text-destructive" : ""} />
+        <MiniStat label={t("accounting.balances.owingOverdue")} value={`${owingIds.length} / ${overdueIds.length}`} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input aria-label="Search by name or email" placeholder="Search by name or email" value={q} onChange={(e) => setQ(e.target.value)} className="pl-8" />
+          <Input aria-label={t("accounting.balances.search")} placeholder={t("accounting.balances.search")} value={q} onChange={(e) => setQ(e.target.value)} className="pl-8" />
         </div>
         <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger className="w-[180px]" aria-label="Status"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[180px]" aria-label={t("accounting.balances.status")}><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All statuses ({data?.counts.all ?? 0})</SelectItem>
-            <SelectItem value="overdue">Overdue ({data?.counts.overdue ?? 0})</SelectItem>
-            <SelectItem value="owing">Owing ({data?.counts.owing ?? 0})</SelectItem>
-            <SelectItem value="partial">Partially paid ({data?.counts.partial ?? 0})</SelectItem>
-            <SelectItem value="paid">Paid in full ({data?.counts.paid ?? 0})</SelectItem>
+            <SelectItem value="all">{t("accounting.balances.allStatuses", { count: data?.counts.all ?? 0 })}</SelectItem>
+            <SelectItem value="overdue">{t("accounting.balances.withCount", { label: statusLabel("overdue"), count: data?.counts.overdue ?? 0 })}</SelectItem>
+            <SelectItem value="owing">{t("accounting.balances.withCount", { label: statusLabel("owing"), count: data?.counts.owing ?? 0 })}</SelectItem>
+            <SelectItem value="partial">{t("accounting.balances.withCount", { label: statusLabel("partial"), count: data?.counts.partial ?? 0 })}</SelectItem>
+            <SelectItem value="paid">{t("accounting.balances.withCount", { label: statusLabel("paid"), count: data?.counts.paid ?? 0 })}</SelectItem>
           </SelectContent>
         </Select>
         <Select value={sort} onValueChange={setSort}>
-          <SelectTrigger className="w-[190px]" aria-label="Sort"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[190px]" aria-label={t("accounting.balances.sort")}><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="balance_desc">Balance: highest first</SelectItem>
-            <SelectItem value="balance_asc">Balance: lowest first</SelectItem>
-            <SelectItem value="due_asc">Next due: soonest first</SelectItem>
-            <SelectItem value="due_desc">Next due: latest first</SelectItem>
-            <SelectItem value="name">Name A–Z</SelectItem>
+            <SelectItem value="balance_desc">{t("accounting.balances.sortBalanceDesc")}</SelectItem>
+            <SelectItem value="balance_asc">{t("accounting.balances.sortBalanceAsc")}</SelectItem>
+            <SelectItem value="due_asc">{t("accounting.balances.sortDueAsc")}</SelectItem>
+            <SelectItem value="due_desc">{t("accounting.balances.sortDueDesc")}</SelectItem>
+            <SelectItem value="name">{t("accounting.balances.sortName")}</SelectItem>
           </SelectContent>
         </Select>
         <Button variant="outline" size="sm" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}>
-          <SlidersHorizontal className="h-4 w-4 mr-1.5" />More filters
+          <SlidersHorizontal className="h-4 w-4 mr-1.5" />{t("accounting.balances.moreFilters")}
         </Button>
       </div>
 
@@ -198,60 +199,60 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
         <Card>
           <CardContent className="pt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
             <div>
-              <Label htmlFor="bf-program">Program</Label>
+              <Label htmlFor="bf-program">{t("accounting.balances.program")}</Label>
               <Select value={programId} onValueChange={setProgramId}>
                 <SelectTrigger id="bf-program"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All programs</SelectItem>
+                  <SelectItem value="all">{t("accounting.balances.allPrograms")}</SelectItem>
                   {(data?.facets.programs ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div>
-              <Label htmlFor="bf-course">Course</Label>
+              <Label htmlFor="bf-course">{t("accounting.balances.course")}</Label>
               <Select value={courseId} onValueChange={setCourseId}>
                 <SelectTrigger id="bf-course"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All courses</SelectItem>
+                  <SelectItem value="all">{t("accounting.balances.allCourses")}</SelectItem>
                   {(data?.facets.courses ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div>
-              <Label htmlFor="bf-min">Owes at least</Label>
+              <Label htmlFor="bf-min">{t("accounting.balances.owesAtLeast")}</Label>
               <Input id="bf-min" inputMode="decimal" placeholder="0.00" value={minOwed} onChange={(e) => setMinOwed(e.target.value)} />
             </div>
             <div>
-              <Label htmlFor="bf-max">Owes at most</Label>
-              <Input id="bf-max" inputMode="decimal" placeholder="Any" value={maxOwed} onChange={(e) => setMaxOwed(e.target.value)} />
+              <Label htmlFor="bf-max">{t("accounting.balances.owesAtMost")}</Label>
+              <Input id="bf-max" inputMode="decimal" placeholder={t("accounting.balances.any")} value={maxOwed} onChange={(e) => setMaxOwed(e.target.value)} />
             </div>
             <label className="flex items-center gap-2 text-sm h-10 cursor-pointer">
-              <Checkbox checked={overdueOnly} onCheckedChange={(v) => setOverdueOnly(v === true)} aria-label="Overdue only" />
-              Overdue only
+              <Checkbox checked={overdueOnly} onCheckedChange={(v) => setOverdueOnly(v === true)} aria-label={t("accounting.balances.overdueOnly")} />
+              {t("accounting.balances.overdueOnly")}
             </label>
           </CardContent>
         </Card>
       )}
 
       <div className="flex flex-wrap items-center gap-2" data-testid="bulk-bar">
-        <Button size="sm" disabled={selectedOwing.length === 0} onClick={() => setRemind({ ids: selectedOwing, title: `Remind ${selectedOwing.length} selected` })}>
-          <Bell className="h-4 w-4 mr-1.5" />Remind selected ({selectedOwing.length})
+        <Button size="sm" disabled={selectedOwing.length === 0} onClick={() => setRemind({ ids: selectedOwing, title: t("accounting.balances.remindSelectedTitle", { count: selectedOwing.length }) })}>
+          <Bell className="h-4 w-4 mr-1.5" />{t("accounting.balances.remindSelected", { count: selectedOwing.length })}
         </Button>
-        <Button size="sm" variant="outline" disabled={owingIds.length === 0} onClick={() => setRemind({ ids: owingIds, title: `Remind all owing (${owingIds.length})` })}>
-          Remind all owing ({owingIds.length})
+        <Button size="sm" variant="outline" disabled={owingIds.length === 0} onClick={() => setRemind({ ids: owingIds, title: t("accounting.balances.remindAllOwing", { count: owingIds.length }) })}>
+          {t("accounting.balances.remindAllOwing", { count: owingIds.length })}
         </Button>
-        <Button size="sm" variant="outline" disabled={overdueIds.length === 0} onClick={() => setRemind({ ids: overdueIds, title: `Remind all overdue (${overdueIds.length})` })}>
-          Remind all overdue ({overdueIds.length})
+        <Button size="sm" variant="outline" disabled={overdueIds.length === 0} onClick={() => setRemind({ ids: overdueIds, title: t("accounting.balances.remindAllOverdue", { count: overdueIds.length }) })}>
+          {t("accounting.balances.remindAllOverdue", { count: overdueIds.length })}
         </Button>
         <Button size="sm" variant="ghost" className="ml-auto" onClick={exportCsv}>
-          <Download className="h-4 w-4 mr-1.5" />Export balances
+          <Download className="h-4 w-4 mr-1.5" />{t("accounting.balances.exportBalances")}
         </Button>
       </div>
 
       {loading && !data ? (
         <Skeleton className="h-48" />
       ) : rows.length === 0 ? (
-        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">No students match these filters.</CardContent></Card>
+        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">{t("accounting.balances.noMatch")}</CardContent></Card>
       ) : (
         <>
           {/* Desktop table */}
@@ -261,38 +262,38 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-10">
-                      <Checkbox aria-label="Select all shown" checked={allSelected} onCheckedChange={(v) => setSelected(v === true ? new Set(rows.map((r) => r.studentId)) : new Set())} />
+                      <Checkbox aria-label={t("accounting.balances.selectAllShown")} checked={allSelected} onCheckedChange={(v) => setSelected(v === true ? new Set(rows.map((r) => r.studentId)) : new Set())} />
                     </TableHead>
-                    <TableHead>Student</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Billed</TableHead>
-                    <TableHead className="text-right">Paid / discounts</TableHead>
-                    <TableHead className="text-right">Outstanding</TableHead>
-                    <TableHead>Next due</TableHead>
-                    <TableHead>Activity</TableHead>
-                    <TableHead className="text-right"><span className="sr-only">Actions</span></TableHead>
+                    <TableHead>{t("accounting.balances.student")}</TableHead>
+                    <TableHead>{t("accounting.balances.status")}</TableHead>
+                    <TableHead className="text-right">{t("accounting.balances.billed")}</TableHead>
+                    <TableHead className="text-right">{t("accounting.balances.paidDiscounts")}</TableHead>
+                    <TableHead className="text-right">{t("accounting.balances.outstanding")}</TableHead>
+                    <TableHead>{t("accounting.balances.nextDue")}</TableHead>
+                    <TableHead>{t("accounting.balances.activity")}</TableHead>
+                    <TableHead className="text-right"><span className="sr-only">{t("accounting.balances.actions")}</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {rows.map((r) => (
                     <TableRow key={r.studentId} data-testid="balance-row" data-student={r.studentId}>
                       <TableCell>
-                        <Checkbox aria-label={`Select ${r.studentName}`} checked={selected.has(r.studentId)} onCheckedChange={() => toggle(r.studentId)} />
+                        <Checkbox aria-label={t("accounting.balances.selectName", { name: r.studentName })} checked={selected.has(r.studentId)} onCheckedChange={() => toggle(r.studentId)} />
                       </TableCell>
                       <TableCell>
                         <button className="text-left font-medium hover:underline" onClick={() => setOpenStudent(r.studentId)}>{r.studentName}</button>
                         <div className="text-xs text-muted-foreground truncate max-w-[180px]">{r.studentEmail}</div>
                         <div className="text-xs text-muted-foreground truncate max-w-[180px]">{r.plans.map((p) => p.label).join(", ")}</div>
                       </TableCell>
-                      <TableCell><Badge variant="outline" className={STATUS_STYLE[r.status]}>{STATUS_LABEL[r.status]}</Badge></TableCell>
+                      <TableCell><Badge variant="outline" className={STATUS_STYLE[r.status]}>{statusLabel(r.status)}</Badge></TableCell>
                       <TableCell className="text-right tabular-nums">{money(r.totalBilledCents, r.currency)}</TableCell>
                       <TableCell className="text-right tabular-nums">
                         <span className="text-success">{money(r.totalPaidCents, r.currency)}</span>
-                        {r.totalDiscountCents > 0 && <div className="text-xs text-muted-foreground">{money(r.totalDiscountCents, r.currency)} off</div>}
+                        {r.totalDiscountCents > 0 && <div className="text-xs text-muted-foreground">{t("accounting.balances.off", { amount: money(r.totalDiscountCents, r.currency) })}</div>}
                       </TableCell>
                       <TableCell className={`text-right tabular-nums ${r.balanceCents > 0 ? "text-destructive font-medium" : "text-muted-foreground"}`} data-testid="balance-outstanding">
                         {money(r.balanceCents, r.currency)}
-                        {r.creditCents > 0 && <div className="text-xs text-success">credit {money(r.creditCents, r.currency)}</div>}
+                        {r.creditCents > 0 && <div className="text-xs text-success">{t("accounting.balances.credit", { amount: money(r.creditCents, r.currency) })}</div>}
                         {r.otherCurrencies.filter((o) => o.outstandingCents > 0).map((o) => <div key={o.currency} className="text-xs">+ {money(o.outstandingCents, o.currency)}</div>)}
                       </TableCell>
                       <TableCell className="text-sm whitespace-nowrap">
@@ -301,15 +302,15 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
                         ) : "—"}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        <div>Paid {r.lastPaymentAt ? day(r.lastPaymentAt) : "never"}</div>
-                        <div>Reminded {relTime(r.lastRemindedAt).toLowerCase()}</div>
+                        <div>{r.lastPaymentAt ? t("accounting.balances.paidOn", { date: day(r.lastPaymentAt) }) : t("accounting.balances.paidNever")}</div>
+                        <div>{t("accounting.balances.remindedWhen", { when: relTime(r.lastRemindedAt).toLowerCase() })}</div>
                       </TableCell>
                       <TableCell className="text-right whitespace-nowrap space-x-1">
-                        <Button size="sm" variant="outline" className="px-2" onClick={() => setRecordFor(r)} aria-label={`Record payment for ${r.studentName}`} title="Record payment">
-                          <Plus className="h-3.5 w-3.5" /><span className="sr-only">Payment</span>
+                        <Button size="sm" variant="outline" className="px-2" onClick={() => setRecordFor(r)} aria-label={t("accounting.balances.recordPaymentFor", { name: r.studentName })} title={t("accounting.balances.recordPayment")}>
+                          <Plus className="h-3.5 w-3.5" /><span className="sr-only">{t("accounting.balances.payment")}</span>
                         </Button>
                         {r.balanceCents > 0 && (
-                          <Button size="sm" variant="outline" className="px-2" title="Send balance reminder" onClick={() => setRemind({ ids: [r.studentId], title: `Remind ${r.studentName}` })} aria-label={`Remind ${r.studentName}`}>
+                          <Button size="sm" variant="outline" className="px-2" title={t("accounting.balances.sendReminder")} onClick={() => setRemind({ ids: [r.studentId], title: t("accounting.balances.remindName", { name: r.studentName }) })} aria-label={t("accounting.balances.remindName", { name: r.studentName })}>
                             <Bell className="h-3.5 w-3.5" />
                           </Button>
                         )}
@@ -324,33 +325,35 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
           {/* Phone cards */}
           <div className="md:hidden space-y-3">
             <label className="flex items-center gap-2 text-sm px-1">
-              <Checkbox aria-label="Select all shown" checked={allSelected} onCheckedChange={(v) => setSelected(v === true ? new Set(rows.map((r) => r.studentId)) : new Set())} />
-              Select all shown
+              <Checkbox aria-label={t("accounting.balances.selectAllShown")} checked={allSelected} onCheckedChange={(v) => setSelected(v === true ? new Set(rows.map((r) => r.studentId)) : new Set())} />
+              {t("accounting.balances.selectAllShown")}
             </label>
             {rows.map((r) => (
               <Card key={r.studentId} data-testid="balance-card" data-student={r.studentId}>
                 <CardContent className="p-4 space-y-3">
                   <div className="flex items-start gap-3">
-                    <Checkbox className="mt-1" aria-label={`Select ${r.studentName}`} checked={selected.has(r.studentId)} onCheckedChange={() => toggle(r.studentId)} />
+                    <Checkbox className="mt-1" aria-label={t("accounting.balances.selectName", { name: r.studentName })} checked={selected.has(r.studentId)} onCheckedChange={() => toggle(r.studentId)} />
                     <button className="min-w-0 flex-1 text-left" onClick={() => setOpenStudent(r.studentId)}>
                       <p className="font-medium truncate">{r.studentName}</p>
                       <p className="text-xs text-muted-foreground truncate">{r.studentEmail}</p>
                     </button>
-                    <Badge variant="outline" className={`${STATUS_STYLE[r.status]} shrink-0`}>{STATUS_LABEL[r.status]}</Badge>
+                    <Badge variant="outline" className={`${STATUS_STYLE[r.status]} shrink-0`}>{statusLabel(r.status)}</Badge>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-sm">
-                    <div><p className="text-xs text-muted-foreground">Billed</p><p className="tabular-nums">{money(r.totalBilledCents, r.currency)}</p></div>
-                    <div><p className="text-xs text-muted-foreground">Paid</p><p className="tabular-nums text-success">{money(r.totalPaidCents, r.currency)}</p></div>
-                    <div><p className="text-xs text-muted-foreground">Owes</p><p className={`tabular-nums font-semibold ${r.balanceCents > 0 ? "text-destructive" : ""}`}>{money(r.balanceCents, r.currency)}</p></div>
+                    <div><p className="text-xs text-muted-foreground">{t("accounting.balances.billed")}</p><p className="tabular-nums">{money(r.totalBilledCents, r.currency)}</p></div>
+                    <div><p className="text-xs text-muted-foreground">{t("accounting.balances.paid")}</p><p className="tabular-nums text-success">{money(r.totalPaidCents, r.currency)}</p></div>
+                    <div><p className="text-xs text-muted-foreground">{t("accounting.balances.owes")}</p><p className={`tabular-nums font-semibold ${r.balanceCents > 0 ? "text-destructive" : ""}`}>{money(r.balanceCents, r.currency)}</p></div>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {r.nextDueDate ? <>Next {money(r.nextDueAmountCents, r.currency)} {r.isOverdue ? "was due" : "due"} {day(r.nextDueDate)}</> : "Nothing due"}
-                    {" · "}Last paid {day(r.lastPaymentAt)}{" · "}Reminded {relTime(r.lastRemindedAt).toLowerCase()}
+                    {r.nextDueDate
+                      ? t(r.isOverdue ? "accounting.balances.nextLineWasDue" : "accounting.balances.nextLine", { amount: money(r.nextDueAmountCents, r.currency), date: day(r.nextDueDate) })
+                      : t("accounting.balances.nothingDue")}
+                    {" · "}{t("accounting.balances.lastPaid", { date: day(r.lastPaymentAt) })}{" · "}{t("accounting.balances.remindedWhen", { when: relTime(r.lastRemindedAt).toLowerCase() })}
                   </p>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" className="flex-1" onClick={() => setRecordFor(r)}><Plus className="h-3.5 w-3.5 mr-1" />Payment</Button>
+                    <Button size="sm" variant="outline" className="flex-1" onClick={() => setRecordFor(r)}><Plus className="h-3.5 w-3.5 mr-1" />{t("accounting.balances.payment")}</Button>
                     {r.balanceCents > 0 && (
-                      <Button size="sm" variant="outline" className="flex-1" onClick={() => setRemind({ ids: [r.studentId], title: `Remind ${r.studentName}` })}><Bell className="h-3.5 w-3.5 mr-1" />Remind</Button>
+                      <Button size="sm" variant="outline" className="flex-1" onClick={() => setRemind({ ids: [r.studentId], title: t("accounting.balances.remindName", { name: r.studentName }) })}><Bell className="h-3.5 w-3.5 mr-1" />{t("accounting.balances.remind")}</Button>
                     )}
                   </div>
                 </CardContent>
@@ -364,7 +367,7 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
         studentId={openStudent}
         onOpenChange={(o) => !o && setOpenStudent(null)}
         onChanged={changed}
-        onRemind={(id) => setRemind({ ids: [id], title: "Send a balance reminder" })}
+        onRemind={(id) => setRemind({ ids: [id], title: t("accounting.balances.sendAReminder") })}
       />
       <RecordPaymentDialog
         open={!!recordFor}
