@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { dispatchNotifications, parentsOfStudents, type AudienceRecipient } from "../lib/notifyAudience";
+import { msg } from "../i18n";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -159,7 +160,8 @@ async function notifyAnnouncementAudience(a: {
 }): Promise<void> {
   const recipients: AudienceRecipient[] = [];
   let studentIds: string[] = [];
-  let heading = "New announcement";
+  // Course announcements name the course; school-wide ones don't.
+  let courseTitle: string | null = null;
 
   if (a.courseId) {
     const [{ data: enrollments }, { data: course }] = await Promise.all([
@@ -168,7 +170,7 @@ async function notifyAnnouncementAudience(a: {
     ]);
     studentIds = (enrollments ?? []).map((e) => e.student_id as string);
     for (const id of studentIds) recipients.push({ userId: id, link: `/dashboard/student/courses/${a.courseId}` });
-    if (course?.title) heading = `New announcement in ${course.title}`;
+    if (course?.title) courseTitle = course.title as string;
   } else if (a.schoolId) {
     const PAGE = 1000;
     for (let from = 0; ; from += PAGE) {
@@ -198,7 +200,9 @@ async function notifyAnnouncementAudience(a: {
     recipients,
     type: "announcement",
     category: "announcements",
-    title: `${heading}: ${a.title}`,
+    title: courseTitle
+      ? msg("notifications.announcement.title_course", { course: courseTitle, title: a.title })
+      : msg("notifications.announcement.title", { title: a.title }),
     body: body || a.title,
     excludeUserId: a.authorId,
     metadata: { announcementId: a.announcementId, courseId: a.courseId },

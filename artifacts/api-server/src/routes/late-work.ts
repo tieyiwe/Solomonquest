@@ -3,6 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { mapExtension, recomputeSubmissionLateness } from "../lib/lateWork";
 import { dispatchNotifications } from "../lib/notifyAudience";
+import { formatDateTimeUtcL, msg, t } from "../i18n";
 import { logger } from "../lib/logger";
 
 /**
@@ -132,13 +133,14 @@ router.put("/assignments/:id/extensions/:studentId", requireAuth, async (req: Au
     logger.warn({ err }, "recompute lateness after extension failed")
   );
 
-  const when = new Date(data.extended_due_at as string).toUTCString().replace(/:\d\d GMT$/, " UTC");
+  const dueAt = data.extended_due_at as string;
   dispatchNotifications({
     recipients: [{ userId: studentId, link: "/dashboard/student/assignments" }],
     type: "extension",
     category: "assignments",
-    title: `Extension granted: ${assignment.title}`,
-    body: `Your new due date is ${when}.${data.waive_penalty ? " The late penalty is waived." : ""}`,
+    title: msg("notifications.extension.title", { title: assignment.title }),
+    body: (l) =>
+      t(l, data.waive_penalty ? "notifications.extension.body_waived" : "notifications.extension.body", { date: formatDateTimeUtcL(dueAt, l) }),
     excludeUserId: req.userId ?? null,
     metadata: { assignmentId: assignment.id },
   });

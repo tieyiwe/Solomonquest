@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendResourceNotification } from "../lib/email";
+import { recipientLocales, t } from "../i18n";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router({ mergeParams: true });
@@ -267,10 +268,11 @@ async function notifyStudentsOfResource(
   const studentIds = (enrollments ?? []).map((e) => e.student_id as string);
   if (studentIds.length === 0) return;
 
+  const locales = await recipientLocales(studentIds);
   const notifications = studentIds.map((studentId) => ({
     user_id: studentId,
-    title: `New resource in ${courseTitle}`,
-    body: `${resourceTitle} has been added`,
+    title: t(locales.get(studentId), "notifications.resource.title", { course: courseTitle }),
+    body: t(locales.get(studentId), "notifications.resource.body", { resource: resourceTitle }),
     link: `/dashboard/student/courses/${courseId}`,
   }));
 
@@ -308,6 +310,7 @@ async function notifyStudentsOfResource(
           courseTitle,
           resourceTitle,
           resourceType,
+          locale: locales.get(studentId),
         });
       })
     );

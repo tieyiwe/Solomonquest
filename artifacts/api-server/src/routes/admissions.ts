@@ -5,6 +5,7 @@ import { getStripe, isStripeConfigured } from "../lib/stripe";
 import { logger } from "../lib/logger";
 import { sendEmailOrThrow } from "../lib/email";
 import { renderAdmissionEmail } from "../lib/admissionEmail";
+import { recipientLocale } from "../i18n";
 import {
   DEFAULT_ADMISSION_DETAILS,
   LIMITS,
@@ -331,9 +332,11 @@ async function renderForAdmin(req: AuthenticatedRequest, schoolId: string) {
   const settings = await loadSchoolAdmissionSettings(schoolId);
   const base = body.details ? sanitizeAdmissionDetails(body.details).details : detailsFromRow(settings);
 
-  const [{ data: school }, { data: me }] = await Promise.all([
+  // Preview and test email are in the admin's own language (they read them).
+  const [{ data: school }, { data: me }, locale] = await Promise.all([
     supabaseAdmin.from("schools").select("name, logo_url").eq("id", schoolId).maybeSingle(),
     supabaseAdmin.from("profiles").select("email, first_name, last_name").eq("id", req.userId ?? "").maybeSingle(),
+    recipientLocale(req.userId),
   ]);
 
   let programName: string | null = "Sample Programme";
@@ -367,7 +370,8 @@ async function renderForAdmin(req: AuthenticatedRequest, schoolId: string) {
     programName,
     school: { name: (school?.name as string) ?? "Your school", logoUrl: (school?.logo_url as string | null) ?? null },
     tuition,
-    account: { url: `${APP_URL}/auth/login`, label: "Sign in to your student dashboard" },
+    account: { url: `${APP_URL}/auth/login`, label: "Sign in to your student dashboard", kind: "sign_in" },
+    locale,
   });
   return { rendered, to: (me?.email as string | null) ?? null };
 }

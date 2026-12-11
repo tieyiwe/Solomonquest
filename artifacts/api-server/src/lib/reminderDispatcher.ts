@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { notifyUsers } from "./notifications";
+import { msg } from "../i18n";
 
 /**
  * Delivers scheduled reminders. POST /reminders only ever stored a row with
@@ -77,7 +78,7 @@ export async function dispatchDueReminders(): Promise<number> {
         userIds,
         type: "reminder",
         category: r.type === "teacher_to_student" ? "assignments" : "platform",
-        title: "Reminder",
+        title: msg("notifications.reminder.title"),
         body: r.message as string,
         link:
           r.type === "teacher_to_student" && r.course_id

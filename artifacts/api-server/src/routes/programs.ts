@@ -3,6 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { notifyUsers } from "../lib/notifications";
+import { msg } from "../i18n";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -255,8 +256,8 @@ router.post(
       userIds: [studentId],
       type: "program_enrolled",
       category: "enrollment",
-      title: "You've been added to a program",
-      body: `You've been added to the ${program.name} program and enrolled in its courses.`,
+      title: msg("notifications.program_enrolled.title"),
+      body: msg("notifications.program_enrolled.body", { program: program.name }),
       link: "/dashboard/student",
     }).catch((err) => logger.error({ err }, "Failed to notify student of program enrollment"));
 

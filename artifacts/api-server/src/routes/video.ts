@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { randomBytes } from "node:crypto";
 import { supabaseAdmin } from "../lib/supabase";
+import { recipientLocales, t } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { assertChannelMember } from "./chat";
@@ -64,10 +65,13 @@ router.post("/video/sessions", requireAuth, requireSchoolFeature("video_calls"),
     }
 
     if (enrollments && enrollments.length > 0) {
+      const locales = await recipientLocales(enrollments.map((e) => e.student_id as string));
       const notifications = enrollments.map((enrollment) => ({
         user_id: enrollment.student_id,
         type: "video_session",
-        message: `Live class started for ${course.title}. Click to join.`,
+        // title/body, not message: notifications.message is generated from them.
+        title: t(locales.get(enrollment.student_id as string), "notifications.live_class_started.title"),
+        body: t(locales.get(enrollment.student_id as string), "notifications.live_class_started.body", { course: course.title }),
         // "Click to join" had nowhere to go — the notification had no link.
         link: `/dashboard/student/courses/${course_id}`,
         metadata: {

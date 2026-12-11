@@ -2,6 +2,7 @@ import { Router, type IRouter, type Response, type NextFunction } from "express"
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { isSmtpConfigured, sendTestEmail } from "../lib/email";
+import { recipientLocale } from "../i18n";
 import { isStripeConfigured } from "../lib/stripe";
 import type { FeatureKey } from "../lib/featureFlags";
 
@@ -131,7 +132,7 @@ router.post(
       return;
     }
     try {
-      await sendTestEmail(to);
+      await sendTestEmail(to, await recipientLocale(req.userId));
       res.json({ sent: true });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : "Failed to send test email" });

@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "./supabase";
 import { sendGenericNotificationEmail, isSmtpConfigured } from "./email";
 import { logger } from "./logger";
+import { localize, recipientLocales, type Locale, type Localized } from "../i18n";
 
 /**
  * Fan-out notifications (announcements, grades, released quiz scores,
@@ -34,8 +35,12 @@ export interface AudienceNotification {
   recipients: AudienceRecipient[];
   type: string;
   category: AudienceCategory;
-  title: string;
-  body: string;
+  /**
+   * Plain text, or a function giving it in a recipient's language. Rendered
+   * once per language and each recipient gets theirs.
+   */
+  title: Localized;
+  body: Localized;
   /** Never notify this user (the author / actor). */
   excludeUserId?: string | null;
   metadata?: Record<string, unknown>;
@@ -80,13 +85,25 @@ export async function notifyAudience(n: AudienceNotification): Promise<{ inApp: 
     profiles.push(...((data ?? []) as typeof profiles));
   }
 
+  const locales = await recipientLocales(profiles.map((p) => p.id));
+  const texts = new Map<Locale, { title: string; body: string; locale: Locale }>();
+  const textFor = (userId: string) => {
+    const locale = locales.get(userId) ?? "en";
+    let v = texts.get(locale);
+    if (!v) {
+      v = { title: localize(n.title, locale), body: localize(n.body, locale), locale };
+      texts.set(locale, v);
+    }
+    return v;
+  };
+
   const rows = profiles
     .filter((p) => prefAllows(p.notification_prefs, "in_app", n.category))
     .map((p) => ({
       user_id: p.id,
       type: n.type,
-      title: n.title,
-      body: n.body,
+      title: textFor(p.id).title,
+      body: textFor(p.id).body,
       link: linkById.get(p.id) ?? null,
       metadata: n.metadata ?? {},
       is_read: false,
@@ -108,13 +125,15 @@ export async function notifyAudience(n: AudienceNotification): Promise<{ inApp: 
           try {
             // sendGenericNotificationEmail escapes every interpolated value
             // (escapeHtml) — title/body carry user-written text.
+            const text = textFor(p.id);
             await sendGenericNotificationEmail({
               to: p.email as string,
-              recipientName: [p.first_name, p.last_name].filter(Boolean).join(" ") || "there",
-              title: n.title,
-              body: n.body,
+              recipientName: [p.first_name, p.last_name].filter(Boolean).join(" "),
+              title: text.title,
+              body: text.body,
               link: linkById.get(p.id),
               appUrl: APP_URL,
+              locale: text.locale,
             });
             emailed += 1;
           } catch (err) {

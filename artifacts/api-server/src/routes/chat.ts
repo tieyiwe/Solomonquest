@@ -7,6 +7,7 @@ import { logUsageEvent } from "../lib/usageTracking";
 import { scanFile } from "../lib/fileScan";
 import { logger } from "../lib/logger";
 import { notifyUsers } from "../lib/notifications";
+import { msg } from "../i18n";
 
 const router: IRouter = Router();
 
@@ -857,7 +858,7 @@ async function notifyOtherChannelMembers(
     userIds: recipientIds,
     type: "chat_message",
     category: "chat",
-    title: `New message from ${senderName}`,
+    title: msg("notifications.chat_message.title", { name: senderName }),
     body: preview,
     link: `/chat`,
   });

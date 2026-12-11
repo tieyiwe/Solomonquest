@@ -5,6 +5,7 @@ import { enrollStudentInCourse } from "./enrollment";
 import { invalidateCachedProfile } from "./profileCache";
 import { isFeatureEnabled } from "./featureFlags";
 import { sendEmailOrThrow } from "./email";
+import { recipientLocale, recipientLocales, t } from "../i18n";
 import { renderAdmissionEmail, type RenderedEmail } from "./admissionEmail";
 import {
   applyProgramOverride,
@@ -121,8 +122,8 @@ export async function effectiveDetails(schoolId: string, programId: string | nul
  * normally this is "Sign in". If they somehow never signed in (account made
  * for them), a password-setup link is generated instead.
  */
-async function accountLinkFor(applicantId: string, email: string): Promise<{ url: string; label: string; hint?: string }> {
-  const signIn = { url: `${APP_URL}/auth/login`, label: "Sign in to your student dashboard" };
+async function accountLinkFor(applicantId: string, email: string): Promise<{ url: string; label: string; hint?: string; kind: "sign_in" | "set_up" }> {
+  const signIn = { url: `${APP_URL}/auth/login`, label: "Sign in to your student dashboard", kind: "sign_in" as const };
   try {
     const { data } = await supabaseAdmin.auth.admin.getUserById(applicantId);
     if (data?.user && !data.user.last_sign_in_at) {
@@ -133,7 +134,7 @@ async function accountLinkFor(applicantId: string, email: string): Promise<{ url
       });
       const url = link?.properties?.action_link;
       if (url && /^https?:\/\//i.test(url)) {
-        return { url, label: "Set up your account", hint: "This link lets you choose a password. It expires after a short time." };
+        return { url, label: "Set up your account", hint: "This link lets you choose a password. It expires after a short time.", kind: "set_up" };
       }
     }
   } catch (err) {
@@ -157,8 +158,9 @@ async function buildCongratsEmail(app: Record<string, unknown>): Promise<RenderC
   const schoolId = app.school_id as string;
   const programId = (app.program_id as string | null) ?? null;
 
-  const [{ data: profile }, { data: school }, { data: program }, details, plan] = await Promise.all([
+  const [{ data: profile }, locale, { data: school }, { data: program }, details, plan] = await Promise.all([
     supabaseAdmin.from("profiles").select("id, email, first_name, last_name").eq("id", app.applicant_id as string).maybeSingle(),
+    recipientLocale(app.applicant_id as string),
     supabaseAdmin.from("schools").select("name, logo_url").eq("id", schoolId).maybeSingle(),
     programId
       ? supabaseAdmin.from("programs").select("name").eq("id", programId).maybeSingle()
@@ -167,7 +169,8 @@ async function buildCongratsEmail(app: Record<string, unknown>): Promise<RenderC
     programId ? loadProgramPlan(schoolId, programId) : Promise.resolve(null),
   ]);
 
-  const studentName = profile ? [profile.first_name, profile.last_name].filter(Boolean).join(" ") || "there" : "there";
+  // Empty name: the template greets them without one, in their language.
+  const studentName = profile ? [profile.first_name, profile.last_name].filter(Boolean).join(" ") : "";
   const email = (profile?.email as string | null) ?? null;
 
   let tuition: Parameters<typeof renderAdmissionEmail>[0]["tuition"] = null;
@@ -183,7 +186,7 @@ async function buildCongratsEmail(app: Record<string, unknown>): Promise<RenderC
 
   const account = email
     ? await accountLinkFor(app.applicant_id as string, email)
-    : { url: `${APP_URL}/auth/login`, label: "Sign in to your student dashboard" };
+    : { url: `${APP_URL}/auth/login`, label: "Sign in to your student dashboard", kind: "sign_in" as const };
 
   const rendered = renderAdmissionEmail({
     details,
@@ -192,6 +195,7 @@ async function buildCongratsEmail(app: Record<string, unknown>): Promise<RenderC
     school: { name: (school?.name as string) ?? "Your school", logoUrl: (school?.logo_url as string | null) ?? null },
     tuition,
     account,
+    locale,
   });
   return { rendered, to: email };
 }
@@ -275,16 +279,19 @@ export async function runApprovalSideEffects(app: Record<string, unknown>): Prom
   const tuition = await ensureTuitionForApplication(app);
 
   // 4. In-app notification.
-  const { data: school } = await supabaseAdmin.from("schools").select("name").eq("id", schoolId).maybeSingle();
-  const schoolName = (school?.name as string) ?? "your school";
+  const [{ data: school }, locale] = await Promise.all([
+    supabaseAdmin.from("schools").select("name").eq("id", schoolId).maybeSingle(),
+    recipientLocale(applicantId),
+  ]);
+  const schoolName = (school?.name as string) ?? t(locale, "notifications.common.your_school");
   const { error: notifyError } = await supabaseAdmin.from("notifications").insert({
     user_id: applicantId,
     type: "application_approved",
-    title: `Congratulations! You've been admitted to ${schoolName}`,
+    title: t(locale, "notifications.application_approved.title", { school: schoolName }),
     body:
       tuition.outcome === "created" || tuition.outcome === "existing"
-        ? "Your application was approved. Check your email for next steps, and see your Tuition page for what's due."
-        : "Your application was approved. Check your email for next steps.",
+        ? t(locale, "notifications.application_approved.body_tuition")
+        : t(locale, "notifications.application_approved.body"),
     link: tuition.outcome === "created" || tuition.outcome === "existing" ? "/dashboard/student/tuition" : "/dashboard/student",
     metadata: { applicationId },
     is_read: false,
@@ -381,12 +388,13 @@ export async function handleApplicationFeeSession(
     .eq("school_id", updated.school_id as string)
     .eq("role", "admin");
   if (admins && admins.length) {
+    const locales = await recipientLocales(admins.map((a) => a.id as string));
     await supabaseAdmin.from("notifications").insert(
       admins.map((a) => ({
         user_id: a.id,
         type: "application_fee_paid",
-        title: "Application fee paid",
-        body: "An applicant paid their application fee. The application is ready to review.",
+        title: t(locales.get(a.id as string), "notifications.application_fee_paid.title"),
+        body: t(locales.get(a.id as string), "notifications.application_fee_paid.body"),
         link: "/dashboard/admin/admissions",
         metadata: { applicationId },
         is_read: false,

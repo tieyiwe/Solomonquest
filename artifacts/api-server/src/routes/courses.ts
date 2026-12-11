@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { recipientLocales, t } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { enrollStudentInCourse } from "../lib/enrollment";
 
@@ -604,11 +605,12 @@ router.put("/courses/:id/live-settings", requireAuth, async (req: AuthenticatedR
       .eq("status", "active");
 
     if (enrollments && enrollments.length > 0) {
+      const locales = await recipientLocales((enrollments as Record<string, unknown>[]).map((e) => e.student_id as string));
       const notifications = (enrollments as Record<string, unknown>[]).map((e) => ({
         user_id: e.student_id,
         type: "live_class",
-        title: "Live class scheduled",
-        body: `Live class scheduled for ${class_date}`,
+        title: t(locales.get(e.student_id as string), "notifications.live_class_scheduled.title"),
+        body: t(locales.get(e.student_id as string), "notifications.live_class_scheduled.body", { date: class_date }),
         link: `/dashboard/student/courses/${id}`,
       }));
 

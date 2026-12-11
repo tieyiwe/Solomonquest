@@ -4,6 +4,7 @@ import { randomBytes } from "crypto";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { notifyUsers } from "../lib/notifications";
+import { msg } from "../i18n";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { estimateCostCents } from "../lib/usageTracking";
@@ -1480,8 +1481,8 @@ router.post(
           userIds: adminIds,
           type: "domain_approved",
           category: "platform",
-          title: "Your custom domain is ready to verify",
-          body: `${school.custom_domain} has been approved. Go to Settings -> Branding -> Custom Domain to add the DNS records and finish connecting it.`,
+          title: msg("notifications.domain_approved.title"),
+          body: msg("notifications.domain_approved.body", { domain: school.custom_domain }),
           link: "/dashboard/admin/branding",
         });
       }

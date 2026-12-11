@@ -5,6 +5,7 @@ import { sendEnhancedInvite, sendWelcomeEmail } from "../lib/email";
 import { enrollUserInSchoolChannels } from "./chat";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { notifyUsers } from "../lib/notifications";
+import { localeForEmail, msg, recipientLocale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { invalidateCachedProfile } from "../lib/profileCache";
 
@@ -129,7 +130,10 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
   const inviteUrl = `${process.env.APP_URL ?? ""}/invite/${invitation.token}`;
 
   try {
-    await sendEnhancedInvite({ to: email, schoolName, schoolLogoUrl, inviterName, inviteUrl, role });
+    // The invitee may not have an account yet: their profile's language if
+    // they do, else the school's default.
+    const locale = await localeForEmail(email, schoolId);
+    await sendEnhancedInvite({ to: email, schoolName, schoolLogoUrl, inviterName, inviteUrl, role, locale });
   } catch (emailError) {
     console.error("[invitations] email send error:", emailError);
     // Do not fail — the invitation row is already created either way.
@@ -553,8 +557,10 @@ router.post(
               userIds: [userId!],
               type: "program_enrolled",
               category: "enrollment",
-              title: "You've been added to a program",
-              body: `You've been added to the ${program?.name ?? "your"} program and enrolled in its courses.`,
+              title: msg("notifications.program_enrolled.title"),
+              body: program?.name
+                ? msg("notifications.program_enrolled.body", { program: program.name })
+                : msg("notifications.program_enrolled.body_unnamed"),
               link: "/dashboard/student",
             }).catch((e) => console.warn("[invitations] program notify error:", e));
           });
@@ -610,12 +616,15 @@ router.post(
           supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", userId!).single(),
           supabaseAdmin.from("schools").select("name").eq("id", invitation.school_id).single(),
         ]);
-        const firstName = (profileRes.data as any)?.first_name ?? "there";
+        // No name: the email greets them without one (in their language).
+        const firstName = (profileRes.data as any)?.first_name ?? "";
         const schoolName = (schoolRes.data as any)?.name;
         const email = invitation.email;
         const appUrl = process.env.APP_URL ?? "https://solomonquest.com";
         if (email) {
-          sendWelcomeEmail({ to: email, firstName, schoolName, role: invitation.role, loginUrl: `${appUrl}/auth/login` });
+          recipientLocale(userId!)
+            .then((locale) => sendWelcomeEmail({ to: email, firstName, schoolName, role: invitation.role, loginUrl: `${appUrl}/auth/login`, locale }))
+            .catch((e) => console.warn("[invitations] welcome email error:", e));
         }
       } catch (e) {
         console.warn("[invitations] Could not send welcome email:", e);

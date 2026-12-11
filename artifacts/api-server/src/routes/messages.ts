@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { recipientLocale, t } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -438,7 +439,7 @@ router.post(
     const { error: notifyError } = await supabaseAdmin.from("notifications").insert({
       user_id: to_user_id,
       type: "new_message",
-      title: `New message from ${senderName}`,
+      title: t(await recipientLocale(to_user_id), "notifications.chat_message.title", { name: senderName }),
       body: subject.trim(),
       link: "/messages",
       metadata: { message_id: (newMessage as Record<string, unknown>).id },

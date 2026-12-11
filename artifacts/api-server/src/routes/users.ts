@@ -3,6 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendPasswordResetEmail } from "../lib/email";
 import { notifyUsers } from "../lib/notifications";
+import { msg, recipientLocale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { invalidateCachedProfile } from "../lib/profileCache";
 
@@ -751,8 +752,8 @@ router.patch("/users/:id/test-mode", requireAuth, async (req: AuthenticatedReque
       userIds: [id],
       type: "test_mode_enabled",
       category: "platform",
-      title: "Test Mode enabled for your account",
-      body: "An admin has enabled Test Mode for you — look for \"Switch Profile\" to try out other account views for testing.",
+      title: msg("notifications.test_mode.title"),
+      body: msg("notifications.test_mode.body"),
     }).catch(() => {});
   }
 
@@ -877,6 +878,7 @@ router.post("/users/:id/reset-password", requireAuth, async (req: AuthenticatedR
   await sendPasswordResetEmail({
     to: userEmail,
     resetUrl: resetLink,
+    locale: await recipientLocale(id),
   });
 
   logPlatformAction({

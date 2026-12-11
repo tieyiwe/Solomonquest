@@ -135,7 +135,15 @@ export async function buildReceipt(entry: LedgerRow, schoolName: string): Promis
   const appliedTo = self
     ? allocationDiff(without, withIt)
         .filter((d) => (entry.kind === "refund" ? d.deltaCents < 0 : d.deltaCents > 0))
-        .map((d) => ({ label: itemLabel(l, d.itemId), amountCents: Math.abs(d.deltaCents) }))
+        .map((d) => {
+          const i = l.items.find((x) => x.id === d.itemId);
+          return {
+            label: itemLabel(l, d.itemId),
+            amountCents: Math.abs(d.deltaCents),
+            // Structured too, so emails can word it in the reader's language.
+            ...(i ? { planLabel: i.planLabel, installmentNumber: i.installmentNumber, installmentCount: i.installmentCount } : {}),
+          };
+        })
     : [];
   const names = await profileNames([entry.student_id, entry.recorded_by ?? ""]);
   const { data: student } = await supabaseAdmin.from("profiles").select("email").eq("id", entry.student_id).maybeSingle();
@@ -150,6 +158,7 @@ export async function buildReceipt(entry: LedgerRow, schoolName: string): Promis
     kind: entry.kind,
     amountCents: Math.abs(entry.amount_cents),
     currency: entry.currency,
+    method: entry.method ?? null,
     methodLabel: entry.method ? METHOD_LABEL[entry.method as PaymentMethod] ?? entry.method : null,
     reference: entry.reference,
     paidOn: entry.paid_on,
