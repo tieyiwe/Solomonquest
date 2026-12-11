@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { SafeImage } from "@/components/common/SafeImage";
 import { useParams, Link, useLocation } from "wouter";
 import { useGetSchoolBySlug, useListCourses } from "@workspace/api-client-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
+import { SchoolShell } from "@/components/public/SchoolTheme";
+import { goldCta } from "@/components/public/Primitives";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,13 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import {
@@ -33,6 +30,16 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+import {
+  api,
+  fetchPublicAdmissions,
+  formatMoney,
+  installmentHint,
+  priceLabel,
+  type FeeInfo,
+  type PublicProgram,
+} from "@/lib/admissions";
+import { CreditCard, Layers } from "lucide-react";
 
 interface ApplicationFormField {
   id: string;
@@ -65,8 +72,8 @@ function StepIndicator({ current }: { current: number }) {
                 step.id < current
                   ? "bg-primary border-primary text-primary-foreground"
                   : step.id === current
-                  ? "bg-primary/15 border-primary text-primary"
-                  : "bg-muted border-muted-foreground/30 text-muted-foreground"
+                    ? "bg-primary/15 border-primary text-primary"
+                    : "bg-muted border-muted-foreground/30 text-muted-foreground",
               )}
             >
               {step.id < current ? <Check className="h-4 w-4" /> : step.id}
@@ -74,7 +81,7 @@ function StepIndicator({ current }: { current: number }) {
             <span
               className={cn(
                 "text-xs mt-1 hidden sm:block font-medium",
-                step.id <= current ? "text-foreground" : "text-muted-foreground"
+                step.id <= current ? "text-foreground" : "text-muted-foreground",
               )}
             >
               {step.label}
@@ -84,13 +91,192 @@ function StepIndicator({ current }: { current: number }) {
             <div
               className={cn(
                 "h-0.5 w-12 sm:w-20 mx-2 mb-4 sm:mb-5 transition-colors",
-                step.id < current ? "bg-primary" : "bg-muted"
+                step.id < current ? "bg-primary" : "bg-muted",
               )}
             />
           )}
         </div>
       ))}
     </div>
+  );
+}
+
+interface TuitionPlanInfo {
+  id: string;
+  courseId: string | null;
+  amountCents: number;
+  allowFullPayment: boolean;
+  allowInstallments: boolean;
+  installmentCount: number;
+}
+
+interface TuitionPaymentResult {
+  status: "pending" | "partial" | "paid" | "failed";
+  installments: { installmentNumber: number; status: string }[];
+}
+
+/**
+ * Shows tuition for the courses the applicant selected and lets them try the
+ * (currently simulated) payment flow. Purely informational for now -- not a
+ * condition for submitting the application. That gate gets turned on later
+ * once real payment processing is wired up.
+ */
+function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; accessToken: string }) {
+  const [plans, setPlans] = useState<TuitionPlanInfo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [methodByPlan, setMethodByPlan] = useState<Record<string, "full" | "installments">>({});
+  const [paymentByPlan, setPaymentByPlan] = useState<Record<string, { id: string; result: TuitionPaymentResult }>>({});
+  const [payingPlanId, setPayingPlanId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(
+      courseIds.map((courseId) =>
+        fetch(`/api/tuition-plans?courseId=${courseId}`, { headers: { Authorization: `Bearer ${accessToken}` } })
+          .then((r) => (r.ok ? r.json() : []))
+          .catch(() => []),
+      ),
+    ).then((results) => {
+      if (cancelled) return;
+      const found = results.flat().filter((p: TuitionPlanInfo) => p.amountCents > 0);
+      setPlans(found);
+      setMethodByPlan(
+        Object.fromEntries(found.map((p: TuitionPlanInfo) => [p.id, p.allowFullPayment ? "full" : "installments"])),
+      );
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [courseIds.join(","), accessToken]);
+
+  const handlePay = async (plan: TuitionPlanInfo) => {
+    setPayingPlanId(plan.id);
+    try {
+      const existing = paymentByPlan[plan.id];
+      let paymentId = existing?.id;
+
+      if (!paymentId) {
+        const res = await fetch("/api/tuition-payments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify({ tuitionPlanId: plan.id, paymentMethod: methodByPlan[plan.id] ?? "full" }),
+        });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Failed to start payment");
+        const data = await res.json();
+        paymentId = data.id;
+
+        // The server now returns the student's existing payment for this
+        // plan (e.g. after a reload following a Stripe redirect) instead of
+        // creating a second one. If that payment is already settled there's
+        // nothing to check out — show it instead of erroring.
+        if (data.status === "paid") {
+          setPaymentByPlan((prev) => ({ ...prev, [plan.id]: { id: paymentId as string, result: data } }));
+          toast.success("This tuition is already paid in full");
+          return;
+        }
+      }
+
+      // Try real Stripe checkout first — once STRIPE_SECRET_KEY is set on
+      // the server this just starts working with no frontend change; until
+      // then it 503s and we fall back to the test-mode simulate-pay path.
+      const checkoutRes = await fetch(`/api/tuition-payments/${paymentId}/checkout-session`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+
+      if (checkoutRes.ok) {
+        const { url } = await checkoutRes.json();
+        if (url) {
+          window.location.href = url;
+          return;
+        }
+      }
+
+      const payRes = await fetch(`/api/tuition-payments/${paymentId}/simulate-pay`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!payRes.ok) throw new Error((await payRes.json().catch(() => ({}))).error || "Payment failed");
+      const payData = await payRes.json();
+
+      setPaymentByPlan((prev) => ({ ...prev, [plan.id]: { id: paymentId as string, result: payData } }));
+      toast.success(payData.status === "paid" ? "Payment complete (test mode)" : "Installment paid (test mode)");
+    } catch (err: any) {
+      toast.error(err.message || "Payment failed");
+    } finally {
+      setPayingPlanId(null);
+    }
+  };
+
+  if (loading || plans.length === 0) return null;
+
+  const totalCents = plans.reduce((sum, p) => sum + p.amountCents, 0);
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Tuition & Payment</CardTitle>
+        <CardDescription>This isn't required to submit your application yet — you can also pay later.</CardDescription>
+      </CardHeader>
+      <CardContent className="pt-0 space-y-4">
+        <div className="flex justify-between text-sm font-medium">
+          <span>Total tuition</span>
+          <span>${(totalCents / 100).toFixed(2)}</span>
+        </div>
+        {plans.map((plan) => {
+          const payment = paymentByPlan[plan.id];
+          const isPaidInFull = payment?.result.status === "paid";
+          return (
+            <div key={plan.id} className="rounded-lg border p-3 space-y-2">
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-medium">${(plan.amountCents / 100).toFixed(2)}</span>
+                {payment && (
+                  <Badge variant={isPaidInFull ? "default" : "outline"} className="text-xs">
+                    {isPaidInFull
+                      ? "Paid"
+                      : `Installment ${payment.result.installments.filter((i) => i.status === "paid").length}/${payment.result.installments.length} paid`}
+                  </Badge>
+                )}
+              </div>
+              {!isPaidInFull && (
+                <>
+                  {plan.allowFullPayment && plan.allowInstallments && (
+                    <div className="flex gap-3 text-xs">
+                      <label className="flex items-center gap-1.5">
+                        <input
+                          type="radio"
+                          checked={(methodByPlan[plan.id] ?? "full") === "full"}
+                          onChange={() => setMethodByPlan((m) => ({ ...m, [plan.id]: "full" }))}
+                        />
+                        Pay in full
+                      </label>
+                      <label className="flex items-center gap-1.5">
+                        <input
+                          type="radio"
+                          checked={methodByPlan[plan.id] === "installments"}
+                          onChange={() => setMethodByPlan((m) => ({ ...m, [plan.id]: "installments" }))}
+                        />
+                        {plan.installmentCount} installments
+                      </label>
+                    </div>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={payingPlanId === plan.id}
+                    onClick={() => handlePay(plan)}
+                  >
+                    {payingPlanId === plan.id ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : null}
+                    {payment ? "Pay Next Installment (test)" : "Simulate Payment (test)"}
+                  </Button>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -125,10 +311,7 @@ function FormFieldRenderer({
       );
     case "dropdown":
       return (
-        <Select
-          value={(value as string) || ""}
-          onValueChange={(v) => onChange(v)}
-        >
+        <Select value={(value as string) || ""} onValueChange={(v) => onChange(v)}>
           <SelectTrigger>
             <SelectValue placeholder={field.placeholder || "Select an option"} />
           </SelectTrigger>
@@ -189,6 +372,7 @@ export default function SchoolApply() {
   const [formResponses, setFormResponses] = useState<Record<string, string | boolean>>({});
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
+  const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
 
   const { data: school, isLoading: isSchoolLoading } = useGetSchoolBySlug(slug, {
     query: { enabled: !!slug },
@@ -196,7 +380,7 @@ export default function SchoolApply() {
 
   const { data: courses, isLoading: isCoursesLoading } = useListCourses(
     { published: true },
-    { query: { enabled: !!school?.id } }
+    { query: { enabled: !!school?.id } },
   );
 
   const { data: formConfig, isLoading: isFormLoading } = useQuery<ApplicationFormConfig | null>({
@@ -208,16 +392,64 @@ export default function SchoolApply() {
       });
       if (res.status === 404) return null;
       if (!res.ok) return null;
-      return res.json();
+      // The backend returns a bare array of { id, label, fieldType,
+      // isRequired, options }. Map it to the { fields: [...] } shape this
+      // page renders, otherwise formConfig.fields is always undefined and
+      // the school's custom questions never show.
+      const rows: Array<{
+        id: string;
+        label: string;
+        fieldType: ApplicationFormField["type"];
+        isRequired?: boolean;
+        options?: string[] | null;
+      }> = await res.json();
+      if (!Array.isArray(rows)) return null;
+      return {
+        fields: rows.map((f) => ({
+          id: f.id,
+          label: f.label,
+          type: f.fieldType,
+          required: !!f.isRequired,
+          options: Array.isArray(f.options) ? f.options : undefined,
+        })),
+      };
     },
     enabled: !!school?.id,
   });
 
   const schoolCourses = (courses ?? []).filter((c) => c.schoolId === school?.id);
 
+  // Programs with their prices + the application fee (public endpoint, so
+  // it works before the applicant belongs to the school).
+  const { data: admissions } = useQuery({
+    queryKey: ["public-admissions", school?.id],
+    queryFn: () => fetchPublicAdmissions(school!.id),
+    enabled: !!school?.id,
+  });
+  const programs: PublicProgram[] = admissions?.programs ?? [];
+  const selectedProgram = programs.find((p) => p.id === selectedProgramId) ?? null;
+  // Courses that all belong to one program count as applying to it (the
+  // server does the same), so its price and fee show here too.
+  const impliedProgram = (() => {
+    if (selectedProgram) return selectedProgram;
+    const ids = new Set(schoolCourses.filter((c) => selectedCourseIds.includes(c.id)).map((c) => c.programId ?? null));
+    const only = ids.size === 1 ? Array.from(ids)[0] : null;
+    return only ? (programs.find((p) => p.id === only) ?? null) : null;
+  })();
+  const fee: FeeInfo | null = impliedProgram ? impliedProgram.applicationFee : (admissions?.applicationFee ?? null);
+  const feeDue = !!fee?.required;
+
+  const chooseProgram = (programId: string | null) => {
+    setSelectedProgramId(programId);
+    if (programId) {
+      // Picking a program selects its courses (still adjustable below).
+      setSelectedCourseIds(schoolCourses.filter((c) => c.programId === programId).map((c) => c.id));
+    }
+  };
+
   const toggleCourse = (courseId: string) => {
     setSelectedCourseIds((prev) =>
-      prev.includes(courseId) ? prev.filter((id) => id !== courseId) : [...prev, courseId]
+      prev.includes(courseId) ? prev.filter((id) => id !== courseId) : [...prev, courseId],
     );
   };
 
@@ -225,7 +457,7 @@ export default function SchoolApply() {
     setFormResponses((prev) => ({ ...prev, [fieldId]: value }));
   };
 
-  const canProceedStep1 = selectedCourseIds.length > 0;
+  const canProceedStep1 = selectedCourseIds.length > 0 || !!selectedProgramId;
 
   const canProceedStep2 = () => {
     if (!formConfig?.fields) return true;
@@ -248,8 +480,13 @@ export default function SchoolApply() {
     try {
       const payload = {
         schoolId: school.id,
+        programId: selectedProgramId ?? undefined,
         courseIds: selectedCourseIds,
-        formResponses,
+        // POST /applications reads formResponses as [{ fieldId, value }]
+        // and silently drops anything that isn't an array.
+        formResponses: Object.entries(formResponses)
+          .filter(([, value]) => value !== "" && value !== undefined)
+          .map(([fieldId, value]) => ({ fieldId, value: String(value) })),
         message: message.trim() || undefined,
       };
 
@@ -264,7 +501,26 @@ export default function SchoolApply() {
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || "Failed to submit application");
+        throw new Error(err.error || err.message || "Failed to submit application");
+      }
+
+      const created = (await res.json().catch(() => ({}))) as { id?: string; requiresPayment?: boolean };
+      if (created.requiresPayment && created.id) {
+        // Saved as "awaiting payment"; pay on the school's Stripe account.
+        // If checkout can't start, the status page has a Pay now button.
+        try {
+          const { url } = await api<{ url: string | null }>(`/applications/${created.id}/fee-checkout`, {
+            method: "POST",
+          });
+          if (url) {
+            window.location.href = url;
+            return;
+          }
+        } catch (err: any) {
+          toast.error(err?.message || "Couldn't open payment. You can pay from your application page.");
+        }
+        setLocation(`/applications/${created.id}`);
+        return;
       }
 
       toast.success(`Application submitted to ${school.name}!`);
@@ -279,7 +535,7 @@ export default function SchoolApply() {
   if (isSchoolLoading) {
     return (
       <PublicLayout>
-        <div className="container mx-auto px-4 py-16 max-w-3xl">
+        <div className="container mx-auto px-4 py-16 max-w-3xl" role="status" aria-label="Loading">
           <Skeleton className="h-12 w-3/4 mb-4" />
           <Skeleton className="h-64 w-full rounded-xl" />
         </div>
@@ -290,80 +546,134 @@ export default function SchoolApply() {
   if (!school) {
     return (
       <PublicLayout>
-        <div className="container mx-auto px-4 py-32 text-center">
-          <h1 className="text-3xl font-bold mb-4">School not found</h1>
-          <p className="text-muted-foreground mb-8">We could not find the school you are looking for.</p>
-          <Button asChild>
-            <Link href="/">Back to Home</Link>
-          </Button>
+        <div className="container mx-auto px-4 py-28 text-center max-w-lg">
+          <h1 className="sq-h2 text-ink mb-4">School not found</h1>
+          <p className="text-ink-soft mb-8">
+            We couldn't find that school. Check the address with the school, or find it in the list.
+          </p>
+          <Link href="/onboarding/join" className={goldCta}>
+            Find your school
+          </Link>
         </div>
       </PublicLayout>
     );
   }
 
+  const schoolRecord = school as unknown as Record<string, unknown> & { name: string; slug: string };
+
   if (!(school as any).applicationsOpen) {
     return (
-      <PublicLayout>
-        <div className="container mx-auto px-4 py-32 text-center max-w-lg">
-          <div className="w-16 h-16 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto mb-6">
-            <AlertCircle className="h-8 w-8 text-amber-500" />
+      <SchoolShell school={schoolRecord}>
+        <div className="container mx-auto px-4 py-28 text-center max-w-lg">
+          <div className="w-16 h-16 rounded-full bg-warning/10 border border-warning/30 flex items-center justify-center mx-auto mb-6">
+            <AlertCircle className="h-8 w-8 text-warning" />
           </div>
-          <h1 className="text-2xl font-bold mb-3">Applications Are Currently Closed</h1>
+          <h1 className="sq-h2 text-[color:var(--school-heading)] mb-4">Applications are closed for now</h1>
           <p className="text-muted-foreground mb-8">
-            {school.name} is not accepting applications at this time. Check back later or contact the school for more information.
+            {school.name} is not accepting applications at this time. Check back later or contact the school for more
+            information.
           </p>
           <Button asChild variant="outline">
             <Link href={`/${school.slug}`}>Back to {school.name}</Link>
           </Button>
         </div>
-      </PublicLayout>
+      </SchoolShell>
     );
   }
 
   return (
-    <PublicLayout>
-      <div className="container mx-auto px-4 py-12 max-w-3xl">
-        <Button
-          variant="ghost"
-          size="sm"
-          asChild
-          className="mb-6 -ml-2 text-muted-foreground hover:text-foreground"
-        >
+    <SchoolShell school={schoolRecord}>
+      <div className="container mx-auto px-4 py-10 sm:py-14 max-w-3xl">
+        <Button variant="ghost" size="sm" asChild className="mb-6 -ml-2 h-11 text-ink-soft hover:text-ink">
           <Link href={`/${school.slug}`}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back to {school.name}
           </Link>
         </Button>
 
-        <div className="text-center mb-8">
-          {school.logoUrl ? (
-            <div className="mx-auto h-16 w-16 rounded-full overflow-hidden border-2 border-muted mb-3">
-              <img
-                src={school.logoUrl}
-                alt={school.name}
-                className="h-full w-full object-cover"
-              />
-            </div>
-          ) : (
-            <div className="mx-auto h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center mb-3">
-              <span className="text-2xl font-bold text-primary">{school.name.charAt(0)}</span>
-            </div>
-          )}
-          <h1 className="text-2xl font-bold text-foreground">Apply to {school.name}</h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Complete the steps below to submit your application.
-          </p>
+        <div className="text-center mb-10">
+          <p className="sq-eyebrow text-ink-soft">Application</p>
+          <h1 className="sq-h2 mt-3 text-[color:var(--school-heading)]">Apply to {school.name}</h1>
+          <p className="text-ink-soft mt-3">Three short steps. Your answers go only to {school.name}.</p>
         </div>
 
         <StepIndicator current={step} />
 
         {step === 1 && (
           <div className="space-y-6">
+            {programs.length > 0 && (
+              <div className="space-y-3" data-testid="program-picker">
+                <div>
+                  <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">
+                    Choose a Program
+                  </h2>
+                  <p className="text-muted-foreground text-sm">
+                    Pick the program you're applying to. Its courses are selected for you.
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {programs.map((p) => {
+                    const active = selectedProgramId === p.id;
+                    const hint = installmentHint(p.price);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => chooseProgram(active ? null : p.id)}
+                        aria-pressed={active}
+                        className={cn(
+                          "text-left rounded-xl border-2 p-4 transition-all",
+                          active ? "border-primary bg-primary/5" : "border-border hover:border-primary/50",
+                        )}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-foreground flex items-start gap-1.5">
+                              <Layers className="h-4 w-4 text-primary shrink-0" />
+                              <span className="break-words">{p.name}</span>
+                            </p>
+                            {p.level && <p className="text-xs text-muted-foreground mt-0.5">{p.level}</p>}
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p
+                              className={cn(
+                                "font-bold",
+                                p.price && p.price.amountCents > 0 ? "text-foreground" : "text-success",
+                              )}
+                            >
+                              {priceLabel(p.price)}
+                            </p>
+                            {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+                          </div>
+                        </div>
+                        {p.price?.pricingNote && p.price.amountCents > 0 && (
+                          <p className="text-xs text-muted-foreground mt-2">{p.price.pricingNote}</p>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {feeDue && fee && (
+              <div
+                className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/10 p-4"
+                data-testid="fee-notice"
+              >
+                <CreditCard className="h-5 w-5 text-warning shrink-0 mt-0.5" />
+                <p className="text-sm text-foreground">
+                  This school charges an application fee of{" "}
+                  <strong>{formatMoney(fee.amountCents, fee.currency)}</strong>, paid online when you submit.
+                </p>
+              </div>
+            )}
+
             <div>
-              <h2 className="text-xl font-bold text-foreground mb-1">Select Courses</h2>
-              <p className="text-muted-foreground text-sm">
-                Choose one or more courses you would like to enroll in.
-              </p>
+              <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">
+                Select Courses
+              </h2>
+              <p className="text-muted-foreground text-sm">Choose one or more courses you would like to enroll in.</p>
             </div>
 
             {isCoursesLoading ? (
@@ -378,8 +688,8 @@ export default function SchoolApply() {
                   <BookOpen className="h-10 w-10 text-muted-foreground/40 mb-3" />
                   <p className="font-medium text-foreground">No Courses Available Yet</p>
                   <p className="text-sm text-muted-foreground mt-1">
-                    This school has not published any courses yet. You can still apply and courses
-                    will be assigned to you later.
+                    This school has not published any courses yet. You can still apply and courses will be assigned to
+                    you later.
                   </p>
                 </CardContent>
               </Card>
@@ -392,9 +702,7 @@ export default function SchoolApply() {
                       key={course.id}
                       className={cn(
                         "cursor-pointer transition-all border-2",
-                        isSelected
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:border-primary/50"
+                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-primary/50",
                       )}
                       onClick={() => toggleCourse(course.id)}
                     >
@@ -402,9 +710,7 @@ export default function SchoolApply() {
                         <div
                           className={cn(
                             "h-5 w-5 rounded border-2 flex items-center justify-center shrink-0 transition-colors",
-                            isSelected
-                              ? "bg-primary border-primary"
-                              : "border-muted-foreground/40"
+                            isSelected ? "bg-primary border-primary" : "border-muted-foreground/40",
                           )}
                         >
                           {isSelected && <Check className="h-3 w-3 text-primary-foreground" />}
@@ -428,9 +734,7 @@ export default function SchoolApply() {
                             </p>
                           )}
                           {course.description && (
-                            <p className="text-xs text-muted-foreground mt-1 line-clamp-1">
-                              {course.description}
-                            </p>
+                            <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{course.description}</p>
                           )}
                         </div>
                         {course.studentCount != null && (
@@ -450,16 +754,12 @@ export default function SchoolApply() {
 
             {selectedCourseIds.length > 0 && (
               <p className="text-sm text-primary font-medium">
-                {selectedCourseIds.length} course{selectedCourseIds.length !== 1 ? "s" : ""}{" "}
-                selected
+                {selectedCourseIds.length} course{selectedCourseIds.length !== 1 ? "s" : ""} selected
               </p>
             )}
 
             <div className="flex justify-end pt-2">
-              <Button
-                onClick={() => setStep(2)}
-                disabled={!canProceedStep1 && schoolCourses.length > 0}
-              >
+              <Button onClick={() => setStep(2)} disabled={!canProceedStep1 && schoolCourses.length > 0}>
                 Continue
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
@@ -470,10 +770,10 @@ export default function SchoolApply() {
         {step === 2 && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-xl font-bold text-foreground mb-1">Application Form</h2>
-              <p className="text-muted-foreground text-sm">
-                Please fill in the required information below.
-              </p>
+              <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">
+                Application Form
+              </h2>
+              <p className="text-muted-foreground text-sm">Please fill in the required information below.</p>
             </div>
 
             {isFormLoading ? (
@@ -488,9 +788,7 @@ export default function SchoolApply() {
                   <div key={field.id} className="space-y-1.5">
                     <Label htmlFor={field.id} className="text-sm font-medium">
                       {field.label}
-                      {field.required && (
-                        <span className="text-destructive ml-1">*</span>
-                      )}
+                      {field.required && <span className="text-destructive ml-1">*</span>}
                     </Label>
                     <FormFieldRenderer
                       field={field}
@@ -504,8 +802,7 @@ export default function SchoolApply() {
               <Card className="bg-muted/20">
                 <CardContent className="p-6">
                   <p className="text-sm text-muted-foreground text-center mb-4">
-                    No specific form fields configured. Please leave a message for the school
-                    administrator.
+                    No specific form fields configured. Please leave a message for the school administrator.
                   </p>
                   <div className="space-y-1.5">
                     <Label htmlFor="message">Message (optional)</Label>
@@ -546,10 +843,7 @@ export default function SchoolApply() {
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 Back
               </Button>
-              <Button
-                onClick={() => setStep(3)}
-                disabled={!canProceedStep2() || !user}
-              >
+              <Button onClick={() => setStep(3)} disabled={!canProceedStep2() || !user}>
                 Review Application
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
@@ -560,10 +854,10 @@ export default function SchoolApply() {
         {step === 3 && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-xl font-bold text-foreground mb-1">Review Your Application</h2>
-              <p className="text-muted-foreground text-sm">
-                Please review your application before submitting.
-              </p>
+              <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">
+                Review Your Application
+              </h2>
+              <p className="text-muted-foreground text-sm">Please review your application before submitting.</p>
             </div>
 
             <Card>
@@ -606,6 +900,57 @@ export default function SchoolApply() {
               </CardContent>
             </Card>
 
+            {impliedProgram && (
+              <Card data-testid="review-program">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Layers className="h-4 w-4 text-primary" />
+                    Program
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0 flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-medium text-foreground">{impliedProgram.name}</p>
+                    {impliedProgram.price?.pricingNote && impliedProgram.price.amountCents > 0 && (
+                      <p className="text-xs text-muted-foreground mt-0.5">{impliedProgram.price.pricingNote}</p>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold">Tuition: {priceLabel(impliedProgram.price)}</p>
+                    {installmentHint(impliedProgram.price) && (
+                      <p className="text-xs text-muted-foreground">{installmentHint(impliedProgram.price)}</p>
+                    )}
+                    <p className="text-xs text-muted-foreground mt-0.5">Payable after you're accepted</p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {feeDue && fee && (
+              <Card className="border-warning/40" data-testid="review-fee">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <CreditCard className="h-4 w-4 text-warning" />
+                    Application fee
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0 space-y-1">
+                  <div className="flex justify-between text-sm font-semibold">
+                    <span>Due now</span>
+                    <span>{formatMoney(fee.amountCents, fee.currency)}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    After you submit, you'll pay securely with Stripe on {school.name}'s account. Your application is
+                    saved first, so you can also pay later from your application page.
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+
+            {session && selectedCourseIds.length > 0 && !impliedProgram && (
+              <TuitionSummary courseIds={selectedCourseIds} accessToken={session.access_token} />
+            )}
+
             {formConfig?.fields && formConfig.fields.length > 0 && (
               <Card>
                 <CardHeader className="pb-3">
@@ -626,10 +971,10 @@ export default function SchoolApply() {
                           {val === undefined || val === ""
                             ? "(not answered)"
                             : typeof val === "boolean"
-                            ? val
-                              ? "Yes"
-                              : "No"
-                            : String(val)}
+                              ? val
+                                ? "Yes"
+                                : "No"
+                              : String(val)}
                         </p>
                       </div>
                     );
@@ -654,7 +999,8 @@ export default function SchoolApply() {
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center shrink-0">
                     <span className="text-sm font-bold text-foreground">
-                      {user?.firstName?.[0]}{user?.lastName?.[0]}
+                      {user?.firstName?.[0]}
+                      {user?.lastName?.[0]}
                     </span>
                   </div>
                   <div>
@@ -682,6 +1028,11 @@ export default function SchoolApply() {
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Submitting...
                   </>
+                ) : feeDue && fee ? (
+                  <>
+                    Submit &amp; pay {formatMoney(fee.amountCents, fee.currency)}
+                    <CreditCard className="ml-2 h-4 w-4" />
+                  </>
                 ) : (
                   <>
                     Submit Application
@@ -693,6 +1044,6 @@ export default function SchoolApply() {
           </div>
         )}
       </div>
-    </PublicLayout>
+    </SchoolShell>
   );
 }

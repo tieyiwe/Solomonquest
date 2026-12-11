@@ -1,7 +1,9 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { isVideoOrAudio, VIDEO_UPLOAD_HINT, COURSE_RESOURCE_ACCEPT } from "@/lib/uploadPolicy";
 import { Link } from "wouter";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
 import { useGetMyCourses } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -45,9 +47,39 @@ interface Resource {
   createdAt: string;
 }
 
+/** Raw shape returned by GET/POST /courses/:courseId/resources. */
+interface RawResource {
+  id: string;
+  title: string;
+  resource_type: "file" | "link" | "video" | "document";
+  file_url: string | null;
+  external_url: string | null;
+  section: string | null;
+  created_at: string;
+}
+
+function mapResource(r: RawResource, courseId: string, courseName: string): Resource {
+  return {
+    id: r.id,
+    title: r.title,
+    url: r.file_url ?? r.external_url ?? "",
+    type: r.file_url ? "file" : "link",
+    section: r.section ?? undefined,
+    courseId,
+    courseName,
+    createdAt: r.created_at,
+  };
+}
+
 export default function TeacherResources() {
   const { session } = useAuth();
   const { data: courses, isLoading: isCoursesLoading } = useGetMyCourses();
+  const queryClient = useQueryClient();
+  // The course pages cache their resource lists; refresh them after a change here.
+  const invalidateCourseResources = (courseId: string) => {
+    queryClient.invalidateQueries({ queryKey: ["teacher-course-resources", courseId] });
+    queryClient.invalidateQueries({ queryKey: ["course-resources", courseId] });
+  };
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedCourseId, setSelectedCourseId] = useState<string>("all");
@@ -59,6 +91,40 @@ export default function TeacherResources() {
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [resources, setResources] = useState<Resource[]>([]);
+  const [isLoadingResources, setIsLoadingResources] = useState(false);
+
+  // Aggregates resources across every course the teacher owns — there's no
+  // single "all my resources" endpoint, so fetch each course's resources in
+  // parallel and merge. This also fixes the page never loading anything at
+  // all: it previously only ever showed resources added in the current tab
+  // session (nothing was ever fetched from the server).
+  const loadResources = useCallback(async () => {
+    if (!courses || courses.length === 0) return;
+    setIsLoadingResources(true);
+    try {
+      const results = await Promise.all(
+        courses.map(async (course) => {
+          const res = await fetch(`/api/courses/${course.id}/resources`, {
+            headers: { Authorization: `Bearer ${session?.access_token}` },
+          });
+          if (!res.ok) return [];
+          const data: RawResource[] = await res.json();
+          return data.map((r) => mapResource(r, course.id, course.title));
+        })
+      );
+      setResources(
+        results.flat().sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      );
+    } catch {
+      toast.error("Failed to load resources");
+    } finally {
+      setIsLoadingResources(false);
+    }
+  }, [courses, session?.access_token]);
+
+  useEffect(() => {
+    loadResources();
+  }, [loadResources]);
 
   const handleAddLink = async () => {
     if (!resourceTitle.trim()) { toast.error("Please enter a resource title"); return; }
@@ -67,7 +133,7 @@ export default function TeacherResources() {
 
     setIsUploading(true);
     try {
-      await fetch(`/api/courses/${resourceCourseId}/resources`, {
+      const res = await fetch(`/api/courses/${resourceCourseId}/resources`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -75,26 +141,23 @@ export default function TeacherResources() {
         },
         body: JSON.stringify({
           title: resourceTitle,
-          url: resourceUrl,
-          type: "link",
+          resourceType: "link",
+          externalUrl: resourceUrl,
           section: resourceSection || undefined,
+          isPublished: true,
         }),
       });
 
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        toast.error(body.error ?? "Failed to add resource");
+        return;
+      }
+
+      const saved: RawResource = await res.json();
       const courseName = courses?.find((c) => c.id === resourceCourseId)?.title || "";
-      setResources((prev) => [
-        {
-          id: Math.random().toString(36).slice(2),
-          title: resourceTitle,
-          url: resourceUrl,
-          type: "link",
-          section: resourceSection || undefined,
-          courseId: resourceCourseId,
-          courseName,
-          createdAt: new Date().toISOString(),
-        },
-        ...prev,
-      ]);
+      setResources((prev) => [mapResource(saved, resourceCourseId, courseName), ...prev]);
+      invalidateCourseResources(resourceCourseId);
       toast.success("Resource added");
       setResourceTitle("");
       setResourceUrl("");
@@ -108,6 +171,7 @@ export default function TeacherResources() {
 
   const handleFileUpload = async (file: File) => {
     if (!resourceCourseId) { toast.error("Please select a course first"); return; }
+    if (isVideoOrAudio(file)) { toast.error(VIDEO_UPLOAD_HINT); return; }
 
     setIsUploading(true);
     try {
@@ -121,7 +185,7 @@ export default function TeacherResources() {
       const { data: publicData } = supabase.storage.from("course-resources").getPublicUrl(data.path);
 
       const title = resourceTitle || file.name;
-      await fetch(`/api/courses/${resourceCourseId}/resources`, {
+      const res = await fetch(`/api/courses/${resourceCourseId}/resources`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -129,26 +193,22 @@ export default function TeacherResources() {
         },
         body: JSON.stringify({
           title,
-          url: publicData.publicUrl,
-          type: "file",
+          resourceType: "file",
+          fileUrl: publicData.publicUrl,
           section: resourceSection || undefined,
+          isPublished: true,
         }),
       });
 
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? "Failed to save resource");
+      }
+
+      const saved: RawResource = await res.json();
       const courseName = courses?.find((c) => c.id === resourceCourseId)?.title || "";
-      setResources((prev) => [
-        {
-          id: Math.random().toString(36).slice(2),
-          title,
-          url: publicData.publicUrl,
-          type: "file",
-          section: resourceSection || undefined,
-          courseId: resourceCourseId,
-          courseName,
-          createdAt: new Date().toISOString(),
-        },
-        ...prev,
-      ]);
+      setResources((prev) => [mapResource(saved, resourceCourseId, courseName), ...prev]);
+      invalidateCourseResources(resourceCourseId);
       toast.success("File uploaded successfully");
       setResourceTitle("");
       setResourceSection("");
@@ -166,9 +226,21 @@ export default function TeacherResources() {
     if (file) handleFileUpload(file);
   };
 
-  const removeResource = (id: string) => {
-    setResources((prev) => prev.filter((r) => r.id !== id));
-    toast.success("Resource removed");
+  const removeResource = async (resource: Resource) => {
+    const prev = resources;
+    setResources((p) => p.filter((r) => r.id !== resource.id));
+    try {
+      const res = await fetch(`/api/courses/${resource.courseId}/resources/${resource.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${session?.access_token}` },
+      });
+      if (!res.ok) throw new Error();
+      invalidateCourseResources(resource.courseId);
+      toast.success("Resource removed");
+    } catch {
+      setResources(prev);
+      toast.error("Failed to remove resource");
+    }
   };
 
   const filteredResources =
@@ -187,7 +259,7 @@ export default function TeacherResources() {
     <TeacherLayout>
       <div className="px-6 pt-4 pb-0">
         <Link href="/dashboard/teacher">
-          <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
             Back to Dashboard
           </button>
@@ -211,9 +283,9 @@ export default function TeacherResources() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label>Course</Label>
+                  <Label htmlFor="teacherresources-course">Course</Label>
                   <Select value={resourceCourseId} onValueChange={setResourceCourseId}>
-                    <SelectTrigger>
+                    <SelectTrigger id="teacherresources-course">
                       <SelectValue placeholder="Select course..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -227,8 +299,8 @@ export default function TeacherResources() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Resource Title</Label>
-                  <Input
+                  <Label htmlFor="teacherresources-resource-title">Resource Title</Label>
+                  <Input id="teacherresources-resource-title"
                     placeholder="e.g. Chapter 1 Reading"
                     value={resourceTitle}
                     onChange={(e) => setResourceTitle(e.target.value)}
@@ -236,8 +308,8 @@ export default function TeacherResources() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Section (optional)</Label>
-                  <Input
+                  <Label htmlFor="teacherresources-section-optional">Section (optional)</Label>
+                  <Input id="teacherresources-section-optional"
                     placeholder="e.g. Week 1, Unit 2..."
                     value={resourceSection}
                     onChange={(e) => setResourceSection(e.target.value)}
@@ -268,8 +340,8 @@ export default function TeacherResources() {
                 {addType === "link" ? (
                   <>
                     <div className="space-y-1.5">
-                      <Label>URL</Label>
-                      <Input
+                      <Label htmlFor="teacherresources-url">URL</Label>
+                      <Input id="teacherresources-url"
                         placeholder="https://..."
                         value={resourceUrl}
                         onChange={(e) => setResourceUrl(e.target.value)}
@@ -310,7 +382,7 @@ export default function TeacherResources() {
                           {isDragging ? "Drop file here" : "Click or drag to upload"}
                         </p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          PDF, DOCX, PPTX, images, videos up to 50MB
+                          PDF, DOCX, PPTX, images up to 50MB. For videos, add a YouTube or Vimeo link.
                         </p>
                       </>
                     )}
@@ -318,7 +390,7 @@ export default function TeacherResources() {
                       ref={fileInputRef}
                       type="file"
                       className="hidden"
-                      accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.gif,.mp4,.mp3,.zip"
+                      accept={COURSE_RESOURCE_ACCEPT}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         if (file) handleFileUpload(file);
@@ -413,14 +485,14 @@ export default function TeacherResources() {
                               className={cn(
                                 "h-8 w-8 rounded-lg flex items-center justify-center shrink-0",
                                 resource.type === "file"
-                                  ? "bg-blue-100 dark:bg-blue-900/30"
-                                  : "bg-green-100 dark:bg-green-900/30"
+                                  ? "bg-primary/10 "
+                                  : "bg-success/10 "
                               )}
                             >
                               {resource.type === "file" ? (
-                                <FileText className="h-4 w-4 text-blue-600" />
+                                <FileText className="h-4 w-4 text-primary" />
                               ) : (
-                                <Link2 className="h-4 w-4 text-green-600" />
+                                <Link2 className="h-4 w-4 text-success" />
                               )}
                             </div>
                             <div className="flex-1 min-w-0">
@@ -435,19 +507,19 @@ export default function TeacherResources() {
                               </div>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
-                              <Button
+                              <Button aria-label="Open in new tab"
                                 variant="ghost"
                                 size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                className="h-9 w-9 sm:h-7 sm:w-7 text-muted-foreground hover:text-foreground"
                                 onClick={() => window.open(resource.url, "_blank")}
                               >
                                 <ExternalLink className="h-3.5 w-3.5" />
                               </Button>
-                              <Button
+                              <Button aria-label="Delete"
                                 variant="ghost"
                                 size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                                onClick={() => removeResource(resource.id)}
+                                className="h-9 w-9 sm:h-7 sm:w-7 text-muted-foreground hover:text-destructive"
+                                onClick={() => removeResource(resource)}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
@@ -469,7 +541,7 @@ export default function TeacherResources() {
                       ? "Use the form on the left to upload files or add links for your students."
                       : "No resources added for this course yet."}
                   </p>
-                  {isCoursesLoading && (
+                  {(isCoursesLoading || isLoadingResources) && (
                     <div className="mt-4 space-y-2">
                       {[1, 2, 3].map((i) => (
                         <Skeleton key={i} className="h-14 w-full rounded-lg" />

@@ -1,11 +1,54 @@
 import { type Request, type Response, type NextFunction } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { getCachedProfile, setCachedProfile } from "../lib/profileCache";
+import { verifyAccessToken } from "../lib/verifyToken";
 
 export interface AuthenticatedRequest extends Request {
   userId?: string;
   userRole?: string;
   schoolId?: string;
   user?: { id: string; role: string; school_id: string | null; email?: string };
+}
+
+type CachedProfile = NonNullable<ReturnType<typeof getCachedProfile>>;
+
+/**
+ * The caller's role, school, school-active flag and suspension flag, from the
+ * short-lived cache or the database. requireAuth and optionalAuth share this
+ * so the cache only ever holds complete entries: optionalAuth used to cache
+ * an entry without the school's is_active flag, which requireAuth then
+ * trusted, letting a user of a suspended school back in for 30 seconds at a
+ * time by first hitting a public route.
+ */
+async function loadAuthProfile(userId: string): Promise<CachedProfile | null> {
+  const cached = getCachedProfile(userId);
+  if (cached) return cached;
+
+  let { data: profile, error } = await supabaseAdmin
+    .from("profiles")
+    .select("role, school_id, is_suspended, schools(is_active)")
+    .eq("id", userId)
+    .maybeSingle();
+  // profile-suspension.sql not applied yet: read without the column rather
+  // than treating every user as having no profile.
+  if (error && /is_suspended/.test(error.message ?? "")) {
+    ({ data: profile, error } = await supabaseAdmin
+      .from("profiles")
+      .select("role, school_id, schools(is_active)")
+      .eq("id", userId)
+      .maybeSingle());
+  }
+  if (error) throw error;
+
+  const row = profile as
+    | { role?: string | null; school_id?: string | null; is_suspended?: boolean | null; schools?: unknown }
+    | null;
+  const school = row?.schools as { is_active: boolean } | { is_active: boolean }[] | null | undefined;
+  const schoolActive = row?.school_id
+    ? ((Array.isArray(school) ? school[0]?.is_active : school?.is_active) ?? true)
+    : null;
+  setCachedProfile(userId, row?.role ?? null, row?.school_id ?? null, schoolActive, row?.is_suspended === true);
+  return getCachedProfile(userId);
 }
 
 export async function requireAuth(
@@ -21,31 +64,46 @@ export async function requireAuth(
     }
 
     const token = authHeader.substring(7);
-    const { data, error } = await supabaseAdmin.auth.getUser(token);
+    const verified = await verifyAccessToken(token);
 
-    if (error || !data.user) {
+    if (!verified) {
       res.status(401).json({ error: "Invalid token" });
       return;
     }
 
-    // Fetch profile to get role + school
-    const { data: profile } = await supabaseAdmin
-      .from("profiles")
-      .select("role, school_id")
-      .eq("id", data.user.id)
-      .single();
+    let cached: CachedProfile | null;
+    try {
+      cached = await loadAuthProfile(verified.id);
+    } catch {
+      res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+      return;
+    }
+
+    // A suspended account (super admin "Suspend user") is locked out of
+    // every API route. This flag used to be written but never checked.
+    if (cached?.suspended) {
+      res.status(403).json({ error: "This account has been suspended. Contact the platform administrator." });
+      return;
+    }
+
+    // A suspended school locks out everyone in it except super_admin (who
+    // isn't scoped to any school and needs access to lift the suspension).
+    if (cached?.role !== "super_admin" && cached?.schoolActive === false) {
+      res.status(403).json({ error: "This school has been suspended. Contact the platform administrator." });
+      return;
+    }
 
     // Set typed user object
     req.user = {
-      id: data.user.id,
-      role: profile?.role ?? "",
-      school_id: profile?.school_id ?? null,
+      id: verified.id,
+      role: cached?.role ?? "",
+      school_id: cached?.schoolId ?? null,
     };
 
     // Keep legacy fields for backward compat
-    req.userId = data.user.id;
-    req.userRole = profile?.role;
-    req.schoolId = profile?.school_id;
+    req.userId = verified.id;
+    req.userRole = cached?.role ?? undefined;
+    req.schoolId = cached?.schoolId ?? undefined;
 
     next();
   } catch (_err) {
@@ -62,22 +120,22 @@ export async function optionalAuth(
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith("Bearer ")) {
       const token = authHeader.substring(7);
-      const { data } = await supabaseAdmin.auth.getUser(token);
-      if (data.user) {
-        req.userId = data.user.id;
-        const { data: profile } = await supabaseAdmin
-          .from("profiles")
-          .select("role, school_id")
-          .eq("id", data.user.id)
-          .single();
-        if (profile) {
-          req.userRole = profile.role;
-          req.schoolId = profile.school_id;
+      const verified = await verifyAccessToken(token);
+      if (verified) {
+        req.userId = verified.id;
+        const cached = await loadAuthProfile(verified.id);
+        // A suspended account or school is treated as anonymous here.
+        const locked = cached?.suspended || (cached?.role !== "super_admin" && cached?.schoolActive === false);
+        if (cached && !locked) {
+          req.userRole = cached.role ?? undefined;
+          req.schoolId = cached.schoolId ?? undefined;
           req.user = {
-            id: data.user.id,
-            role: profile.role ?? "",
-            school_id: profile.school_id ?? null,
+            id: verified.id,
+            role: cached.role ?? "",
+            school_id: cached.schoolId ?? null,
           };
+        } else if (locked) {
+          req.userId = undefined;
         }
       }
     }

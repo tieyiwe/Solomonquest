@@ -59,7 +59,8 @@ router.get(
       .eq("from_user_id", userId)
       .is("parent_id", null)
       .not("deleted_by", "cs", `["${userId}"]`)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(200);
 
     if (error) {
       res.status(500).json({ error: error.message });
@@ -136,7 +137,7 @@ router.get(
       query = query.eq("to_user_id", userId);
     }
 
-    const { data, error } = await query;
+    const { data, error } = await query.limit(200);
 
     if (error) {
       res.status(500).json({ error: error.message });
@@ -354,7 +355,13 @@ router.post(
     }
 
     const senderSchoolId = req.schoolId ?? null;
-    if (senderSchoolId && recipient.school_id !== senderSchoolId) {
+    // Messages stay inside one school. The check used to be skipped when
+    // the sender had no school, so any freshly signed-up account (no school
+    // yet) could message any user on the platform. super_admin is
+    // platform-wide; a reply to the other party of an existing conversation
+    // (e.g. answering a super admin) is checked against the parent below.
+    const crossSchoolOk = req.userRole === "super_admin";
+    if (!crossSchoolOk && !parent_id && (!senderSchoolId || recipient.school_id !== senderSchoolId)) {
       res.status(400).json({ error: "Recipient is not in the same school" });
       return;
     }
@@ -364,12 +371,30 @@ router.post(
     if (parent_id) {
       const { data: parentMsg } = await supabaseAdmin
         .from("internal_messages")
-        .select("id, thread_id")
+        .select("id, thread_id, from_user_id, to_user_id")
         .eq("id", parent_id)
         .maybeSingle();
 
-      if (!parentMsg) {
+      // parent_id is client input: without this check anyone could attach a
+      // reply under any conversation on the platform, and GET /messages/:id
+      // would show it to that conversation's two participants.
+      if (
+        !parentMsg ||
+        (parentMsg.from_user_id !== userId && parentMsg.to_user_id !== userId)
+      ) {
         res.status(400).json({ error: "Parent message not found" });
+        return;
+      }
+
+      // A reply goes to the other participant of that conversation, or (as
+      // for a new message) to someone in the sender's own school.
+      const otherParty = parentMsg.from_user_id === userId ? parentMsg.to_user_id : parentMsg.from_user_id;
+      if (
+        !crossSchoolOk &&
+        to_user_id !== otherParty &&
+        (!senderSchoolId || recipient.school_id !== senderSchoolId)
+      ) {
+        res.status(400).json({ error: "Recipient is not in the same school" });
         return;
       }
 
@@ -407,13 +432,21 @@ router.post(
       return;
     }
 
-    // Create notification for recipient
-    await supabaseAdmin.from("notifications").insert({
+    // Create notification for recipient. notifications.message is a
+    // GENERATED ALWAYS column (coalesce(body, title)), so supplying it made
+    // Postgres reject this insert and recipients were never notified.
+    const { error: notifyError } = await supabaseAdmin.from("notifications").insert({
       user_id: to_user_id,
       type: "new_message",
-      message: `New message from ${senderName}: ${subject.trim()}`,
+      title: `New message from ${senderName}`,
+      body: subject.trim(),
+      link: "/messages",
       metadata: { message_id: (newMessage as Record<string, unknown>).id },
+      is_read: false,
     });
+    if (notifyError) {
+      console.error("Failed to create new-message notification:", notifyError.message);
+    }
 
     res.status(201).json(newMessage);
   }

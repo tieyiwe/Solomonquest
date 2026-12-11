@@ -1,0 +1,60 @@
+name: Scheduled jobs
+
+# Runs the app's scheduled work (scheduled reminders, scheduled parent
+# digests, daily retention cleanup) by calling
+#   POST <APP_API_URL>/api/internal/run-scheduled
+# The API is a Replit Autoscale deployment that sleeps when nobody is using
+# the app, so its own one-minute timer doesn't run while it is asleep. This
+# call wakes it, runs everything that is due, and lets it go back to sleep.
+#
+# COST / PRECISION TRADE-OFF: every call wakes the paid server for a few
+# seconds (billed compute + one request). Hourly means a scheduled reminder
+# or digest goes out at most ~1 hour late while the app is idle (while
+# anyone is using the app, it goes out within a minute anyway). To change
+# the frequency, edit the cron line below, for example:
+#   "17 * * * *"      hourly (default)
+#   "17 */2 * * *"    every 2 hours: half the wake-ups, up to 2 h late
+#   "*/15 * * * *"    every 15 minutes: 4x the wake-ups, up to 15 min late
+# GitHub may delay scheduled runs by several minutes at busy times.
+on:
+  schedule:
+    - cron: "17 * * * *" # hourly, at minute 17 (UTC)
+  workflow_dispatch: {} # "Run workflow" button for a manual run
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-jobs
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Call run-scheduled
+        env:
+          APP_API_URL: ${{ secrets.APP_API_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          test -n "$APP_API_URL" || { echo "APP_API_URL secret is not set" >&2; exit 1; }
+          test -n "$CRON_SECRET" || { echo "CRON_SECRET secret is not set" >&2; exit 1; }
+          url="${APP_API_URL%/}/api/internal/run-scheduled"
+          for attempt in 1 2 3; do
+            # A cold start can take a few seconds; digests for a big school
+            # can take a few minutes, hence the long max-time.
+            code=$(curl -sS -o response.json -w '%{http_code}' --max-time 300 \
+              -X POST -H "X-Cron-Secret: $CRON_SECRET" "$url" || echo 000)
+            if [ "$code" = "200" ]; then
+              echo "OK: $(cat response.json)"
+              exit 0
+            fi
+            if [ "$code" = "401" ] || [ "$code" = "404" ]; then
+              echo "HTTP $code: CRON_SECRET does not match the app's (401), or CRON_SECRET is not set on the app (404)." >&2
+              exit 1
+            fi
+            echo "Attempt $attempt got HTTP $code; retrying in 30s" >&2
+            sleep 30
+          done
+          exit 1

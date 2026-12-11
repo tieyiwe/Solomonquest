@@ -42,11 +42,18 @@ export default defineConfig({
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vendor-react': ['react', 'react-dom'],
-          'vendor-ui': ['@radix-ui/react-dialog', '@radix-ui/react-tabs', '@radix-ui/react-switch'],
-          'vendor-query': ['@tanstack/react-query'],
-          'vendor-supabase': ['@supabase/supabase-js'],
+        // Long-lived vendor chunks: their hashes only change when the
+        // dependency is upgraded, so returning users keep them cached across
+        // app deploys. (The old object form left 'vendor-react' as an empty
+        // 1-byte chunk and react-dom inside the app's index chunk, which is
+        // re-downloaded on every deploy.)
+        manualChunks(id: string) {
+          if (!id.includes("node_modules")) return undefined;
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return "vendor-react";
+          if (/[\\/]node_modules[\\/]@radix-ui[\\/]react-(dialog|tabs|switch)[\\/]/.test(id)) return "vendor-ui";
+          if (/[\\/]node_modules[\\/]@tanstack[\\/](react-query|query-core)[\\/]/.test(id)) return "vendor-query";
+          if (/[\\/]node_modules[\\/]@supabase[\\/]/.test(id)) return "vendor-supabase";
+          return undefined;
         },
       },
     },
