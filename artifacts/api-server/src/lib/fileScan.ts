@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { logger } from "./logger";
 
 // Attachment types the chat feature actually needs to support. Anything
@@ -42,11 +43,14 @@ function looksLikeExecutable(buffer: Buffer): boolean {
 /**
  * Scans an uploaded file before it's ever stored or shown to anyone.
  *
- * If VIRUSTOTAL_API_KEY is configured, submits the file to VirusTotal and
- * waits (briefly) for a verdict — any engine flagging it as malicious blocks
- * the upload. Without a key configured, falls back to extension allow/deny
- * lists plus a magic-byte executable check; this is a real but limited
- * safety net, not equivalent to a full antivirus scan.
+ * Always: extension allow/deny lists plus a magic-byte executable check.
+ *
+ * If VIRUSTOTAL_API_KEY is configured, the file's SHA-256 fingerprint (never
+ * the file itself) is looked up in VirusTotal's database of known files. Files
+ * uploaded to VirusTotal are shared with its paying subscribers, so student
+ * work, IDs and photos must never be sent there; a fingerprint reveals
+ * nothing about the content. Known-malicious files are blocked; files
+ * VirusTotal has never seen (almost all school documents) are allowed.
  */
 export async function scanFile(buffer: Buffer, filename: string): Promise<ScanResult> {
   const ext = getExtension(filename);
@@ -62,63 +66,39 @@ export async function scanFile(buffer: Buffer, filename: string): Promise<ScanRe
   }
 
   const apiKey = process.env.VIRUSTOTAL_API_KEY;
-  if (!apiKey) {
-    logger.warn(
-      "VIRUSTOTAL_API_KEY not configured — chat attachments are only checked against a file-type allowlist, not scanned for malware."
-    );
-    return { allowed: true };
-  }
+  if (!apiKey) return { allowed: true };
 
   try {
-    return await scanWithVirusTotal(buffer, filename, apiKey);
+    return await lookupFingerprint(buffer, apiKey);
   } catch (err) {
-    logger.error({ err }, "VirusTotal scan failed; rejecting attachment to be safe");
-    return { allowed: false, reason: "Could not verify this file is safe right now. Please try again shortly." };
+    // The type checks above already ran; a lookup outage shouldn't block schoolwork.
+    logger.warn({ err: err instanceof Error ? err.message : err }, "VirusTotal fingerprint lookup failed; allowing after type checks");
+    return { allowed: true };
   }
 }
 
-async function scanWithVirusTotal(buffer: Buffer, filename: string, apiKey: string): Promise<ScanResult> {
-  const form = new FormData();
-  form.append("file", new Blob([new Uint8Array(buffer)]), filename);
-
-  const uploadRes = await fetch("https://www.virustotal.com/api/v3/files", {
-    method: "POST",
-    headers: { "x-apikey": apiKey },
-    body: form,
-  });
-
-  if (!uploadRes.ok) {
-    throw new Error(`VirusTotal upload failed: ${uploadRes.status}`);
-  }
-
-  const uploadData = (await uploadRes.json()) as { data?: { id?: string } };
-  const analysisId = uploadData.data?.id;
-  if (!analysisId) throw new Error("VirusTotal did not return an analysis id");
-
-  // Poll for a verdict for up to ~20 seconds; VirusTotal analyses are
-  // usually fast for common file types but not instant.
-  for (let attempt = 0; attempt < 10; attempt++) {
-    await new Promise((r) => setTimeout(r, 2000));
-
-    const analysisRes = await fetch(`https://www.virustotal.com/api/v3/analyses/${analysisId}`, {
+async function lookupFingerprint(buffer: Buffer, apiKey: string): Promise<ScanResult> {
+  const sha256 = crypto.createHash("sha256").update(buffer).digest("hex");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(`https://www.virustotal.com/api/v3/files/${sha256}`, {
       headers: { "x-apikey": apiKey },
+      signal: controller.signal,
     });
-    if (!analysisRes.ok) continue;
-
-    const analysis = (await analysisRes.json()) as {
-      data?: { attributes?: { status?: string; stats?: { malicious?: number; suspicious?: number } } };
+    if (res.status === 404) return { allowed: true }; // never seen: not a known threat
+    if (!res.ok) throw new Error(`VirusTotal lookup failed: ${res.status}`);
+    const data = (await res.json()) as {
+      data?: { attributes?: { last_analysis_stats?: { malicious?: number; suspicious?: number } } };
     };
-    const attrs = analysis.data?.attributes;
-    if (attrs?.status !== "completed") continue;
-
-    const malicious = attrs.stats?.malicious ?? 0;
-    const suspicious = attrs.stats?.suspicious ?? 0;
+    const stats = data.data?.attributes?.last_analysis_stats;
+    const malicious = stats?.malicious ?? 0;
+    const suspicious = stats?.suspicious ?? 0;
     if (malicious > 0 || suspicious > 1) {
       return { allowed: false, reason: "This file was flagged as potentially unsafe and was not sent." };
     }
     return { allowed: true };
+  } finally {
+    clearTimeout(timer);
   }
-
-  // No verdict in time — fail closed rather than silently skip the scan.
-  return { allowed: false, reason: "Could not verify this file is safe in time. Please try again." };
 }
