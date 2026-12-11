@@ -10,6 +10,7 @@ import type { Typer } from "./useTyping";
 import { GROUP_GAP_MS } from "./format";
 import { prefersReducedMotion } from "./MessageList";
 import type { ChatMessage } from "./types";
+import { t } from "@/i18n";
 
 /**
  * Thread events forwarded from the conversation's realtime subscription:
@@ -126,7 +127,7 @@ export function ThreadPanel({
           method: "POST",
           body: JSON.stringify({ content, threadParentId: parent.id }),
         });
-        if (!res.ok) throw new Error(await errorMessage(res, "Failed to send reply"));
+        if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.sendReplyFailed")));
         const saved = normalizeMessage(await res.json());
         textsRef.current.delete(optimisticId);
         setReplies((prev) =>
@@ -134,7 +135,7 @@ export function ThreadPanel({
         );
       } catch (err) {
         setReplies((prev) =>
-          prev.map((r) => (r.id === optimisticId ? { ...r, _failed: err instanceof Error ? err.message : "Not sent" } : r))
+          prev.map((r) => (r.id === optimisticId ? { ...r, _failed: err instanceof Error ? err.message : t("chat.row.notSent") } : r))
         );
       }
     },
@@ -175,7 +176,7 @@ export function ThreadPanel({
       } catch (err) {
         setReplies((prev) =>
           prev.map((r) =>
-            r.id === optimisticId ? { ...r, _uploading: false, _failed: err instanceof Error ? err.message : "Upload failed" } : r
+            r.id === optimisticId ? { ...r, _uploading: false, _failed: err instanceof Error ? err.message : t("chat.errors.uploadFailed") } : r
           )
         );
       }
@@ -189,11 +190,11 @@ export function ThreadPanel({
         if (messageId === parent.id) return parentHandlers.onReact(messageId, emoji);
         try {
           const res = await apiFetch(`/api/chat/messages/${messageId}/reactions`, { method: "POST", body: JSON.stringify({ emoji }) });
-          if (!res.ok) throw new Error(await errorMessage(res, "Couldn't react"));
+          if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.reactFailed")));
           const data = await res.json();
           setReplies((prev) => prev.map((m) => (m.id === messageId ? { ...m, reactions: data.reactions } : m)));
         } catch (err) {
-          toast.error(err instanceof Error ? err.message : "Couldn't react");
+          toast.error(err instanceof Error ? err.message : t("chat.errors.reactFailed"));
         }
       },
       onStartEdit: (msg) =>
@@ -221,12 +222,12 @@ export function ThreadPanel({
   async function saveEdit(id: string, content: string): Promise<boolean> {
     try {
       const res = await apiFetch(`/api/chat/messages/${id}`, { method: "PATCH", body: JSON.stringify({ content }) });
-      if (!res.ok) throw new Error(await errorMessage(res, "Failed to edit message"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.editFailed")));
       const data = await res.json();
       setReplies((prev) => prev.map((m) => (m.id === id ? { ...m, content: data.content, isEdited: data.isEdited, editedAt: data.editedAt } : m)));
       return true;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to edit message");
+      toast.error(err instanceof Error ? err.message : t("chat.errors.editFailed"));
       return false;
     }
   }
@@ -236,21 +237,21 @@ export function ThreadPanel({
     : "w-[360px] lg:w-[400px] shrink-0 border-l flex flex-col bg-background min-h-0";
 
   return (
-    <aside className={shell} aria-label="Thread">
+    <aside className={shell} aria-label={t("chat.thread.title")}>
       <header className="flex items-center gap-2 px-2 md:px-4 h-14 border-b shrink-0">
         {mobile && (
-          <button type="button" onClick={onClose} className="h-10 w-10 inline-flex items-center justify-center rounded-full hover:bg-muted" aria-label="Back to conversation">
+          <button type="button" onClick={onClose} className="h-10 w-10 inline-flex items-center justify-center rounded-full hover:bg-muted" aria-label={t("chat.thread.back")}>
             <ArrowLeft className="w-5 h-5" />
           </button>
         )}
         <div className="min-w-0 flex-1">
           <h2 ref={headingRef} tabIndex={-1} className="font-semibold text-base leading-tight focus:outline-none">
-            Thread
+            {t("chat.thread.title")}
           </h2>
           <p className="text-xs text-muted-foreground truncate">{channelName}</p>
         </div>
         {!mobile && (
-          <button type="button" onClick={onClose} className="h-9 w-9 inline-flex items-center justify-center rounded-md hover:bg-muted" aria-label="Close thread">
+          <button type="button" onClick={onClose} className="h-9 w-9 inline-flex items-center justify-center rounded-md hover:bg-muted" aria-label={t("chat.thread.close")}>
             <X className="w-4 h-4" />
           </button>
         )}
@@ -268,13 +269,13 @@ export function ThreadPanel({
         />
         <div className="flex items-center gap-3 px-4 my-3 text-xs text-muted-foreground">
           <span>
-            {replies.length} {replies.length === 1 ? "reply" : "replies"}
+            {t("chat.row.replies", { count: replies.length })}
           </span>
           <span className="h-px flex-1 bg-border" />
         </div>
         {loading ? (
           <div className="flex justify-center py-6 text-muted-foreground" role="status">
-            <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none mr-2" aria-hidden="true" /> Loading replies…
+            <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none mr-2" aria-hidden="true" /> {t("chat.thread.loadingReplies")}
           </div>
         ) : (
           <ul className="list-none m-0 p-0" aria-live="polite" aria-relevant="additions">
@@ -307,7 +308,7 @@ export function ThreadPanel({
         ref={composerRef}
         channelKey={`thread-${parent.id}`}
         compact
-        placeholder="Reply in thread…"
+        placeholder={t("chat.thread.placeholder")}
         onSend={(text, files) => {
           files.forEach((f) => void sendFile(f));
           if (text) void sendText(text);

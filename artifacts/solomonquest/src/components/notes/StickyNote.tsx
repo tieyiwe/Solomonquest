@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { X, Pin } from "lucide-react";
 import { useNotes } from "./NotesContext";
 import type { Note } from "./types";
+import { t } from "@/i18n";
 
 const MIN_WIDTH = 180;
 const MIN_HEIGHT = 160;
@@ -85,13 +86,13 @@ export function StickyNote({ note }: { note: Note }) {
       >
         <div className="flex items-center gap-1.5 text-xs font-medium text-foreground/80 truncate">
           <Pin className="h-3 w-3 shrink-0" />
-          <span className="truncate">{note.title || "Sticky note"}</span>
+          <span className="truncate">{note.title || t("notes.stickyNote")}</span>
         </div>
         {note.permission === "owner" && (
           <button
             onClick={() => updateNote(note.id, { is_sticky: false })}
             className="text-muted-foreground hover:text-foreground shrink-0"
-            title="Unpin from screen"
+            title={t("notes.unpin")}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -102,7 +103,7 @@ export function StickyNote({ note }: { note: Note }) {
         value={note.content}
         onChange={(e) => canEdit && updateNote(note.id, { content: e.target.value })}
         readOnly={!canEdit}
-        placeholder="Write something..."
+        placeholder={t("notes.writeSomething")}
         className="flex-1 resize-none bg-transparent p-2.5 text-sm outline-none placeholder:text-muted-foreground/70"
       />
 

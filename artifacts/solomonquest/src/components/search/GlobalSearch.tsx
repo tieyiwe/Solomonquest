@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/command";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
+import { t } from "@/i18n";
 
 interface UserResult {
   type: "user";
@@ -155,31 +156,31 @@ export function GlobalSearch() {
         size="icon"
         className="rounded-full shrink-0"
         onClick={() => setOpen(true)}
-        aria-label="Search"
+        aria-label={t("search.open")}
       >
         <Search className="h-5 w-5 text-muted-foreground" />
       </Button>
 
       <CommandDialog open={open} onOpenChange={(o) => (o ? setOpen(true) : closeAndReset())}>
         <CommandInput
-          placeholder="Search users, courses, submissions…"
+          placeholder={t("search.placeholder")}
           value={query}
           onValueChange={setQuery}
         />
         <CommandList>
           {trimmedQuery.length < 2 ? (
-            <CommandEmpty>Type at least 2 characters to search.</CommandEmpty>
+            <CommandEmpty>{t("search.minChars")}</CommandEmpty>
           ) : isLoading ? (
             <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Searching…
+              {t("search.searching")}
             </div>
           ) : !hasAnyResults ? (
-            <CommandEmpty>No results for &ldquo;{trimmedQuery}&rdquo;.</CommandEmpty>
+            <CommandEmpty>{t("search.noResults", { query: trimmedQuery })}</CommandEmpty>
           ) : (
             <>
               {results.users.length > 0 && (
-                <CommandGroup heading="Users">
+                <CommandGroup heading={t("search.users")}>
                   {results.users.map((r) => {
                     const href = userHref(user?.role);
                     return (
@@ -201,7 +202,7 @@ export function GlobalSearch() {
               )}
 
               {results.courses.length > 0 && (
-                <CommandGroup heading="Courses">
+                <CommandGroup heading={t("search.courses")}>
                   {results.courses.map((r) => (
                     <CommandItem
                       key={`course-${r.id}`}
@@ -219,7 +220,7 @@ export function GlobalSearch() {
               )}
 
               {results.submissions.length > 0 && (
-                <CommandGroup heading="Submissions">
+                <CommandGroup heading={t("search.submissions")}>
                   {results.submissions.map((r) => {
                     const href = submissionHref(user?.role, r);
                     return (

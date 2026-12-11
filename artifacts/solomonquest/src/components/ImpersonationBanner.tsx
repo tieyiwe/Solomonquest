@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
 import { Eye, X } from "lucide-react";
 import { getImpersonationTarget, returnToOrigin, type ImpersonationTarget } from "@/lib/impersonation";
+import { t } from "@/i18n";
+import { tRich } from "@/components/common/RichText";
+import { roleLabel } from "@/lib/roleHome";
 
-const ROLE_LABELS: Record<string, string> = {
-  teacher: "Teacher",
-  staff: "Staff",
-  student: "Student",
-};
 
 export function ImpersonationBanner() {
   const [target, setTarget] = useState<ImpersonationTarget | null>(null);
@@ -30,7 +28,7 @@ export function ImpersonationBanner() {
       <div className="fixed top-0 inset-x-0 z-[9999] flex items-center justify-center gap-3 bg-warning text-warning-foreground px-4 py-2 text-sm font-medium shadow-md">
         <Eye className="w-4 h-4 shrink-0" />
         <span>
-          Viewing as <strong>{target.name}</strong> ({ROLE_LABELS[target.role] ?? target.role})
+          {tRich("layout.impersonation.viewingAs", { name: <strong>{target.name}</strong> }, { role: roleLabel(target.role) })}
         </span>
         <button
           onClick={async () => {
@@ -45,7 +43,7 @@ export function ImpersonationBanner() {
           className="ml-2 inline-flex items-center gap-1 bg-warning/10 hover:bg-warning/20 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-60"
         >
           <X className="w-3.5 h-3.5" />
-          {returning ? "Returning…" : "Return to My Account"}
+          {returning ? t("layout.impersonation.returning") : t("layout.impersonation.return")}
         </button>
       </div>
       {/* Reserves the space the fixed banner above now occupies so it

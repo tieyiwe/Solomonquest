@@ -1,0 +1,10 @@
+{
+  "open": "Buscar",
+  "placeholder": "Buscar usuarios, cursos, entregas…",
+  "minChars": "Escribe al menos 2 caracteres para buscar.",
+  "searching": "Buscando…",
+  "noResults": "No hay resultados para “{{query}}”.",
+  "users": "Usuarios",
+  "courses": "Cursos",
+  "submissions": "Entregas"
+}

@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import type { Channel, ChatMessage } from "./types";
+import { t } from "@/i18n";
 
 export async function getToken(): Promise<string> {
   const { data } = await supabase.auth.getSession();
@@ -118,10 +119,10 @@ export async function uploadAttachment(
         onProgress(100);
         resolve(normalizeMessage(body));
       } else {
-        reject(new Error(body.error ?? `Upload failed (${xhr.status})`));
+        reject(new Error(body.error ?? t("chat.errors.uploadFailedStatus", { status: xhr.status })));
       }
     };
-    xhr.onerror = () => reject(new Error("Network error — file not sent"));
+    xhr.onerror = () => reject(new Error(t("chat.errors.networkFileNotSent")));
     const form = new FormData();
     form.append("file", file);
     if (threadParentId) form.append("threadParentId", threadParentId);

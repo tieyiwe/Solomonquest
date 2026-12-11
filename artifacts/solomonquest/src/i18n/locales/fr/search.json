@@ -1,0 +1,10 @@
+{
+  "open": "Rechercher",
+  "placeholder": "Rechercher des utilisateurs, cours, rendus…",
+  "minChars": "Saisissez au moins 2 caractères pour rechercher.",
+  "searching": "Recherche…",
+  "noResults": "Aucun résultat pour « {{query}} ».",
+  "users": "Utilisateurs",
+  "courses": "Cours",
+  "submissions": "Rendus"
+}

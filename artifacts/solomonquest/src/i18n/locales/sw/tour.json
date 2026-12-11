@@ -1,0 +1,226 @@
+{
+  "quickTour": "Ziara fupi",
+  "stepOf": "{{current}} / {{total}}",
+  "close": "Funga ziara",
+  "goToStep": "Nenda hatua ya {{n}}",
+  "skip": "Ruka ziara",
+  "getStarted": "Anza 🚀",
+  "admin": {
+    "s1": {
+      "title": "Karibu, Msimamizi! 🎉",
+      "description": "Wewe ndiye unayesimamia. Ziara hii fupi itakuonyesha maeneo muhimu ya dashibodi yako ili usimamie shule yako kwa kujiamini."
+    },
+    "s2": {
+      "title": "Muhtasari wa dashibodi yako",
+      "description": "Muhtasari ni kituo chako cha udhibiti. Ona takwimu za usajili, kozi hai, maombi yanayosubiri na shughuli za hivi karibuni kwa haraka.",
+      "tip": "Angalia ukurasa huu kila siku ili ufuatilie shughuli za shule yako."
+    },
+    "s3": {
+      "title": "Simamia watumiaji wako",
+      "description": "Katika sehemu ya Watumiaji unaona wanafunzi, walimu na wafanyakazi wote. Alika walimu wapya, kagua wasifu wa wanafunzi na simamia majukumu.",
+      "tip": "Tumia kitufe cha kualika kutuma mialiko kwa barua pepe kwa walimu na wafanyakazi."
+    },
+    "s4": {
+      "title": "Unda na simamia kozi",
+      "description": "Sehemu ya Kozi inakuruhusu kuunda kozi, kuwapangia walimu, kuweka ratiba na kusajili wanafunzi.",
+      "tip": "Mpangie mwalimu kozi kabla ya kuichapisha kwa wanafunzi."
+    },
+    "s5": {
+      "title": "Kagua maombi ya udahili",
+      "description": "Maombi ya wanafunzi watarajiwa hufika hapa. Yakague, yakubali au yakatae na uwageuze waliokubaliwa kuwa wanafunzi waliosajiliwa.",
+      "tip": "Kubali maombi mengi kwa pamoja kwa kuchagua safu kadhaa."
+    },
+    "s6": {
+      "title": "Utambulisho na mipangilio ya shule",
+      "description": "Badilisha jina, nembo, bango na rangi kuu ya shule yako. Bango lako linaonekana kwenye sehemu ya Gundua Shule ya ukurasa wa mwanzo.",
+      "tip": "Pakia bango — linaonekana kwenye kadi ya umma ya shule ambayo wanafunzi wanaiona."
+    },
+    "s7": {
+      "title": "Takwimu na ripoti",
+      "description": "Fuatilia mahudhurio, mgawanyo wa alama na maendeleo ya wanafunzi katika sehemu ya Takwimu. Hamisha ripoti kwa wadau.",
+      "tip": "Nenda Dashibodi → Takwimu kwenye upau wa pembeni kuona chati za kina."
+    },
+    "s8": {
+      "title": "Uko tayari! 🚀",
+      "description": "Sasa unaifahamu paneli ya msimamizi. Kumbuka, Kituo cha msaada (kitufe cha ?) kinapatikana wakati wote ukihitaji mwongozo kuhusu kazi yoyote."
+    }
+  },
+  "teacher": {
+    "s1": {
+      "title": "Karibu, Mwalimu! 📚",
+      "description": "Ziara hii fupi inakuonyesha zana utakazotumia kila siku kufundisha, kusahihisha na kuwasiliana na wanafunzi wako."
+    },
+    "s2": {
+      "title": "Muhtasari wa ufundishaji wako",
+      "description": "Muhtasari unaonyesha kozi zako, tarehe za mwisho zijazo, kazi ambazo hazijasahihishwa na shughuli za wanafunzi katika madarasa yako yote.",
+      "tip": "Kengele ya arifa inakujulisha wanafunzi wanapowasilisha kazi au kuuliza maswali."
+    },
+    "s3": {
+      "title": "Kozi zako",
+      "description": "Sehemu ya Kozi zangu hufunguka kwenye upau wa pembeni kuonyesha kila kozi unayofundisha. Bofya kozi ili kusimamia masomo, nyenzo na wanafunzi wake.",
+      "tip": "Ongeza nyenzo za somo kwenye ukurasa wa kozi chini ya kichupo cha Nyenzo."
+    },
+    "s4": {
+      "title": "Unda na sahihisha kazi",
+      "description": "Katika Kazi unaweza kuunda kazi, kuweka tarehe za mwisho na kusahihisha kazi zilizowasilishwa. Wanafunzi hujulishwa kiotomatiki unapochapisha kazi mpya.",
+      "tip": "Tumia kipengele cha rubriki kutoa maoni thabiti na ya haki."
+    },
+    "s5": {
+      "title": "Daftari la alama",
+      "description": "Daftari la alama linakupa jedwali kamili la alama za kila mwanafunzi kwa kazi zote. Hariri alama moja kwa moja kwenye visanduku.",
+      "tip": "Bofya kisanduku kuweka au kubadilisha alama. Mabadiliko huhifadhiwa kiotomatiki."
+    },
+    "s6": {
+      "title": "Rasilimali na nyenzo",
+      "description": "Pakia PDF, slaidi, video na viungo kwenye sehemu ya Rasilimali. Wanafunzi wa kozi zako wanaweza kuzipakua wakati wowote.",
+      "tip": "Panga rasilimali kwa kozi ukitumia kichujio kilicho juu ya ukurasa."
+    },
+    "s7": {
+      "title": "Uko tayari kufundisha! 🌟",
+      "description": "Darasa lako liko tayari. Unahitaji msaada kuhusu jambo fulani? Bofya kitufe cha ? wakati wowote kufungua Kituo cha msaada."
+    }
+  },
+  "student": {
+    "s1": {
+      "title": "Karibu SolomonQuest! 🎓",
+      "description": "Sasa umesajiliwa. Ziara hii itakusaidia kupata kozi zako, kuwasilisha kazi, kuangalia alama zako na kuungana na wanafunzi wenzako."
+    },
+    "s2": {
+      "title": "Muhtasari wako",
+      "description": "Muhtasari wako unaonyesha tarehe za mwisho zijazo, kozi zako, matangazo ya hivi karibuni na wastani wa alama zako — vyote mahali pamoja.",
+      "tip": "Angalia ukurasa huu kila asubuhi kuona kinachotakiwa leo."
+    },
+    "s3": {
+      "title": "Fikia kozi zako",
+      "description": "Bofya kozi yoyote kufungua maudhui yake: masomo ya video, maelezo ya mihadhara, nyenzo za kusoma na viungo vya vipindi vya moja kwa moja viko ndani.",
+      "tip": "Mwalimu wako anaweza kuchapisha nyenzo mpya katika muhula — angalia mara kwa mara."
+    },
+    "s4": {
+      "title": "Wasilisha kazi",
+      "description": "Kazi inaonyesha kila kitu ambacho walimu wako wametoa. Bofya kazi kusoma maelekezo na uwasilishe kazi yako kabla ya tarehe ya mwisho.",
+      "tip": "Utapata arifa mwalimu wako akisahihisha kazi yako."
+    },
+    "s5": {
+      "title": "Tazama nakala ya alama zako",
+      "description": "Nakala yako ya alama inaonyesha alama zako rasmi kwa kila kozi. Ipakue kama PDF kuishiriki na waajiri au taasisi nyingine.",
+      "tip": "Wasimamizi wanaweza kuthibitisha nakala yako kwa kutumia kiungo cha uthibitisho cha umma."
+    },
+    "s6": {
+      "title": "Shiriki kwenye jukwaa",
+      "description": "Jukwaa ni mahali walimu huchapisha matangazo na mijadala. Uliza maswali, shiriki mawazo na jibu machapisho — wanafunzi wenzako na walimu wanaweza kujibu.",
+      "tip": "Utajulishwa mtu akijibu mada uliyoshiriki."
+    },
+    "s7": {
+      "title": "Uko tayari! 🌟",
+      "description": "Safari yako ya kujifunza inaanza sasa. Ukihitaji msaada kutumia jukwaa, bofya kitufe cha ? kufungua Kituo cha msaada."
+    }
+  },
+  "parent": {
+    "s1": {
+      "title": "Karibu SolomonQuest! 👋",
+      "description": "Akaunti yako imeunganishwa na kumbukumbu za mtoto wako. Ziara hii fupi inakuonyesha mahali pa kuangalia alama, mahudhurio na ada zake."
+    },
+    "s2": {
+      "title": "Watoto wangu",
+      "description": "Kila mtoto aliyeunganishwa na akaunti yako anaonekana hapa kwenye kadi yake — ukiwa na zaidi ya mmoja, utaona taarifa zao kando kwa kando.",
+      "tip": "Humwoni mtoto wako? Wasiliana na ofisi ya utawala ya shule ili aunganishwe na akaunti yako."
+    },
+    "s3": {
+      "title": "Alama na mahudhurio",
+      "description": "Kadi ya kila mtoto inaonyesha alama zake za hivi karibuni na muhtasari wa mahudhurio ya siku 30 (yupo, hayupo, amechelewa)."
+    },
+    "s4": {
+      "title": "Ada kwa haraka",
+      "description": "Ona kiasi cha ada na hali ya malipo ya kila mtoto moja kwa moja kwenye kadi yake — bila kutafuta ukurasa mwingine wa malipo."
+    },
+    "s5": {
+      "title": "Uko tayari! 🎯",
+      "description": "Hayo ndiyo mambo muhimu. Bofya kitufe cha ? wakati wowote kufungua Kituo cha msaada kwa miongozo ya kina zaidi."
+    }
+  },
+  "staff": {
+    "s1": {
+      "title": "Karibu, Mfanyakazi! 👋",
+      "description": "Kama mfanyakazi una ufikiaji wa kozi, rasilimali, mijadala ya jukwaa na mawasiliano na wanafunzi. Tuone unachoweza kufanya."
+    },
+    "s2": {
+      "title": "Muhtasari wa mfanyakazi",
+      "description": "Muhtasari wako unaonyesha kozi zako, matukio yajayo na kazi zinazosubiri ulizopewa na wasimamizi."
+    },
+    "s3": {
+      "title": "Shiriki mijadala ya jukwaa",
+      "description": "Shirikiana na wanafunzi na walimu kwenye Jukwaa. Jibu, shiriki viungo na jibu mijadala ili kusaidia jumuiya ya kujifunza.",
+      "tip": "Mada zilizobandikwa juu ya jukwaa ni matangazo muhimu — zisome kwanza."
+    },
+    "s4": {
+      "title": "Uko tayari! 🎯",
+      "description": "Dashibodi yako ya mfanyakazi iko hewani. Tumia kitufe cha ? wakati wowote kufungua Kituo cha msaada chenye miongozo ya hatua kwa hatua."
+    }
+  },
+  "demo": {
+    "students": "Wanafunzi",
+    "status": "Hali",
+    "pending": "Inasubiri",
+    "teachers": "Walimu",
+    "courseName": "Jina la kozi",
+    "active": "Hai",
+    "draft": "Rasimu",
+    "applicant": "Mwombaji",
+    "approved": "Amekubaliwa",
+    "rejected": "Amekataliwa",
+    "mySchool": "Shule yangu",
+    "setYourBranding": "Weka utambulisho wako",
+    "weeklyEngagement": "Ushiriki wa kila wiki",
+    "readyToManageYourSchool": "Tayari kusimamia shule yako!",
+    "ungraded": "Hazijasahihishwa",
+    "thisWeek": "Wiki hii",
+    "course": "Kozi",
+    "assignment": "Kazi",
+    "due": "Mwisho",
+    "grade": "Alama",
+    "student": "Mwanafunzi",
+    "essay": "Insha",
+    "quiz": "Jaribio",
+    "avg": "Wastani",
+    "happyTeaching": "Ufundishaji mwema!",
+    "dueSoon": "Karibu na mwisho",
+    "avgGrade": "Wastani wa alama",
+    "messages": "Jumbe",
+    "progress": "Maendeleo",
+    "task": "Kazi",
+    "submitted": "Imewasilishwa",
+    "goodLuckWithYourStudies": "Kila la heri katika masomo yako!",
+    "recentGrades": "Alama za hivi karibuni",
+    "attendance": "Mahudhurio",
+    "present": "Yupo",
+    "tuition": "Ada",
+    "paid": "Imelipwa",
+    "welcomeToSolomonquest": "Karibu SolomonQuest!",
+    "staffOverview": "Muhtasari wa mfanyakazi",
+    "welcomeToTheTeam": "Karibu kwenye timu!",
+    "settingsBranding": "Mipangilio → Utambulisho",
+    "clickToReadReply": "Bofya kusoma na kujibu",
+    "mathematics101": "Hisabati 101",
+    "englishLit": "Fasihi ya Kiingereza",
+    "physicsA": "Fizikia A",
+    "maths101": "Hisabati 101",
+    "essay1": "Insha #1",
+    "quiz3": "Jaribio 3",
+    "project": "Mradi",
+    "algebraQuiz": "Jaribio la aljebra",
+    "essayDraft": "Rasimu ya insha",
+    "lectureSlidespdf": "Slaidi za mhadhara.pdf",
+    "readingListdocx": "Orodha ya kusoma.docx",
+    "labGuidepdf": "Mwongozo wa maabara.pdf",
+    "welcomeToTheClass": "📌 Karibuni darasani!",
+    "week3ReadingGuide": "Mwongozo wa kusoma wiki ya 3",
+    "assignment2Tips": "Vidokezo vya kazi #2",
+    "staffAnnouncements": "📌 Matangazo ya wafanyakazi",
+    "qaEnrollmentHelp": "Maswali: msaada wa usajili",
+    "timetableUpdate": "Mabadiliko ya ratiba",
+    "clickHelp": "Bofya kitufe cha {{q}} wakati wowote kupata msaada",
+    "repliesReactions": "majibu 3 · maoni 5",
+    "enrolled_one": "{{count}} amesajiliwa",
+    "enrolled_other": "{{count}} wamesajiliwa"
+  }
+}

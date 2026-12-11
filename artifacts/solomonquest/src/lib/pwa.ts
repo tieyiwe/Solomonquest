@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { CheckCircle2 } from "lucide-react";
 import { createElement } from "react";
+import { t } from "@/i18n";
 
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const JUST_UPDATED_KEY = "sq_pwa_just_updated";
@@ -72,10 +73,10 @@ function notifyUpdateReady(registration: ServiceWorkerRegistration) {
   if (updateToastShown) return;
   updateToastShown = true;
 
-  toast("New updates are available", {
+  toast(t("ui.pwa.updatesAvailable"), {
     duration: Infinity,
     action: {
-      label: "Refresh",
+      label: t("ui.pwa.refresh"),
       onClick: () => {
         registration.waiting?.postMessage({ type: "SKIP_WAITING" });
       },
@@ -92,7 +93,7 @@ function showUpdatedConfirmationIfPending() {
     return;
   }
 
-  toast.success("Updated", {
+  toast.success(t("ui.pwa.updated"), {
     icon: createElement(CheckCircle2, { className: "h-4 w-4" }),
     duration: 2500,
   });

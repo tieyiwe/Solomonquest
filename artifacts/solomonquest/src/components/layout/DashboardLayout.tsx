@@ -10,6 +10,8 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useGetMySchool } from "@workspace/api-client-react";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { navItemClass } from "@/components/layout/navStyles";
+import { roleLabel } from "@/lib/roleHome";
+import { t } from "@/i18n";
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, signOut } = useAuth();
@@ -29,22 +31,22 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   };
 
   const adminLinks = [
-    { href: "/dashboard/admin", label: "Overview", icon: LayoutDashboard },
-    { href: "/dashboard/admin/users", label: "Users", icon: Users },
-    { href: "/dashboard/admin/courses", label: "Courses", icon: BookOpen },
-    { href: "/dashboard/admin/admissions", label: "Admissions", icon: CheckSquare },
-    { href: "/dashboard/admin/resources", label: "Resources", icon: FolderOpen },
-    { href: "/dashboard/admin/settings", label: "Settings", icon: Settings },
+    { href: "/dashboard/admin", label: t("nav.overview"), icon: LayoutDashboard },
+    { href: "/dashboard/admin/users", label: t("nav.users"), icon: Users },
+    { href: "/dashboard/admin/courses", label: t("nav.courses"), icon: BookOpen },
+    { href: "/dashboard/admin/admissions", label: t("nav.admissions"), icon: CheckSquare },
+    { href: "/dashboard/admin/resources", label: t("nav.resources"), icon: FolderOpen },
+    { href: "/dashboard/admin/settings", label: t("nav.settings"), icon: Settings },
   ];
 
   const teacherLinks = [
-    { href: "/dashboard/teacher", label: "Overview", icon: LayoutDashboard },
-    { href: "/dashboard/teacher/gradebook", label: "Gradebook", icon: ClipboardList },
+    { href: "/dashboard/teacher", label: t("nav.overview"), icon: LayoutDashboard },
+    { href: "/dashboard/teacher/gradebook", label: t("nav.gradebook"), icon: ClipboardList },
   ];
 
   const studentLinks = [
-    { href: "/dashboard/student", label: "Overview", icon: LayoutDashboard },
-    { href: "/dashboard/student/assignments", label: "Assignments", icon: CheckSquare },
+    { href: "/dashboard/student", label: t("nav.overview"), icon: LayoutDashboard },
+    { href: "/dashboard/student/assignments", label: t("nav.assignments"), icon: CheckSquare },
   ];
 
   const getLinks = () => {
@@ -100,14 +102,14 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             </Avatar>
             <div className="flex flex-col overflow-hidden">
               <span className="text-sm font-medium text-sidebar-accent-foreground truncate">{user?.firstName} {user?.lastName}</span>
-              <span className="text-xs text-sidebar-foreground/60 capitalize truncate">{user?.role?.replace("_", " ")}</span>
+              <span className="text-xs text-sidebar-foreground/60 truncate">{roleLabel(user?.role)}</span>
             </div>
           </div>
           <Button variant="ghost" className="w-full justify-start text-sidebar-foreground/70 hover:text-destructive hover:bg-destructive/15" onClick={signOut}>
             <LogOut className="mr-2 h-4 w-4" />
-            Sign Out
+            {t("layout.signOut")}
           </Button>
-          <p className="text-center text-[8px] text-sidebar-foreground/40 tracking-[0.2em] uppercase mt-2">Powered by TIBLOGICS</p>
+          <p className="text-center text-[8px] text-sidebar-foreground/40 tracking-[0.2em] uppercase mt-2">{t("layout.poweredBy")}</p>
         </div>
       </aside>
 
@@ -118,7 +120,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-2 md:hidden">
             <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
               <SheetTrigger asChild>
-                <Button aria-label="Open menu" variant="ghost" size="icon" className="shrink-0">
+                <Button aria-label={t("layout.openMenu")} variant="ghost" size="icon" className="shrink-0">
                   <Menu className="h-5 w-5" />
                 </Button>
               </SheetTrigger>
@@ -137,11 +139,11 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           </div>
           
           <div className="hidden md:flex font-semibold text-foreground">
-            Dashboard
+            {t("layout.dashboard")}
           </div>
 
           <div className="flex items-center gap-2 ml-auto">
-            <Button aria-label="Notifications" variant="ghost" size="icon" className="rounded-full">
+            <Button aria-label={t("layout.notifications")} variant="ghost" size="icon" className="rounded-full">
               <Bell className="h-5 w-5 text-muted-foreground" />
             </Button>
             <div className="md:hidden">

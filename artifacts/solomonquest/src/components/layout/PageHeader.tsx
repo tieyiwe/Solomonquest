@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { Link } from "wouter";
 import { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
 
 interface PageHeaderProps {
   title: ReactNode;
@@ -29,7 +30,7 @@ export default function PageHeader({ title, description, icon: Icon, backHref, a
         {backHref && (
           <Link
             href={backHref}
-            aria-label="Back"
+            aria-label={t("common.back")}
             className="mt-0.5 p-2 -ml-2 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           >
             <ArrowLeft className="h-5 w-5" />

@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { EmojiPopover } from "./EmojiPicker";
 import { fileExtension, formatFileSize } from "./format";
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_LABEL } from "@/lib/uploadPolicy";
+import { t } from "@/i18n";
+import { tRich } from "@/components/common/RichText";
 
 // 10 MB, same as the server (api-server lib/uploadLimits.ts).
 export const MAX_ATTACHMENT_BYTES = ATTACHMENT_MAX_BYTES;
@@ -121,7 +123,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       const ok: Pending[] = [];
       for (const f of files) {
         if (f.size > MAX_ATTACHMENT_BYTES) {
-          toast.error(`${f.name} is larger than ${ATTACHMENT_MAX_LABEL}. Share a link to it instead.`);
+          toast.error(t("chat.composer.tooLarge", { name: f.name, max: ATTACHMENT_MAX_LABEL }));
           continue;
         }
         ok.push({
@@ -132,7 +134,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       }
       setPending((prev) => {
         const next = [...prev, ...ok];
-        if (next.length > MAX_PENDING) toast.error(`You can attach up to ${MAX_PENDING} files at once`);
+        if (next.length > MAX_PENDING) toast.error(t("chat.composer.tooMany", { count: MAX_PENDING }));
         next.slice(MAX_PENDING).forEach((x) => x.preview && URL.revokeObjectURL(x.preview));
         return next.slice(0, MAX_PENDING);
       });
@@ -230,13 +232,13 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       {editing && (
         <div className="flex items-center gap-2 mb-2 px-3 py-1.5 rounded-lg bg-gold/15 border border-gold/40 text-sm">
           <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span className="font-medium">Editing message</span>
-          <span className="hidden md:inline text-xs text-muted-foreground">Enter to save · Esc to cancel</span>
+          <span className="font-medium">{t("chat.composer.editing")}</span>
+          <span className="hidden md:inline text-xs text-muted-foreground">{t("chat.composer.editingHint")}</span>
           <button
             type="button"
             onClick={onCancelEdit}
             className="ml-auto h-8 w-8 inline-flex items-center justify-center rounded-full hover:bg-muted"
-            aria-label="Cancel editing"
+            aria-label={t("chat.composer.cancelEditing")}
           >
             <X className="w-4 h-4" />
           </button>
@@ -244,7 +246,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       )}
 
       {pending.length > 0 && (
-        <ul className="flex gap-2 mb-2 overflow-x-auto no-scrollbar pb-1" aria-label="Attachments to send">
+        <ul className="flex gap-2 mb-2 overflow-x-auto no-scrollbar pb-1" aria-label={t("chat.composer.attachmentsToSend")}>
           {pending.map((p) => (
             <li key={p.id} className="relative shrink-0 flex items-center gap-2 rounded-xl border bg-card pl-1.5 pr-9 py-1.5 max-w-[220px]">
               {p.preview ? (
@@ -263,7 +265,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 type="button"
                 onClick={() => removePending(p.id)}
                 className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 inline-flex items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label={`Remove ${p.file.name}`}
+                aria-label={t("chat.composer.remove", { name: p.file.name })}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -295,8 +297,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               className={iconBtn}
               onClick={() => fileRef.current?.click()}
               disabled={disabled || !!editing}
-              aria-label="Attach files"
-              title="Attach files"
+              aria-label={t("chat.composer.attachFiles")}
+              title={t("chat.composer.attachFiles")}
             >
               <Paperclip className="w-5 h-5 md:w-[18px] md:h-[18px]" />
             </button>
@@ -343,7 +345,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             } else setText((t) => t + emoji);
           }}
           trigger={
-            <button type="button" className={iconBtn} aria-label="Insert emoji" title="Insert emoji">
+            <button type="button" className={iconBtn} aria-label={t("chat.composer.insertEmoji")} title={t("chat.composer.insertEmoji")}>
               <Smile className="w-5 h-5 md:w-[18px] md:h-[18px]" />
             </button>
           }
@@ -353,16 +355,19 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           onClick={submit}
           disabled={!canSend}
           className="flex-shrink-0 h-10 w-10 md:h-9 md:w-9 inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm hover:opacity-90 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          aria-label={editing ? "Save edit" : "Send message"}
-          title={editing ? "Save" : "Send"}
+          aria-label={editing ? t("chat.composer.saveEdit") : t("chat.composer.sendMessage")}
+          title={editing ? t("common.save") : t("common.send")}
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" /> : <SendHorizontal className="w-[18px] h-[18px]" />}
         </button>
       </div>
       {!compact && (
         <p id={`composer-hint-${channelKey}`} className="hidden md:block truncate text-[11px] text-muted-foreground mt-1.5 pl-3">
-          <kbd className="font-sans font-semibold">Enter</kbd> to send · <kbd className="font-sans font-semibold">Shift+Enter</kbd> new line ·
-          paste or drop files to attach{onEditLast ? " · ↑ edits your last message" : ""}
+          {tRich("chat.composer.hint", {
+            enter: <kbd className="font-sans font-semibold">Enter</kbd>,
+            shiftEnter: <kbd className="font-sans font-semibold">Shift+Enter</kbd>,
+          })}
+          {onEditLast ? t("chat.composer.hintEditLast") : ""}
         </p>
       )}
     </div>

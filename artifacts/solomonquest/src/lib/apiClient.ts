@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { t } from "@/i18n";
 
 /** Thrown by apiJson for non-2xx responses; `message` is the API's `error`. */
 export class ApiError extends Error {
@@ -28,6 +29,6 @@ export async function apiJson<T = unknown>(url: string, options: RequestInit & {
   });
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, (body as { error?: string })?.error ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new ApiError(res.status, (body as { error?: string })?.error ?? t("ui.lib.requestFailed", { status: res.status }));
   return body as T;
 }

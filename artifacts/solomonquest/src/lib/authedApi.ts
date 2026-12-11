@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { t } from "@/i18n";
 
 /** JSON fetch against /api with the current session's bearer token. Throws with the API's error message. */
 export async function authedApi<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
@@ -13,7 +14,7 @@ export async function authedApi<T = unknown>(path: string, init: RequestInit = {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    const err = new Error(body.error ?? `Request failed (${res.status})`) as Error & { status?: number };
+    const err = new Error(body.error ?? t("ui.lib.requestFailed", { status: res.status })) as Error & { status?: number };
     err.status = res.status;
     throw err;
   }

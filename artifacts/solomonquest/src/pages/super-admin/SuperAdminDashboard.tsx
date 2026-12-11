@@ -52,6 +52,9 @@ import {
   UploadCloud,
   Bot,
 } from "lucide-react";
+import { getLocale, hasKey, t } from "@/i18n";
+import { formatDate, formatDateTime, formatMoneyCents, formatNumber, formatTime } from "@/i18n/format";
+import { tRich } from "@/components/common/RichText";
 
 async function apiFetch(url: string, options: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
@@ -260,14 +263,15 @@ interface AdvancedSettings {
   };
 }
 
+/** Feature key → translation key (translated at render). */
 const ADVANCED_FEATURE_LABELS: Record<string, string> = {
-  chat: "Chat",
-  video_calls: "Video Calls",
-  forum: "Forum",
-  ai_agent: "AI Assistant",
-  custom_domain: "Custom Domain",
-  notes: "Notes",
-  tuition: "Tuition & Payments",
+  chat: "superAdmin.featureNames.chat",
+  video_calls: "superAdmin.featureNames.video_calls",
+  forum: "superAdmin.featureNames.forum",
+  ai_agent: "superAdmin.featureNames.ai_agent",
+  custom_domain: "superAdmin.featureNames.custom_domain",
+  notes: "superAdmin.featureNames.notes",
+  tuition: "superAdmin.featureNames.tuition",
 };
 
 const ROLE_COLORS: Record<string, string> = {
@@ -323,7 +327,7 @@ export default function SuperAdminDashboard() {
       if (!res.ok) throw new Error();
       setSchoolRequests(await res.json());
     } catch {
-      toast.error("Failed to load school requests");
+      toast.error(t("superAdmin.failedToLoadSchoolRequests"));
     } finally {
       setSchoolRequestsLoading(false);
     }
@@ -336,13 +340,13 @@ export default function SuperAdminDashboard() {
       const res = await apiFetch(`/api/school-requests/${approveSchoolRequestDialog.id}/approve`, { method: "POST" });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to approve");
+        throw new Error(err.error || t("superAdmin.failedToApprove"));
       }
-      toast.success(`"${approveSchoolRequestDialog.suggestedSchoolName}" was created.`);
+      toast.success(t("superAdmin.t.schoolCreated", { name: approveSchoolRequestDialog.suggestedSchoolName }));
       setApproveSchoolRequestDialog(null);
       fetchSchoolRequests();
     } catch (err: any) {
-      toast.error(err.message || "Failed to approve request");
+      toast.error(err.message || t("superAdmin.failedToApproveRequest"));
     } finally {
       setApprovingSchoolRequest(false);
     }
@@ -358,14 +362,14 @@ export default function SuperAdminDashboard() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to reject");
+        throw new Error(err.error || t("superAdmin.failedToReject"));
       }
-      toast.success("Request rejected.");
+      toast.success(t("superAdmin.requestRejected"));
       setRejectSchoolRequestDialog(null);
       setRejectSchoolRequestNotes("");
       fetchSchoolRequests();
     } catch (err: any) {
-      toast.error(err.message || "Failed to reject request");
+      toast.error(err.message || t("superAdmin.failedToRejectRequest"));
     } finally {
       setRejectingSchoolRequest(false);
     }
@@ -417,7 +421,7 @@ export default function SuperAdminDashboard() {
       const data = await res.json();
       setUsageSchools(data.schools ?? []);
     } catch {
-      toast.error("Failed to load usage data");
+      toast.error(t("superAdmin.failedToLoadUsageData"));
     } finally {
       setUsageLoading(false);
     }
@@ -432,7 +436,7 @@ export default function SuperAdminDashboard() {
       const data = await res.json();
       setUsageDrilldownUsers(data.users ?? []);
     } catch {
-      toast.error("Failed to load per-user usage");
+      toast.error(t("superAdmin.failedToLoadPerUserUsage"));
       setUsageDrilldownUsers([]);
     } finally {
       setUsageDrilldownLoading(false);
@@ -454,13 +458,13 @@ export default function SuperAdminDashboard() {
       const res = await apiFetch(`/api/super-admin/schools/${quickDeleteDialog.id}/quick-delete`, { method: "DELETE" });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to delete");
+        throw new Error(err.error || t("superAdmin.failedToDelete"));
       }
-      toast.success(`"${quickDeleteDialog.name}" deleted.`);
+      toast.success(t("superAdmin.t.schoolDeletedName", { name: quickDeleteDialog.name }));
       setQuickDeleteDialog(null);
       fetchSchools();
     } catch (err: any) {
-      toast.error(err.message || "Failed to delete school");
+      toast.error(err.message || t("superAdmin.failedToDeleteSchool"));
     } finally {
       setQuickDeleting(false);
     }
@@ -481,14 +485,14 @@ export default function SuperAdminDashboard() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to delete school");
+        throw new Error(err.error || t("superAdmin.failedToDeleteSchool"));
       }
-      toast.success(`"${directDeleteDialog.name}" deleted — restorable for 30 days from the Archive tab.`);
+      toast.success(t("superAdmin.t.schoolArchivedName", { name: directDeleteDialog.name }));
       setDirectDeleteDialog(null);
       setDirectDeleteReason("");
       fetchSchools();
     } catch (err: any) {
-      toast.error(err.message || "Failed to delete school");
+      toast.error(err.message || t("superAdmin.failedToDeleteSchool"));
     } finally {
       setDirectDeleting(false);
     }
@@ -524,11 +528,11 @@ export default function SuperAdminDashboard() {
     setDashboardLoading(true);
     try {
       const res = await apiFetch("/api/super-admin/dashboard");
-      if (!res.ok) throw new Error("Failed to fetch dashboard");
+      if (!res.ok) throw new Error(t("superAdmin.failedToFetchDashboard"));
       const json = await res.json();
       setDashboardData(json);
     } catch {
-      toast.error("Failed to load dashboard data");
+      toast.error(t("superAdmin.failedToLoadDashboardData"));
     } finally {
       setDashboardLoading(false);
     }
@@ -541,7 +545,7 @@ export default function SuperAdminDashboard() {
       if (!res.ok) throw new Error();
       setAnalyticsData(await res.json());
     } catch {
-      toast.error("Failed to load analytics");
+      toast.error(t("superAdmin.failedToLoadAnalytics"));
     } finally {
       setAnalyticsLoading(false);
     }
@@ -555,7 +559,7 @@ export default function SuperAdminDashboard() {
       const raw = (await res.json()) as Array<School & { owner_email?: string | null }>;
       setSchools(raw.map((s) => ({ ...s, ownerEmail: s.owner_email ?? null })));
     } catch {
-      toast.error("Failed to load schools");
+      toast.error(t("superAdmin.failedToLoadSchools"));
     } finally {
       setSchoolsLoading(false);
     }
@@ -568,7 +572,7 @@ export default function SuperAdminDashboard() {
       if (!res.ok) throw new Error();
       setUsers(await res.json());
     } catch {
-      toast.error("Failed to load users");
+      toast.error(t("superAdmin.failedToLoadUsers"));
     } finally {
       setUsersLoading(false);
     }
@@ -581,7 +585,7 @@ export default function SuperAdminDashboard() {
       if (!res.ok) throw new Error();
       setDeletionRequests(await res.json());
     } catch {
-      toast.error("Failed to load deletion requests");
+      toast.error(t("superAdmin.failedToLoadDeletionRequests"));
     } finally {
       setDeletionLoading(false);
     }
@@ -594,7 +598,7 @@ export default function SuperAdminDashboard() {
       if (!res.ok) throw new Error();
       setDomainRequests(await res.json());
     } catch {
-      toast.error("Failed to load domain requests");
+      toast.error(t("superAdmin.failedToLoadDomainRequests"));
     } finally {
       setDomainRequestsLoading(false);
     }
@@ -609,7 +613,7 @@ export default function SuperAdminDashboard() {
       setSubscriptionsSummary(data.summary);
       setSubscriptionSchools(data.schools);
     } catch {
-      toast.error("Failed to load subscriptions");
+      toast.error(t("superAdmin.failedToLoadSubscriptions"));
     } finally {
       setSubscriptionsLoading(false);
     }
@@ -640,13 +644,13 @@ export default function SuperAdminDashboard() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to update subscription");
+        throw new Error(err.error || t("superAdmin.failedToUpdateSubscription"));
       }
-      toast.success("Subscription updated");
+      toast.success(t("superAdmin.subscriptionUpdated"));
       setEditSubscription(null);
       fetchSubscriptions();
     } catch (err: any) {
-      toast.error(err.message || "Failed to update subscription");
+      toast.error(err.message || t("superAdmin.failedToUpdateSubscription"));
     } finally {
       setSavingSubscription(false);
     }
@@ -663,7 +667,7 @@ export default function SuperAdminDashboard() {
         features: data.school?.enabled_features ?? {},
       });
     } catch {
-      toast.error("Failed to load feature flags");
+      toast.error(t("superAdmin.failedToLoadFeatureFlags"));
     }
   };
 
@@ -676,11 +680,11 @@ export default function SuperAdminDashboard() {
         body: JSON.stringify({ enabled_features: featureFlagsDialog.features }),
       });
       if (!res.ok) throw new Error();
-      toast.success("Feature flags updated");
+      toast.success(t("superAdmin.featureFlagsUpdated"));
       setFeatureFlagsDialog(null);
       fetchSchools();
     } catch {
-      toast.error("Failed to update feature flags");
+      toast.error(t("superAdmin.failedToUpdateFeatureFlags"));
     } finally {
       setSavingFeatures(false);
     }
@@ -692,12 +696,12 @@ export default function SuperAdminDashboard() {
       const res = await apiFetch(`/api/super-admin/schools/${schoolId}/custom-domain/approve`, { method: "POST" });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to approve domain");
+        throw new Error(err.error || t("superAdmin.failedToApproveDomain"));
       }
-      toast.success("Domain approved — the school admin has been notified to complete verification");
+      toast.success(t("superAdmin.domainApprovedTheSchoolAdminHas"));
       fetchDomainRequests();
     } catch (err: any) {
-      toast.error(err.message || "Failed to approve domain");
+      toast.error(err.message || t("superAdmin.failedToApproveDomain"));
     } finally {
       setApprovingDomainId(null);
     }
@@ -710,7 +714,7 @@ export default function SuperAdminDashboard() {
       if (!res.ok) throw new Error();
       setArchive(await res.json());
     } catch {
-      toast.error("Failed to load archive");
+      toast.error(t("superAdmin.failedToLoadArchive"));
     } finally {
       setArchiveLoading(false);
     }
@@ -727,7 +731,7 @@ export default function SuperAdminDashboard() {
       if (!res.ok) throw new Error();
       setAuditLogs(await res.json());
     } catch {
-      toast.error("Failed to load audit log");
+      toast.error(t("superAdmin.failedToLoadAuditLog"));
     } finally {
       setAuditLoading(false);
     }
@@ -740,7 +744,7 @@ export default function SuperAdminDashboard() {
       if (!res.ok) throw new Error();
       setSettings(await res.json());
     } catch {
-      toast.error("Failed to load platform settings");
+      toast.error(t("superAdmin.failedToLoadPlatformSettings"));
     } finally {
       setSettingsLoading(false);
     }
@@ -753,7 +757,7 @@ export default function SuperAdminDashboard() {
       if (!res.ok) throw new Error();
       setAdvSettings(await res.json());
     } catch {
-      toast.error("Failed to load advanced settings");
+      toast.error(t("superAdmin.failedToLoadAdvancedSettings"));
     } finally {
       setAdvSettingsLoading(false);
     }
@@ -767,9 +771,9 @@ export default function SuperAdminDashboard() {
         body: JSON.stringify({ key: field, value }),
       });
       if (!res.ok) throw new Error();
-      toast.success("Setting saved");
+      toast.success(t("superAdmin.settingSaved"));
     } catch {
-      toast.error("Failed to save setting");
+      toast.error(t("superAdmin.failedToSaveSetting"));
     } finally {
       setSavingAdvField(null);
     }
@@ -777,7 +781,7 @@ export default function SuperAdminDashboard() {
 
   const handleSendTestEmail = async () => {
     if (!testEmailTo.trim()) {
-      toast.error("Enter an email address");
+      toast.error(t("superAdmin.enterAnEmailAddress"));
       return;
     }
     setSendingTestEmail(true);
@@ -787,10 +791,10 @@ export default function SuperAdminDashboard() {
         body: JSON.stringify({ to: testEmailTo.trim() }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? "Failed to send");
-      toast.success(`Test email sent to ${testEmailTo.trim()}`);
+      if (!res.ok) throw new Error(data.error ?? t("superAdmin.failedToSend"));
+      toast.success(t("superAdmin.t.testEmailSent", { email: testEmailTo.trim() }));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to send test email");
+      toast.error(err instanceof Error ? err.message : t("superAdmin.t.testEmailFailed"));
     } finally {
       setSendingTestEmail(false);
     }
@@ -819,11 +823,11 @@ export default function SuperAdminDashboard() {
     try {
       const res = await apiFetch(`/api/super-admin/schools/${toggleSchoolDialog.id}/toggle-active`, { method: "PATCH" });
       if (!res.ok) throw new Error();
-      toast.success(`School ${toggleSchoolDialog.status === "active" ? "deactivated" : "activated"}`);
+      toast.success(toggleSchoolDialog.status === "active" ? t("superAdmin.t.schoolDeactivated") : t("superAdmin.t.schoolActivated"));
       setToggleSchoolDialog(null);
       fetchSchools();
     } catch {
-      toast.error("Failed to toggle school status");
+      toast.error(t("superAdmin.failedToToggleSchoolStatus"));
     }
   };
 
@@ -835,11 +839,11 @@ export default function SuperAdminDashboard() {
         body: JSON.stringify({ role: changeRoleUser.role }),
       });
       if (!res.ok) throw new Error();
-      toast.success("Role updated");
+      toast.success(t("superAdmin.roleUpdated"));
       setChangeRoleUser(null);
       fetchUsers();
     } catch {
-      toast.error("Failed to change role");
+      toast.error(t("superAdmin.failedToChangeRole"));
     }
   };
 
@@ -851,7 +855,7 @@ export default function SuperAdminDashboard() {
       const { startImpersonation } = await import("@/lib/impersonation");
       await startImpersonation(user.id);
     } catch (err: any) {
-      toast.error(err.message || "Failed to start view-as session");
+      toast.error(err.message || t("superAdmin.failedToStartViewAsSession"));
       setViewingAsId(null);
     }
   };
@@ -860,10 +864,10 @@ export default function SuperAdminDashboard() {
     try {
       const res = await apiFetch(`/api/super-admin/users/${user.id}/suspend`, { method: "PATCH" });
       if (!res.ok) throw new Error();
-      toast.success(user.suspended ? "User unsuspended" : "User suspended");
+      toast.success(user.suspended ? t("superAdmin.t.userUnsuspended") : t("superAdmin.t.userSuspended"));
       fetchUsers();
     } catch {
-      toast.error("Failed to update suspension");
+      toast.error(t("superAdmin.failedToUpdateSuspension"));
     }
   };
 
@@ -872,11 +876,11 @@ export default function SuperAdminDashboard() {
     try {
       const res = await apiFetch(`/api/super-admin/users/${deleteUserDialog.id}`, { method: "DELETE" });
       if (!res.ok) throw new Error();
-      toast.success("User deleted");
+      toast.success(t("superAdmin.userDeleted"));
       setDeleteUserDialog(null);
       fetchUsers();
     } catch {
-      toast.error("Failed to delete user");
+      toast.error(t("superAdmin.failedToDeleteUser"));
     }
   };
 
@@ -885,11 +889,11 @@ export default function SuperAdminDashboard() {
     try {
       const res = await apiFetch(`/api/super-admin/deletion-requests/${approveDialog.id}/approve`, { method: "POST" });
       if (!res.ok) throw new Error();
-      toast.success("Deletion request approved");
+      toast.success(t("superAdmin.deletionRequestApproved"));
       setApproveDialog(null);
       fetchDeletionRequests();
     } catch {
-      toast.error("Failed to approve");
+      toast.error(t("superAdmin.failedToApprove"));
     }
   };
 
@@ -901,12 +905,12 @@ export default function SuperAdminDashboard() {
         body: JSON.stringify({ review_notes: rejectNotes }),
       });
       if (!res.ok) throw new Error();
-      toast.success("Deletion request rejected");
+      toast.success(t("superAdmin.deletionRequestRejected"));
       setRejectDialog(null);
       setRejectNotes("");
       fetchDeletionRequests();
     } catch {
-      toast.error("Failed to reject");
+      toast.error(t("superAdmin.failedToReject"));
     }
   };
 
@@ -915,11 +919,11 @@ export default function SuperAdminDashboard() {
     try {
       const res = await apiFetch(`/api/super-admin/schools/${executeDeletionDialog.schoolId}/execute-deletion`, { method: "POST" });
       if (!res.ok) throw new Error();
-      toast.success("School deleted and moved to archive");
+      toast.success(t("superAdmin.schoolDeletedAndMovedToArchive"));
       setExecuteDeletionDialog(null);
       fetchDeletionRequests();
     } catch {
-      toast.error("Failed to execute deletion");
+      toast.error(t("superAdmin.failedToExecuteDeletion"));
     }
   };
 
@@ -928,11 +932,11 @@ export default function SuperAdminDashboard() {
     try {
       const res = await apiFetch(`/api/super-admin/archive/${restoreDialog.id}/restore`, { method: "POST" });
       if (!res.ok) throw new Error();
-      toast.success("School restored");
+      toast.success(t("superAdmin.schoolRestored"));
       setRestoreDialog(null);
       fetchArchive();
     } catch {
-      toast.error("Failed to restore school");
+      toast.error(t("superAdmin.failedToRestoreSchool"));
     }
   };
 
@@ -944,9 +948,9 @@ export default function SuperAdminDashboard() {
         body: JSON.stringify({ key: field, value }),
       });
       if (!res.ok) throw new Error();
-      toast.success("Setting saved");
+      toast.success(t("superAdmin.settingSaved"));
     } catch {
-      toast.error("Failed to save setting");
+      toast.error(t("superAdmin.failedToSaveSetting"));
     } finally {
       setSavingField(null);
     }
@@ -954,20 +958,20 @@ export default function SuperAdminDashboard() {
 
   // Nav items
   const navItems: Array<{ section: Section; label: string; icon: React.ReactNode; group: string }> = [
-    { section: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={16} />, group: "OVERVIEW" },
-    { section: "analytics", label: "Analytics", icon: <TrendingUp size={16} />, group: "OVERVIEW" },
-    { section: "schools", label: "Schools", icon: <Building2 size={16} />, group: "MANAGEMENT" },
-    { section: "school-requests", label: "School Requests", icon: <Clock size={16} />, group: "MANAGEMENT" },
-    { section: "users", label: "All Users", icon: <Users size={16} />, group: "MANAGEMENT" },
-    { section: "deletion-requests", label: "Deletion Requests", icon: <AlertTriangle size={16} />, group: "MANAGEMENT" },
-    { section: "domain-requests", label: "Domain Requests", icon: <Globe size={16} />, group: "MANAGEMENT" },
-    { section: "subscriptions", label: "Subscriptions", icon: <DollarSign size={16} />, group: "MANAGEMENT" },
-    { section: "usage", label: "Usage & Costs", icon: <Activity size={16} />, group: "MANAGEMENT" },
-    { section: "archive", label: "Archive", icon: <Archive size={16} />, group: "MANAGEMENT" },
-    { section: "audit-log", label: "Audit Log", icon: <FileText size={16} />, group: "SYSTEM" },
-    { section: "platform-settings", label: "Platform Settings", icon: <Settings size={16} />, group: "SYSTEM" },
-    { section: "advanced-settings", label: "Advanced Settings", icon: <SlidersHorizontal size={16} />, group: "SYSTEM" },
-    { section: "profile", label: "My Profile", icon: <Shield size={16} />, group: "ACCOUNT" },
+    { section: "dashboard", label: t("superAdmin.dashboard"), icon: <LayoutDashboard size={16} />, group: "OVERVIEW" },
+    { section: "analytics", label: t("superAdmin.analytics"), icon: <TrendingUp size={16} />, group: "OVERVIEW" },
+    { section: "schools", label: t("superAdmin.schools"), icon: <Building2 size={16} />, group: "MANAGEMENT" },
+    { section: "school-requests", label: t("superAdmin.schoolRequests"), icon: <Clock size={16} />, group: "MANAGEMENT" },
+    { section: "users", label: t("superAdmin.allUsers"), icon: <Users size={16} />, group: "MANAGEMENT" },
+    { section: "deletion-requests", label: t("superAdmin.deletionRequests"), icon: <AlertTriangle size={16} />, group: "MANAGEMENT" },
+    { section: "domain-requests", label: t("superAdmin.domainRequests"), icon: <Globe size={16} />, group: "MANAGEMENT" },
+    { section: "subscriptions", label: t("superAdmin.subscriptions"), icon: <DollarSign size={16} />, group: "MANAGEMENT" },
+    { section: "usage", label: t("superAdmin.usageCosts"), icon: <Activity size={16} />, group: "MANAGEMENT" },
+    { section: "archive", label: t("superAdmin.archive"), icon: <Archive size={16} />, group: "MANAGEMENT" },
+    { section: "audit-log", label: t("superAdmin.auditLog"), icon: <FileText size={16} />, group: "SYSTEM" },
+    { section: "platform-settings", label: t("superAdmin.platformSettings"), icon: <Settings size={16} />, group: "SYSTEM" },
+    { section: "advanced-settings", label: t("superAdmin.advancedSettings"), icon: <SlidersHorizontal size={16} />, group: "SYSTEM" },
+    { section: "profile", label: t("superAdmin.myProfile"), icon: <Shield size={16} />, group: "ACCOUNT" },
   ];
 
   const groups = ["OVERVIEW", "MANAGEMENT", "SYSTEM", "ACCOUNT"];
@@ -1004,17 +1008,17 @@ export default function SuperAdminDashboard() {
         <div className="px-4 py-3 md:p-4 border-b border-sidebar-border">
           <div className="flex items-center gap-2">
             <span className="h-7 w-7 rounded-lg bg-sidebar-primary text-sidebar-primary-foreground flex items-center justify-center shrink-0"><Shield size={16} aria-hidden="true" /></span>
-            <span className="font-bold text-sm text-sidebar-accent-foreground leading-tight">SolomonQuest Platform</span>
+            <span className="font-bold text-sm text-sidebar-accent-foreground leading-tight">{t("superAdmin.solomonquestPlatform")}</span>
           </div>
-          <p className="hidden md:block text-xs text-sidebar-foreground/60 mt-1">Super Admin Console</p>
+          <p className="hidden md:block text-xs text-sidebar-foreground/60 mt-1">{t("superAdmin.superAdminConsole")}</p>
         </div>
-        <nav aria-label="Platform admin sections" className="flex md:block md:flex-1 overflow-x-auto md:overflow-y-auto py-2 px-2 md:px-0 gap-1">
+        <nav aria-label={t("superAdmin.platformAdminSections")} className="flex md:block md:flex-1 overflow-x-auto md:overflow-y-auto py-2 px-2 md:px-0 gap-1">
           {groups.map((group) => {
             const items = navItems.filter((n) => n.group === group);
             if (!items.length) return null;
             return (
               <div key={group} className="flex md:block gap-1 md:mb-4">
-                <p className="hidden md:block text-[11px] text-sidebar-foreground/50 font-semibold uppercase tracking-wider px-4 py-2">{group}</p>
+                <p className="hidden md:block text-[11px] text-sidebar-foreground/50 font-semibold uppercase tracking-wider px-4 py-2">{t(`superAdmin.groups.${group}`)}</p>
                 {items.map((item) => (
                   <button
                     key={item.section}
@@ -1053,7 +1057,7 @@ export default function SuperAdminDashboard() {
           <Link href="/dashboard/admin">
             <a className="flex items-center gap-2 py-1.5 text-sidebar-foreground/70 hover:text-sidebar-accent-foreground text-sm transition-colors w-full">
               <ArrowLeftRight size={16} />
-              Back to Regular Dashboard
+              {t("superAdmin.backToRegularDashboard")}
             </a>
           </Link>
           <button
@@ -1061,7 +1065,7 @@ export default function SuperAdminDashboard() {
             className="flex items-center gap-2 py-1.5 text-sidebar-foreground/70 hover:text-destructive text-sm transition-colors w-full"
           >
             <LogOut size={16} />
-            Sign Out
+            {t("superAdmin.signOut")}
           </button>
         </div>
       </aside>
@@ -1070,8 +1074,9 @@ export default function SuperAdminDashboard() {
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Header */}
         <header className="bg-card border-b border-border px-4 md:px-6 py-3 flex items-center justify-between flex-shrink-0">
-          <h1 className="text-lg font-semibold capitalize text-foreground tracking-tight">
-            {activeSection.replace(/-/g, " ")}
+          {/* English shows the section id title-cased by CSS; other languages get a written title. */}
+          <h1 className={`text-lg font-semibold text-foreground tracking-tight ${getLocale() === "en" ? "capitalize" : ""}`}>
+            {t(`superAdmin.sectionTitles.${activeSection}`)}
           </h1>
           <button
             onClick={() => {
@@ -1088,8 +1093,8 @@ export default function SuperAdminDashboard() {
               if (activeSection === "audit-log") fetchAuditLogs();
               if (activeSection === "platform-settings") fetchSettings();
             }}
-            aria-label="Refresh"
-            title="Refresh"
+            aria-label={t("superAdmin.refresh")}
+            title={t("superAdmin.refresh")}
             className="p-2 -mr-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           >
             <RefreshCw size={16} />
@@ -1107,19 +1112,19 @@ export default function SuperAdminDashboard() {
                 <>
                   {/* Big stats */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                    <StatCard icon={<Building2 size={24} />} color="text-primary bg-primary/10" label="Total Schools" value={dashboardData.totalSchools} />
-                    <StatCard icon={<Users size={24} />} color="text-success bg-success/10" label="Total Users" value={dashboardData.totalUsers} />
-                    <StatCard icon={<BookOpen size={24} />} color="text-foreground bg-gold/20" label="Active Courses" value={dashboardData.activeCourses} />
-                    <StatCard icon={<AlertTriangle size={24} />} color="text-warning bg-warning/10" label="Pending Deletions" value={dashboardData.pendingDeletions} />
+                    <StatCard icon={<Building2 size={24} />} color="text-primary bg-primary/10" label={t("superAdmin.totalSchools")} value={dashboardData.totalSchools} />
+                    <StatCard icon={<Users size={24} />} color="text-success bg-success/10" label={t("superAdmin.totalUsers")} value={dashboardData.totalUsers} />
+                    <StatCard icon={<BookOpen size={24} />} color="text-foreground bg-gold/20" label={t("superAdmin.activeCourses")} value={dashboardData.activeCourses} />
+                    <StatCard icon={<AlertTriangle size={24} />} color="text-warning bg-warning/10" label={t("superAdmin.pendingDeletions")} value={dashboardData.pendingDeletions} />
                   </div>
 
                   {/* Smaller stats */}
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
                     {[
-                      { label: "New Schools This Month", value: dashboardData.newSchoolsThisMonth },
-                      { label: "New Users This Month", value: dashboardData.newUsersThisMonth },
-                      { label: "Active Schools", value: dashboardData.activeSchools },
-                      { label: "Schools in Archive", value: dashboardData.archivedSchools },
+                      { label: t("superAdmin.newSchoolsThisMonth"), value: dashboardData.newSchoolsThisMonth },
+                      { label: t("superAdmin.newUsersThisMonth"), value: dashboardData.newUsersThisMonth },
+                      { label: t("superAdmin.activeSchools"), value: dashboardData.activeSchools },
+                      { label: t("superAdmin.schoolsInArchive"), value: dashboardData.archivedSchools },
                     ].map((s) => (
                       <div key={s.label} className="bg-card rounded-lg p-4 border border-border">
                         <p className="text-xs text-muted-foreground">{s.label}</p>
@@ -1131,16 +1136,16 @@ export default function SuperAdminDashboard() {
                   {/* Recent signups */}
                   <div className="bg-card rounded-lg border border-border mb-6">
                     <div className="px-4 py-3 border-b border-border">
-                      <h2 className="font-semibold text-foreground">Recent Sign-ups</h2>
+                      <h2 className="font-semibold text-foreground">{t("superAdmin.recentSignUps")}</h2>
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="text-muted-foreground border-b border-border">
-                            <th className="text-left px-4 py-2">Name</th>
-                            <th className="text-left px-4 py-2">Role</th>
-                            <th className="text-left px-4 py-2">School</th>
-                            <th className="text-left px-4 py-2">Joined</th>
+                            <th className="text-left px-4 py-2">{t("superAdmin.name")}</th>
+                            <th className="text-left px-4 py-2">{t("superAdmin.role")}</th>
+                            <th className="text-left px-4 py-2">{t("superAdmin.school")}</th>
+                            <th className="text-left px-4 py-2">{t("superAdmin.joined")}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1148,10 +1153,10 @@ export default function SuperAdminDashboard() {
                             <tr key={u.id} className="border-b border-border/60 hover:bg-muted/30">
                               <td className="px-4 py-2 text-foreground">{u.name}</td>
                               <td className="px-4 py-2">
-                                <span className={`text-xs px-2 py-0.5 rounded-full ${ROLE_COLORS[u.role] ?? "bg-muted text-foreground/80"}`}>{u.role}</span>
+                                <span className={`text-xs px-2 py-0.5 rounded-full ${ROLE_COLORS[u.role] ?? "bg-muted text-foreground/80"}`}>{codeLabel(u.role)}</span>
                               </td>
                               <td className="px-4 py-2 text-foreground/80">{u.school}</td>
-                              <td className="px-4 py-2 text-muted-foreground">{new Date(u.joined).toLocaleDateString()}</td>
+                              <td className="px-4 py-2 text-muted-foreground">{formatDate(u.joined)}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -1165,16 +1170,16 @@ export default function SuperAdminDashboard() {
                       onClick={() => setActiveSection("deletion-requests")}
                       className="bg-warning hover:bg-warning/90 text-warning-foreground relative"
                     >
-                      View Deletion Requests
+                      {t("superAdmin.viewDeletionRequests")}
                       {dashboardData.pendingDeletions > 0 && (
                         <span className="ml-2 bg-warning text-warning-foreground text-xs rounded-full px-1.5 py-0.5">{dashboardData.pendingDeletions}</span>
                       )}
                     </Button>
                     <Button onClick={() => setActiveSection("archive")} variant="outline" className="border-input text-foreground/80 hover:bg-muted">
-                      View Archived Schools
+                      {t("superAdmin.viewArchivedSchools")}
                     </Button>
                     <Button onClick={() => setActiveSection("platform-settings")} variant="outline" className="border-input text-foreground/80 hover:bg-muted">
-                      Platform Settings
+                      {t("superAdmin.platformSettings")}
                     </Button>
                   </div>
                 </>
@@ -1190,7 +1195,7 @@ export default function SuperAdminDashboard() {
                 <div className="space-y-6">
                   {/* Schools Growth */}
                   <div className="bg-card rounded-lg border border-border p-4">
-                    <h2 className="font-semibold text-foreground mb-4">Schools Growth</h2>
+                    <h2 className="font-semibold text-foreground mb-4">{t("superAdmin.schoolsGrowth")}</h2>
                     <ResponsiveContainer width="100%" height={220}>
                       <BarChart data={analyticsData.schoolsGrowth}>
                         <XAxis dataKey="month" stroke="hsl(var(--muted-foreground))" />
@@ -1203,23 +1208,23 @@ export default function SuperAdminDashboard() {
 
                   {/* Users Growth */}
                   <div className="bg-card rounded-lg border border-border p-4">
-                    <h2 className="font-semibold text-foreground mb-4">Users Growth</h2>
+                    <h2 className="font-semibold text-foreground mb-4">{t("superAdmin.usersGrowth")}</h2>
                     <ResponsiveContainer width="100%" height={220}>
                       <LineChart data={analyticsData.usersGrowth}>
                         <XAxis dataKey="month" stroke="hsl(var(--muted-foreground))" />
                         <YAxis stroke="hsl(var(--muted-foreground))" />
                         <Tooltip contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", color: "hsl(var(--popover-foreground))", borderRadius: 8 }} />
                         <Legend />
-                        <Line type="monotone" dataKey="students" stroke="hsl(var(--chart-1))" strokeWidth={2} dot={false} />
-                        <Line type="monotone" dataKey="teachers" stroke="hsl(var(--chart-2))" strokeWidth={2} dot={false} />
-                        <Line type="monotone" dataKey="admins" stroke="hsl(var(--chart-3))" strokeWidth={2} dot={false} />
+                        <Line type="monotone" dataKey="students" name={t("superAdmin.legend.students")} stroke="hsl(var(--chart-1))" strokeWidth={2} dot={false} />
+                        <Line type="monotone" dataKey="teachers" name={t("superAdmin.legend.teachers")} stroke="hsl(var(--chart-2))" strokeWidth={2} dot={false} />
+                        <Line type="monotone" dataKey="admins" name={t("superAdmin.legend.admins")} stroke="hsl(var(--chart-3))" strokeWidth={2} dot={false} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
 
                   {/* Top Schools */}
                   <div className="bg-card rounded-lg border border-border p-4">
-                    <h2 className="font-semibold text-foreground mb-4">Top Schools by Enrollment</h2>
+                    <h2 className="font-semibold text-foreground mb-4">{t("superAdmin.topSchoolsByEnrollment")}</h2>
                     <div className="space-y-3">
                       {analyticsData.topSchools.map((s) => {
                         const max = Math.max(...analyticsData.topSchools.map((x) => x.students));
@@ -1239,19 +1244,19 @@ export default function SuperAdminDashboard() {
 
                   {/* Application Stats */}
                   <div className="bg-card rounded-lg border border-border p-4">
-                    <h2 className="font-semibold text-foreground mb-4">Application Stats</h2>
+                    <h2 className="font-semibold text-foreground mb-4">{t("superAdmin.applicationStats")}</h2>
                     <div className="flex gap-6">
                       <div className="text-center">
                         <p className="text-3xl font-bold text-success">{analyticsData.applicationStats.approved}</p>
-                        <p className="text-sm text-muted-foreground mt-1">Approved</p>
+                        <p className="text-sm text-muted-foreground mt-1">{t("superAdmin.approved")}</p>
                       </div>
                       <div className="text-center">
                         <p className="text-3xl font-bold text-destructive">{analyticsData.applicationStats.rejected}</p>
-                        <p className="text-sm text-muted-foreground mt-1">Rejected</p>
+                        <p className="text-sm text-muted-foreground mt-1">{t("superAdmin.rejected")}</p>
                       </div>
                       <div className="text-center">
                         <p className="text-3xl font-bold text-warning">{analyticsData.applicationStats.pending}</p>
-                        <p className="text-sm text-muted-foreground mt-1">Pending</p>
+                        <p className="text-sm text-muted-foreground mt-1">{t("superAdmin.pending")}</p>
                       </div>
                     </div>
                   </div>
@@ -1265,7 +1270,7 @@ export default function SuperAdminDashboard() {
             <div>
               <div className="flex flex-wrap gap-3 mb-4">
                 <Input
-                  placeholder="Search schools or owner..."
+                  placeholder={t("superAdmin.searchSchoolsOrOwner")}
                   value={schoolSearch}
                   onChange={(e) => setSchoolSearch(e.target.value)}
                   className="w-full sm:w-64 bg-card border-border text-foreground placeholder:text-muted-foreground"
@@ -1275,9 +1280,9 @@ export default function SuperAdminDashboard() {
                   onChange={(e) => setSchoolStatusFilter(e.target.value)}
                   className="bg-card border border-input text-foreground rounded-md px-3 py-2 text-sm"
                 >
-                  <option value="all">All Status</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
+                  <option value="all">{t("superAdmin.allStatus")}</option>
+                  <option value="active">{t("superAdmin.active")}</option>
+                  <option value="inactive">{t("superAdmin.inactive")}</option>
                 </select>
               </div>
               {schoolsLoading && <LoadingRows />}
@@ -1285,15 +1290,15 @@ export default function SuperAdminDashboard() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-muted-foreground border-b border-border bg-background/50">
-                      <th className="text-left px-4 py-3">School Name</th>
-                      <th className="text-left px-4 py-3">Created By</th>
-                      <th className="text-left px-4 py-3">Creator Email</th>
-                      <th className="text-left px-4 py-3">Users</th>
-                      <th className="text-left px-4 py-3">Courses</th>
-                      <th className="text-left px-4 py-3">Payments</th>
-                      <th className="text-left px-4 py-3">Status</th>
-                      <th className="text-left px-4 py-3">Created</th>
-                      <th className="text-left px-4 py-3">Actions</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.schoolName")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.createdBy")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.creatorEmail")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.users")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.courses")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.payments")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.status")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.created")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1312,11 +1317,11 @@ export default function SuperAdminDashboard() {
                             )}
                           </td>
                           <td className="px-4 py-3 text-foreground/80">
-                            <p className="text-foreground font-medium">{school.totalUsers ?? 0} total</p>
+                            <p className="text-foreground font-medium">{t("superAdmin.totalCount", { count: school.totalUsers ?? 0 })}</p>
                             <p className="text-muted-foreground text-xs">
                               {Object.entries(school.roleCounts ?? {})
-                                .map(([role, count]) => `${count} ${role}`)
-                                .join(", ") || "no users yet"}
+                                .map(([role, count]) => `${count} ${codeLabel(role)}`)
+                                .join(", ") || t("superAdmin.noUsersYet")}
                             </p>
                           </td>
                           <td className="px-4 py-3 text-foreground/80">{school.courses}</td>
@@ -1331,22 +1336,22 @@ export default function SuperAdminDashboard() {
                               }`}
                             >
                               {school.stripeConnectStatus === "connected"
-                                ? "Connected"
+                                ? t("superAdmin.connected")
                                 : school.stripeConnectStatus === "pending"
-                                ? "Pending"
+                                ? t("superAdmin.pending")
                                 : school.stripeConnectStatus === "restricted"
-                                ? "Restricted"
-                                : "Not connected"}
+                                ? t("superAdmin.restricted")
+                                : t("superAdmin.notConnected")}
                             </span>
                           </td>
                           <td className="px-4 py-3">
                             <span className={`text-xs px-2 py-0.5 rounded-full ${school.status === "active" ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
-                              {school.status === "active" ? "Active" : "Inactive"}
+                              {school.status === "active" ? t("superAdmin.active") : t("superAdmin.inactive")}
                             </span>
                           </td>
                           <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                            {new Date(school.created).toLocaleDateString()}{" "}
-                            <span className="text-muted-foreground">{new Date(school.created).toLocaleTimeString()}</span>
+                            {formatDate(school.created)}{" "}
+                            <span className="text-muted-foreground">{formatTime(school.created)}</span>
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-2">
@@ -1356,7 +1361,7 @@ export default function SuperAdminDashboard() {
                                 className="border-input text-foreground/80 hover:bg-muted h-7 text-xs"
                                 onClick={() => setExpandedSchool(expandedSchool === school.id ? null : school.id)}
                               >
-                                {expandedSchool === school.id ? "Hide" : "View"}
+                                {expandedSchool === school.id ? t("superAdmin.hide") : t("superAdmin.view")}
                               </Button>
                               <Button
                                 size="sm"
@@ -1365,7 +1370,7 @@ export default function SuperAdminDashboard() {
                                 onClick={() => openFeatureFlags(school.id, school.name)}
                               >
                                 <ToggleLeft size={12} className="mr-1" />
-                                Features
+                                {t("superAdmin.features")}
                               </Button>
                               <Button
                                 size="sm"
@@ -1373,7 +1378,7 @@ export default function SuperAdminDashboard() {
                                 className={`h-7 text-xs border-input ${school.status === "active" ? "text-warning hover:bg-warning/20" : "text-success hover:bg-success/20"}`}
                                 onClick={() => setToggleSchoolDialog(school)}
                               >
-                                {school.status === "active" ? "Deactivate" : "Activate"}
+                                {school.status === "active" ? t("superAdmin.deactivate") : t("superAdmin.activate")}
                               </Button>
                               {school.students === 0 && school.teachers === 0 && school.courses === 0 ? (
                                 <Button
@@ -1382,7 +1387,7 @@ export default function SuperAdminDashboard() {
                                   className="h-7 text-xs border-destructive text-destructive hover:bg-destructive/20"
                                   onClick={() => setQuickDeleteDialog({ id: school.id, name: school.name })}
                                 >
-                                  Delete
+                                  {t("superAdmin.delete")}
                                 </Button>
                               ) : (
                                 <Button
@@ -1402,39 +1407,39 @@ export default function SuperAdminDashboard() {
                             <td colSpan={9} className="px-6 py-4">
                               <div className="grid grid-cols-2 gap-4 text-sm">
                                 <div>
-                                  <p className="text-muted-foreground text-xs mb-1">School ID</p>
+                                  <p className="text-muted-foreground text-xs mb-1">{t("superAdmin.schoolId")}</p>
                                   <p className="text-foreground font-mono">{school.id}</p>
                                 </div>
                                 <div>
-                                  <p className="text-muted-foreground text-xs mb-1">Created By</p>
+                                  <p className="text-muted-foreground text-xs mb-1">{t("superAdmin.createdBy")}</p>
                                   <p className="text-foreground">{school.owner}</p>
                                   <p className="text-muted-foreground text-xs mt-0.5">
-                                    The account that originally created this school — not necessarily its only admin.
+                                    {t("superAdmin.theAccountThatOriginallyCreatedThis")}
                                   </p>
                                 </div>
                                 <div>
-                                  <p className="text-muted-foreground text-xs mb-1">Creator Email</p>
+                                  <p className="text-muted-foreground text-xs mb-1">{t("superAdmin.creatorEmail")}</p>
                                   {school.ownerEmail ? (
                                     <a href={`mailto:${school.ownerEmail}`} className="text-primary hover:underline">
                                       {school.ownerEmail}
                                     </a>
                                   ) : (
-                                    <p className="text-muted-foreground">Not available</p>
+                                    <p className="text-muted-foreground">{t("superAdmin.notAvailable")}</p>
                                   )}
                                 </div>
                                 <div>
-                                  <p className="text-muted-foreground text-xs mb-1">Created</p>
-                                  <p className="text-foreground">{new Date(school.created).toLocaleString()}</p>
+                                  <p className="text-muted-foreground text-xs mb-1">{t("superAdmin.created")}</p>
+                                  <p className="text-foreground">{formatDateTime(school.created)}</p>
                                 </div>
                                 <div className="col-span-2">
-                                  <p className="text-muted-foreground text-xs mb-1">Users ({school.totalUsers ?? 0} total)</p>
+                                  <p className="text-muted-foreground text-xs mb-1">{t("superAdmin.usersTotal", { count: school.totalUsers ?? 0 })}</p>
                                   <div className="flex flex-wrap gap-1.5">
                                     {Object.entries(school.roleCounts ?? {}).length === 0 && (
-                                      <span className="text-muted-foreground text-xs">No users yet</span>
+                                      <span className="text-muted-foreground text-xs">{t("superAdmin.noUsersYet2")}</span>
                                     )}
                                     {Object.entries(school.roleCounts ?? {}).map(([role, count]) => (
                                       <span key={role} className="text-xs px-2 py-0.5 rounded-full bg-muted text-foreground">
-                                        {count} {role}
+                                        {count} {codeLabel(role)}
                                       </span>
                                     ))}
                                   </div>
@@ -1454,7 +1459,7 @@ export default function SuperAdminDashboard() {
                   </tbody>
                 </table>
                 {filteredSchools.length === 0 && !schoolsLoading && (
-                  <EmptyState compact icon={Building2} title="No schools found" description="Try a different search or filter." className="m-4" />
+                  <EmptyState compact icon={Building2} title={t("superAdmin.noSchoolsFound")} description={t("superAdmin.tryADifferentSearchOrFilter")} className="m-4" />
                 )}
               </div>
             </div>
@@ -1468,13 +1473,13 @@ export default function SuperAdminDashboard() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-muted-foreground border-b border-border bg-background/50">
-                      <th className="text-left px-4 py-3">Suggested School Name</th>
-                      <th className="text-left px-4 py-3">Requester</th>
-                      <th className="text-left px-4 py-3">Contact</th>
-                      <th className="text-left px-4 py-3">Reason &amp; Goal</th>
-                      <th className="text-left px-4 py-3">Status</th>
-                      <th className="text-left px-4 py-3">Requested At</th>
-                      <th className="text-left px-4 py-3">Actions</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.suggestedSchoolName")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.requester")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.contact")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.reasonGoal")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.status")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.requestedAt")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1496,7 +1501,7 @@ export default function SuperAdminDashboard() {
                         <td className="px-4 py-3">
                           <StatusBadge status={r.status} />
                         </td>
-                        <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{new Date(r.createdAt).toLocaleString()}</td>
+                        <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{formatDateTime(r.createdAt)}</td>
                         <td className="px-4 py-3">
                           {r.status === "pending" && (
                             <div className="flex gap-2">
@@ -1505,14 +1510,14 @@ export default function SuperAdminDashboard() {
                                 className="h-7 text-xs bg-success hover:bg-success/90 text-success-foreground"
                                 onClick={() => setApproveSchoolRequestDialog(r)}
                               >
-                                Approve
+                                {t("superAdmin.approve")}
                               </Button>
                               <Button
                                 size="sm"
                                 className="h-7 text-xs bg-destructive/10 hover:bg-destructive/90 text-destructive border border-destructive"
                                 onClick={() => setRejectSchoolRequestDialog(r)}
                               >
-                                Reject
+                                {t("superAdmin.reject")}
                               </Button>
                             </div>
                           )}
@@ -1522,7 +1527,7 @@ export default function SuperAdminDashboard() {
                   </tbody>
                 </table>
                 {schoolRequests.length === 0 && !schoolRequestsLoading && (
-                  <p className="text-muted-foreground text-sm text-center py-8">No school requests.</p>
+                  <p className="text-muted-foreground text-sm text-center py-8">{t("superAdmin.noSchoolRequests")}</p>
                 )}
               </div>
             </div>
@@ -1533,16 +1538,16 @@ export default function SuperAdminDashboard() {
             <div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-4">
                 <div className="bg-card rounded-lg p-3 border border-border">
-                  <p className="text-xs text-muted-foreground">Total Users</p>
+                  <p className="text-xs text-muted-foreground">{t("superAdmin.totalUsers")}</p>
                   <p className="text-xl font-bold text-foreground mt-0.5">{users.length}</p>
                 </div>
                 {[
-                  { role: "super_admin", label: "Super Admins" },
-                  { role: "admin", label: "Admins" },
-                  { role: "teacher", label: "Teachers" },
-                  { role: "staff", label: "Staff" },
-                  { role: "student", label: "Students" },
-                  { role: "parent", label: "Parents" },
+                  { role: "super_admin", label: t("superAdmin.superAdmins") },
+                  { role: "admin", label: t("superAdmin.admins") },
+                  { role: "teacher", label: t("superAdmin.teachers") },
+                  { role: "staff", label: t("superAdmin.staff") },
+                  { role: "student", label: t("superAdmin.students") },
+                  { role: "parent", label: t("superAdmin.parents") },
                 ].map(({ role, label }) => (
                   <div key={role} className="bg-card rounded-lg p-3 border border-border">
                     <p className="text-xs text-muted-foreground">{label}</p>
@@ -1552,7 +1557,7 @@ export default function SuperAdminDashboard() {
               </div>
               <div className="flex flex-wrap gap-3 mb-4">
                 <Input
-                  placeholder="Search users..."
+                  placeholder={t("superAdmin.searchUsers")}
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
                   className="w-full sm:w-64 bg-card border-border text-foreground placeholder:text-muted-foreground"
@@ -1562,20 +1567,20 @@ export default function SuperAdminDashboard() {
                   onChange={(e) => setUserRoleFilter(e.target.value)}
                   className="bg-card border border-input text-foreground rounded-md px-3 py-2 text-sm"
                 >
-                  <option value="all">All Roles</option>
-                  <option value="super_admin">Super Admin</option>
-                  <option value="admin">Admin</option>
-                  <option value="teacher">Teacher</option>
-                  <option value="staff">Staff</option>
-                  <option value="student">Student</option>
-                  <option value="parent">Parent</option>
+                  <option value="all">{t("superAdmin.allRoles")}</option>
+                  <option value="super_admin">{t("superAdmin.superAdmin")}</option>
+                  <option value="admin">{t("superAdmin.admin")}</option>
+                  <option value="teacher">{t("superAdmin.teacher")}</option>
+                  <option value="staff">{t("superAdmin.staff")}</option>
+                  <option value="student">{t("superAdmin.student")}</option>
+                  <option value="parent">{t("superAdmin.parent")}</option>
                 </select>
                 <select
                   value={userSchoolFilter}
                   onChange={(e) => setUserSchoolFilter(e.target.value)}
                   className="bg-card border border-input text-foreground rounded-md px-3 py-2 text-sm"
                 >
-                  <option value="all">All Schools</option>
+                  <option value="all">{t("superAdmin.allSchools")}</option>
                   {uniqueSchools.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
@@ -1584,12 +1589,12 @@ export default function SuperAdminDashboard() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-muted-foreground border-b border-border bg-background/50">
-                      <th className="text-left px-4 py-3">Name</th>
-                      <th className="text-left px-4 py-3">Email</th>
-                      <th className="text-left px-4 py-3">Role</th>
-                      <th className="text-left px-4 py-3">School</th>
-                      <th className="text-left px-4 py-3">Joined</th>
-                      <th className="text-left px-4 py-3">Actions</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.name")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.email")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.role")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.school")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.joined")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1598,10 +1603,10 @@ export default function SuperAdminDashboard() {
                         <td className="px-4 py-3 text-foreground">{user.name}</td>
                         <td className="px-4 py-3 text-foreground/80 font-mono text-xs">{user.email}</td>
                         <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-0.5 rounded-full ${ROLE_COLORS[user.role] ?? "bg-muted text-foreground/80"}`}>{user.role}</span>
+                          <span className={`text-xs px-2 py-0.5 rounded-full ${ROLE_COLORS[user.role] ?? "bg-muted text-foreground/80"}`}>{codeLabel(user.role)}</span>
                         </td>
                         <td className="px-4 py-3 text-foreground/80">{user.school}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{new Date(user.joined).toLocaleDateString()}</td>
+                        <td className="px-4 py-3 text-muted-foreground">{formatDate(user.joined)}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2 flex-wrap">
                             <select
@@ -1609,10 +1614,10 @@ export default function SuperAdminDashboard() {
                               className="bg-muted border border-input text-foreground rounded px-2 py-1 text-xs"
                               onChange={(e) => setChangeRoleUser({ user, role: e.target.value })}
                             >
-                              <option value="super_admin">super_admin</option>
-                              <option value="admin">admin</option>
-                              <option value="teacher">teacher</option>
-                              <option value="student">student</option>
+                              <option value="super_admin">{t("superAdmin.codes.super_admin")}</option>
+                              <option value="admin">{t("superAdmin.codes.admin")}</option>
+                              <option value="teacher">{t("superAdmin.codes.teacher")}</option>
+                              <option value="student">{t("superAdmin.codes.student")}</option>
                             </select>
                             {(user.role === "teacher" || user.role === "staff" || user.role === "student" || user.role === "admin") && (
                               <Button
@@ -1622,7 +1627,7 @@ export default function SuperAdminDashboard() {
                                 disabled={viewingAsId === user.id}
                                 onClick={() => handleViewAs(user)}
                               >
-                                {viewingAsId === user.id ? "Switching…" : "View As"}
+                                {viewingAsId === user.id ? t("superAdmin.switching") : t("superAdmin.viewAs")}
                               </Button>
                             )}
                             <Button
@@ -1631,14 +1636,14 @@ export default function SuperAdminDashboard() {
                               className={`h-7 text-xs border-input ${user.suspended ? "text-success hover:bg-success/20" : "text-warning hover:bg-warning/20"}`}
                               onClick={() => handleSuspendUser(user)}
                             >
-                              {user.suspended ? "Unsuspend" : "Suspend"}
+                              {user.suspended ? t("superAdmin.unsuspend") : t("superAdmin.suspend")}
                             </Button>
                             <Button
                               size="sm"
                               className="h-7 text-xs bg-destructive/10 hover:bg-destructive/90 text-destructive border border-destructive"
                               onClick={() => setDeleteUserDialog(user)}
                             >
-                              Delete
+                              {t("superAdmin.delete")}
                             </Button>
                           </div>
                         </td>
@@ -1647,7 +1652,7 @@ export default function SuperAdminDashboard() {
                   </tbody>
                 </table>
                 {filteredUsers.length === 0 && !usersLoading && (
-                  <EmptyState compact icon={Users} title="No users found" description="Try a different search or filter." className="m-4" />
+                  <EmptyState compact icon={Users} title={t("superAdmin.noUsersFound")} description={t("superAdmin.tryADifferentSearchOrFilter")} className="m-4" />
                 )}
               </div>
             </div>
@@ -1661,12 +1666,12 @@ export default function SuperAdminDashboard() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-muted-foreground border-b border-border bg-background/50">
-                      <th className="text-left px-4 py-3">School</th>
-                      <th className="text-left px-4 py-3">Requester</th>
-                      <th className="text-left px-4 py-3">Reason</th>
-                      <th className="text-left px-4 py-3">Status</th>
-                      <th className="text-left px-4 py-3">Requested At</th>
-                      <th className="text-left px-4 py-3">Actions</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.school")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.requester")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.reason")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.status")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.requestedAt")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1678,22 +1683,22 @@ export default function SuperAdminDashboard() {
                         <td className="px-4 py-3">
                           <StatusBadge status={req.status} />
                         </td>
-                        <td className="px-4 py-3 text-muted-foreground">{new Date(req.requestedAt).toLocaleDateString()}</td>
+                        <td className="px-4 py-3 text-muted-foreground">{formatDate(req.requestedAt)}</td>
                         <td className="px-4 py-3">
                           <div className="flex gap-2">
                             {req.status === "pending" && (
                               <>
                                 <Button size="sm" className="h-7 text-xs bg-success hover:bg-success/90 text-success-foreground" onClick={() => setApproveDialog(req)}>
-                                  Approve
+                                  {t("superAdmin.approve")}
                                 </Button>
                                 <Button size="sm" className="h-7 text-xs bg-destructive/10 hover:bg-destructive/90 text-destructive border border-destructive" onClick={() => setRejectDialog(req)}>
-                                  Reject
+                                  {t("superAdmin.reject")}
                                 </Button>
                               </>
                             )}
                             {req.status === "approved" && (
                               <Button size="sm" className="h-7 text-xs bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={() => setExecuteDeletionDialog(req)}>
-                                Execute Deletion
+                                {t("superAdmin.executeDeletion")}
                               </Button>
                             )}
                           </div>
@@ -1703,7 +1708,7 @@ export default function SuperAdminDashboard() {
                   </tbody>
                 </table>
                 {deletionRequests.length === 0 && !deletionLoading && (
-                  <p className="text-muted-foreground text-sm text-center py-8">No deletion requests.</p>
+                  <p className="text-muted-foreground text-sm text-center py-8">{t("superAdmin.noDeletionRequests")}</p>
                 )}
               </div>
             </div>
@@ -1713,20 +1718,19 @@ export default function SuperAdminDashboard() {
           {activeSection === "subscriptions" && (
             <div>
               <p className="text-muted-foreground text-sm mb-4">
-                No payment processor is connected yet — plan, status, and price are managed manually here as the
-                sales/billing source of truth.
+                {t("superAdmin.noPaymentProcessorIsConnectedYet")}
               </p>
               {subscriptionsSummary && (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
                   <div className="bg-card rounded-lg border border-border p-4">
-                    <p className="text-xs text-muted-foreground">Monthly Recurring Revenue</p>
+                    <p className="text-xs text-muted-foreground">{t("superAdmin.monthlyRecurringRevenue")}</p>
                     <p className="text-2xl font-bold text-foreground mt-0.5">
-                      ${(subscriptionsSummary.mrr_cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      {formatMoneyCents(subscriptionsSummary.mrr_cents)}
                     </p>
                   </div>
-                  <StatCard icon={<CheckCircle size={20} />} color="text-success bg-success/10" label="Active" value={subscriptionsSummary.by_status.active ?? 0} />
-                  <StatCard icon={<Clock size={20} />} color="text-primary bg-primary/10" label="Trialing" value={subscriptionsSummary.by_status.trialing ?? 0} />
-                  <StatCard icon={<AlertTriangle size={20} />} color="text-destructive bg-destructive/10" label="Past Due / Canceled" value={(subscriptionsSummary.by_status.past_due ?? 0) + (subscriptionsSummary.by_status.canceled ?? 0)} />
+                  <StatCard icon={<CheckCircle size={20} />} color="text-success bg-success/10" label={t("superAdmin.active")} value={subscriptionsSummary.by_status.active ?? 0} />
+                  <StatCard icon={<Clock size={20} />} color="text-primary bg-primary/10" label={t("superAdmin.trialing")} value={subscriptionsSummary.by_status.trialing ?? 0} />
+                  <StatCard icon={<AlertTriangle size={20} />} color="text-destructive bg-destructive/10" label={t("superAdmin.pastDueCanceled")} value={(subscriptionsSummary.by_status.past_due ?? 0) + (subscriptionsSummary.by_status.canceled ?? 0)} />
                 </div>
               )}
               {subscriptionsLoading && <LoadingRows />}
@@ -1734,12 +1738,12 @@ export default function SuperAdminDashboard() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-muted-foreground border-b border-border bg-background/50">
-                      <th className="text-left px-4 py-3">School</th>
-                      <th className="text-left px-4 py-3">Plan</th>
-                      <th className="text-left px-4 py-3">Status</th>
-                      <th className="text-left px-4 py-3">Price</th>
-                      <th className="text-left px-4 py-3">Trial Ends</th>
-                      <th className="text-left px-4 py-3">Actions</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.school")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.plan")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.status")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.price")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.trialEnds")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1752,11 +1756,11 @@ export default function SuperAdminDashboard() {
                         <td className="px-4 py-3">
                           <StatusBadge status={s.subscription_status} />
                         </td>
-                        <td className="px-4 py-3 text-foreground/80">${(s.billing_amount_cents / 100).toFixed(2)}/mo</td>
-                        <td className="px-4 py-3 text-muted-foreground">{s.trial_ends_at ? new Date(s.trial_ends_at).toLocaleDateString() : "—"}</td>
+                        <td className="px-4 py-3 text-foreground/80">{t("superAdmin.perMonth", { amount: formatMoneyCents(s.billing_amount_cents) })}</td>
+                        <td className="px-4 py-3 text-muted-foreground">{s.trial_ends_at ? formatDate(s.trial_ends_at) : "—"}</td>
                         <td className="px-4 py-3">
                           <Button size="sm" variant="outline" className="h-7 text-xs border-input text-foreground/80 hover:bg-muted" onClick={() => openEditSubscription(s)}>
-                            Edit
+                            {t("superAdmin.edit")}
                           </Button>
                         </td>
                       </tr>
@@ -1764,7 +1768,7 @@ export default function SuperAdminDashboard() {
                   </tbody>
                 </table>
                 {subscriptionSchools.length === 0 && !subscriptionsLoading && (
-                  <EmptyState compact icon={Building2} title="No schools yet" className="m-4" />
+                  <EmptyState compact icon={Building2} title={t("superAdmin.noSchoolsYet")} className="m-4" />
                 )}
               </div>
             </div>
@@ -1774,19 +1778,18 @@ export default function SuperAdminDashboard() {
           {activeSection === "domain-requests" && (
             <div>
               <p className="text-muted-foreground text-sm mb-4">
-                When a school admin submits a domain, add it in your hosting provider's domain settings first, then
-                click Approve — this generates the DNS records and notifies the school admin to finish connecting it.
+                {t("superAdmin.whenASchoolAdminSubmitsA")}
               </p>
               {domainRequestsLoading && <LoadingRows />}
               <div className="bg-card rounded-lg border border-border overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-muted-foreground border-b border-border bg-background/50">
-                      <th className="text-left px-4 py-3">School</th>
-                      <th className="text-left px-4 py-3">Domain</th>
-                      <th className="text-left px-4 py-3">Status</th>
-                      <th className="text-left px-4 py-3">Requested At</th>
-                      <th className="text-left px-4 py-3">Actions</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.school")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.domain")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.status")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.requestedAt")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1798,7 +1801,7 @@ export default function SuperAdminDashboard() {
                           <StatusBadge status={req.status} />
                         </td>
                         <td className="px-4 py-3 text-muted-foreground">
-                          {req.requestedAt ? new Date(req.requestedAt).toLocaleDateString() : "—"}
+                          {req.requestedAt ? formatDate(req.requestedAt) : "—"}
                         </td>
                         <td className="px-4 py-3">
                           {req.status === "requested" && (
@@ -1808,7 +1811,7 @@ export default function SuperAdminDashboard() {
                               disabled={approvingDomainId === req.schoolId}
                               onClick={() => handleApproveDomain(req.schoolId)}
                             >
-                              {approvingDomainId === req.schoolId ? "Approving..." : "Approve"}
+                              {approvingDomainId === req.schoolId ? t("superAdmin.approving") : t("superAdmin.approve")}
                             </Button>
                           )}
                         </td>
@@ -1817,7 +1820,7 @@ export default function SuperAdminDashboard() {
                   </tbody>
                 </table>
                 {domainRequests.length === 0 && !domainRequestsLoading && (
-                  <p className="text-muted-foreground text-sm text-center py-8">No domain requests.</p>
+                  <p className="text-muted-foreground text-sm text-center py-8">{t("superAdmin.noDomainRequests")}</p>
                 )}
               </div>
             </div>
@@ -1828,17 +1831,16 @@ export default function SuperAdminDashboard() {
             <div>
               <div className="flex flex-wrap items-center gap-3 mb-4">
                 <p className="text-muted-foreground text-sm">
-                  AI message counts are exact; dollar figures are a rough estimate from published per-token
-                  pricing, not a billing record.
+                  {t("superAdmin.usageNote")}
                 </p>
                 <select
                   value={usageDays}
                   onChange={(e) => { setUsageDays(e.target.value); fetchUsage(e.target.value); }}
                   className="ml-auto bg-card border border-input text-foreground rounded-md px-3 py-2 text-sm"
                 >
-                  <option value="7">Last 7 days</option>
-                  <option value="30">Last 30 days</option>
-                  <option value="90">Last 90 days</option>
+                  <option value="7">{t("superAdmin.last7Days")}</option>
+                  <option value="30">{t("superAdmin.last30Days")}</option>
+                  <option value="90">{t("superAdmin.last90Days")}</option>
                 </select>
               </div>
 
@@ -1848,17 +1850,17 @@ export default function SuperAdminDashboard() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-muted-foreground border-b border-border bg-background/50">
-                      <th className="text-left px-4 py-3">School</th>
-                      <th className="text-left px-4 py-3">AI Messages</th>
-                      <th className="text-left px-4 py-3">AI Tokens (in/out)</th>
-                      <th className="text-left px-4 py-3">Est. AI Cost</th>
-                      <th className="text-left px-4 py-3">Chat Msgs</th>
-                      <th className="text-left px-4 py-3">Forum Posts</th>
-                      <th className="text-left px-4 py-3">Video Calls</th>
-                      <th className="text-left px-4 py-3">Tuition Revenue</th>
-                      <th className="text-left px-4 py-3">Expenses</th>
-                      <th className="text-left px-4 py-3">Net</th>
-                      <th className="text-left px-4 py-3">Actions</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.school")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.aiMessages")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.aiTokensInOut")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.estAiCost")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.chatMsgs")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.forumPosts")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.videoCalls")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.tuitionRevenue")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.expenses")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.net")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1867,15 +1869,15 @@ export default function SuperAdminDashboard() {
                         <td className="px-4 py-3 text-foreground font-medium">{s.schoolName}</td>
                         <td className="px-4 py-3 text-foreground/80">{s.aiMessages}</td>
                         <td className="px-4 py-3 text-muted-foreground text-xs">
-                          {s.aiInputTokens.toLocaleString()} / {s.aiOutputTokens.toLocaleString()}
+                          {formatNumber(s.aiInputTokens)} / {formatNumber(s.aiOutputTokens)}
                         </td>
-                        <td className="px-4 py-3 text-foreground font-medium">${(s.estimatedCostCents / 100).toFixed(2)}</td>
+                        <td className="px-4 py-3 text-foreground font-medium">{formatMoneyCents(s.estimatedCostCents)}</td>
                         <td className="px-4 py-3 text-foreground/80">{s.chatMessages}</td>
                         <td className="px-4 py-3 text-foreground/80">{s.forumPosts}</td>
                         <td className="px-4 py-3 text-foreground/80">{s.videoCalls}</td>
-                        <td className="px-4 py-3 text-success font-medium">${(s.tuitionRevenueCents / 100).toFixed(2)}</td>
-                        <td className="px-4 py-3 text-destructive">${(s.expensesCents / 100).toFixed(2)}</td>
-                        <td className={`px-4 py-3 font-medium ${s.netCents >= 0 ? "text-success" : "text-destructive"}`}>${(s.netCents / 100).toFixed(2)}</td>
+                        <td className="px-4 py-3 text-success font-medium">{formatMoneyCents(s.tuitionRevenueCents)}</td>
+                        <td className="px-4 py-3 text-destructive">{formatMoneyCents(s.expensesCents)}</td>
+                        <td className={`px-4 py-3 font-medium ${s.netCents >= 0 ? "text-success" : "text-destructive"}`}>{formatMoneyCents(s.netCents)}</td>
                         <td className="px-4 py-3">
                           <Button
                             size="sm"
@@ -1883,7 +1885,7 @@ export default function SuperAdminDashboard() {
                             className="h-7 text-xs border-input text-foreground/80 hover:bg-muted"
                             onClick={() => openUsageDrilldown(s.schoolId, s.schoolName)}
                           >
-                            By User
+                            {t("superAdmin.byUser")}
                           </Button>
                         </td>
                       </tr>
@@ -1891,7 +1893,7 @@ export default function SuperAdminDashboard() {
                   </tbody>
                 </table>
                 {usageSchools.length === 0 && !usageLoading && (
-                  <p className="text-muted-foreground text-sm text-center py-8">No usage recorded in this period.</p>
+                  <p className="text-muted-foreground text-sm text-center py-8">{t("superAdmin.noUsageRecordedInThisPeriod")}</p>
                 )}
               </div>
             </div>
@@ -1905,23 +1907,23 @@ export default function SuperAdminDashboard() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-muted-foreground border-b border-border bg-background/50">
-                      <th className="text-left px-4 py-3">School Name</th>
-                      <th className="text-left px-4 py-3">Deleted At</th>
-                      <th className="text-left px-4 py-3">Days Remaining</th>
-                      <th className="text-left px-4 py-3">Actions</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.schoolName")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.deletedAt")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.daysRemaining")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {archive.map((entry) => (
                       <tr key={entry.id} className={`border-b border-border/60 hover:bg-muted/30 ${entry.expired ? "opacity-50" : ""}`}>
                         <td className="px-4 py-3 text-foreground font-medium">{entry.schoolName}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{new Date(entry.deletedAt).toLocaleDateString()}</td>
+                        <td className="px-4 py-3 text-muted-foreground">{formatDate(entry.deletedAt)}</td>
                         <td className="px-4 py-3">
                           {entry.expired ? (
-                            <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">Expired</span>
+                            <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{t("superAdmin.expired")}</span>
                           ) : (
                             <span className={`font-semibold ${entry.daysRemaining < 7 ? "text-destructive" : "text-foreground/80"}`}>
-                              {entry.daysRemaining} days
+                              {t("superAdmin.daysCount", { count: entry.daysRemaining })}
                             </span>
                           )}
                         </td>
@@ -1932,7 +1934,7 @@ export default function SuperAdminDashboard() {
                               className="h-7 text-xs bg-primary hover:bg-primary/90 text-primary-foreground"
                               onClick={() => setRestoreDialog(entry)}
                             >
-                              Restore
+                              {t("superAdmin.restore")}
                             </Button>
                           )}
                         </td>
@@ -1941,7 +1943,7 @@ export default function SuperAdminDashboard() {
                   </tbody>
                 </table>
                 {archive.length === 0 && !archiveLoading && (
-                  <p className="text-muted-foreground text-sm text-center py-8">Archive is empty.</p>
+                  <p className="text-muted-foreground text-sm text-center py-8">{t("superAdmin.archiveIsEmpty")}</p>
                 )}
               </div>
             </div>
@@ -1968,7 +1970,7 @@ export default function SuperAdminDashboard() {
                   onChange={(e) => setAuditActionFilter(e.target.value)}
                   className="bg-card border border-input text-foreground rounded-md px-3 py-2 text-sm"
                 >
-                  <option value="all">All Actions</option>
+                  <option value="all">{t("superAdmin.allActions")}</option>
                   <option value="school_deleted">school_deleted</option>
                   <option value="school_restored">school_restored</option>
                   <option value="user_suspended">user_suspended</option>
@@ -1978,7 +1980,7 @@ export default function SuperAdminDashboard() {
                   <option value="role_changed">role_changed</option>
                 </select>
                 <Button onClick={fetchAuditLogs} className="bg-muted hover:bg-muted-foreground/30 text-foreground">
-                  Apply Filters
+                  {t("superAdmin.applyFilters")}
                 </Button>
               </div>
               {auditLoading && <LoadingRows />}
@@ -1986,11 +1988,11 @@ export default function SuperAdminDashboard() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-muted-foreground border-b border-border bg-background/50">
-                      <th className="text-left px-4 py-3">Actor</th>
-                      <th className="text-left px-4 py-3">Action</th>
-                      <th className="text-left px-4 py-3">Target</th>
-                      <th className="text-left px-4 py-3">Details</th>
-                      <th className="text-left px-4 py-3">Timestamp</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.actor")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.action")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.target")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.details")}</th>
+                      <th className="text-left px-4 py-3">{t("superAdmin.timestamp")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2007,10 +2009,10 @@ export default function SuperAdminDashboard() {
                               className="text-xs text-primary hover:text-primary"
                               onClick={() => setExpandedAudit(expandedAudit === log.id ? null : log.id)}
                             >
-                              {expandedAudit === log.id ? "Hide" : "Show"}
+                              {expandedAudit === log.id ? t("superAdmin.hide") : t("superAdmin.show")}
                             </button>
                           </td>
-                          <td className="px-4 py-3 text-muted-foreground text-xs">{new Date(log.timestamp).toLocaleString()}</td>
+                          <td className="px-4 py-3 text-muted-foreground text-xs">{formatDateTime(log.timestamp)}</td>
                         </tr>
                         {expandedAudit === log.id && (
                           <tr key={`${log.id}-detail`} className="bg-background/60">
@@ -2024,7 +2026,7 @@ export default function SuperAdminDashboard() {
                   </tbody>
                 </table>
                 {auditLogs.length === 0 && !auditLoading && (
-                  <EmptyState compact icon={FileText} title="No audit logs found" description="Try a different search or filter." className="m-4" />
+                  <EmptyState compact icon={FileText} title={t("superAdmin.noAuditLogsFound")} description={t("superAdmin.tryADifferentSearchOrFilter")} className="m-4" />
                 )}
               </div>
             </div>
@@ -2037,21 +2039,21 @@ export default function SuperAdminDashboard() {
               {settings && (
                 <div className="space-y-4 max-w-2xl">
                   <SettingNumberCard
-                    label="Max Schools Per Admin"
+                    label={t("superAdmin.maxSchoolsPerAdmin")}
                     value={settings.maxSchoolsPerAdmin}
                     onChange={(v) => setSettings({ ...settings, maxSchoolsPerAdmin: v })}
                     onSave={() => handleSaveSetting("maxSchoolsPerAdmin", settings.maxSchoolsPerAdmin)}
                     saving={savingField === "maxSchoolsPerAdmin"}
                   />
                   <SettingNumberCard
-                    label="Max Students Per School"
+                    label={t("superAdmin.maxStudentsPerSchool")}
                     value={settings.maxStudentsPerSchool}
                     onChange={(v) => setSettings({ ...settings, maxStudentsPerSchool: v })}
                     onSave={() => handleSaveSetting("maxStudentsPerSchool", settings.maxStudentsPerSchool)}
                     saving={savingField === "maxStudentsPerSchool"}
                   />
                   <SettingNumberCard
-                    label="Max Courses Per School"
+                    label={t("superAdmin.maxCoursesPerSchool")}
                     value={settings.maxCoursesPerSchool}
                     onChange={(v) => setSettings({ ...settings, maxCoursesPerSchool: v })}
                     onSave={() => handleSaveSetting("maxCoursesPerSchool", settings.maxCoursesPerSchool)}
@@ -2060,8 +2062,8 @@ export default function SuperAdminDashboard() {
                   <div className="bg-card rounded-lg border border-border p-4">
                     <div className="flex items-center justify-between mb-3">
                       <div>
-                        <p className="text-foreground font-medium">Allow School Registration</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">Enable or disable new school sign-ups</p>
+                        <p className="text-foreground font-medium">{t("superAdmin.allowSchoolRegistration")}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{t("superAdmin.enableOrDisableNewSchoolSign")}</p>
                       </div>
                       <Switch
                         checked={settings.allowSchoolRegistration}
@@ -2074,14 +2076,14 @@ export default function SuperAdminDashboard() {
                       onClick={() => handleSaveSetting("allowSchoolRegistration", settings.allowSchoolRegistration)}
                       disabled={savingField === "allowSchoolRegistration"}
                     >
-                      {savingField === "allowSchoolRegistration" ? "Saving..." : "Save"}
+                      {savingField === "allowSchoolRegistration" ? t("superAdmin.saving") : t("superAdmin.save")}
                     </Button>
                   </div>
                   <div className="bg-card rounded-lg border border-border p-4">
                     <div className="flex items-center justify-between mb-3">
                       <div>
-                        <p className="text-foreground font-medium">Maintenance Mode</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">Show maintenance page to all users</p>
+                        <p className="text-foreground font-medium">{t("superAdmin.maintenanceMode")}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{t("superAdmin.showMaintenancePageToAllUsers")}</p>
                       </div>
                       <Switch
                         checked={settings.maintenanceMode}
@@ -2092,7 +2094,7 @@ export default function SuperAdminDashboard() {
                       <textarea
                         value={settings.maintenanceMessage}
                         onChange={(e) => setSettings({ ...settings, maintenanceMessage: e.target.value })}
-                        placeholder="Maintenance message shown to users..."
+                        placeholder={t("superAdmin.maintenanceMessageShownToUsers")}
                         rows={3}
                         className="w-full bg-muted border border-input rounded text-foreground text-sm p-2 mb-3 resize-none"
                       />
@@ -2103,7 +2105,7 @@ export default function SuperAdminDashboard() {
                       onClick={() => handleSaveSetting("maintenanceMode", { mode: settings.maintenanceMode, message: settings.maintenanceMessage })}
                       disabled={savingField === "maintenanceMode"}
                     >
-                      {savingField === "maintenanceMode" ? "Saving..." : "Save"}
+                      {savingField === "maintenanceMode" ? t("superAdmin.saving") : t("superAdmin.save")}
                     </Button>
                   </div>
                 </div>
@@ -2120,14 +2122,14 @@ export default function SuperAdminDashboard() {
                   {/* Integrations status */}
                   <div className="bg-card rounded-lg border border-border p-4">
                     <p className="text-foreground font-medium mb-3 flex items-center gap-2">
-                      <Bot size={16} /> Integrations
+                      <Bot size={16} /> {t("superAdmin.integrations")}
                     </p>
                     <div className="flex flex-wrap gap-3">
                       <span className={`text-xs px-3 py-1.5 rounded-full border ${advSettings.integrations.smtpConfigured ? "bg-success/10 text-success border-success/30" : "bg-muted text-muted-foreground border-input"}`}>
-                        SMTP {advSettings.integrations.smtpConfigured ? "connected" : "not configured"}
+                        {t(advSettings.integrations.smtpConfigured ? "superAdmin.integrationConnected" : "superAdmin.integrationNotConfigured", { name: "SMTP" })}
                       </span>
                       <span className={`text-xs px-3 py-1.5 rounded-full border ${advSettings.integrations.stripeConfigured ? "bg-success/10 text-success border-success/30" : "bg-muted text-muted-foreground border-input"}`}>
-                        Stripe {advSettings.integrations.stripeConfigured ? "connected" : "not configured"}
+                        {t(advSettings.integrations.stripeConfigured ? "superAdmin.integrationConnected" : "superAdmin.integrationNotConfigured", { name: "Stripe" })}
                       </span>
                     </div>
                   </div>
@@ -2135,10 +2137,10 @@ export default function SuperAdminDashboard() {
                   {/* General */}
                   <div className="bg-card rounded-lg border border-border p-4 space-y-3">
                     <p className="text-foreground font-medium flex items-center gap-2">
-                      <SlidersHorizontal size={16} /> General
+                      <SlidersHorizontal size={16} /> {t("superAdmin.general")}
                     </p>
                     <div>
-                      <label className="text-xs text-muted-foreground">Platform Name</label>
+                      <label className="text-xs text-muted-foreground">{t("superAdmin.platformName")}</label>
                       <div className="flex gap-2 mt-1">
                         <Input
                           value={advSettings.platformName}
@@ -2151,17 +2153,17 @@ export default function SuperAdminDashboard() {
                           onClick={() => handleSaveAdvSetting("platformName", advSettings.platformName)}
                           disabled={savingAdvField === "platformName"}
                         >
-                          {savingAdvField === "platformName" ? "Saving..." : "Save"}
+                          {savingAdvField === "platformName" ? t("superAdmin.saving") : t("superAdmin.save")}
                         </Button>
                       </div>
                     </div>
                     <div>
-                      <label className="text-xs text-muted-foreground">Support Email</label>
+                      <label className="text-xs text-muted-foreground">{t("superAdmin.supportEmail")}</label>
                       <div className="flex gap-2 mt-1">
                         <Input
                           value={advSettings.supportEmail}
                           onChange={(e) => setAdvSettings({ ...advSettings, supportEmail: e.target.value })}
-                          placeholder="support@yourdomain.com"
+                          placeholder={t("superAdmin.supportYourdomainCom")}
                           className="bg-muted border-input text-foreground"
                         />
                         <Button
@@ -2170,7 +2172,7 @@ export default function SuperAdminDashboard() {
                           onClick={() => handleSaveAdvSetting("supportEmail", advSettings.supportEmail)}
                           disabled={savingAdvField === "supportEmail"}
                         >
-                          {savingAdvField === "supportEmail" ? "Saving..." : "Save"}
+                          {savingAdvField === "supportEmail" ? t("superAdmin.saving") : t("superAdmin.save")}
                         </Button>
                       </div>
                     </div>
@@ -2179,17 +2181,17 @@ export default function SuperAdminDashboard() {
                   {/* Security */}
                   <div className="bg-card rounded-lg border border-border p-4 space-y-3">
                     <p className="text-foreground font-medium flex items-center gap-2">
-                      <Lock size={16} /> Security
+                      <Lock size={16} /> {t("superAdmin.security")}
                     </p>
                     <SettingNumberCard
-                      label="Session Timeout (minutes, 0 = none)"
+                      label={t("superAdmin.sessionTimeoutMinutes0None")}
                       value={advSettings.sessionTimeoutMinutes}
                       onChange={(v) => setAdvSettings({ ...advSettings, sessionTimeoutMinutes: v })}
                       onSave={() => handleSaveAdvSetting("sessionTimeoutMinutes", advSettings.sessionTimeoutMinutes)}
                       saving={savingAdvField === "sessionTimeoutMinutes"}
                     />
                     <SettingNumberCard
-                      label="Minimum Password Length"
+                      label={t("superAdmin.minimumPasswordLength")}
                       value={advSettings.passwordMinLength}
                       onChange={(v) => setAdvSettings({ ...advSettings, passwordMinLength: v })}
                       onSave={() => handleSaveAdvSetting("passwordMinLength", advSettings.passwordMinLength)}
@@ -2197,8 +2199,8 @@ export default function SuperAdminDashboard() {
                     />
                     <div className="flex items-center justify-between pt-1">
                       <div>
-                        <p className="text-foreground text-sm">Require Email Verification</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">New accounts must verify email before accessing the platform</p>
+                        <p className="text-foreground text-sm">{t("superAdmin.requireEmailVerification")}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{t("superAdmin.newAccountsMustVerifyEmailBefore")}</p>
                       </div>
                       <div className="flex items-center gap-2">
                         <Switch
@@ -2215,17 +2217,17 @@ export default function SuperAdminDashboard() {
                   {/* Limits */}
                   <div className="bg-card rounded-lg border border-border p-4 space-y-3">
                     <p className="text-foreground font-medium flex items-center gap-2">
-                      <UploadCloud size={16} /> Limits
+                      <UploadCloud size={16} /> {t("superAdmin.limits")}
                     </p>
                     <SettingNumberCard
-                      label="Max File Upload Size (MB)"
+                      label={t("superAdmin.maxFileUploadSizeMb")}
                       value={advSettings.maxUploadSizeMb}
                       onChange={(v) => setAdvSettings({ ...advSettings, maxUploadSizeMb: v })}
                       onSave={() => handleSaveAdvSetting("maxUploadSizeMb", advSettings.maxUploadSizeMb)}
                       saving={savingAdvField === "maxUploadSizeMb"}
                     />
                     <SettingNumberCard
-                      label="AI Assistant Messages per 10 Minutes"
+                      label={t("superAdmin.aiAssistantMessagesPer10Minutes")}
                       value={advSettings.aiMessagesPer10Min}
                       onChange={(v) => setAdvSettings({ ...advSettings, aiMessagesPer10Min: v })}
                       onSave={() => handleSaveAdvSetting("aiMessagesPer10Min", advSettings.aiMessagesPer10Min)}
@@ -2236,15 +2238,15 @@ export default function SuperAdminDashboard() {
                   {/* Default features for new schools */}
                   <div className="bg-card rounded-lg border border-border p-4 space-y-3">
                     <p className="text-foreground font-medium flex items-center gap-2">
-                      <ToggleLeft size={16} /> Default Features for New Schools
+                      <ToggleLeft size={16} /> {t("superAdmin.defaultFeatures")}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Applied to newly created schools. Doesn't affect existing schools (edit those from Schools -&gt; Feature Flags).
+                      {t("superAdmin.defaultFeaturesHint")}
                     </p>
                     <div className="space-y-2">
                       {Object.entries(ADVANCED_FEATURE_LABELS).map(([key, label]) => (
                         <div key={key} className="flex items-center justify-between">
-                          <span className="text-sm text-foreground/80">{label}</span>
+                          <span className="text-sm text-foreground/80">{t(label)}</span>
                           <Switch
                             checked={advSettings.defaultEnabledFeatures[key] !== false}
                             onCheckedChange={(v) => {
@@ -2261,14 +2263,14 @@ export default function SuperAdminDashboard() {
                   {/* Email test */}
                   <div className="bg-card rounded-lg border border-border p-4 space-y-3">
                     <p className="text-foreground font-medium flex items-center gap-2">
-                      <Mail size={16} /> Send Test Email
+                      <Mail size={16} /> {t("superAdmin.sendTestEmail")}
                     </p>
-                    <p className="text-xs text-muted-foreground">Confirm SMTP is actually working without digging through server logs.</p>
+                    <p className="text-xs text-muted-foreground">{t("superAdmin.confirmSmtpIsActuallyWorkingWithout")}</p>
                     <div className="flex gap-2">
                       <Input
                         value={testEmailTo}
                         onChange={(e) => setTestEmailTo(e.target.value)}
-                        placeholder="you@example.com"
+                        placeholder={t("superAdmin.youExampleCom")}
                         className="bg-muted border-input text-foreground"
                       />
                       <Button
@@ -2277,11 +2279,11 @@ export default function SuperAdminDashboard() {
                         onClick={handleSendTestEmail}
                         disabled={sendingTestEmail || !advSettings.integrations.smtpConfigured}
                       >
-                        {sendingTestEmail ? "Sending..." : "Send"}
+                        {sendingTestEmail ? t("superAdmin.sending") : t("superAdmin.send")}
                       </Button>
                     </div>
                     {!advSettings.integrations.smtpConfigured && (
-                      <p className="text-xs text-warning">SMTP isn't configured on the server, so this will fail.</p>
+                      <p className="text-xs text-warning">{t("superAdmin.smtpIsnTConfiguredOnThe")}</p>
                     )}
                   </div>
                 </div>
@@ -2298,11 +2300,11 @@ export default function SuperAdminDashboard() {
                     <Shield size={28} className="text-primary-foreground" aria-hidden="true" />
                   </div>
                   <div>
-                    <p className="text-foreground font-semibold text-lg">Super Admin</p>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-destructive text-destructive-foreground">super_admin</span>
+                    <p className="text-foreground font-semibold text-lg">{t("superAdmin.superAdmin")}</p>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-destructive text-destructive-foreground">{t("superAdmin.codes.super_admin")}</span>
                   </div>
                 </div>
-                <p className="text-muted-foreground text-sm">You have full platform management access. Use this console to manage schools, users, and platform configuration.</p>
+                <p className="text-muted-foreground text-sm">{t("superAdmin.youHaveFullPlatformManagementAccess")}</p>
               </div>
             </div>
           )}
@@ -2316,18 +2318,17 @@ export default function SuperAdminDashboard() {
       <Dialog open={!!toggleSchoolDialog} onOpenChange={() => setToggleSchoolDialog(null)}>
         <DialogContent className="bg-card border-border text-foreground">
           <DialogHeader>
-            <DialogTitle>Confirm Status Change</DialogTitle>
+            <DialogTitle>{t("superAdmin.confirmStatusChange")}</DialogTitle>
           </DialogHeader>
           <p className="text-foreground/80 text-sm">
-            Are you sure you want to {toggleSchoolDialog?.status === "active" ? "deactivate" : "activate"}{" "}
-            <strong>{toggleSchoolDialog?.name}</strong>?
+            {tRich(toggleSchoolDialog?.status === "active" ? "superAdmin.d.confirmDeactivate" : "superAdmin.d.confirmActivate", { name: <strong>{toggleSchoolDialog?.name}</strong> })}
           </p>
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setToggleSchoolDialog(null)}>
-              Cancel
+              {t("superAdmin.cancel")}
             </Button>
             <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={handleToggleSchool}>
-              Confirm
+              {t("superAdmin.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2341,33 +2342,33 @@ export default function SuperAdminDashboard() {
           </DialogHeader>
           <div className="space-y-3">
             <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Plan</label>
+              <label className="text-xs text-muted-foreground mb-1 block">{t("superAdmin.plan")}</label>
               <select
                 value={subscriptionForm.plan}
                 onChange={(e) => setSubscriptionForm((f) => ({ ...f, plan: e.target.value }))}
                 className="w-full bg-background border border-input text-foreground rounded-md px-3 py-2 text-sm"
               >
-                <option value="free">Free</option>
-                <option value="basic">Basic</option>
-                <option value="pro">Pro</option>
-                <option value="enterprise">Enterprise</option>
+                <option value="free">{t("superAdmin.free")}</option>
+                <option value="basic">{t("superAdmin.basic")}</option>
+                <option value="pro">{t("superAdmin.pro")}</option>
+                <option value="enterprise">{t("superAdmin.enterprise")}</option>
               </select>
             </div>
             <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Status</label>
+              <label className="text-xs text-muted-foreground mb-1 block">{t("superAdmin.status")}</label>
               <select
                 value={subscriptionForm.subscription_status}
                 onChange={(e) => setSubscriptionForm((f) => ({ ...f, subscription_status: e.target.value }))}
                 className="w-full bg-background border border-input text-foreground rounded-md px-3 py-2 text-sm"
               >
-                <option value="trialing">Trialing</option>
-                <option value="active">Active</option>
-                <option value="past_due">Past Due</option>
-                <option value="canceled">Canceled</option>
+                <option value="trialing">{t("superAdmin.trialing")}</option>
+                <option value="active">{t("superAdmin.active")}</option>
+                <option value="past_due">{t("superAdmin.pastDue")}</option>
+                <option value="canceled">{t("superAdmin.canceled")}</option>
               </select>
             </div>
             <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Monthly Price (USD)</label>
+              <label className="text-xs text-muted-foreground mb-1 block">{t("superAdmin.monthlyPriceUsd")}</label>
               <Input
                 type="number"
                 min="0"
@@ -2378,7 +2379,7 @@ export default function SuperAdminDashboard() {
               />
             </div>
             <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Trial Ends</label>
+              <label className="text-xs text-muted-foreground mb-1 block">{t("superAdmin.trialEnds")}</label>
               <Input
                 type="date"
                 value={subscriptionForm.trialEndsAt}
@@ -2389,10 +2390,10 @@ export default function SuperAdminDashboard() {
           </div>
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setEditSubscription(null)}>
-              Cancel
+              {t("superAdmin.cancel")}
             </Button>
             <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={handleSaveSubscription} disabled={savingSubscription}>
-              {savingSubscription ? "Saving..." : "Save"}
+              {savingSubscription ? t("superAdmin.saving") : t("superAdmin.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2406,13 +2407,13 @@ export default function SuperAdminDashboard() {
           </DialogHeader>
           <div className="space-y-3">
             {[
-              { key: "chat", label: "Chat & DMs" },
-              { key: "video_calls", label: "Video Calls" },
-              { key: "forum", label: "Forum" },
-              { key: "ai_agent", label: "AI Assistant (Solomon)" },
-              { key: "custom_domain", label: "Custom Domain" },
-              { key: "notes", label: "Notes" },
-              { key: "tuition", label: "Tuition & Payments" },
+              { key: "chat", label: t("superAdmin.chatDms") },
+              { key: "video_calls", label: t("superAdmin.videoCalls") },
+              { key: "forum", label: t("superAdmin.forum") },
+              { key: "ai_agent", label: t("superAdmin.aiAssistantSolomon") },
+              { key: "custom_domain", label: t("superAdmin.customDomain") },
+              { key: "notes", label: t("superAdmin.notes") },
+              { key: "tuition", label: t("superAdmin.tuitionPayments") },
             ].map((f) => (
               <div key={f.key} className="flex items-center justify-between py-1">
                 <span className="text-sm text-foreground/80">{f.label}</span>
@@ -2427,10 +2428,10 @@ export default function SuperAdminDashboard() {
           </div>
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setFeatureFlagsDialog(null)}>
-              Cancel
+              {t("superAdmin.cancel")}
             </Button>
             <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={handleSaveFeatureFlags} disabled={savingFeatures}>
-              {savingFeatures ? "Saving..." : "Save"}
+              {savingFeatures ? t("superAdmin.saving") : t("superAdmin.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2440,17 +2441,17 @@ export default function SuperAdminDashboard() {
       <Dialog open={!!changeRoleUser} onOpenChange={() => setChangeRoleUser(null)}>
         <DialogContent className="bg-card border-border text-foreground">
           <DialogHeader>
-            <DialogTitle>Confirm Role Change</DialogTitle>
+            <DialogTitle>{t("superAdmin.confirmRoleChange")}</DialogTitle>
           </DialogHeader>
           <p className="text-foreground/80 text-sm">
-            Change role of <strong>{changeRoleUser?.user.name}</strong> to <strong>{changeRoleUser?.role}</strong>?
+            {tRich("superAdmin.d.changeRole", { name: <strong>{changeRoleUser?.user.name}</strong>, role: <strong>{codeLabel(changeRoleUser?.role)}</strong> })}
           </p>
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setChangeRoleUser(null)}>
-              Cancel
+              {t("superAdmin.cancel")}
             </Button>
             <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={handleChangeRole}>
-              Confirm
+              {t("superAdmin.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2460,17 +2461,17 @@ export default function SuperAdminDashboard() {
       <Dialog open={!!quickDeleteDialog} onOpenChange={() => setQuickDeleteDialog(null)}>
         <DialogContent className="bg-card border-border text-foreground">
           <DialogHeader>
-            <DialogTitle>Delete School</DialogTitle>
+            <DialogTitle>{t("superAdmin.deleteSchool")}</DialogTitle>
           </DialogHeader>
           <p className="text-foreground/80 text-sm">
-            Delete <strong>{quickDeleteDialog?.name}</strong>? This school has no students, teachers, or courses and will be permanently removed.
+            {tRich("superAdmin.d.quickDelete", { name: <strong>{quickDeleteDialog?.name}</strong> })}
           </p>
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setQuickDeleteDialog(null)}>
-              Cancel
+              {t("superAdmin.cancel")}
             </Button>
             <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleQuickDelete} disabled={quickDeleting}>
-              {quickDeleting ? "Deleting…" : "Delete School"}
+              {quickDeleting ? t("superAdmin.deleting") : t("superAdmin.deleteSchool")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2483,17 +2484,16 @@ export default function SuperAdminDashboard() {
       >
         <DialogContent className="bg-card border-border text-foreground">
           <DialogHeader>
-            <DialogTitle>Delete &amp; Archive School</DialogTitle>
+            <DialogTitle>{t("superAdmin.deleteArchiveSchool")}</DialogTitle>
           </DialogHeader>
           <p className="text-foreground/80 text-sm">
-            Delete <strong>{directDeleteDialog?.name}</strong> and all its students, teachers, and courses?
-            This is not permanent right away — it's archived and can be fully restored from the Archive tab
-            within 30 days. After that, it's gone for good.
+            {tRich("superAdmin.d.directDelete", { name: <strong>{directDeleteDialog?.name}</strong> })}
+            {t("superAdmin.thisIsNotPermanentRightAway")}
           </p>
           <textarea
             value={directDeleteReason}
             onChange={(e) => setDirectDeleteReason(e.target.value)}
-            placeholder="Reason (optional, kept in the audit log)..."
+            placeholder={t("superAdmin.reasonOptionalKeptInTheAudit")}
             rows={3}
             className="w-full bg-muted border border-input rounded text-foreground text-sm p-2 resize-none"
           />
@@ -2503,10 +2503,10 @@ export default function SuperAdminDashboard() {
               className="border-input text-foreground/80"
               onClick={() => { setDirectDeleteDialog(null); setDirectDeleteReason(""); }}
             >
-              Cancel
+              {t("superAdmin.cancel")}
             </Button>
             <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleDirectDelete} disabled={directDeleting}>
-              {directDeleting ? "Deleting…" : "Delete & Archive"}
+              {directDeleting ? t("superAdmin.deleting") : t("superAdmin.deleteArchive")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2516,17 +2516,17 @@ export default function SuperAdminDashboard() {
       <Dialog open={!!deleteUserDialog} onOpenChange={() => setDeleteUserDialog(null)}>
         <DialogContent className="bg-card border-border text-foreground">
           <DialogHeader>
-            <DialogTitle>Delete User</DialogTitle>
+            <DialogTitle>{t("superAdmin.deleteUser")}</DialogTitle>
           </DialogHeader>
           <p className="text-foreground/80 text-sm">
-            Are you sure you want to permanently delete <strong>{deleteUserDialog?.name}</strong>? This cannot be undone.
+            {tRich("superAdmin.d.deleteUser", { name: <strong>{deleteUserDialog?.name}</strong> })}
           </p>
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setDeleteUserDialog(null)}>
-              Cancel
+              {t("superAdmin.cancel")}
             </Button>
             <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleDeleteUser}>
-              Delete
+              {t("superAdmin.delete")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2536,17 +2536,17 @@ export default function SuperAdminDashboard() {
       <Dialog open={!!approveDialog} onOpenChange={() => setApproveDialog(null)}>
         <DialogContent className="bg-card border-border text-foreground">
           <DialogHeader>
-            <DialogTitle>Approve Deletion Request</DialogTitle>
+            <DialogTitle>{t("superAdmin.approveDeletionRequest")}</DialogTitle>
           </DialogHeader>
           <p className="text-foreground/80 text-sm">
-            Approve the deletion request for <strong>{approveDialog?.school}</strong>? The school admin can then execute the deletion.
+            {tRich("superAdmin.d.approveDeletion", { name: <strong>{approveDialog?.school}</strong> })}
           </p>
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setApproveDialog(null)}>
-              Cancel
+              {t("superAdmin.cancel")}
             </Button>
             <Button className="bg-success hover:bg-success/90 text-success-foreground" onClick={handleApprove}>
-              Approve
+              {t("superAdmin.approve")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2556,24 +2556,24 @@ export default function SuperAdminDashboard() {
       <Dialog open={!!rejectDialog} onOpenChange={() => { setRejectDialog(null); setRejectNotes(""); }}>
         <DialogContent className="bg-card border-border text-foreground">
           <DialogHeader>
-            <DialogTitle>Reject Deletion Request</DialogTitle>
+            <DialogTitle>{t("superAdmin.rejectDeletionRequest")}</DialogTitle>
           </DialogHeader>
           <p className="text-foreground/80 text-sm mb-3">
-            Reject the deletion request for <strong>{rejectDialog?.school}</strong>?
+            {tRich("superAdmin.d.rejectDeletion", { name: <strong>{rejectDialog?.school}</strong> })}
           </p>
           <textarea
             value={rejectNotes}
             onChange={(e) => setRejectNotes(e.target.value)}
-            placeholder="Review notes (required)..."
+            placeholder={t("superAdmin.reviewNotesRequired")}
             rows={3}
             className="w-full bg-muted border border-input rounded text-foreground text-sm p-2 resize-none"
           />
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => { setRejectDialog(null); setRejectNotes(""); }}>
-              Cancel
+              {t("superAdmin.cancel")}
             </Button>
             <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleReject} disabled={!rejectNotes.trim()}>
-              Reject
+              {t("superAdmin.reject")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2583,18 +2583,20 @@ export default function SuperAdminDashboard() {
       <Dialog open={!!approveSchoolRequestDialog} onOpenChange={() => setApproveSchoolRequestDialog(null)}>
         <DialogContent className="bg-card border-border text-foreground">
           <DialogHeader>
-            <DialogTitle>Approve School Request</DialogTitle>
+            <DialogTitle>{t("superAdmin.approveSchoolRequest")}</DialogTitle>
           </DialogHeader>
           <p className="text-foreground/80 text-sm">
-            Create <strong>"{approveSchoolRequestDialog?.suggestedSchoolName}"</strong> and make{" "}
-            <strong>{approveSchoolRequestDialog?.requesterName}</strong> its admin? They'll be notified by email.
+            {tRich("superAdmin.d.approveSchoolRequest", {
+              school: <strong>"{approveSchoolRequestDialog?.suggestedSchoolName}"</strong>,
+              name: <strong>{approveSchoolRequestDialog?.requesterName}</strong>,
+            })}
           </p>
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setApproveSchoolRequestDialog(null)}>
-              Cancel
+              {t("superAdmin.cancel")}
             </Button>
             <Button className="bg-success hover:bg-success/90 text-success-foreground" onClick={handleApproveSchoolRequest} disabled={approvingSchoolRequest}>
-              {approvingSchoolRequest ? "Creating…" : "Approve & Create School"}
+              {approvingSchoolRequest ? t("superAdmin.creating") : t("superAdmin.approveCreateSchool")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2607,15 +2609,15 @@ export default function SuperAdminDashboard() {
       >
         <DialogContent className="bg-card border-border text-foreground">
           <DialogHeader>
-            <DialogTitle>Reject School Request</DialogTitle>
+            <DialogTitle>{t("superAdmin.rejectSchoolRequest")}</DialogTitle>
           </DialogHeader>
           <p className="text-foreground/80 text-sm mb-3">
-            Reject the request for <strong>"{rejectSchoolRequestDialog?.suggestedSchoolName}"</strong>?
+            {tRich("superAdmin.d.rejectSchoolRequest", { school: <strong>"{rejectSchoolRequestDialog?.suggestedSchoolName}"</strong> })}
           </p>
           <textarea
             value={rejectSchoolRequestNotes}
             onChange={(e) => setRejectSchoolRequestNotes(e.target.value)}
-            placeholder="Reason for the requester (optional)..."
+            placeholder={t("superAdmin.reasonForTheRequesterOptional")}
             rows={3}
             className="w-full bg-muted border border-input rounded text-foreground text-sm p-2 resize-none"
           />
@@ -2625,10 +2627,10 @@ export default function SuperAdminDashboard() {
               className="border-input text-foreground/80"
               onClick={() => { setRejectSchoolRequestDialog(null); setRejectSchoolRequestNotes(""); }}
             >
-              Cancel
+              {t("superAdmin.cancel")}
             </Button>
             <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleRejectSchoolRequest} disabled={rejectingSchoolRequest}>
-              {rejectingSchoolRequest ? "Rejecting…" : "Reject"}
+              {rejectingSchoolRequest ? t("superAdmin.rejecting") : t("superAdmin.reject")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2638,7 +2640,7 @@ export default function SuperAdminDashboard() {
       <Dialog open={!!usageDrilldown} onOpenChange={() => { setUsageDrilldown(null); setUsageDrilldownUsers(null); }}>
         <DialogContent className="bg-card border-border text-foreground max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Usage by User — {usageDrilldown?.schoolName}</DialogTitle>
+            <DialogTitle>{t("superAdmin.usageByUser", { school: usageDrilldown?.schoolName ?? "" })}</DialogTitle>
           </DialogHeader>
           <div className="max-h-[60vh] overflow-y-auto">
             {usageDrilldownLoading && <LoadingRows rows={3} />}
@@ -2646,22 +2648,22 @@ export default function SuperAdminDashboard() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-muted-foreground border-b border-border">
-                    <th className="text-left px-2 py-2">User</th>
-                    <th className="text-left px-2 py-2">Role</th>
-                    <th className="text-left px-2 py-2">AI Msgs</th>
-                    <th className="text-left px-2 py-2">Est. AI Cost</th>
-                    <th className="text-left px-2 py-2">Chat</th>
-                    <th className="text-left px-2 py-2">Forum</th>
-                    <th className="text-left px-2 py-2">Video</th>
+                    <th className="text-left px-2 py-2">{t("superAdmin.user")}</th>
+                    <th className="text-left px-2 py-2">{t("superAdmin.role")}</th>
+                    <th className="text-left px-2 py-2">{t("superAdmin.aiMsgs")}</th>
+                    <th className="text-left px-2 py-2">{t("superAdmin.estAiCost")}</th>
+                    <th className="text-left px-2 py-2">{t("superAdmin.chat")}</th>
+                    <th className="text-left px-2 py-2">{t("superAdmin.forum")}</th>
+                    <th className="text-left px-2 py-2">{t("superAdmin.video")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {(usageDrilldownUsers ?? []).map((u) => (
                     <tr key={u.userId} className="border-b border-border/60">
                       <td className="px-2 py-2 text-foreground">{u.userName}</td>
-                      <td className="px-2 py-2 text-muted-foreground capitalize">{u.role ?? "—"}</td>
+                      <td className="px-2 py-2 text-muted-foreground capitalize">{u.role ? codeLabel(u.role) : "—"}</td>
                       <td className="px-2 py-2 text-foreground/80">{u.aiMessages}</td>
-                      <td className="px-2 py-2 text-foreground/80">${(u.estimatedCostCents / 100).toFixed(2)}</td>
+                      <td className="px-2 py-2 text-foreground/80">{formatMoneyCents(u.estimatedCostCents)}</td>
                       <td className="px-2 py-2 text-foreground/80">{u.chatMessages}</td>
                       <td className="px-2 py-2 text-foreground/80">{u.forumPosts}</td>
                       <td className="px-2 py-2 text-foreground/80">{u.videoCalls}</td>
@@ -2671,12 +2673,12 @@ export default function SuperAdminDashboard() {
               </table>
             )}
             {!usageDrilldownLoading && (usageDrilldownUsers ?? []).length === 0 && (
-              <p className="text-muted-foreground text-sm text-center py-6">No usage recorded for this school in this period.</p>
+              <p className="text-muted-foreground text-sm text-center py-6">{t("superAdmin.noUsageRecordedForThisSchool")}</p>
             )}
           </div>
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => { setUsageDrilldown(null); setUsageDrilldownUsers(null); }}>
-              Close
+              {t("superAdmin.close")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2686,17 +2688,17 @@ export default function SuperAdminDashboard() {
       <Dialog open={!!executeDeletionDialog} onOpenChange={() => setExecuteDeletionDialog(null)}>
         <DialogContent className="bg-card border-border text-foreground">
           <DialogHeader>
-            <DialogTitle>Execute School Deletion</DialogTitle>
+            <DialogTitle>{t("superAdmin.executeSchoolDeletion")}</DialogTitle>
           </DialogHeader>
           <p className="text-foreground/80 text-sm">
-            This will permanently delete <strong>{executeDeletionDialog?.school}</strong> and move it to the archive. Proceed?
+            {tRich("superAdmin.d.executeDeletion", { name: <strong>{executeDeletionDialog?.school}</strong> })}
           </p>
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setExecuteDeletionDialog(null)}>
-              Cancel
+              {t("superAdmin.cancel")}
             </Button>
             <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleExecuteDeletion}>
-              Execute Deletion
+              {t("superAdmin.executeDeletion")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2706,17 +2708,17 @@ export default function SuperAdminDashboard() {
       <Dialog open={!!restoreDialog} onOpenChange={() => setRestoreDialog(null)}>
         <DialogContent className="bg-card border-border text-foreground">
           <DialogHeader>
-            <DialogTitle>Restore School</DialogTitle>
+            <DialogTitle>{t("superAdmin.restoreSchool")}</DialogTitle>
           </DialogHeader>
           <p className="text-foreground/80 text-sm">
-            Are you sure you want to restore <strong>{restoreDialog?.schoolName}</strong>?
+            {tRich("superAdmin.d.restore", { name: <strong>{restoreDialog?.schoolName}</strong> })}
           </p>
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setRestoreDialog(null)}>
-              Cancel
+              {t("superAdmin.cancel")}
             </Button>
             <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={handleRestore}>
-              Restore
+              {t("superAdmin.restore")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2733,10 +2735,17 @@ function StatCard({ icon, color, label, value }: { icon: React.ReactNode; color:
       <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${color}`}>{icon}</div>
       <div>
         <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="text-2xl font-bold text-foreground mt-0.5 tabular-nums">{value.toLocaleString()}</p>
+        <p className="text-2xl font-bold text-foreground mt-0.5 tabular-nums">{formatNumber(value)}</p>
       </div>
     </div>
   );
+}
+
+/** A role / status code in the reader's language (English keeps the raw code). */
+function codeLabel(value: string | null | undefined): string {
+  if (!value) return "";
+  const key = `superAdmin.codes.${value}`;
+  return hasKey(key) ? t(key) : value;
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -2749,7 +2758,7 @@ function StatusBadge({ status }: { status: string }) {
     failed: "bg-destructive/10 text-destructive",
   };
   return (
-    <span className={`text-xs px-2 py-0.5 rounded-full ${colors[status] ?? "bg-muted text-foreground/80"}`}>{status}</span>
+    <span className={`text-xs px-2 py-0.5 rounded-full ${colors[status] ?? "bg-muted text-foreground/80"}`}>{codeLabel(status)}</span>
   );
 }
 
@@ -2783,7 +2792,7 @@ function SettingNumberCard({
           onClick={onSave}
           disabled={saving}
         >
-          {saving ? "Saving..." : "Save"}
+          {saving ? t("superAdmin.saving") : t("superAdmin.save")}
         </Button>
       </div>
     </div>

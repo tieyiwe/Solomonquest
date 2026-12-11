@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { SafeImage } from "@/components/common/SafeImage";
 import type { ChatMessage } from "./types";
 import { fileExtension, formatFileSize, isImageAttachment } from "./format";
+import { t } from "@/i18n";
 
 function ProgressBar({ value }: { value: number }) {
   return (
@@ -13,7 +14,7 @@ function ProgressBar({ value }: { value: number }) {
       aria-valuenow={value}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-label="Upload progress"
+      aria-label={t("chat.attachment.uploadProgress")}
     >
       <div className="h-full bg-primary transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${value}%` }} />
     </div>
@@ -36,7 +37,7 @@ export function ImageLightbox({
       <DialogContent className="max-w-[min(96vw,1100px)] w-auto p-0 gap-0 bg-background border overflow-hidden [&>button:last-child]:hidden">
         <div className="flex items-center gap-2 px-3 py-2 border-b">
           <DialogTitle className="flex-1 min-w-0 truncate text-sm font-medium">{name}</DialogTitle>
-          <DialogDescription className="sr-only">Image attachment preview</DialogDescription>
+          <DialogDescription className="sr-only">{t("chat.attachment.previewDescription")}</DialogDescription>
           <a
             href={url}
             download={name}
@@ -45,14 +46,14 @@ export function ImageLightbox({
             className="inline-flex items-center gap-1.5 h-10 px-3 rounded-md text-sm font-medium hover:bg-muted"
           >
             <Download className="w-4 h-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Download</span>
-            <span className="sr-only sm:hidden">Download</span>
+            <span className="hidden sm:inline">{t("common.download")}</span>
+            <span className="sr-only sm:hidden">{t("common.download")}</span>
           </a>
           <button
             type="button"
             onClick={() => onOpenChange(false)}
             className="inline-flex items-center justify-center h-10 w-10 rounded-md hover:bg-muted"
-            aria-label="Close preview"
+            aria-label={t("chat.attachment.closePreview")}
           >
             <X className="w-4 h-4" />
           </button>
@@ -76,7 +77,7 @@ export const AttachmentView = memo(function AttachmentView({
 }) {
   const [open, setOpen] = useState(false);
   const isImage = isImageAttachment(msg.attachmentType);
-  const name = msg.attachmentName ?? "Attachment";
+  const name = msg.attachmentName ?? t("chat.attachment.attachment");
   const progress = msg._progress ?? 0;
 
   if (isImage) {
@@ -88,7 +89,7 @@ export const AttachmentView = memo(function AttachmentView({
           onClick={() => msg.attachmentUrl && setOpen(true)}
           disabled={!msg.attachmentUrl}
           className="relative block mt-1 rounded-xl overflow-hidden border bg-muted max-w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={`Open image ${name}`}
+          aria-label={t("chat.attachment.openImage", { name })}
         >
           <SafeImage
             src={src}
@@ -129,7 +130,7 @@ export const AttachmentView = memo(function AttachmentView({
       <span className="min-w-0 flex-1">
         <span className="block font-medium truncate">{name}</span>
         <span className={`block text-xs ${own ? "text-primary-foreground/75" : "text-muted-foreground"}`}>
-          {msg._uploading ? `Uploading… ${progress}%` : formatFileSize(msg.attachmentSize) || fileExtension(name)}
+          {msg._uploading ? t("chat.attachment.uploading", { progress }) : formatFileSize(msg.attachmentSize) || fileExtension(name)}
         </span>
         {msg._uploading && (
           <span className="block mt-1">
@@ -162,7 +163,7 @@ export const AttachmentView = memo(function AttachmentView({
       rel="noopener noreferrer"
       download={name}
       className={cls}
-      aria-label={`Download ${name}${msg.attachmentSize ? `, ${formatFileSize(msg.attachmentSize)}` : ""}`}
+      aria-label={msg.attachmentSize ? t("chat.attachment.downloadWithSize", { name, size: formatFileSize(msg.attachmentSize) }) : t("chat.attachment.download", { name })}
     >
       {card}
     </a>

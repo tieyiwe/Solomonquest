@@ -1,0 +1,29 @@
+{
+  "title": "Madokezo",
+  "new": "Mpya",
+  "close": "Funga madokezo",
+  "loading": "Inapakia madokezo...",
+  "empty": "Bado hakuna madokezo. Bofya \"Mpya\" kuunda moja.",
+  "shareHint": "Unaweza pia kushiriki madokezo na wafanyakazi wengine.",
+  "untitled": "Dokezo lisilo na kichwa",
+  "stickyNote": "Dokezo la kubandika",
+  "writeSomething": "Andika kitu...",
+  "pin": "Bandika kwenye skrini",
+  "unpin": "Bandua kutoka skrini",
+  "stickyDesktopOnly": "Madokezo ya kubandika yanapatikana kwenye tabiti na kompyuta pekee. Fungua kwenye skrini kubwa zaidi ili kuibandika kwenye eneo-kazi lako.",
+  "permission": {
+    "owner": "Mmiliki",
+    "edit": "Kuhariri",
+    "view": "Kutazama"
+  },
+  "shareTitle": "Shiriki dokezo",
+  "searchPeople": "Tafuta kwa jina au barua pepe...",
+  "searching": "Inatafuta...",
+  "sharedWith": "Imeshirikiwa na",
+  "notShared": "Bado haijashirikiwa na mtu yeyote.",
+  "unshare": "Acha kushiriki",
+  "shared": "Dokezo limeshirikiwa",
+  "shareFailed": "Imeshindwa kushiriki dokezo",
+  "createFailed": "Imeshindwa kuunda dokezo — kagua muunganisho wako kisha ujaribu tena.",
+  "createFailedStatus": "Imeshindwa kuunda dokezo ({{status}})"
+}

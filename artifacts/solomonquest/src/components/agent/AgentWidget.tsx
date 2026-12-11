@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Sparkles, X, Send, Loader2, Check, XCircle } from "lucide-react";
+import { hasKey, t } from "@/i18n";
 
 interface ChatMessage {
   id: string;
@@ -30,25 +31,31 @@ async function authedFetch(path: string, init?: RequestInit) {
   });
 }
 
+function targetPlural(role: string | undefined): string {
+  if (!role) return t("assistant.action.recipients");
+  const key = `assistant.targets.${role}`;
+  return hasKey(key) ? t(key) : `${role}s`;
+}
+
 function actionLabel(action: PendingAction): string {
   if (action.name === "create_reminder") {
     const input = action.input as { message?: string; target_role?: string; send_at?: string };
-    return `Schedule a reminder for ${input.target_role ?? "recipients"}: "${input.message ?? ""}"`;
+    return t("assistant.action.reminder", { target: input.target_role ?? t("assistant.action.recipients"), message: input.message ?? "" });
   }
   if (action.name === "create_announcement") {
     const input = action.input as { title?: string };
-    return `Post announcement: "${input.title ?? ""}"`;
+    return t("assistant.action.announcement", { title: input.title ?? "" });
   }
   if (action.name === "send_broadcast") {
     const input = action.input as { target_role?: string; method?: string; subject?: string; message?: string };
-    const via = input.method === "email" ? "email" : "in-app chat";
-    return `Send via ${via} to all ${input.target_role ?? "recipients"}s — "${input.subject ?? ""}": ${input.message ?? ""}`;
+    const via = input.method === "email" ? t("assistant.action.viaEmail") : t("assistant.action.viaChat");
+    return t("assistant.action.broadcast", { via, target: targetPlural(input.target_role), subject: input.subject ?? "", message: input.message ?? "" });
   }
   if (action.name === "post_forum_note") {
     const input = action.input as { title?: string; content?: string };
-    return `Post to the forum: "${input.title ?? ""}" — ${input.content ?? ""}`;
+    return t("assistant.action.forumNote", { title: input.title ?? "", content: input.content ?? "" });
   }
-  return `Perform action: ${action.name}`;
+  return t("assistant.action.generic", { name: action.name });
 }
 
 // A small, dependency-free renderer for the light markdown Claude tends to
@@ -179,7 +186,7 @@ export function AgentWidget() {
         body: JSON.stringify({ message: text }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Agent request failed");
+      if (!res.ok) throw new Error(data.error || t("assistant.requestFailed"));
 
       if (data.message) {
         setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", content: data.message }]);
@@ -192,7 +199,7 @@ export function AgentWidget() {
         setLocation(data.path);
       }
     } catch (err: any) {
-      toast.error(err.message || "Something went wrong talking to the agent");
+      toast.error(err.message || t("assistant.somethingWrong"));
     } finally {
       setLoading(false);
     }
@@ -207,14 +214,14 @@ export function AgentWidget() {
         body: JSON.stringify({ tool: pendingAction.name, input: pendingAction.input }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to perform action");
+      if (!res.ok) throw new Error(data.error || t("assistant.actionFailed"));
       setMessages((prev) => [
         ...prev,
         { id: crypto.randomUUID(), role: "assistant", content: `✅ ${data.summary}` },
       ]);
       toast.success(data.summary);
     } catch (err: any) {
-      toast.error(err.message || "Failed to perform action");
+      toast.error(err.message || t("assistant.actionFailed"));
     } finally {
       setActionLoading(false);
       setPendingAction(null);
@@ -228,8 +235,8 @@ export function AgentWidget() {
         <button
           onClick={() => setOpen(true)}
           className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-24 z-40 h-14 w-14 rounded-full bg-brand text-white shadow-lg flex flex-col items-center justify-center gap-0.5 hover:scale-105 hover:shadow-xl transition-all duration-200"
-          title={`Chat with ${agentName}`}
-          aria-label={`Chat with ${agentName}`}
+          title={t("assistant.chatWith", { name: agentName })}
+          aria-label={t("assistant.chatWith", { name: agentName })}
         >
           <Sparkles className="h-4 w-4" />
           <span className="text-[9px] font-semibold leading-none">Sol</span>
@@ -247,10 +254,10 @@ export function AgentWidget() {
               </div>
               <div>
                 <p className="font-semibold text-sm leading-tight">{agentName}</p>
-                <p className="text-[11px] text-white/70 leading-tight">AI Assistant</p>
+                <p className="text-[11px] text-white/70 leading-tight">{t("assistant.aiAssistant")}</p>
               </div>
             </div>
-            <button onClick={() => setOpen(false)} aria-label="Close assistant" className="relative -mr-2 p-2.5 rounded-full opacity-80 hover:opacity-100 hover:bg-white/10 transition-opacity">
+            <button onClick={() => setOpen(false)} aria-label={t("assistant.close")} className="relative -mr-2 p-2.5 rounded-full opacity-80 hover:opacity-100 hover:bg-white/10 transition-opacity">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -262,8 +269,7 @@ export function AgentWidget() {
                   <Sparkles className="h-6 w-6 text-primary/60" />
                 </div>
                 <p className="leading-relaxed">
-                  Hi, I'm {agentName}. Ask me anything about your school, or ask me to draft a reminder,
-                  announcement, or forum note — or just say "open analytics" to jump straight to a page.
+                  {t("assistant.intro", { name: agentName })}
                 </p>
               </div>
             )}
@@ -300,17 +306,17 @@ export function AgentWidget() {
               <div className="mr-auto max-w-[92%] rounded-2xl border border-warning/30 bg-gradient-to-br from-warning/10 to-gold/5 p-3.5 text-sm shadow-sm">
                 <p className="font-semibold text-warning mb-1.5 flex items-center gap-1.5">
                   <Sparkles className="h-3.5 w-3.5" />
-                  Confirm this action
+                  {t("assistant.confirmAction")}
                 </p>
                 <p className="text-warning mb-3 leading-relaxed">{actionLabel(pendingAction)}</p>
                 <div className="flex gap-2">
                   <Button size="sm" onClick={handleConfirmAction} disabled={actionLoading} className="shadow-sm">
                     {actionLoading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Check className="mr-1.5 h-3.5 w-3.5" />}
-                    Confirm
+                    {t("common.confirm")}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => setPendingAction(null)} disabled={actionLoading} className="bg-white/60">
                     <XCircle className="mr-1.5 h-3.5 w-3.5" />
-                    Cancel
+                    {t("common.cancel")}
                   </Button>
                 </div>
               </div>
@@ -322,11 +328,11 @@ export function AgentWidget() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSend()}
-              placeholder={`Message ${agentName}...`}
+              placeholder={t("assistant.placeholder", { name: agentName })}
               disabled={loading}
               className="rounded-full border-border focus-visible:ring-primary/30"
             />
-            <Button aria-label="Send"
+            <Button aria-label={t("common.send")}
               size="icon"
               onClick={handleSend}
               disabled={loading || !input.trim()}

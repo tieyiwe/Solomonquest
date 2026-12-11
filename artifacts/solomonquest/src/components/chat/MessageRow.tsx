@@ -20,6 +20,7 @@ import { EmojiPopover, QUICK_REACTIONS } from "./EmojiPicker";
 import { apiFetch } from "./chatApi";
 import { EDIT_WINDOW_MS, fullTimestamp, timeLabel } from "./format";
 import type { ChatMessage, Reaction } from "./types";
+import { t } from "@/i18n";
 
 export interface MessageHandlers {
   onReact: (messageId: string, emoji: string) => void;
@@ -62,14 +63,14 @@ export function EditHistoryList({ messageId }: { messageId: string }) {
       alive = false;
     };
   }, [messageId]);
-  if (history === null) return <p className="text-xs text-muted-foreground">Loading…</p>;
-  if (history.length === 0) return <p className="text-xs text-muted-foreground">No history available.</p>;
+  if (history === null) return <p className="text-xs text-muted-foreground">{t("common.loading")}</p>;
+  if (history.length === 0) return <p className="text-xs text-muted-foreground">{t("chat.row.noHistory")}</p>;
   return (
     <ol className="space-y-2">
       {history.map((h, i) => (
         <li key={i} className="text-sm border-b last:border-0 pb-2 last:pb-0">
           <p className="text-[11px] text-muted-foreground mb-0.5">
-            {h.editedAt ? `Before ${fullTimestamp(h.editedAt)}` : "Current version"}
+            {h.editedAt ? t("chat.row.before", { time: fullTimestamp(h.editedAt) }) : t("chat.row.currentVersion")}
           </p>
           <p className="whitespace-pre-wrap break-words">{h.content}</p>
         </li>
@@ -89,13 +90,13 @@ function EditedMarker({ messageId, own }: { messageId: string; own?: boolean }) 
           className={`text-[11px] underline decoration-dotted underline-offset-2 ${
             own ? "text-primary-foreground/75 hover:text-primary-foreground" : "text-muted-foreground hover:text-foreground"
           }`}
-          aria-label="Edited — view edit history"
+          aria-label={t("chat.row.editedAria")}
         >
-          (edited)
+          {t("chat.row.edited")}
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 max-h-72 overflow-y-auto">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Edit history</p>
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("chat.actions.editHistory")}</p>
         {open && <EditHistoryList messageId={messageId} />}
       </PopoverContent>
     </Popover>
@@ -133,7 +134,7 @@ function ReactionChips({
               onToggle(r.emoji);
             }}
             aria-pressed={mine}
-            aria-label={`${r.emoji} ${r.count} ${r.count === 1 ? "reaction" : "reactions"}${mine ? ", including yours" : ""}`}
+            aria-label={mine ? t("chat.row.reactionsMine", { emoji: r.emoji, count: r.count }) : t("chat.row.reactions", { emoji: r.emoji, count: r.count })}
             className={`h-8 md:h-6 text-xs rounded-full px-2 border flex items-center gap-1 transition-colors ${
               mine
                 ? "bg-gold/15 border-gold/60 text-foreground"
@@ -155,7 +156,7 @@ function ReactionChips({
               type="button"
               onClick={(e) => e.stopPropagation()}
               className="h-8 md:h-6 w-8 md:w-7 rounded-full border border-dashed text-muted-foreground hover:text-foreground hover:bg-muted flex items-center justify-center"
-              aria-label="Add reaction"
+              aria-label={t("chat.row.addReaction")}
             >
               <SmilePlus className="w-3.5 h-3.5" />
             </button>
@@ -178,7 +179,7 @@ function ThreadChip({ count, onOpen, align }: { count: number; onOpen: () => voi
         className="mt-1 inline-flex items-center gap-1.5 h-8 md:h-7 px-2 -ml-2 rounded-md text-xs font-semibold text-primary dark:text-gold hover:bg-muted"
       >
         <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-        {count} {count === 1 ? "reply" : "replies"}
+        {t("chat.row.replies", { count })}
       </button>
     </div>
   );
@@ -188,11 +189,11 @@ function FailedNotice({ msg, onRetry, onDiscard, align }: { msg: ChatMessage; on
   return (
     <div className={`flex items-center gap-1 mt-1 text-xs text-destructive ${align === "end" ? "justify-end" : ""}`} role="alert">
       <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-      <span className="truncate">{msg._failed || "Not sent"}</span>
+      <span className="truncate">{msg._failed || t("chat.row.notSent")}</span>
       <button type="button" onClick={onRetry} className="inline-flex items-center gap-1 h-8 px-2 rounded-md font-semibold hover:bg-destructive/10">
-        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /> Retry
+        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /> {t("chat.row.retry")}
       </button>
-      <button type="button" onClick={onDiscard} className="inline-flex items-center gap-1 h-8 px-2 rounded-md hover:bg-destructive/10" aria-label="Discard unsent message">
+      <button type="button" onClick={onDiscard} className="inline-flex items-center gap-1 h-8 px-2 rounded-md hover:bg-destructive/10" aria-label={t("chat.row.discard")}>
         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
     </div>
@@ -201,8 +202,8 @@ function FailedNotice({ msg, onRetry, onDiscard, align }: { msg: ChatMessage; on
 
 function Receipt({ seen, className = "" }: { seen: boolean; className?: string }) {
   return (
-    <span title={seen ? "Seen" : "Sent"} className={`inline-flex shrink-0 ${className}`}>
-      {seen ? <CheckCheck className="w-3.5 h-3.5" aria-label="Seen" /> : <Check className="w-3.5 h-3.5" aria-label="Sent" />}
+    <span title={seen ? t("chat.row.seen") : t("chat.row.sent")} className={`inline-flex shrink-0 ${className}`}>
+      {seen ? <CheckCheck className="w-3.5 h-3.5" aria-label={t("chat.row.seen")} /> : <Check className="w-3.5 h-3.5" aria-label={t("chat.row.sent")} />}
     </span>
   );
 }
@@ -226,10 +227,10 @@ function HoverToolbar({
     <div
       className="absolute right-4 -top-4 z-10 hidden md:flex items-center gap-0.5 rounded-lg border bg-popover text-popover-foreground shadow-sm p-0.5 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity motion-reduce:transition-none"
       role="toolbar"
-      aria-label="Message actions"
+      aria-label={t("chat.row.messageActions")}
     >
       {QUICK_REACTIONS.slice(0, 3).map((e) => (
-        <button key={e} type="button" className={`${btn} text-base`} onClick={() => handlers.onReact(msg.id, e)} aria-label={`React ${e}`} title={`React ${e}`}>
+        <button key={e} type="button" className={`${btn} text-base`} onClick={() => handlers.onReact(msg.id, e)} aria-label={t("chat.actions.reactWith", { emoji: e })} title={t("chat.actions.reactWith", { emoji: e })}>
           {e}
         </button>
       ))}
@@ -238,23 +239,23 @@ function HoverToolbar({
         align="end"
         onPick={(e) => handlers.onReact(msg.id, e)}
         trigger={
-          <button type="button" className={btn} aria-label="Add reaction" title="Add reaction">
+          <button type="button" className={btn} aria-label={t("chat.row.addReaction")} title={t("chat.row.addReaction")}>
             <SmilePlus className="w-4 h-4" />
           </button>
         }
       />
       {handlers.onOpenThread && (
-        <button type="button" className={btn} onClick={() => handlers.onOpenThread!(msg)} aria-label="Reply in thread" title="Reply in thread">
+        <button type="button" className={btn} onClick={() => handlers.onOpenThread!(msg)} aria-label={t("chat.actions.replyInThread")} title={t("chat.actions.replyInThread")}>
           <MessageSquare className="w-4 h-4" />
         </button>
       )}
       {canEdit && handlers.onStartEdit && (
-        <button type="button" className={btn} onClick={() => handlers.onStartEdit!(msg)} aria-label="Edit message" title="Edit (within 3 minutes)">
+        <button type="button" className={btn} onClick={() => handlers.onStartEdit!(msg)} aria-label={t("chat.row.editMessage")} title={t("chat.row.editWithin")}>
           <Pencil className="w-4 h-4" />
         </button>
       )}
       {!msg.attachmentUrl && (
-        <button type="button" className={btn} onClick={() => handlers.onCopy(msg)} aria-label="Copy text" title="Copy text">
+        <button type="button" className={btn} onClick={() => handlers.onCopy(msg)} aria-label={t("chat.actions.copyText")} title={t("chat.actions.copyText")}>
           <Copy className="w-4 h-4" />
         </button>
       )}
@@ -263,8 +264,8 @@ function HoverToolbar({
           type="button"
           className={`${btn} hover:text-destructive`}
           onClick={() => handlers.onDelete!(msg)}
-          aria-label="Delete message"
-          title="Delete message"
+          aria-label={t("chat.row.deleteMessage")}
+          title={t("chat.row.deleteMessage")}
         >
           <Trash2 className="w-4 h-4" />
         </button>
@@ -292,8 +293,8 @@ function useLongPress(onLongPress: (() => void) | undefined, ms = 450) {
     props: {
       onTouchStart: (e: React.TouchEvent) => {
         fired.current = false;
-        const t = e.touches[0];
-        start.current = { x: t.clientX, y: t.clientY };
+        const touch = e.touches[0];
+        start.current = { x: touch.clientX, y: touch.clientY };
         clear();
         timer.current = setTimeout(() => {
           fired.current = true;
@@ -303,8 +304,8 @@ function useLongPress(onLongPress: (() => void) | undefined, ms = 450) {
         }, ms);
       },
       onTouchMove: (e: React.TouchEvent) => {
-        const t = e.touches[0];
-        if (start.current && (Math.abs(t.clientX - start.current.x) > 8 || Math.abs(t.clientY - start.current.y) > 8)) clear();
+        const touch = e.touches[0];
+        if (start.current && (Math.abs(touch.clientX - start.current.x) > 8 || Math.abs(touch.clientY - start.current.y) > 8)) clear();
       },
       onTouchEnd: clear,
       onTouchCancel: clear,
@@ -364,7 +365,7 @@ export const MessageRow = memo(function MessageRow({
   const confirmed = !msg._optimistic;
   const [showMeta, setShowMeta] = useState(false);
   const longPress = useLongPress(confirmed && bubbles ? () => handlers.onOpenActions?.(msg) : undefined);
-  const name = msg.sender?.name || "Unknown";
+  const name = msg.sender?.name || t("common.unknown");
   const hasText = !msg.attachmentUrl && !msg._uploading;
   const time = timeLabel(msg.created_at);
   const ts = fullTimestamp(msg.created_at);
@@ -422,7 +423,7 @@ export const MessageRow = memo(function MessageRow({
             role="button"
             tabIndex={0}
             aria-haspopup={confirmed ? "dialog" : undefined}
-            aria-label={`${isOwn ? "You" : name}, ${ts}${msg.isEdited ? ", edited" : ""}. ${hasText ? msg.content : msg.attachmentName ?? "attachment"}`}
+            aria-label={t(msg.isEdited ? "chat.row.bubbleLabelEdited" : "chat.row.bubbleLabel", { who: isOwn ? t("chat.row.you") : name, time: ts, body: hasText ? msg.content : msg.attachmentName ?? t("chat.row.attachmentLower") })}
             onClick={(e) => {
               if (longPress.fired.current) return;
               if ((e.target as HTMLElement).closest("a,button")) return;
@@ -446,7 +447,7 @@ export const MessageRow = memo(function MessageRow({
             >
               {msg.isEdited && confirmed && <EditedMarker messageId={msg.id} own={isOwn} />}
               <time dateTime={msg.created_at}>{time}</time>
-              {pending && <Loader2 className="w-3 h-3 animate-spin motion-reduce:animate-none" aria-label="Sending" />}
+              {pending && <Loader2 className="w-3 h-3 animate-spin motion-reduce:animate-none" aria-label={t("chat.row.sending")} />}
               {seen !== undefined && confirmed && <Receipt seen={seen} />}
             </span>
           </div>
@@ -505,7 +506,7 @@ export const MessageRow = memo(function MessageRow({
               <EditedMarker messageId={msg.id} />
             </span>
           )}
-          {pending && <Loader2 className="w-3.5 h-3.5 mb-1 shrink-0 animate-spin motion-reduce:animate-none text-muted-foreground" aria-label="Sending" />}
+          {pending && <Loader2 className="w-3.5 h-3.5 mb-1 shrink-0 animate-spin motion-reduce:animate-none text-muted-foreground" aria-label={t("chat.row.sending")} />}
           {seen !== undefined && confirmed && (
             <Receipt seen={seen} className={`mb-1 ${seen ? "text-primary dark:text-gold" : "text-muted-foreground"}`} />
           )}
@@ -545,7 +546,7 @@ function DeletedRow({
   const label = (
     <span className="inline-flex items-center gap-1.5 text-sm italic text-muted-foreground" data-deleted-message>
       <Ban className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-      Message deleted
+      {t("chat.row.deleted")}
     </span>
   );
   if (bubbles) {
@@ -555,7 +556,7 @@ function DeletedRow({
         <div className={`min-w-0 max-w-[82%] flex flex-col ${isOwn ? "items-end" : "items-start"}`}>
           <div
             className="rounded-2xl border border-dashed px-3 py-2 bg-transparent"
-            aria-label={`${isOwn ? "You" : name || "Someone"}, ${ts}. Message deleted`}
+            aria-label={t("chat.row.deletedLabel", { who: isOwn ? t("chat.row.you") : name || t("chat.typing.someone"), time: ts })}
             role="note"
           >
             {label}

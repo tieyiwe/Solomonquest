@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { X, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { getTourSteps, getTourKey, type UserRole } from "./tourData";
+import { t } from "@/i18n";
 
 interface TourOverlayProps {
   role?: UserRole | null;
@@ -18,8 +19,8 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
 
   // Fade in on mount
   useEffect(() => {
-    const t = setTimeout(() => setVisible(true), 30);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setVisible(true), 30);
+    return () => clearTimeout(timer);
   }, []);
 
   const goTo = useCallback(
@@ -86,17 +87,17 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-primary" />
             <span className="text-xs font-semibold text-primary uppercase tracking-widest">
-              Quick Tour
+              {t("tour.quickTour")}
             </span>
           </div>
           <div className="flex items-center gap-3">
             <span className="text-xs text-muted-foreground">
-              {currentStep + 1} / {steps.length}
+              {t("tour.stepOf", { current: currentStep + 1, total: steps.length })}
             </span>
             <button
               onClick={handleClose}
               className="text-muted-foreground hover:text-foreground transition-colors"
-              aria-label="Close tour"
+              aria-label={t("tour.close")}
             >
               <X className="h-4 w-4" />
             </button>
@@ -135,7 +136,7 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
                   ? "w-5 h-2 bg-primary"
                   : "w-2 h-2 bg-muted hover:bg-muted-foreground/30"
               }`}
-              aria-label={`Go to step ${i + 1}`}
+              aria-label={t("tour.goToStep", { n: i + 1 })}
             />
           ))}
         </div>
@@ -148,21 +149,21 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
             onClick={handleClose}
             className="text-muted-foreground hover:text-foreground text-xs"
           >
-            Skip Tour
+            {t("tour.skip")}
           </Button>
           <div className="flex gap-2">
             {currentStep > 0 && (
               <Button variant="outline" size="sm" onClick={handlePrev}>
                 <ChevronLeft className="h-4 w-4 mr-1" />
-                Back
+                {t("common.back")}
               </Button>
             )}
             <Button size="sm" onClick={handleNext} className="px-5">
               {isLast ? (
-                "Get Started 🚀"
+                t("tour.getStarted")
               ) : (
                 <>
-                  Next
+                  {t("common.next")}
                   <ChevronRight className="h-4 w-4 ml-1" />
                 </>
               )}

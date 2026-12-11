@@ -11,6 +11,7 @@ import { HelpCenter, HelpButton } from "@/components/lazyOverlays";
 
 import { SchoolLogoTile } from "@/components/brand/SchoolLogo";
 import { getGetMySchoolQueryKey, useGetMySchool } from "@workspace/api-client-react";
+import { t } from "@/i18n";
 interface ParentLayoutProps {
   children: React.ReactNode;
 }
@@ -36,9 +37,9 @@ export function ParentLayout({ children }: ParentLayoutProps) {
         </div>
 
         <div className="flex items-center gap-3">
-          <Link href="/help" className="inline-flex h-10 items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground hover:text-foreground" aria-label="Help Center">
+          <Link href="/help" className="inline-flex h-10 items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground hover:text-foreground" aria-label={t("nav.helpCenter")}>
             <HelpCircle className="h-4 w-4" />
-            <span className="hidden sm:inline">Help</span>
+            <span className="hidden sm:inline">{t("layout.help")}</span>
           </Link>
           <div className="hidden sm:flex items-center gap-2">
             <Avatar className="h-8 w-8 border">
@@ -52,12 +53,12 @@ export function ParentLayout({ children }: ParentLayoutProps) {
                 {user?.firstName} {user?.lastName}
               </span>
               <Badge variant="outline" className="w-fit text-xs py-0">
-                Parent
+                {t("common.roles.parent")}
               </Badge>
             </div>
           </div>
           <ProfileMenu />
-          <Button variant="ghost" size="icon" onClick={signOut} title="Sign Out" aria-label="Sign out">
+          <Button variant="ghost" size="icon" onClick={signOut} title={t("layout.signOut")} aria-label={t("layout.signOutAria")}>
             <LogOut className="h-5 w-5 text-muted-foreground" />
           </Button>
         </div>

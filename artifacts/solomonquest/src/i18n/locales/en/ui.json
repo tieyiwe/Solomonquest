@@ -1,0 +1,34 @@
+{
+  "sidebar": "Sidebar",
+  "sidebarDescription": "Displays the mobile sidebar.",
+  "toggleSidebar": "Toggle Sidebar",
+  "loading": "Loading",
+  "previousSlide": "Previous slide",
+  "nextSlide": "Next slide",
+  "breadcrumb": "breadcrumb",
+  "more": "More",
+  "pagination": "pagination",
+  "previousPage": "Go to previous page",
+  "nextPage": "Go to next page",
+  "morePages": "More pages",
+  "lib": {
+    "notSignedIn": "Not signed in",
+    "schoolNotLinked": "This school isn't linked yet",
+    "savedLoginExpired": "Your saved login for this school expired. Please log in again.",
+    "invalidCredentials": "Invalid email or password",
+    "accountDetailsFailed": "Failed to load account details",
+    "joinFailed": "Could not join the school ({{status}})",
+    "acceptInviteFailed": "Failed to accept invitation ({{status}})",
+    "requestFailed": "Request failed ({{status}})"
+  },
+  "pwa": {
+    "updatesAvailable": "New updates are available",
+    "refresh": "Refresh",
+    "updated": "Updated"
+  },
+  "branding": {
+    "primaryLightened": "Primary colour was lightened to {{color}} in dark mode so buttons and links stay readable.",
+    "primaryDarkened": "Primary colour was darkened to {{color}} in light mode so buttons and links stay readable.",
+    "accentAdjusted": "Accent colour was adjusted to {{color}} so text on it stays readable."
+  }
+}

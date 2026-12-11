@@ -1,0 +1,10 @@
+{
+  "open": "Tafuta",
+  "placeholder": "Tafuta watumiaji, kozi, kazi zilizowasilishwa…",
+  "minChars": "Andika angalau herufi 2 ili kutafuta.",
+  "searching": "Inatafuta…",
+  "noResults": "Hakuna matokeo ya “{{query}}”.",
+  "users": "Watumiaji",
+  "courses": "Kozi",
+  "submissions": "Kazi zilizowasilishwa"
+}

@@ -42,6 +42,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MentionTextarea } from "@/components/forum/MentionTextarea";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
 
 // ─── API helper ──────────────────────────────────────────────────────────────
 
@@ -104,7 +106,7 @@ function normalizeTopic(
 ): ForumTopic {
   const authorName =
     [raw.postedByProfile?.first_name, raw.postedByProfile?.last_name].filter(Boolean).join(" ") ||
-    "Unknown";
+    t("common.unknown");
   return {
     id: raw.id,
     title: raw.title,
@@ -132,7 +134,7 @@ function normalizeTopic(
 
 // ─── Utilities ────────────────────────────────────────────────────────────────
 
-function formatDate(dateStr: string) {
+function relativeDate(dateStr: string) {
   const date = new Date(dateStr);
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -140,11 +142,11 @@ function formatDate(dateStr: string) {
   const diffHours = Math.floor(diffMins / 60);
   const diffDays = Math.floor(diffHours / 24);
 
-  if (diffMins < 1) return "just now";
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  if (diffMins < 1) return t("forum.time.justNow");
+  if (diffMins < 60) return t("forum.time.minutesAgo", { count: diffMins });
+  if (diffHours < 24) return t("forum.time.hoursAgo", { count: diffHours });
+  if (diffDays < 7) return t("forum.time.daysAgo", { count: diffDays });
+  return formatDate(date, { month: "short", day: "numeric", year: "numeric" });
 }
 
 function getInitials(name: string) {
@@ -248,7 +250,7 @@ function TopicCard({ topic, onClick }: { topic: ForumTopic; onClick: () => void 
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
             {topic.is_pinned && (
-              <span title="Pinned">
+              <span title={t("forum.pinned")}>
                 <Pin size={13} className="text-warning shrink-0" />
               </span>
             )}
@@ -259,23 +261,23 @@ function TopicCard({ topic, onClick }: { topic: ForumTopic; onClick: () => void 
           <div className="flex shrink-0 items-center gap-1.5 mt-0.5">
             {topic.is_pinned && (
               <Badge variant="outline" className="text-warning border-warning/30 text-[11px] px-1.5 py-0">
-                Pinned
+                {t("forum.pinned")}
               </Badge>
             )}
             {topic.course_id ? (
               <Badge className="bg-primary/10 text-primary hover:bg-primary/20 text-[11px] px-1.5 py-0 border-0">
                 <BookOpen size={10} className="mr-1" />
-                {topic.course_name ?? "Course"}
+                {topic.course_name ?? t("forum.course")}
               </Badge>
             ) : topic.program_id ? (
               <Badge className="bg-primary/10 text-primary text-[11px] px-1.5 py-0 border-0">
                 <BookOpen size={10} className="mr-1" />
-                {topic.program_name ?? "Program"}
+                {topic.program_name ?? t("forum.program")}
               </Badge>
             ) : (
               <Badge className="bg-success/10 text-success text-[11px] px-1.5 py-0 border-0 hover:bg-success/20">
                 <School size={10} className="mr-1" />
-                School-wide
+                {t("forum.schoolWide")}
               </Badge>
             )}
           </div>
@@ -287,7 +289,7 @@ function TopicCard({ topic, onClick }: { topic: ForumTopic; onClick: () => void 
           <span className="font-medium text-foreground/70">{topic.author_name}</span>
           <span>&middot;</span>
           <Clock size={11} />
-          <span>{formatDate(topic.created_at)}</span>
+          <span>{relativeDate(topic.created_at)}</span>
         </div>
 
         {/* Excerpt */}
@@ -299,7 +301,7 @@ function TopicCard({ topic, onClick }: { topic: ForumTopic; onClick: () => void 
         <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
           <span className="flex items-center gap-1">
             <MessageSquare size={12} />
-            {topic.comment_count} {topic.comment_count === 1 ? "reply" : "replies"}
+            {t("forum.replies", { count: topic.comment_count })}
           </span>
           <ReactionStrip counts={topic.reaction_counts} />
         </div>
@@ -344,11 +346,11 @@ function NewTopicModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return toast.error("Title is required.");
+    if (!title.trim()) return toast.error(t("forum.new.titleRequired"));
     if (content.trim().length < 20)
-      return toast.error("Content must be at least 20 characters.");
-    if (scope === "course" && !courseId) return toast.error("Please select a course.");
-    if (scope === "program" && !programId) return toast.error("Please select a program.");
+      return toast.error(t("forum.new.contentMin"));
+    if (scope === "course" && !courseId) return toast.error(t("forum.new.selectCourse"));
+    if (scope === "program" && !programId) return toast.error(t("forum.new.selectProgram"));
 
     setSubmitting(true);
     try {
@@ -367,14 +369,14 @@ function NewTopicModal({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error((err as any).error ?? (err as any).message ?? "Failed to create topic");
+        throw new Error((err as any).error ?? (err as any).message ?? t("forum.new.createFailed"));
       }
-      toast.success("Topic created!");
+      toast.success(t("forum.new.created"));
       reset();
       onClose();
       onCreated();
     } catch (err: any) {
-      toast.error(err?.message ?? "Could not create topic.");
+      toast.error(err?.message ?? t("forum.new.createError"));
     } finally {
       setSubmitting(false);
     }
@@ -387,14 +389,14 @@ function NewTopicModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <MessageSquare size={18} className="text-primary" />
-            New Discussion Topic
+            {t("forum.new.title")}
           </DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 mt-1">
           {/* Scope */}
           <div className="grid gap-1.5">
-            <Label htmlFor="new-scope">Visibility</Label>
+            <Label htmlFor="new-scope">{t("forum.new.visibility")}</Label>
             <Select
               value={scope}
               onValueChange={(v) => {
@@ -409,17 +411,17 @@ function NewTopicModal({
               <SelectContent>
                 <SelectItem value="school-wide">
                   <span className="flex items-center gap-2">
-                    <School size={14} /> School-wide
+                    <School size={14} /> {t("forum.schoolWide")}
                   </span>
                 </SelectItem>
                 <SelectItem value="course">
                   <span className="flex items-center gap-2">
-                    <BookOpen size={14} /> Specific class
+                    <BookOpen size={14} /> {t("forum.new.specificClass")}
                   </span>
                 </SelectItem>
                 <SelectItem value="program">
                   <span className="flex items-center gap-2">
-                    <BookOpen size={14} /> Specific program
+                    <BookOpen size={14} /> {t("forum.new.specificProgram")}
                   </span>
                 </SelectItem>
               </SelectContent>
@@ -429,14 +431,14 @@ function NewTopicModal({
           {/* Course selector */}
           {scope === "course" && (
             <div className="grid gap-1.5">
-              <Label htmlFor="new-course">Class</Label>
+              <Label htmlFor="new-course">{t("forum.new.class")}</Label>
               <Select value={courseId} onValueChange={setCourseId}>
                 <SelectTrigger id="new-course">
-                  <SelectValue placeholder="Select a class…" />
+                  <SelectValue placeholder={t("forum.new.selectClassPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
                   {courses.length === 0 && (
-                    <SelectItem value="__none" disabled>No classes found</SelectItem>
+                    <SelectItem value="__none" disabled>{t("forum.new.noClasses")}</SelectItem>
                   )}
                   {courses.map((c) => (
                     <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
@@ -444,7 +446,7 @@ function NewTopicModal({
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                Only visible to this class's teacher and enrolled students.
+                {t("forum.new.classHint")}
               </p>
             </div>
           )}
@@ -452,14 +454,14 @@ function NewTopicModal({
           {/* Program selector */}
           {scope === "program" && (
             <div className="grid gap-1.5">
-              <Label htmlFor="new-program">Program</Label>
+              <Label htmlFor="new-program">{t("forum.program")}</Label>
               <Select value={programId} onValueChange={setProgramId}>
                 <SelectTrigger id="new-program">
-                  <SelectValue placeholder="Select a program…" />
+                  <SelectValue placeholder={t("forum.new.selectProgramPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
                   {programs.length === 0 && (
-                    <SelectItem value="__none" disabled>No programs found</SelectItem>
+                    <SelectItem value="__none" disabled>{t("forum.new.noPrograms")}</SelectItem>
                   )}
                   {programs.map((p) => (
                     <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
@@ -467,17 +469,17 @@ function NewTopicModal({
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                Only visible to teachers and students in this program's classes.
+                {t("forum.new.programHint")}
               </p>
             </div>
           )}
 
           {/* Title */}
           <div className="grid gap-1.5">
-            <Label htmlFor="new-title">Title</Label>
+            <Label htmlFor="new-title">{t("forum.new.titleLabel")}</Label>
             <Input
               id="new-title"
-              placeholder="What's on your mind?"
+              placeholder={t("forum.new.titlePlaceholder")}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
@@ -488,10 +490,10 @@ function NewTopicModal({
 
           {/* Content */}
           <div className="grid gap-1.5">
-            <Label htmlFor="new-content">Content</Label>
+            <Label htmlFor="new-content">{t("forum.new.content")}</Label>
             <MentionTextarea
               id="new-content"
-              placeholder="Share details, questions, or announcements… (min. 20 characters). Type @ to tag someone."
+              placeholder={t("forum.new.contentPlaceholder")}
               value={content}
               onChange={setContent}
               mentionedUserIds={mentionedUserIds}
@@ -501,13 +503,13 @@ function NewTopicModal({
               className="min-h-[140px] resize-y"
             />
             <p className="text-xs text-muted-foreground">
-              {content.length} chars{content.length < 20 && ` — ${20 - content.length} more needed`}
+              {t("forum.new.chars", { count: content.length })}{content.length < 20 && t("forum.new.moreNeeded", { count: 20 - content.length })}
             </p>
           </div>
 
           {/* Cover image */}
           <div className="grid gap-1.5">
-            <Label htmlFor="new-cover">Cover Image URL <span className="text-muted-foreground font-normal">(optional)</span></Label>
+            <Label htmlFor="new-cover">{t("forum.new.coverUrl")} <span className="text-muted-foreground font-normal">{t("forum.new.optional")}</span></Label>
             <Input
               id="new-cover"
               placeholder="https://example.com/image.jpg"
@@ -518,7 +520,7 @@ function NewTopicModal({
               <div className="relative rounded-md overflow-hidden h-32 border border-border mt-1">
                 <img
                   src={coverImage}
-                  alt="Cover preview"
+                  alt={t("forum.new.coverPreview")}
                   className="w-full h-full object-cover"
                   onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
                 />
@@ -528,10 +530,10 @@ function NewTopicModal({
 
           <DialogFooter className="pt-1">
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? "Creating…" : "Create Topic"}
+              {submitting ? t("forum.new.creating") : t("forum.new.create")}
             </Button>
           </DialogFooter>
         </form>
@@ -620,13 +622,13 @@ export default function ForumPage() {
       setIsLoading(true);
       try {
         const res = await apiFetch("/api/forum/topics");
-        if (!res.ok) throw new Error("Failed to load topics");
+        if (!res.ok) throw new Error(t("forum.loadFailed"));
         const data = await res.json();
         const courseById = new Map((courseList ?? courses).map((c) => [c.id, c.name]));
         const programById = new Map((programList ?? programs).map((p) => [p.id, p.name]));
         setTopics((data ?? []).map((raw: any) => normalizeTopic(raw, courseById, programById)));
       } catch (err: any) {
-        toast.error(err?.message ?? "Could not load forum topics.");
+        toast.error(err?.message ?? t("forum.loadError"));
       } finally {
         setIsLoading(false);
       }
@@ -645,27 +647,27 @@ export default function ForumPage() {
 
   // ── Filtering ──
   const filterTabs = [
-    { key: "all", label: "All Topics" },
-    { key: "school-wide", label: "School-wide" },
+    { key: "all", label: t("forum.allTopics") },
+    { key: "school-wide", label: t("forum.schoolWide") },
     ...courses.map((c) => ({ key: `course:${c.id}`, label: c.name })),
     ...programs.map((p) => ({ key: `program:${p.id}`, label: p.name })),
   ];
 
   const displayedTopics = topics
-    .filter((t) => {
+    .filter((tp) => {
       if (activeFilter === "all") return true;
-      if (activeFilter === "school-wide") return t.course_id === null && t.program_id === null;
-      if (activeFilter.startsWith("course:")) return t.course_id === activeFilter.slice(7);
-      if (activeFilter.startsWith("program:")) return t.program_id === activeFilter.slice(8);
+      if (activeFilter === "school-wide") return tp.course_id === null && tp.program_id === null;
+      if (activeFilter.startsWith("course:")) return tp.course_id === activeFilter.slice(7);
+      if (activeFilter.startsWith("program:")) return tp.program_id === activeFilter.slice(8);
       return true;
     })
-    .filter((t) => {
+    .filter((tp) => {
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase();
       return (
-        t.title.toLowerCase().includes(q) ||
-        t.content.toLowerCase().includes(q) ||
-        t.author_name.toLowerCase().includes(q)
+        tp.title.toLowerCase().includes(q) ||
+        tp.content.toLowerCase().includes(q) ||
+        tp.author_name.toLowerCase().includes(q)
       );
     })
     // pinned first, then by date desc
@@ -675,22 +677,22 @@ export default function ForumPage() {
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
 
-  const pinnedCount = displayedTopics.filter((t) => t.is_pinned).length;
+  const pinnedCount = displayedTopics.filter((tp) => tp.is_pinned).length;
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
       {/* ── Header ── */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">School Forum</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t("forum.title")}</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Ask questions, share updates, and discuss course topics.
+            {t("forum.subtitle")}
           </p>
         </div>
         {isTeacherOrAdmin && (
           <Button onClick={() => setModalOpen(true)} className="gap-2 shrink-0">
             <Plus size={16} />
-            New Topic
+            {t("forum.newTopic")}
           </Button>
         )}
       </div>
@@ -701,7 +703,7 @@ export default function ForumPage() {
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
           <input
             type="search"
-            placeholder="Search topics…"
+            placeholder={t("forum.searchPlaceholder")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border bg-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-0"
@@ -756,17 +758,17 @@ export default function ForumPage() {
         <div className="rounded-xl border bg-card py-20 flex flex-col items-center gap-3 text-muted-foreground">
           <MessageSquare size={40} className="opacity-30" />
           <p className="font-semibold text-base">
-            {searchQuery ? "No topics match your search" : "No topics yet"}
+            {searchQuery ? t("forum.noMatch") : t("forum.noTopics")}
           </p>
           {!searchQuery && isTeacherOrAdmin && (
             <Button variant="outline" size="sm" onClick={() => setModalOpen(true)}>
               <Plus size={14} className="mr-1.5" />
-              Create the first topic
+              {t("forum.createFirst")}
             </Button>
           )}
           {searchQuery && (
             <Button variant="ghost" size="sm" onClick={() => setSearchQuery("")}>
-              Clear search
+              {t("forum.clearSearch")}
             </Button>
           )}
         </div>
@@ -776,7 +778,7 @@ export default function ForumPage() {
             <div className="px-5 py-2 bg-warning/10 flex items-center gap-2">
               <Pin size={12} className="text-warning" />
               <span className="text-xs font-medium text-warning ">
-                {pinnedCount} pinned {pinnedCount === 1 ? "topic" : "topics"}
+                {t("forum.pinnedCount", { count: pinnedCount })}
               </span>
             </div>
           )}
@@ -797,7 +799,7 @@ export default function ForumPage() {
       {/* ── Stats footer ── */}
       {!isLoading && displayedTopics.length > 0 && (
         <p className="text-xs text-muted-foreground text-center">
-          Showing {displayedTopics.length} of {topics.length} topic{topics.length !== 1 ? "s" : ""}
+          {t("forum.showing", { shown: displayedTopics.length, count: topics.length })}
         </p>
       )}
 

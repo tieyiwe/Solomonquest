@@ -1,0 +1,226 @@
+{
+  "quickTour": "Visite rapide",
+  "stepOf": "{{current}} / {{total}}",
+  "close": "Fermer la visite",
+  "goToStep": "Aller à l'étape {{n}}",
+  "skip": "Passer la visite",
+  "getStarted": "C'est parti 🚀",
+  "admin": {
+    "s1": {
+      "title": "Bienvenue, administrateur ! 🎉",
+      "description": "Vous avez les commandes. Cette visite rapide vous montre les zones clés de votre tableau de bord pour gérer votre école en toute confiance."
+    },
+    "s2": {
+      "title": "Aperçu de votre tableau de bord",
+      "description": "L'Aperçu est votre centre de commande. Consultez les inscriptions, les cours actifs, les admissions en attente et l'activité récente d'un coup d'œil.",
+      "tip": "Consultez cette page chaque jour pour suivre l'activité de votre école."
+    },
+    "s3": {
+      "title": "Gérez vos utilisateurs",
+      "description": "Dans la section Utilisateurs, vous voyez tous les élèves, enseignants et membres du personnel. Invitez de nouveaux enseignants, consultez les profils et gérez les rôles.",
+      "tip": "Utilisez le bouton d'invitation pour envoyer des invitations par e-mail aux enseignants et au personnel."
+    },
+    "s4": {
+      "title": "Créez et gérez des cours",
+      "description": "La section Cours vous permet de créer des cours, d'affecter des enseignants, de définir des horaires et d'inscrire des élèves.",
+      "tip": "Affectez un enseignant au cours avant de le publier pour les élèves."
+    },
+    "s5": {
+      "title": "Examinez les admissions",
+      "description": "Les candidatures des futurs élèves arrivent ici. Examinez-les, acceptez-les ou refusez-les, et transformez les candidats admis en élèves inscrits.",
+      "tip": "Acceptez plusieurs candidatures à la fois en sélectionnant plusieurs lignes."
+    },
+    "s6": {
+      "title": "Image de marque et paramètres",
+      "description": "Personnalisez le nom, le logo, la bannière et la couleur principale de votre école. Votre bannière apparaît dans la section Explorer les écoles de la page d'accueil.",
+      "tip": "Téléversez une bannière — elle s'affiche sur la carte publique de l'école que voient les élèves."
+    },
+    "s7": {
+      "title": "Statistiques et rapports",
+      "description": "Suivez les taux de présence, la répartition des notes et la progression des élèves dans la section Statistiques. Exportez des rapports pour les parties prenantes.",
+      "tip": "Allez dans Tableau de bord → Statistiques depuis la barre latérale pour voir les graphiques détaillés."
+    },
+    "s8": {
+      "title": "Tout est prêt ! 🚀",
+      "description": "Vous connaissez maintenant le panneau d'administration. N'oubliez pas : le Centre d'aide (bouton ?) est toujours disponible si vous avez besoin d'aide pour une tâche précise."
+    }
+  },
+  "teacher": {
+    "s1": {
+      "title": "Bienvenue, enseignant ! 📚",
+      "description": "Cette visite rapide vous présente les outils que vous utiliserez chaque jour pour enseigner, noter et communiquer avec vos élèves."
+    },
+    "s2": {
+      "title": "Aperçu de votre enseignement",
+      "description": "L'Aperçu affiche vos cours, les échéances à venir, les rendus non notés et l'activité des élèves dans toutes vos classes.",
+      "tip": "La cloche de notifications vous prévient quand des élèves rendent un travail ou posent une question."
+    },
+    "s3": {
+      "title": "Vos cours",
+      "description": "La section Mes cours se déplie dans la barre latérale pour lister chaque cours que vous enseignez. Cliquez sur un cours pour gérer ses leçons, supports et élèves inscrits.",
+      "tip": "Ajoutez des supports dans la page du cours, sous l'onglet Supports."
+    },
+    "s4": {
+      "title": "Créez et notez des devoirs",
+      "description": "Dans Devoirs, vous créez des tâches, fixez des échéances et notez les rendus. Les élèves sont prévenus automatiquement quand vous publiez un nouveau travail.",
+      "tip": "Utilisez les grilles d'évaluation pour des retours cohérents et justes."
+    },
+    "s5": {
+      "title": "Le carnet de notes",
+      "description": "Le carnet de notes offre une vue complète des notes de chaque élève pour tous les devoirs. Modifiez les notes directement dans les cellules.",
+      "tip": "Cliquez sur une cellule pour saisir ou modifier une note. Les changements sont enregistrés automatiquement."
+    },
+    "s6": {
+      "title": "Ressources et supports",
+      "description": "Téléversez des PDF, diapositives, vidéos et liens dans la section Ressources. Les élèves de vos cours peuvent les télécharger à tout moment.",
+      "tip": "Classez les ressources par cours grâce au filtre en haut de la page."
+    },
+    "s7": {
+      "title": "Prêt à enseigner ! 🌟",
+      "description": "Votre classe est prête. Besoin d'aide sur un point précis ? Cliquez sur le bouton ? à tout moment pour ouvrir le Centre d'aide."
+    }
+  },
+  "student": {
+    "s1": {
+      "title": "Bienvenue sur SolomonQuest ! 🎓",
+      "description": "Vous êtes inscrit. Cette visite vous aide à trouver vos cours, rendre vos devoirs, consulter vos notes et échanger avec vos camarades."
+    },
+    "s2": {
+      "title": "Votre aperçu",
+      "description": "Votre Aperçu affiche les prochaines échéances, vos cours, les annonces récentes et votre moyenne actuelle — le tout au même endroit.",
+      "tip": "Consultez cette page chaque matin pour voir ce qui est à rendre aujourd'hui."
+    },
+    "s3": {
+      "title": "Accédez à vos cours",
+      "description": "Cliquez sur un cours pour ouvrir son contenu : leçons vidéo, notes de cours, lectures et liens vers les sessions en direct s'y trouvent.",
+      "tip": "Votre enseignant peut publier de nouveaux supports au fil de la période — vérifiez régulièrement."
+    },
+    "s4": {
+      "title": "Rendez vos devoirs",
+      "description": "Devoirs affiche tout ce que vos enseignants ont donné. Cliquez sur un devoir pour lire les consignes et rendre votre travail avant l'échéance.",
+      "tip": "Vous recevez une notification quand votre enseignant note votre travail."
+    },
+    "s5": {
+      "title": "Consultez votre relevé de notes",
+      "description": "Votre relevé affiche vos notes officielles pour chaque cours. Téléchargez-le en PDF pour le partager avec des employeurs ou d'autres établissements.",
+      "tip": "Les administrateurs peuvent vérifier votre relevé grâce au lien public de vérification."
+    },
+    "s6": {
+      "title": "Échangez sur le forum",
+      "description": "Sur le Forum, les enseignants publient annonces et discussions. Posez des questions, partagez vos idées et réagissez aux messages — camarades et enseignants peuvent répondre.",
+      "tip": "Vous êtes prévenu quand quelqu'un répond à une discussion à laquelle vous avez participé."
+    },
+    "s7": {
+      "title": "Tout est prêt ! 🌟",
+      "description": "Votre parcours d'apprentissage commence maintenant. Si vous avez besoin d'aide pour utiliser la plateforme, cliquez sur le bouton ? pour ouvrir le Centre d'aide."
+    }
+  },
+  "parent": {
+    "s1": {
+      "title": "Bienvenue sur SolomonQuest ! 👋",
+      "description": "Votre compte est lié au dossier de votre enfant. Cette visite rapide vous montre où consulter ses notes, ses présences et ses frais de scolarité."
+    },
+    "s2": {
+      "title": "Mes enfants",
+      "description": "Chaque enfant lié à votre compte apparaît ici sur sa propre carte — si vous en avez plusieurs, leurs informations s'affichent côte à côte.",
+      "tip": "Votre enfant n'apparaît pas ? Contactez le secrétariat de l'école pour le lier à votre compte."
+    },
+    "s3": {
+      "title": "Notes et présences",
+      "description": "La carte de chaque enfant affiche ses notes les plus récentes et un résumé des présences sur 30 jours (présent, absent, en retard)."
+    },
+    "s4": {
+      "title": "Frais de scolarité en un coup d'œil",
+      "description": "Consultez les montants et l'état des paiements de chaque enfant directement sur sa carte — inutile de chercher une page de facturation à part."
+    },
+    "s5": {
+      "title": "Tout est prêt ! 🎯",
+      "description": "Voilà l'essentiel. Cliquez sur le bouton ? à tout moment pour ouvrir le Centre d'aide et ses guides détaillés."
+    }
+  },
+  "staff": {
+    "s1": {
+      "title": "Bienvenue, membre du personnel ! 👋",
+      "description": "En tant que membre du personnel, vous avez accès aux cours, ressources, discussions du forum et communications avec les élèves. Voyons ce que vous pouvez faire."
+    },
+    "s2": {
+      "title": "Aperçu du personnel",
+      "description": "Votre Aperçu donne un instantané de vos cours, des événements à venir et des tâches en attente confiées par les administrateurs."
+    },
+    "s3": {
+      "title": "Participez aux discussions du forum",
+      "description": "Échangez avec élèves et enseignants sur le Forum. Répondez, partagez des liens et réagissez aux discussions pour soutenir la communauté.",
+      "tip": "Les sujets épinglés en haut du forum sont des annonces importantes — lisez-les en premier."
+    },
+    "s4": {
+      "title": "Vous êtes prêt ! 🎯",
+      "description": "Votre tableau de bord est en ligne. Utilisez le bouton ? à tout moment pour ouvrir le Centre d'aide et ses guides pas à pas."
+    }
+  },
+  "demo": {
+    "students": "Élèves",
+    "status": "Statut",
+    "pending": "En attente",
+    "teachers": "Enseignants",
+    "courseName": "Nom du cours",
+    "active": "Actif",
+    "draft": "Brouillon",
+    "applicant": "Candidat",
+    "approved": "Accepté",
+    "rejected": "Refusé",
+    "mySchool": "Mon école",
+    "setYourBranding": "Définissez votre image",
+    "weeklyEngagement": "Engagement hebdomadaire",
+    "readyToManageYourSchool": "Prêt à gérer votre école !",
+    "ungraded": "Non notés",
+    "thisWeek": "Cette semaine",
+    "course": "Cours",
+    "assignment": "Devoir",
+    "due": "Échéance",
+    "grade": "Note",
+    "student": "Élève",
+    "essay": "Dissert.",
+    "quiz": "Quiz",
+    "avg": "Moy.",
+    "happyTeaching": "Bon enseignement !",
+    "dueSoon": "Bientôt dus",
+    "avgGrade": "Moyenne",
+    "messages": "Messages",
+    "progress": "Progression",
+    "task": "Tâche",
+    "submitted": "Rendu",
+    "goodLuckWithYourStudies": "Bonne réussite dans vos études !",
+    "recentGrades": "Notes récentes",
+    "attendance": "Présences",
+    "present": "Présent",
+    "tuition": "Scolarité",
+    "paid": "Payé",
+    "welcomeToSolomonquest": "Bienvenue sur SolomonQuest !",
+    "staffOverview": "Aperçu du personnel",
+    "welcomeToTheTeam": "Bienvenue dans l'équipe !",
+    "settingsBranding": "Paramètres → Image de marque",
+    "clickToReadReply": "Cliquez pour lire et répondre",
+    "mathematics101": "Mathématiques 101",
+    "englishLit": "Littérature anglaise",
+    "physicsA": "Physique A",
+    "maths101": "Maths 101",
+    "essay1": "Dissertation n° 1",
+    "quiz3": "Quiz 3",
+    "project": "Projet",
+    "algebraQuiz": "Quiz d'algèbre",
+    "essayDraft": "Brouillon de dissertation",
+    "lectureSlidespdf": "Diapos du cours.pdf",
+    "readingListdocx": "Liste de lecture.docx",
+    "labGuidepdf": "Guide de labo.pdf",
+    "welcomeToTheClass": "📌 Bienvenue dans la classe !",
+    "week3ReadingGuide": "Guide de lecture semaine 3",
+    "assignment2Tips": "Conseils pour le devoir n° 2",
+    "staffAnnouncements": "📌 Annonces du personnel",
+    "qaEnrollmentHelp": "Q&R : aide à l'inscription",
+    "timetableUpdate": "Mise à jour de l'emploi du temps",
+    "clickHelp": "Cliquez sur le bouton {{q}} à tout moment pour obtenir de l'aide",
+    "repliesReactions": "3 réponses · 5 réactions",
+    "enrolled_one": "{{count}} inscrit",
+    "enrolled_other": "{{count}} inscrits"
+  }
+}

@@ -35,9 +35,10 @@ import { ChatAvatar } from "./ChatAvatar";
 import { apiFetch, errorMessage, normalizeChannel } from "./chatApi";
 import { isOnline, listTime, roleLabel } from "./format";
 import type { Channel, PersonResult } from "./types";
+import { t } from "@/i18n";
 
 function fullName(p: PersonResult) {
-  return [p.first_name, p.last_name].filter(Boolean).join(" ") || p.internal_email || "Unknown";
+  return [p.first_name, p.last_name].filter(Boolean).join(" ") || p.internal_email || t("common.unknown");
 }
 
 function usePeopleSearch(query: string, enabled: boolean) {
@@ -109,7 +110,7 @@ export function NewConversationDialog({
 
   async function create() {
     if (selected.length === 0) {
-      toast.error(mode === "direct" ? "Pick someone to message" : "Pick at least 2 people");
+      toast.error(mode === "direct" ? t("chat.newConv.pickSomeone") : t("chat.newConv.pickTwo"));
       return;
     }
     if (mode === "direct") {
@@ -121,12 +122,12 @@ export function NewConversationDialog({
     }
     const name = channelName.trim();
     if (!name) {
-      toast.error("Enter a channel name");
+      toast.error(t("chat.newConv.enterName"));
       return;
     }
     // A channel is a group conversation — you plus at least 2 others.
     if (selected.length < 2) {
-      toast.error("A channel needs at least 3 people — pick 2 more, or send a direct message instead");
+      toast.error(t("chat.newConv.needThree"));
       return;
     }
     setBusy(true);
@@ -135,11 +136,11 @@ export function NewConversationDialog({
         method: "POST",
         body: JSON.stringify({ name, type: "private", memberIds: selected.map((u) => u.id) }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "Failed to create channel"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("chat.newConv.createFailed")));
       onCreated(normalizeChannel(await res.json()));
       onOpenChange(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to create channel");
+      toast.error(err instanceof Error ? err.message : t("chat.newConv.createFailed"));
     } finally {
       setBusy(false);
     }
@@ -149,13 +150,13 @@ export function NewConversationDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md w-[calc(100vw-2rem)] p-0 gap-0 overflow-hidden">
         <DialogHeader className="px-5 pt-5 pb-3">
-          <DialogTitle>{mode === "direct" ? "New message" : "New private channel"}</DialogTitle>
+          <DialogTitle>{mode === "direct" ? t("chat.newConv.newMessage") : t("chat.newConv.newPrivateChannel")}</DialogTitle>
           <DialogDescription>
-            {mode === "direct" ? "Start a one-to-one conversation." : "A private group with you and at least two others."}
+            {mode === "direct" ? t("chat.newConv.directDescription") : t("chat.newConv.privateDescription")}
           </DialogDescription>
         </DialogHeader>
         <div className="px-5 space-y-3">
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-muted" role="tablist" aria-label="Conversation type">
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-muted" role="tablist" aria-label={t("chat.newConv.type")}>
             {(["direct", "private"] as const).map((m) => (
               <button
                 key={m}
@@ -170,23 +171,23 @@ export function NewConversationDialog({
                   mode === m ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {m === "direct" ? "Direct message" : "Private channel"}
+                {m === "direct" ? t("chat.newConv.directMessage") : t("chat.newConv.privateChannel")}
               </button>
             ))}
           </div>
           {mode === "private" && (
-            <Input placeholder="Channel name" value={channelName} onChange={(e) => setChannelName(e.target.value)} aria-label="Channel name" />
+            <Input placeholder={t("chat.newConv.channelName")} value={channelName} onChange={(e) => setChannelName(e.target.value)} aria-label={t("chat.newConv.channelName")} />
           )}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
-            <Input className="pl-9" placeholder="Search people…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search people" autoFocus />
+            <Input className="pl-9" placeholder={t("chat.newConv.searchPeople")} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t("chat.newConv.searchPeopleAria")} autoFocus />
           </div>
           {selected.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {selected.map((u) => (
                 <span key={u.id} className="inline-flex items-center gap-1 bg-primary/10 text-foreground text-xs pl-2.5 pr-1 py-1 rounded-full">
                   {u.name}
-                  <button type="button" onClick={() => toggle(u)} className="h-6 w-6 inline-flex items-center justify-center rounded-full hover:bg-primary/15" aria-label={`Remove ${u.name}`}>
+                  <button type="button" onClick={() => toggle(u)} className="h-6 w-6 inline-flex items-center justify-center rounded-full hover:bg-primary/15" aria-label={t("chat.composer.remove", { name: u.name })}>
                     <X className="w-3 h-3" />
                   </button>
                 </span>
@@ -194,9 +195,9 @@ export function NewConversationDialog({
             </div>
           )}
         </div>
-        <div className="mt-3 border-t max-h-[min(320px,40dvh)] overflow-y-auto" role="listbox" aria-multiselectable={mode === "private"} aria-label="People">
-          {loading && results.length === 0 && <p className="px-5 py-3 text-sm text-muted-foreground">Searching…</p>}
-          {!loading && results.length === 0 && <p className="px-5 py-3 text-sm text-muted-foreground">No people found.</p>}
+        <div className="mt-3 border-t max-h-[min(320px,40dvh)] overflow-y-auto" role="listbox" aria-multiselectable={mode === "private"} aria-label={t("chat.list.people")}>
+          {loading && results.length === 0 && <p className="px-5 py-3 text-sm text-muted-foreground">{t("chat.list.searching")}</p>}
+          {!loading && results.length === 0 && <p className="px-5 py-3 text-sm text-muted-foreground">{t("chat.newConv.noPeople")}</p>}
           {results.map((p) => {
             const name = fullName(p);
             const sel = selected.some((x) => x.id === p.id);
@@ -224,10 +225,10 @@ export function NewConversationDialog({
         </div>
         <div className="p-4 border-t flex justify-end gap-2">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button onClick={create} disabled={busy || selected.length === 0}>
-            {busy ? (mode === "direct" ? "Opening…" : "Creating…") : mode === "direct" ? "Message" : "Create channel"}
+            {busy ? (mode === "direct" ? t("chat.newConv.opening") : t("chat.newConv.creating")) : mode === "direct" ? t("chat.newConv.message") : t("chat.newConv.createChannel")}
           </Button>
         </div>
       </DialogContent>
@@ -241,9 +242,9 @@ export function NewConversationDialog({
 
 function previewText(ch: Channel, currentUserId: string): string {
   const lm = ch.lastMessage;
-  if (!lm) return ch.type === "direct" ? roleLabel(ch.otherUser?.role) ?? "No messages yet" : "No messages yet";
-  const body = lm.deleted ? "Message deleted" : lm.attachmentName ? `📎 ${lm.attachmentName}` : lm.content;
-  if (lm.senderId === currentUserId) return `You: ${body}`;
+  if (!lm) return ch.type === "direct" ? roleLabel(ch.otherUser?.role) ?? t("chat.list.noMessages") : t("chat.list.noMessages");
+  const body = lm.deleted ? t("chat.row.deleted") : lm.attachmentName ? `📎 ${lm.attachmentName}` : lm.content;
+  if (lm.senderId === currentUserId) return t("chat.list.youPrefix", { body });
   if (ch.type !== "direct" && lm.senderName) return `${lm.senderName.split(" ")[0]}: ${body}`;
   return body;
 }
@@ -277,7 +278,7 @@ const ConversationRow = memo(function ConversationRow({
         data-conv-row={ch.id}
         onClick={() => onSelect(ch)}
         aria-current={active ? "page" : undefined}
-        aria-label={`${ch.name}${hasUnread ? `, ${unread} unread` : ""}${online ? ", online" : ""}. ${preview}`}
+        aria-label={[ch.name, hasUnread ? t("chat.list.unreadCount", { count: unread }) : "", online ? t("chat.list.onlineLower") : ""].filter(Boolean).join(", ") + `. ${preview}`}
         className={`w-full flex items-center gap-3 pl-3 pr-10 md:pr-9 py-2 min-h-[60px] md:min-h-[52px] rounded-xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring ${
           active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "hover:bg-sidebar-accent/60"
         }`}
@@ -324,7 +325,7 @@ const ConversationRow = memo(function ConversationRow({
             <button
               type="button"
               className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 md:h-8 md:w-8 inline-flex items-center justify-center rounded-lg text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-              aria-label={`Options for ${ch.name}`}
+              aria-label={t("chat.list.optionsFor", { name: ch.name })}
             >
               <MoreHorizontal className="w-4 h-4" />
             </button>
@@ -333,13 +334,13 @@ const ConversationRow = memo(function ConversationRow({
             {onArchive && (
               <DropdownMenuItem onClick={() => onArchive(ch, !ch.isArchived)}>
                 {ch.isArchived ? <ArchiveRestore className="w-4 h-4 mr-2" /> : <Archive className="w-4 h-4 mr-2" />}
-                {ch.isArchived ? "Unarchive" : "Archive"}
+                {ch.isArchived ? t("chat.list.unarchive") : t("chat.list.archive")}
               </DropdownMenuItem>
             )}
             {onDelete && (
               <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setConfirmOpen(true)}>
                 <Trash2 className="w-4 h-4 mr-2" />
-                Delete
+                {t("common.delete")}
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
@@ -349,15 +350,15 @@ const ConversationRow = memo(function ConversationRow({
         <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete "{ch.name}"?</AlertDialogTitle>
+              <AlertDialogTitle>{t("chat.list.deleteTitle", { name: ch.name })}</AlertDialogTitle>
               <AlertDialogDescription>
-                This permanently deletes the conversation and all its messages for everyone in it. This cannot be undone.
+                {t("chat.list.deleteDescription")}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
               <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => onDelete(ch)}>
-                Delete
+                {t("common.delete")}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -490,13 +491,13 @@ export function ConversationList({
         <Link
           href={dashboardHref}
           className="md:hidden h-10 w-10 -ml-1 inline-flex items-center justify-center rounded-full hover:bg-sidebar-accent text-sidebar-foreground"
-          aria-label="Back to dashboard"
+          aria-label={t("chat.chrome.backToDashboard")}
         >
           <Home className="w-5 h-5" />
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="font-bold text-lg md:text-base leading-tight text-sidebar-accent-foreground">Chat</h1>
-          <p className="hidden md:block text-xs text-sidebar-foreground/60 truncate">Learning community</p>
+          <h1 className="font-bold text-lg md:text-base leading-tight text-sidebar-accent-foreground">{t("nav.chat")}</h1>
+          <p className="hidden md:block text-xs text-sidebar-foreground/60 truncate">{t("chat.list.learningCommunity")}</p>
         </div>
         {showBell && (
           <div className="[&_button]:text-sidebar-foreground [&_svg]:text-sidebar-foreground">
@@ -507,8 +508,8 @@ export function ConversationList({
           type="button"
           onClick={() => setDialog("direct")}
           className="h-10 w-10 inline-flex items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground hover:opacity-90 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar"
-          aria-label="New message"
-          title="New message"
+          aria-label={t("chat.newConv.newMessage")}
+          title={t("chat.newConv.newMessage")}
         >
           <SquarePen className="w-[18px] h-[18px]" />
         </button>
@@ -520,8 +521,8 @@ export function ConversationList({
           <input
             type="search"
             className="w-full h-10 pl-9 pr-9 text-[15px] md:text-sm rounded-xl bg-sidebar-accent border border-sidebar-border text-sidebar-accent-foreground placeholder:text-sidebar-foreground/55 focus:outline-none focus:ring-2 focus:ring-sidebar-ring/60 [&::-webkit-search-cancel-button]:hidden"
-            placeholder="Search conversations or people"
-            aria-label="Search conversations or people"
+            placeholder={t("chat.list.searchPlaceholder")}
+            aria-label={t("chat.list.searchPlaceholder")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -537,7 +538,7 @@ export function ConversationList({
               type="button"
               className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 inline-flex items-center justify-center rounded-lg text-sidebar-foreground/60 hover:text-sidebar-accent-foreground"
               onClick={() => setQuery("")}
-              aria-label="Clear search"
+              aria-label={t("chat.list.clearSearch")}
             >
               <X className="w-4 h-4" />
             </button>
@@ -545,7 +546,7 @@ export function ConversationList({
         </div>
       </div>
 
-      <div ref={navRef} onKeyDown={onNavKeyDown} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 pb-4" aria-label="Conversations">
+      <div ref={navRef} onKeyDown={onNavKeyDown} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 pb-4" aria-label={t("chat.list.conversations")}>
         {loading && channels.length === 0 ? (
           <div className="space-y-2 px-1 pt-2" aria-hidden="true">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -561,7 +562,7 @@ export function ConversationList({
         ) : (
           <>
             {groups.channels.length > 0 && (
-              <Section id="channels" label="Channels" count={groups.channels.length}>
+              <Section id="channels" label={t("chat.list.channels")} count={groups.channels.length}>
                 <ul className="space-y-0.5">
                   {groups.channels.map((ch) => (
                     <ConversationRow key={ch.id} ch={ch} active={ch.id === activeId} {...rowProps} />
@@ -572,10 +573,10 @@ export function ConversationList({
             {(groups.direct.length > 0 || !q) && (
               <Section
                 id="direct"
-                label="Direct messages"
+                label={t("chat.list.directMessages")}
                 count={groups.direct.length}
                 action={
-                  <button type="button" className={newBtn} onClick={() => setDialog("direct")} aria-label="New direct message" title="New direct message">
+                  <button type="button" className={newBtn} onClick={() => setDialog("direct")} aria-label={t("chat.list.newDirect")} title={t("chat.list.newDirect")}>
                     <MessageSquarePlus className="w-4 h-4" />
                   </button>
                 }
@@ -591,7 +592,7 @@ export function ConversationList({
                     onClick={() => setDialog("direct")}
                     className="w-full text-left px-3 py-2 text-sm text-sidebar-foreground/70 hover:text-sidebar-accent-foreground rounded-lg hover:bg-sidebar-accent/60"
                   >
-                    No direct messages yet — start one
+                    {t("chat.list.noDirect")}
                   </button>
                 )}
               </Section>
@@ -599,10 +600,10 @@ export function ConversationList({
             {(groups.private.length > 0 || !q) && (
               <Section
                 id="private"
-                label="Private channels"
+                label={t("chat.list.privateChannels")}
                 count={groups.private.length}
                 action={
-                  <button type="button" className={newBtn} onClick={() => setDialog("private")} aria-label="New private channel" title="New private channel">
+                  <button type="button" className={newBtn} onClick={() => setDialog("private")} aria-label={t("chat.newConv.newPrivateChannel")} title={t("chat.newConv.newPrivateChannel")}>
                     <MessageSquarePlus className="w-4 h-4" />
                   </button>
                 }
@@ -612,11 +613,11 @@ export function ConversationList({
                     <ConversationRow key={ch.id} ch={ch} active={ch.id === activeId} {...rowProps} onArchive={onArchive} onDelete={onDelete} />
                   ))}
                 </ul>
-                {groups.private.length === 0 && <p className="px-3 py-2 text-sm text-sidebar-foreground/55">None yet</p>}
+                {groups.private.length === 0 && <p className="px-3 py-2 text-sm text-sidebar-foreground/55">{t("chat.list.noneYet")}</p>}
               </Section>
             )}
             {groups.archived.length > 0 && (
-              <Section id="archived" label="Archived" count={groups.archived.length} defaultCollapsed={!q}>
+              <Section id="archived" label={t("chat.list.archived")} count={groups.archived.length} defaultCollapsed={!q}>
                 <ul className="space-y-0.5">
                   {groups.archived.map((ch) => (
                     <ConversationRow key={ch.id} ch={ch} active={ch.id === activeId} {...rowProps} onArchive={onArchive} onDelete={onDelete} />
@@ -626,8 +627,8 @@ export function ConversationList({
             )}
 
             {q && (
-              <Section id="people" label="People" count={peopleMatches.length}>
-                {people.loading && peopleMatches.length === 0 && <p className="px-3 py-2 text-sm text-sidebar-foreground/55">Searching…</p>}
+              <Section id="people" label={t("chat.list.people")} count={peopleMatches.length}>
+                {people.loading && peopleMatches.length === 0 && <p className="px-3 py-2 text-sm text-sidebar-foreground/55">{t("chat.list.searching")}</p>}
                 <ul className="space-y-0.5">
                   {peopleMatches.map((p) => {
                     const name = fullName(p);
@@ -646,7 +647,7 @@ export function ConversationList({
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium text-sidebar-accent-foreground">{name}</span>
                             <span className="block truncate text-xs text-sidebar-foreground/60">
-                              {roleLabel(p.role) ?? "Person"} · Start a conversation
+                              {t("chat.list.personStart", { role: roleLabel(p.role) ?? t("chat.list.person") })}
                             </span>
                           </span>
                         </button>
@@ -655,17 +656,17 @@ export function ConversationList({
                   })}
                 </ul>
                 {!people.loading && peopleMatches.length === 0 && (
-                  <p className="px-3 py-2 text-sm text-sidebar-foreground/55">No other people match "{query.trim()}"</p>
+                  <p className="px-3 py-2 text-sm text-sidebar-foreground/55">{t("chat.list.noPeopleMatch", { query: query.trim() })}</p>
                 )}
               </Section>
             )}
 
             {!q && totalShown === 0 && (
               <div className="text-center px-6 py-10">
-                <p className="font-semibold text-sidebar-accent-foreground">No conversations yet</p>
-                <p className="text-sm text-sidebar-foreground/60 mt-1">Start a direct message with a classmate or teacher.</p>
+                <p className="font-semibold text-sidebar-accent-foreground">{t("chat.list.noConversations")}</p>
+                <p className="text-sm text-sidebar-foreground/60 mt-1">{t("chat.list.noConversationsHint")}</p>
                 <Button className="mt-4" onClick={() => setDialog("direct")}>
-                  New message
+                  {t("chat.newConv.newMessage")}
                 </Button>
               </div>
             )}
@@ -677,7 +678,7 @@ export function ConversationList({
         <ChatAvatar name={currentUserName} userId={currentUserId} url={currentUserAvatar} size="sm" online dotRing="ring-sidebar" stable />
         <div className="min-w-0">
           <p className="text-sm font-medium text-sidebar-accent-foreground truncate">{currentUserName}</p>
-          <p className="text-xs text-sidebar-foreground/60">Online</p>
+          <p className="text-xs text-sidebar-foreground/60">{t("chat.presence.online")}</p>
         </div>
       </div>
 
