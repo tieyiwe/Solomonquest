@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { recipientLocales, t } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { gradeSubmission, computeCourseGrade, percentToLetterGrade, percentToGpaPoints } from "../lib/gradingEngine";
 
@@ -506,10 +507,14 @@ router.post("/transcripts/release", requireAuth, async (req: AuthenticatedReques
     .from("profiles").select("id").eq("school_id", req.schoolId).eq("role", "student");
 
   if (students && students.length > 0) {
+    const locales = await recipientLocales(students.map((s: { id: string }) => s.id));
     const notifications = students.map((s: { id: string }) => ({
       user_id: s.id,
-      title: `Transcript Available${semester ? ` - ${semester}` : ""}`,
-      body: message || "Your transcript for the semester is now available.",
+      title: semester
+        ? t(locales.get(s.id), "notifications.transcript.title_semester", { semester })
+        : t(locales.get(s.id), "notifications.transcript.title"),
+      // The admin's own message is sent as written.
+      body: message || t(locales.get(s.id), "notifications.transcript.body"),
       link: "/dashboard/student/transcript",
       is_read: false,
     }));

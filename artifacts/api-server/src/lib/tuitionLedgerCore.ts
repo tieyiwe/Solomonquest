@@ -482,6 +482,11 @@ export interface ReminderContent {
   text: string;
   linkLabel: string;
   linkPath: string;
+  /**
+   * Lines after the totals and before the link (note, how to pay), for the
+   * plain-text email. Set by the localized builder (tuitionEmails.buildReminderL).
+   */
+  extraLines?: string[];
 }
 
 export function itemLineText(l: ReminderItemLine, today: string): string {
@@ -490,6 +495,11 @@ export function itemLineText(l: ReminderItemLine, today: string): string {
   return `${part}: ${formatMoney(l.remainingCents, l.currency)}${due}`;
 }
 
+/**
+ * English reminder text. The platform sends tuitionEmails.buildReminderL,
+ * which produces this same wording in English and translates it for other
+ * languages; this dependency-free version stays for unit tests.
+ */
 export function buildReminder(input: {
   firstName: string;
   schoolName: string;

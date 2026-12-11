@@ -3,6 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { getAnthropicClient, AGENT_MODEL, AGENT_MODEL_FAST } from "../lib/anthropic";
 import { sendBroadcastEmail } from "../lib/email";
+import { recipientLocales } from "../i18n";
 import { isFeatureEnabled } from "../lib/featureFlags";
 import { logUsageEvent } from "../lib/usageTracking";
 import type Anthropic from "@anthropic-ai/sdk";
@@ -740,17 +741,21 @@ router.post(
           : "A school administrator";
 
         if (method === "email") {
+          // The admin's subject and message go out as written; the email's
+          // own wording is in each recipient's language.
+          const locales = await recipientLocales(recipients.map((r: any) => r.id as string));
           const results = await Promise.allSettled(
             recipients.map(async (r: any) => {
               const email = r.email as string | null;
               if (!email) return;
               await sendBroadcastEmail({
                 to: email,
-                recipientName: `${r.first_name ?? ""} ${r.last_name ?? ""}`.trim() || "there",
+                recipientName: `${r.first_name ?? ""} ${r.last_name ?? ""}`.trim(),
                 subject,
                 message,
                 senderName,
                 schoolName,
+                locale: locales.get(r.id as string),
               });
             })
           );

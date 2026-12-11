@@ -8,6 +8,7 @@ import { invalidateCachedProfile } from "../lib/profileCache";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { notifyUsers } from "../lib/notifications";
+import { msg, recipientLocales, t } from "../i18n";
 import { validateBranding } from "../lib/brandingValidation";
 
 const router: IRouter = Router();
@@ -223,8 +224,12 @@ router.post("/schools/create", requireAuth, async (req: AuthenticatedRequest, re
       userIds: superAdminIds,
       type: "school_created",
       category: "platform",
-      title: "New school created",
-      body: `${name} was just created by ${creatorDescriptor}.`,
+      title: msg("notifications.school_created.title"),
+      body: creatorName && creator?.email
+        ? msg("notifications.school_created.body", { school: name, creator: creatorDescriptor })
+        : creator?.email
+        ? msg("notifications.school_created.body", { school: name, creator: creator.email })
+        : msg("notifications.school_created.body_unknown", { school: name }),
       link: "/super_admin",
     }).catch((err) => logger.error({ err }, "Failed to notify super admins of new school"));
   }
@@ -441,8 +446,8 @@ router.post(
         userIds: superAdminIds,
         type: "domain_request",
         category: "platform",
-        title: "New custom domain request",
-        body: `${school.name} requested to connect ${normalizedDomain}`,
+        title: msg("notifications.domain_request.title"),
+        body: msg("notifications.domain_request.body", { school: school.name, domain: normalizedDomain }),
         link: "/super-admin/domain-requests",
       });
     }
@@ -729,12 +734,15 @@ router.post(
     // notifications.message is GENERATED ALWAYS AS (coalesce(body, title)),
     // so writing it made Postgres reject this whole insert, unchecked —
     // neither owner was ever notified. Write title/body instead.
+    const ownerLocales = await recipientLocales([newOwnerId, school.owner_id as string | null]);
+    const newLoc = ownerLocales.get(newOwnerId);
+    const oldLoc = school.owner_id ? ownerLocales.get(school.owner_id as string) : undefined;
     const { error: ownerNotifyError } = await supabaseAdmin.from("notifications").insert([
       {
         user_id: newOwnerId,
         type: "info",
-        title: "School ownership transferred",
-        body: `You are now the owner of ${school.name}.`,
+        title: t(newLoc, "notifications.ownership.title"),
+        body: t(newLoc, "notifications.ownership.body_new", { school: school.name }),
         is_read: false,
       },
       ...(school.owner_id
@@ -742,8 +750,8 @@ router.post(
             {
               user_id: school.owner_id,
               type: "info",
-              title: "School ownership transferred",
-              body: `You transferred ownership of ${school.name} to ${newOwnerName}.`,
+              title: t(oldLoc, "notifications.ownership.title"),
+              body: t(oldLoc, "notifications.ownership.body_old", { school: school.name, name: newOwnerName }),
               is_read: false,
             },
           ]
@@ -863,11 +871,13 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
     .eq("role", "super_admin");
 
   if (superAdmins && superAdmins.length > 0) {
+    const saLocales = await recipientLocales(superAdmins.map((sa: { id: string }) => sa.id));
     const notifications = superAdmins.map((sa: { id: string }) => ({
       user_id: sa.id,
       type: "school_deletion_requested",
-      title: "School Deletion Request",
-      message: `School "${school.name}" has submitted a deletion request.`,
+      title: t(saLocales.get(sa.id), "notifications.school_deletion.title"),
+      // body, not message: notifications.message is generated from body/title.
+      body: t(saLocales.get(sa.id), "notifications.school_deletion.body", { school: school.name }),
       metadata: { school_id: id, request_id: deletionRequest.id },
       // The column is is_read — `read` doesn't exist on notifications, so
       // this insert failed (unchecked) and no super admin was ever told a

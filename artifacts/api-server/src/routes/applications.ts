@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendApplicationStatusUpdate } from "../lib/email";
+import { recipientLocale, t } from "../i18n";
 import { canApproveApplication, resolveApplicationFee } from "../lib/admissions";
 import {
   ensureTuitionForApplication,
@@ -229,10 +230,11 @@ router.post(
 
     // 6. Create in-app notification for school admin
     if (adminProfile?.id) {
+      const adminLocale = await recipientLocale(adminProfile.id as string);
       await supabaseAdmin.from("notifications").insert({
         user_id: adminProfile.id,
-        title: "New application received",
-        body: `${studentName} has applied to your school`,
+        title: t(adminLocale, "notifications.application_received.title"),
+        body: t(adminLocale, "notifications.application_received.body", { name: studentName }),
         is_read: false,
       });
 
@@ -247,8 +249,9 @@ router.post(
         sendApplicationStatusUpdate({
           to: adminProfile.email,
           studentName,
-          schoolName: school?.name ?? "your school",
+          schoolName: school?.name ?? t(adminLocale, "notifications.common.your_school"),
           status: "submitted",
+          locale: adminLocale,
         }).catch((err) =>
           console.error("[applications] Failed to send admin email notification:", err)
         );
@@ -536,11 +539,13 @@ router.patch(
       : "Student";
 
     // Create in-app notification for applicant
-    const statusLabel = status.replace(/_/g, " ");
+    const applicantLocale = await recipientLocale(existing.applicant_id as string);
+    const statusLabel =
+      applicantLocale === "en" ? status.replace(/_/g, " ") : t(applicantLocale, `email.application.status.${status}`).toLowerCase();
     await supabaseAdmin.from("notifications").insert({
       user_id: existing.applicant_id,
-      title: "Application status updated",
-      body: `Your application status has been updated to: ${statusLabel}`,
+      title: t(applicantLocale, "notifications.application_status.title"),
+      body: t(applicantLocale, "notifications.application_status.body", { status: statusLabel }),
       is_read: false,
     });
 
@@ -555,9 +560,10 @@ router.patch(
       sendApplicationStatusUpdate({
         to: applicantProfile.email,
         studentName,
-        schoolName: school?.name ?? "your school",
+        schoolName: school?.name ?? t(applicantLocale, "notifications.common.your_school"),
         status,
         reason: rejectionReason,
+        locale: applicantLocale,
       }).catch((err) =>
         console.error("[applications] Failed to send status update email:", err)
       );

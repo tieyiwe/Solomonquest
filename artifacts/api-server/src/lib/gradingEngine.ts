@@ -9,6 +9,7 @@ import {
   applyPenalty,
 } from "./lateWork";
 import { dispatchNotifications, studentAndParentRecipients } from "./notifyAudience";
+import { msg, t, type Locale } from "../i18n";
 
 // ---------------------------------------------------------------------------
 // gradeSubmission — the one correct path for setting a submission's grade.
@@ -165,19 +166,25 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
 
   if (existing.student_id && params.notify !== false) {
     const studentId = existing.student_id as string;
-    const pointsLabel = typeof assignment?.points_possible === "number" ? ` / ${assignment.points_possible}` : "";
-    const penaltyNote =
-      typeof updates.late_penalty_percent === "number" && updates.late_penalty_percent > 0
-        ? ` (includes a ${updates.late_penalty_percent}% late penalty)`
-        : "";
+    const points = typeof assignment?.points_possible === "number" ? (assignment.points_possible as number) : null;
+    const penalty =
+      typeof updates.late_penalty_percent === "number" && updates.late_penalty_percent > 0 ? (updates.late_penalty_percent as number) : null;
+    const gradeBody = (l: Locale) => {
+      const score = points === null ? t(l, "notifications.grade.score", { score: String(finalGrade) }) : t(l, "notifications.grade.score_points", { score: String(finalGrade), points });
+      const parts = [penalty === null ? `${score}.` : `${score} ${t(l, "notifications.grade.penalty", { percent: penalty })}.`];
+      if (feedback) parts.push(t(l, "notifications.grade.feedback"));
+      return parts.join(" ");
+    };
     studentAndParentRecipients([studentId], () => "/dashboard/student/assignments")
       .then((recipients) =>
         dispatchNotifications({
           recipients,
           type: "grade",
           category: "grades",
-          title: `Graded: ${assignment?.title ?? "Assignment"}`,
-          body: `Score: ${finalGrade}${pointsLabel}${penaltyNote}.${feedback ? " Your teacher left feedback." : ""}`,
+          title: assignment?.title
+            ? msg("notifications.grade.title", { title: assignment.title as string })
+            : msg("notifications.grade.title_untitled"),
+          body: gradeBody,
           excludeUserId: gradedBy ?? null,
           metadata: { submissionId: existing.id, assignmentId: existing.assignment_id, studentId },
         })

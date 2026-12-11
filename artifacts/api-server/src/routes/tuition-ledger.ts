@@ -34,7 +34,8 @@ import {
 } from "../lib/tuitionLedger";
 import { buildBalanceRows, buildReceipt, statusCounts } from "../lib/tuitionBalances";
 import { MAX_REMINDER_BATCH, previewReminders, sendReminders } from "../lib/tuitionReminders";
-import { receiptEmailHtml } from "../lib/tuitionEmails";
+import { receiptEmailHtml, receiptEmailSubject } from "../lib/tuitionEmails";
+import { recipientLocales } from "../i18n";
 import { sendPaymentConfirmation } from "../lib/paymentConfirmation";
 
 /**
@@ -522,26 +523,29 @@ router.post("/tuition/receipts/:entryId/email", requireAuth, async (req: Authent
     }
     const school = await getSchoolPaymentInfo(entry.school_id);
     const receipt = await buildReceipt(entry, school.name);
-    const recipients: { email: string; path: string }[] = [];
-    if (receipt.studentEmail) recipients.push({ email: receipt.studentEmail, path: `/receipts/${entry.id}` });
+    const recipients: { id: string; email: string; path: string }[] = [];
+    if (receipt.studentEmail) recipients.push({ id: entry.student_id, email: receipt.studentEmail, path: `/receipts/${entry.id}` });
     if (req.body?.includeParents === true) {
       const { data: links } = await supabaseAdmin.from("parent_student_links").select("parent_id").eq("student_id", entry.student_id);
       const pids = (links ?? []).map((l) => l.parent_id as string);
       if (pids.length) {
         const { data: parents } = await supabaseAdmin.from("profiles").select("id, email").in("id", pids);
-        for (const p of parents ?? []) if (p.email) recipients.push({ email: p.email as string, path: `/receipts/${entry.id}` });
+        for (const p of parents ?? []) if (p.email) recipients.push({ id: p.id as string, email: p.email as string, path: `/receipts/${entry.id}` });
       }
     }
     if (!recipients.length) {
       res.status(400).json({ error: "This student has no email address on file." });
       return;
     }
-    const subject = `${school.name}: receipt ${receipt.receiptNumber ?? ""} for ${formatMoney(receipt.amountCents, receipt.currency)}`.replace(/\s+/g, " ");
+    // Each recipient reads it in their own language.
+    const locales = await recipientLocales(recipients.map((r) => r.id));
     let emailed = 0;
     const failed: string[] = [];
     for (const r of recipients) {
+      const locale = locales.get(r.id) ?? "en";
+      const subject = receiptEmailSubject(receipt, school.name, locale);
       try {
-        await sendEmailStrict(r.email, subject, receiptEmailHtml(receipt, { name: school.name, logoUrl: school.logoUrl }, r.path));
+        await sendEmailStrict(r.email, subject, receiptEmailHtml(receipt, { name: school.name, logoUrl: school.logoUrl }, r.path, locale));
         emailed += 1;
       } catch (err) {
         logger.error({ err }, "receipt email failed");

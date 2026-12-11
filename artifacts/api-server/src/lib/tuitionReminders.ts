@@ -1,9 +1,10 @@
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { isSmtpConfigured, sendEmailStrict } from "./email";
-import { buildReminder, cleanNote, partitionByThrottle, todayUtc, type ReminderContent, type Statement } from "./tuitionLedgerCore";
+import { cleanNote, partitionByThrottle, todayUtc, type ReminderContent, type Statement } from "./tuitionLedgerCore";
 import { getSchoolPaymentInfo, lastRemindedMap, loadStudentLedgers, type SchoolPaymentInfo } from "./tuitionLedger";
-import { reminderEmailHtml, reminderEmailText } from "./tuitionEmails";
+import { buildReminderL, reminderEmailHtml, reminderEmailText } from "./tuitionEmails";
+import { recipientLocales, t, type Locale } from "../i18n";
 
 /**
  * Balance reminders: one message per student built from their real numbers,
@@ -117,9 +118,10 @@ function contentFor(
   prep: Prepared,
   statement: Statement,
   firstName: string,
-  childName?: string
+  childName: string | undefined,
+  locale: Locale
 ): ReminderContent {
-  return buildReminder({
+  return buildReminderL({
     firstName,
     childName,
     schoolName: prep.school.name,
@@ -128,6 +130,7 @@ function contentFor(
     paymentInstructions: prep.school.paymentInstructions,
     note: prep.note,
     today: prep.today,
+    locale,
   });
 }
 
@@ -136,9 +139,11 @@ export async function previewReminders(req: ReminderRequest) {
   let sample: { studentName: string; subject: string; text: string; html: string } | null = null;
   const first = prep.eligible[0];
   if (first) {
-    const profiles = await loadProfiles([first.studentId]);
+    const [profiles, locales] = await Promise.all([loadProfiles([first.studentId]), recipientLocales([first.studentId])]);
     const p = profiles.get(first.studentId);
-    const content = contentFor(prep, first.statement, p?.first_name ?? "");
+    // The sample is in the student's language: what they would receive.
+    const locale = locales.get(first.studentId) ?? "en";
+    const content = contentFor(prep, first.statement, p?.first_name ?? "", undefined, locale);
     sample = {
       studentName: `${p?.first_name ?? ""} ${p?.last_name ?? ""}`.trim() || "Student",
       subject: content.subject,
@@ -152,6 +157,7 @@ export async function previewReminders(req: ReminderRequest) {
         paymentInstructions: prep.school.paymentInstructions,
         onlinePayments: prep.school.onlinePayments,
         linkPath: content.linkPath,
+        locale,
       }),
     };
   }
@@ -183,7 +189,7 @@ export async function sendReminders(req: ReminderRequest) {
   const studentIds = prep.eligible.map((e) => e.studentId);
   const links = req.notifyParents ? await parentLinks(studentIds) : new Map<string, string[]>();
   const parentIds = Array.from(new Set(Array.from(links.values()).flat()));
-  const profiles = await loadProfiles([...studentIds, ...parentIds]);
+  const [profiles, locales] = await Promise.all([loadProfiles([...studentIds, ...parentIds]), recipientLocales([...studentIds, ...parentIds])]);
 
   // Work list: one job per recipient (student, then each parent).
   interface Job {
@@ -192,18 +198,21 @@ export async function sendReminders(req: ReminderRequest) {
     isParent: boolean;
     content: ReminderContent;
     linkPath: string;
+    locale: Locale;
   }
   const jobs: Job[] = [];
   for (const e of prep.eligible) {
     const student = profiles.get(e.studentId);
     if (!student) continue;
     const studentFirst = student.first_name ?? "";
-    jobs.push({ studentId: e.studentId, recipient: student, isParent: false, content: contentFor(prep, e.statement, studentFirst), linkPath: "/dashboard/student/tuition" });
+    const studentLocale = locales.get(e.studentId) ?? "en";
+    jobs.push({ studentId: e.studentId, recipient: student, isParent: false, content: contentFor(prep, e.statement, studentFirst, undefined, studentLocale), linkPath: "/dashboard/student/tuition", locale: studentLocale });
     for (const pid of links.get(e.studentId) ?? []) {
       const parent = profiles.get(pid);
       if (!parent) continue;
-      const content = contentFor(prep, e.statement, parent.first_name ?? "", studentFirst || "your student");
-      jobs.push({ studentId: e.studentId, recipient: parent, isParent: true, content: { ...content, linkPath: "/dashboard/parent/tuition", text: content.text.replace(/\/dashboard\/student\/tuition$/, "/dashboard/parent/tuition") }, linkPath: "/dashboard/parent/tuition" });
+      const parentLocale = locales.get(pid) ?? "en";
+      const content = contentFor(prep, e.statement, parent.first_name ?? "", studentFirst || t(parentLocale, "tuition.reminder.your_student"), parentLocale);
+      jobs.push({ studentId: e.studentId, recipient: parent, isParent: true, content: { ...content, linkPath: "/dashboard/parent/tuition", text: content.text.replace(/\/dashboard\/student\/tuition$/, "/dashboard/parent/tuition") }, linkPath: "/dashboard/parent/tuition", locale: parentLocale });
     }
   }
 
@@ -213,7 +222,7 @@ export async function sendReminders(req: ReminderRequest) {
     .map((j) => ({
       user_id: j.recipient.id,
       type: "tuition_reminder",
-      title: j.isParent ? "Tuition balance due for your student" : "Tuition balance due",
+      title: t(j.locale, j.isParent ? "notifications.tuition_reminder.title_parent" : "notifications.tuition_reminder.title"),
       // The notification carries its own link, so drop the trailing
       // "View balance: /path" line from the body.
       body: j.content.text.replace(/\n\n[^\n]*: \/dashboard\/[a-z/]+$/, ""),
@@ -252,8 +261,9 @@ export async function sendReminders(req: ReminderRequest) {
             paymentInstructions: prep.school.paymentInstructions,
             onlinePayments: prep.school.onlinePayments,
             linkPath: j.linkPath,
+            locale: j.locale,
           });
-          await sendEmailStrict(j.recipient.email as string, j.content.subject, html, reminderEmailText(j.content, prep.today, j.linkPath));
+          await sendEmailStrict(j.recipient.email as string, j.content.subject, html, reminderEmailText(j.content, prep.today, j.linkPath, j.locale));
           emailStatus.set(key, "sent");
         } catch (err: any) {
           logger.error({ err }, "tuition reminders: email failed");

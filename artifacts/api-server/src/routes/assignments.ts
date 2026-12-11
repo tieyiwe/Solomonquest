@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { recipientLocales, t } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { gradeSubmission } from "../lib/gradingEngine";
 import {
@@ -1012,10 +1013,11 @@ async function notifyStudentsOfPublish(courseId: string, referenceId: string, ti
   // Matches the real notifications schema (title/body/link/is_read) — not
   // message/type/reference_id, which don't exist and would silently fail
   // to insert every "new assignment" notification.
+  const locales = await recipientLocales(enrollments.map((e: Record<string, unknown>) => e.student_id as string));
   const notifications = enrollments.map((e: Record<string, unknown>) => ({
     user_id: e.student_id as string,
-    title: "New Assignment",
-    body: `A new assignment "${title}" has been posted.`,
+    title: t(locales.get(e.student_id as string), "notifications.assignment_published.title"),
+    body: t(locales.get(e.student_id as string), "notifications.assignment_published.body", { title }),
     link: `/dashboard/student/courses/${courseId}`,
     is_read: false,
   }));

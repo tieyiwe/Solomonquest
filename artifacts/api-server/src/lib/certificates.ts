@@ -3,6 +3,7 @@ import { TtlCache } from "./ttlCache";
 import { supabaseAdmin } from "./supabase";
 import { computeCourseGrade } from "./gradingEngine";
 import { notifyUsers } from "./notifications";
+import { msg, t } from "../i18n";
 import { logger } from "./logger";
 import { getCourseProgress } from "./courseProgress";
 
@@ -336,8 +337,13 @@ async function issueCertificateInner(params: IssueParams): Promise<IssueResult> 
         userIds: [studentId],
         type: "certificate_issued",
         category: "grades",
-        title: "You've earned a certificate",
-        body: `Your ${settings.title.toLowerCase()} for ${courseId ? courseName : programName} is ready to view and download.`,
+        title: msg("notifications.certificate.title"),
+        // The certificate's name is the school's; English lower-cases it mid-sentence as before.
+        body: (l) =>
+          t(l, "notifications.certificate.body", {
+            certificate: l === "en" ? settings.title.toLowerCase() : settings.title,
+            name: courseId ? courseName : programName,
+          }),
         link: "/dashboard/student/certificates",
       }).catch((e) => logger.warn({ err: e }, "[certificates] notify failed"));
       return { ok: true, certificate: data };

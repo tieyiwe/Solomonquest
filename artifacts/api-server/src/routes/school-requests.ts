@@ -5,6 +5,7 @@ import { logger } from "../lib/logger";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { notifyUsers } from "../lib/notifications";
+import { msg } from "../i18n";
 
 const router: IRouter = Router();
 
@@ -102,8 +103,10 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
         userIds: superAdminIds,
         type: "school_request_created",
         category: "platform",
-        title: "New school request",
-        body: `${name.trim()} (${requesterProfile?.email ?? "no email on file"}) requested a new school: "${suggestedSchoolName.trim()}".`,
+        title: msg("notifications.school_request.title"),
+        body: requesterProfile?.email
+          ? msg("notifications.school_request.body", { name: name.trim(), email: requesterProfile.email, school: suggestedSchoolName.trim() })
+          : msg("notifications.school_request.body_no_email", { name: name.trim(), school: suggestedSchoolName.trim() }),
         link: "/super_admin",
       }).catch((err) => logger.error({ err }, "Failed to notify super admins of new school request"));
     }
@@ -270,8 +273,8 @@ router.post(
         userIds: [request.requester_id as string],
         type: "school_request_approved",
         category: "platform",
-        title: "Your school was approved!",
-        body: `"${school.name}" is ready. You're now the admin — log in to get started.`,
+        title: msg("notifications.school_request_approved.title"),
+        body: msg("notifications.school_request_approved.body", { school: school.name }),
         link: "/dashboard/admin",
       }).catch((err) => logger.error({ err }, "Failed to notify requester of approval"));
 
@@ -328,10 +331,10 @@ router.post(
         userIds: [request.requester_id as string],
         type: "school_request_rejected",
         category: "platform",
-        title: "Your school request was not approved",
+        title: msg("notifications.school_request_rejected.title"),
         body: notes?.trim()
-          ? `Your request for "${request.suggested_school_name}" was declined: ${notes.trim()}`
-          : `Your request for "${request.suggested_school_name}" was declined.`,
+          ? msg("notifications.school_request_rejected.body_notes", { school: request.suggested_school_name, notes: notes.trim() })
+          : msg("notifications.school_request_rejected.body", { school: request.suggested_school_name }),
       }).catch((err) => logger.error({ err }, "Failed to notify requester of rejection"));
 
       res.json({ id, status: "rejected" });

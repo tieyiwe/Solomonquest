@@ -8,6 +8,7 @@ import {
   digestChannels,
   groupChildrenByParent,
   partitionByOptOut,
+  periodLabelL,
   renderDigestEmail,
   renderDigestInApp,
   sanitizeMessage,
@@ -21,9 +22,9 @@ import {
   isValidSendTime,
   isValidTimezone,
   periodDays,
-  periodLabel,
   type DigestFrequency,
 } from "./digestSchedule";
+import { recipientLocales, type Locale } from "../i18n";
 
 /**
  * Parent progress digest: settings, audience, building each parent's digest
@@ -362,6 +363,8 @@ export async function buildDigests(opts: {
   students: Map<string, { first_name: string | null; last_name: string | null }>;
   schoolCourses: { id: string; title: string }[];
   now?: Date;
+  /** Each parent's language; looked up when not given. */
+  locales?: Map<string, Locale>;
 }): Promise<Map<string, ParentDigest>> {
   const now = opts.now ?? new Date();
   const { settings } = opts;
@@ -370,6 +373,7 @@ export async function buildDigests(opts: {
   const childIds = Array.from(new Set(Array.from(opts.childrenByParent.values()).flat()));
   const school = await loadSchool(opts.schoolId);
   const courseTitle = new Map(opts.schoolCourses.map((c) => [c.id, c.title]));
+  const locales = opts.locales ?? (await recipientLocales(Array.from(opts.childrenByParent.keys())));
 
   const thresholds = await getRiskThresholds(opts.schoolId);
   const metrics =
@@ -431,6 +435,7 @@ export async function buildDigests(opts: {
   }
 
   for (const [parentId, kids] of opts.childrenByParent) {
+    const locale = locales.get(parentId) ?? "en";
     const children = kids
       .map((id) => {
         const p = opts.students.get(id);
@@ -444,6 +449,7 @@ export async function buildDigests(opts: {
           thresholds,
           toggles: settings.include,
           upcoming: upcomingByStudent.get(id) ?? [],
+          locale,
         });
       })
       .sort((a, b) => a.fullName.localeCompare(b.fullName));
@@ -461,11 +467,12 @@ export async function buildDigests(opts: {
       schoolName: school.name,
       schoolLogoUrl: school.logoUrl,
       timezone: tz,
-      periodLabel: periodLabel(settings.frequency),
+      periodLabel: periodLabelL(settings.frequency, locale),
       message: settings.message,
       toggles: settings.include,
       children,
       announcements: anns,
+      locale,
     });
   }
   return out;
@@ -476,7 +483,13 @@ export async function buildDigests(opts: {
  * get, siblings included. Falls back to a digest for just that student
  * when no parent is linked yet.
  */
-export async function previewForStudent(schoolId: string, settings: DigestSettings, studentId: string): Promise<{
+export async function previewForStudent(
+  schoolId: string,
+  settings: DigestSettings,
+  studentId: string,
+  /** Write the digest in this language instead of the parent's (e.g. a test sent to the admin). */
+  locale?: Locale
+): Promise<{
   digest: ParentDigest;
   parentName: string | null;
   parentCount: number;
@@ -528,6 +541,7 @@ export async function previewForStudent(schoolId: string, settings: DigestSettin
     parentNames: new Map([[key, parent?.first_name ?? ""]]),
     students,
     schoolCourses: await schoolCourses(schoolId),
+    locales: locale ? new Map([[key, locale]]) : undefined,
   });
   const digest = digests.get(key)!;
   return {

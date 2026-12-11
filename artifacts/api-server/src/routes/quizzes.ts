@@ -3,6 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { lockedItemError } from "../lib/courseProgress";
 import { dispatchNotifications, studentAndParentRecipients, parentsOfStudents, parentLinkForChild } from "../lib/notifyAudience";
+import { formatNumberL, formatPercentL, msg, t } from "../i18n";
 import { logger } from "../lib/logger";
 
 /**
@@ -23,8 +24,8 @@ async function notifyQuizScoresReleased(quizId: string, quizTitle: string, actor
     recipients,
     type: "quiz_scores_released",
     category: "grades",
-    title: `Quiz scores released: ${quizTitle}`,
-    body: "Scores for this quiz are now available.",
+    title: msg("notifications.quiz_scores_released.title", { title: quizTitle }),
+    body: msg("notifications.quiz_scores_released.body"),
     excludeUserId: actorId ?? null,
     metadata: { quizId },
   });
@@ -887,8 +888,15 @@ router.put(
             recipients: links.map((l) => ({ userId: l.parentId, link: parentLinkForChild(studentId) })),
             type: "quiz_scores_released",
             category: "grades",
-            title: `Quiz completed: ${quizRow?.title ?? "Quiz"}`,
-            body: `Score: ${earnedPoints} / ${totalPoints} (${Math.round(scorePercent)}%).`,
+            title: quizRow?.title
+              ? msg("notifications.quiz_completed.title", { title: quizRow.title as string })
+              : msg("notifications.quiz_completed.title_untitled"),
+            body: (l) =>
+              t(l, "notifications.quiz_completed.body", {
+                earned: formatNumberL(earnedPoints, l),
+                total: formatNumberL(totalPoints, l),
+                percent: formatPercentL(Math.round(scorePercent), l),
+              }),
             metadata: { quizId: id, attemptId: aid, studentId },
           });
         })().catch((err) => logger.error({ err }, "quiz attempt parent notification failed"));

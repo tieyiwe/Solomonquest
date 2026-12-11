@@ -3,6 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { isSmtpConfigured, sendRenderedEmail } from "../lib/email";
+import { recipientLocale } from "../i18n";
 import {
   APP_URL,
   applySettingsInput,
@@ -230,7 +231,8 @@ router.post("/parent-digest/test", requireAuth, async (req: AuthenticatedRequest
     res.status(400).json({ error: "Your school has no students yet, so there's nothing to put in a test digest" });
     return;
   }
-  const p = await previewForStudent(schoolId, s.settings, studentId);
+  // The test goes to the admin, so it is written in the admin's language.
+  const p = await previewForStudent(schoolId, s.settings, studentId, await recipientLocale(req.userId));
   if (!p) {
     res.status(404).json({ error: "Student not found" });
     return;

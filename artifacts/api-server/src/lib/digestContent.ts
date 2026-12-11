@@ -1,5 +1,8 @@
 import { baseLayout, escapeHtml } from "./email";
 import type { RiskFlag, RiskThresholds, StudentMetrics, WorkItem } from "./studentProgress";
+import type { DigestFrequency } from "./digestSchedule";
+import { DEFAULT_LOCALE, t, type Locale } from "../i18n/core";
+import { formatListL, formatNumberL, formatPercentL, formatShortDateTzL } from "../i18n/format";
 
 /**
  * Parent progress digest: the content model, the pure building blocks
@@ -82,6 +85,8 @@ export interface ParentDigest {
   toggles: DigestToggles;
   children: DigestChildSection[];
   announcements?: DigestAnnouncement[];
+  /** The parent's language (default English). Labels in `children` are already in it. */
+  locale?: Locale;
 }
 
 // ─── Grouping & preferences ─────────────────────────────────────────────────
@@ -157,35 +162,49 @@ export const TONE_LABEL: Record<Tone, string> = {
   red: "Needs attention",
 };
 
-export function gradeTone(percent: number | null, t: RiskThresholds): { tone: Tone | null; label: string | null } {
-  if (percent === null) return { tone: null, label: null };
-  if (percent < t.minGradePercent) return { tone: "red", label: "Below target" };
-  if (percent < t.minGradePercent + 10) return { tone: "amber", label: "Close to target" };
-  return { tone: "green", label: "Doing well" };
+/** The digest's period ("this week") in the parent's language. */
+export function periodLabelL(f: DigestFrequency, locale: Locale = DEFAULT_LOCALE): string {
+  if (f === "biweekly") return t(locale, "digest.period.biweekly");
+  if (f === "monthly") return t(locale, "digest.period.monthly");
+  return t(locale, "digest.period.weekly");
 }
 
-export function attendanceTone(percent: number | null, t: RiskThresholds): { tone: Tone | null; label: string | null } {
+export function gradeTone(percent: number | null, th: RiskThresholds, locale: Locale = DEFAULT_LOCALE): { tone: Tone | null; label: string | null } {
   if (percent === null) return { tone: null, label: null };
-  if (percent < t.minAttendancePercent) return { tone: "red", label: "Below target" };
-  if (percent < Math.min(100, t.minAttendancePercent + 10)) return { tone: "amber", label: "A few absences" };
-  return { tone: "green", label: "Great attendance" };
+  if (percent < th.minGradePercent) return { tone: "red", label: t(locale, "digest.tone.below_target") };
+  if (percent < th.minGradePercent + 10) return { tone: "amber", label: t(locale, "digest.tone.close_to_target") };
+  return { tone: "green", label: t(locale, "digest.tone.doing_well") };
 }
 
-function friendlyFlag(f: RiskFlag, firstName: string): string {
+export function attendanceTone(percent: number | null, th: RiskThresholds, locale: Locale = DEFAULT_LOCALE): { tone: Tone | null; label: string | null } {
+  if (percent === null) return { tone: null, label: null };
+  if (percent < th.minAttendancePercent) return { tone: "red", label: t(locale, "digest.tone.below_target") };
+  if (percent < Math.min(100, th.minAttendancePercent + 10)) return { tone: "amber", label: t(locale, "digest.tone.few_absences") };
+  return { tone: "green", label: t(locale, "digest.tone.great_attendance") };
+}
+
+/** The flag's short label ("Attendance 85% (below 90%)") in the parent's language. */
+function flagLabel(f: RiskFlag, locale: Locale): string {
+  if (locale === "en" || !f.params) return f.label;
+  const p = f.params;
   switch (f.rule) {
     case "grade":
-      return `${firstName}'s average grade is below the school's target. ${f.label}.`;
+      return t(locale, "digest.flag_label.grade", { percent: formatNumberL(p.percent, locale), target: formatNumberL(p.target, locale) });
     case "attendance":
-      return `${firstName} has missed some classes. ${f.label}.`;
+      return t(locale, "digest.flag_label.attendance", { percent: formatNumberL(p.percent, locale), target: formatNumberL(p.target, locale) });
     case "missing_late":
-      return `${firstName} has some missing or late work. ${f.label}.`;
+      return t(locale, "digest.flag_label.missing_late", { missing: p.missing, late: p.late, count: p.days });
     case "inactive":
-      return `${firstName} hasn't signed in for a while. ${f.label}.`;
+      return t(locale, "digest.flag_label.inactive", { count: p.days });
   }
 }
 
+function friendlyFlag(f: RiskFlag, firstName: string, locale: Locale = DEFAULT_LOCALE): string {
+  return t(locale, `digest.reason.${f.rule}`, { name: firstName, label: flagLabel(f, locale) });
+}
+
 /** Overall cue from the at-risk rules, counting only rules whose section is shown. */
-export function childStatus(flags: RiskFlag[], toggles: DigestToggles, firstName: string): { tone: Tone; label: string; reasons: string[] } {
+export function childStatus(flags: RiskFlag[], toggles: DigestToggles, firstName: string, locale: Locale = DEFAULT_LOCALE): { tone: Tone; label: string; reasons: string[] } {
   const relevant = flags.filter(
     (f) =>
       (f.rule === "grade" && toggles.grades) ||
@@ -194,7 +213,7 @@ export function childStatus(flags: RiskFlag[], toggles: DigestToggles, firstName
       f.rule === "inactive"
   );
   const tone: Tone = relevant.length === 0 ? "green" : relevant.length === 1 ? "amber" : "red";
-  return { tone, label: TONE_LABEL[tone], reasons: relevant.map((f) => friendlyFlag(f, firstName)) };
+  return { tone, label: t(locale, `digest.tone.${tone}`), reasons: relevant.map((f) => friendlyFlag(f, firstName, locale)) };
 }
 
 // ─── Building one child's section ───────────────────────────────────────────
@@ -211,12 +230,15 @@ export function buildChildSection(input: {
   toggles: DigestToggles;
   upcoming: DigestWorkLine[];
   maxItems?: number;
+  /** The parent's language (default English). */
+  locale?: Locale;
 }): DigestChildSection {
   const { metrics: m, toggles, thresholds } = input;
+  const loc = input.locale ?? DEFAULT_LOCALE;
   const max = input.maxItems ?? 5;
-  const firstName = input.firstName || "Your child";
-  const fullName = [input.firstName, input.lastName].filter(Boolean).join(" ") || "Your child";
-  const status = childStatus(input.flags, toggles, firstName);
+  const firstName = input.firstName || t(loc, "digest.your_child_cap");
+  const fullName = [input.firstName, input.lastName].filter(Boolean).join(" ") || t(loc, "digest.your_child_cap");
+  const status = childStatus(input.flags, toggles, firstName, loc);
   const section: DigestChildSection = {
     studentId: input.studentId,
     firstName,
@@ -229,7 +251,7 @@ export function buildChildSection(input: {
   };
   if (toggles.grades || toggles.completion) {
     section.courses = (m?.courses ?? []).map((c) => {
-      const g = toggles.grades ? gradeTone(c.gradePercent, thresholds) : { tone: null, label: null };
+      const g = toggles.grades ? gradeTone(c.gradePercent, thresholds, loc) : { tone: null, label: null };
       return {
         courseId: c.courseId,
         title: c.courseTitle,
@@ -243,8 +265,8 @@ export function buildChildSection(input: {
   }
   if (toggles.attendance) {
     const a = m?.attendance ?? { present: 0, absent: 0, late: 0, total: 0, percent: null };
-    const t = attendanceTone(a.percent, thresholds);
-    section.attendance = { percent: a.percent, present: a.present, absent: a.absent, late: a.late, total: a.total, tone: t.tone, toneLabel: t.label };
+    const at = attendanceTone(a.percent, thresholds, loc);
+    section.attendance = { percent: a.percent, present: a.present, absent: a.absent, late: a.late, total: a.total, tone: at.tone, toneLabel: at.label };
   }
   if (toggles.missingLate) {
     section.missing = (m?.missing ?? []).slice(0, max).map(workLine);
@@ -256,31 +278,32 @@ export function buildChildSection(input: {
 
 // ─── Copy helpers ───────────────────────────────────────────────────────────
 
-export function joinNames(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? "your child";
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+export function joinNames(names: string[], locale: Locale = DEFAULT_LOCALE): string {
+  if (names.length === 0) return t(locale, "digest.your_child");
+  return formatListL(names, locale);
 }
 
 export function digestHeadline(d: ParentDigest): string {
+  const loc = d.locale ?? DEFAULT_LOCALE;
   const names = d.children.map((c) => c.firstName);
-  if (names.length === 0) return `Your progress update from ${d.schoolName}`;
-  return `Here's how ${joinNames(names)} ${names.length === 1 ? "is" : "are"} doing ${d.periodLabel}`;
+  if (names.length === 0) return t(loc, "digest.headline_empty", { school: d.schoolName });
+  return t(loc, "digest.headline", { count: names.length, names: joinNames(names, loc), period: d.periodLabel });
 }
 
 export function digestSubject(d: ParentDigest): string {
   return `${d.schoolName}: ${digestHeadline(d)}`;
 }
 
-function fmtDate(iso: string | null, tz: string): string {
-  if (!iso) return "no due date";
+function fmtDate(iso: string | null, tz: string, locale: Locale = DEFAULT_LOCALE): string {
+  if (!iso) return t(locale, "digest.no_due_date");
   try {
-    return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" }).format(new Date(iso));
+    return formatShortDateTzL(iso, tz, locale);
   } catch {
     return iso.slice(0, 10);
   }
 }
 
-const pct = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `${Math.round(n * 10) / 10}%`);
+const pctL = (n: number | null | undefined, locale: Locale) => (n === null || n === undefined ? "—" : formatPercentL(n, locale));
 
 // ─── In-app version ─────────────────────────────────────────────────────────
 
@@ -290,19 +313,21 @@ const pct = (n: number | null | undefined) => (n === null || n === undefined ? "
  * when there are several children.
  */
 export function renderDigestInApp(d: ParentDigest): { title: string; body: string; link: string } {
+  const loc = d.locale ?? DEFAULT_LOCALE;
+  const pct = (n: number | null | undefined) => pctL(n, loc);
   const lines: string[] = [];
   for (const c of d.children) {
     const bits = [`${c.firstName}: ${c.statusLabel}`];
-    if (c.averageGrade !== null) bits.push(`average grade ${pct(c.averageGrade)}`);
-    if (c.attendance && c.attendance.percent !== null) bits.push(`attendance ${pct(c.attendance.percent)}`);
-    if (c.missing) bits.push(`${c.missing.length} missing`);
-    if (c.upcoming) bits.push(`${c.upcoming.length} due in the next 7 days`);
+    if (c.averageGrade !== null) bits.push(t(loc, "digest.inapp.average_grade", { percent: pct(c.averageGrade) }));
+    if (c.attendance && c.attendance.percent !== null) bits.push(t(loc, "digest.inapp.attendance", { percent: pct(c.attendance.percent) }));
+    if (c.missing) bits.push(t(loc, "digest.inapp.missing", { count: c.missing.length }));
+    if (c.upcoming) bits.push(t(loc, "digest.inapp.upcoming", { count: c.upcoming.length }));
     lines.push(bits.join(" · "));
   }
-  if (d.message) lines.push(`Message from ${d.schoolName}: ${d.message.length > 200 ? d.message.slice(0, 197) + "…" : d.message}`);
+  if (d.message) lines.push(t(loc, "digest.inapp.message", { school: d.schoolName, message: d.message.length > 200 ? d.message.slice(0, 197) + "…" : d.message }));
   return {
     title: digestHeadline(d),
-    body: lines.join("\n") || `Your update from ${d.schoolName}.`,
+    body: lines.join("\n") || t(loc, "digest.inapp.empty", { school: d.schoolName }),
     link: d.children.length === 1 ? d.children[0].reportPath : "/dashboard/parent",
   };
 }
@@ -325,16 +350,19 @@ function pill(tone: Tone | null, label: string | null): string {
 const H3 = (t: string) => `<h3 style="margin:20px 0 8px;color:#141d33;font-size:15px;font-weight:bold;">${t}</h3>`;
 const P = (t: string, extra = "") => `<p style="margin:0 0 10px;color:#444444;font-size:14px;line-height:1.6;${extra}">${t}</p>`;
 
-function workList(items: DigestWorkLine[], tz: string, prefix: string): string {
+function workList(items: DigestWorkLine[], tz: string, dueKey: string, locale: Locale): string {
   return `<ul style="margin:0 0 8px;padding-left:20px;color:#444444;font-size:14px;line-height:1.6;">${items
     .map(
       (w) =>
-        `<li><strong>${escapeHtml(w.title)}</strong>${w.courseTitle ? ` · ${escapeHtml(w.courseTitle)}` : ""} <span style="color:#666666;">(${prefix} ${escapeHtml(fmtDate(w.dueDate, tz))})</span></li>`
+        `<li><strong>${escapeHtml(w.title)}</strong>${w.courseTitle ? ` · ${escapeHtml(w.courseTitle)}` : ""} <span style="color:#666666;">(${t(locale, dueKey, { date: escapeHtml(fmtDate(w.dueDate, tz, locale)) })})</span></li>`
     )
     .join("")}</ul>`;
 }
 
 function childHtml(c: DigestChildSection, d: ParentDigest, appUrl: string): string {
+  const loc = d.locale ?? DEFAULT_LOCALE;
+  const pct = (n: number | null | undefined) => pctL(n, loc);
+  const name = escapeHtml(c.firstName);
   const s = TONE_STYLE[c.tone];
   const parts: string[] = [];
   parts.push(`<table width="100%" cellpadding="0" cellspacing="0"><tr>
@@ -344,18 +372,18 @@ function childHtml(c: DigestChildSection, d: ParentDigest, appUrl: string): stri
   if (c.reasons.length) {
     parts.push(`<ul style="margin:10px 0 0;padding-left:20px;color:#444444;font-size:14px;line-height:1.6;">${c.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>`);
   } else {
-    parts.push(P(`${escapeHtml(c.firstName)} is on track. Nice work!`, "margin-top:10px;"));
+    parts.push(P(t(loc, "digest.email.on_track", { name }), "margin-top:10px;"));
   }
 
   if (c.courses) {
     const showGrade = d.toggles.grades;
     const showCompletion = d.toggles.completion && c.courses.some((x) => x.completionPercent !== null);
     if (c.courses.length === 0) {
-      parts.push(H3("Courses") + P(`${escapeHtml(c.firstName)} isn't enrolled in any courses yet.`));
+      parts.push(H3(t(loc, "digest.email.courses")) + P(t(loc, "digest.email.no_courses", { name })));
     } else if (showGrade || showCompletion) {
       const th = (t: string, align = "left") => `<th style="text-align:${align};padding:8px 6px;border-bottom:2px solid #e5e5e5;color:#666666;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">${t}</th>`;
       const td = (t: string, align = "left") => `<td style="text-align:${align};padding:8px 6px;border-bottom:1px solid #f0f0f0;color:#333333;font-size:14px;">${t}</td>`;
-      const head = `<tr>${th("Course")}${showGrade ? th("Grade") : ""}${showCompletion ? th("Completed", "right") : ""}</tr>`;
+      const head = `<tr>${th(t(loc, "digest.email.col_course"))}${showGrade ? th(t(loc, "digest.email.col_grade")) : ""}${showCompletion ? th(t(loc, "digest.email.col_completed"), "right") : ""}</tr>`;
       const rows = c.courses
         .map(
           (x) =>
@@ -363,80 +391,90 @@ function childHtml(c: DigestChildSection, d: ParentDigest, appUrl: string): stri
               showGrade
                 ? td(
                     x.gradePercent === null
-                      ? `<span style="color:#666666;">No grades yet</span>`
+                      ? `<span style="color:#666666;">${t(loc, "digest.email.no_grades")}</span>`
                       : `<strong>${pct(x.gradePercent)}</strong>${x.letterGrade ? ` (${escapeHtml(x.letterGrade)})` : ""}<br/>${pill(x.tone, x.toneLabel)}`
                   )
                 : ""
-            }${showCompletion ? td(x.completionPercent === null ? "—" : `${x.completionPercent}%`, "right") : ""}</tr>`
+            }${showCompletion ? td(x.completionPercent === null ? "—" : loc === "en" ? `${x.completionPercent}%` : pct(x.completionPercent), "right") : ""}</tr>`
         )
         .join("");
-      parts.push(H3(showGrade ? "Grades by course" : "Course progress") + `<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${head}${rows}</table>`);
-      if (showGrade && c.averageGrade !== null) parts.push(P(`Average across courses: <strong>${pct(c.averageGrade)}</strong>`, "margin-top:8px;"));
+      parts.push(H3(t(loc, showGrade ? "digest.email.grades_by_course" : "digest.email.course_progress")) + `<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${head}${rows}</table>`);
+      if (showGrade && c.averageGrade !== null) parts.push(P(t(loc, "digest.email.average", { percent: `<strong>${pct(c.averageGrade)}</strong>` }), "margin-top:8px;"));
     }
   }
 
   if (c.attendance) {
     const a = c.attendance;
     parts.push(
-      H3("Attendance") +
+      H3(t(loc, "digest.email.attendance")) +
         (a.total === 0
-          ? P("No attendance has been taken yet.")
-          : P(`<strong>${pct(a.percent)}</strong> &nbsp;${pill(a.tone, a.toneLabel)}<br/><span style="color:#666666;">${a.present} present · ${a.late} late · ${a.absent} absent (${a.total} sessions)</span>`))
+          ? P(t(loc, "digest.email.no_attendance"))
+          : P(`<strong>${pct(a.percent)}</strong> &nbsp;${pill(a.tone, a.toneLabel)}<br/><span style="color:#666666;">${t(loc, "digest.email.attendance_counts", { present: a.present, late: a.late, absent: a.absent, count: a.total })}</span>`))
     );
   }
 
   if (c.missing && c.late) {
-    parts.push(H3("Missing and late work"));
-    if (c.missing.length === 0 && c.late.length === 0) parts.push(P("Nothing missing or late. Great job!"));
-    if (c.missing.length) parts.push(P(`<strong>Missing (${c.missing.length})</strong>`, "margin-bottom:4px;") + workList(c.missing, d.timezone, "was due"));
-    if (c.late.length) parts.push(P(`<strong>Handed in late (${c.late.length})</strong>`, "margin-bottom:4px;") + workList(c.late, d.timezone, "was due"));
+    parts.push(H3(t(loc, "digest.email.missing_late")));
+    if (c.missing.length === 0 && c.late.length === 0) parts.push(P(t(loc, "digest.email.nothing_missing")));
+    if (c.missing.length) parts.push(P(`<strong>${t(loc, "digest.email.missing_count", { count: c.missing.length })}</strong>`, "margin-bottom:4px;") + workList(c.missing, d.timezone, "digest.email.was_due_date", loc));
+    if (c.late.length) parts.push(P(`<strong>${t(loc, "digest.email.late_count", { count: c.late.length })}</strong>`, "margin-bottom:4px;") + workList(c.late, d.timezone, "digest.email.was_due_date", loc));
   }
 
   if (c.upcoming) {
-    parts.push(H3("Coming up in the next 7 days"));
-    parts.push(c.upcoming.length ? workList(c.upcoming, d.timezone, "due") : P("Nothing due in the next 7 days."));
+    parts.push(H3(t(loc, "digest.email.upcoming")));
+    parts.push(c.upcoming.length ? workList(c.upcoming, d.timezone, "digest.email.due_date", loc) : P(t(loc, "digest.email.nothing_upcoming")));
   }
 
   const url = escapeHtml(`${appUrl}${c.reportPath}`);
   parts.push(
-    `<p style="margin:18px 0 0;"><a href="${url}" style="display:inline-block;padding:10px 22px;background:#141d33;color:#ffffff;text-decoration:none;border-radius:6px;font-size:14px;font-weight:bold;">View ${escapeHtml(c.firstName)}'s full progress report</a></p>`
+    `<p style="margin:18px 0 0;"><a href="${url}" style="display:inline-block;padding:10px 22px;background:#141d33;color:#ffffff;text-decoration:none;border-radius:6px;font-size:14px;font-weight:bold;">${t(loc, "digest.email.view_report", { name })}</a></p>`
   );
   return `<div style="margin:0 0 24px;padding:16px 14px;border:1px solid #eeeeee;border-left:5px solid ${s.border};border-radius:6px;">${parts.join("")}</div>`;
 }
 
 export function renderDigestEmail(d: ParentDigest, appUrl: string): { subject: string; html: string } {
+  const loc = d.locale ?? DEFAULT_LOCALE;
   const base = appUrl.replace(/\/+$/, "");
   const subject = digestSubject(d);
   const school = escapeHtml(d.schoolName);
   const body: string[] = [];
   body.push(`<h1 style="margin:0 0 12px;color:#141d33;font-size:22px;font-weight:bold;">${escapeHtml(digestHeadline(d))}</h1>`);
-  body.push(P(`Hi ${escapeHtml(d.parentFirstName || "there")}, here's your progress update from <strong>${school}</strong>.`));
+  body.push(
+    P(
+      d.parentFirstName
+        ? t(loc, "digest.email.hi", { name: escapeHtml(d.parentFirstName), school: `<strong>${school}</strong>` })
+        : t(loc, "digest.email.hi_anon", { school: `<strong>${school}</strong>` })
+    )
+  );
   if (d.message) {
     body.push(
-      `<div style="margin:16px 0 22px;padding:14px 16px;background:#f7f5ef;border-left:4px solid #84602a;border-radius:0 4px 4px 0;"><p style="margin:0 0 6px;color:#84602a;font-size:12px;font-weight:bold;text-transform:uppercase;letter-spacing:0.5px;">A message from ${school}</p><p style="margin:0;color:#333333;font-size:14px;line-height:1.6;">${messageHtml(d.message)}</p></div>`
+      `<div style="margin:16px 0 22px;padding:14px 16px;background:#f7f5ef;border-left:4px solid #84602a;border-radius:0 4px 4px 0;"><p style="margin:0 0 6px;color:#84602a;font-size:12px;font-weight:bold;text-transform:uppercase;letter-spacing:0.5px;">${t(loc, "digest.email.message_from", { school })}</p><p style="margin:0;color:#333333;font-size:14px;line-height:1.6;">${messageHtml(d.message)}</p></div>`
     );
   }
-  if (d.children.length === 0) body.push(P("There's nothing to report right now."));
+  if (d.children.length === 0) body.push(P(t(loc, "digest.email.nothing_to_report")));
   for (const c of d.children) body.push(childHtml(c, d, base));
 
   if (d.announcements) {
-    body.push(H3("Recent announcements"));
+    body.push(H3(t(loc, "digest.email.announcements")));
     body.push(
       d.announcements.length
         ? `<ul style="margin:0 0 8px;padding-left:20px;color:#444444;font-size:14px;line-height:1.6;">${d.announcements
-            .map((a) => `<li><strong>${escapeHtml(a.title)}</strong> <span style="color:#666666;">· ${a.courseTitle ? escapeHtml(a.courseTitle) : "School-wide"} · ${escapeHtml(fmtDate(a.createdAt, d.timezone))}</span></li>`)
+            .map((a) => `<li><strong>${escapeHtml(a.title)}</strong> <span style="color:#666666;">· ${a.courseTitle ? escapeHtml(a.courseTitle) : t(loc, "digest.email.school_wide")} · ${escapeHtml(fmtDate(a.createdAt, d.timezone, loc))}</span></li>`)
             .join("")}</ul>`
-        : P("No new announcements.")
+        : P(t(loc, "digest.email.no_announcements"))
     );
   }
 
   body.push(
-    `<p style="margin:28px 0 0;color:#888888;font-size:12px;line-height:1.6;">You're getting this digest because ${school} sends progress updates to parents. To stop it, turn off "Progress digest" in your <a href="${escapeHtml(`${base}/settings/notifications`)}" style="color:#84602a;">notification settings</a>.</p>`
+    `<p style="margin:28px 0 0;color:#888888;font-size:12px;line-height:1.6;">${t(loc, "digest.email.why", {
+      school,
+      settings: `<a href="${escapeHtml(`${base}/settings/notifications`)}" style="color:#84602a;">${t(loc, "digest.email.settings_link")}</a>`,
+    })}</p>`
   );
 
   return {
     subject,
-    html: baseLayout(subject, body.join("\n"), { headerTitle: school, headerLogoUrl: d.schoolLogoUrl ?? undefined }),
+    html: baseLayout(subject, body.join("\n"), { headerTitle: school, headerLogoUrl: d.schoolLogoUrl ?? undefined, locale: loc }),
   };
 }
 

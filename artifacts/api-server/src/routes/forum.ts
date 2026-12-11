@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { localize, msg, recipientLocales, type Localized } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { logUsageEvent } from "../lib/usageTracking";
@@ -51,15 +52,24 @@ async function getProfile(userId: string) {
 
 async function createNotification(
   userId: string,
-  title: string,
+  title: Localized,
   link: string
 ) {
-  await supabaseAdmin.from("notifications").insert({
-    user_id: userId,
-    title,
-    link,
-    is_read: false,
-  });
+  await createNotifications([userId], title, link);
+}
+
+/** One row per person, each in their language (one language lookup, one insert). */
+async function createNotifications(userIds: string[], title: Localized, link: string) {
+  if (userIds.length === 0) return;
+  const locales = await recipientLocales(userIds);
+  await supabaseAdmin.from("notifications").insert(
+    userIds.map((userId) => ({
+      user_id: userId,
+      title: localize(title, locales.get(userId) ?? "en"),
+      link,
+      is_read: false,
+    }))
+  );
 }
 
 async function getMentions(topicId?: string, commentId?: string) {
@@ -90,7 +100,7 @@ async function recordMentions(
   userIds: string[],
   target: { topicId?: string; commentId?: string },
   authorId: string | undefined,
-  notifTitle: string,
+  notifTitle: Localized,
   notifLink: string
 ) {
   const unique = Array.from(new Set(userIds)).filter((id) => id !== authorId);
@@ -104,7 +114,7 @@ async function recordMentions(
     }))
   );
 
-  await Promise.all(unique.map((uid) => createNotification(uid, notifTitle, notifLink)));
+  await createNotifications(unique, notifTitle, notifLink);
 }
 
 /**
@@ -517,7 +527,7 @@ router.post(
       validMentionIds,
       { topicId: data.id as string },
       req.userId,
-      `You were mentioned in: ${title}`,
+      msg("notifications.forum.mentioned_topic", { topic: title }),
       `/forum/topics/${data.id as string}`
     );
 
@@ -672,21 +682,17 @@ router.post(
     // Do not notify the commenter themselves
     usersToNotify.delete(req.userId ?? "");
 
-    const notifTitle = `New comment on: ${topic.title as string}`;
+    const notifTitle = msg("notifications.forum.new_comment", { topic: topic.title as string });
     const notifLink = `/forum/topics/${topicId}`;
 
-    await Promise.all(
-      Array.from(usersToNotify).map((uid) =>
-        createNotification(uid, notifTitle, notifLink)
-      )
-    );
+    await createNotifications(Array.from(usersToNotify), notifTitle, notifLink);
 
     const validMentionIds = await filterValidMentionIds(req.body.mentionedUserIds, req.schoolId);
     await recordMentions(
       validMentionIds,
       { commentId: newComment.id as string },
       req.userId,
-      `You were mentioned in a comment on: ${topic.title as string}`,
+      msg("notifications.forum.mentioned_comment", { topic: topic.title as string }),
       notifLink
     );
 
@@ -773,7 +779,7 @@ router.post(
       if (authorId && authorId !== req.userId) {
         await createNotification(
           authorId,
-          `Someone reacted to your topic: ${topic.title as string}`,
+          msg("notifications.forum.reacted_topic", { topic: topic.title as string }),
           `/forum/topics/${topicId}`
         );
       }
@@ -864,7 +870,7 @@ router.post(
       if (authorId && authorId !== req.userId) {
         await createNotification(
           authorId,
-          "Someone reacted to your comment",
+          msg("notifications.forum.reacted_comment"),
           `/forum/topics/${comment.topic_id as string}`
         );
       }

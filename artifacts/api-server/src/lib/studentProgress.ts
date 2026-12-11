@@ -381,26 +381,29 @@ export type RiskRule = "grade" | "attendance" | "missing_late" | "inactive";
 export interface RiskFlag {
   rule: RiskRule;
   label: string;
+  /** The numbers behind `label`, so it can be worded in another language. */
+  params?: Record<string, number>;
 }
 
 export function riskFlags(m: StudentMetrics, t: RiskThresholds, now: Date = new Date()): RiskFlag[] {
   const flags: RiskFlag[] = [];
   if (m.averageGrade !== null && m.averageGrade < t.minGradePercent) {
-    flags.push({ rule: "grade", label: `Average grade ${m.averageGrade}% (below ${t.minGradePercent}%)` });
+    flags.push({ rule: "grade", label: `Average grade ${m.averageGrade}% (below ${t.minGradePercent}%)`, params: { percent: m.averageGrade, target: t.minGradePercent } });
   }
   if (m.attendance.percent !== null && m.attendance.percent < t.minAttendancePercent) {
-    flags.push({ rule: "attendance", label: `Attendance ${m.attendance.percent}% (below ${t.minAttendancePercent}%)` });
+    flags.push({ rule: "attendance", label: `Attendance ${m.attendance.percent}% (below ${t.minAttendancePercent}%)`, params: { percent: m.attendance.percent, target: t.minAttendancePercent } });
   }
   const recent = m.recentMissingCount + m.recentLateCount;
   if (recent >= t.maxMissingOrLate) {
     flags.push({
       rule: "missing_late",
       label: `${m.recentMissingCount} missing, ${m.recentLateCount} late in the last ${RECENT_WORK_WINDOW_DAYS} days`,
+      params: { missing: m.recentMissingCount, late: m.recentLateCount, days: RECENT_WORK_WINDOW_DAYS },
     });
   }
   const inactiveSince = now.getTime() - t.inactiveDays * 86400000;
   if (!m.lastLoginAt || new Date(m.lastLoginAt).getTime() < inactiveSince) {
-    flags.push({ rule: "inactive", label: `No login in ${t.inactiveDays}+ days` });
+    flags.push({ rule: "inactive", label: `No login in ${t.inactiveDays}+ days`, params: { days: t.inactiveDays } });
   }
   return flags;
 }

@@ -4,7 +4,7 @@ import { isSmtpConfigured, sendEmailStrict } from "./email";
 import { getSchoolPaymentInfo, type LedgerRow } from "./tuitionLedger";
 import { buildReceipt } from "./tuitionBalances";
 import { receiptEmailHtml } from "./tuitionEmails";
-import { formatMoney } from "./tuitionLedgerCore";
+import { formatMoneyL, recipientLocale, t } from "../i18n";
 
 /**
  * Tell the student a tuition payment was received, every time one is
@@ -26,17 +26,18 @@ export async function sendPaymentConfirmation(entry: LedgerRow): Promise<void> {
     const school = await getSchoolPaymentInfo(entry.school_id);
     const receipt = await buildReceipt(entry, school.name);
     const path = `/receipts/${entry.id}`;
-    const paid = formatMoney(receipt.amountCents, receipt.currency);
+    const locale = await recipientLocale(entry.student_id);
+    const paid = formatMoneyL(receipt.amountCents, receipt.currency, locale);
     const owing = receipt.remaining.filter((r) => r.outstandingCents > 0);
     const remainingText = owing.length
-      ? `Remaining balance: ${owing.map((r) => formatMoney(r.outstandingCents, r.currency)).join(" + ")}.`
-      : "Your tuition is now paid in full.";
+      ? t(locale, "notifications.payment_received.remaining", { amounts: owing.map((r) => formatMoneyL(r.outstandingCents, r.currency, locale)).join(" + ") })
+      : t(locale, "notifications.payment_received.paid_in_full");
 
     const { error: notifyError } = await supabaseAdmin.from("notifications").insert({
       user_id: entry.student_id,
       type: "tuition_payment_received",
-      title: `Payment received: ${paid}`,
-      body: `${school.name} received your payment of ${paid}. ${remainingText}`,
+      title: t(locale, "notifications.payment_received.title", { amount: paid }),
+      body: t(locale, "notifications.payment_received.body", { school: school.name, amount: paid, remaining: remainingText }),
       link: path,
       metadata: { ledgerEntryId: entry.id, receiptNumber: entry.receipt_number },
       is_read: false,
@@ -44,11 +45,13 @@ export async function sendPaymentConfirmation(entry: LedgerRow): Promise<void> {
     if (notifyError) logger.error({ err: notifyError }, "payment confirmation: notification insert failed");
 
     if (receipt.studentEmail && isSmtpConfigured()) {
-      const subject = `${school.name}: payment received (${paid})${receipt.receiptNumber ? `, receipt ${receipt.receiptNumber}` : ""}`;
+      const subject = receipt.receiptNumber
+        ? t(locale, "tuition.receipt.subject_received_numbered", { school: school.name, amount: paid, number: receipt.receiptNumber })
+        : t(locale, "tuition.receipt.subject_received", { school: school.name, amount: paid });
       await sendEmailStrict(
         receipt.studentEmail,
         subject,
-        receiptEmailHtml(receipt, { name: school.name, logoUrl: school.logoUrl }, path)
+        receiptEmailHtml(receipt, { name: school.name, logoUrl: school.logoUrl }, path, locale)
       );
     }
   } catch (err) {
