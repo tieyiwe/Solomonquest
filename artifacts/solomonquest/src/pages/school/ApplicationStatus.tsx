@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PublicLayout } from "@/components/layout/PublicLayout";
+import { SchoolShell } from "@/components/public/SchoolTheme";
+import { getGetSchoolBySlugQueryKey, useGetSchoolBySlug } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,12 +34,26 @@ export default function ApplicationStatus() {
   const [confirming, setConfirming] = useState(false);
   const handledReturn = useRef(false);
 
-  const { data: app, isLoading, isError, error } = useQuery<ApplicationSummary>({
+  const {
+    data: app,
+    isLoading,
+    isError,
+    error,
+  } = useQuery<ApplicationSummary>({
     queryKey: ["application-summary", id],
     queryFn: () => api<ApplicationSummary>(`/applications/${id}/summary`),
     enabled: !!id,
     retry: false,
   });
+  // The school's public record, for its logo and colours on this page.
+  const schoolSlug = app?.schoolSlug ?? "";
+  const { data: schoolData } = useGetSchoolBySlug(schoolSlug, {
+    query: { queryKey: getGetSchoolBySlugQueryKey(schoolSlug), enabled: !!schoolSlug },
+  });
+  const schoolRecord = (schoolData ??
+    (app ? { name: app.schoolName ?? "Your school", slug: app.schoolSlug } : null)) as
+    | (Record<string, unknown> & { name?: string; slug?: string })
+    | null;
 
   // Back from Stripe: ask the server to check the session (the webhook may
   // not have arrived yet), then poll briefly until it reads "paid".
@@ -107,7 +123,9 @@ export default function ApplicationStatus() {
         <div className="container mx-auto px-4 py-24 text-center max-w-md">
           <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
           <h1 className="text-xl font-bold mb-2">Application not found</h1>
-          <p className="text-muted-foreground mb-6">{(error as Error)?.message || "Sign in with the account you applied with."}</p>
+          <p className="text-muted-foreground mb-6">
+            {(error as Error)?.message || "Sign in with the account you applied with."}
+          </p>
           <Button asChild variant="outline">
             <Link href="/dashboard/student">Go to your dashboard</Link>
           </Button>
@@ -122,11 +140,11 @@ export default function ApplicationStatus() {
   const feeAmount = fee.amountCents != null ? formatMoney(fee.amountCents, fee.currency) : null;
 
   return (
-    <PublicLayout>
-      <div className="container mx-auto px-4 py-10 max-w-2xl space-y-5">
-        <div>
-          <p className="text-sm text-muted-foreground">Your application to</p>
-          <h1 className="text-2xl font-bold text-foreground">{app.schoolName ?? "the school"}</h1>
+    <SchoolShell school={schoolRecord}>
+      <div className="container mx-auto px-4 py-10 sm:py-14 max-w-2xl space-y-5">
+        <div className="pb-3">
+          <p className="sq-eyebrow text-ink-soft">Your application to</p>
+          <h1 className="sq-h2 mt-3 text-[color:var(--school-heading)]">{app.schoolName ?? "the school"}</h1>
         </div>
 
         <Card>
@@ -134,7 +152,9 @@ export default function ApplicationStatus() {
             <StatusIcon className={`h-6 w-6 shrink-0 ${st.tone}`} />
             <div>
               <p className="text-xs uppercase tracking-wide text-muted-foreground">Application status</p>
-              <p className={`text-lg font-semibold ${st.tone}`} data-testid="application-status">{st.label}</p>
+              <p className={`text-lg font-semibold ${st.tone}`} data-testid="application-status">
+                {st.label}
+              </p>
             </div>
           </CardContent>
         </Card>
@@ -151,15 +171,26 @@ export default function ApplicationStatus() {
               <div className="flex items-center justify-between text-sm">
                 <span className="font-medium">{feeAmount}</span>
                 {fee.status === "paid" && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2.5 py-0.5 text-xs font-medium text-success" data-testid="fee-status">
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2.5 py-0.5 text-xs font-medium text-success"
+                    data-testid="fee-status"
+                  >
                     <CheckCircle2 className="h-3 w-3" /> Paid
                   </span>
                 )}
                 {fee.status === "waived" && (
-                  <span className="rounded-full border px-2.5 py-0.5 text-xs font-medium text-muted-foreground" data-testid="fee-status">Waived by the school</span>
+                  <span
+                    className="rounded-full border px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+                    data-testid="fee-status"
+                  >
+                    Waived by the school
+                  </span>
                 )}
                 {fee.status === "awaiting_payment" && (
-                  <span className="rounded-full border border-warning/30 bg-warning/10 px-2.5 py-0.5 text-xs font-medium text-warning" data-testid="fee-status">
+                  <span
+                    className="rounded-full border border-warning/30 bg-warning/10 px-2.5 py-0.5 text-xs font-medium text-warning"
+                    data-testid="fee-status"
+                  >
                     {confirming ? "Checking payment…" : "Awaiting payment"}
                   </span>
                 )}
@@ -170,10 +201,16 @@ export default function ApplicationStatus() {
                     Your application is saved. The school reviews it once the fee is paid.
                   </p>
                   <Button onClick={payNow} disabled={paying || confirming} className="w-full sm:w-auto">
-                    {paying || confirming ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CreditCard className="h-4 w-4 mr-2" />}
+                    {paying || confirming ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <CreditCard className="h-4 w-4 mr-2" />
+                    )}
                     Pay now
                   </Button>
-                  <p className="text-xs text-muted-foreground">Payment is handled securely by Stripe on the school's own account.</p>
+                  <p className="text-xs text-muted-foreground">
+                    Payment is handled securely by Stripe on the school's own account.
+                  </p>
                 </>
               )}
             </CardContent>
@@ -194,7 +231,9 @@ export default function ApplicationStatus() {
                   <p className="font-medium">{app.programName}</p>
                   <div className="text-right">
                     <p className="font-semibold">Tuition: {priceLabel(app.price)}</p>
-                    {installmentHint(app.price) && <p className="text-xs text-muted-foreground">{installmentHint(app.price)}</p>}
+                    {installmentHint(app.price) && (
+                      <p className="text-xs text-muted-foreground">{installmentHint(app.price)}</p>
+                    )}
                   </div>
                 </div>
               )}
@@ -216,6 +255,6 @@ export default function ApplicationStatus() {
           </Button>
         </div>
       </div>
-    </PublicLayout>
+    </SchoolShell>
   );
 }

@@ -3,9 +3,12 @@ import { SafeImage, sizedImageUrl } from "@/components/common/SafeImage";
 import { Link, useParams } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { hexToRgb, rgbToHsl, readableOn, hslHex } from "@/lib/schoolTheme";
 import { ProgramPricingSection } from "@/components/admissions/ProgramPricingSection";
+import { PublicLayout } from "@/components/layout/PublicLayout";
+import { SchoolThemeScope } from "@/components/public/SchoolTheme";
+import { Container, Eyebrow, PaperBackdrop, goldCta, quietCta } from "@/components/public/Primitives";
 import {
   BookOpen,
   Users,
@@ -26,7 +29,8 @@ import {
   Linkedin,
   Youtube,
   Twitter,
-  ExternalLink,
+  Menu,
+  X,
 } from "lucide-react";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -79,8 +83,19 @@ interface HeroSettings {
 
 // The branding editor offers these icon names (PascalCase).
 const ICONS: Record<string, React.ComponentType<{ size?: number; color?: string }>> = {
-  users: Users, award: Award, star: Star, book: BookOpen, bookopen: BookOpen, clock: Clock, globe: Globe,
-  lightbulb: Lightbulb, heart: Heart, shield: Shield, zap: Zap, target: Target, layers: Layers,
+  users: Users,
+  award: Award,
+  star: Star,
+  book: BookOpen,
+  bookopen: BookOpen,
+  clock: Clock,
+  globe: Globe,
+  lightbulb: Lightbulb,
+  heart: Heart,
+  shield: Shield,
+  zap: Zap,
+  target: Target,
+  layers: Layers,
 };
 
 /** Only http(s) links; anything else (javascript:, data:, …) is dropped. */
@@ -96,11 +111,20 @@ function textOn(hex: string): string {
 
 // Fonts the editor offers, and how to ask Google Fonts for them.
 const GOOGLE_FONTS: Record<string, string> = {
-  Inter: "Inter", Poppins: "Poppins", Montserrat: "Montserrat", "Playfair Display": "Playfair+Display",
-  Merriweather: "Merriweather", Lora: "Lora", Raleway: "Raleway", "Open Sans": "Open+Sans", Roboto: "Roboto",
-  Lato: "Lato", "Source Sans Pro": "Source+Sans+3",
+  Inter: "Inter",
+  Poppins: "Poppins",
+  Montserrat: "Montserrat",
+  "Playfair Display": "Playfair+Display",
+  Merriweather: "Merriweather",
+  Lora: "Lora",
+  Raleway: "Raleway",
+  "Open Sans": "Open+Sans",
+  Roboto: "Roboto",
+  Lato: "Lato",
+  "Source Sans Pro": "Source+Sans+3",
 };
-const fontStack = (f?: string) => (f ? `'${f}'${f === "Source Sans Pro" ? ", 'Source Sans 3'" : ""}, var(--app-font-sans)` : undefined);
+const fontStack = (f?: string) =>
+  f ? `'${f}'${f === "Source Sans Pro" ? ", 'Source Sans 3'" : ""}, var(--app-font-sans)` : undefined;
 
 interface Course {
   id: string | number;
@@ -155,106 +179,27 @@ interface School {
   social_youtube?: string;
   social_twitter?: string;
   social_website?: string;
+  description?: string;
 }
 
-// ─── useScrollReveal hook ────────────────────────────────────────────────────
+// ─── Small helpers ───────────────────────────────────────────────────────────
 
-function useScrollReveal() {
-  const ref = useRef<HTMLDivElement | null>(null);
-
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("animate-in");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.1 }
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!mq) return;
+    setReduced(mq.matches);
+    const on = () => setReduced(mq.matches);
+    mq.addEventListener?.("change", on);
+    return () => mq.removeEventListener?.("change", on);
   }, []);
-
-  return ref;
-}
-
-// ─── useCountUp hook ─────────────────────────────────────────────────────────
-
-function useCountUp(target: string, active: boolean) {
-  const [display, setDisplay] = useState("0");
-
-  useEffect(() => {
-    if (!active) return;
-    const num = parseFloat(target.replace(/[^0-9.]/g, ""));
-    const suffix = target.replace(/[0-9.,]/g, "");
-    if (isNaN(num)) {
-      setDisplay(target);
-      return;
-    }
-    const duration = 1500;
-    const steps = 40;
-    const step = num / steps;
-    let current = 0;
-    const interval = setInterval(() => {
-      current = Math.min(current + step, num);
-      setDisplay(
-        Math.round(current).toLocaleString() + suffix
-      );
-      if (current >= num) clearInterval(interval);
-    }, duration / steps);
-    return () => clearInterval(interval);
-  }, [active, target]);
-
-  return display;
-}
-
-// ─── StatCard ────────────────────────────────────────────────────────────────
-
-function StatCard({ stat, primaryColor }: { stat: Stat; primaryColor: string }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = useState(false);
-  const display = useCountUp(stat.value, visible);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.3 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  const IconComp = stat.icon ? ICONS[stat.icon.toLowerCase()] ?? BookOpen : BookOpen;
-
-  return (
-    <div ref={ref} className="reveal-el flex flex-col items-center gap-2 p-6">
-      <IconComp size={36} color={primaryColor} />
-      <span
-        className="text-4xl font-bold"
-        style={{ color: primaryColor }}
-      >
-        {display}
-      </span>
-      <span className="text-gray-600 text-sm text-center">{stat.label}</span>
-    </div>
-  );
+  return reduced;
 }
 
 // ─── HeroCarousel ────────────────────────────────────────────────────────────
+// The school's own banner slides. Auto-advance pauses on hover / focus, and is
+// off for reduced motion; inactive slides are hidden from assistive tech.
 
 function HeroCarousel({
   slides,
@@ -263,7 +208,7 @@ function HeroCarousel({
   autoAdvance,
   headingFont,
   primaryColor,
-  secondaryColor,
+  schoolName,
   onApply,
 }: {
   slides: BannerSlide[];
@@ -272,12 +217,14 @@ function HeroCarousel({
   autoAdvance: boolean;
   headingFont?: string;
   primaryColor: string;
-  secondaryColor: string;
+  schoolName: string;
   onApply: () => void;
 }) {
   const [current, setCurrent] = useState(0);
   const [prev, setPrev] = useState<number | null>(null);
   const [direction, setDirection] = useState<"left" | "right">("right");
+  const [paused, setPaused] = useState(false);
+  const reduced = usePrefersReducedMotion();
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const goTo = useCallback(
@@ -286,59 +233,54 @@ function HeroCarousel({
       setDirection(dir);
       setCurrent(index);
     },
-    [current]
+    [current],
+  );
+  const next = useCallback(() => goTo((current + 1) % slides.length, "right"), [current, slides.length, goTo]);
+  const prev_ = useCallback(
+    () => goTo((current - 1 + slides.length) % slides.length, "left"),
+    [current, slides.length, goTo],
   );
 
-  const next = useCallback(() => {
-    goTo((current + 1) % slides.length, "right");
-  }, [current, slides.length, goTo]);
-
-  const prev_ = useCallback(() => {
-    goTo((current - 1 + slides.length) % slides.length, "left");
-  }, [current, slides.length, goTo]);
-
   useEffect(() => {
-    if (slides.length <= 1 || !autoAdvance || animation === "none") return;
-    timerRef.current = setInterval(next, intervalSeconds * 1000);
+    if (slides.length <= 1 || !autoAdvance || animation === "none" || paused || reduced) return;
+    timerRef.current = setInterval(next, Math.max(3, intervalSeconds) * 1000);
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [next, intervalSeconds, slides.length, autoAdvance, animation]);
+  }, [next, intervalSeconds, slides.length, autoAdvance, animation, paused, reduced]);
 
   const getSlideStyle = (index: number): React.CSSProperties => {
     const isActive = index === current;
     const base: React.CSSProperties = {
       position: "absolute",
       inset: 0,
-      transition: "opacity 0.7s ease, transform 0.7s ease",
+      transition: reduced ? "none" : "opacity 0.6s ease, transform 0.6s ease",
+      pointerEvents: isActive ? "auto" : "none",
     };
-
-    if (animation === "fade") {
-      return { ...base, opacity: isActive ? 1 : 0 };
-    }
-    if (animation === "slide") {
+    if (animation === "slide" && !reduced) {
       if (isActive) return { ...base, transform: "translateX(0)", opacity: 1 };
       if (index === prev)
-        return {
-          ...base,
-          transform: direction === "right" ? "translateX(-100%)" : "translateX(100%)",
-          opacity: 0,
-        };
+        return { ...base, transform: direction === "right" ? "translateX(-100%)" : "translateX(100%)", opacity: 0 };
       return { ...base, opacity: 0, transform: "translateX(100%)" };
     }
-    if (animation === "zoom") {
-      return {
-        ...base,
-        opacity: isActive ? 1 : 0,
-        animation: isActive ? "kenBurns 8s ease forwards" : "none",
-      };
+    if (animation === "zoom" && !reduced) {
+      return { ...base, opacity: isActive ? 1 : 0, animation: isActive ? "sqKenBurns 8s ease forwards" : "none" };
     }
-    // none
-    return { ...base, opacity: isActive ? 1 : 0, transition: "none" };
+    if (animation === "none") return { ...base, opacity: isActive ? 1 : 0, transition: "none" };
+    return { ...base, opacity: isActive ? 1 : 0 };
   };
 
   return (
-    <div className="relative w-full h-[70vh] min-h-[480px] overflow-hidden bg-gray-900">
+    <section
+      aria-roledescription="carousel"
+      aria-label={`${schoolName} highlights`}
+      className="relative h-[72vh] min-h-[480px] max-h-[820px] w-full overflow-hidden bg-[#0e1527]"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+    >
+      <h1 className="sr-only">{schoolName}</h1>
       {slides.map((slide, i) => {
         const overlayColor = slide.overlay_color ?? "#000000";
         // The branding editor stores opacity as a 0-100 percentage; CSS wants 0-1.
@@ -346,95 +288,134 @@ function HeroCarousel({
         const overlayOpacity = rawOpacity > 1 ? rawOpacity / 100 : rawOpacity;
         const ctaLabel = slide.cta_label ?? slide.cta_text;
         const imageUrl = webUrl(slide.image_url);
-        const ctaHref = slide.cta_url && (webUrl(slide.cta_url) || (/^\/(?!\/)/.test(slide.cta_url) ? slide.cta_url : undefined));
+        const ctaHref =
+          slide.cta_url && (webUrl(slide.cta_url) || (/^\/(?!\/)/.test(slide.cta_url) ? slide.cta_url : undefined));
+        const active = i === current;
         return (
-          <div key={i} style={getSlideStyle(i)}>
+          <div
+            key={i}
+            style={getSlideStyle(i)}
+            role="group"
+            aria-roledescription="slide"
+            aria-label={`${i + 1} of ${slides.length}`}
+            aria-hidden={!active}
+          >
             <div
               className="absolute inset-0 bg-cover bg-center"
               style={{ backgroundImage: imageUrl ? `url("${sizedImageUrl(imageUrl)}")` : undefined }}
             />
-            <div
-              className="absolute inset-0"
-              style={{
-                background: overlayColor,
-                opacity: overlayOpacity,
-              }}
-            />
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-14 md:px-6 z-10">
-              <h1
-                className="text-3xl sm:text-4xl md:text-6xl font-bold text-white mb-4 drop-shadow-xl text-balance break-words"
+            <div className="absolute inset-0" style={{ background: overlayColor, opacity: overlayOpacity }} />
+            {/* a soft floor so text always reads, whatever the photo */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-end px-6 pb-24 text-center sm:px-14 sm:pb-28">
+              <h2
+                className="max-w-4xl text-balance break-words text-[clamp(2.1rem,1.4rem+3.6vw,4.5rem)] font-semibold leading-[1.05] tracking-tight text-white"
                 style={{
-                  fontFamily: headingFont,
-                  textShadow: "0 2px 12px rgba(0,0,0,0.6)",
+                  fontFamily: headingFont ?? "var(--app-font-serif)",
+                  textShadow: "0 2px 20px rgba(0,0,0,0.45)",
                 }}
               >
                 {slide.title}
-              </h1>
+              </h2>
               {slide.subtitle && (
-                <p className="text-xl md:text-2xl text-white/80 mb-8 max-w-2xl drop-shadow">
+                <p
+                  className="mt-4 max-w-2xl text-lg text-white/85 sm:text-xl"
+                  style={{ textShadow: "0 1px 10px rgba(0,0,0,0.4)" }}
+                >
                   {slide.subtitle}
                 </p>
               )}
-              {ctaLabel && (ctaHref ? (
-                <a
-                  href={ctaHref}
-                  className="px-8 py-3 rounded-lg font-semibold text-lg shadow-lg hover:opacity-90 transition-opacity"
-                  style={{ background: primaryColor, color: textOn(primaryColor) }}
-                >
-                  {ctaLabel}
-                </a>
-              ) : (
-                <button
-                  onClick={onApply}
-                  className="px-8 py-3 rounded-lg font-semibold text-lg shadow-lg hover:opacity-90 transition-opacity"
-                  style={{ background: primaryColor, color: textOn(primaryColor) }}
-                >
-                  {ctaLabel}
-                </button>
-              ))}
+              {ctaLabel &&
+                (ctaHref ? (
+                  <a
+                    href={ctaHref}
+                    tabIndex={active ? undefined : -1}
+                    className="mt-8 inline-flex h-12 items-center rounded-full px-7 text-base font-semibold shadow-lg transition-transform duration-200 hover:-translate-y-px"
+                    style={{ background: primaryColor, color: textOn(primaryColor) }}
+                  >
+                    {ctaLabel}
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onApply}
+                    tabIndex={active ? undefined : -1}
+                    className="mt-8 inline-flex h-12 items-center rounded-full px-7 text-base font-semibold shadow-lg transition-transform duration-200 hover:-translate-y-px"
+                    style={{ background: primaryColor, color: textOn(primaryColor) }}
+                  >
+                    {ctaLabel}
+                  </button>
+                ))}
             </div>
           </div>
         );
       })}
 
-      {/* Arrows */}
       {slides.length > 1 && (
-        <>
-          <button aria-label="Previous"
+        <div className="absolute inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-20 flex items-center justify-center gap-2">
+          <button
+            type="button"
+            aria-label="Previous slide"
             onClick={prev_}
-            className="absolute left-4 top-1/2 -translate-y-1/2 z-20 bg-black/40 hover:bg-black/60 text-white rounded-full p-2 transition-colors"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-black/20 text-white backdrop-blur transition-colors hover:bg-black/40"
           >
-            <ChevronLeft size={28} />
+            <ChevronLeft size={20} />
           </button>
-          <button aria-label="Next"
-            onClick={next}
-            className="absolute right-4 top-1/2 -translate-y-1/2 z-20 bg-black/40 hover:bg-black/60 text-white rounded-full p-2 transition-colors"
-          >
-            <ChevronRight size={28} />
-          </button>
-
-          {/* Dots */}
-          <div className="absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:bottom-4 left-1/2 -translate-x-1/2 z-20 flex">
+          <div className="flex">
             {slides.map((_, i) => (
               <button
+                type="button"
                 key={i}
                 onClick={() => goTo(i, i > current ? "right" : "left")}
                 aria-label={`Show slide ${i + 1}`}
                 aria-current={i === current ? "true" : undefined}
-                className="h-10 w-7 flex items-center justify-center"
+                className="flex h-11 w-7 items-center justify-center"
               >
                 <span
-                  className="block w-2.5 h-2.5 rounded-full transition-all"
-                  style={{
-                    background: i === current ? "#ffffff" : "rgba(255,255,255,0.45)",
-                    transform: i === current ? "scale(1.3)" : "scale(1)",
-                  }}
+                  className={`block h-1.5 rounded-full bg-white transition-all duration-300 ${i === current ? "w-5 opacity-100" : "w-1.5 opacity-50"}`}
                 />
               </button>
             ))}
           </div>
-        </>
+          <button
+            type="button"
+            aria-label="Next slide"
+            onClick={next}
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-black/20 text-white backdrop-blur transition-colors hover:bg-black/40"
+          >
+            <ChevronRight size={20} />
+          </button>
+        </div>
       )}
+    </section>
+  );
+}
+
+/** Section heading in the school's heading font and (contrast-checked) colour. */
+function SchoolSectionHeading({
+  id,
+  eyebrow,
+  title,
+  headingFont,
+  sub,
+}: {
+  id?: string;
+  eyebrow: string;
+  title: React.ReactNode;
+  headingFont?: string;
+  sub?: React.ReactNode;
+}) {
+  return (
+    <div className="mx-auto mb-12 max-w-2xl text-center">
+      <p className="sq-eyebrow text-ink-soft">{eyebrow}</p>
+      <h2
+        id={id}
+        className="mt-4 text-balance text-[clamp(2rem,1.5rem+2vw,3rem)] font-semibold leading-[1.08] tracking-tight text-[color:var(--school-heading)]"
+        style={{ fontFamily: headingFont ?? "var(--app-font-serif)" }}
+      >
+        {title}
+      </h2>
+      {sub && <p className="mt-4 text-ink-soft">{sub}</p>}
     </div>
   );
 }
@@ -483,15 +464,21 @@ export default function SchoolPublicPage() {
   // Primary/secondary colour, logo and tagline are real columns (always
   // written on save); copies in the JSON can be stale, so they come last.
   const primaryColor = school?.primary_color ?? school?.primaryColor ?? (b.primary_color as string) ?? "#141d33";
-  const secondaryColor = school?.secondary_color ?? school?.secondaryColor ?? (b.secondary_color as string) ?? "#c9a054";
-  const accentColor = (b.accent_color as string) ?? "#f59e0b";
+  const secondaryColor =
+    school?.secondary_color ?? school?.secondaryColor ?? (b.secondary_color as string) ?? "#c9a054";
+  const accentColor =
+    (b.accent_color as string) ??
+    school?.accent_color ??
+    (school?.secondary_color || school?.secondaryColor) ??
+    "#c9a054";
   const headingFont = (b.heading_font as string) ?? school?.heading_font ?? school?.headingFont;
   const headingColor = (b.heading_text_color as string) ?? school?.heading_color ?? school?.headingColor;
   const bodyFont = (b.body_font as string) ?? school?.body_font;
   const borderRadius = (b.border_radius as string) ?? school?.border_radius ?? "rounded";
   const borderRadiusClass =
     borderRadius === "sharp" ? "rounded-none" : borderRadius === "pill" ? "rounded-3xl" : "rounded-xl";
-  const heroAnimation = ((b.hero_settings as Record<string, unknown>)?.animation as string) ?? school?.hero_animation ?? "fade";
+  const heroAnimation =
+    ((b.hero_settings as Record<string, unknown>)?.animation as string) ?? school?.hero_animation ?? "fade";
   const heroIntervalSeconds = ((b.hero_settings as Record<string, unknown>)?.interval_seconds as number) ?? 5;
   const heroAutoAdvance = ((b.hero_settings as Record<string, unknown>)?.auto_advance as boolean) ?? true;
   const logoUrl = webUrl(school?.logo_url ?? school?.logoUrl ?? (b.logo_url as string));
@@ -510,18 +497,32 @@ export default function SchoolPublicPage() {
   const features: Feature[] = (b.features as Feature[]) ?? school?.features ?? school?.features_section ?? [];
   const testimonials: Testimonial[] = (b.testimonials as Testimonial[]) ?? school?.testimonials ?? [];
   const socialLinks: SocialLinks = {
-    facebook: webUrl((b.social_facebook as string) || school?.social_facebook || (school?.social_links as SocialLinks)?.facebook),
-    instagram: webUrl((b.social_instagram as string) || school?.social_instagram || (school?.social_links as SocialLinks)?.instagram),
-    linkedin: webUrl((b.social_linkedin as string) || school?.social_linkedin || (school?.social_links as SocialLinks)?.linkedin),
-    youtube: webUrl((b.social_youtube as string) || school?.social_youtube || (school?.social_links as SocialLinks)?.youtube),
-    twitter: webUrl((b.social_twitter as string) || school?.social_twitter || (school?.social_links as SocialLinks)?.twitter),
-    website: webUrl((b.social_website as string) || school?.social_website || (school?.social_links as SocialLinks)?.website),
+    facebook: webUrl(
+      (b.social_facebook as string) || school?.social_facebook || (school?.social_links as SocialLinks)?.facebook,
+    ),
+    instagram: webUrl(
+      (b.social_instagram as string) || school?.social_instagram || (school?.social_links as SocialLinks)?.instagram,
+    ),
+    linkedin: webUrl(
+      (b.social_linkedin as string) || school?.social_linkedin || (school?.social_links as SocialLinks)?.linkedin,
+    ),
+    youtube: webUrl(
+      (b.social_youtube as string) || school?.social_youtube || (school?.social_links as SocialLinks)?.youtube,
+    ),
+    twitter: webUrl(
+      (b.social_twitter as string) || school?.social_twitter || (school?.social_links as SocialLinks)?.twitter,
+    ),
+    website: webUrl(
+      (b.social_website as string) || school?.social_website || (school?.social_links as SocialLinks)?.website,
+    ),
   };
   const hasSocial = Object.values(socialLinks).some(Boolean);
 
   // Load the school's chosen Google fonts for this page only.
   const fontsHref = (() => {
-    const fams = Array.from(new Set([headingFont, bodyFont].filter((f): f is string => !!f && f !== "Inter" && f in GOOGLE_FONTS)));
+    const fams = Array.from(
+      new Set([headingFont, bodyFont].filter((f): f is string => !!f && f !== "Inter" && f in GOOGLE_FONTS)),
+    );
     return fams.length
       ? `https://fonts.googleapis.com/css2?${fams.map((f) => `family=${GOOGLE_FONTS[f]}:wght@400;600;700`).join("&")}&display=swap`
       : null;
@@ -544,23 +545,17 @@ export default function SchoolPublicPage() {
     }
   };
 
-  // Reveal refs
-  const statsRef = useScrollReveal();
-  const coursesRef = useScrollReveal();
-  const featuresRef = useScrollReveal();
-  const testimonialsRef = useScrollReveal();
-  const ctaRef = useScrollReveal();
-
   // ── Loading ──────────────────────────────────────────────────────────────
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div
+        className="flex min-h-screen items-center justify-center bg-paper"
+        role="status"
+        aria-label="Loading school page"
+      >
         <div className="flex flex-col items-center gap-4">
-          <div
-            className="w-12 h-12 border-4 border-t-transparent rounded-full animate-spin"
-            style={{ borderColor: `${primaryColor} transparent transparent transparent` }}
-          />
-          <p className="text-gray-500 text-sm">Loading school page…</p>
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-hairline border-t-ink" />
+          <p className="text-sm text-ink-soft">Loading school page…</p>
         </div>
       </div>
     );
@@ -568,13 +563,25 @@ export default function SchoolPublicPage() {
 
   if (!school) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-gray-50">
-        <h1 className="text-3xl font-bold text-gray-800">School not found</h1>
-        <p className="text-gray-500">The school you're looking for doesn't exist or has been removed.</p>
-        <Link href="/">
-          <Button>Back to Home</Button>
-        </Link>
-      </div>
+      <PublicLayout>
+        <PaperBackdrop>
+          <Container className="flex max-w-xl flex-col items-center py-28 text-center">
+            <Eyebrow className="justify-center">School not found</Eyebrow>
+            <h1 className="sq-h2 mt-5 text-ink">We couldn't find that school.</h1>
+            <p className="sq-lead mt-4 text-ink-soft">
+              The address may be mistyped, or the school may have moved or closed its page.
+            </p>
+            <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+              <Link href="/onboarding/join" className={goldCta}>
+                Find your school
+              </Link>
+              <Link href="/" className={quietCta}>
+                Back to home
+              </Link>
+            </div>
+          </Container>
+        </PaperBackdrop>
+      </PublicLayout>
     );
   }
 
@@ -586,554 +593,585 @@ export default function SchoolPublicPage() {
     twitter: Twitter,
     website: Globe,
   };
+  const socialName: Record<string, string> = {
+    facebook: "Facebook",
+    instagram: "Instagram",
+    linkedin: "LinkedIn",
+    youtube: "YouTube",
+    twitter: "X (Twitter)",
+    website: "Website",
+  };
+  const headingStack = fontStack(headingFont);
+  const onPrimary = textOn(primaryColor);
+  const onAccent = textOn(accentColor);
+  const description = typeof school.description === "string" ? school.description : undefined;
+  const navLinks = [
+    { href: "#programs", label: "Programs" },
+    { href: "#courses", label: "Courses" },
+    { href: "#apply", label: "Apply" },
+  ];
 
   return (
-    <div
-      style={
-        {
-          "--school-primary": primaryColor,
-          "--school-secondary": secondaryColor,
-          "--school-accent": accentColor,
-          "--school-heading-color": headingColor,
-          fontFamily: fontStack(bodyFont),
-        } as React.CSSProperties
-      }
+    <SchoolThemeScope
+      school={school as unknown as Record<string, unknown>}
+      headingColor={headingColor ? String(headingColor) : null}
+      className="min-h-screen bg-paper text-ink"
     >
-      {/* Injected styles */}
-      <style>{`
-        @keyframes fadeInUp {
-          from { opacity: 0; transform: translateY(24px); }
-          to   { opacity: 1; transform: translateY(0); }
+      <div
+        style={
+          {
+            "--school-primary": primaryColor,
+            "--school-secondary": secondaryColor,
+            "--school-accent": accentColor,
+            fontFamily: fontStack(bodyFont),
+          } as React.CSSProperties
         }
-        @keyframes kenBurns {
-          from { transform: scale(1.05); }
-          to   { transform: scale(1); }
-        }
-        .reveal-el {
-          opacity: 0;
-          transform: translateY(24px);
-        }
-        .animate-in .reveal-el {
-          animation: fadeInUp 0.6s ease forwards;
-        }
-        .animate-in .reveal-el:nth-child(2) { animation-delay: 0.1s; }
-        .animate-in .reveal-el:nth-child(3) { animation-delay: 0.2s; }
-        .animate-in .reveal-el:nth-child(4) { animation-delay: 0.3s; }
-        .animate-in .reveal-el:nth-child(5) { animation-delay: 0.4s; }
-        .animate-in .reveal-el:nth-child(6) { animation-delay: 0.5s; }
-      `}</style>
-
-      {/* Custom school CSS */}
-      {customCss && <style>{customCss}</style>}
-
-      {/* 1. Announcement Bar */}
-      {showAnnouncement && announcementText && (
-        <div
-          className="text-center py-2 px-4 text-sm font-medium"
-          style={{ background: announcementBgColor, color: textOn(announcementBgColor) }}
-        >
-          {announcementText}
-        </div>
-      )}
-
-      {/* 2. Navbar */}
-      <nav
-        className="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-100 shadow-sm"
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
-          <div className="flex items-center gap-3">
-            <SafeImage
-              src={logoUrl || undefined}
-              alt={school.name}
-              className="h-9 w-auto max-w-[60vw] object-contain"
-              fallback={
-                <span
-                  className="text-xl font-bold truncate max-w-[60vw]"
-                  style={{ fontFamily: fontStack(headingFont), color: primaryColor }}
-                >
-                  {school.name}
-                </span>
-              }
-            />
-          </div>
+        <style>{`@keyframes sqKenBurns { from { transform: scale(1.06); } to { transform: scale(1); } }`}</style>
 
-          {/* Desktop nav links */}
-          <div className="hidden md:flex items-center gap-6">
-            <a href="#" className="text-gray-600 hover:text-gray-900 text-sm font-medium transition-colors">
-              Home
-            </a>
-            <a href="#courses" className="text-gray-600 hover:text-gray-900 text-sm font-medium transition-colors">
-              Courses
-            </a>
-            <a href="#apply" className="text-gray-600 hover:text-gray-900 text-sm font-medium transition-colors">
-              Apply
-            </a>
-            {user ? (
-              <Link
-                href={dashboardPathFor((user as any)?.role)}
-                className="text-gray-600 hover:text-gray-900 text-sm font-medium transition-colors"
-              >
-                Dashboard
-              </Link>
-            ) : (
-              <Link
-                href="/auth/login"
-                className="text-gray-600 hover:text-gray-900 text-sm font-medium transition-colors"
-              >
-                Sign In
-              </Link>
-            )}
-            <button
-              onClick={handleApply}
-              className="px-4 py-2 rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
-              style={{ background: primaryColor, color: textOn(primaryColor) }}
-            >
-              Apply Now
-            </button>
-          </div>
+        {/* Custom school CSS */}
+        {customCss && <style>{customCss}</style>}
 
-          {/* Mobile hamburger */}
-          <button
-            className="md:hidden flex flex-col gap-1.5 p-2"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="Toggle menu"
+        {/* 1. Announcement Bar */}
+        {showAnnouncement && announcementText && (
+          <div
+            className="text-center px-4 py-2.5 text-sm font-medium"
+            style={{ background: announcementBgColor, color: textOn(announcementBgColor) }}
           >
-            <span
-              className={`block w-6 h-0.5 bg-gray-700 transition-transform ${mobileMenuOpen ? "rotate-45 translate-y-2" : ""}`}
-            />
-            <span
-              className={`block w-6 h-0.5 bg-gray-700 transition-opacity ${mobileMenuOpen ? "opacity-0" : ""}`}
-            />
-            <span
-              className={`block w-6 h-0.5 bg-gray-700 transition-transform ${mobileMenuOpen ? "-rotate-45 -translate-y-2" : ""}`}
-            />
-          </button>
-        </div>
-
-        {/* Mobile menu */}
-        {mobileMenuOpen && (
-          <div className="md:hidden bg-white border-t border-gray-100 px-4 py-4 flex flex-col gap-4">
-            <a href="#" className="text-gray-700 font-medium" onClick={() => setMobileMenuOpen(false)}>
-              Home
-            </a>
-            <a href="#courses" className="text-gray-700 font-medium" onClick={() => setMobileMenuOpen(false)}>
-              Courses
-            </a>
-            <a href="#apply" className="text-gray-700 font-medium" onClick={() => setMobileMenuOpen(false)}>
-              Apply
-            </a>
-            {user ? (
-              <Link
-                href={dashboardPathFor((user as any)?.role)}
-                className="text-gray-700 font-medium"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Dashboard
-              </Link>
-            ) : (
-              <Link
-                href="/auth/login"
-                className="text-gray-700 font-medium"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Sign In
-              </Link>
-            )}
-            <button
-              onClick={() => {
-                setMobileMenuOpen(false);
-                handleApply();
-              }}
-              className="px-4 py-2 rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity w-fit"
-              style={{ background: primaryColor, color: textOn(primaryColor) }}
-            >
-              Apply Now
-            </button>
+            {announcementText}
           </div>
         )}
-      </nav>
 
-      {/* 3. Hero */}
-      {bannerSlides.length > 0 ? (
-        <HeroCarousel
-          slides={bannerSlides}
-          animation={heroAnimation}
-          intervalSeconds={heroIntervalSeconds}
-          autoAdvance={heroAutoAdvance}
-          headingFont={fontStack(headingFont)}
-          primaryColor={primaryColor}
-          secondaryColor={secondaryColor}
-          onApply={handleApply}
-        />
-      ) : (
-        <div
-          className="w-full py-28 px-6 flex flex-col items-center justify-center text-white text-center"
-          style={{
-            background: `linear-gradient(135deg, ${primaryColor}, ${secondaryColor})`,
-          }}
+        {/* 2. Navbar */}
+        <nav
+          aria-label={`${school.name} navigation`}
+          className="sticky top-0 z-50 border-b border-hairline bg-paper/85 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md supports-[backdrop-filter]:bg-paper/75"
         >
-          <SafeImage
-            src={logoUrl || undefined}
-            alt={school.name}
-            className="h-20 w-auto max-w-full mb-6 object-contain drop-shadow-xl"
-          />
-          <h1
-            className="text-4xl sm:text-5xl md:text-7xl font-bold mb-4 drop-shadow-xl text-balance break-words"
-            style={{ fontFamily: fontStack(headingFont), textShadow: "0 2px 16px rgba(0,0,0,0.35)" }}
-          >
-            {school.name}
-          </h1>
-          {tagline && (
-            <p className="text-xl md:text-2xl text-white/80 mb-8 max-w-2xl">{tagline}</p>
-          )}
-          <button
-            onClick={handleApply}
-            className="px-8 py-3 rounded-lg font-semibold text-lg shadow-lg hover:opacity-90 transition-opacity"
-            style={{ background: accentColor, color: textOn(accentColor) }}
-          >
-            Apply Now
-          </button>
-        </div>
-      )}
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 md:h-[72px]">
+            <a href="#top" className="flex min-w-0 items-center gap-3 rounded-md">
+              <SafeImage
+                src={logoUrl || undefined}
+                alt={school.name}
+                decoding="async"
+                className="h-10 w-auto max-w-[55vw] object-contain"
+                fallback={
+                  <span
+                    className="block max-w-[60vw] truncate text-xl font-semibold tracking-tight text-[color:var(--school-heading)]"
+                    style={{ fontFamily: headingStack ?? "var(--app-font-serif)" }}
+                  >
+                    {school.name}
+                  </span>
+                }
+              />
+            </a>
 
-      {/* 4. Stats Row */}
-      {statsVisible && stats.length > 0 && (
-        <section className="py-16 bg-gray-50">
-          <div ref={statsRef} className="max-w-6xl mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-4">
-            {stats.map((stat, i) => (
-              <StatCard key={i} stat={stat} primaryColor={primaryColor} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Programs & tuition (prices, application fee) */}
-      {school?.id && (
-        <ProgramPricingSection
-          schoolId={String(school.id)}
-          primaryColor={primaryColor}
-          headingColor={headingColor ? String(headingColor) : undefined}
-          headingFontFamily={fontStack(headingFont)}
-          radiusClass={borderRadiusClass}
-          buttonTextColor={textOn(primaryColor)}
-          onApply={handleApply}
-        />
-      )}
-
-      {/* 5. Courses Section */}
-      <section id="courses" className="py-16 bg-white">
-        <div ref={coursesRef} className="max-w-7xl mx-auto px-4">
-          <h2
-            className="text-3xl font-bold mb-10 text-center reveal-el"
-            style={{ fontFamily: fontStack(headingFont), color: headingColor ?? primaryColor }}
-          >
-            Available Courses
-          </h2>
-
-          {courses.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {courses.map((course, i) => (
-                <div
-                  key={course.id}
-                  className={`reveal-el border border-gray-200 ${borderRadiusClass} overflow-hidden shadow-sm hover:shadow-md transition-shadow bg-white flex flex-col`}
-                  style={{ animationDelay: `${i * 0.08}s` }}
+            {/* Desktop nav links */}
+            <div className="hidden items-center gap-1 md:flex">
+              {navLinks.map((l) => (
+                <a
+                  key={l.href}
+                  href={l.href}
+                  className="rounded-full px-3.5 py-2 text-sm text-ink-soft transition-colors hover:text-ink"
                 >
-                  <div className="p-5 flex-1 flex flex-col gap-2">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      {course.code && (
-                        <span className="text-xs font-medium px-2 py-0.5 rounded border border-gray-200 text-gray-500">
-                          {course.code}
-                        </span>
-                      )}
-                      <div className="flex gap-1 ml-auto">
-                        {course.is_live && (
-                          <span className="text-xs font-semibold px-2 py-0.5 rounded bg-green-500 text-white">
-                            LIVE
-                          </span>
-                        )}
-                        {course.term && (
-                          <span className="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-600">
-                            {course.term}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <h3
-                      className="text-lg font-bold leading-snug"
-                      style={{ fontFamily: fontStack(headingFont), color: headingColor ?? primaryColor }}
-                    >
-                      {course.title}
-                    </h3>
-                    {course.teacherName && (
-                      <p className="text-sm text-gray-500">Instructor: {course.teacherName}</p>
-                    )}
-                    {course.description && (
-                      <p className="text-sm text-gray-600 line-clamp-3 mt-1 flex-1">{course.description}</p>
-                    )}
-                    {course.is_live && course.class_date && (
-                      <p className="text-sm font-medium mt-2" style={{ color: primaryColor }}>
-                        Next class:{" "}
-                        {new Date(course.class_date).toLocaleDateString("en-US", {
-                          weekday: "short",
-                          month: "short",
-                          day: "numeric",
-                        })}{" "}
-                        at{" "}
-                        {new Date(course.class_date).toLocaleTimeString("en-US", {
-                          hour: "numeric",
-                          minute: "2-digit",
-                          hour12: true,
-                        })}
-                      </p>
-                    )}
-                  </div>
-                  <div className="px-5 pb-5">
-                    <button
-                      onClick={handleApply}
-                      className={`w-full py-2 text-sm font-semibold ${borderRadiusClass} hover:opacity-90 transition-opacity`}
-                      style={{ background: primaryColor, color: textOn(primaryColor) }}
-                    >
-                      Enroll
-                    </button>
-                  </div>
-                </div>
+                  {l.label}
+                </a>
               ))}
+              <Link
+                href={user ? dashboardPathFor((user as any)?.role) : "/auth/login"}
+                className="rounded-full px-3.5 py-2 text-sm text-ink-soft transition-colors hover:text-ink"
+              >
+                {user ? "Dashboard" : "Sign in"}
+              </Link>
+              <button
+                type="button"
+                onClick={handleApply}
+                className="ml-2 inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold shadow-sm transition-[transform,opacity] duration-200 hover:-translate-y-px hover:opacity-95 dark:ring-1 dark:ring-white/15"
+                style={{ background: primaryColor, color: onPrimary }}
+              >
+                Apply Now
+              </button>
             </div>
-          ) : (
-            <div className="text-center py-16 bg-gray-50 rounded-xl border border-gray-100 reveal-el">
-              <BookOpen size={40} className="mx-auto mb-3 text-gray-300" />
-              <p className="text-gray-400 text-lg">No courses available yet.</p>
-            </div>
-          )}
-        </div>
-      </section>
 
-      {/* 6. Features Section */}
-      {features.length > 0 && (
-        <section className="py-16 bg-gray-50">
-          <div ref={featuresRef} className="max-w-6xl mx-auto px-4">
-            <h2
-              className="text-3xl font-bold mb-10 text-center reveal-el"
-              style={{ fontFamily: fontStack(headingFont), color: headingColor ?? primaryColor }}
-            >
-              Why Choose Us
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {features.map((feature, i) => {
-                const IconComp = feature.icon ? (ICONS[feature.icon.toLowerCase()] ?? Star) : Star;
-                return (
-                  <div
-                    key={i}
-                    className={`reveal-el bg-white p-6 ${borderRadiusClass} shadow-sm border border-gray-100 hover:shadow-md transition-shadow`}
-                    style={{ animationDelay: `${i * 0.1}s` }}
-                  >
-                    <div
-                      className="w-12 h-12 rounded-lg flex items-center justify-center mb-4"
-                      style={{ background: `${primaryColor}18` }}
-                    >
-                      <IconComp size={24} color={primaryColor} />
-                    </div>
-                    <h3
-                      className="text-lg font-bold mb-2"
-                      style={{ fontFamily: fontStack(headingFont), color: headingColor ?? primaryColor }}
-                    >
-                      {feature.title}
-                    </h3>
-                    <p className="text-gray-600 text-sm leading-relaxed">{feature.description}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 7. Testimonials */}
-      {testimonials.length > 0 && (
-        <section className="py-16 bg-white">
-          <div ref={testimonialsRef} className="max-w-6xl mx-auto px-4">
-            <h2
-              className="text-3xl font-bold mb-10 text-center reveal-el"
-              style={{ fontFamily: fontStack(headingFont), color: headingColor ?? primaryColor }}
-            >
-              What Our Students Say
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {testimonials.map((t, i) => {
-                const initials = t.name
-                  .split(" ")
-                  .map((w) => w[0])
-                  .join("")
-                  .slice(0, 2)
-                  .toUpperCase();
-                return (
-                  <div
-                    key={i}
-                    className={`reveal-el p-6 ${borderRadiusClass} border border-gray-100 shadow-sm`}
-                    style={{
-                      background: `${primaryColor}0d`,
-                      animationDelay: `${i * 0.1}s`,
-                    }}
-                  >
-                    <div
-                      className="text-5xl font-serif leading-none mb-3"
-                      style={{ color: primaryColor, opacity: 0.4 }}
-                    >
-                      &ldquo;
-                    </div>
-                    <p className="text-gray-700 text-sm leading-relaxed mb-5">{t.quote}</p>
-                    <div className="flex items-center gap-3">
-                      {webUrl(t.avatar_url) ? (
-                        <SafeImage
-                          src={webUrl(t.avatar_url)}
-                          alt=""
-                          loading="lazy"
-                          width={40}
-                          height={40}
-                          className="w-10 h-10 rounded-full object-cover flex-shrink-0"
-                          fallback={
-                            <div
-                              className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold flex-shrink-0"
-                              style={{ background: primaryColor }}
-                            >
-                              {initials}
-                            </div>
-                          }
-                        />
-                      ) : (
-                        <div
-                          className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold flex-shrink-0"
-                          style={{ background: primaryColor }}
-                        >
-                          {initials}
-                        </div>
-                      )}
-                      <div>
-                        <p className="text-sm font-semibold text-gray-800">{t.name}</p>
-                        {t.role && <p className="text-xs text-gray-500">{t.role}</p>}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 8. Apply CTA Section */}
-      <section id="apply" className="py-24">
-        <div
-          ref={ctaRef}
-          className="max-w-4xl mx-auto px-4 text-center reveal-el"
-        >
-          <div
-            className="rounded-2xl py-16 px-8"
-            style={{ background: `linear-gradient(135deg, ${primaryColor}, ${secondaryColor})` }}
-          >
-            <h2
-              className="text-3xl md:text-4xl font-bold text-white mb-4"
-              style={{ fontFamily: fontStack(headingFont) }}
-            >
-              Ready to join {school.name}?
-            </h2>
-            <p className="text-white/80 text-lg mb-8">
-              Take the first step toward your future today.
-            </p>
+            {/* Mobile menu button */}
             <button
-              onClick={handleApply}
-              className="px-10 py-4 rounded-xl text-lg font-bold shadow-xl hover:scale-105 transition-transform"
-              style={{ background: accentColor, color: textOn(accentColor) }}
+              type="button"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/5 md:hidden"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="school-mobile-menu"
             >
-              Apply Now
+              {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
-        </div>
-      </section>
 
-      {/* 9. Footer */}
-      <footer className="bg-gray-900 text-gray-300 py-12">
-        <div className="max-w-6xl mx-auto px-4 flex flex-col items-center gap-6">
-          <div className="flex flex-col items-center gap-2">
+          {/* Mobile menu */}
+          {mobileMenuOpen && (
+            <div id="school-mobile-menu" className="border-t border-hairline bg-paper px-4 pb-5 pt-2 md:hidden">
+              <ul className="divide-y divide-hairline">
+                {navLinks.map((l) => (
+                  <li key={l.href}>
+                    <a
+                      href={l.href}
+                      className="flex min-h-12 items-center text-lg text-ink"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      {l.label}
+                    </a>
+                  </li>
+                ))}
+                <li>
+                  <Link
+                    href={user ? dashboardPathFor((user as any)?.role) : "/auth/login"}
+                    className="flex min-h-12 items-center text-lg text-ink"
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    {user ? "Dashboard" : "Sign in"}
+                  </Link>
+                </li>
+              </ul>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  handleApply();
+                }}
+                className="mt-4 inline-flex h-12 w-full items-center justify-center rounded-full text-base font-semibold"
+                style={{ background: primaryColor, color: onPrimary }}
+              >
+                Apply Now
+              </button>
+            </div>
+          )}
+        </nav>
+
+        <main id="top">
+          {/* 3. Hero */}
+          {bannerSlides.length > 0 ? (
+            <HeroCarousel
+              slides={bannerSlides}
+              animation={heroAnimation}
+              intervalSeconds={heroIntervalSeconds}
+              autoAdvance={heroAutoAdvance}
+              headingFont={headingStack}
+              primaryColor={primaryColor}
+              schoolName={school.name}
+              onApply={handleApply}
+            />
+          ) : (
+            <section
+              className="relative isolate overflow-hidden"
+              style={{ background: primaryColor, color: onPrimary }}
+            >
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+                <div
+                  className="absolute -right-40 -top-40 h-[34rem] w-[34rem] rounded-full opacity-30"
+                  style={{ background: `radial-gradient(closest-side, ${secondaryColor}, transparent)` }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/15" />
+                <div className="sq-grain absolute inset-0 opacity-[0.06] mix-blend-overlay" />
+              </div>
+              <div className="mx-auto flex max-w-4xl flex-col items-center px-6 py-24 text-center sm:py-32">
+                <SafeImage
+                  src={logoUrl || undefined}
+                  alt=""
+                  decoding="async"
+                  className="mb-8 h-20 w-auto max-w-full rounded-2xl bg-white/95 object-contain p-2 shadow-xl"
+                />
+                <p className="sq-eyebrow opacity-80">Welcome to</p>
+                <h1
+                  className="mt-4 text-balance break-words text-[clamp(2.6rem,1.6rem+4.5vw,5.25rem)] font-semibold leading-[1.02] tracking-tight"
+                  style={{ fontFamily: headingStack ?? "var(--app-font-serif)" }}
+                >
+                  {school.name}
+                </h1>
+                {tagline && <p className="mt-5 max-w-2xl text-lg opacity-85 sm:text-xl">{tagline}</p>}
+                <div className="mt-10 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={handleApply}
+                    className="inline-flex h-12 items-center justify-center rounded-full px-8 text-base font-semibold shadow-lg transition-transform duration-200 hover:-translate-y-px"
+                    style={{ background: accentColor, color: onAccent }}
+                  >
+                    Apply Now
+                  </button>
+                  <a
+                    href="#courses"
+                    className="inline-flex h-12 items-center justify-center rounded-full border px-8 text-base font-medium transition-colors"
+                    style={{ borderColor: "currentColor" }}
+                  >
+                    Explore courses
+                  </a>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* About line */}
+          {description && (
+            <section className="border-b border-hairline bg-paper">
+              <div className="mx-auto max-w-3xl px-6 py-16 text-center sm:py-20">
+                <p
+                  className="text-balance text-[clamp(1.35rem,1.1rem+1vw,1.9rem)] leading-snug text-ink"
+                  style={{ fontFamily: headingStack ?? "var(--app-font-serif)" }}
+                >
+                  {description}
+                </p>
+              </div>
+            </section>
+          )}
+
+          {/* 4. Stats Row */}
+          {statsVisible && stats.length > 0 && (
+            <section aria-label="At a glance" className="border-b border-hairline bg-paper-2">
+              <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-px bg-hairline md:grid-cols-4">
+                {stats.map((stat, i) => {
+                  const IconComp = stat.icon ? (ICONS[stat.icon.toLowerCase()] ?? BookOpen) : BookOpen;
+                  return (
+                    <li key={i} className="flex flex-col items-center gap-2 bg-paper-2 px-3 py-10 text-center">
+                      <span className="text-primary" aria-hidden="true">
+                        <IconComp size={22} />
+                      </span>
+                      <span
+                        className="text-4xl font-semibold sq-num text-[color:var(--school-heading)] sm:text-5xl"
+                        style={{ fontFamily: headingStack ?? "var(--app-font-serif)" }}
+                      >
+                        {stat.value}
+                      </span>
+                      <span className="text-sm text-ink-soft">{stat.label}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
+          {/* Programs & tuition (prices, application fee) */}
+          {school?.id && (
+            <ProgramPricingSection
+              schoolId={String(school.id)}
+              primaryColor={primaryColor}
+              headingFontFamily={headingStack}
+              radiusClass={borderRadiusClass}
+              buttonTextColor={onPrimary}
+              onApply={handleApply}
+            />
+          )}
+
+          {/* 5. Courses Section */}
+          <section id="courses" className="scroll-mt-20 bg-paper py-20 sm:py-24" aria-labelledby="courses-heading">
+            <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+              <SchoolSectionHeading
+                id="courses-heading"
+                eyebrow="Learn with us"
+                title="Available courses"
+                headingFont={headingStack}
+              />
+
+              {courses.length > 0 ? (
+                <ul className="flex flex-wrap justify-center gap-5 [&>li]:w-full md:[&>li]:w-[calc(50%-0.625rem)] lg:[&>li]:w-[calc(33.333%-0.834rem)]">
+                  {courses.map((course) => (
+                    <li
+                      key={course.id}
+                      className={`flex flex-col border border-hairline bg-paper-card ${borderRadiusClass} transition-[box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_50px_-30px_rgba(20,29,51,0.45)]`}
+                    >
+                      <div className="flex flex-1 flex-col gap-2 p-6">
+                        <div className="mb-1 flex min-h-6 items-center justify-between gap-2">
+                          {course.code && (
+                            <span className="rounded-full border border-hairline px-2.5 py-0.5 text-xs font-medium tracking-wide text-ink-soft">
+                              {course.code}
+                            </span>
+                          )}
+                          <div className="ml-auto flex gap-1.5">
+                            {course.is_live && (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-verdant/10 px-2.5 py-0.5 text-xs font-semibold text-verdant">
+                                <span className="h-1.5 w-1.5 rounded-full bg-verdant" aria-hidden="true" />
+                                Live
+                              </span>
+                            )}
+                            {course.term && (
+                              <span className="rounded-full bg-ink/[0.05] px-2.5 py-0.5 text-xs text-ink-soft">
+                                {course.term}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <h3
+                          className="text-xl font-semibold leading-snug text-[color:var(--school-heading)]"
+                          style={{ fontFamily: headingStack ?? "var(--app-font-serif)" }}
+                        >
+                          {course.title}
+                        </h3>
+                        {course.teacherName && <p className="text-sm text-ink-soft">Taught by {course.teacherName}</p>}
+                        {course.description && (
+                          <p className="mt-1 line-clamp-3 flex-1 text-sm leading-relaxed text-ink-soft">
+                            {course.description}
+                          </p>
+                        )}
+                        {course.is_live && course.class_date && (
+                          <p className="mt-2 text-sm font-medium text-primary">
+                            Next class:{" "}
+                            {new Date(course.class_date).toLocaleDateString("en-US", {
+                              weekday: "short",
+                              month: "short",
+                              day: "numeric",
+                            })}{" "}
+                            at{" "}
+                            {new Date(course.class_date).toLocaleTimeString("en-US", {
+                              hour: "numeric",
+                              minute: "2-digit",
+                              hour12: true,
+                            })}
+                          </p>
+                        )}
+                      </div>
+                      <div className="px-6 pb-6">
+                        <button
+                          type="button"
+                          onClick={handleApply}
+                          className={`h-11 w-full text-sm font-semibold ${borderRadiusClass} transition-opacity hover:opacity-90 dark:ring-1 dark:ring-white/15`}
+                          style={{ background: primaryColor, color: onPrimary }}
+                        >
+                          Enroll
+                          <span className="sr-only"> in {course.title}</span>
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className={`border border-dashed border-hairline px-6 py-16 text-center ${borderRadiusClass}`}>
+                  <BookOpen size={32} className="mx-auto mb-3 text-ink-soft" aria-hidden="true" />
+                  <p className="text-lg text-ink">No courses are published yet.</p>
+                  <p className="mt-1 text-sm text-ink-soft">
+                    You can still apply; the school will place you in courses.
+                  </p>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* 6. Features Section */}
+          {features.length > 0 && (
+            <section className="border-t border-hairline bg-paper-2 py-20 sm:py-24" aria-labelledby="features-heading">
+              <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+                <SchoolSectionHeading
+                  id="features-heading"
+                  eyebrow={`About ${school.name}`}
+                  title="Why choose us"
+                  headingFont={headingStack}
+                />
+                <ul className="flex flex-wrap justify-center gap-5 [&>li]:w-full md:[&>li]:w-[calc(33.333%-0.834rem)]">
+                  {features.map((feature, i) => {
+                    const IconComp = feature.icon ? (ICONS[feature.icon.toLowerCase()] ?? Star) : Star;
+                    return (
+                      <li key={i} className={`border border-hairline bg-paper-card p-7 ${borderRadiusClass}`}>
+                        <span
+                          className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-primary"
+                          aria-hidden="true"
+                        >
+                          <IconComp size={20} />
+                        </span>
+                        <h3
+                          className="mt-5 text-xl font-semibold text-[color:var(--school-heading)]"
+                          style={{ fontFamily: headingStack ?? "var(--app-font-serif)" }}
+                        >
+                          {feature.title}
+                        </h3>
+                        <p className="mt-2 text-sm leading-relaxed text-ink-soft">{feature.description}</p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </section>
+          )}
+
+          {/* 7. Testimonials (written by the school) */}
+          {testimonials.length > 0 && (
+            <section className="border-t border-hairline bg-paper py-20 sm:py-24" aria-labelledby="voices-heading">
+              <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+                <SchoolSectionHeading
+                  id="voices-heading"
+                  eyebrow="Our community"
+                  title="In their words"
+                  headingFont={headingStack}
+                />
+                <ul className="flex flex-wrap justify-center gap-5 [&>li]:w-full md:[&>li]:w-[calc(33.333%-0.834rem)]">
+                  {testimonials.map((t, i) => {
+                    const initials = t.name
+                      .split(" ")
+                      .map((w) => w[0])
+                      .join("")
+                      .slice(0, 2)
+                      .toUpperCase();
+                    const initialsTile = (
+                      <div
+                        className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-sm font-bold"
+                        style={{ background: primaryColor, color: onPrimary }}
+                        aria-hidden="true"
+                      >
+                        {initials}
+                      </div>
+                    );
+                    return (
+                      <li key={i}>
+                        <figure
+                          className={`flex h-full flex-col border border-hairline bg-paper-card p-7 ${borderRadiusClass}`}
+                        >
+                          <span aria-hidden="true" className="font-serif text-5xl leading-none text-primary/50">
+                            &ldquo;
+                          </span>
+                          <blockquote className="mt-2 flex-1 leading-relaxed text-ink">{t.quote}</blockquote>
+                          <figcaption className="mt-6 flex items-center gap-3 border-t border-hairline pt-5">
+                            {webUrl(t.avatar_url) ? (
+                              <SafeImage
+                                src={webUrl(t.avatar_url)}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                width={40}
+                                height={40}
+                                className="h-10 w-10 flex-shrink-0 rounded-full object-cover"
+                                fallback={initialsTile}
+                              />
+                            ) : (
+                              initialsTile
+                            )}
+                            <span>
+                              <span className="block text-sm font-semibold text-ink">{t.name}</span>
+                              {t.role && <span className="block text-xs text-ink-soft">{t.role}</span>}
+                            </span>
+                          </figcaption>
+                        </figure>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </section>
+          )}
+
+          {/* 8. Apply CTA Section */}
+          <section
+            id="apply"
+            className="scroll-mt-20 bg-paper px-4 pb-20 pt-4 sm:px-6 sm:pb-24"
+            aria-labelledby="apply-heading"
+          >
+            <div
+              className="relative isolate mx-auto max-w-5xl overflow-hidden rounded-[28px] px-6 py-16 text-center sm:px-12 sm:py-20"
+              style={{ background: primaryColor, color: onPrimary }}
+            >
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+                <div
+                  className="absolute -bottom-40 -left-32 h-[28rem] w-[28rem] rounded-full opacity-25"
+                  style={{ background: `radial-gradient(closest-side, ${secondaryColor}, transparent)` }}
+                />
+                <div className="sq-grain absolute inset-0 opacity-[0.06] mix-blend-overlay" />
+              </div>
+              <p className="sq-eyebrow opacity-80">Admissions</p>
+              <h2
+                id="apply-heading"
+                className="mx-auto mt-4 max-w-2xl text-balance text-[clamp(2rem,1.5rem+2vw,3.25rem)] font-semibold leading-[1.08] tracking-tight"
+                style={{ fontFamily: headingStack ?? "var(--app-font-serif)" }}
+              >
+                Ready to join {school.name}?
+              </h2>
+              <p className="mx-auto mt-4 max-w-xl text-lg opacity-85">
+                Apply online in a few steps. You can check your application's status at any time.
+              </p>
+              <button
+                type="button"
+                onClick={handleApply}
+                className="mt-9 inline-flex h-12 items-center rounded-full px-9 text-base font-semibold shadow-xl transition-transform duration-200 hover:-translate-y-px"
+                style={{ background: accentColor, color: onAccent }}
+              >
+                Apply Now
+              </button>
+            </div>
+          </section>
+        </main>
+
+        {/* 9. Footer */}
+        <footer className="bg-night py-14 text-[#b8bdc8]">
+          <div className="mx-auto flex max-w-6xl flex-col items-center gap-6 px-4 text-center">
             <SafeImage
               src={logoUrl || undefined}
               alt={school.name}
               loading="lazy"
-              className="h-10 w-auto max-w-[70vw] object-contain brightness-0 invert opacity-80"
+              decoding="async"
+              className="h-10 w-auto max-w-[70vw] object-contain opacity-90 brightness-0 invert"
               fallback={
-                <span className="text-xl font-bold text-white text-center" style={{ fontFamily: fontStack(headingFont) }}>
+                <span
+                  className="text-2xl font-semibold text-[#f4efe3]"
+                  style={{ fontFamily: headingStack ?? "var(--app-font-serif)" }}
+                >
                   {school.name}
                 </span>
               }
             />
-            {tagline && (
-              <p className="text-gray-400 text-sm text-center max-w-sm">{tagline}</p>
+            {tagline && <p className="max-w-sm text-sm">{tagline}</p>}
+
+            {hasSocial && (
+              <ul className="flex flex-wrap justify-center gap-1">
+                {(Object.entries(socialLinks) as [string, string][]).map(([platform, url]) => {
+                  if (!url) return null;
+                  const IconComp = socialIconMap[platform];
+                  if (!IconComp) return null;
+                  return (
+                    <li key={platform}>
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 transition-colors hover:border-white/30 hover:text-[#f4efe3]"
+                        aria-label={`${socialName[platform] ?? platform} (opens in a new tab)`}
+                      >
+                        <IconComp size={18} />
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-          </div>
 
-          {/* Social links */}
-          {hasSocial && (
-            <div className="flex gap-4">
-              {(Object.entries(socialLinks) as [string, string][]).map(([platform, url]) => {
-                if (!url) return null;
-                const IconComp = socialIconMap[platform];
-                if (!IconComp) return null;
-                return (
-                  <a
-                    key={platform}
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-gray-400 hover:text-white transition-colors"
-                    aria-label={platform}
-                  >
-                    <IconComp size={20} />
-                  </a>
-                );
-              })}
-            </div>
-          )}
-
-          <p className="text-gray-600 text-xs">
-            Powered by{" "}
-            <a
-              href="/"
-              className="hover:text-gray-400 transition-colors underline underline-offset-2"
-            >
-              SolomonQuest
-            </a>
-          </p>
-        </div>
-      </footer>
-
-      {/* Auth Gate Dialog */}
-      <Dialog open={showAuthDialog} onOpenChange={setShowAuthDialog}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle style={{ fontFamily: fontStack(headingFont) }}>
-              Join {school.name}
-            </DialogTitle>
-          </DialogHeader>
-          <p className="text-gray-600 text-sm">
-            Create a free account to apply and access courses.
-          </p>
-          <div className="flex gap-3 mt-4">
-            <Link href="/auth/login" onClick={() => setShowAuthDialog(false)} className="flex-1">
-              <Button variant="outline" className="w-full">
-                Log In
-              </Button>
-            </Link>
-            <Link href="/auth/register" onClick={() => setShowAuthDialog(false)} className="flex-1">
-              <Button
-                className="w-full"
-                style={{ background: primaryColor, color: textOn(primaryColor) }}
+            <div className="sq-rule w-40" />
+            <p className="text-xs text-[#9aa1b0]">
+              &copy; {new Date().getFullYear()} {school.name} · Powered by{" "}
+              <a
+                href="/"
+                className="text-[#b8bdc8] underline decoration-white/25 underline-offset-4 transition-colors hover:text-[#f4efe3]"
               >
-                Sign Up
-              </Button>
-            </Link>
+                SolomonQuest
+              </a>
+            </p>
           </div>
-        </DialogContent>
-      </Dialog>
-    </div>
+        </footer>
+
+        {/* Auth Gate Dialog */}
+        <Dialog open={showAuthDialog} onOpenChange={setShowAuthDialog}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-2xl" style={{ fontFamily: headingStack ?? "var(--app-font-serif)" }}>
+                Apply to {school.name}
+              </DialogTitle>
+              <DialogDescription>Sign in, or create an account, to start your application.</DialogDescription>
+            </DialogHeader>
+            <div className="mt-2 flex flex-col gap-3 sm:flex-row">
+              <Button variant="outline" asChild className="h-11 flex-1">
+                <Link href="/auth/login" onClick={() => setShowAuthDialog(false)}>
+                  Sign in
+                </Link>
+              </Button>
+              <Button asChild className="h-11 flex-1" style={{ background: primaryColor, color: onPrimary }}>
+                <Link href="/auth/register" onClick={() => setShowAuthDialog(false)}>
+                  Create an account
+                </Link>
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </SchoolThemeScope>
   );
 }

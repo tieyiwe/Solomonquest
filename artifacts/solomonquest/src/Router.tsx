@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Switch, Route, useParams, useLocation } from "wouter";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
-import NotFound from "@/pages/not-found";
+const NotFound = lazy(() => import("@/pages/not-found"));
 
 const Home = lazy(() => import("@/pages/Home"));
 const Login = lazy(() => import("@/pages/auth/Login"));
