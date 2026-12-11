@@ -27,8 +27,10 @@ import { getTourKey } from "@/components/tour/tourKey";
 import { dashboardPathForRole } from "@/lib/roleHome";
 import type { Audience, CategoryId, Guide } from "@/help/types";
 import {
-  AUDIENCE_LABEL, CATEGORIES, POPULAR, canView, categoryInfo, getGuide, guidesFor, readMinutes, searchGuides,
+  POPULAR, audienceLabel, canView, categoryInfo, getCategories, getGuide, guidesFor, readMinutes, searchGuides,
 } from "@/help/guides";
+import { useHelpContent } from "@/help/i18n";
+import { getLocale, t } from "@/i18n";
 import { GuidePlayer } from "@/help/components/GuidePlayer";
 import { TextSteps } from "@/help/components/TextSteps";
 import { useReducedMotion } from "@/help/useReducedMotion";
@@ -55,7 +57,9 @@ function writeTextPref(v: boolean) {
 
 export default function HelpPage() {
   const { user, isLoading } = useAuth();
-  if (isLoading) {
+  // Guide translations are fetched on demand; English is built in.
+  const contentReady = useHelpContent("guides");
+  if (isLoading || !contentReady) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
@@ -106,7 +110,7 @@ function HelpHome({ viewer, audience, firstName, onAudience }: {
   const signedIn = viewer !== "visitor";
 
   useEffect(() => {
-    setPageMeta({ title: "Help Center", description: "Friendly, step-by-step guides for every part of SolomonQuest." });
+    setPageMeta({ title: t("help.meta.title"), description: t("help.meta.description") });
   }, []);
 
   const pool = useMemo(() => guidesFor(audience), [audience]);
@@ -115,18 +119,22 @@ function HelpHome({ viewer, audience, firstName, onAudience }: {
     const key = audience === "all" ? viewer : audience;
     return POPULAR[key].map(getGuide).filter((g): g is Guide => !!g && pool.includes(g));
   }, [audience, viewer, pool]);
-  const cats = useMemo(() => CATEGORIES.filter((c) => pool.some((g) => g.category === c.id)), [pool]);
+  const cats = useMemo(() => getCategories().filter((c) => pool.some((g) => g.category === c.id)), [pool]);
   const shownCats = cat === "all" ? cats : cats.filter((c) => c.id === cat);
   const animatedCount = pool.filter((g) => g.format === "animated").length;
 
+  const locale = getLocale();
+  const lowerAudience = (a: Audience) => audienceLabel(a).toLocaleLowerCase(locale);
   const heading = audience === "all"
-    ? "Every guide, for every role"
+    ? t("help.home.headingAll")
     : audience === viewer
-      ? firstName ? `How can we help, ${firstName}?` : "How can we help?"
-      : `Guides for ${AUDIENCE_LABEL[audience].toLowerCase()}`;
+      ? firstName ? t("help.home.headingNamed", { name: firstName }) : t("help.home.heading")
+      : t("help.home.headingFor", { audience: lowerAudience(audience) });
   const sub = audience === "visitor"
-    ? "New here? Find your school, apply, or accept an invitation."
-    : `${pool.length} guides${audience === "all" ? "" : ` written for ${AUDIENCE_LABEL[audience].toLowerCase()}`} · ${animatedCount} with animated walkthroughs`;
+    ? t("help.home.subVisitor")
+    : audience === "all"
+      ? t("help.home.subAll", { count: pool.length, animated: animatedCount })
+      : t("help.home.subFor", { count: pool.length, audience: lowerAudience(audience), animated: animatedCount });
 
   const replayTour = () => {
     try { localStorage.removeItem(getTourKey(viewer === "visitor" ? null : viewer)); } catch { /* ignore */ }
@@ -139,7 +147,7 @@ function HelpHome({ viewer, audience, firstName, onAudience }: {
       <section className="relative overflow-hidden rounded-2xl bg-brand px-5 py-8 text-white sm:px-8 sm:py-10">
         <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full border border-gold/20" aria-hidden="true" />
         <div className="pointer-events-none absolute -right-6 -top-6 h-32 w-32 rounded-full border border-gold/30" aria-hidden="true" />
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">Help Center</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">{t("help.title")}</p>
         <h1 className="mt-2 font-serif text-3xl font-semibold leading-tight sm:text-4xl break-words">{heading}</h1>
         <p className="mt-2 text-sm text-white/75 sm:text-base">{sub}</p>
         <div className="relative mt-6 max-w-xl">
@@ -147,13 +155,13 @@ function HelpHome({ viewer, audience, firstName, onAudience }: {
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search all guides…"
-            aria-label="Search help guides"
+            placeholder={t("help.home.searchPlaceholder")}
+            aria-label={t("help.home.searchLabel")}
             className="h-12 rounded-xl border-0 bg-card pl-11 pr-10 text-base text-foreground shadow-lg"
             data-testid="help-search"
           />
           {q && (
-            <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground">
+            <button type="button" onClick={() => setQ("")} aria-label={t("help.home.clearSearch")} className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground">
               <X className="h-4 w-4" />
             </button>
           )}
@@ -163,8 +171,8 @@ function HelpHome({ viewer, audience, firstName, onAudience }: {
       {/* Admin role switcher */}
       {isAdmin && (
         <section className="mt-5 rounded-xl border border-border bg-card p-3 sm:p-4" data-testid="role-switcher">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Browse guides as</p>
-          <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Show guides for">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("help.home.browseAs")}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={t("help.home.showGuidesFor")}>
             {SWITCHER_ORDER.map((a) => (
               <button
                 key={a}
@@ -176,19 +184,19 @@ function HelpHome({ viewer, audience, firstName, onAudience }: {
                   audience === a ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground/80 hover:border-gold/60",
                 )}
               >
-                {a === "all" ? "All roles" : AUDIENCE_LABEL[a]}
-                {a === viewer && <span className="ml-1 text-[10px] opacity-70">(you)</span>}
+                {a === "all" ? t("help.home.allRoles") : audienceLabel(a)}
+                {a === viewer && <span className="ml-1 text-[10px] opacity-70">{t("help.home.you")}</span>}
               </button>
             ))}
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">As an admin you can open every guide, so you can help anyone at your school.</p>
+          <p className="mt-2 text-xs text-muted-foreground">{t("help.home.adminNote")}</p>
         </section>
       )}
 
       {q.trim() ? (
         <section className="mt-6" aria-live="polite">
           <p className="mb-3 text-sm text-muted-foreground">
-            {results.length} result{results.length === 1 ? "" : "s"} for “{q}”
+            {t("help.home.results", { count: results.length, q })}
           </p>
           {results.length ? (
             <div className="grid gap-3 sm:grid-cols-2" data-testid="search-results">
@@ -197,8 +205,8 @@ function HelpHome({ viewer, audience, firstName, onAudience }: {
           ) : (
             <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center">
               <HelpCircle className="mx-auto mb-2 h-8 w-8 text-muted-foreground/60" />
-              <p className="font-medium">No guides match that yet</p>
-              <p className="mt-1 text-sm text-muted-foreground">Try a simpler word, like “quiz”, “grade” or “invite”.</p>
+              <p className="font-medium">{t("help.home.noResults")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("help.home.noResultsHint")}</p>
             </div>
           )}
         </section>
@@ -212,8 +220,8 @@ function HelpHome({ viewer, audience, firstName, onAudience }: {
             >
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold/20"><Sparkles className="h-5 w-5 text-foreground" /></span>
               <span className="min-w-0 flex-1">
-                <span className="block font-serif text-lg font-semibold">Take the guided tour</span>
-                <span className="block text-sm text-muted-foreground">A two-minute walk around your dashboard.</span>
+                <span className="block font-serif text-lg font-semibold">{t("help.home.tourTitle")}</span>
+                <span className="block text-sm text-muted-foreground">{t("help.home.tourText")}</span>
               </span>
               <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
             </button>
@@ -221,7 +229,7 @@ function HelpHome({ viewer, audience, firstName, onAudience }: {
 
           {popular.length > 0 && (
             <section className="mt-8" data-testid="popular">
-              <h2 className="font-serif text-2xl font-semibold">Popular for you</h2>
+              <h2 className="font-serif text-2xl font-semibold">{t("help.home.popular")}</h2>
               <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {popular.map((g) => <GuideCard key={g.slug} g={g} featured />)}
               </div>
@@ -229,9 +237,9 @@ function HelpHome({ viewer, audience, firstName, onAudience }: {
           )}
 
           <section className="mt-10">
-            <h2 className="font-serif text-2xl font-semibold">Browse by topic</h2>
-            <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by topic">
-              <TopicChip active={cat === "all"} onClick={() => setCat("all")}>All topics</TopicChip>
+            <h2 className="font-serif text-2xl font-semibold">{t("help.home.browseByTopic")}</h2>
+            <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={t("help.home.filterByTopic")}>
+              <TopicChip active={cat === "all"} onClick={() => setCat("all")}>{t("help.home.allTopics")}</TopicChip>
               {cats.map((c) => (
                 <TopicChip key={c.id} active={cat === c.id} onClick={() => setCat(c.id)}>{c.title}</TopicChip>
               ))}
@@ -281,9 +289,9 @@ function TopicChip({ active, onClick, children }: { active: boolean; onClick: ()
 
 function FormatBadge({ g }: { g: Guide }) {
   return g.format === "animated" ? (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-foreground/80"><PlayCircle className="h-3.5 w-3.5 text-gold" />Animated</span>
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-foreground/80"><PlayCircle className="h-3.5 w-3.5 text-gold" />{t("help.format.animated")}</span>
   ) : (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-foreground/80"><ListOrdered className="h-3.5 w-3.5 text-primary" />Text steps</span>
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-foreground/80"><ListOrdered className="h-3.5 w-3.5 text-primary" />{t("help.format.steps")}</span>
   );
 }
 
@@ -304,9 +312,9 @@ function GuideCard({ g, featured, showRoles }: { g: Guide; featured?: boolean; s
       <span className="text-sm text-muted-foreground leading-snug">{g.summary}</span>
       <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
         <FormatBadge g={g} />
-        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Clock className="h-3.5 w-3.5" />{readMinutes(g)} min</span>
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Clock className="h-3.5 w-3.5" />{t("help.minutes", { count: readMinutes(g) })}</span>
         {showRoles && g.roles.map((r) => (
-          <span key={r} className="rounded-full bg-muted px-1.5 py-px text-[10px] text-muted-foreground">{AUDIENCE_LABEL[r]}</span>
+          <span key={r} className="rounded-full bg-muted px-1.5 py-px text-[10px] text-muted-foreground">{audienceLabel(r)}</span>
         ))}
       </span>
     </Link>
@@ -323,16 +331,16 @@ function GuideView({ slug, viewer, from, audience }: { slug: string; viewer: Aud
   const homeHref = audience !== viewer ? `/help?for=${audience}` : "/help";
 
   useEffect(() => {
-    if (g) setPageMeta({ title: `${g.title} · Help`, description: g.summary });
+    if (g) setPageMeta({ title: t("help.meta.guideTitle", { title: g.title }), description: g.summary });
   }, [g]);
 
   if (!g) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <HelpCircle className="mx-auto h-10 w-10 text-muted-foreground/60" />
-        <h1 className="mt-3 font-serif text-2xl font-semibold">We couldn't find that guide</h1>
-        <p className="mt-1 text-muted-foreground">It may have moved. Try searching the Help Center.</p>
-        <Button asChild className="mt-5"><Link href="/help">Go to the Help Center</Link></Button>
+        <h1 className="mt-3 font-serif text-2xl font-semibold">{t("help.guide.notFound")}</h1>
+        <p className="mt-1 text-muted-foreground">{t("help.guide.notFoundText")}</p>
+        <Button asChild className="mt-5"><Link href="/help">{t("help.guide.goToHelp")}</Link></Button>
       </div>
     );
   }
@@ -341,9 +349,9 @@ function GuideView({ slug, viewer, from, audience }: { slug: string; viewer: Aud
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <Shield className="mx-auto h-10 w-10 text-muted-foreground/60" />
-        <h1 className="mt-3 font-serif text-2xl font-semibold">This guide is for {g.roles.map((r) => AUDIENCE_LABEL[r].toLowerCase()).join(", ")}</h1>
-        <p className="mt-1 text-muted-foreground">It covers screens your account doesn't have. Here are the guides written for you.</p>
-        <Button asChild className="mt-5"><Link href="/help">See my guides</Link></Button>
+        <h1 className="mt-3 font-serif text-2xl font-semibold">{t("help.guide.notForYou", { roles: g.roles.map((r) => audienceLabel(r).toLocaleLowerCase(getLocale())).join(", ") })}</h1>
+        <p className="mt-1 text-muted-foreground">{t("help.guide.notForYouText")}</p>
+        <Button asChild className="mt-5"><Link href="/help">{t("help.guide.seeMyGuides")}</Link></Button>
       </div>
     );
   }
@@ -360,11 +368,11 @@ function GuideView({ slug, viewer, from, audience }: { slug: string; viewer: Aud
       <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         {backHref && (
           <Link href={backHref} className="inline-flex items-center gap-1 font-medium text-foreground hover:text-primary" data-testid="back-to-page">
-            <ArrowLeft className="h-4 w-4" />Back to where you were
+            <ArrowLeft className="h-4 w-4" />{t("help.guide.backToPage")}
           </Link>
         )}
         <Link href={homeHref} className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground">
-          {!backHref && <ArrowLeft className="h-4 w-4" />}Help Center
+          {!backHref && <ArrowLeft className="h-4 w-4" />}{t("help.title")}
         </Link>
         <span className="text-muted-foreground/60" aria-hidden="true">/</span>
         <span className="text-muted-foreground">{cat.title}</span>
@@ -374,18 +382,18 @@ function GuideView({ slug, viewer, from, audience }: { slug: string; viewer: Aud
         <h1 className="font-serif text-3xl font-semibold leading-tight sm:text-4xl break-words">{g.title}</h1>
         <p className="mt-2 text-base text-muted-foreground">{g.summary}</p>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground" data-testid="read-time"><Clock className="h-4 w-4" />{readMinutes(g)} min read</span>
+          <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground" data-testid="read-time"><Clock className="h-4 w-4" />{t("help.minutesRead", { count: readMinutes(g) })}</span>
           <FormatBadge g={g} />
           <span className="flex flex-wrap gap-1">
-            {g.roles.map((r) => <Badge key={r} variant="outline" className="font-normal">{AUDIENCE_LABEL[r]}</Badge>)}
+            {g.roles.map((r) => <Badge key={r} variant="outline" className="font-normal">{audienceLabel(r)}</Badge>)}
           </span>
         </div>
         {(g.where || openHref) && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3">
-            {g.where && <p className="min-w-0 text-sm"><span className="text-muted-foreground">Find it: </span><span className="font-medium break-words">{g.where}</span></p>}
+            {g.where && <p className="min-w-0 text-sm"><span className="text-muted-foreground">{t("help.guide.findIt")} </span><span className="font-medium break-words">{g.where}</span></p>}
             {openHref && (
               <Button asChild size="sm" variant="outline">
-                <Link href={openHref}><ExternalLink className="mr-1.5 h-3.5 w-3.5" />Open this page</Link>
+                <Link href={openHref}><ExternalLink className="mr-1.5 h-3.5 w-3.5" />{t("help.guide.openPage")}</Link>
               </Button>
             )}
           </div>
@@ -396,22 +404,22 @@ function GuideView({ slug, viewer, from, audience }: { slug: string; viewer: Aud
         {g.format === "animated" && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {showText ? "Step by step" : "Watch how it's done"}
+              {showText ? t("help.guide.stepByStep") : t("help.guide.watch")}
             </p>
             <label className="flex cursor-pointer items-center gap-2 text-sm">
               <Switch
                 checked={showText}
                 onCheckedChange={(v) => { setTextMode(v); writeTextPref(v); }}
-                aria-label="Show as text steps"
+                aria-label={t("help.guide.showAsText")}
                 data-testid="text-toggle"
               />
-              Show as text steps
+              {t("help.guide.showAsText")}
             </label>
           </div>
         )}
         {g.format === "animated" && reduced && !showText && (
           <p className="mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground" data-testid="reduced-note">
-            Your device asks for reduced motion, so the demo won't move by itself. Use Next and Back to step through.
+            {t("help.guide.reducedNote")}
           </p>
         )}
         {showText ? <TextSteps steps={g.steps} /> : <GuidePlayer guide={g} reduced={reduced} staffNav={audience === "staff" || (audience !== "student" && viewer === "staff")} />}
@@ -419,7 +427,7 @@ function GuideView({ slug, viewer, from, audience }: { slug: string; viewer: Aud
 
       {g.troubleshoot && g.troubleshoot.length > 0 && (
         <section className="mt-10">
-          <h2 className="font-serif text-2xl font-semibold">If something goes wrong</h2>
+          <h2 className="font-serif text-2xl font-semibold">{t("help.guide.troubleshoot")}</h2>
           <div className="mt-3 space-y-3">
             {g.troubleshoot.map((t) => (
               <div key={t.problem} className="rounded-xl border border-border bg-card p-4">
@@ -433,7 +441,7 @@ function GuideView({ slug, viewer, from, audience }: { slug: string; viewer: Aud
 
       {related.length > 0 && (
         <section className="mt-10">
-          <h2 className="font-serif text-2xl font-semibold">Related guides</h2>
+          <h2 className="font-serif text-2xl font-semibold">{t("help.guide.related")}</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {related.map((r) => <GuideCard key={r.slug} g={r} />)}
           </div>
@@ -442,15 +450,15 @@ function GuideView({ slug, viewer, from, audience }: { slug: string; viewer: Aud
 
       <section className="mt-10 rounded-2xl border border-border bg-card p-5 text-center">
         <HelpCircle className="mx-auto h-7 w-7 text-muted-foreground" />
-        <p className="mt-2 font-serif text-lg font-semibold">Still stuck?</p>
+        <p className="mt-2 font-serif text-lg font-semibold">{t("help.stillStuck")}</p>
         {viewer === "visitor" ? (
-          <p className="mt-1 text-sm text-muted-foreground">Contact the school you're joining. Their details are on their public page.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("help.guide.stuckVisitor")}</p>
         ) : (
           <>
-            <p className="mt-1 text-sm text-muted-foreground">Ask in the Forum, or message your school's administrator.</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("help.guide.stuckSignedIn")}</p>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
-              {viewer !== "parent" && <Button asChild size="sm" variant="outline"><Link href="/forum">Open Forum</Link></Button>}
-              <Button asChild size="sm" variant="outline"><Link href="/messages">Send a message</Link></Button>
+              {viewer !== "parent" && <Button asChild size="sm" variant="outline"><Link href="/forum">{t("help.guide.openForum")}</Link></Button>}
+              <Button asChild size="sm" variant="outline"><Link href="/messages">{t("help.guide.sendMessage")}</Link></Button>
             </div>
           </>
         )}

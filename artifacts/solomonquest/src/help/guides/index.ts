@@ -1,4 +1,6 @@
+import { getLocale, t } from "@/i18n";
 import type { Audience, CategoryId, Guide, HelpCategoryInfo } from "../types";
+import { ht } from "../i18n";
 import { visitorGuides } from "./visitor";
 import { everyoneGuides } from "./everyone";
 import { studentGuides } from "./student";
@@ -22,37 +24,65 @@ export const GUIDES: Guide[] = [
   ...accountingGuides,
 ];
 
+/**
+ * A guide in the current language: prose, tips and keywords swapped for their
+ * translations (see ../i18n). Mock-screen labels are translated as they are
+ * drawn (MockScreen), so element ids and animation targets never change.
+ * English keywords are kept alongside the translated ones for search.
+ */
+const localized = new Map<string, Guide>();
+function localize(g: Guide): Guide {
+  const locale = getLocale();
+  if (locale === "en") return g;
+  const key = `${locale}:${g.slug}`;
+  let out = localized.get(key);
+  if (!out) {
+    out = {
+      ...g,
+      title: ht(g.title),
+      summary: ht(g.summary),
+      where: ht(g.where),
+      keywords: g.keywords && [...g.keywords.map((k) => ht(k)), ...g.keywords],
+      steps: g.steps.map((s) => ({ ...s, title: ht(s.title), text: ht(s.text), tip: ht(s.tip) })),
+      troubleshoot: g.troubleshoot?.map((x) => ({ problem: ht(x.problem), fix: ht(x.fix) })),
+    };
+    localized.set(key, out);
+  }
+  return out;
+}
+
 const BY_SLUG = new Map(GUIDES.map((g) => [g.slug, g]));
-export const getGuide = (slug: string | undefined | null): Guide | undefined => (slug ? BY_SLUG.get(slug) : undefined);
-
-export const CATEGORIES: HelpCategoryInfo[] = [
-  { id: "start", title: "Getting started", blurb: "Joining, signing in and first steps", icon: "rocket" },
-  { id: "account", title: "Your account", blurb: "Profile, password, email and notifications", icon: "user" },
-  { id: "communication", title: "Chat, messages & calendar", blurb: "Talk to your school and keep track of dates", icon: "message" },
-  { id: "learning", title: "Courses & coursework", blurb: "Lessons, assignments, quizzes and live classes", icon: "book" },
-  { id: "grades", title: "Grades & certificates", blurb: "Transcripts, progress reports and certificates", icon: "award" },
-  { id: "payments", title: "Tuition & payments", blurb: "Balances and paying online", icon: "card" },
-  { id: "teaching", title: "Teaching", blurb: "Build courses, assignments and quizzes", icon: "pen" },
-  { id: "grading", title: "Grading & attendance", blurb: "Gradebook, rubrics and attendance", icon: "check" },
-  { id: "insights", title: "Reports & insights", blurb: "At-risk students, progress reports, analytics", icon: "chart" },
-  { id: "people", title: "People & invitations", blurb: "Invite, import and manage users", icon: "users" },
-  { id: "academics", title: "Programs, courses & admissions", blurb: "Structure your school and admit students", icon: "layers" },
-  { id: "finance", title: "Tuition, Stripe & accounting", blurb: "Get paid and keep the books", icon: "wallet" },
-  { id: "certificates", title: "Certificates", blurb: "Design, approve and revoke certificates", icon: "award" },
-  { id: "school-setup", title: "School setup & settings", blurb: "Branding, permissions, reminders, audit log", icon: "settings" },
-  { id: "platform", title: "Platform administration", blurb: "Schools, feature flags, usage and settings", icon: "shield" },
-];
-export const categoryInfo = (id: CategoryId) => CATEGORIES.find((c) => c.id === id)!;
-
-export const AUDIENCE_LABEL: Record<Audience, string> = {
-  visitor: "Visitors",
-  student: "Students",
-  teacher: "Teachers",
-  admin: "School admins",
-  staff: "Staff",
-  parent: "Parents",
-  super_admin: "Super admins",
+export const getGuide = (slug: string | undefined | null): Guide | undefined => {
+  const g = slug ? BY_SLUG.get(slug) : undefined;
+  return g && localize(g);
 };
+
+const CATEGORY_ICONS: [CategoryId, string][] = [
+  ["start", "rocket"],
+  ["account", "user"],
+  ["communication", "message"],
+  ["learning", "book"],
+  ["grades", "award"],
+  ["payments", "card"],
+  ["teaching", "pen"],
+  ["grading", "check"],
+  ["insights", "chart"],
+  ["people", "users"],
+  ["academics", "layers"],
+  ["finance", "wallet"],
+  ["certificates", "award"],
+  ["school-setup", "settings"],
+  ["platform", "shield"],
+];
+
+/** Help topics in display order, titled in the current language. */
+export function getCategories(): HelpCategoryInfo[] {
+  return CATEGORY_ICONS.map(([id, icon]) => ({ id, icon, title: t(`help.categories.${id}.title`), blurb: t(`help.categories.${id}.blurb`) }));
+}
+export const categoryInfo = (id: CategoryId) => getCategories().find((c) => c.id === id)!;
+
+/** "Teachers", "Parents"… in the current language. */
+export const audienceLabel = (a: Audience): string => t(`help.audience.${a}`);
 
 /** "Popular for you" per audience, in order. */
 export const POPULAR: Record<Audience, string[]> = {
@@ -67,7 +97,7 @@ export const POPULAR: Record<Audience, string[]> = {
 
 /** Guides written for an audience ("all" = every guide). */
 export function guidesFor(aud: Audience | "all"): Guide[] {
-  return aud === "all" ? GUIDES : GUIDES.filter((g) => g.roles.includes(aud));
+  return (aud === "all" ? GUIDES : GUIDES.filter((g) => g.roles.includes(aud))).map(localize);
 }
 
 /** Whether a viewer may open a guide. Admins and super admins may open every guide. */
@@ -84,16 +114,20 @@ export function readMinutes(g: Guide): number {
   return Math.max(1, Math.ceil(seconds / 60));
 }
 
-/** Simple ranked search: every word must match somewhere; title and keywords weigh more. */
+/** Simple ranked search: every word must match somewhere; title and keywords weigh more.
+ *  Searches the guides as given, so pass localized guides (guidesFor) to search in the viewer's language. */
 export function searchGuides(pool: Guide[], query: string): Guide[] {
-  const words = query.toLowerCase().split(/\s+/).filter((w) => w.length > 1);
+  const locale = getLocale();
+  // case- and accent-insensitive, so "frequencia" finds "Frequência"
+  const lower = (x: string) => x.toLocaleLowerCase(locale).normalize("NFD").replace(/\p{M}/gu, "");
+  const words = lower(query).split(/\s+/).filter((w) => w.length > 1);
   if (!words.length) return [];
   const scored: { g: Guide; score: number }[] = [];
   for (const g of pool) {
-    const title = g.title.toLowerCase();
-    const keys = (g.keywords ?? []).join(" ").toLowerCase();
-    const summary = `${g.summary} ${g.where ?? ""}`.toLowerCase();
-    const body = g.steps.map((s) => `${s.title} ${s.text} ${s.tip ?? ""}`).join(" ").toLowerCase();
+    const title = lower(g.title);
+    const keys = lower((g.keywords ?? []).join(" "));
+    const summary = lower(`${g.summary} ${g.where ?? ""}`);
+    const body = lower(g.steps.map((s) => `${s.title} ${s.text} ${s.tip ?? ""}`).join(" "));
     let score = 0;
     let all = true;
     for (const w of words) {

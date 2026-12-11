@@ -10,6 +10,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
+import { ht } from "../i18n";
 import type { Guide, MockState } from "../types";
 import { MockScreenView } from "./MockScreen";
 import "../help.css";
@@ -42,7 +44,7 @@ export function buildFrames(guide: Guide): Frame[] {
       const prev = acc[id] ?? {};
       if (typeof patch.value === "string" && patch.value !== prev.value) {
         typing.add(id);
-        typedChars += patch.value.length;
+        typedChars += ht(patch.value).length;
       }
       next[id] = { ...prev, ...patch };
       before[id] = patch.open === false && prev.open === true ? { ...prev, ...patch, open: true } : next[id];
@@ -203,15 +205,15 @@ export function GuidePlayer({ guide, reduced, staffNav = false }: { guide: Guide
       {/* Caption */}
       <div className="rounded-xl border border-border bg-card p-3 sm:p-4" aria-live="polite">
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span className="font-medium">Step {i + 1} of {guide.steps.length}</span>
-          <span className="flex gap-1" role="tablist" aria-label="Steps">
+          <span className="font-medium">{t("help.player.stepOf", { n: i + 1, total: guide.steps.length })}</span>
+          <span className="flex gap-1" role="tablist" aria-label={t("help.player.steps")}>
             {guide.steps.map((s, n) => (
               <button
                 key={n}
                 type="button"
                 role="tab"
                 aria-selected={n === i}
-                aria-label={`Step ${n + 1}: ${s.title}`}
+                aria-label={t("help.player.stepLabel", { n: n + 1, title: s.title })}
                 onClick={() => { setPlaying(false); go(n); }}
                 className={cn("h-1.5 rounded-full transition-all", n === i ? "w-5 bg-gold" : n < i ? "w-1.5 bg-primary/60" : "w-1.5 bg-muted-foreground/30")}
               />
@@ -220,7 +222,7 @@ export function GuidePlayer({ guide, reduced, staffNav = false }: { guide: Guide
         </div>
         <p className="mt-1.5 font-serif text-lg font-semibold leading-snug" data-testid="caption-title">{step.title}</p>
         <p className="mt-0.5 text-sm text-foreground/85">{step.text}</p>
-        {step.tip && <p className="mt-2 rounded-lg border border-gold/30 bg-gold/10 px-2.5 py-1.5 text-xs text-foreground/80">Tip: {step.tip}</p>}
+        {step.tip && <p className="mt-2 rounded-lg border border-gold/30 bg-gold/10 px-2.5 py-1.5 text-xs text-foreground/80">{t("help.tip", { tip: step.tip })}</p>}
         {playing && !reduced && (
           <div className="mt-3 h-0.5 overflow-hidden rounded-full bg-muted">
             <div key={`${i}-${playing}`} className="help-step-progress h-full bg-gold" style={{ animationDuration: `${stepMs}ms` }} />
@@ -230,20 +232,20 @@ export function GuidePlayer({ guide, reduced, staffNav = false }: { guide: Guide
 
       {/* Controls */}
       <div className="flex items-center justify-between gap-2">
-        <Button variant="outline" size="sm" onClick={() => { setPlaying(false); go(i - 1); }} disabled={i === 0} aria-label="Previous step">
-          <ChevronLeft className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Back</span>
+        <Button variant="outline" size="sm" onClick={() => { setPlaying(false); go(i - 1); }} disabled={i === 0} aria-label={t("help.player.previousStep")}>
+          <ChevronLeft className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">{t("help.player.back")}</span>
         </Button>
         {last && !playing ? (
           <Button size="sm" variant="secondary" onClick={() => { go(0); if (!reduced) setPlaying(true); }} data-testid="player-replay">
-            <RotateCcw className="h-4 w-4 mr-1.5" />Replay
+            <RotateCcw className="h-4 w-4 mr-1.5" />{t("help.player.replay")}
           </Button>
         ) : (
-          <Button size="sm" onClick={() => setPlaying((p) => !p)} data-testid="player-toggle" aria-label={playing ? "Pause" : "Play"}>
-            {playing ? <><Pause className="h-4 w-4 mr-1.5" />Pause</> : <><Play className="h-4 w-4 mr-1.5" />Play</>}
+          <Button size="sm" onClick={() => setPlaying((p) => !p)} data-testid="player-toggle" aria-label={playing ? t("help.player.pause") : t("help.player.play")}>
+            {playing ? <><Pause className="h-4 w-4 mr-1.5" />{t("help.player.pause")}</> : <><Play className="h-4 w-4 mr-1.5" />{t("help.player.play")}</>}
           </Button>
         )}
-        <Button variant="outline" size="sm" onClick={() => { setPlaying(false); go(i + 1); }} disabled={last} aria-label="Next step" data-testid="player-next">
-          <span className="hidden sm:inline">Next</span><ChevronRight className="h-4 w-4 sm:ml-1" />
+        <Button variant="outline" size="sm" onClick={() => { setPlaying(false); go(i + 1); }} disabled={last} aria-label={t("help.player.nextStep")} data-testid="player-next">
+          <span className="hidden sm:inline">{t("help.player.next")}</span><ChevronRight className="h-4 w-4 sm:ml-1" />
         </Button>
       </div>
     </div>
