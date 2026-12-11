@@ -352,8 +352,14 @@ router.post(
       }
 
       const { message } = req.body as { message?: string };
-      if (!message || !message.trim()) {
+      if (typeof message !== "string" || !message.trim()) {
         res.status(400).json({ error: "message is required" });
+        return;
+      }
+      // Each message goes to the model with the history, so its size is
+      // paid for on every later turn too.
+      if (message.length > 4000) {
+        res.status(400).json({ error: "Please keep messages under 4,000 characters." });
         return;
       }
 
@@ -379,7 +385,9 @@ router.post(
           .select("role, content")
           .eq("school_id", schoolId)
           .eq("user_id", userId)
-          .order("created_at", { ascending: true })
+          // Newest 10 (reversed below). Ascending + limit sent the user's
+          // OLDEST ten messages forever, never the conversation in progress.
+          .order("created_at", { ascending: false })
           .limit(10),
       ]);
 
@@ -393,8 +401,11 @@ router.post(
         content: message.trim(),
       });
 
+      const recent = (history ?? []).slice().reverse();
+      // The conversation sent to the model has to start with a user turn.
+      while (recent.length > 0 && (recent[0] as { role?: string }).role !== "user") recent.shift();
       const anthropicMessages: Anthropic.MessageParam[] = [
-        ...(history ?? []).map((m: any) => ({
+        ...recent.map((m: any) => ({
           role: m.role as "user" | "assistant",
           content: m.content as string,
         })),
@@ -606,6 +617,12 @@ router.post(
         }
         if (userRole !== "admin" && userRole !== "super_admin" && userRole !== "teacher") {
           res.status(403).json({ error: "Not authorized to post announcements" });
+          return;
+        }
+        // Same rule as POST /announcements: teachers post to a course they
+        // teach, never school-wide.
+        if (userRole === "teacher" && !course_id) {
+          res.status(403).json({ error: "Teachers post announcements to a course" });
           return;
         }
 

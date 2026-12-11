@@ -24,10 +24,18 @@ export async function enrollStudentInCourse(courseId: string, studentId: string)
   const programId = course?.program_id as string | null | undefined;
   if (!programId) return;
 
+  // Only cascade within the course's own school: a course linked to another
+  // school's program (possible before course create/update validated
+  // programId) must not pull the student into that school's courses or
+  // program chat.
+  const { data: program } = await supabaseAdmin.from("programs").select("school_id").eq("id", programId).maybeSingle();
+  if (!program || program.school_id !== course?.school_id) return;
+
   const { data: siblingCourses, error: siblingsError } = await supabaseAdmin
     .from("courses")
     .select("id")
-    .eq("program_id", programId);
+    .eq("program_id", programId)
+    .eq("school_id", course?.school_id as string);
 
   if (siblingsError) {
     logger.error({ err: siblingsError }, "Failed to look up sibling courses for program cascade enrollment");

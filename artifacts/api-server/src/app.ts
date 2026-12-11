@@ -47,6 +47,36 @@ const transcriptVerifyLimiter = rateLimit({
   message: { error: "Too many verification attempts, please try again later" },
 });
 
+// Tighter per-IP limits for writes that send email to arbitrary addresses,
+// create accounts/records for other people, or are CPU-heavy. The general
+// 300/min limiter above is far too loose for these (500-row invite batches,
+// password-reset emails, application spam to a school's admin, PDF parsing).
+// Each group has its own counter; only these paths and write methods count.
+function limitWrites(limiter: ReturnType<typeof rateLimit>, paths: RegExp[]) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return next();
+    if (!paths.some((rx) => rx.test(req.path))) return next();
+    return limiter(req, res, next);
+  };
+}
+const tooMany = { error: "Too many requests. Please wait a few minutes and try again." };
+const emailSendingLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 60, message: tooMany });
+const publicSubmissionLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, message: tooMany });
+const heavyWorkLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: tooMany });
+const EMAIL_SENDING_PATHS = [
+  /^\/invitations(\/bulk)?\/?$/,
+  /^\/bulk-import\/[^/]+\/commit\/?$/,
+  /^\/users\/[^/]+\/reset-password\/?$/,
+  /^\/accounting\/reminders\/send\/?$/,
+  /^\/accounting\/students\/[^/]+\/remind\/?$/,
+  /^\/tuition\/receipts\/[^/]+\/email\/?$/,
+  /^\/admissions\/settings\/test-email\/?$/,
+  /^\/transcripts\/release\/?$/,
+  /^\/agent\/execute-action\/?$/,
+];
+const PUBLIC_SUBMISSION_PATHS = [/^\/applications\/?$/, /^\/school-requests\/?$/];
+const HEAVY_WORK_PATHS = [/^\/convert\//];
+
 // Request logging. Every log line is paid CPU + log volume on a
 // usage-billed deployment, so: health checks are never logged, and in
 // production successful requests are logged at `debug` (hidden at the
@@ -135,6 +165,30 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/api/transcripts/verify", transcriptVerifyLimiter);
 app.use("/api", apiLimiter);
+app.use("/api", limitWrites(emailSendingLimiter, EMAIL_SENDING_PATHS));
+app.use("/api", limitWrites(publicSubmissionLimiter, PUBLIC_SUBMISSION_PATHS));
+app.use("/api", limitWrites(heavyWorkLimiter, HEAVY_WORK_PATHS));
+
+// In production, never hand a raw database / PostgREST error to the client:
+// ~260 routes answer `{ error: error.message }`, which exposes table,
+// column and constraint names. Such messages are logged and replaced;
+// the routes' own human-written messages are left alone.
+const RAW_DB_ERROR =
+  /relation "|column "|violates (unique|foreign key|check|not-null)|duplicate key value|syntax error at or near|invalid input (syntax|value) for|PGRST\d|schema cache|permission denied for|could not find the .* (column|table|relation)|JSON object requested|Results contain \d+ rows/i;
+app.use("/api", (req, res, next) => {
+  if (!isProduction) return next();
+  const json = res.json.bind(res);
+  res.json = (body: unknown) => {
+    const err = (body as { error?: unknown } | null)?.error;
+    if (res.statusCode >= 400 && typeof err === "string" && RAW_DB_ERROR.test(err)) {
+      logger.error({ path: req.path, status: res.statusCode, dbError: err }, "Database error withheld from response");
+      return json({ ...(body as object), error: res.statusCode >= 500 ? "Something went wrong. Please try again." : "That request could not be completed." });
+    }
+    return json(body);
+  };
+  next();
+});
+
 app.use("/api", router);
 
 // Global error handler — without this, any uncaught error (including CORS
@@ -146,7 +200,11 @@ app.use("/api", router);
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   logger.error({ err }, "Unhandled error");
   if (res.headersSent) return;
-  res.status(err?.status ?? 500).json({ error: err?.message ?? "Internal server error" });
+  const status = Number(err?.status ?? err?.statusCode) || 500;
+  // Client errors (bad JSON, body too large) keep their message; an
+  // unexpected 5xx in production says nothing about the internals.
+  const message = status < 500 || !isProduction ? err?.message ?? "Internal server error" : "Internal server error";
+  res.status(status).json({ error: message });
 });
 
 export default app;

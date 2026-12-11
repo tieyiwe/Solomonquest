@@ -352,6 +352,25 @@ router.put(
       return;
     }
 
+    // is_archived is on the channel itself, so archiving hides it for every
+    // member. Same rule as deleting: anyone in a DM; for a group, school or
+    // program channel only its creator or an admin (any member, e.g. a
+    // student, could archive the school-wide General channel before).
+    const { data: channel } = await supabaseAdmin
+      .from("chat_channels")
+      .select("type, created_by")
+      .eq("id", channelId)
+      .maybeSingle();
+    if (!channel) {
+      res.status(404).json({ error: "Channel not found" });
+      return;
+    }
+    const isAdmin = req.userRole === "admin" || req.userRole === "super_admin";
+    if (channel.type !== "direct" && channel.created_by !== req.userId && !isAdmin) {
+      res.status(403).json({ error: "Only the channel's creator or an admin can archive it" });
+      return;
+    }
+
     const { data, error } = await supabaseAdmin
       .from("chat_channels")
       .update({ is_archived: archived !== false })
@@ -883,7 +902,10 @@ router.post(
     // The mimetype is client-claimed and the bucket is public: storing an
     // HTML/SVG/XML/JS upload under its own type made the attachment link
     // render active content when opened. Serve those as opaque downloads.
-    const ACTIVE_CONTENT = /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/xml|application\/xml|text\/javascript|application\/javascript)/i;
+    // Any "+xml" type (e.g. application/rss+xml) is rendered as a document
+    // too, so it is caught along with the named ones; the type is the
+    // client's claim, not the file's.
+    const ACTIVE_CONTENT = /^(text\/html|application\/xhtml\+xml|image\/svg|text\/xml|application\/xml|text\/xsl|text\/javascript|application\/(x-)?javascript|application\/ecmascript|text\/ecmascript)|\+xml\b/i;
     const storedContentType = ACTIVE_CONTENT.test(req.file.mimetype) ? "application/octet-stream" : req.file.mimetype;
 
     const { error: uploadError } = await supabaseAdmin.storage

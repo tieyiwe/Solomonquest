@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { randomBytes } from "node:crypto";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
@@ -27,7 +28,10 @@ router.post("/video/sessions", requireAuth, requireSchoolFeature("video_calls"),
       return res.status(403).json({ error: "Only the teacher can start a video session" });
     }
 
-    const room_name = "solomonquest-" + course_id.slice(0, 8) + "-" + Date.now();
+    // Rooms on a public Jitsi server are open to anyone who knows the name,
+    // so it carries a random part rather than only the course id prefix
+    // and a timestamp.
+    const room_name = "solomonquest-" + String(course_id).slice(0, 8) + "-" + randomBytes(12).toString("hex");
 
     const { data: session, error: sessionError } = await supabaseAdmin
       .from("video_sessions")
@@ -242,7 +246,10 @@ router.post("/video/chat-calls", requireAuth, requireSchoolFeature("video_calls"
 
     // Stable, deterministic room name per channel (no timestamp) so it's
     // reconstructible even if the chat_calls row is missing for any reason.
-    const jitsi_room = "solomonquest-chat-" + String(channel_id).slice(0, 8);
+    // Random per call (an active call is reused above), not derived from the
+    // channel id alone: anyone who once learned the name — e.g. a removed
+    // member — could otherwise join every later call in that channel.
+    const jitsi_room = "solomonquest-chat-" + String(channel_id).slice(0, 8) + "-" + randomBytes(12).toString("hex");
 
     const { data: call, error: callError } = await supabaseAdmin
       .from("chat_calls")

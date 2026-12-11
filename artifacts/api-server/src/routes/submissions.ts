@@ -280,7 +280,10 @@ router.post(
     const path = `${assignmentId}/${req.userId}/${Date.now()}-${safeName}`;
     // Public bucket + client-claimed mimetype: never serve active content
     // (HTML/SVG/XML/JS) inline from it.
-    const ACTIVE_CONTENT = /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/xml|application\/xml|text\/javascript|application\/javascript)/i;
+    // Any "+xml" type (e.g. application/rss+xml) is rendered as a document
+    // too, so it is caught along with the named ones; the type is the
+    // client's claim, not the file's.
+    const ACTIVE_CONTENT = /^(text\/html|application\/xhtml\+xml|image\/svg|text\/xml|application\/xml|text\/xsl|text\/javascript|application\/(x-)?javascript|application\/ecmascript|text\/ecmascript)|\+xml\b/i;
     const contentType = ACTIVE_CONTENT.test(req.file.mimetype) ? "application/octet-stream" : req.file.mimetype;
 
     const { error: uploadError } = await supabaseAdmin.storage

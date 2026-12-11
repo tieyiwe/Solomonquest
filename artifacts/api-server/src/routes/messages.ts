@@ -355,7 +355,13 @@ router.post(
     }
 
     const senderSchoolId = req.schoolId ?? null;
-    if (senderSchoolId && recipient.school_id !== senderSchoolId) {
+    // Messages stay inside one school. The check used to be skipped when
+    // the sender had no school, so any freshly signed-up account (no school
+    // yet) could message any user on the platform. super_admin is
+    // platform-wide; a reply to the other party of an existing conversation
+    // (e.g. answering a super admin) is checked against the parent below.
+    const crossSchoolOk = req.userRole === "super_admin";
+    if (!crossSchoolOk && !parent_id && (!senderSchoolId || recipient.school_id !== senderSchoolId)) {
       res.status(400).json({ error: "Recipient is not in the same school" });
       return;
     }
@@ -377,6 +383,18 @@ router.post(
         (parentMsg.from_user_id !== userId && parentMsg.to_user_id !== userId)
       ) {
         res.status(400).json({ error: "Parent message not found" });
+        return;
+      }
+
+      // A reply goes to the other participant of that conversation, or (as
+      // for a new message) to someone in the sender's own school.
+      const otherParty = parentMsg.from_user_id === userId ? parentMsg.to_user_id : parentMsg.from_user_id;
+      if (
+        !crossSchoolOk &&
+        to_user_id !== otherParty &&
+        (!senderSchoolId || recipient.school_id !== senderSchoolId)
+      ) {
+        res.status(400).json({ error: "Recipient is not in the same school" });
         return;
       }
 
