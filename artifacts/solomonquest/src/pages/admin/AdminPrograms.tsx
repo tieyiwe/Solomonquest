@@ -54,6 +54,7 @@ import { CURRENCIES, formatMoney } from "@/lib/admissions";
 import { useQuery } from "@tanstack/react-query";
 import { Rich } from "@/components/accounting/Rich";
 import { t } from "@/i18n";
+import { BackLink } from "@/components/layout/BackLink";
 
 interface ProgramFormData {
   name: string;
@@ -550,14 +551,7 @@ export default function AdminPrograms() {
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            {t("admin.programs.backToDashboard")}
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin" label={t("admin.programs.backToDashboard")} />
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>

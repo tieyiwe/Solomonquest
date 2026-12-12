@@ -77,6 +77,7 @@ import { LoadingRows } from "@/components/common/States";
 import { Rich } from "@/components/accounting/Rich";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
+import { BackLink } from "@/components/layout/BackLink";
 
 interface CourseFormData {
   title: string;
@@ -900,14 +901,7 @@ export default function AdminCourses() {
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            {t("admin.courses.backToDashboard")}
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin" label={t("admin.courses.backToDashboard")} />
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

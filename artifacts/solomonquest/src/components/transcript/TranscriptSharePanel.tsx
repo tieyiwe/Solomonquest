@@ -52,7 +52,16 @@ async function copyText(text: string, okKey: string) {
  * with their views and expiry, revoke. `studentId` lets an admin page
  * manage a student's codes (the API checks the admin's school).
  */
-export function TranscriptSharePanel({ studentId }: { studentId?: string }) {
+export function TranscriptSharePanel({
+  studentId,
+  title,
+  description,
+}: {
+  studentId?: string;
+  /** Override the student-facing wording ("Share my transcript"), e.g. on the admin page. */
+  title?: string;
+  description?: string;
+}) {
   const queryClient = useQueryClient();
   const queryKey = ["transcript-shares", studentId ?? "me"];
   const qs = studentId ? `?studentId=${encodeURIComponent(studentId)}` : "";
@@ -101,9 +110,9 @@ export function TranscriptSharePanel({ studentId }: { studentId?: string }) {
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
           <Share2 className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-          {t("student.transcript.share.title")}
+          {title ?? t("student.transcript.share.title")}
         </CardTitle>
-        <CardDescription>{t("student.transcript.share.description")}</CardDescription>
+        <CardDescription>{description ?? t("student.transcript.share.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         {created ? (

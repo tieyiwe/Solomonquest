@@ -139,7 +139,11 @@ function revenueCategoryLabel(c: string): string {
 }
 
 export default function AdminAccounting() {
-  const [tab, setTab] = useState("overview");
+  // ?tab=students|expenses|settings opens that tab (links from the dashboard).
+  const [tab, setTab] = useState(() => {
+    const q = new URLSearchParams(window.location.search).get("tab");
+    return q && ["overview", "students", "expenses", "settings"].includes(q) ? q : "overview";
+  });
   const [range, setRange] = useState(defaultRange());
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [summary, setSummary] = useState<Summary | null>(null);

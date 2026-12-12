@@ -2,9 +2,8 @@ import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
-import { NotesWidget } from "@/components/notes/NotesWidget";
 import { StickyNotesLayer } from "@/components/notes/StickyNotesLayer";
-import { AgentWidget } from "@/components/agent/AgentWidget";
+import { FloatingDock, HeaderDock } from "@/components/layout/FloatingDock";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -247,6 +246,7 @@ export function StudentLayout({ children }: StudentLayoutProps) {
           </div>
 
           <div className="flex items-center gap-2">
+            <HeaderDock />
             <GlobalSearch />
             <Button variant="ghost" size="icon" className="rounded-full relative" asChild>
               <Link href="/notifications" aria-label={unreadCount > 0 ? t("layout.notificationsUnread", { count: unreadCount }) : t("layout.notifications")}>
@@ -262,7 +262,7 @@ export function StudentLayout({ children }: StudentLayoutProps) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-5 md:p-6 lg:p-8 overflow-y-auto bg-background has-bottom-nav md:pb-8">
+        <main className="flex-1 px-4 py-5 md:p-6 lg:p-8 overflow-y-auto bg-background has-bottom-nav md:pb-8 sq-dock-pad">
           {children}
         </main>
       </div>
@@ -274,8 +274,7 @@ export function StudentLayout({ children }: StudentLayoutProps) {
         onMoreClick={() => setIsMobileMenuOpen(true)}
         moreActive={bottomNavOverflowLinks.some((l) => isActive(l.href, l.exact))}
       />
-      <AgentWidget />
-      <NotesWidget />
+      <FloatingDock />
       <StickyNotesLayer />
     </div>
   );

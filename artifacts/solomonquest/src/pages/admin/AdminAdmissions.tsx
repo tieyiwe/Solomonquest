@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import {
   useListApplications,
@@ -103,6 +103,7 @@ import {
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
+import { BackLink } from "@/components/layout/BackLink";
 
 
 // Labels below are translation keys; render them with t().
@@ -561,6 +562,17 @@ export default function AdminAdmissions() {
 
   const apps = (applications ?? []) as Application[];
 
+  // Deep link from the dashboard: /dashboard/admin/admissions?review=<id>
+  const [reviewHandled, setReviewHandled] = useState(false);
+  useEffect(() => {
+    if (reviewHandled || !applications) return;
+    const id = new URLSearchParams(window.location.search).get("review");
+    setReviewHandled(true);
+    if (!id) return;
+    const app = (applications as Application[]).find((a) => a.id === id);
+    if (app) setSelectedApp(app);
+  }, [applications, reviewHandled]);
+
   const counts = {
     all: apps.length,
     received: apps.filter((a) => a.status === "received").length,
@@ -572,14 +584,7 @@ export default function AdminAdmissions() {
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            {t("admin.admissions.backToDashboard")}
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin" label={t("admin.admissions.backToDashboard")} />
       <div className="space-y-6">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 flex-wrap">

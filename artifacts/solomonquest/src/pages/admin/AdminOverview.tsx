@@ -1,52 +1,32 @@
-import { useState, useEffect } from "react";
-import { SidebarSchoolBrand, SchoolHeaderName } from "@/components/brand/SchoolLogo";
-import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
-import { Link, useLocation } from "wouter";
-import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/lib/supabase";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { useMemo, useState, type ReactNode } from "react";
+import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { useGetMySchool, useListApplications } from "@workspace/api-client-react";
 import { toast } from "sonner";
-import { NotificationBell } from "@/components/NotificationBell";
-import { ProfileMenu } from "@/components/layout/ProfileMenu";
-import { AgentWidget } from "@/components/agent/AgentWidget";
-import { NotesWidget } from "@/components/notes/NotesWidget";
-import { StickyNotesLayer } from "@/components/notes/StickyNotesLayer";
-import { HelpCenter } from "@/components/lazyOverlays";
-import { TourOverlay, useTour } from "@/components/lazyOverlays";
 import {
-  LayoutDashboard,
-  Users,
+  ArrowRight,
+  BellRing,
   BookOpen,
-  FileText,
-  FolderOpen,
-  MessageSquare,
-  MessageCircle,
-  BarChart2,
-  Settings,
-  Bell,
-  LogOut,
-  Menu,
-  X,
-  ChevronRight,
-  AlertCircle,
-  GraduationCap,
-  UserPlus,
+  Check,
+  CircleAlert,
   ClipboardList,
+  GraduationCap,
   Loader2,
   Send,
-  HelpCircle,
+  UserPlus,
+  Wallet,
 } from "lucide-react";
+import { AdminLayout } from "@/components/layout/AdminLayout";
+import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
+import { BulkRemindDialog } from "@/components/accounting/BulkRemindDialog";
+import { apiJson, money } from "@/components/accounting/shared";
+import { useAuth } from "@/contexts/AuthContext";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -55,723 +35,671 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
-
-import { navIconActive, navIconIdle, navItemClass } from "@/components/layout/navStyles";
+import { schoolLogoUrl } from "@/lib/schoolTheme";
+import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
-import { formatDateTime, formatPattern } from "@/i18n/format";
-import { isEnglish, roleText, statusText } from "./i18nHelpers";
+import { formatDate, formatNumber, formatRelative } from "@/i18n/format";
 
-// ─── apiFetch helper ──────────────────────────────────────────────────────────
+/**
+ * The admin's home: what needs them today first (applications to review,
+ * overdue tuition, students at risk, courses not ready, setup left to do),
+ * then the school's key numbers, recent activity and announcements.
+ * Every card reads an existing endpoint; one that fails just drops out.
+ */
 
-async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
-  const { data: { session } } = await supabase.auth.getSession();
-  const token = session?.access_token;
-  const res = await fetch(path, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options?.headers ?? {}),
-    },
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).message ?? t("admin.overview.requestFailed", { status: res.status }));
-  }
-  return res.json() as Promise<T>;
-}
-
-// ─── Types ────────────────────────────────────────────────────────────────────
+// ─── Types (shapes from the API routes named on each query) ─────────────────
 
 interface DashboardStats {
   totalStudents?: number;
   totalTeachers?: number;
   totalCourses?: number;
   pendingApplications?: number;
+  activePrograms?: number;
 }
 
-interface UserRow {
+interface AppRow {
   id: string;
-  first_name?: string;
-  last_name?: string;
+  status: string;
+  applicantName?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  programName?: string | null;
+  createdAt?: string | null;
+  created_at?: string | null;
+}
+
+interface BalanceRow {
+  studentId: string;
+  studentName: string;
+  currency: string;
+  overdueCents: number;
+  balanceCents: number;
+}
+interface BalancesResponse {
+  rows: BalanceRow[];
+  counts: { overdue: number; withBalance: number };
+  onlinePayments: boolean;
+  hasPaymentInstructions: boolean;
+}
+
+type RiskRule = "grade" | "attendance" | "missing_late" | "inactive";
+interface AtRiskResponse {
+  totalStudents: number;
+  students: { studentId: string; name: string; avatarUrl: string | null; flags: { rule: RiskRule }[] }[];
+}
+
+interface CourseRow {
+  id: string;
+  title: string;
+  code?: string | null;
+  isPublished?: boolean;
+  studentCount?: number | null;
+}
+
+interface AuditEntry {
+  id: string;
+  action: string;
+  targetName: string | null;
+  performerName: string;
+  createdAt: string;
+}
+
+interface Person {
+  id: string;
   firstName?: string;
   lastName?: string;
+  first_name?: string;
+  last_name?: string;
   email?: string;
-  role?: string;
-  unique_student_id?: string;
-  uniqueStudentId?: string;
-  created_at?: string;
-  createdAt?: string;
-  status?: string;
-  avatar_url?: string;
-  avatarUrl?: string;
-  courses_count?: number;
+  avatarUrl?: string | null;
+  avatar_url?: string | null;
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+const REVIEW_STATUSES = new Set(["submitted", "received", "under_review", "finalizing", "pending"]);
+const RULE_LABEL: Record<RiskRule, string> = {
+  grade: "reports.atRisk.ruleGrade",
+  attendance: "reports.atRisk.ruleAttendance",
+  missing_late: "reports.atRisk.ruleMissingLate",
+  inactive: "reports.atRisk.ruleInactive",
+};
 
-function getInitials(first?: string | null, last?: string | null) {
-  return `${first?.[0] ?? ""}${last?.[0] ?? ""}`.toUpperCase() || "U";
-}
+const opts = { retry: false, staleTime: 60_000 } as const;
 
-function displayName(u: UserRow) {
-  const first = u.firstName || u.first_name || "";
-  const last = u.lastName || u.last_name || "";
-  return `${first} ${last}`.trim() || "—";
-}
+// ─── Small pieces ───────────────────────────────────────────────────────────
 
-function formatDate(raw?: string | null) {
-  if (!raw) return "—";
-  try {
-    if (Number.isNaN(new Date(raw).getTime())) return raw;
-    return isEnglish() ? formatPattern(raw, "MMM d, yyyy h:mm a") : formatDateTime(raw);
-  } catch {
-    return raw;
-  }
-}
-
-function roleBadgeClass(role?: string | null) {
-  switch (role) {
-    case "admin":
-    case "super_admin":
-      return "bg-chart-5/10 text-chart-5 border-chart-5/30";
-    case "teacher":
-      return "bg-primary/10 text-primary border-primary/30";
-    case "student":
-      return "bg-success/10 text-success border-success/30";
-    default:
-      return "bg-muted text-muted-foreground border-border";
-  }
-}
-
-function statusBadgeClass(status?: string | null) {
-  switch (status?.toLowerCase()) {
-    case "active":
-    case "approved":
-      return "bg-success/10 text-success border-success/30";
-    case "rejected":
-      return "bg-destructive/10 text-destructive border-destructive/30";
-    default:
-      return "bg-warning/10 text-warning border-warning/30";
-  }
-}
-
-function TableSkeleton({ cols, rows = 5 }: { cols: number; rows?: number }) {
+function initials(name: string) {
   return (
-    <>
-      {Array.from({ length: rows }).map((_, i) => (
-        <tr key={i} className="border-b">
-          {Array.from({ length: cols }).map((_, j) => (
-            <td key={j} className="px-4 py-3">
-              <Skeleton className="h-4 w-full max-w-[140px]" />
-            </td>
-          ))}
-        </tr>
-      ))}
-    </>
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]!.toUpperCase())
+      .join("") || "?"
   );
 }
 
-// ─── Sidebar ──────────────────────────────────────────────────────────────────
+function appName(a: AppRow) {
+  return a.applicantName || [a.first_name, a.last_name].filter(Boolean).join(" ") || t("admin.admissions.unknown");
+}
 
-// Labels are translation keys, translated at render.
-const NAV_LINKS = [
-  { href: "/dashboard/admin", label: "admin.overview.navDashboard", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/admin/users", label: "admin.overview.navUsers", icon: Users },
-  { href: "/dashboard/admin/courses", label: "admin.overview.navCourses", icon: BookOpen },
-  { href: "/dashboard/admin/admissions", label: "admin.overview.navAdmissions", icon: FileText },
-  { href: "/dashboard/admin/resources", label: "admin.overview.navResources", icon: FolderOpen },
-  { href: "/forum", label: "admin.overview.navForum", icon: MessageSquare },
-  { href: "/chat", label: "admin.overview.navChat", icon: MessageCircle },
-  { href: "/messages", label: "admin.overview.navMessages", icon: MessageSquare },
-  { href: "/dashboard/admin/analytics", label: "admin.overview.navAnalytics", icon: BarChart2 },
-  { href: "/dashboard/admin/settings", label: "admin.overview.navSettings", icon: Settings },
-];
+function personName(p: Person) {
+  return [p.firstName ?? p.first_name, p.lastName ?? p.last_name].filter(Boolean).join(" ") || "—";
+}
 
-function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: () => void }) {
-  const [location] = useLocation();
-  const { user, signOut } = useAuth();
+function greetingKey() {
+  const h = new Date().getHours();
+  return h < 12 ? "admin.dash.goodMorning" : h < 18 ? "admin.dash.goodAfternoon" : "admin.dash.goodEvening";
+}
 
+function Panel({
+  eyebrow,
+  title,
+  count,
+  icon: Icon,
+  tone = "default",
+  children,
+  footer,
+  testId,
+}: {
+  eyebrow: string;
+  title: string;
+  count?: ReactNode;
+  icon: React.ComponentType<{ className?: string }>;
+  tone?: "default" | "alert" | "calm";
+  children: ReactNode;
+  footer?: ReactNode;
+  testId?: string;
+}) {
   return (
-    <div className="flex flex-col h-full bg-sidebar text-sidebar-foreground">
-      {/* Logo */}
-      <div className="px-4 h-16 border-b border-sidebar-border flex items-center justify-between shrink-0">
-        <Link href="/dashboard/admin">
-          <SidebarSchoolBrand subtitle={t("admin.overview.adminPanel")} />
-        </Link>
-        {onClose && (
-          <button onClick={onClose} aria-label={t("admin.overview.closeNav")} className="p-1.5 rounded-md text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent/60 md:hidden">
-            <X className="h-4 w-4" />
-          </button>
-        )}
+    <section className="sq-card flex flex-col overflow-hidden" aria-label={title} data-testid={testId}>
+      <div className="px-5 pt-5 sm:px-6 sm:pt-6">
+        <p className="sq-label flex items-center gap-2 text-muted-foreground">
+          <Icon className={cn("h-3.5 w-3.5 shrink-0", tone === "alert" ? "text-destructive" : tone === "calm" ? "text-success" : "text-muted-foreground")} />
+          <span className="truncate">{eyebrow}</span>
+        </p>
+        <div className="mt-2.5 flex items-baseline gap-3 min-w-0">
+          {count !== undefined && count !== "0" && <span className="sq-numeral shrink-0 text-[2.75rem] text-foreground">{count}</span>}
+          <h3 className="min-w-0 text-[1rem] font-medium leading-snug text-foreground">{title}</h3>
+        </div>
       </div>
+      <div className="flex-1 px-5 pb-4 pt-3 sm:px-6">{children}</div>
+      {footer && <div className="border-t border-border/70 px-5 py-3 sm:px-6">{footer}</div>}
+    </section>
+  );
+}
 
-      {/* Nav */}
-      <nav aria-label={t("admin.overview.adminNav")} className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
-        {NAV_LINKS.map(({ href, label, icon: Icon, exact }) => {
-          const active = exact ? location === href : location.startsWith(href);
-          return (
-            <Link key={href} href={href}>
-              <button
-                onClick={onClose}
-                aria-current={active ? "page" : undefined}
-                className={navItemClass(active)}
-              >
-                <Icon className={active ? navIconActive : navIconIdle} aria-hidden="true" />
-                <span className="flex-1 text-left">{t(label)}</span>
-              </button>
-            </Link>
-          );
-        })}
-      </nav>
+function FooterLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="group inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-foreground/80 underline-offset-4 hover:text-foreground hover:underline"
+    >
+      {children}
+      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
+    </Link>
+  );
+}
 
-      {/* Footer */}
-      <div className="p-3 border-t border-sidebar-border shrink-0">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent/60 mb-1"
-          onClick={onOpenHelp}
-        >
-          <HelpCircle className="mr-2 h-3.5 w-3.5" />
-          {t("admin.overview.helpCenter")}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-full justify-start text-sidebar-foreground/70 hover:text-destructive hover:bg-destructive/15"
-          onClick={signOut}
-        >
-          <LogOut className="mr-2 h-3.5 w-3.5" />
-          {t("admin.overview.signOut")}
-        </Button>
-      </div>
+function Calm({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-2.5 rounded-xl bg-muted/50 px-3.5 py-3 text-sm text-muted-foreground">
+      <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+function RowsSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <div className="space-y-3" aria-busy="true">
+      <span className="sr-only">{t("common.loading")}</span>
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="flex items-center gap-3">
+          <Skeleton className="h-8 w-8 rounded-full" />
+          <div className="flex-1 space-y-1.5">
+            <Skeleton className="h-3.5 w-2/5" />
+            <Skeleton className="h-3 w-1/4" />
+          </div>
+          <Skeleton className="h-8 w-16 rounded-full" />
+        </div>
+      ))}
     </div>
   );
 }
 
-// ─── Stat Card ────────────────────────────────────────────────────────────────
-
-function StatCard({
-  title,
-  value,
-  icon: Icon,
-  color,
-  loading,
-  sub,
-}: {
-  title: string;
-  value: number | undefined;
-  icon: React.ElementType;
-  color: string;
-  loading: boolean;
-  sub?: string;
-}) {
-  return (
-    <Card className="border shadow-sm hover:shadow-md transition-shadow">
-      <CardContent className="p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex-1">
-            <p className="text-sm font-medium text-muted-foreground">{title}</p>
-            {loading ? (
-              <Skeleton className="h-9 w-20 mt-1" />
-            ) : (
-              <p className="text-3xl font-bold tracking-tight mt-1 text-foreground">{value ?? 0}</p>
-            )}
-            {sub && <p className="text-xs text-muted-foreground mt-1">{sub}</p>}
-          </div>
-          <div className={`p-3 rounded-xl ${color} shrink-0`}>
-            <Icon className="h-5 w-5" aria-hidden="true" />
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-// ─── Main Component ───────────────────────────────────────────────────────────
+// ─── Page ───────────────────────────────────────────────────────────────────
 
 export default function AdminOverview() {
   const { user } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
-  const { showTour, launchTour, closeTour } = useTour((user as any)?.role as "admin" | "super_admin");
-  const [notifOpen, setNotifOpen] = useState(false);
+  const firstName = (user as { firstName?: string } | null)?.firstName;
 
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [statsLoading, setStatsLoading] = useState(true);
+  const stats = useQuery<DashboardStats>({ queryKey: ["admin-dashboard", "stats"], queryFn: () => apiJson("/api/dashboard/admin/stats"), ...opts });
+  const apps = useListApplications();
+  const overdue = useQuery<BalancesResponse>({
+    queryKey: ["admin-dashboard", "overdue"],
+    queryFn: () => apiJson("/api/accounting/balances?overdue=true&sort=balance_desc"),
+    ...opts,
+  });
+  const atRisk = useQuery<AtRiskResponse>({ queryKey: ["admin-dashboard", "at-risk"], queryFn: () => apiJson("/api/at-risk"), ...opts });
+  const courses = useQuery<CourseRow[]>({ queryKey: ["admin-dashboard", "courses"], queryFn: () => apiJson("/api/courses"), ...opts });
+  const terms = useQuery<unknown[]>({ queryKey: ["admin-dashboard", "terms"], queryFn: () => apiJson("/api/terms"), ...opts });
+  const programs = useQuery<unknown[]>({ queryKey: ["admin-dashboard", "programs"], queryFn: () => apiJson("/api/programs"), ...opts });
+  const activity = useQuery<{ entries: AuditEntry[] }>({
+    queryKey: ["admin-dashboard", "activity"],
+    queryFn: () => apiJson("/api/activity-log?limit=6&offset=0"),
+    ...opts,
+  });
+  const students = useQuery<Person[]>({ queryKey: ["admin-dashboard", "students"], queryFn: () => apiJson("/api/users?role=student"), ...opts });
+  const teachers = useQuery<Person[]>({ queryKey: ["admin-dashboard", "teachers"], queryFn: () => apiJson("/api/users?role=teacher"), ...opts });
+  const { data: school } = useGetMySchool({ query: { enabled: !!user?.schoolId } as never });
 
-  const [students, setStudents] = useState<UserRow[]>([]);
-  const [studentsLoading, setStudentsLoading] = useState(true);
+  const [remindIds, setRemindIds] = useState<string[] | null>(null);
 
-  const [teachers, setTeachers] = useState<UserRow[]>([]);
-  const [teachersLoading, setTeachersLoading] = useState(true);
-
-  // Release Transcripts dialog state
-  const [releaseDialogOpen, setReleaseDialogOpen] = useState(false);
+  // Release transcripts
+  const [releaseOpen, setReleaseOpen] = useState(false);
   const [releaseSemester, setReleaseSemester] = useState("");
   const [releaseMessage, setReleaseMessage] = useState("");
   const [releasing, setReleasing] = useState(false);
-
   async function handleReleaseTranscripts() {
     setReleasing(true);
     try {
-      const result = await apiFetch<{ success: boolean; notified: number }>("/api/transcripts/release", {
+      const result = await apiJson<{ success: boolean; notified: number }>("/api/transcripts/release", {
         method: "POST",
         body: JSON.stringify({ semester: releaseSemester || undefined, message: releaseMessage || undefined }),
       });
       toast.success(t("admin.overview.released", { count: result.notified }));
-      setReleaseDialogOpen(false);
+      setReleaseOpen(false);
       setReleaseSemester("");
       setReleaseMessage("");
-    } catch (e: any) {
-      toast.error(e.message ?? t("admin.overview.releaseFailed"));
+    } catch (e) {
+      toast.error((e as Error).message || t("admin.overview.releaseFailed"));
     } finally {
       setReleasing(false);
     }
   }
 
-  useEffect(() => {
-    apiFetch<DashboardStats>("/api/dashboard/admin/stats")
-      .then(setStats)
-      .catch(() => toast.error(t("admin.overview.statsFailed")))
-      .finally(() => setStatsLoading(false));
+  // ── Derived ──
+  const toReview = useMemo(
+    () => ((apps.data ?? []) as unknown as AppRow[]).filter((a) => REVIEW_STATUSES.has((a.status || "").toLowerCase())),
+    [apps.data],
+  );
+  const overdueRows = useMemo(() => (overdue.data?.rows ?? []).filter((r) => r.overdueCents > 0), [overdue.data]);
+  const overdueTotals = useMemo(() => {
+    const by = new Map<string, number>();
+    for (const r of overdueRows) by.set(r.currency, (by.get(r.currency) ?? 0) + r.overdueCents);
+    return Array.from(by.entries()).sort((a, b) => b[1] - a[1]);
+  }, [overdueRows]);
+  const riskStudents = atRisk.data?.students ?? [];
+  const courseIssues = useMemo(
+    () =>
+      (courses.data ?? [])
+        .filter((c) => c.isPublished === false || (c.studentCount ?? 0) === 0)
+        .map((c) => ({ ...c, draft: c.isPublished === false })),
+    [courses.data],
+  );
 
-    apiFetch<UserRow[]>("/api/users?role=student")
-      .then((data) => setStudents(data.slice(0, 6)))
-      .catch(() => {})
-      .finally(() => setStudentsLoading(false));
+  const setup = [
+    { key: "branding", done: !!schoolLogoUrl(school as Record<string, unknown> | undefined), href: "/dashboard/admin/branding", loading: !school },
+    { key: "terms", done: (terms.data?.length ?? 0) > 0, href: "/dashboard/admin/terms", loading: terms.isLoading },
+    { key: "programs", done: (programs.data?.length ?? 0) > 0, href: "/dashboard/admin/programs", loading: programs.isLoading },
+    {
+      key: "payments",
+      done: !!(overdue.data?.hasPaymentInstructions || overdue.data?.onlinePayments),
+      href: "/dashboard/admin/accounting?tab=settings",
+      loading: overdue.isLoading,
+    },
+  ];
+  const setupKnown = setup.every((s) => !s.loading);
+  const setupDone = setup.filter((s) => s.done).length;
+  const showSetup = setupKnown && setupDone < setup.length && !(terms.isError && programs.isError);
 
-    apiFetch<UserRow[]>("/api/users?role=teacher")
-      .then((data) => setTeachers(data.slice(0, 6)))
-      .catch(() => {})
-      .finally(() => setTeachersLoading(false));
-  }, []);
+  const needsCount =
+    toReview.length + (overdueRows.length > 0 ? 1 : 0) + (riskStudents.length > 0 ? 1 : 0) + (courseIssues.length > 0 ? 1 : 0);
+  const loadingNeeds = apps.isLoading || overdue.isLoading || atRisk.isLoading;
 
-  const pendingCount = stats?.pendingApplications ?? 0;
+  const keyNumbers = [
+    { label: t("admin.dash.numStudents"), value: stats.data?.totalStudents, href: "/dashboard/admin/users" },
+    { label: t("admin.dash.numTeachers"), value: stats.data?.totalTeachers, href: "/dashboard/admin/users" },
+    { label: t("admin.dash.numCourses"), value: stats.data?.totalCourses, href: "/dashboard/admin/courses" },
+    { label: t("admin.dash.numPrograms"), value: stats.data?.activePrograms, href: "/dashboard/admin/programs" },
+  ];
 
-  // Close notif on outside click
-  useEffect(() => {
-    if (!notifOpen) return;
-    const handler = () => setNotifOpen(false);
-    window.addEventListener("click", handler);
-    return () => window.removeEventListener("click", handler);
-  }, [notifOpen]);
+  // Recent activity: the audit log plus new applications, newest first.
+  const feed = useMemo(() => {
+    const items: { id: string; at: string; text: string; who?: string }[] = [];
+    for (const e of activity.data?.entries ?? []) {
+      items.push({ id: `a-${e.id}`, at: e.createdAt, who: e.performerName, text: activityText(e) });
+    }
+    for (const a of ((apps.data ?? []) as unknown as AppRow[]).slice(0, 5)) {
+      const at = a.createdAt || a.created_at;
+      if (at) items.push({ id: `p-${a.id}`, at, text: t("admin.dash.activityApplied", { name: appName(a) }) });
+    }
+    return items.sort((x, y) => new Date(y.at).getTime() - new Date(x.at).getTime()).slice(0, 6);
+  }, [activity.data, apps.data]);
+
+  const today = formatDate(new Date(), { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <div className="min-h-screen bg-muted/50 flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex w-60 shrink-0 flex-col h-screen sticky top-0">
-        <Sidebar onOpenHelp={() => setHelpOpen(true)} />
-      </aside>
-
-      {/* Mobile Sidebar Overlay */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-40 flex md:hidden">
-          <div
-            className="absolute inset-0 bg-black/50"
-            onClick={() => setSidebarOpen(false)}
-          />
-          <div className="relative z-50 w-64 flex flex-col h-full shadow-xl">
-            <Sidebar onClose={() => setSidebarOpen(false)} onOpenHelp={() => setHelpOpen(true)} />
-          </div>
-        </div>
-      )}
-
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Bar */}
-        <header className="h-16 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 border-b flex items-center px-4 md:px-6 gap-3 sticky top-0 z-20">
-          <Button aria-label={t("admin.overview.openMenu")}
-            variant="ghost"
-            size="icon"
-            className="md:hidden shrink-0"
-            onClick={() => setSidebarOpen(true)}
-          >
-            <Menu className="h-5 w-5" />
-          </Button>
-
-          <div className="flex-1 min-w-0">
-            <h1 className="text-base font-semibold text-foreground hidden md:block">
-              {t("admin.overview.title")}
+    <AdminLayout>
+      <div className="space-y-10 md:space-y-12" data-testid="admin-dashboard">
+        {/* ── Greeting ── */}
+        <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sq-rise">
+          <div className="min-w-0">
+            <p className="sq-label flex items-center gap-2.5 text-muted-foreground">
+              <span aria-hidden="true" className="h-px w-6 bg-gold" />
+              <span className="first-letter:uppercase">{today}</span>
+            </p>
+            <h1 className="mt-3 break-words">
+              {firstName ? t(greetingKey(), { name: firstName }) : t("admin.overview.welcome")}
             </h1>
-            <h1 className="text-base font-semibold text-foreground md:hidden min-w-0"><SchoolHeaderName /></h1>
+            <p className="mt-2 text-[0.98rem] text-muted-foreground">
+              {loadingNeeds ? t("admin.dash.checking") : needsCount > 0 ? t("admin.dash.needsYou") : t("admin.dash.allClear")}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <Button asChild variant="outline" className="rounded-full">
+              <Link href="/dashboard/admin/users">
+                <UserPlus className="mr-2 h-4 w-4" aria-hidden="true" />
+                {t("admin.overview.inviteTeacher")}
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="rounded-full">
+              <Link href="/dashboard/admin/courses">
+                <BookOpen className="mr-2 h-4 w-4" aria-hidden="true" />
+                {t("admin.overview.createCourse")}
+              </Link>
+            </Button>
+          </div>
+        </header>
+
+        {/* ── What needs you today ── */}
+        <section aria-labelledby="needs-heading" className="space-y-5">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 id="needs-heading" className="sq-section-title text-foreground">{t("admin.dash.needsTitle")}</h2>
           </div>
 
-          {/* Notification Bell */}
-          <div className="relative">
-            <Button aria-label={t("admin.overview.notifications")}
-              variant="ghost"
-              size="icon"
-              className="relative"
-              onClick={(e) => {
-                e.stopPropagation();
-                setNotifOpen((o) => !o);
-              }}
+          <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
+            {/* Applications */}
+            <Panel
+              testId="dash-applications"
+              icon={ClipboardList}
+              eyebrow={t("admin.dash.appsEyebrow")}
+              title={toReview.length > 0 ? t("admin.dash.appsTitle", { count: toReview.length }) : t("admin.dash.appsNoneTitle")}
+              count={apps.isLoading ? undefined : formatNumber(toReview.length)}
+              tone={toReview.length > 0 ? "default" : "calm"}
+              footer={<FooterLink href="/dashboard/admin/admissions">{t("admin.overview.manageApplications")}</FooterLink>}
             >
-              <Bell className="h-5 w-5 text-muted-foreground" />
-              {pendingCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-destructive" />
-              )}
-            </Button>
-
-            {notifOpen && (
-              <div
-                className="absolute right-0 top-10 w-72 bg-card rounded-xl shadow-lg border z-50 overflow-hidden"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="px-4 py-3 border-b flex items-center justify-between">
-                  <p className="text-sm font-semibold text-foreground">{t("admin.overview.notifications")}</p>
-                  <button
-                    aria-label={t("admin.overview.closeNotifications")}
-                    className="text-muted-foreground hover:text-foreground"
-                    onClick={() => setNotifOpen(false)}
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                {pendingCount > 0 ? (
-                  <div className="px-4 py-3 flex items-start gap-3 hover:bg-muted/50">
-                    <div className="mt-0.5 h-7 w-7 rounded-full bg-warning/10 flex items-center justify-center shrink-0">
-                      <AlertCircle className="h-3.5 w-3.5 text-warning" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-foreground">
-                        {t("admin.overview.pendingApplications", { count: pendingCount })}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-0.5">{t("admin.overview.requiresYourReview")}</p>
-                      <Link href="/dashboard/admin/admissions">
-                        <span className="text-xs text-primary font-medium cursor-pointer mt-1 inline-block hover:underline">
-                          {t("admin.overview.reviewNow")}
+              {apps.isLoading ? (
+                <RowsSkeleton />
+              ) : toReview.length === 0 ? (
+                <Calm>{t("admin.dash.appsNone")}</Calm>
+              ) : (
+                <ul className="divide-y divide-border/70">
+                  {toReview.slice(0, 4).map((a) => {
+                    const name = appName(a);
+                    const at = a.createdAt || a.created_at;
+                    return (
+                      <li key={a.id} className="flex items-center gap-3 py-2.5">
+                        <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground/80">
+                          {initials(name)}
                         </span>
-                      </Link>
-                    </div>
-                  </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-foreground">{name}</p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {[a.programName || t("admin.admissions.generalAdmission"), at ? formatRelative(at) : null].filter(Boolean).join(" · ")}
+                          </p>
+                        </div>
+                        <Button asChild size="sm" variant="outline" className="h-9 shrink-0 rounded-full px-4">
+                          <Link href={`/dashboard/admin/admissions?review=${encodeURIComponent(a.id)}`} aria-label={t("admin.dash.reviewName", { name })}>
+                            {t("admin.dash.review")}
+                          </Link>
+                        </Button>
+                      </li>
+                    );
+                  })}
+                  {toReview.length > 4 && (
+                    <li className="pt-2.5 text-xs text-muted-foreground">{t("admin.dash.andMore", { count: toReview.length - 4 })}</li>
+                  )}
+                </ul>
+              )}
+            </Panel>
+
+            {/* Overdue tuition */}
+            {!overdue.isError && (
+              <Panel
+                testId="dash-overdue"
+                icon={Wallet}
+                eyebrow={t("admin.dash.tuitionEyebrow")}
+                title={
+                  overdueRows.length > 0
+                    ? t("admin.dash.overdueTitle", { count: overdueRows.length })
+                    : t("admin.dash.overdueNoneTitle")
+                }
+                count={overdue.isLoading ? undefined : formatNumber(overdueRows.length)}
+                tone={overdueRows.length > 0 ? "alert" : "calm"}
+                footer={<FooterLink href="/dashboard/admin/accounting?tab=students">{t("admin.dash.viewBalances")}</FooterLink>}
+              >
+                {overdue.isLoading ? (
+                  <RowsSkeleton rows={2} />
+                ) : overdueRows.length === 0 ? (
+                  <Calm>{t("admin.dash.overdueNone")}</Calm>
                 ) : (
-                  <div className="px-4 py-8 text-center">
-                    <Bell className="h-8 w-8 text-muted-foreground/60 mx-auto mb-2" />
-                    <p className="text-sm text-muted-foreground">{t("admin.overview.caughtUp")}</p>
+                  <div className="space-y-4">
+                    <div>
+                      <p className="text-xs text-muted-foreground">{t("admin.dash.overdueTotal")}</p>
+                      <p className="sq-numeral mt-1 text-[2rem] text-foreground" data-testid="dash-overdue-total">
+                        {money(overdueTotals[0]?.[1] ?? 0, overdueTotals[0]?.[0])}
+                      </p>
+                      {overdueTotals.length > 1 && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {overdueTotals.slice(1).map(([cur, cents]) => money(cents, cur)).join(" · ")}
+                        </p>
+                      )}
+                    </div>
+                    <p className="text-sm text-muted-foreground truncate">
+                      {overdueRows.slice(0, 3).map((r) => r.studentName).join(", ")}
+                      {overdueRows.length > 3 ? ` ${t("admin.dash.plusMore", { count: overdueRows.length - 3 })}` : ""}
+                    </p>
+                    <Button
+                      className="rounded-full"
+                      onClick={() => setRemindIds(overdueRows.map((r) => r.studentId))}
+                      data-testid="dash-send-reminders"
+                    >
+                      <BellRing className="mr-2 h-4 w-4" aria-hidden="true" />
+                      {t("admin.dash.sendReminders")}
+                    </Button>
                   </div>
                 )}
-              </div>
+              </Panel>
+            )}
+
+            {/* At-risk students */}
+            {!atRisk.isError && (
+              <Panel
+                testId="dash-at-risk"
+                icon={CircleAlert}
+                eyebrow={t("admin.dash.riskEyebrow")}
+                title={riskStudents.length > 0 ? t("admin.dash.riskTitle", { count: riskStudents.length }) : t("admin.dash.riskNoneTitle")}
+                count={atRisk.isLoading ? undefined : formatNumber(riskStudents.length)}
+                tone={riskStudents.length > 0 ? "alert" : "calm"}
+                footer={<FooterLink href="/dashboard/admin/at-risk">{t("admin.dash.seeAtRisk")}</FooterLink>}
+              >
+                {atRisk.isLoading ? (
+                  <RowsSkeleton />
+                ) : riskStudents.length === 0 ? (
+                  <Calm>{t("admin.dash.riskNone")}</Calm>
+                ) : (
+                  <ul className="divide-y divide-border/70">
+                    {riskStudents.slice(0, 3).map((s) => (
+                      <li key={s.studentId} className="flex items-center gap-3 py-2.5">
+                        <Avatar className="h-9 w-9 shrink-0">
+                          <AvatarImage src={s.avatarUrl || ""} alt="" />
+                          <AvatarFallback className="bg-muted text-xs font-semibold text-foreground/80">{initials(s.name)}</AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-foreground">{s.name}</p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {s.flags.map((f) => t(RULE_LABEL[f.rule] ?? "reports.atRisk.ruleGrade")).join(" · ")}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+            )}
+
+            {/* Courses not ready */}
+            {!courses.isError && (
+              <Panel
+                testId="dash-courses"
+                icon={BookOpen}
+                eyebrow={t("admin.dash.coursesEyebrow")}
+                title={courseIssues.length > 0 ? t("admin.dash.coursesTitle", { count: courseIssues.length }) : t("admin.dash.coursesNoneTitle")}
+                count={courses.isLoading ? undefined : formatNumber(courseIssues.length)}
+                tone={courseIssues.length > 0 ? "default" : "calm"}
+                footer={<FooterLink href="/dashboard/admin/courses">{t("admin.dash.openCourses")}</FooterLink>}
+              >
+                {courses.isLoading ? (
+                  <RowsSkeleton rows={2} />
+                ) : courseIssues.length === 0 ? (
+                  <Calm>{t("admin.dash.coursesNone")}</Calm>
+                ) : (
+                  <ul className="divide-y divide-border/70">
+                    {courseIssues.slice(0, 4).map((c) => (
+                      <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-foreground">{c.title}</p>
+                          {c.code && <p className="truncate text-xs text-muted-foreground">{c.code}</p>}
+                        </div>
+                        <span
+                          className={cn(
+                            "shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium",
+                            c.draft ? "border-border bg-muted text-foreground/80" : "border-warning/30 bg-warning/10 text-warning",
+                          )}
+                        >
+                          {c.draft ? t("admin.dash.courseDraft") : t("admin.dash.courseEmpty")}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
             )}
           </div>
 
-          <NotificationBell />
-          <ProfileMenu />
-        </header>
-
-        {/* Page Body */}
-        <main className="flex-1 overflow-y-auto">
-          <div className="max-w-7xl mx-auto p-4 md:p-6 lg:p-8 space-y-8">
-
-            {/* Welcome + Quick Actions */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-2xl font-bold tracking-tight text-foreground">
-                  {(user as any)?.firstName ? t("admin.overview.welcomeName", { name: (user as any).firstName }) : t("admin.overview.welcome")}
-                </h2>
-                <p className="text-muted-foreground mt-0.5">
-                  {t("admin.overview.happening")}
-                </p>
+          {/* Setup */}
+          {showSetup && (
+            <section className="sq-card overflow-hidden" aria-labelledby="setup-heading" data-testid="dash-setup">
+              <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,18rem)_1fr] lg:gap-10">
+                <div>
+                  <p className="sq-label text-muted-foreground">{t("admin.dash.setupEyebrow")}</p>
+                  <h3 id="setup-heading" className="mt-2 font-serif text-2xl font-semibold leading-tight text-foreground">
+                    {t("admin.dash.setupTitle")}
+                  </h3>
+                  <p className="mt-2 text-sm text-muted-foreground">{t("admin.dash.setupProgress", { done: setupDone, total: setup.length })}</p>
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                    <div className="h-full rounded-full bg-gold transition-[width] duration-500" style={{ width: `${(setupDone / setup.length) * 100}%` }} />
+                  </div>
+                </div>
+                <ol className="grid gap-2 sm:grid-cols-2">
+                  {setup.map((s) => (
+                    <li key={s.key}>
+                      <Link
+                        href={s.href}
+                        className={cn(
+                          "group flex h-full items-start gap-3 rounded-xl border px-4 py-3 transition-colors",
+                          s.done ? "border-border/60 bg-muted/30" : "border-border bg-card hover:border-foreground/25 hover:bg-muted/40",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+                            s.done ? "border-success bg-success text-success-foreground" : "border-border",
+                          )}
+                          aria-hidden="true"
+                        >
+                          {s.done && <Check className="h-3 w-3" />}
+                        </span>
+                        <span className="min-w-0">
+                          <span className={cn("block text-sm font-medium", s.done ? "text-muted-foreground line-through decoration-muted-foreground/40" : "text-foreground")}>
+                            {t(`admin.dash.setup.${s.key}`)}
+                          </span>
+                          {!s.done && <span className="mt-0.5 block text-xs text-muted-foreground">{t(`admin.dash.setup.${s.key}Hint`)}</span>}
+                          <span className="sr-only">{s.done ? t("admin.dash.setupDoneSr") : t("admin.dash.setupTodoSr")}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
               </div>
-              <div className="flex gap-2 flex-wrap">
-                <Link href="/dashboard/admin/users">
-                  <Button size="sm" variant="outline">
-                    <UserPlus className="mr-2 h-4 w-4" />
-                    {t("admin.overview.inviteTeacher")}
-                  </Button>
-                </Link>
-                <Link href="/dashboard/admin/courses">
-                  <Button size="sm">
-                    <BookOpen className="mr-2 h-4 w-4" />
-                    {t("admin.overview.createCourse")}
-                  </Button>
-                </Link>
-              </div>
+            </section>
+          )}
+        </section>
+
+        {/* ── Key numbers ── */}
+        <section aria-labelledby="numbers-heading">
+          <h2 id="numbers-heading" className="sq-label mb-4 flex items-center gap-2.5 text-muted-foreground">
+            <span aria-hidden="true" className="h-px w-6 bg-gold" />
+            {t("admin.dash.atAGlance")}
+          </h2>
+          <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card md:grid-cols-4">
+            {keyNumbers.map((n, i) => (
+              <Link
+                key={n.label}
+                href={n.href}
+                className={cn(
+                  "group block px-5 py-5 transition-colors hover:bg-muted/40 sm:px-6",
+                  i % 2 === 1 && "border-l border-border",
+                  i >= 2 && "border-t border-border md:border-t-0",
+                  i === 2 && "md:border-l",
+                )}
+              >
+                <dt className="text-xs font-medium text-muted-foreground">{n.label}</dt>
+                <dd className="sq-numeral mt-2 text-[2.4rem] text-foreground">
+                  {stats.isLoading ? <Skeleton className="h-9 w-16" /> : formatNumber(n.value ?? 0)}
+                </dd>
+              </Link>
+            ))}
+          </dl>
+        </section>
+
+        {/* ── Activity + announcements ── */}
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start [&>*]:min-w-0">
+          <section className="sq-card p-5 sm:p-6" aria-labelledby="activity-heading">
+            <h2 id="activity-heading" className="sq-section-title text-foreground">{t("admin.dash.activityTitle")}</h2>
+            {activity.isLoading && apps.isLoading ? (
+              <div className="mt-4"><RowsSkeleton rows={4} /></div>
+            ) : feed.length === 0 ? (
+              <p className="mt-4 text-sm text-muted-foreground">{t("admin.dash.activityEmpty")}</p>
+            ) : (
+              <ol className="mt-4 space-y-0">
+                {feed.map((f, i) => (
+                  <li key={f.id} className="relative flex gap-3 pb-4 last:pb-0">
+                    {i < feed.length - 1 && <span aria-hidden="true" className="absolute left-[5px] top-4 bottom-0 w-px bg-border" />}
+                    <span aria-hidden="true" className="relative mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full border-2 border-gold bg-card" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-foreground break-words [overflow-wrap:anywhere]">
+                        {f.who && <span className="font-medium">{f.who} · </span>}
+                        {f.text}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{formatRelative(f.at)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <div className="mt-4 border-t border-border/70 pt-3">
+              <FooterLink href="/dashboard/admin/audit-log">{t("admin.dash.fullLog")}</FooterLink>
             </div>
+          </section>
 
-            {/* Stats Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <StatCard
-                title={t("admin.overview.totalStudents")}
-                value={stats?.totalStudents}
-                icon={GraduationCap}
-                color="bg-success/10 text-success"
-                loading={statsLoading}
-              />
-              <StatCard
-                title={t("admin.overview.totalTeachers")}
-                value={stats?.totalTeachers}
-                icon={Users}
-                color="bg-primary/10 text-primary"
-                loading={statsLoading}
-              />
-              <StatCard
-                title={t("admin.overview.activeCourses")}
-                value={stats?.totalCourses}
-                icon={BookOpen}
-                color="bg-chart-5/10 text-chart-5"
-                loading={statsLoading}
-              />
-              <StatCard
-                title={t("admin.overview.pendingApps")}
-                value={stats?.pendingApplications}
-                icon={ClipboardList}
-                color="bg-warning/10 text-warning"
-                loading={statsLoading}
-                sub={pendingCount > 0 ? t("admin.overview.requiresReview") : t("admin.overview.allCaughtUp")}
-              />
+          <AnnouncementsPanel canPost collapsibleComposer title={t("admin.overview.schoolAnnouncements")} limit={5} />
+        </div>
+
+        {/* ── People + transcripts ── */}
+        <div className="grid gap-5 lg:grid-cols-3 [&>*]:min-w-0">
+          <PeopleList
+            title={t("admin.overview.recentStudents")}
+            people={students.data}
+            loading={students.isLoading}
+            empty={t("admin.overview.noStudents")}
+          />
+          <PeopleList
+            title={t("admin.overview.recentTeachers")}
+            people={teachers.data}
+            loading={teachers.isLoading}
+            empty={t("admin.overview.noTeachers")}
+          />
+          <section className="sq-card flex flex-col p-5 sm:p-6" aria-labelledby="transcripts-heading">
+            <p className="sq-label flex items-center gap-2 text-muted-foreground">
+              <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("admin.overview.transcripts")}
+            </p>
+            <h2 id="transcripts-heading" className="mt-2 text-[0.95rem] font-medium text-foreground">{t("admin.overview.transcriptsDesc")}</h2>
+            <div className="mt-auto pt-5">
+              <Button variant="outline" onClick={() => setReleaseOpen(true)} className="gap-2 rounded-full">
+                <Send className="h-4 w-4" aria-hidden="true" />
+                {t("admin.overview.releaseTranscripts")}
+              </Button>
             </div>
-
-            <AnnouncementsPanel canPost title={t("admin.overview.schoolAnnouncements")} limit={5} />
-
-            {/* Quick Actions tiles */}
-            <div>
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-                {t("admin.overview.quickActions")}
-              </h3>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                <Link href="/dashboard/admin/users">
-                  <div className="flex items-center gap-3 p-4 rounded-xl border border-primary/30 bg-primary/10 hover:bg-primary/20 transition-colors cursor-pointer">
-                    <UserPlus className="h-5 w-5 text-primary shrink-0" />
-                    <span className="text-sm font-medium text-primary">{t("admin.overview.inviteTeacher")}</span>
-                  </div>
-                </Link>
-                <Link href="/dashboard/admin/courses">
-                  <div className="flex items-center gap-3 p-4 rounded-xl border border-chart-5/30 bg-chart-5/10 hover:bg-chart-5/20 transition-colors cursor-pointer">
-                    <BookOpen className="h-5 w-5 text-chart-5 shrink-0" />
-                    <span className="text-sm font-medium text-chart-5">{t("admin.overview.createCourse")}</span>
-                  </div>
-                </Link>
-                <Link href="/dashboard/admin/admissions">
-                  <div className="flex items-center gap-3 p-4 rounded-xl border border-warning/30 bg-warning/10 hover:bg-warning/20 transition-colors cursor-pointer">
-                    <ClipboardList className="h-5 w-5 text-warning shrink-0" />
-                    <span className="text-sm font-medium text-warning">{t("admin.overview.manageApplications")}</span>
-                  </div>
-                </Link>
-              </div>
-            </div>
-
-            {/* Recent Students Table */}
-            <Card className="shadow-sm">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="text-base font-semibold">{t("admin.overview.recentStudents")}</CardTitle>
-                    <CardDescription>{t("admin.overview.latestEnrolled")}</CardDescription>
-                  </div>
-                  <Link href="/dashboard/admin/users">
-                    <Button variant="ghost" size="sm" className="text-xs h-7 gap-1">
-                      {t("admin.overview.viewAll")} <ChevronRight className="h-3 w-3" />
-                    </Button>
-                  </Link>
-                </div>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b bg-muted/40">
-                        {[t("admin.overview.colName"), t("admin.overview.colStudentId"), t("admin.overview.colEmail"), t("admin.overview.colRole"), t("admin.overview.colJoined"), t("admin.overview.colStatus")].map((h) => (
-                          <th
-                            key={h}
-                            className="text-left px-4 py-2.5 font-medium text-muted-foreground text-xs uppercase tracking-wide whitespace-nowrap"
-                          >
-                            {h}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {studentsLoading ? (
-                        <TableSkeleton cols={6} />
-                      ) : students.length > 0 ? (
-                        students.map((s) => {
-                          const createdAt = s.createdAt || s.created_at;
-                          const studentId = s.uniqueStudentId || s.unique_student_id;
-                          const first = s.firstName || s.first_name || "";
-                          const last = s.lastName || s.last_name || "";
-                          const avatar = s.avatarUrl || s.avatar_url || "";
-                          return (
-                            <tr
-                              key={s.id}
-                              className="border-b last:border-0 hover:bg-muted/50 transition-colors"
-                            >
-                              <td className="px-4 py-3">
-                                <div className="flex items-center gap-2.5">
-                                  <Avatar className="h-7 w-7 shrink-0">
-                                    <AvatarImage src={avatar} />
-                                    <AvatarFallback className="bg-success/10 text-success text-xs">
-                                      {getInitials(first, last)}
-                                    </AvatarFallback>
-                                  </Avatar>
-                                  <span className="font-medium text-foreground whitespace-nowrap">
-                                    {first} {last}
-                                  </span>
-                                </div>
-                              </td>
-                              <td className="px-4 py-3 text-muted-foreground font-mono text-xs">
-                                {studentId || <span className="text-muted-foreground/60">—</span>}
-                              </td>
-                              <td className="px-4 py-3 text-muted-foreground max-w-[200px] truncate">
-                                {s.email || <span className="text-muted-foreground/60">—</span>}
-                              </td>
-                              <td className="px-4 py-3">
-                                <span
-                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border capitalize ${roleBadgeClass(s.role)}`}
-                                >
-                                  {roleText(s.role)}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-muted-foreground whitespace-nowrap text-xs">
-                                {formatDate(createdAt)}
-                              </td>
-                              <td className="px-4 py-3">
-                                <span
-                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border capitalize ${statusBadgeClass(s.status || "active")}`}
-                                >
-                                  {s.status ? statusText(s.status) : t("admin.overview.statusActive")}
-                                </span>
-                              </td>
-                            </tr>
-                          );
-                        })
-                      ) : (
-                        <tr>
-                          <td
-                            colSpan={6}
-                            className="px-4 py-10 text-center text-muted-foreground text-sm"
-                          >
-                            {t("admin.overview.noStudents")}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Recent Teachers Table */}
-            <Card className="shadow-sm">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="text-base font-semibold">{t("admin.overview.recentTeachers")}</CardTitle>
-                    <CardDescription>{t("admin.overview.teachingStaff")}</CardDescription>
-                  </div>
-                  <Link href="/dashboard/admin/users">
-                    <Button variant="ghost" size="sm" className="text-xs h-7 gap-1">
-                      {t("admin.overview.viewAll")} <ChevronRight className="h-3 w-3" />
-                    </Button>
-                  </Link>
-                </div>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b bg-muted/40">
-                        {[t("admin.overview.colName"), t("admin.overview.colEmail"), t("admin.overview.colCoursesAssigned"), t("admin.overview.colJoined")].map((h) => (
-                          <th
-                            key={h}
-                            className="text-left px-4 py-2.5 font-medium text-muted-foreground text-xs uppercase tracking-wide whitespace-nowrap"
-                          >
-                            {h}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {teachersLoading ? (
-                        <TableSkeleton cols={4} />
-                      ) : teachers.length > 0 ? (
-                        teachers.map((tc) => {
-                          const createdAt = tc.createdAt || tc.created_at;
-                          const first = tc.firstName || tc.first_name || "";
-                          const last = tc.lastName || tc.last_name || "";
-                          const avatar = tc.avatarUrl || tc.avatar_url || "";
-                          return (
-                            <tr
-                              key={tc.id}
-                              className="border-b last:border-0 hover:bg-muted/50 transition-colors"
-                            >
-                              <td className="px-4 py-3">
-                                <div className="flex items-center gap-2.5">
-                                  <Avatar className="h-7 w-7 shrink-0">
-                                    <AvatarImage src={avatar} />
-                                    <AvatarFallback className="bg-primary/10 text-primary text-xs">
-                                      {getInitials(first, last)}
-                                    </AvatarFallback>
-                                  </Avatar>
-                                  <span className="font-medium text-foreground whitespace-nowrap">
-                                    {first} {last}
-                                  </span>
-                                </div>
-                              </td>
-                              <td className="px-4 py-3 text-muted-foreground max-w-[200px] truncate">
-                                {tc.email || <span className="text-muted-foreground/60">—</span>}
-                              </td>
-                              <td className="px-4 py-3 text-center text-muted-foreground">
-                                {tc.courses_count != null ? tc.courses_count : <span className="text-muted-foreground/60">—</span>}
-                              </td>
-                              <td className="px-4 py-3 text-muted-foreground whitespace-nowrap text-xs">
-                                {formatDate(createdAt)}
-                              </td>
-                            </tr>
-                          );
-                        })
-                      ) : (
-                        <tr>
-                          <td
-                            colSpan={4}
-                            className="px-4 py-10 text-center text-muted-foreground text-sm"
-                          >
-                            {t("admin.overview.noTeachers")}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </CardContent>
-            </Card>
-
-          </div>
-
-          {/* Release Transcripts Card */}
-          <div className="mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <GraduationCap className="h-4 w-4" />
-                  {t("admin.overview.transcripts")}
-                </CardTitle>
-                <CardDescription>{t("admin.overview.transcriptsDesc")}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button onClick={() => setReleaseDialogOpen(true)} className="gap-2">
-                  <Send className="h-4 w-4" />
-                  {t("admin.overview.releaseTranscripts")}
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
-
-        </main>
+          </section>
+        </div>
       </div>
 
+      <BulkRemindDialog
+        studentIds={remindIds}
+        title={t("admin.dash.remindOverdueTitle")}
+        onOpenChange={(o) => !o && setRemindIds(null)}
+        onSent={() => overdue.refetch()}
+      />
+
       {/* Release Transcripts Dialog */}
-      <Dialog open={releaseDialogOpen} onOpenChange={setReleaseDialogOpen}>
+      <Dialog open={releaseOpen} onOpenChange={setReleaseOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("admin.overview.releaseTranscripts")}</DialogTitle>
-            <DialogDescription>
-              {t("admin.overview.releaseDesc")}
-            </DialogDescription>
+            <DialogDescription>{t("admin.overview.releaseDesc")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1">
@@ -795,7 +723,7 @@ export default function AdminOverview() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setReleaseDialogOpen(false)} disabled={releasing}>
+            <Button variant="outline" onClick={() => setReleaseOpen(false)} disabled={releasing}>
               {t("common.cancel")}
             </Button>
             <Button onClick={handleReleaseTranscripts} disabled={releasing} className="gap-2">
@@ -805,21 +733,59 @@ export default function AdminOverview() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </AdminLayout>
+  );
+}
 
-      <AgentWidget />
-      <NotesWidget />
-      <StickyNotesLayer />
+function activityText(e: AuditEntry): string {
+  const key = e.action.replace(/\./g, "_");
+  const known = new Set([
+    "user_role_changed",
+    "user_password_reset_sent",
+    "user_password_set_by_admin",
+    "invitation_sent",
+    "deletion_requested",
+    "advanced_setting_updated",
+  ]);
+  const label = known.has(key)
+    ? t(`admin.audit.actions.${key}`)
+    : e.action.split(".").join(" ").replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+  return e.targetName ? `${label}: ${e.targetName}` : label;
+}
 
-      {helpOpen && (
-        <HelpCenter
-          role={(user as any)?.role as "admin" | "super_admin"}
-          onClose={() => setHelpOpen(false)}
-          onStartTour={launchTour}
-        />
+function PeopleList({ title, people, loading, empty }: { title: string; people?: Person[]; loading: boolean; empty: string }) {
+  const list = (people ?? []).slice(0, 4);
+  return (
+    <section className="sq-card flex flex-col p-5 sm:p-6" aria-label={title}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="sq-label text-muted-foreground">{title}</h2>
+        <Link href="/dashboard/admin/users" className="inline-flex min-h-9 items-center text-xs font-medium text-foreground/80 hover:text-foreground hover:underline underline-offset-4">
+          {t("admin.overview.viewAll")}
+        </Link>
+      </div>
+      {loading ? (
+        <div className="mt-3"><RowsSkeleton rows={3} /></div>
+      ) : list.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border/70">
+          {list.map((p) => {
+            const name = personName(p);
+            return (
+              <li key={p.id} className="flex items-center gap-3 py-2.5">
+                <Avatar className="h-8 w-8 shrink-0">
+                  <AvatarImage src={p.avatarUrl || p.avatar_url || ""} alt="" />
+                  <AvatarFallback className="bg-muted text-[11px] font-semibold text-foreground/80">{initials(name)}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-foreground">{name}</p>
+                  {p.email && <p className="truncate text-xs text-muted-foreground">{p.email}</p>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
-      {/* Own shell instead of AdminLayout — the first-login tour (and Help
-          Center's "Start tour") never ran on the admin landing page. */}
-      {showTour && <TourOverlay role={(user as any)?.role as "admin" | "super_admin"} onClose={closeTour} />}
-    </div>
+    </section>
   );
 }

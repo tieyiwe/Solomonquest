@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { clampToViewport, freeSpot, needsPlacement } from "./placement";
 import { X, Pin } from "lucide-react";
 import { useNotes } from "./NotesContext";
 import type { Note } from "./types";
@@ -10,10 +11,34 @@ const MIN_HEIGHT = 160;
 export function StickyNote({ note }: { note: Note }) {
   const { updateNote } = useNotes();
   const [local, setLocal] = useState({ x: note.pos_x, y: note.pos_y, w: note.width, h: note.height });
+  const localRef = useRef(local);
+  localRef.current = local;
   const dragState = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
   const resizeState = useRef<{ startX: number; startY: number; origW: number; origH: number } | null>(null);
   const canEdit = note.permission === "owner" || note.permission === "edit";
   const canMove = note.permission === "owner";
+
+  // Keep the note on screen: place never-placed notes (or ones sitting on the
+  // sidebar) in the content area, and pull notes back in when the window
+  // shrinks. Only the owner's moves are saved.
+  useEffect(() => {
+    const { x, y, w, h } = localRef.current;
+    let next = clampToViewport({ x, y, w, h });
+    if (needsPlacement(x, y)) next = freeSpot([], w, h);
+    if (next.x !== x || next.y !== y) {
+      setLocal((prev) => ({ ...prev, ...next }));
+      if (canMove) updateNote(note.id, { pos_x: next.x, pos_y: next.y });
+    }
+    const onResize = () => {
+      const cur = localRef.current;
+      const c = clampToViewport({ x: cur.x, y: cur.y, w: cur.w, h: cur.h });
+      if (c.x !== cur.x || c.y !== cur.y) setLocal((prev) => ({ ...prev, ...c }));
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+    // Once per note mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [note.id]);
 
   const commitPosition = useCallback((x: number, y: number) => {
     updateNote(note.id, { pos_x: x, pos_y: y });
@@ -35,15 +60,14 @@ export function StickyNote({ note }: { note: Note }) {
     const dy = e.clientY - dragState.current.startY;
     setLocal((prev) => ({
       ...prev,
-      x: Math.max(0, dragState.current!.origX + dx),
-      y: Math.max(0, dragState.current!.origY + dy),
+      ...clampToViewport({ x: dragState.current!.origX + dx, y: dragState.current!.origY + dy, w: prev.w, h: prev.h }),
     }));
   };
 
   const handleDragEnd = () => {
     if (!dragState.current) return;
     dragState.current = null;
-    commitPosition(local.x, local.y);
+    commitPosition(localRef.current.x, localRef.current.y);
   };
 
   const handleResizeStart = (e: React.PointerEvent) => {
@@ -69,7 +93,7 @@ export function StickyNote({ note }: { note: Note }) {
     if (!resizeState.current) return;
     e.stopPropagation();
     resizeState.current = null;
-    commitSize(local.w, local.h);
+    commitSize(localRef.current.w, localRef.current.h);
   };
 
   return (

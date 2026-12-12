@@ -15,7 +15,9 @@
     "staff": "Wafanyakazi",
     "title": "Matangazo",
     "titleLabel": "Kichwa cha tangazo",
-    "titlePlaceholder": "Kichwa"
+    "titlePlaceholder": "Kichwa",
+    "new": "Tangazo jipya",
+    "emptyCanPost": "Bado hakuna matangazo. Chapisha moja kufikia shule nzima."
   },
   "attendance": "Mahudhurio",
   "attendanceSummary": "{{present}} alihudhuria · {{late}} alichelewa · {{absent}} hakuhudhuria",

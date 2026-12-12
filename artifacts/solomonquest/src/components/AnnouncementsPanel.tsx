@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { Loader2, Megaphone, Pin, Send, Trash2 } from "lucide-react";
+import { Loader2, Megaphone, Pin, Plus, Send, Trash2 } from "lucide-react";
 
 // GET /announcements (enrichAnnouncements in routes/announcements.ts).
 interface Announcement {
@@ -50,11 +50,14 @@ export function AnnouncementsPanel({
   canPost = false,
   title,
   limit,
+  collapsibleComposer = false,
 }: {
   courseId?: string;
   canPost?: boolean;
   title?: string;
   limit?: number;
+  /** Show the composer only after "New announcement" is pressed (dashboard). */
+  collapsibleComposer?: boolean;
 }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -62,6 +65,7 @@ export function AnnouncementsPanel({
   const [composeTitle, setComposeTitle] = useState("");
   const [composeBody, setComposeBody] = useState("");
   const [posting, setPosting] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(!collapsibleComposer);
 
   const { data, isLoading } = useQuery<Announcement[]>({
     queryKey: key,
@@ -89,6 +93,7 @@ export function AnnouncementsPanel({
       if (!res.ok) throw new Error(body.error ?? t("people.announcements.postFailed"));
       setComposeTitle("");
       setComposeBody("");
+      if (collapsibleComposer) setComposerOpen(false);
       toast.success(t("people.announcements.posted"));
       queryClient.invalidateQueries({ queryKey: ["announcements"] });
     } catch (err: any) {
@@ -114,16 +119,24 @@ export function AnnouncementsPanel({
   const isAdmin = user?.role === "admin" || user?.role === "super_admin";
 
   return (
-    <Card>
+    <Card className="min-w-0">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
-          <Megaphone className="h-4 w-4 text-primary" aria-hidden="true" />
-          {title ?? t("people.announcements.title")}
-        </CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <CardTitle className="text-base flex items-center gap-2 min-w-0">
+            <Megaphone className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+            <span className="truncate">{title ?? t("people.announcements.title")}</span>
+          </CardTitle>
+          {canPost && collapsibleComposer && !composerOpen && (
+            <Button size="sm" variant="outline" className="h-9 shrink-0 rounded-full gap-1.5" onClick={() => setComposerOpen(true)}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("people.announcements.new")}
+            </Button>
+          )}
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        {canPost && (
-          <div className="space-y-2 rounded-lg border p-3">
+        {canPost && composerOpen && (
+          <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
             <Input
               aria-label={t("people.announcements.titleLabel")}
               placeholder={t("people.announcements.titlePlaceholder")}
@@ -138,7 +151,12 @@ export function AnnouncementsPanel({
               onChange={(e) => setComposeBody(e.target.value)}
               rows={3}
             />
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
+              {collapsibleComposer && (
+                <Button size="sm" variant="ghost" onClick={() => setComposerOpen(false)} disabled={posting}>
+                  {t("common.cancel")}
+                </Button>
+              )}
               <Button size="sm" onClick={post} disabled={posting} className="gap-1.5">
                 {posting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                 {t("people.announcements.post")}
@@ -153,13 +171,13 @@ export function AnnouncementsPanel({
             <Skeleton className="h-14 w-full" />
           </div>
         ) : items.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-4">{t("people.announcements.empty")}</p>
+          <p className="text-sm text-muted-foreground text-center py-6">{canPost ? t("people.announcements.emptyCanPost") : t("people.announcements.empty")}</p>
         ) : (
           <ul className="space-y-3">
             {items.map((a) => (
-              <li key={a.id} className="rounded-lg border p-3">
+              <li key={a.id} className="rounded-xl border border-border/80 p-3.5">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="font-medium text-sm text-foreground flex items-center gap-1.5">
                       {a.isPinned && <Pin className="h-3.5 w-3.5 text-primary shrink-0" aria-label={t("people.announcements.pinned")} />}
                       <span className="truncate">{a.title}</span>
@@ -175,7 +193,7 @@ export function AnnouncementsPanel({
                     </Button>
                   )}
                 </div>
-                {a.content && <p className="text-sm text-foreground/90 mt-2 whitespace-pre-wrap">{a.content}</p>}
+                {a.content && <p className="text-sm text-foreground/90 mt-2 whitespace-pre-wrap break-words">{a.content}</p>}
               </li>
             ))}
           </ul>

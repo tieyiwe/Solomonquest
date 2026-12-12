@@ -92,5 +92,10 @@
     "hoursAgo_other": "saa {{count}} zilizopita",
     "daysAgo_one": "siku {{count}} iliyopita",
     "daysAgo_other": "siku {{count}} zilizopita"
+  },
+  "dock": {
+    "label": "Zana za haraka",
+    "hide": "Ficha zana za haraka",
+    "show": "Onyesha Madokezo na Sol"
   }
 }

@@ -54,6 +54,7 @@ import {
 import { toast } from "sonner";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
+import { BackLink } from "@/components/layout/BackLink";
 
 type ResourceFileType = "file" | "link" | "video" | "document" | "image";
 type Visibility = "all" | "teachers" | "students" | "admin";
@@ -377,14 +378,7 @@ export default function AdminResources() {
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            {t("admin.resources.backToDashboard")}
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin" label={t("admin.resources.backToDashboard")} />
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

@@ -92,5 +92,10 @@
     "hoursAgo_other": "il y a {{count}} h",
     "daysAgo_one": "il y a {{count}} jour",
     "daysAgo_other": "il y a {{count}} jours"
+  },
+  "dock": {
+    "label": "Outils rapides",
+    "hide": "Ranger les outils rapides",
+    "show": "Afficher Notes et Sol"
   }
 }

@@ -52,6 +52,7 @@ import { navIconActive, navIconIdle, navItemClass } from "@/components/layout/na
 import { t } from "@/i18n";
 import { formatDate, formatDateTime } from "@/i18n/format";
 import { isEnglish, roleText } from "./i18nHelpers";
+import { BackLink } from "@/components/layout/BackLink";
 
 // ─── apiFetch ─────────────────────────────────────────────────────────────────
 
@@ -433,14 +434,7 @@ export default function AdminAnalytics() {
         </header>
 
         <main className="flex-1 overflow-y-auto">
-          <div className="px-6 pt-4 pb-0">
-            <Link href="/dashboard/admin">
-              <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-                <ArrowLeft className="h-4 w-4" />
-                {t("admin.analytics.backToDashboard")}
-              </button>
-            </Link>
-          </div>
+          <BackLink href="/dashboard/admin" label={t("admin.analytics.backToDashboard")} />
           <div className="max-w-7xl mx-auto p-4 md:p-6 lg:p-8 space-y-8">
 
             <div>

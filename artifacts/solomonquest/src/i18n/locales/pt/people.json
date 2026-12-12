@@ -15,7 +15,9 @@
     "staff": "Equipe",
     "title": "Avisos",
     "titleLabel": "Título do aviso",
-    "titlePlaceholder": "Título"
+    "titlePlaceholder": "Título",
+    "new": "Novo aviso",
+    "emptyCanPost": "Nenhum aviso ainda. Publique um para falar com toda a escola."
   },
   "attendance": "Frequência",
   "attendanceSummary": "{{present}} presenças · {{late}} atrasos · {{absent}} faltas",

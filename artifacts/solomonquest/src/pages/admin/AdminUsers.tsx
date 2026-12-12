@@ -78,6 +78,7 @@ import { Rich } from "@/components/accounting/Rich";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
 import { isEnglish, roleText } from "./i18nHelpers";
+import { BackLink } from "@/components/layout/BackLink";
 
 function getInitials(firstName?: string | null, lastName?: string | null) {
   return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase() || "U";
@@ -1204,14 +1205,7 @@ export default function AdminUsers() {
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            {t("admin.users.backToDashboard")}
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin" label={t("admin.users.backToDashboard")} />
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

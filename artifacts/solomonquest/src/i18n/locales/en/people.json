@@ -15,7 +15,9 @@
     "staff": "Staff",
     "title": "Announcements",
     "titleLabel": "Announcement title",
-    "titlePlaceholder": "Title"
+    "titlePlaceholder": "Title",
+    "new": "New announcement",
+    "emptyCanPost": "No announcements yet. Post one to reach the whole school."
   },
   "attendance": "Attendance",
   "attendanceSummary": "{{present}} present · {{late}} late · {{absent}} absent",

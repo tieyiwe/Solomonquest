@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import type { Note } from "./types";
+import { freeSpot } from "./placement";
 import { t } from "@/i18n";
 
 async function authedFetch(path: string, init?: RequestInit) {
@@ -32,6 +33,8 @@ export function NotesProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
+  const notesRef = useRef<Note[]>([]);
+  notesRef.current = notes;
 
   const refresh = useCallback(async () => {
     if (!user) return;
@@ -59,17 +62,28 @@ export function NotesProvider({ children }: { children: ReactNode }) {
 
   const createNote = useCallback(async (): Promise<Note | null> => {
     try {
+      // Start new notes in a free spot inside the content area (the DB
+      // default of 80,80 lands on the sidebar menu).
+      const pos = freeSpot(
+        notesRef.current.filter((n) => n.is_sticky).map((n) => ({ x: n.pos_x, y: n.pos_y, w: n.width, h: n.height })),
+      );
       const res = await authedFetch("/api/notes", {
         method: "POST",
-        body: JSON.stringify({ title: "", content: "" }),
+        body: JSON.stringify({ title: "", content: "", pos_x: pos.x, pos_y: pos.y }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         toast.error(data?.error ?? t("notes.createFailedStatus", { status: res.status }));
         return null;
       }
-      setNotes((prev) => [data, ...prev]);
-      return data as Note;
+      let note = data as Note;
+      if (note && note.id && (note.pos_x !== pos.x || note.pos_y !== pos.y)) {
+        // An API that ignores the position on create: set it right after.
+        note = { ...note, pos_x: pos.x, pos_y: pos.y };
+        authedFetch(`/api/notes/${note.id}`, { method: "PATCH", body: JSON.stringify({ pos_x: pos.x, pos_y: pos.y }) }).catch(() => {});
+      }
+      setNotes((prev) => [note, ...prev]);
+      return note;
     } catch {
       toast.error(t("notes.createFailed"));
       return null;

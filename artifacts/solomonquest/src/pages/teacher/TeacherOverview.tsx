@@ -7,8 +7,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { NotificationBell } from "@/components/NotificationBell";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
-import { AgentWidget } from "@/components/agent/AgentWidget";
-import { NotesWidget } from "@/components/notes/NotesWidget";
+import { FloatingDock, HeaderDock } from "@/components/layout/FloatingDock";
 import { StickyNotesLayer } from "@/components/notes/StickyNotesLayer";
 import { HelpCenter } from "@/components/lazyOverlays";
 import { TourOverlay, useTour } from "@/components/lazyOverlays";
@@ -339,13 +338,14 @@ export default function TeacherOverview() {
             <Calendar className="h-3.5 w-3.5" />
             {fmtDate(new Date())}
           </div>
+          <HeaderDock />
           <NotificationBell />
           <ProfileMenu />
         </header>
 
         {/* Page Body */}
         <main className="flex-1 overflow-y-auto">
-          <div className="max-w-7xl mx-auto p-4 md:p-6 lg:p-8 space-y-8">
+          <div className="max-w-7xl mx-auto p-4 md:p-6 lg:p-8 space-y-8 sq-dock-pad sq-dock-solo">
 
             {/* Welcome */}
             <div>
@@ -572,8 +572,7 @@ export default function TeacherOverview() {
         </main>
       </div>
 
-      <AgentWidget />
-      <NotesWidget />
+      <FloatingDock bottomNav={false} />
       <StickyNotesLayer />
 
       {helpOpen && (

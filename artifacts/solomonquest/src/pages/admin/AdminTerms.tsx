@@ -44,7 +44,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { ArrowLeft, CalendarRange, Plus, Pencil, Trash2, Loader2, Users } from "lucide-react";
+import { BackLink } from "@/components/layout/BackLink";
+import { CalendarRange, Plus, Pencil, Trash2, Loader2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
@@ -300,19 +301,11 @@ export default function AdminTerms() {
 
   return (
     <RoleLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href={dashboardPathForRole(user?.role)}>
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            {t("admin.terms.backToDashboard")}
-          </button>
-        </Link>
-      </div>
+      <BackLink href={dashboardPathForRole(user?.role)} label={t("admin.terms.backToDashboard")} />
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-              <CalendarRange className="h-6 w-6" />
               {t("admin.terms.title")}
             </h1>
             <p className="text-muted-foreground mt-0.5">

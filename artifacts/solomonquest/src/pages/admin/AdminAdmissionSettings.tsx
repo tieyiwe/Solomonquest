@@ -37,6 +37,7 @@ import {
 } from "@/lib/admissions";
 import { Rich } from "@/components/accounting/Rich";
 import { t } from "@/i18n";
+import { BackLink } from "@/components/layout/BackLink";
 
 interface StripeView {
   platformConfigured: boolean;
@@ -641,14 +642,7 @@ export default function AdminAdmissionSettings() {
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin/admissions">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            {t("admin.admissionSettings.backToAdmissions")}
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin/admissions" label={t("admin.admissionSettings.backToAdmissions")} />
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.admissionSettings.title")}</h1>
