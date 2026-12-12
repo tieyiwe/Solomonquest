@@ -350,5 +350,16 @@
     "platform-settings": "Mipangilio ya jukwaa",
     "advanced-settings": "Mipangilio ya kina",
     "profile": "Wasifu"
+  },
+  "purge": {
+    "button": "Futa kabisa",
+    "title": "Futa shule kabisa",
+    "body": "Hii inaondoa {{name}} na kila kitu ndani yake: kozi, kazi, mawasilisho, alama, gumzo, jukwaa, kumbukumbu za ada na mipangilio. Watu wanabaki na akaunti zao na wanaweza kujiunga na shule nyingine. Anwani ya wavuti ya shule inakuwa huru kwa shule mpya.",
+    "warning": "Hatua hii haiwezi kutenduliwa.",
+    "typeName": "Andika {{name}} ili kuthibitisha:",
+    "confirm": "Futa kabisa",
+    "deleting": "Inafuta…",
+    "done": "{{name}} imefutwa kabisa.",
+    "failed": "Imeshindwa kufuta shule. Hakuna kilichobadilishwa."
   }
 }

@@ -1619,6 +1619,94 @@ router.post(
   }
 );
 
+// POST /super-admin/archive/:id/delete-permanently { confirmName }
+// Permanently removes an archived school and everything that belongs to it
+// (courses, assignments, submissions, chat, tuition records...), freeing its
+// web address. Members keep their accounts without a school. Irreversible.
+router.post(
+  "/super-admin/archive/:id/delete-permanently",
+  requireAuth,
+  requireSuperAdmin,
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const confirmName = String((req.body as { confirmName?: unknown } | undefined)?.confirmName ?? "").trim();
+
+      const { data: entry } = await supabaseAdmin
+        .from("school_archive")
+        .select("id, school_id, school_data, restored_at, permanently_deleted_at")
+        .eq("id", id)
+        .maybeSingle();
+      if (!entry || entry.restored_at || entry.permanently_deleted_at) {
+        res.status(404).json({ error: "Archive entry not found" });
+        return;
+      }
+
+      const { data: school } = await supabaseAdmin
+        .from("schools")
+        .select("id, name, slug, deleted_at")
+        .eq("id", entry.school_id)
+        .maybeSingle();
+      const name = String(school?.name ?? (entry.school_data as Record<string, unknown>)?.name ?? "");
+      if (school && !school.deleted_at) {
+        res.status(400).json({ error: "Only archived schools can be deleted permanently" });
+        return;
+      }
+      if (!confirmName || confirmName.toLowerCase() !== name.trim().toLowerCase()) {
+        res.status(400).json({ error: "Type the school's name exactly to confirm" });
+        return;
+      }
+
+      let counts: unknown = null;
+      if (school) {
+        const { data, error } = await supabaseAdmin.rpc("purge_school", { p_school: school.id });
+        if (error) {
+          req.log?.error?.({ err: error.message }, "purge_school failed");
+          const missing = /function .*purge_school|does not exist/i.test(error.message);
+          res.status(missing ? 503 : 500).json({
+            error: missing
+              ? "Run purge-tools.sql in the Supabase SQL editor first."
+              : "Could not delete the school. Nothing was changed.",
+          });
+          return;
+        }
+        counts = data;
+
+        // Best-effort: remove the school's uploaded logo/branding images.
+        try {
+          const prefix = `school-logos/${school.id}`;
+          const { data: files } = await supabaseAdmin.storage.from("school-assets").list(prefix, { limit: 1000 });
+          if (files?.length) {
+            await supabaseAdmin.storage.from("school-assets").remove(files.map((f) => `${prefix}/${f.name}`));
+          }
+        } catch {
+          /* storage cleanup is optional */
+        }
+      }
+
+      await supabaseAdmin
+        .from("school_archive")
+        .update({ permanently_deleted_at: new Date().toISOString() })
+        .eq("id", id);
+
+      await auditLog({
+        actorId: req.userId,
+        action: "school_permanently_deleted",
+        targetType: "school",
+        targetId: String(entry.school_id),
+        targetName: name,
+        details: { archive_id: id, slug: school?.slug ?? null, rows: counts },
+        ipAddress: req.ip,
+      });
+
+      res.json({ success: true });
+    } catch (err) {
+      console.error("Permanent delete error:", err);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
 // ─── Platform Settings ────────────────────────────────────────────────────────
 router.get(
   "/super-admin/platform-settings",

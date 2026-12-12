@@ -350,5 +350,16 @@
     "platform-settings": "Configurações da plataforma",
     "advanced-settings": "Configurações avançadas",
     "profile": "Perfil"
+  },
+  "purge": {
+    "button": "Excluir definitivamente",
+    "title": "Excluir escola definitivamente",
+    "body": "Isto remove {{name}} e tudo o que ela contém: cursos, tarefas, entregas, notas, chat, fórum, registros de mensalidades e configurações. As pessoas mantêm suas contas e podem entrar em outra escola. O endereço da escola fica livre para uma nova escola.",
+    "warning": "Esta ação não pode ser desfeita.",
+    "typeName": "Digite {{name}} para confirmar:",
+    "confirm": "Excluir definitivamente",
+    "deleting": "Excluindo…",
+    "done": "{{name}} foi excluída definitivamente.",
+    "failed": "Não foi possível excluir a escola. Nada foi alterado."
   }
 }

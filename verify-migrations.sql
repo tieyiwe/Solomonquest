@@ -320,7 +320,11 @@ select * from (values
 
   ('private-files.sql: submission-files + chat-attachments buckets private',
     (select count(*) from storage.buckets
-      where id in ('submission-files', 'chat-attachments') and not public) = 2)
+      where id in ('submission-files', 'chat-attachments') and not public) = 2),
+
+  ('purge-tools.sql: purge_school + purge_test_users',
+    exists (select 1 from pg_proc where proname='purge_school')
+    and exists (select 1 from pg_proc where proname='purge_test_users'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

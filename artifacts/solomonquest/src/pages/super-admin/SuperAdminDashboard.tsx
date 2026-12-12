@@ -502,6 +502,9 @@ export default function SuperAdminDashboard() {
   const [archive, setArchive] = useState<ArchiveEntry[]>([]);
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [restoreDialog, setRestoreDialog] = useState<ArchiveEntry | null>(null);
+  const [purgeDialog, setPurgeDialog] = useState<ArchiveEntry | null>(null);
+  const [purgeConfirm, setPurgeConfirm] = useState("");
+  const [purging, setPurging] = useState(false);
 
   // Audit Log
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
@@ -937,6 +940,29 @@ export default function SuperAdminDashboard() {
       fetchArchive();
     } catch {
       toast.error(t("superAdmin.failedToRestoreSchool"));
+    }
+  };
+
+  const handlePurge = async () => {
+    if (!purgeDialog) return;
+    setPurging(true);
+    try {
+      const res = await apiFetch(`/api/super-admin/archive/${purgeDialog.id}/delete-permanently`, {
+        method: "POST",
+        body: JSON.stringify({ confirmName: purgeConfirm }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error || t("superAdmin.purge.failed"));
+      }
+      toast.success(t("superAdmin.purge.done", { name: String(purgeDialog.schoolName ?? "") }));
+      setPurgeDialog(null);
+      setPurgeConfirm("");
+      fetchArchive();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("superAdmin.purge.failed"));
+    } finally {
+      setPurging(false);
     }
   };
 
@@ -1928,15 +1954,29 @@ export default function SuperAdminDashboard() {
                           )}
                         </td>
                         <td className="px-4 py-3">
-                          {!entry.expired && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {!entry.expired && (
+                              <Button
+                                size="sm"
+                                className="h-7 text-xs bg-primary hover:bg-primary/90 text-primary-foreground"
+                                onClick={() => setRestoreDialog(entry)}
+                              >
+                                {t("superAdmin.restore")}
+                              </Button>
+                            )}
                             <Button
                               size="sm"
-                              className="h-7 text-xs bg-primary hover:bg-primary/90 text-primary-foreground"
-                              onClick={() => setRestoreDialog(entry)}
+                              variant="outline"
+                              className="h-7 text-xs border-destructive/40 text-destructive hover:bg-destructive/10"
+                              onClick={() => {
+                                setPurgeConfirm("");
+                                setPurgeDialog(entry);
+                              }}
+                              data-testid="archive-delete-permanently"
                             >
-                              {t("superAdmin.restore")}
+                              {t("superAdmin.purge.button")}
                             </Button>
-                          )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -2699,6 +2739,35 @@ export default function SuperAdminDashboard() {
             </Button>
             <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleExecuteDeletion}>
               {t("superAdmin.executeDeletion")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Permanently delete an archived school */}
+      <Dialog open={!!purgeDialog} onOpenChange={(o) => { if (!o && !purging) setPurgeDialog(null); }}>
+        <DialogContent className="bg-card border-border text-foreground">
+          <DialogHeader>
+            <DialogTitle>{t("superAdmin.purge.title")}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm text-foreground/80">
+            <p>{tRich("superAdmin.purge.body", { name: <strong>{purgeDialog?.schoolName}</strong> })}</p>
+            <p className="font-medium text-destructive">{t("superAdmin.purge.warning")}</p>
+            <label className="block space-y-1.5">
+              <span>{tRich("superAdmin.purge.typeName", { name: <strong>{purgeDialog?.schoolName}</strong> })}</span>
+              <Input value={purgeConfirm} onChange={(e) => setPurgeConfirm(e.target.value)} autoComplete="off" />
+            </label>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" className="border-input text-foreground/80" onClick={() => setPurgeDialog(null)} disabled={purging}>
+              {t("superAdmin.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handlePurge}
+              disabled={purging || purgeConfirm.trim().toLowerCase() !== String(purgeDialog?.schoolName ?? "").trim().toLowerCase()}
+            >
+              {purging ? t("superAdmin.purge.deleting") : t("superAdmin.purge.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>

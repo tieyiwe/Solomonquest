@@ -350,5 +350,16 @@
     "platform-settings": "platform settings",
     "advanced-settings": "advanced settings",
     "profile": "profile"
+  },
+  "purge": {
+    "button": "Delete permanently",
+    "title": "Delete school permanently",
+    "body": "This removes {{name}} and everything in it: courses, assignments, submissions, grades, chat, forum, tuition records and settings. People keep their accounts and can join another school. Its web address becomes free for a new school.",
+    "warning": "This can't be undone.",
+    "typeName": "Type {{name}} to confirm:",
+    "confirm": "Delete permanently",
+    "deleting": "Deleting…",
+    "done": "{{name}} was deleted permanently.",
+    "failed": "Couldn't delete the school. Nothing was changed."
   }
 }

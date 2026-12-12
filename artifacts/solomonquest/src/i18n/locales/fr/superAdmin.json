@@ -350,5 +350,16 @@
     "platform-settings": "Paramètres de la plateforme",
     "advanced-settings": "Paramètres avancés",
     "profile": "Profil"
+  },
+  "purge": {
+    "button": "Supprimer définitivement",
+    "title": "Supprimer l'école définitivement",
+    "body": "Cette action supprime {{name}} et tout son contenu : cours, devoirs, rendus, notes, discussions, forum, frais de scolarité et paramètres. Les personnes conservent leur compte et peuvent rejoindre une autre école. L'adresse web de l'école devient disponible pour une nouvelle école.",
+    "warning": "Cette action est irréversible.",
+    "typeName": "Saisissez {{name}} pour confirmer :",
+    "confirm": "Supprimer définitivement",
+    "deleting": "Suppression…",
+    "done": "{{name}} a été supprimée définitivement.",
+    "failed": "Impossible de supprimer l'école. Rien n'a été modifié."
   }
 }
