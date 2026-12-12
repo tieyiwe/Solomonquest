@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
+import { OnlineNowCard } from "@/components/activity/OnlineNowCard";
 import { BulkRemindDialog } from "@/components/accounting/BulkRemindDialog";
 import { apiJson, money } from "@/components/accounting/shared";
 import { useAuth } from "@/contexts/AuthContext";
@@ -658,7 +659,8 @@ export default function AdminOverview() {
         </div>
 
         {/* ── People + transcripts ── */}
-        <div className="grid gap-5 lg:grid-cols-3 [&>*]:min-w-0">
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
+          <OnlineNowCard />
           <PeopleList
             title={t("admin.overview.recentStudents")}
             people={students.data}

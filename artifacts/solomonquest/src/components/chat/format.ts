@@ -1,12 +1,12 @@
 import { hasKey, t } from "@/i18n";
 import { formatDate, formatNumber } from "@/i18n/format";
-// Kept in lockstep with the presence ping cadence in ChatPage (ping every
-// 7 min while visible, so a still-open tab is at most one missed ping away).
-/** Someone counts as online if their last presence ping is newer than this.
- *  Must stay comfortably above PRESENCE_PING_MS (ChatPage pings at that
- *  cadence while the tab is visible). */
+/** Chat shows someone as online if they were seen within this window. The
+ *  app-wide heartbeat (PresenceHeartbeat) pings every PRESENCE_PING_MS while
+ *  a tab is visible and the API records every authenticated request, so a
+ *  still-open tab is well inside it. (The admin "Online now" view uses a
+ *  stricter 5 minutes.) */
 export const ONLINE_THRESHOLD_MS = 15 * 60 * 1000;
-export const PRESENCE_PING_MS = 7 * 60 * 1000;
+export const PRESENCE_PING_MS = 4 * 60 * 1000;
 export const EDIT_WINDOW_MS = 3 * 60 * 1000;
 /** Consecutive messages from one sender within this gap render as one group. */
 export const GROUP_GAP_MS = 5 * 60 * 1000;

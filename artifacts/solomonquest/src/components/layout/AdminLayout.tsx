@@ -34,6 +34,7 @@ import {
   Upload,
   Library,
   Mail,
+  Activity,
 } from "lucide-react";
 import { TourOverlay, useTour } from "@/components/lazyOverlays";
 import { HelpCenter } from "@/components/lazyOverlays";
@@ -66,6 +67,7 @@ function getAdminLinks() {
   { href: "/dashboard/admin/question-banks", label: t("nav.questionBanks"), icon: Library },
   { href: "/dashboard/admin/bulk-import", label: t("nav.bulkImport"), icon: Upload },
   { href: "/dashboard/admin/analytics", label: t("nav.analytics"), icon: BarChart2 },
+  { href: "/dashboard/admin/activity", label: t("nav.activity"), icon: Activity },
   { href: "/dashboard/admin/at-risk", label: t("nav.atRisk"), icon: AlertTriangle },
   { href: "/dashboard/admin/audit-log", label: t("nav.auditLog"), icon: History },
   { href: "/chat", label: t("nav.chat"), icon: MessageSquare },
@@ -80,7 +82,7 @@ function getAdminLinks() {
 
 // Sidebar sections (display grouping only — routes and order of adminLinks are unchanged).
 const NAV_GROUPS: { labelKey: string; hrefs: string[] }[] = [
-  { labelKey: "nav.groups.overview", hrefs: ["/dashboard/admin", "/calendar", "/dashboard/admin/analytics"] },
+  { labelKey: "nav.groups.overview", hrefs: ["/dashboard/admin", "/calendar", "/dashboard/admin/analytics", "/dashboard/admin/activity"] },
   {
     labelKey: "nav.groups.academics",
     hrefs: [
