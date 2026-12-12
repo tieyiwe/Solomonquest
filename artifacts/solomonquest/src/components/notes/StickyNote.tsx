@@ -98,7 +98,7 @@ export function StickyNote({ note }: { note: Note }) {
 
   return (
     <div
-      className="fixed z-30 rounded-lg shadow-xl border border-black/10 flex flex-col overflow-hidden"
+      className="fixed z-30 rounded-lg shadow-xl border border-black/10 flex flex-col overflow-hidden text-[#1c2333] print:hidden"
       style={{ left: local.x, top: local.y, width: local.w, height: local.h, background: note.color }}
     >
       <div
@@ -108,15 +108,16 @@ export function StickyNote({ note }: { note: Note }) {
         className={`flex items-center justify-between px-2.5 py-1.5 shrink-0 ${canMove ? "cursor-move" : ""}`}
         style={{ background: "rgba(0,0,0,0.06)" }}
       >
-        <div className="flex items-center gap-1.5 text-xs font-medium text-foreground/80 truncate">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-[#1c2333]/80 truncate">
           <Pin className="h-3 w-3 shrink-0" />
           <span className="truncate">{note.title || t("notes.stickyNote")}</span>
         </div>
         {note.permission === "owner" && (
           <button
             onClick={() => updateNote(note.id, { is_sticky: false })}
-            className="text-muted-foreground hover:text-foreground shrink-0"
+            className="rounded p-0.5 text-[#1c2333]/60 hover:text-[#1c2333] shrink-0"
             title={t("notes.unpin")}
+            aria-label={t("notes.unpin")}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -128,7 +129,7 @@ export function StickyNote({ note }: { note: Note }) {
         onChange={(e) => canEdit && updateNote(note.id, { content: e.target.value })}
         readOnly={!canEdit}
         placeholder={t("notes.writeSomething")}
-        className="flex-1 resize-none bg-transparent p-2.5 text-sm outline-none placeholder:text-muted-foreground/70"
+        className="flex-1 resize-none bg-transparent p-2.5 text-sm outline-none text-[#1c2333] placeholder:text-[#1c2333]/50"
       />
 
       {canMove && (

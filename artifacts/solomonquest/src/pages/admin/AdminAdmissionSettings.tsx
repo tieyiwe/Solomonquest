@@ -645,7 +645,7 @@ export default function AdminAdmissionSettings() {
       <BackLink href="/dashboard/admin/admissions" label={t("admin.admissionSettings.backToAdmissions")} />
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.admissionSettings.title")}</h1>
+          <h1>{t("admin.admissionSettings.title")}</h1>
           <p className="text-muted-foreground mt-0.5">{t("admin.admissionSettings.subtitle")}</p>
         </div>
         {isLoading ? (

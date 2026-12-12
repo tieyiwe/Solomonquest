@@ -130,9 +130,7 @@ export default function AdminAuditLog() {
       <BackLink href="/dashboard/admin" label={t("admin.audit.backToDashboard")} />
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <History className="h-6 w-6" />
-            {t("admin.audit.title")}
+          <h1>{t("admin.audit.title")}
           </h1>
           <p className="text-muted-foreground mt-0.5">
             {t("admin.audit.subtitle")}

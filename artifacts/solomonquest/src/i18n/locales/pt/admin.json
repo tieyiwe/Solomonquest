@@ -183,7 +183,9 @@
     "waivedWhen": "Isenta {{when}}.",
     "waivedWhenReason": "Isenta {{when}}: {{reason}}",
     "waiverPlaceholder": "ex.: Candidato a bolsa",
-    "waiverReason": "Motivo da isenção (opcional, interno)"
+    "waiverReason": "Motivo da isenção (opcional, interno)",
+    "filterByStatus": "Filtrar inscrições por status",
+    "noneClosedNext": "As inscrições estão fechadas. Abra-as quando quiser e as famílias poderão se inscrever pela página da escola."
   },
   "analytics": {
     "actions": {
@@ -1506,7 +1508,12 @@
     "viewAsDesc": "Você entrará como este {{role}} até clicar em \"Voltar ao admin\" no aviso no topo da página. Assim você confere exatamente o que a pessoa vê.",
     "viewAsFailed": "Não foi possível iniciar a visualização como usuário",
     "viewAsName": "Ver como {{name}}",
-    "viewAsTitle": "Ver o app como {{name}}?"
+    "viewAsTitle": "Ver o app como {{name}}?",
+    "actionsFor": "Mais ações para {{name}}",
+    "viewDetails": "Ver detalhes",
+    "openTranscript": "Abrir histórico",
+    "showingCount_one": "{{count}} pessoa",
+    "showingCount_other": "{{count}} pessoas"
   },
   "dash": {
     "goodMorning": "Bom dia, {{name}}",

@@ -183,7 +183,9 @@
     "waivedWhen": "Waived {{when}}.",
     "waivedWhenReason": "Waived {{when}}: {{reason}}",
     "waiverPlaceholder": "e.g. Scholarship applicant",
-    "waiverReason": "Reason for waiving (optional, internal)"
+    "waiverReason": "Reason for waiving (optional, internal)",
+    "filterByStatus": "Filter applications by status",
+    "noneClosedNext": "Applications are closed. Open them when you're ready and families can apply from your school page."
   },
   "analytics": {
     "actions": {
@@ -1506,7 +1508,12 @@
     "viewAsDesc": "You'll be signed in as this {{role}} until you click \"Return to Admin\" in the banner at the top of the page. This lets you check exactly what they see.",
     "viewAsFailed": "Failed to start view-as session",
     "viewAsName": "View As {{name}}",
-    "viewAsTitle": "View the app as {{name}}?"
+    "viewAsTitle": "View the app as {{name}}?",
+    "actionsFor": "More actions for {{name}}",
+    "viewDetails": "View details",
+    "openTranscript": "Open transcript",
+    "showingCount_one": "{{count}} person",
+    "showingCount_other": "{{count}} people"
   },
   "dash": {
     "goodMorning": "Good morning, {{name}}",

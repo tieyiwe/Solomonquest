@@ -183,7 +183,9 @@
     "waivedWhen": "Exonérés {{when}}.",
     "waivedWhenReason": "Exonérés {{when}} : {{reason}}",
     "waiverPlaceholder": "ex. : Candidat boursier",
-    "waiverReason": "Motif de l'exonération (facultatif, interne)"
+    "waiverReason": "Motif de l'exonération (facultatif, interne)",
+    "filterByStatus": "Filtrer les candidatures par statut",
+    "noneClosedNext": "Les candidatures sont fermées. Ouvrez-les quand vous êtes prêt : les familles pourront postuler depuis la page de votre école."
   },
   "analytics": {
     "actions": {
@@ -1506,7 +1508,12 @@
     "viewAsDesc": "Vous serez connecté en tant que ce {{role}} jusqu'à ce que vous cliquiez sur « Retour à l'administration » dans le bandeau en haut de la page. Vous verrez exactement ce que la personne voit.",
     "viewAsFailed": "Impossible de démarrer la vue en tant qu'utilisateur",
     "viewAsName": "Voir en tant que {{name}}",
-    "viewAsTitle": "Voir l'application en tant que {{name}} ?"
+    "viewAsTitle": "Voir l'application en tant que {{name}} ?",
+    "actionsFor": "Autres actions pour {{name}}",
+    "viewDetails": "Voir le détail",
+    "openTranscript": "Ouvrir le relevé de notes",
+    "showingCount_one": "{{count}} personne",
+    "showingCount_other": "{{count}} personnes"
   },
   "dash": {
     "goodMorning": "Bonjour, {{name}}",

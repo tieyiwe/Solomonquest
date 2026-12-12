@@ -183,7 +183,9 @@
     "waivedWhen": "Exenta {{when}}.",
     "waivedWhenReason": "Exenta {{when}}: {{reason}}",
     "waiverPlaceholder": "p. ej.: Solicitante de beca",
-    "waiverReason": "Motivo de la exención (opcional, interno)"
+    "waiverReason": "Motivo de la exención (opcional, interno)",
+    "filterByStatus": "Filtrar solicitudes por estado",
+    "noneClosedNext": "Las solicitudes están cerradas. Ábrelas cuando quieras y las familias podrán postularse desde la página de tu escuela."
   },
   "analytics": {
     "actions": {
@@ -1506,7 +1508,12 @@
     "viewAsDesc": "Iniciará sesión como este {{role}} hasta que haga clic en \"Volver a administración\" en el aviso superior de la página. Así verá exactamente lo que ve esa persona.",
     "viewAsFailed": "No se pudo iniciar la vista como usuario",
     "viewAsName": "Ver como {{name}}",
-    "viewAsTitle": "¿Ver la aplicación como {{name}}?"
+    "viewAsTitle": "¿Ver la aplicación como {{name}}?",
+    "actionsFor": "Más acciones para {{name}}",
+    "viewDetails": "Ver detalles",
+    "openTranscript": "Abrir expediente",
+    "showingCount_one": "{{count}} persona",
+    "showingCount_other": "{{count}} personas"
   },
   "dash": {
     "goodMorning": "Buenos días, {{name}}",

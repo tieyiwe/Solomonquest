@@ -473,7 +473,7 @@ export default function AdminDangerZone() {
       <BackLink href="/dashboard/admin" label={t("admin.danger.backToDashboard")} />
       <div className="space-y-6 max-w-2xl">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.danger.title")}</h1>
+          <h1>{t("admin.danger.title")}</h1>
           <p className="text-muted-foreground mt-0.5">
             {t("admin.danger.subtitle")}
           </p>

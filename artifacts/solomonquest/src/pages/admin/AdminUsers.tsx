@@ -70,7 +70,17 @@ import {
   Trash2,
   Archive,
   ArchiveRestore,
+  MoreHorizontal,
+  UserRound,
+  FileText,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { EmptyState } from "@/components/common/States";
@@ -100,8 +110,15 @@ function roleBadge(role?: string | null) {
   }
 }
 
-function PasswordResetButton({ userId, userName }: { userId: string; userName: string }) {
+interface ControlledProps {
+  /** Controlled open state (from the row's actions menu); no trigger button is drawn. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+function PasswordResetButton({ userId, userName, open, onOpenChange }: { userId: string; userName: string } & ControlledProps) {
   const [loading, setLoading] = useState(false);
+  const controlled = open !== undefined;
 
   const handleReset = async () => {
     setLoading(true);
@@ -121,13 +138,15 @@ function PasswordResetButton({ userId, userName }: { userId: string; userName: s
   };
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-8 text-muted-foreground hover:text-foreground">
-          <KeyRound className="h-3.5 w-3.5 mr-1.5" />
-          {t("admin.users.resetPassword")}
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog {...(controlled ? { open, onOpenChange } : {})}>
+      {!controlled && (
+        <AlertDialogTrigger asChild>
+          <Button variant="ghost" size="sm" className="h-8 text-muted-foreground hover:text-foreground">
+            <KeyRound className="h-3.5 w-3.5 mr-1.5" />
+            {t("admin.users.resetPassword")}
+          </Button>
+        </AlertDialogTrigger>
+      )}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("admin.users.resetTitle")}</AlertDialogTitle>
@@ -227,8 +246,9 @@ function TestModeToggle({
   );
 }
 
-function ViewAsButton({ userId, userName, role }: { userId: string; userName: string; role: string }) {
+function ViewAsButton({ userId, userName, role, open, onOpenChange }: { userId: string; userName: string; role: string } & ControlledProps) {
   const [loading, setLoading] = useState(false);
+  const controlled = open !== undefined;
 
   const handleViewAs = async () => {
     setLoading(true);
@@ -242,13 +262,15 @@ function ViewAsButton({ userId, userName, role }: { userId: string; userName: st
   };
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-8 text-muted-foreground hover:text-foreground">
-          <Eye className="h-3.5 w-3.5 mr-1.5" />
-          {t("admin.users.viewAs")}
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog {...(controlled ? { open, onOpenChange } : {})}>
+      {!controlled && (
+        <AlertDialogTrigger asChild>
+          <Button variant="ghost" size="sm" className="h-8 text-muted-foreground hover:text-foreground">
+            <Eye className="h-3.5 w-3.5 mr-1.5" />
+            {t("admin.users.viewAs")}
+          </Button>
+        </AlertDialogTrigger>
+      )}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("admin.users.viewAsTitle", { name: userName })}</AlertDialogTitle>
@@ -268,8 +290,16 @@ function ViewAsButton({ userId, userName, role }: { userId: string; userName: st
   );
 }
 
-function AddToProgramButton({ studentId, studentName }: { studentId: string; studentName: string }) {
-  const [open, setOpen] = useState(false);
+function AddToProgramButton({
+  studentId,
+  studentName,
+  open: openProp,
+  onOpenChange,
+}: { studentId: string; studentName: string } & ControlledProps) {
+  const [openState, setOpenState] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openState;
+  const setOpen = (v: boolean) => (controlled ? onOpenChange?.(v) : setOpenState(v));
   const [programId, setProgramId] = useState("");
   const [loading, setLoading] = useState(false);
   const { data: programs } = useListPrograms({ query: { enabled: open } });
@@ -303,12 +333,14 @@ function AddToProgramButton({ studentId, studentName }: { studentId: string; stu
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-8 text-muted-foreground hover:text-foreground">
-          <GraduationCap className="h-3.5 w-3.5 mr-1.5" />
-          {t("admin.users.addToProgram")}
-        </Button>
-      </DialogTrigger>
+      {!controlled && (
+        <DialogTrigger asChild>
+          <Button variant="ghost" size="sm" className="h-8 text-muted-foreground hover:text-foreground">
+            <GraduationCap className="h-3.5 w-3.5 mr-1.5" />
+            {t("admin.users.addToProgram")}
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{t("admin.users.addNameToProgram", { name: studentName })}</DialogTitle>
@@ -341,6 +373,58 @@ function AddToProgramButton({ studentId, studentName }: { studentId: string; stu
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+type UserLike = { id: string; role?: string | null; firstName?: string | null; lastName?: string | null; email?: string | null };
+
+/** "⋯" menu with a row's actions; the dialogs live beside the menu so they stay open after it closes. */
+function RowActions({ user, onViewDetails }: { user: UserLike; onViewDetails?: () => void }) {
+  const [dialog, setDialog] = useState<null | "reset" | "viewAs" | "program">(null);
+  const name = `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.user");
+  const canViewAs = user.role === "student" || user.role === "teacher" || user.role === "staff";
+  const close = (o: boolean) => { if (!o) setDialog(null); };
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-muted-foreground hover:text-foreground" aria-label={t("admin.users.actionsFor", { name })}>
+            <MoreHorizontal className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          {onViewDetails && (
+            <DropdownMenuItem onSelect={onViewDetails} className="gap-2">
+              <UserRound className="h-4 w-4 text-muted-foreground" /> {t("admin.users.viewDetails")}
+            </DropdownMenuItem>
+          )}
+          {user.role === "student" && (
+            <DropdownMenuItem asChild className="gap-2">
+              <Link href={`/dashboard/admin/students/${user.id}/transcript`}>
+                <FileText className="h-4 w-4 text-muted-foreground" /> {t("admin.users.openTranscript")}
+              </Link>
+            </DropdownMenuItem>
+          )}
+          {user.role === "student" && (
+            <DropdownMenuItem onSelect={() => setDialog("program")} className="gap-2">
+              <GraduationCap className="h-4 w-4 text-muted-foreground" /> {t("admin.users.addToProgram")}
+            </DropdownMenuItem>
+          )}
+          {(onViewDetails || user.role === "student") && <DropdownMenuSeparator />}
+          <DropdownMenuItem onSelect={() => setDialog("reset")} className="gap-2">
+            <KeyRound className="h-4 w-4 text-muted-foreground" /> {t("admin.users.resetPassword")}
+          </DropdownMenuItem>
+          {canViewAs && (
+            <DropdownMenuItem onSelect={() => setDialog("viewAs")} className="gap-2">
+              <Eye className="h-4 w-4 text-muted-foreground" /> {t("admin.users.viewAs")}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <PasswordResetButton userId={user.id} userName={name} open={dialog === "reset"} onOpenChange={close} />
+      {canViewAs && <ViewAsButton userId={user.id} userName={name} role={user.role!} open={dialog === "viewAs"} onOpenChange={close} />}
+      {user.role === "student" && <AddToProgramButton studentId={user.id} studentName={name} open={dialog === "program"} onOpenChange={close} />}
+    </>
   );
 }
 
@@ -444,15 +528,85 @@ function UserTable({
     URL.revokeObjectURL(url);
   };
 
+  const detailsFor = (u: UserLike) =>
+    u.role === "student" ? () => setViewStudentId(u.id) : u.role === "teacher" ? () => setViewTeacherId(u.id) : undefined;
+
+  const roleSelect = (user: (typeof filtered)[number], className = "h-8 w-32 text-xs") => (
+    <Select
+      defaultValue={user.role || ""}
+      onValueChange={(val) => handleRoleChange(user.id, val)}
+      disabled={updateUserRole.isPending}
+    >
+      <SelectTrigger
+        className={className}
+        aria-label={t("admin.users.changeRoleFor", { name: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || "" })}
+      >
+        <SelectValue placeholder={t("admin.users.selectRole")} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="student">{t("admin.users.student")}</SelectItem>
+        <SelectItem value="teacher">{t("admin.users.teacher")}</SelectItem>
+        <SelectItem value="staff">{t("admin.users.staff")}</SelectItem>
+        <SelectItem value="admin">{t("admin.users.adminRole")}</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+
   return (
     <>
-    <div className="flex justify-end px-4 pt-3">
-      <Button size="sm" variant="outline" onClick={handleExport}>
+    <div className="flex items-center justify-between gap-3 px-4 pt-3 sm:px-5">
+      <p className="text-xs text-muted-foreground">{t("admin.users.showingCount", { count: filtered.length })}</p>
+      <Button size="sm" variant="outline" className="rounded-full" onClick={handleExport}>
         <Download className="mr-2 h-4 w-4" />
         {t("admin.users.exportCsv")}
       </Button>
     </div>
-    <Table>
+
+    {/* Phones: one card per person instead of a sideways-scrolling table */}
+    <ul className="sm:hidden divide-y divide-border/70 mt-2" data-testid="users-cards">
+      {filtered.map((user) => {
+        const name = `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.user");
+        const open = detailsFor(user);
+        return (
+          <li key={user.id} className="px-4 py-3.5 space-y-3">
+            <div className="flex items-center gap-3">
+              <Avatar className="h-10 w-10 border shrink-0">
+                <AvatarImage src={user.avatarUrl || ""} />
+                <AvatarFallback className="text-xs bg-muted text-foreground/80 font-semibold">
+                  {getInitials(user.firstName, user.lastName)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 flex-1">
+                {open ? (
+                  <button className="block max-w-full truncate text-left text-sm font-medium text-foreground hover:underline underline-offset-2" onClick={open}>
+                    {name}
+                  </button>
+                ) : (
+                  <p className="truncate text-sm font-medium text-foreground">{name}</p>
+                )}
+                <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+              </div>
+              <RowActions user={user} onViewDetails={open} />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pl-[3.25rem]">
+              {roleSelect(user, "h-9 w-36 text-xs")}
+              <TestModeToggle
+                userId={user.id}
+                userName={name}
+                enabled={testModeOverrides[user.id]?.enabled ?? (user as any).testModeEnabled ?? false}
+                adminAccess={testModeOverrides[user.id]?.adminAccess ?? (user as any).testModeAdminAccess ?? false}
+                onChanged={(enabled, adminAccess) =>
+                  setTestModeOverrides((prev) => ({ ...prev, [user.id]: { enabled, adminAccess } }))
+                }
+              />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+
+    <div className="hidden sm:block">
+    <Table className="sq-sticky-head">
       <TableHeader>
         <TableRow className="bg-muted/30">
           <TableHead className="font-semibold">{t("admin.users.colName")}</TableHead>
@@ -460,7 +614,7 @@ function UserTable({
           <TableHead className="font-semibold">{t("admin.users.colRole")}</TableHead>
           <TableHead className="font-semibold">{t("admin.users.colChangeRole")}</TableHead>
           <TableHead className="font-semibold">{t("admin.users.testMode")}</TableHead>
-          <TableHead className="font-semibold">{t("admin.users.colActions")}</TableHead>
+          <TableHead className="font-semibold text-right"><span className="sr-only">{t("admin.users.colActions")}</span></TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -500,26 +654,7 @@ function UserTable({
             </TableCell>
             <TableCell className="text-muted-foreground text-sm">{user.email}</TableCell>
             <TableCell>{roleBadge(user.role)}</TableCell>
-            <TableCell>
-              <Select
-                defaultValue={user.role || ""}
-                onValueChange={(val) => handleRoleChange(user.id, val)}
-                disabled={updateUserRole.isPending}
-              >
-                <SelectTrigger
-                  className="h-8 w-32 text-xs"
-                  aria-label={t("admin.users.changeRoleFor", { name: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || "" })}
-                >
-                  <SelectValue placeholder={t("admin.users.selectRole")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="student">{t("admin.users.student")}</SelectItem>
-                  <SelectItem value="teacher">{t("admin.users.teacher")}</SelectItem>
-                  <SelectItem value="staff">{t("admin.users.staff")}</SelectItem>
-                  <SelectItem value="admin">{t("admin.users.adminRole")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </TableCell>
+            <TableCell>{roleSelect(user)}</TableCell>
             <TableCell>
               <TestModeToggle
                 userId={user.id}
@@ -531,31 +666,14 @@ function UserTable({
                 }
               />
             </TableCell>
-            <TableCell>
-              <div className="flex items-center gap-1">
-                <PasswordResetButton
-                  userId={user.id}
-                  userName={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.user")}
-                />
-                {(user.role === "student" || user.role === "teacher" || user.role === "staff") && (
-                  <ViewAsButton
-                    userId={user.id}
-                    userName={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.user")}
-                    role={user.role}
-                  />
-                )}
-                {user.role === "student" && (
-                  <AddToProgramButton
-                    studentId={user.id}
-                    studentName={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.student")}
-                  />
-                )}
-              </div>
+            <TableCell className="text-right">
+              <RowActions user={user} onViewDetails={detailsFor(user)} />
             </TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
+    </div>
     <StudentDetailDialog
       studentId={viewStudentId}
       open={!!viewStudentId}
@@ -1089,30 +1207,31 @@ function InvitationsTab({
       )}
 
       {shown.length === 0 ? (
-        <div className="text-center py-16 text-muted-foreground">
-          <Mail className="h-10 w-10 mx-auto mb-3 opacity-30" />
-          <p className="text-sm">
-            {showingArchived
-              ? t("admin.users.noArchived")
-              : t("admin.users.noInvitations")}
-          </p>
-        </div>
+        <EmptyState
+          compact
+          icon={Mail}
+          title={showingArchived ? t("admin.users.noArchived") : t("admin.users.noInvitations")}
+          className="m-4"
+        />
       ) : (
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/30">
               <TableHead className="font-semibold">{t("admin.users.colEmail")}</TableHead>
               <TableHead className="font-semibold">{t("admin.users.colRole")}</TableHead>
-              <TableHead className="font-semibold">{t("admin.users.colStatus")}</TableHead>
-              <TableHead className="font-semibold">{t("admin.users.colSent")}</TableHead>
-              <TableHead className="font-semibold">{t("admin.users.colAcceptedExpires")}</TableHead>
+              <TableHead className="font-semibold hidden sm:table-cell">{t("admin.users.colStatus")}</TableHead>
+              <TableHead className="font-semibold hidden md:table-cell">{t("admin.users.colSent")}</TableHead>
+              <TableHead className="font-semibold hidden sm:table-cell">{t("admin.users.colAcceptedExpires")}</TableHead>
               <TableHead className="font-semibold text-right">{t("admin.users.colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {shown.map((inv) => (
               <TableRow key={inv.id}>
-                <TableCell className="font-medium text-sm">{inv.email}</TableCell>
+                <TableCell className="font-medium text-sm max-w-[11rem] sm:max-w-none">
+                  <span className="block truncate">{inv.email}</span>
+                  <span className="mt-1 block sm:hidden">{statusBadge(inv.status)}</span>
+                </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {inv.role === "teacher" ? (
@@ -1131,11 +1250,11 @@ function InvitationsTab({
                     )}
                   </div>
                 </TableCell>
-                <TableCell>{statusBadge(inv.status)}</TableCell>
-                <TableCell className="text-sm text-muted-foreground">
+                <TableCell className="hidden sm:table-cell">{statusBadge(inv.status)}</TableCell>
+                <TableCell className="text-sm text-muted-foreground hidden md:table-cell">
                   {formatDate(inv.created_at)}
                 </TableCell>
-                <TableCell className="text-sm text-muted-foreground">
+                <TableCell className="text-sm text-muted-foreground hidden sm:table-cell">
                   {inv.status === "accepted" && inv.accepted_at
                     ? formatDate(inv.accepted_at)
                     : inv.status === "expired"
@@ -1208,29 +1327,29 @@ export default function AdminUsers() {
       <BackLink href="/dashboard/admin" label={t("admin.users.backToDashboard")} />
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.users.title")}</h1>
-            <p className="text-muted-foreground mt-0.5">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <h1>{t("admin.users.title")}</h1>
+            <p className="text-muted-foreground">
               {t("admin.users.subtitle")}
             </p>
           </div>
-        </div>
-
-        {/* Search */}
-        <div className="relative max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            className="pl-9"
-            placeholder={t("admin.users.search")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          {/* Search */}
+          <div className="relative w-full lg:max-w-sm">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <Input
+              className="h-11 rounded-full pl-10 bg-card"
+              placeholder={t("admin.users.search")}
+              aria-label={t("admin.users.search")}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
         </div>
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="border-b rounded-none bg-transparent p-0 h-auto gap-0">
+          <TabsList className="w-full justify-start overflow-x-auto no-scrollbar border-b rounded-none bg-transparent p-0 h-auto gap-0">
             {[
               { value: "teachers", label: t("admin.users.tabTeachers"), icon: Users },
               { value: "students", label: t("admin.users.tabStudents"), icon: GraduationCap },
@@ -1243,7 +1362,7 @@ export default function AdminUsers() {
                 <TabsTrigger
                   key={tab.value}
                   value={tab.value}
-                  className="flex items-center gap-1.5 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-2.5 text-sm font-medium"
+                  className="flex shrink-0 items-center gap-1.5 rounded-none border-b-2 border-transparent text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-gold data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-sm font-medium"
                 >
                   <Icon className="h-4 w-4" />
                   {tab.label}
@@ -1252,9 +1371,9 @@ export default function AdminUsers() {
             })}
           </TabsList>
 
-          <TabsContent value="teachers" className="mt-0 space-y-4">
+          <TabsContent value="teachers" className="mt-5 space-y-5">
             <Card className="border-0 shadow-sm">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-3 border-b">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-4 border-b sm:px-5">
                 <p className="text-sm text-muted-foreground">{t("admin.users.teachersDesc")}</p>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <BulkImportButton onImported={addInvite} />
@@ -1266,16 +1385,16 @@ export default function AdminUsers() {
               </CardContent>
             </Card>
             <Card className="border-0 shadow-sm overflow-hidden">
-              <div className="px-4 py-2.5 border-b bg-muted/30">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("admin.users.pendingInvitations")}</p>
+              <div className="px-4 py-3 border-b sm:px-5">
+                <p className="sq-label text-muted-foreground">{t("admin.users.pendingInvitations")}</p>
               </div>
               <InvitationsTab refreshKey={inviteRefreshKey} roleFilter="teacher" hideAccepted />
             </Card>
           </TabsContent>
 
-          <TabsContent value="students" className="mt-0 space-y-4">
+          <TabsContent value="students" className="mt-5 space-y-5">
             <Card className="border-0 shadow-sm">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-3 border-b">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-4 border-b sm:px-5">
                 <p className="text-sm text-muted-foreground">
                   {t("admin.users.studentsDesc")}
                 </p>
@@ -1289,16 +1408,16 @@ export default function AdminUsers() {
               </CardContent>
             </Card>
             <Card className="border-0 shadow-sm overflow-hidden">
-              <div className="px-4 py-2.5 border-b bg-muted/30">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("admin.users.pendingInvitations")}</p>
+              <div className="px-4 py-3 border-b sm:px-5">
+                <p className="sq-label text-muted-foreground">{t("admin.users.pendingInvitations")}</p>
               </div>
               <InvitationsTab refreshKey={inviteRefreshKey} roleFilter="student" hideAccepted />
             </Card>
           </TabsContent>
 
-          <TabsContent value="staff" className="mt-0 space-y-4">
+          <TabsContent value="staff" className="mt-5 space-y-5">
             <Card className="border-0 shadow-sm">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-3 border-b">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-4 border-b sm:px-5">
                 <p className="text-sm text-muted-foreground">{t("admin.users.staffDesc")}</p>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <BulkImportButton onImported={addInvite} />
@@ -1310,16 +1429,16 @@ export default function AdminUsers() {
               </CardContent>
             </Card>
             <Card className="border-0 shadow-sm overflow-hidden">
-              <div className="px-4 py-2.5 border-b bg-muted/30">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("admin.users.pendingInvitations")}</p>
+              <div className="px-4 py-3 border-b sm:px-5">
+                <p className="sq-label text-muted-foreground">{t("admin.users.pendingInvitations")}</p>
               </div>
               <InvitationsTab refreshKey={inviteRefreshKey} roleFilter="staff" hideAccepted />
             </Card>
           </TabsContent>
 
-          <TabsContent value="parents" className="mt-0 space-y-4">
+          <TabsContent value="parents" className="mt-5 space-y-5">
             <Card className="border-0 shadow-sm">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-3 border-b">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-4 border-b sm:px-5">
                 <p className="text-sm text-muted-foreground">{t("admin.users.parentsDesc")}</p>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <BulkImportButton onImported={addInvite} />
@@ -1331,14 +1450,14 @@ export default function AdminUsers() {
               </CardContent>
             </Card>
             <Card className="border-0 shadow-sm overflow-hidden">
-              <div className="px-4 py-2.5 border-b bg-muted/30">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("admin.users.pendingInvitations")}</p>
+              <div className="px-4 py-3 border-b sm:px-5">
+                <p className="sq-label text-muted-foreground">{t("admin.users.pendingInvitations")}</p>
               </div>
               <InvitationsTab refreshKey={inviteRefreshKey} roleFilter="parent" hideAccepted />
             </Card>
           </TabsContent>
 
-          <TabsContent value="invitations" className="mt-0">
+          <TabsContent value="invitations" className="mt-5">
             <Card className="border-0 shadow-sm">
               <CardContent className="p-0">
                 <InvitationsTab refreshKey={inviteRefreshKey} />

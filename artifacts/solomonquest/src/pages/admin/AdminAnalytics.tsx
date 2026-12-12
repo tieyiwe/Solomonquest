@@ -53,6 +53,7 @@ import { t } from "@/i18n";
 import { formatDate, formatDateTime } from "@/i18n/format";
 import { isEnglish, roleText } from "./i18nHelpers";
 import { BackLink } from "@/components/layout/BackLink";
+import { AdminLayout } from "@/components/layout/AdminLayout";
 
 // ─── apiFetch ─────────────────────────────────────────────────────────────────
 
@@ -114,87 +115,6 @@ interface DashboardStats {
 
 function getInitials(first?: string | null, last?: string | null) {
   return `${first?.[0] ?? ""}${last?.[0] ?? ""}`.toUpperCase() || "U";
-}
-
-// ─── Sidebar ──────────────────────────────────────────────────────────────────
-
-// Labels are translation keys, translated at render.
-const NAV_LINKS = [
-  { href: "/dashboard/admin", label: "admin.overview.navDashboard", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/admin/users", label: "admin.overview.navUsers", icon: Users },
-  { href: "/dashboard/admin/courses", label: "admin.overview.navCourses", icon: BookOpen },
-  { href: "/dashboard/admin/admissions", label: "admin.overview.navAdmissions", icon: FileText },
-  { href: "/dashboard/admin/resources", label: "admin.overview.navResources", icon: FolderOpen },
-  { href: "/forum", label: "admin.overview.navForum", icon: MessageSquare },
-  { href: "/chat", label: "admin.overview.navChat", icon: MessageCircle },
-  { href: "/dashboard/admin/analytics", label: "admin.overview.navAnalytics", icon: BarChart2 },
-  { href: "/dashboard/admin/settings", label: "admin.overview.navSettings", icon: Settings },
-];
-
-function Sidebar({ onClose }: { onClose?: () => void }) {
-  const [location] = useLocation();
-  const { user, signOut } = useAuth();
-
-  return (
-    <div className="flex flex-col h-full bg-sidebar text-sidebar-foreground">
-      <div className="px-4 h-16 border-b border-sidebar-border flex items-center justify-between shrink-0">
-        <Link href="/dashboard/admin">
-          <SidebarSchoolBrand subtitle={t("admin.overview.adminPanel")} />
-        </Link>
-        {onClose && (
-          <button onClick={onClose} aria-label={t("admin.overview.closeNav")} className="p-1.5 rounded-md text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent/60 md:hidden">
-            <X className="h-4 w-4" />
-          </button>
-        )}
-      </div>
-
-      <nav aria-label={t("admin.overview.adminNav")} className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
-        {NAV_LINKS.map(({ href, label, icon: Icon, exact }) => {
-          const active = exact ? location === href : location.startsWith(href);
-          return (
-            <Link key={href} href={href}>
-              <button
-                onClick={onClose}
-                aria-current={active ? "page" : undefined}
-                className={navItemClass(active)}
-              >
-                <Icon className={active ? navIconActive : navIconIdle} aria-hidden="true" />
-                <span className="flex-1 text-left">{t(label)}</span>
-              </button>
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="p-3 border-t border-sidebar-border shrink-0">
-        <div className="flex items-center gap-2.5 px-2 py-2 mb-1">
-          <Avatar className="h-8 w-8 border border-sidebar-border shrink-0">
-            <AvatarImage src={(user as any)?.avatarUrl || (user as any)?.avatar_url || ""} />
-            <AvatarFallback className="bg-sidebar-primary text-sidebar-primary-foreground text-xs font-semibold">
-              {getInitials((user as any)?.firstName, (user as any)?.lastName)}
-            </AvatarFallback>
-          </Avatar>
-          <div className="flex-1 overflow-hidden">
-            <p className="text-sidebar-accent-foreground text-sm font-medium truncate">
-              {(user as any)?.firstName} {(user as any)?.lastName}
-            </p>
-            <p className="text-sidebar-foreground/60 text-xs capitalize truncate">
-              {isEnglish() ? (user as any)?.role?.replace("_", " ") : roleText((user as any)?.role, "")}
-            </p>
-          </div>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-full justify-start text-sidebar-foreground/70 hover:text-destructive hover:bg-destructive/15"
-          onClick={signOut}
-        >
-          <LogOut className="mr-2 h-3.5 w-3.5" />
-          {t("admin.overview.signOut")}
-        </Button>
-      </div>
-    </div>
-  );
 }
 
 // ─── Stat Card ────────────────────────────────────────────────────────────────
@@ -330,7 +250,6 @@ function exportJSON(data: unknown, filename: string) {
 
 export default function AdminAnalytics() {
   const { user } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
@@ -356,91 +275,57 @@ export default function AdminAnalytics() {
     : 0;
 
   return (
-    <div className="min-h-screen bg-muted/50 flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex w-60 shrink-0 flex-col h-screen sticky top-0">
-        <Sidebar />
-      </aside>
-
-      {/* Mobile Sidebar Overlay */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-40 flex md:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setSidebarOpen(false)} />
-          <div className="relative z-50 w-64 flex flex-col h-full shadow-xl">
-            <Sidebar onClose={() => setSidebarOpen(false)} />
-          </div>
-        </div>
-      )}
-
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 border-b flex items-center px-4 md:px-6 gap-3 sticky top-0 z-20">
-          <Button aria-label={t("admin.overview.openMenu")}
-            variant="ghost"
-            size="icon"
-            className="md:hidden shrink-0"
-            onClick={() => setSidebarOpen(true)}
-          >
-            <Menu className="h-5 w-5" />
-          </Button>
-          <div className="flex-1">
-            <h1 className="text-base font-semibold text-foreground">{t("admin.analytics.title")}</h1>
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-2">
-                <Download className="h-4 w-4" />
-                {t("admin.analytics.export")}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => {
-                const metric = t("admin.analytics.csvMetric");
-                const value = t("admin.analytics.csvValue");
-                const rows = [
-                  { [metric]: t("admin.analytics.totalStudents"), [value]: stats?.totalStudents ?? 0 },
-                  { [metric]: t("admin.analytics.totalTeachers"), [value]: stats?.totalTeachers ?? 0 },
-                  { [metric]: t("admin.analytics.activeCourses"), [value]: stats?.totalCourses ?? 0 },
-                  { [metric]: t("admin.analytics.pendingApplications"), [value]: stats?.pendingApplications ?? 0 },
-                  { [metric]: t("admin.analytics.applicationsSubmitted"), [value]: analytics?.application_funnel?.submitted ?? 0 },
-                  { [metric]: t("admin.analytics.applicationsApproved"), [value]: analytics?.application_funnel?.approved ?? 0 },
-                  { [metric]: t("admin.analytics.applicationsRejected"), [value]: analytics?.application_funnel?.rejected ?? 0 },
-                ];
-                exportCSV(rows, t("admin.analytics.summaryCsv"));
-              }}>
-                {t("admin.analytics.summary")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => {
-                const rows = (analytics?.enrollments_over_time ?? []).map((d: any) => ({
-                  [t("admin.analytics.csvMonth")]: d.month, [t("admin.analytics.csvEnrollments")]: d.count
-                }));
-                exportCSV(rows, t("admin.analytics.trendCsv"));
-              }}>
-                {t("admin.analytics.trend")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => {
-                exportJSON({ stats, analytics }, "analytics-full.json");
-              }}>
-                {t("admin.analytics.fullData")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Avatar className="h-8 w-8 border">
-            <AvatarImage src={(user as any)?.avatarUrl || (user as any)?.avatar_url || ""} />
-            <AvatarFallback className="bg-sidebar-primary text-sidebar-primary-foreground text-xs font-semibold">
-              {getInitials((user as any)?.firstName, (user as any)?.lastName)}
-            </AvatarFallback>
-          </Avatar>
-        </header>
-
-        <main className="flex-1 overflow-y-auto">
-          <BackLink href="/dashboard/admin" label={t("admin.analytics.backToDashboard")} />
-          <div className="max-w-7xl mx-auto p-4 md:p-6 lg:p-8 space-y-8">
-
-            <div>
-              <h2 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.analytics.schoolAnalytics")}</h2>
-              <p className="text-muted-foreground mt-0.5">{t("admin.analytics.subtitle")}</p>
+    <AdminLayout>
+      <BackLink href="/dashboard/admin" label={t("admin.analytics.backToDashboard")} />
+      <div className="space-y-8">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+              <div className="min-w-0">
+                <h1>{t("admin.analytics.schoolAnalytics")}</h1>
+                <p className="text-muted-foreground">{t("admin.analytics.subtitle")}</p>
+              </div>
+              <div className="shrink-0">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="gap-2">
+              <Download className="h-4 w-4" />
+              {t("admin.analytics.export")}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => {
+              const metric = t("admin.analytics.csvMetric");
+              const value = t("admin.analytics.csvValue");
+              const rows = [
+                { [metric]: t("admin.analytics.totalStudents"), [value]: stats?.totalStudents ?? 0 },
+                { [metric]: t("admin.analytics.totalTeachers"), [value]: stats?.totalTeachers ?? 0 },
+                { [metric]: t("admin.analytics.activeCourses"), [value]: stats?.totalCourses ?? 0 },
+                { [metric]: t("admin.analytics.pendingApplications"), [value]: stats?.pendingApplications ?? 0 },
+                { [metric]: t("admin.analytics.applicationsSubmitted"), [value]: analytics?.application_funnel?.submitted ?? 0 },
+                { [metric]: t("admin.analytics.applicationsApproved"), [value]: analytics?.application_funnel?.approved ?? 0 },
+                { [metric]: t("admin.analytics.applicationsRejected"), [value]: analytics?.application_funnel?.rejected ?? 0 },
+              ];
+              exportCSV(rows, t("admin.analytics.summaryCsv"));
+            }}>
+              {t("admin.analytics.summary")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => {
+              const rows = (analytics?.enrollments_over_time ?? []).map((d: any) => ({
+                [t("admin.analytics.csvMonth")]: d.month, [t("admin.analytics.csvEnrollments")]: d.count
+              }));
+              exportCSV(rows, t("admin.analytics.trendCsv"));
+            }}>
+              {t("admin.analytics.trend")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => {
+              exportJSON({ stats, analytics }, "analytics-full.json");
+            }}>
+              {t("admin.analytics.fullData")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+              </div>
             </div>
+
 
             {/* Stats Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -667,10 +552,8 @@ export default function AdminAnalytics() {
             {/* Activity Log */}
             <ActivityLog />
 
-          </div>
-        </main>
       </div>
-    </div>
+    </AdminLayout>
   );
 }
 

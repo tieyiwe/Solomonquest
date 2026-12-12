@@ -249,7 +249,7 @@ export default function AdminReminders() {
       <div className="space-y-6">
         {/* Header */}
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.reminders.title")}</h1>
+          <h1>{t("admin.reminders.title")}</h1>
           <p className="text-muted-foreground mt-0.5">
             {t("admin.reminders.subtitle")}
           </p>

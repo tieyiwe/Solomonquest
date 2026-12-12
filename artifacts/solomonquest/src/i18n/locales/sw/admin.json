@@ -183,7 +183,9 @@
     "waivedWhen": "Imesamehewa {{when}}.",
     "waivedWhenReason": "Imesamehewa {{when}}: {{reason}}",
     "waiverPlaceholder": "k.m. Mwombaji wa ufadhili",
-    "waiverReason": "Sababu ya kusamehe (si lazima, ya ndani)"
+    "waiverReason": "Sababu ya kusamehe (si lazima, ya ndani)",
+    "filterByStatus": "Chuja maombi kwa hali",
+    "noneClosedNext": "Maombi yamefungwa. Yafungue ukiwa tayari na familia zitaweza kuomba kupitia ukurasa wa shule yako."
   },
   "analytics": {
     "actions": {
@@ -1506,7 +1508,12 @@
     "viewAsDesc": "Utaingia kama {{role}} huyu hadi ubofye \"Rudi kwa msimamizi\" kwenye bango la juu ya ukurasa. Hii inakuwezesha kuona hasa wanachokiona.",
     "viewAsFailed": "Imeshindwa kuanza kuona kama mtumiaji",
     "viewAsName": "Ona kama {{name}}",
-    "viewAsTitle": "Ona programu kama {{name}}?"
+    "viewAsTitle": "Ona programu kama {{name}}?",
+    "actionsFor": "Vitendo zaidi kwa {{name}}",
+    "viewDetails": "Angalia maelezo",
+    "openTranscript": "Fungua nakala ya alama",
+    "showingCount_one": "Mtu {{count}}",
+    "showingCount_other": "Watu {{count}}"
   },
   "dash": {
     "goodMorning": "Habari za asubuhi, {{name}}",
