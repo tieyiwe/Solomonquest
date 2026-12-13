@@ -68,6 +68,8 @@ export interface ItemState extends StructureItem {
   completedAt: string | null;
   locked: boolean;
   lockReason: string | null;
+  /** The title the student must finish first (for a translated reason). */
+  lockTitle: string | null;
 }
 
 export interface ModuleState extends Omit<StructureModule, "items"> {
@@ -75,6 +77,7 @@ export interface ModuleState extends Omit<StructureModule, "items"> {
   completed: boolean;
   locked: boolean;
   lockReason: string | null;
+  lockTitle: string | null;
   completedItems: number;
   totalItems: number;
 }
@@ -131,7 +134,7 @@ export async function loadCourseStructure(
       ? supabaseAdmin.from("assignments").select("id, title, is_published, due_date").in("id", assignmentIds)
       : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
     quizIds.length
-      ? supabaseAdmin.from("quizzes").select("id, title, is_published, due_date").in("id", quizIds)
+      ? supabaseAdmin.from("quizzes").select("id, title, is_published").in("id", quizIds)
       : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
   ]);
 
@@ -251,11 +254,13 @@ export function computeStudentState(modules: StructureModule[], completions: Com
   modules.forEach((m, idx) => {
     let locked = false;
     let lockReason: string | null = null;
+    let lockTitle: string | null = null;
     if (m.prerequisiteMode === "previous" && idx > 0) {
       const prev = modules[idx - 1];
       if (!completeById.get(prev.id)) {
         locked = true;
         lockReason = `Complete “${prev.title}” to unlock this module`;
+        lockTitle = prev.title;
       }
     } else if (m.prerequisiteMode === "module" && m.prerequisiteModuleId && m.prerequisiteModuleId !== m.id) {
       // Only enforce prerequisites the student can actually see/complete.
@@ -269,6 +274,7 @@ export function computeStudentState(modules: StructureModule[], completions: Com
         if (!prereqDone) {
           locked = true;
           lockReason = `Complete “${titleById.get(m.prerequisiteModuleId)}” to unlock this module`;
+          lockTitle = titleById.get(m.prerequisiteModuleId) ?? null;
         }
       }
     }
@@ -280,16 +286,19 @@ export function computeStudentState(modules: StructureModule[], completions: Com
       const completed = completedAt !== null;
       let itemLocked = false;
       let itemReason: string | null = null;
+      let itemLockTitle: string | null = null;
       if (!completed) {
         if (locked) {
           itemLocked = true;
           itemReason = lockReason;
+          itemLockTitle = lockTitle;
         } else if (item.isSequential && prevItem && !prevItem.completed) {
           itemLocked = true;
           itemReason = `Complete “${prevItem.title}” first`;
+          itemLockTitle = prevItem.title;
         }
       }
-      const s: ItemState = { ...item, completed, completedAt, locked: itemLocked, lockReason: itemReason };
+      const s: ItemState = { ...item, completed, completedAt, locked: itemLocked, lockReason: itemReason, lockTitle: itemLockTitle };
       items.push(s);
       prevItem = s;
       total += 1;
@@ -307,6 +316,7 @@ export function computeStudentState(modules: StructureModule[], completions: Com
       completed: moduleDone,
       locked,
       lockReason,
+      lockTitle,
       completedItems: items.filter((i) => i.completed).length,
       totalItems: items.length,
     });

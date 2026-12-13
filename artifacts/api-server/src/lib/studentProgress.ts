@@ -186,7 +186,7 @@ export async function computeStudentMetrics(opts: {
         .from("quiz_attempts")
         .select("quiz_id, student_id, earned_points, total_points, submitted_at")
         .in("quiz_id", part)
-        .eq("status", "submitted")
+        .in("status", ["submitted", "graded"])
         .order("submitted_at", { ascending: false })
         .range(from, to)
     ),

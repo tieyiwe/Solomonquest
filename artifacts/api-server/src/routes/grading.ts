@@ -282,17 +282,27 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
           code,
           term,
           teacher_id
-        ),
-        submissions:submission_id (
-          id,
-          submitted_at,
-          status
         )
       `)
       .eq("student_id", student_id)
       .order("graded_at", { ascending: false });
 
     if (error) throw error;
+
+    // transcripts.submission_id has no foreign key (it is only UNIQUE), so
+    // PostgREST cannot embed submissions from it: the embed made this whole
+    // route fail with "Could not find a relationship". Fetched separately.
+    const submissionIds = Array.from(
+      new Set((transcripts ?? []).map((t: any) => t.submission_id as string | null).filter((id): id is string => !!id))
+    );
+    const submissionById = new Map<string, { submitted_at: string | null; status: string | null }>();
+    for (let i = 0; i < submissionIds.length; i += 200) {
+      const { data: subs } = await supabaseAdmin
+        .from("submissions")
+        .select("id, submitted_at, status")
+        .in("id", submissionIds.slice(i, i + 200));
+      for (const s of subs ?? []) submissionById.set(s.id as string, s as { submitted_at: string | null; status: string | null });
+    }
 
     // Look up teacher names for any courses involved
     const teacherIds = Array.from(
@@ -319,7 +329,7 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
     for (const t of transcripts || []) {
       const course: any = (t as any).courses;
       const assignment: any = (t as any).assignments;
-      const submission: any = (t as any).submissions;
+      const submission = t.submission_id ? submissionById.get(t.submission_id as string) ?? null : null;
       const courseId = t.course_id ?? "unknown";
 
       if (!courseMap[courseId]) {
@@ -344,6 +354,40 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
       });
     }
 
+    // Courses graded only through quizzes have no transcripts rows (those are
+    // written per graded assignment) and were missing from the transcript
+    // although the gradebook counts them. Add the student's other courses;
+    // the ones with no grade at all are dropped again below.
+    const { data: enrolled } = await supabaseAdmin
+      .from("course_enrollments")
+      .select("course_id")
+      .eq("student_id", student_id)
+      .eq("status", "active");
+    const extraIds = (enrolled ?? []).map((e: any) => e.course_id as string).filter((id) => id && !courseMap[id]);
+    if (extraIds.length > 0) {
+      const { data: extraCourses } = await supabaseAdmin
+        .from("courses")
+        .select("id, title, code, term, teacher_id")
+        .in("id", extraIds);
+      const missingTeachers = (extraCourses ?? []).map((c: any) => c.teacher_id as string).filter((id) => id && !teacherMap.has(id));
+      if (missingTeachers.length > 0) {
+        const { data: tp } = await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", missingTeachers);
+        for (const p of tp ?? []) teacherMap.set(p.id, [p.first_name, p.last_name].filter(Boolean).join(" ") || "Teacher");
+      }
+      for (const c of extraCourses ?? []) {
+        courseMap[c.id as string] = {
+          id: c.id,
+          title: c.title ?? "Unknown Course",
+          code: c.code ?? null,
+          term: c.term ?? null,
+          teacherName: c.teacher_id ? teacherMap.get(c.teacher_id as string) ?? null : null,
+          assignments: [],
+          courseAverage: null,
+          quizOnly: true,
+        };
+      }
+    }
+
     // Per-course grade — the shared engine, so this matches the gradebook
     // and every other grade display exactly, including quiz scores and
     // (where a course has set one) an attendance weighting.
@@ -359,7 +403,9 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
       })
     );
 
-    const gradedCourses = courses.filter((c: any) => c.courseAverage !== null);
+    const listed = courses.filter((c: any) => !c.quizOnly || c.courseAverage !== null);
+    for (const c of listed) delete (c as any).quizOnly;
+    const gradedCourses = listed.filter((c: any) => c.courseAverage !== null);
     const overallPercent =
       gradedCourses.length > 0
         ? Math.round(
@@ -378,7 +424,7 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
     res.json({
       studentName,
       studentId: student_id,
-      courses,
+      courses: listed,
       overallPercent,
       gpa,
     });
@@ -422,7 +468,10 @@ router.get("/gradebook", requireAuth, async (req: AuthenticatedRequest, res) => 
           email
         )
       `)
-      .eq("course_id", course_id as string);
+      .eq("course_id", course_id as string)
+      // Dropped students left the class; the course roster, at-risk report
+      // and every other list only show active enrollments.
+      .eq("status", "active");
 
     if (enrollmentsError) throw enrollmentsError;
 

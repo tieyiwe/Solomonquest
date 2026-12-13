@@ -82,9 +82,12 @@ async function canViewSubmission(req: AuthenticatedRequest, sub: { student_id: s
 async function assertStudentCanSubmit(
   req: AuthenticatedRequest,
   assignmentId: string
-): Promise<{ ok: true; lateFields: Record<string, unknown> } | { ok: false; status: number; error: string }> {
+): Promise<
+  | { ok: true; lateFields: Record<string, unknown>; assignment: Record<string, unknown> }
+  | { ok: false; status: number; error: string; code: string }
+> {
   if (req.userRole !== "student") {
-    return { ok: false, status: 403, error: "Only students can submit assignments" };
+    return { ok: false, status: 403, error: "Only students can submit assignments", code: "not_student" };
   }
 
   // "*" so the late-policy columns come along once late-work-and-alerts.sql
@@ -95,8 +98,8 @@ async function assertStudentCanSubmit(
     .eq("id", assignmentId)
     .single();
 
-  if (!assignment) return { ok: false, status: 404, error: "Assignment not found" };
-  if (!assignment.is_published) return { ok: false, status: 403, error: "This assignment is not yet published" };
+  if (!assignment) return { ok: false, status: 404, error: "Assignment not found", code: "not_found" };
+  if (!assignment.is_published) return { ok: false, status: 403, error: "This assignment is not yet published", code: "not_published" };
 
   // "Must watch the full video" used to be enforced only by the browser
   // hiding the submit form, so a direct API call could submit unwatched.
@@ -110,7 +113,7 @@ async function assertStudentCanSubmit(
       .eq("student_id", req.userId ?? "")
       .maybeSingle();
     if (progress?.completed !== true) {
-      return { ok: false, status: 403, error: "Watch the full video before submitting this assignment" };
+      return { ok: false, status: 403, error: "Watch the full video before submitting this assignment", code: "watch_video" };
     }
   }
 
@@ -122,11 +125,11 @@ async function assertStudentCanSubmit(
     .eq("status", "active")
     .maybeSingle();
 
-  if (!enrollment) return { ok: false, status: 403, error: "You are not enrolled in this course" };
+  if (!enrollment) return { ok: false, status: 403, error: "You are not enrolled in this course", code: "not_enrolled" };
 
   // Module prerequisites / sequential items (course-modules.sql).
   const lockError = await lockedItemError(assignment.course_id as string, req.userId ?? "", { type: "assignment", id: assignmentId });
-  if (lockError) return { ok: false, status: 403, error: lockError };
+  if (lockError) return { ok: false, status: 403, error: lockError, code: "locked" };
 
   // The upsert below overwrote content (and reset status to "submitted") on
   // an already-graded submission while keeping its grade, so a student
@@ -139,7 +142,7 @@ async function assertStudentCanSubmit(
     .eq("student_id", req.userId ?? "")
     .maybeSingle();
   if (prior && (prior.grade != null || prior.graded_at)) {
-    return { ok: false, status: 409, error: "This submission has already been graded and can no longer be changed" };
+    return { ok: false, status: 409, error: "This submission has already been graded and can no longer be changed", code: "already_graded" };
   }
 
   // Late-work rules: refuse after the (extension-adjusted) cutoff, or after
@@ -149,12 +152,12 @@ async function assertStudentCanSubmit(
   if (hasLateColumns(assignment)) {
     const ext = await getExtension(assignmentId, req.userId ?? "");
     const refusal = submissionRefusal(assignment, ext);
-    if (refusal) return { ok: false, status: 403, error: refusal };
+    if (refusal) return { ok: false, status: 403, error: refusal, code: /cutoff|closed|deadline/i.test(refusal) ? "deadline_passed" : "late_not_accepted" };
     const mins = minutesLate(new Date(), effectiveDueDate(assignment.due_date as string | null, ext));
     lateFields = { submitted_late: mins > 0, minutes_late: mins };
   }
 
-  return { ok: true, lateFields };
+  return { ok: true, lateFields, assignment };
 }
 
 /** Verifies the caller may see/grade submissions for this assignment's course. */
@@ -229,7 +232,8 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
   // assignment they're actively enrolled in.
   const allowed = await assertStudentCanSubmit(req, assignmentId);
   if (!allowed.ok) {
-    res.status(allowed.status).json({ error: allowed.error });
+    // `code` lets the page show the reason in the student's language.
+    res.status(allowed.status).json({ error: allowed.error, code: allowed.code });
     return;
   }
 
@@ -255,6 +259,19 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
       res.status(400).json({ error: "The file must come from the submission upload endpoint" });
       return;
     }
+  }
+
+  // An empty hand-in (no text, no file) used to be accepted and showed up
+  // as "submitted" in the gradebook. A video assignment is the exception:
+  // watching it is the work.
+  const hasText = typeof content === "string" && content.trim().length > 0;
+  if (!hasText && !storedFilePath && allowed.assignment.assignment_type !== "video") {
+    res.status(400).json({ error: "Write an answer or attach a file before submitting", code: "empty" });
+    return;
+  }
+  if (typeof content === "string" && content.length > 100_000) {
+    res.status(400).json({ error: "Your answer is too long (at most 100,000 characters)" });
+    return;
   }
 
   // Upsert submission
@@ -287,6 +304,23 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
     return;
   }
 
+  // A required-watch video is graded full credit once the server has seen it
+  // watched in full. watch-progress only did this when the video was
+  // finished AFTER a submission existed, but the submit button only appears
+  // once the video is finished, so in the normal flow it never graded.
+  const a = allowed.assignment;
+  if (a.assignment_type === "video" && a.require_full_watch === true) {
+    const graded = await gradeSubmission({
+      submissionId: data.id as string,
+      grade: typeof a.points_possible === "number" ? a.points_possible : 100,
+      gradedBy: undefined,
+    });
+    if (graded.ok) {
+      res.status(201).json(await enrichSubmission(graded.submission));
+      return;
+    }
+  }
+
   res.status(201).json(await enrichSubmission(data));
 });
 
@@ -305,7 +339,7 @@ router.post(
 
     const allowed = await assertStudentCanSubmit(req, assignmentId);
     if (!allowed.ok) {
-      res.status(allowed.status).json({ error: allowed.error });
+      res.status(allowed.status).json({ error: allowed.error, code: allowed.code });
       return;
     }
 

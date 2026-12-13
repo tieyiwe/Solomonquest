@@ -129,7 +129,21 @@
     "allCaughtUp": "¡Todo al día!",
     "noPending": "No tienes tareas pendientes por ahora.",
     "byCourse": "Todas las tareas por curso",
-    "notEnrolled": "Aún no estás inscrito en ningún curso."
+    "notEnrolled": "Aún no estás inscrito en ningún curso.",
+    "errors": {
+      "empty": "Escribe una respuesta, añade un enlace o adjunta un archivo antes de enviar.",
+      "watch_video": "Mira el video completo antes de enviar.",
+      "not_enrolled": "No estás inscrito en este curso.",
+      "locked": "Esta tarea está bloqueada. Completa primero los elementos anteriores del curso.",
+      "already_graded": "Este trabajo ya fue calificado y no se puede cambiar.",
+      "deadline_passed": "El plazo terminó y las entregas están cerradas.",
+      "late_not_accepted": "Esta tarea no acepta entregas tardías.",
+      "not_published": "Esta tarea aún no está disponible."
+    },
+    "fileRejected": "Este tipo de archivo no se puede subir. Usa un documento o una imagen.",
+    "openHandout": "Abrir el material adjunto",
+    "resubmit": "Reenviar",
+    "teacherFeedback": "Comentarios del profesor"
   },
   "course": {
     "noResources": "Aún no hay recursos",
@@ -272,7 +286,15 @@
     "essayPlaceholder": "Escribe aquí tu respuesta de desarrollo...",
     "answerPlaceholder": "Escribe aquí tu respuesta...",
     "blankPlaceholder": "Completa el espacio...",
-    "noQuestions": "No hay preguntas disponibles."
+    "noQuestions": "No hay preguntas disponibles.",
+    "alreadySubmitted": "Este intento ya fue entregado.",
+    "locked": "Este cuestionario aún no está abierto para ti. Completa primero los elementos anteriores del curso.",
+    "manualGradingNote": "Algunas respuestas las corrige tu profesor, así que tu nota final puede cambiar.",
+    "lastScore": "Tu puntuación más reciente: {{score}} / {{max}}",
+    "resume": "Reanudar cuestionario",
+    "saving": "Guardando…",
+    "saved": "Respuestas guardadas",
+    "saveFailed": "No guardado: revisa tu conexión"
   },
   "transcript": {
     "loadFailedStatus": "No se pudo cargar el certificado de notas ({{status}})",

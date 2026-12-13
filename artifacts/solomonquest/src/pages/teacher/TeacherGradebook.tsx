@@ -11,7 +11,8 @@ import {
   getListSubmissionsQueryKey,
   getGetTeacherStatsQueryKey,
 } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { authedApi } from "@/lib/authedApi";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -114,15 +115,15 @@ function calcAverage(grades: (number | null)[], maxPoints: (number | null)[]): n
 function exportCSV(
   students: { id: string; firstName?: string | null; lastName?: string | null; email?: string | null }[],
   assignments: { id: string; title: string; pointsPossible?: number | null }[],
-  submissionMap: Record<string, Record<string, { grade: number | null }>>
+  submissionMap: Record<string, Record<string, { grade: number | null }>>,
+  courseAverages: Map<string, number | null>
 ) {
   const headers = [t("common.roles.student"), t("teacher.gradebook.email"), ...assignments.map((a) => a.title), t("teacher.gradebook.averagePct")];
   const rows = students.map((s) => {
     const grades = assignments.map((a) => submissionMap[s.id]?.[a.id]?.grade ?? null);
-    const avg = calcAverage(
-      grades,
-      assignments.map((a) => a.pointsPossible ?? null)
-    );
+    const avg = courseAverages.has(s.id)
+      ? courseAverages.get(s.id) ?? null
+      : calcAverage(grades, assignments.map((a) => a.pointsPossible ?? null));
     return [
       `${s.firstName || ""} ${s.lastName || ""}`.trim(),
       s.email || "",
@@ -259,6 +260,10 @@ function GradingPanel({
       toast.error(t("teacher.gradebook.enterValidGrade"));
       return;
     }
+    if (numGrade < 0 || (selection.pointsPossible != null && numGrade > selection.pointsPossible)) {
+      toast.error(t("teacher.gradebook.gradeRange", { max: selection.pointsPossible ?? "∞" }));
+      return;
+    }
     gradeSubmission.mutate(
       { id: selection.submissionId, data: { grade: numGrade, feedback } },
       {
@@ -313,7 +318,7 @@ function GradingPanel({
                 </p>
               </div>
             )}
-            {selection?.fileUrl && /\.pdf$/i.test(urlPathname(selection.fileUrl)) && (
+            {selection?.fileUrl && (
               <div className="mt-3 flex items-center gap-2">
                 <a
                   href={selection.fileUrl}
@@ -328,8 +333,12 @@ function GradingPanel({
                   }}
                   className="text-xs text-primary hover:underline flex items-center gap-1"
                 >
-                  <FileText className="h-3.5 w-3.5" /> {t("teacher.gradebook.viewPdf")}
+                  <FileText className="h-3.5 w-3.5" />{" "}
+                  {/\.pdf$/i.test(urlPathname(selection.fileUrl)) ? t("teacher.gradebook.viewPdf") : t("teacher.gradebook.openFile")}
                 </a>
+                {/* Every uploaded file opens; only PDFs convert to Word. Before,
+                    a .docx/.jpg/.png hand-in had no link at all here. */}
+                {/\.pdf$/i.test(urlPathname(selection.fileUrl)) && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -340,6 +349,7 @@ function GradingPanel({
                   <Download className="h-3.5 w-3.5" />
                   {converting ? t("teacher.gradebook.converting") : t("teacher.gradebook.convertToWord")}
                 </Button>
+                )}
               </div>
             )}
           </div>
@@ -468,6 +478,20 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
   const [selectedCell, setSelectedCell] = useState<CellSelection | null>(null);
   const [loadedAssignments, setLoadedAssignments] = useState<Set<string>>(new Set());
 
+  // Course averages from the server's grade engine (points-weighted, with
+  // quizzes and any attendance weighting) — the same number the transcript,
+  // progress report and certificates use. The page used to show its own
+  // mean-of-percentages, which disagreed with all of them.
+  const { data: serverGradebook } = useQuery({
+    queryKey: ["gradebook-averages", courseId],
+    queryFn: () =>
+      authedApi<{ students: { student_id: string; course_average: number | null }[] }>(
+        `/gradebook?course_id=${encodeURIComponent(courseId)}`
+      ),
+    enabled: !!courseId,
+  });
+  const courseAverages = new Map((serverGradebook?.students ?? []).map((r) => [r.student_id, r.course_average]));
+
   // Fetch submissions for all assignments on mount once assignments load
   // We use useListSubmissions per-assignment by rendering a hidden fetcher component
   const gradeSubmission = useGradeSubmission();
@@ -511,7 +535,8 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
       queryClient.invalidateQueries({ queryKey: getListSubmissionsQueryKey(selectedCell.assignmentId) });
     }
     queryClient.invalidateQueries({ queryKey: getGetTeacherStatsQueryKey() });
-  }, [queryClient, selectedCell?.assignmentId]);
+    queryClient.invalidateQueries({ queryKey: ["gradebook-averages", courseId] });
+  }, [queryClient, selectedCell?.assignmentId, courseId]);
 
   if (isLoadingStudents || isLoadingAssignments) {
     return (
@@ -535,7 +560,8 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
           sid,
           Object.fromEntries(Object.entries(amap).map(([aid, sub]) => [aid, { grade: sub.grade }])),
         ])
-      )
+      ),
+      courseAverages
     );
   };
 
@@ -623,10 +649,13 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
                 {studentList.map((student) => {
                   const studentSubs = submissionCache[student.id] || {};
                   const grades = assignmentList.map((a) => studentSubs[a.id]?.grade ?? null);
-                  const avg = calcAverage(
-                    grades,
-                    assignmentList.map((a) => a.pointsPossible ?? null)
-                  );
+                  const serverAvg = courseAverages.get(student.id);
+                  const avg =
+                    serverAvg !== undefined
+                      ? serverAvg === null
+                        ? null
+                        : Math.round(serverAvg * 10) / 10
+                      : calcAverage(grades, assignmentList.map((a) => a.pointsPossible ?? null));
 
                   return (
                     <TableRow key={student.id} className="hover:bg-muted/10">

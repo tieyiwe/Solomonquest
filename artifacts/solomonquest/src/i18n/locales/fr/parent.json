@@ -15,7 +15,8 @@
     "noData": "Aucune donnée.",
     "noTuition": "Aucun frais enregistré.",
     "tuitionLink": "Solde, paiements et reçus",
-    "announcements": "Annonces de l'école et des classes"
+    "announcements": "Annonces de l'école et des classes",
+    "teacherFeedback": "Commentaire :"
   },
   "tuition": {
     "title": "Frais de scolarité",

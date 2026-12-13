@@ -34,6 +34,8 @@ export interface ModuleItem {
   completedAt?: string | null;
   locked?: boolean;
   lockReason?: string | null;
+  /** What to finish first; the page words the reason in the student's language. */
+  lockTitle?: string | null;
 }
 
 export interface CourseModule {
@@ -50,6 +52,7 @@ export interface CourseModule {
   completed?: boolean;
   locked?: boolean;
   lockReason?: string | null;
+  lockTitle?: string | null;
   completedItems?: number;
   totalItems?: number;
 }

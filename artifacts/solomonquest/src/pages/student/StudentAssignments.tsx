@@ -11,6 +11,7 @@ import {
   useListAssignments,
   getListPendingAssignmentsQueryKey,
   getGetStudentStatsQueryKey,
+  getListAssignmentsQueryKey,
 } from "@workspace/api-client-react";
 import type { Assignment } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -105,6 +106,16 @@ function latePolicyText(info: LateInfo): string | null {
   return t("student.assignments.latePolicy", { pct: info.latePenaltyPerDay });
 }
 
+const SUBMIT_ERROR_CODES = ["empty", "watch_video", "not_enrolled", "locked", "already_graded", "deadline_passed", "late_not_accepted", "not_published"];
+
+/** The server's reason for refusing a hand-in, in the student's language. */
+export function submitErrorMessage(err: unknown): string {
+  const code = (err as { data?: { code?: unknown } } | null)?.data?.code;
+  return typeof code === "string" && SUBMIT_ERROR_CODES.includes(code)
+    ? t(`student.assignments.errors.${code}`)
+    : t("student.assignments.submitFailed");
+}
+
 function getDuePriority(dueDate?: string | null): DuePriority {
   if (!dueDate) return "none";
   const date = new Date(dueDate);
@@ -115,11 +126,12 @@ function getDuePriority(dueDate?: string | null): DuePriority {
   return "future";
 }
 
-function DueDateBadge({ dueDate, extended }: { dueDate?: string | null; extended?: boolean }) {
+function DueDateBadge({ dueDate, extended, done }: { dueDate?: string | null; extended?: boolean; done?: boolean }) {
   if (!dueDate) return <span className="text-xs text-muted-foreground">{t("student.assignments.noDueDate")}</span>;
   const date = new Date(dueDate);
   if (!isValid(date)) return <span className="text-xs text-muted-foreground">{t("student.assignments.noDueDate")}</span>;
-  const priority = getDuePriority(dueDate);
+  // Handed-in work is never "overdue".
+  const priority: DuePriority = done ? "future" : getDuePriority(dueDate);
 
   const colorMap: Record<DuePriority, string> = {
     overdue: "text-destructive",
@@ -148,7 +160,7 @@ function DueDateBadge({ dueDate, extended }: { dueDate?: string | null; extended
   );
 }
 
-function SubmitDialog({
+export function SubmitDialog({
   assignment,
   onClose,
 }: {
@@ -181,7 +193,15 @@ function SubmitDialog({
         body: form,
       });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error ?? t("student.assignments.uploadFailed"));
+      if (!res.ok) {
+        throw new Error(
+          res.status === 413
+            ? t("student.assignments.fileTooBig", { max: ATTACHMENT_MAX_LABEL })
+            : res.status === 422
+            ? t("student.assignments.fileRejected")
+            : submitErrorMessage({ data: body })
+        );
+      }
       // filePath is what gets stored (the bucket is private); fileUrl is a
       // short-lived signed link, kept for older API versions.
       setAttached({ filePath: body.filePath ?? null, fileUrl: body.fileUrl ?? null, fileName: body.fileName ?? file.name });
@@ -197,7 +217,12 @@ function SubmitDialog({
   const isVideoType = (assignment as any).assignmentType === "video";
   const requireFullWatch = (assignment as any).requireFullWatch === true;
   const videoUrl = (assignment as any).videoUrl as string | undefined;
-  const canSubmit = !isVideoType || !requireFullWatch || videoWatched;
+  const hasWork = !!attached || !!fileUrl.trim() || !!comment.trim();
+  // Something to hand in (a video assignment's work is watching it), and
+  // the video watched in full where that's required.
+  const canSubmit = (isVideoType || hasWork) && (!isVideoType || !requireFullWatch || videoWatched);
+  const instructions = ((assignment as any).instructions as string | null | undefined)?.trim();
+  const handoutUrl = (assignment as any).fileUrl as string | null | undefined;
 
   // The server is the source of truth for "watched in full" (it refuses
   // submissions otherwise), so a student who finished the video earlier
@@ -221,13 +246,17 @@ function SubmitDialog({
   }, [assignment.id, isVideoType, requireFullWatch]);
 
   const handleSubmit = () => {
+    if (!canSubmit) {
+      toast.error(t("student.assignments.errors.empty"));
+      return;
+    }
     submitAssignment.mutate(
       {
         assignmentId: assignment.id,
         data: {
-          content: [fileUrl.trim() ? `File: ${fileUrl.trim()}` : "", comment.trim()]
-            .filter(Boolean)
-            .join("\n\n") || (attached ? attached.fileName : "Video watched"),
+          // Only what the student wrote or linked (an empty hand-in used to
+          // be sent as the English text "Video watched").
+          content: [fileUrl.trim(), comment.trim()].filter(Boolean).join("\n\n"),
           ...(attached
             ? attached.filePath
               ? { filePath: attached.filePath, fileName: attached.fileName }
@@ -240,10 +269,12 @@ function SubmitDialog({
           setSubmitted(true);
           queryClient.invalidateQueries({ queryKey: getListPendingAssignmentsQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetStudentStatsQueryKey() });
+          // The course list shows the submitted / graded state.
+          if (assignment.courseId) queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey(assignment.courseId) });
           setTimeout(onClose, 2000);
         },
-        onError: (err: any) => {
-          toast.error(err.message || t("student.assignments.submitFailed"));
+        onError: (err: unknown) => {
+          toast.error(submitErrorMessage(err));
         },
       }
     );
@@ -333,15 +364,30 @@ function SubmitDialog({
         </div>
       )}
 
-      {/* Instructions */}
-      {assignment.description && (
-        <div className="bg-muted/40 rounded-lg p-4 border border-border/50">
-          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
+      {/* Description, the teacher's instructions and attached handout
+          (instructions and the handout link were never shown before). */}
+      {(assignment.description || instructions || handoutUrl) && (
+        <div className="bg-muted/40 rounded-lg p-4 border border-border/50 space-y-3" data-testid="assignment-instructions">
+          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
             {t("student.assignments.instructions")}
           </p>
-          <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
-            {assignment.description}
-          </p>
+          {assignment.description && (
+            <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">{assignment.description}</p>
+          )}
+          {instructions && (
+            <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">{instructions}</p>
+          )}
+          {handoutUrl && /^https?:\/\//i.test(handoutUrl) && (
+            <a
+              href={handoutUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline break-all"
+            >
+              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+              {t("student.assignments.openHandout")}
+            </a>
+          )}
         </div>
       )}
 
@@ -466,6 +512,9 @@ interface EnrichedAssignment extends Assignment, LateInfo {
   submissionStatus?: "submitted" | "graded" | null;
   grade?: number | null;
   hasSubmitted?: boolean;
+  feedback?: string | null;
+  rubricScores?: Record<string, { score: number }> | null;
+  rubric?: { id: string; name: string; maxPoints: number }[] | null;
 }
 
 function AssignmentRow({
@@ -475,7 +524,8 @@ function AssignmentRow({
   assignment: EnrichedAssignment;
   onSubmit: () => void;
 }) {
-  const priority = getDuePriority(assignment.dueDate);
+  const submitted = assignment.hasSubmitted || assignment.submissionStatus;
+  const priority = submitted ? "future" : getDuePriority(assignment.dueDate);
 
   const borderClass =
     priority === "overdue"
@@ -484,7 +534,6 @@ function AssignmentRow({
       ? "border-warning/30 bg-warning/10 "
       : "";
 
-  const submitted = assignment.hasSubmitted || assignment.submissionStatus;
   const graded = assignment.submissionStatus === "graded" || assignment.grade != null;
   const closedReason = submitted ? null : submissionClosedReason(assignment, assignment);
   const penalty = assignment.latePenaltyPercent ?? 0;
@@ -544,7 +593,7 @@ function AssignmentRow({
           )}
 
           <div className="flex items-center justify-between mt-2 flex-wrap gap-2">
-            <DueDateBadge dueDate={assignment.dueDate} extended={!!assignment.extendedDueDate} />
+            <DueDateBadge dueDate={assignment.dueDate} extended={!!assignment.extendedDueDate} done={!!submitted} />
 
             {submitted ? (
               <div className="flex items-center gap-2 flex-wrap">
@@ -573,6 +622,12 @@ function AssignmentRow({
                 >
                   {graded ? t("student.assignments.graded") : t("student.assignments.submitted")} ✓
                 </Badge>
+                {/* Work can be replaced until the teacher grades it. */}
+                {!graded && !submissionClosedReason(assignment, assignment) && (
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onSubmit}>
+                    {t("student.assignments.resubmit")}
+                  </Button>
+                )}
               </div>
             ) : closedReason ? (
               <span className="text-xs font-medium text-destructive">{closedReason}</span>
@@ -587,13 +642,36 @@ function AssignmentRow({
               </Button>
             )}
           </div>
+
+          {graded && (assignment.feedback || (assignment.rubric?.length && assignment.rubricScores)) && (
+            <div className="mt-3 rounded-lg border bg-muted/30 p-3 space-y-2" data-testid="student-feedback">
+              {assignment.rubric?.length && assignment.rubricScores ? (
+                <ul className="space-y-0.5 text-xs">
+                  {assignment.rubric.map((c) => (
+                    <li key={c.id} className="flex justify-between gap-3">
+                      <span className="text-muted-foreground">{c.name}</span>
+                      <span className="font-medium">
+                        {assignment.rubricScores?.[c.id]?.score ?? "—"} / {c.maxPoints}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {assignment.feedback && (
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground">{t("student.assignments.teacherFeedback")}</p>
+                  <p className="text-sm whitespace-pre-wrap break-words">{assignment.feedback}</p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </CardContent>
     </Card>
   );
 }
 
-function CourseAssignmentsList({ courseId, courseName }: { courseId: string; courseName: string }) {
+export function CourseAssignmentsList({ courseId, courseName }: { courseId: string; courseName: string }) {
   const [submitTarget, setSubmitTarget] = useState<Assignment | null>(null);
 
   const { data: assignments, isLoading } = useListAssignments(courseId, {

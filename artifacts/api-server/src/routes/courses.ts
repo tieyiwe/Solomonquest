@@ -511,7 +511,8 @@ router.get("/courses/:id/students", requireAuth, async (req: AuthenticatedReques
     lastName: p.last_name,
     avatarUrl: p.avatar_url,
     bio: p.bio,
-    email: (p.email as string | null) ?? null,
+    // Classmates see names only; contact details are for staff.
+    email: isEnrolledStudent ? null : (p.email as string | null) ?? null,
   }));
 
   res.json(withEmails);

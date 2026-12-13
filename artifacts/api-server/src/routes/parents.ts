@@ -75,7 +75,7 @@ router.get(
     const [gradesRes, attendanceRes, tuitionRes] = await Promise.all([
       supabaseAdmin
         .from("submissions")
-        .select("id, grade, status, assignment_id, assignments:assignment_id (title, points_possible, course_id, courses:course_id (title))")
+        .select("id, grade, feedback, graded_at, status, assignment_id, assignments:assignment_id (title, points_possible, course_id, courses:course_id (title))")
         .eq("student_id", studentId)
         .not("grade", "is", null)
         .order("graded_at", { ascending: false })
@@ -95,6 +95,8 @@ router.get(
     const recentGrades = (gradesRes.data ?? []).map((s: any) => ({
       submissionId: s.id,
       grade: s.grade,
+      feedback: s.feedback ?? null,
+      gradedAt: s.graded_at ?? null,
       pointsPossible: s.assignments?.points_possible ?? null,
       assignmentTitle: s.assignments?.title ?? "Assignment",
       courseTitle: s.assignments?.courses?.title ?? null,

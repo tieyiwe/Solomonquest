@@ -129,7 +129,21 @@
     "allCaughtUp": "Tout est à jour !",
     "noPending": "Vous n'avez aucun devoir en attente pour le moment.",
     "byCourse": "Tous les devoirs par cours",
-    "notEnrolled": "Vous n'êtes encore inscrit à aucun cours."
+    "notEnrolled": "Vous n'êtes encore inscrit à aucun cours.",
+    "errors": {
+      "empty": "Rédigez une réponse, ajoutez un lien ou joignez un fichier avant d'envoyer.",
+      "watch_video": "Regardez la vidéo en entier avant d'envoyer.",
+      "not_enrolled": "Vous n'êtes pas inscrit à ce cours.",
+      "locked": "Ce devoir est verrouillé. Terminez d'abord les éléments précédents du cours.",
+      "already_graded": "Ce travail a déjà été noté et ne peut plus être modifié.",
+      "deadline_passed": "La date limite est passée et les remises sont closes.",
+      "late_not_accepted": "Ce devoir n'accepte pas les remises en retard.",
+      "not_published": "Ce devoir n'est pas encore disponible."
+    },
+    "fileRejected": "Ce type de fichier ne peut pas être envoyé. Utilisez un document ou une image.",
+    "openHandout": "Ouvrir le document joint",
+    "resubmit": "Renvoyer",
+    "teacherFeedback": "Commentaire de l'enseignant"
   },
   "course": {
     "noResources": "Aucune ressource pour l'instant",
@@ -272,7 +286,15 @@
     "essayPlaceholder": "Rédigez votre réponse ici...",
     "answerPlaceholder": "Saisissez votre réponse ici...",
     "blankPlaceholder": "Complétez le blanc...",
-    "noQuestions": "Aucune question disponible."
+    "noQuestions": "Aucune question disponible.",
+    "alreadySubmitted": "Cette tentative a déjà été remise.",
+    "locked": "Ce quiz n'est pas encore ouvert pour vous. Terminez d'abord les éléments précédents du cours.",
+    "manualGradingNote": "Certaines réponses sont corrigées par votre enseignant : votre note finale peut changer.",
+    "lastScore": "Votre dernier score : {{score}} / {{max}}",
+    "resume": "Reprendre le quiz",
+    "saving": "Enregistrement…",
+    "saved": "Réponses enregistrées",
+    "saveFailed": "Non enregistré — vérifiez votre connexion"
   },
   "transcript": {
     "loadFailedStatus": "Impossible de charger le relevé ({{status}})",

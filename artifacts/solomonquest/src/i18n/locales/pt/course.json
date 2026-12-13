@@ -150,7 +150,8 @@
     "noQuizzesLeft": "Não há mais questionários para adicionar. Crie um na aba correspondente primeiro.",
     "chooseAssignment": "Escolha a tarefa",
     "chooseQuiz": "Escolha o questionário",
-    "draftLower": "rascunho"
+    "draftLower": "rascunho",
+    "finishFirst": "Conclua “{{title}}” primeiro"
   },
   "checkin": {
     "failed": "Não foi possível registrar a presença",
@@ -160,7 +161,10 @@
     "atTime": "às {{time}}",
     "checkedInAt": "Presença registrada às {{time}}",
     "checkingIn": "Registrando...",
-    "checkIn": "Registrar presença"
+    "checkIn": "Registrar presença",
+    "noClassToday": "Não há aula ao vivo para registrar presença hoje.",
+    "notEnrolled": "Você não está matriculado neste curso.",
+    "alreadyRecorded": "Presença registrada"
   },
   "certificate": {
     "seal": "★ OFICIAL ★ CERTIFICADO ★ VERIFICADO",

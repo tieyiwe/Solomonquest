@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { computeCourseGrade } from "../lib/gradingEngine";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -187,13 +188,15 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
       const submittedIds = new Set((submitted ?? []).map((s: Record<string, unknown>) => s.assignment_id as string));
       pendingAssignments = assignmentIds.filter((id) => !submittedIds.has(id)).length;
 
-      const grades = (submitted ?? [])
-        .map((s: Record<string, unknown>) => s.grade as number | null)
-        .filter((g): g is number => g !== null);
+    }
 
-      if (grades.length > 0) {
-        averageGrade = grades.reduce((sum, g) => sum + g, 0) / grades.length;
-      }
+    // The mean of the courses' grades from the shared engine — the same
+    // overall figure as the transcript. This used to average raw scores
+    // (9/10 and 20/30 showed as "14.5%").
+    const perCourse = await Promise.all(courseIds.map((cid) => computeCourseGrade(cid, userId)));
+    const pcts = perCourse.map((g) => g.overallPercent).filter((p): p is number => p !== null);
+    if (pcts.length > 0) {
+      averageGrade = Math.round((pcts.reduce((sum, p) => sum + p, 0) / pcts.length) * 10) / 10;
     }
   }
 

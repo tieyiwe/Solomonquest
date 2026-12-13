@@ -212,6 +212,8 @@
     "selectCourse": "Chagua kozi ili kuona alama",
     "pickCourse": "Chagua kozi hapo juu au tumia orodha.",
     "notAssigned": "Bado hujapewa kozi yoyote. Wasiliana na msimamizi wako.",
-    "gradeNoun": "Alama"
+    "gradeNoun": "Alama",
+    "gradeRange": "Weka alama kuanzia 0 hadi {{max}}.",
+    "openFile": "Fungua faili lililowasilishwa"
   }
 }

@@ -150,7 +150,8 @@
     "noQuizzesLeft": "Hakuna majaribio yaliyobaki ya kuongeza. Unda moja kwenye kichupo chake kwanza.",
     "chooseAssignment": "Chagua kazi",
     "chooseQuiz": "Chagua jaribio",
-    "draftLower": "rasimu"
+    "draftLower": "rasimu",
+    "finishFirst": "Maliza “{{title}}” kwanza"
   },
   "checkin": {
     "failed": "Kujiandikisha kuwepo kumeshindwa",
@@ -160,7 +161,10 @@
     "atTime": "saa {{time}}",
     "checkedInAt": "Umejiandikisha saa {{time}}",
     "checkingIn": "Inajiandikisha...",
-    "checkIn": "Jiandikishe kuwepo"
+    "checkIn": "Jiandikishe kuwepo",
+    "noClassToday": "Hakuna darasa la moja kwa moja la kujiandikisha leo.",
+    "notEnrolled": "Hujasajiliwa katika kozi hii.",
+    "alreadyRecorded": "Mahudhurio yamerekodiwa"
   },
   "certificate": {
     "seal": "★ RASMI ★ CHETI ★ KIMETHIBITISHWA",

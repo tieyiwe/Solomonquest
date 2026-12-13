@@ -212,6 +212,8 @@
     "selectCourse": "Select a course to view grades",
     "pickCourse": "Pick a course above or use the dropdown.",
     "notAssigned": "You are not assigned to any courses yet. Contact your administrator.",
-    "gradeNoun": "Grade"
+    "gradeNoun": "Grade",
+    "gradeRange": "Enter a grade from 0 to {{max}}.",
+    "openFile": "Open the submitted file"
   }
 }

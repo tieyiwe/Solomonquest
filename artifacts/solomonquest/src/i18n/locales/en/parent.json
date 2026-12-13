@@ -15,7 +15,8 @@
     "noData": "No data.",
     "noTuition": "No tuition records.",
     "tuitionLink": "Balance, payments and receipts",
-    "announcements": "School & class announcements"
+    "announcements": "School & class announcements",
+    "teacherFeedback": "Feedback:"
   },
   "tuition": {
     "title": "Tuition",

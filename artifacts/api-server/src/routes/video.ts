@@ -34,6 +34,14 @@ router.post("/video/sessions", requireAuth, requireSchoolFeature("video_calls"),
     // and a timestamp.
     const room_name = "solomonquest-" + String(course_id).slice(0, 8) + "-" + randomBytes(12).toString("hex");
 
+    // Starting again (e.g. after the teacher's tab closed) replaces the
+    // earlier session rather than leaving two "live" rooms for the course.
+    await supabaseAdmin
+      .from("video_sessions")
+      .update({ is_active: false, ended_at: new Date().toISOString() })
+      .eq("course_id", course_id)
+      .eq("is_active", true);
+
     const { data: session, error: sessionError } = await supabaseAdmin
       .from("video_sessions")
       .insert({
@@ -110,7 +118,7 @@ router.get("/video/sessions", requireAuth, requireSchoolFeature("video_calls"), 
       if (ids.length === 0) return res.status(200).json([]);
       const [{ data: taught, error: tErr }, { data: enrolled, error: eErr }] = await Promise.all([
         supabaseAdmin.from("courses").select("id").in("id", ids).eq("teacher_id", userId),
-        supabaseAdmin.from("course_enrollments").select("course_id").in("course_id", ids).eq("student_id", userId),
+        supabaseAdmin.from("course_enrollments").select("course_id").in("course_id", ids).eq("student_id", userId).eq("status", "active"),
       ]);
       if (tErr || eErr) return res.status(500).json({ error: (tErr ?? eErr)!.message });
       const allowed = Array.from(new Set([...(taught ?? []).map((c) => c.id as string), ...(enrolled ?? []).map((e) => e.course_id as string)]));
@@ -150,6 +158,7 @@ router.get("/video/sessions", requireAuth, requireSchoolFeature("video_calls"), 
         .select("student_id")
         .eq("course_id", course_id as string)
         .eq("student_id", userId)
+        .eq("status", "active")
         .maybeSingle();
 
       if (enrollError || !enrollment) {

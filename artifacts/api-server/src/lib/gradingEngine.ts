@@ -164,7 +164,16 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
       if (error) console.warn("[gradingEngine] transcript upsert failed:", error.message);
     });
 
-  if (existing.student_id && params.notify !== false) {
+  // Re-saving the same mark (e.g. reopening the grading panel and pressing
+  // Save) must not notify the student and parents again.
+  const prevScore = (existing as Record<string, unknown>).raw_grade ?? existing.grade;
+  const unchanged =
+    existing.status === "graded" &&
+    prevScore !== null && prevScore !== undefined &&
+    Number(prevScore) === Number(updates.raw_grade ?? updates.grade) &&
+    (feedback === undefined || (feedback ?? null) === (existing.feedback ?? null));
+
+  if (existing.student_id && params.notify !== false && !unchanged) {
     const studentId = existing.student_id as string;
     const points = typeof assignment?.points_possible === "number" ? (assignment.points_possible as number) : null;
     const penalty =
@@ -259,7 +268,9 @@ export async function computeCourseGrade(courseId: string, studentId: string): P
       .select("quiz_id, earned_points, total_points, submitted_at")
       .in("quiz_id", quizIds)
       .eq("student_id", studentId)
-      .eq("status", "submitted")
+      // "graded" = every question marked (auto-only quizzes, or essays marked
+      // by the teacher); "submitted" = still waiting on essay marks.
+      .in("status", ["submitted", "graded"])
       .order("submitted_at", { ascending: false });
 
     // Best (most recent, since order is submitted_at desc) attempt per quiz.

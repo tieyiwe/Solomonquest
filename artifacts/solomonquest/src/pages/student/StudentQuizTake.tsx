@@ -56,6 +56,10 @@ interface AttemptInfo {
   attempts_used: number;
   attempt_limit: number | null;
   remaining_attempts: number | null;
+  /** An unfinished attempt (closed tab, reload): resumed, not restarted. */
+  in_progress_attempt_id?: string | null;
+  scores_released?: boolean;
+  attempts?: { status: string; earned_points: number | null; total_points: number | null; submitted_at: string | null }[];
 }
 
 interface QuestionResult {
@@ -69,6 +73,7 @@ interface SubmissionResult {
   score?: number;
   max_score?: number;
   percentage?: number;
+  needs_manual_grading?: boolean;
   release_scores_immediately?: boolean;
   show_results_immediately?: boolean;
   question_results?: QuestionResult[];
@@ -105,6 +110,7 @@ function normalizeResult(raw: Record<string, any>): SubmissionResult {
     score: raw.earned_points ?? undefined,
     max_score: raw.max_score ?? raw.total_points ?? undefined,
     percentage: raw.percentage ?? (raw.score != null ? Math.round(Number(raw.score)) : undefined),
+    needs_manual_grading: raw.needs_manual_grading === true,
     release_scores_immediately: raw.release_scores_immediately,
     show_results_immediately: raw.show_results_immediately,
     question_results: raw.question_results ?? [],
@@ -261,6 +267,7 @@ export default function StudentQuizTake() {
   const [submitted, setSubmitted] = useState(false);
   const [result, setResult] = useState<SubmissionResult | null>(null);
   const [startingQuiz, setStartingQuiz] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
   useEffect(() => {
     if (!quizId || !session) return;
@@ -303,6 +310,14 @@ export default function StudentQuizTake() {
           },
           body: JSON.stringify({ answers: currentAnswers }),
         });
+        if (res.status === 409) {
+          // Already handed in (another tab, or the time ran out and the
+          // server submitted the saved answers).
+          setResult({ release_scores_immediately: false, show_results_immediately: false, question_results: [] });
+          setSubmitted(true);
+          toast.info(t("student.quiz.alreadySubmitted"));
+          return;
+        }
         if (!res.ok) throw new Error(t("student.quiz.submitFailed"));
         const data = await res.json();
         setResult(normalizeResult(data));
@@ -317,8 +332,29 @@ export default function StudentQuizTake() {
     [quizId, attemptId, session]
   );
 
+  // Autosave: answers are saved on the server a moment after each change,
+  // so a reload, a closed tab or a dropped connection resumes the attempt
+  // with them (and a timed attempt is graded from them when time runs out).
   useEffect(() => {
-    if (!started || timeLeft === null) return;
+    if (!started || submitted || !attemptId || !quizId || !session) return;
+    const timer = setTimeout(async () => {
+      setSaveState("saving");
+      try {
+        const res = await fetch(`/api/quizzes/${quizId}/attempts/${attemptId}/answers`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+          body: JSON.stringify({ answers }),
+        });
+        setSaveState(res.ok ? "saved" : "error");
+      } catch {
+        setSaveState("error");
+      }
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [answers, started, submitted, attemptId, quizId, session]);
+
+  useEffect(() => {
+    if (!started || submitted || submitting || timeLeft === null) return;
     if (timeLeft <= 0) {
       toast.warning(t("student.quiz.timeUp"));
       submitQuiz(answers);
@@ -326,7 +362,7 @@ export default function StudentQuizTake() {
     }
     const timer = setTimeout(() => setTimeLeft((t) => (t !== null ? t - 1 : null)), 1000);
     return () => clearTimeout(timer);
-  }, [started, timeLeft, answers, submitQuiz]);
+  }, [started, submitted, submitting, timeLeft, answers, submitQuiz]);
 
   const startQuiz = async () => {
     if (!quizId || !session) return;
@@ -336,20 +372,37 @@ export default function StudentQuizTake() {
         method: "POST",
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
-      if (!res.ok) throw new Error(t("student.quiz.startFailed"));
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(
+          res.status === 400 && /limit/i.test(String(body.error ?? ""))
+            ? t("student.quiz.noAttemptsLeft")
+            : res.status === 403
+            ? t("student.quiz.locked")
+            : t("student.quiz.startFailed")
+        );
+      }
       const data = await res.json();
       setAttemptId(data.id || data.attempt_id);
+      // Resuming: the answers saved so far come back with the attempt.
+      if (data.answers && typeof data.answers === "object") {
+        setAnswers(Object.fromEntries(Object.entries(data.answers).map(([k, v]) => [k, String(v)])));
+      }
       // The attempt carries its own question set (fixed questions plus any
       // drawn at random from a question bank for this attempt only).
       if (Array.isArray(data.questions)) {
         setQuiz((prev) => (prev ? { ...prev, questions: data.questions.map(normalizeQuestion) } : prev));
       }
       setStarted(true);
-      if (quiz?.time_limit_minutes) {
+      // The clock runs from when the attempt started on the server, so
+      // reloading doesn't give the student a fresh time limit.
+      if (data.deadline) {
+        setTimeLeft(Math.max(0, Math.floor((Date.parse(data.deadline) - Date.now()) / 1000)));
+      } else if (quiz?.time_limit_minutes) {
         setTimeLeft(quiz.time_limit_minutes * 60);
       }
-    } catch {
-      toast.error(t("student.quiz.startFailed"));
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : t("student.quiz.startFailed"));
     } finally {
       setStartingQuiz(false);
     }
@@ -400,10 +453,16 @@ export default function StudentQuizTake() {
     );
   }
 
+  const resumable = !!attemptInfo?.in_progress_attempt_id;
   const hasRemainingAttempts =
     !attemptInfo ||
+    resumable ||
     attemptInfo.remaining_attempts === null ||
     attemptInfo.remaining_attempts > 0;
+  // Latest released result, shown on the start screen.
+  const lastScored = attemptInfo?.scores_released
+    ? (attemptInfo.attempts ?? []).find((a) => a.status !== "in_progress" && a.earned_points != null && a.total_points)
+    : undefined;
 
   if (submitted && result) {
     const showScore = result.release_scores_immediately || result.show_results_immediately;
@@ -472,6 +531,11 @@ export default function StudentQuizTake() {
             ) : (
               <p className="text-muted-foreground mt-4">
                 {t("student.quiz.recorded")}
+              </p>
+            )}
+            {result.needs_manual_grading && (
+              <p className="text-sm text-muted-foreground mt-3" data-testid="quiz-manual-note">
+                {t("student.quiz.manualGradingNote")}
               </p>
             )}
           </div>
@@ -649,6 +713,13 @@ export default function StudentQuizTake() {
                 </div>
               )}
 
+              {lastScored && (
+                <div className="flex items-center gap-2 text-sm bg-muted/40 rounded-lg px-4 py-3" data-testid="quiz-last-score">
+                  <Award className="h-4 w-4 text-primary shrink-0" />
+                  {t("student.quiz.lastScore", { score: lastScored.earned_points, max: lastScored.total_points })}
+                </div>
+              )}
+
               {quiz.time_limit_minutes && (
                 <div className="flex items-start gap-2 text-sm text-warning bg-warning/10 rounded-lg px-4 py-3">
                   <Clock className="h-4 w-4 shrink-0 mt-0.5" />
@@ -674,7 +745,7 @@ export default function StudentQuizTake() {
                   className="w-full"
                   disabled={startingQuiz}
                 >
-                  {startingQuiz ? t("student.quiz.starting") : t("student.quiz.start")}
+                  {startingQuiz ? t("student.quiz.starting") : resumable ? t("student.quiz.resume") : t("student.quiz.start")}
                 </Button>
               )}
             </CardContent>
@@ -711,6 +782,9 @@ export default function StudentQuizTake() {
             </div>
           </div>
           <div className="flex items-center gap-3 shrink-0">
+            <span className="hidden sm:inline text-xs text-muted-foreground" aria-live="polite" data-testid="quiz-save-state">
+              {saveState === "saving" ? t("student.quiz.saving") : saveState === "saved" ? t("student.quiz.saved") : saveState === "error" ? t("student.quiz.saveFailed") : ""}
+            </span>
             {timeLeft !== null && <TimerDisplay seconds={timeLeft} />}
             <Button
               onClick={() => submitQuiz(answers)}

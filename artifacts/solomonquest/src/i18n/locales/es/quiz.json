@@ -104,6 +104,29 @@
     "title": "Creador de cuestionarios",
     "helpLabel": "Cómo crear un cuestionario",
     "description": "Crea y gestiona los cuestionarios de tus cursos.",
-    "selectQuiz": "Selecciona un cuestionario o crea uno nuevo"
+    "selectQuiz": "Selecciona un cuestionario o crea uno nuevo",
+    "publishErrors": {
+      "no_questions": "Añade al menos una pregunta antes de publicar.",
+      "blank_question": "Todas las preguntas necesitan texto antes de publicar.",
+      "missing_answer": "Marca la respuesta correcta en todas las preguntas de opción múltiple, verdadero/falso y completar.",
+      "missing_options": "Las preguntas de opción múltiple necesitan al menos dos opciones."
+    }
+  },
+  "attempts": {
+    "tab": "Intentos y corrección",
+    "heldBack": "Los estudiantes aún no pueden ver sus puntuaciones en este cuestionario.",
+    "release": "Publicar puntuaciones",
+    "released": "Puntuaciones publicadas. Se avisó a estudiantes y familias.",
+    "releaseError": "No se pudieron publicar las puntuaciones. Inténtalo de nuevo.",
+    "summary_one": "{{count}} intento entregado",
+    "summary_other": "{{count}} intentos entregados",
+    "toMark_one": "{{count}} por corregir",
+    "toMark_other": "{{count}} por corregir",
+    "none": "Nadie ha entregado este cuestionario todavía.",
+    "needsMarking": "Por corregir",
+    "points": "Puntos",
+    "saveMarks": "Guardar calificaciones",
+    "marksSaved": "Calificaciones guardadas",
+    "marksError": "No se pudieron guardar las calificaciones. Inténtalo de nuevo."
   }
 }

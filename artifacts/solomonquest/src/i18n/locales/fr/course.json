@@ -150,7 +150,8 @@
     "noQuizzesLeft": "Plus aucun quiz à ajouter. Créez-en un dans son onglet d'abord.",
     "chooseAssignment": "Choisir un devoir",
     "chooseQuiz": "Choisir un quiz",
-    "draftLower": "brouillon"
+    "draftLower": "brouillon",
+    "finishFirst": "Terminez d'abord « {{title}} »"
   },
   "checkin": {
     "failed": "Échec de l'enregistrement",
@@ -160,7 +161,10 @@
     "atTime": "à {{time}}",
     "checkedInAt": "Présence enregistrée à {{time}}",
     "checkingIn": "Enregistrement...",
-    "checkIn": "Je suis présent"
+    "checkIn": "Je suis présent",
+    "noClassToday": "Aucun cours en direct auquel s'enregistrer aujourd'hui.",
+    "notEnrolled": "Vous n'êtes pas inscrit à ce cours.",
+    "alreadyRecorded": "Présence enregistrée"
   },
   "certificate": {
     "seal": "★ OFFICIEL ★ CERTIFICAT ★ VÉRIFIÉ",

@@ -150,7 +150,8 @@
     "noQuizzesLeft": "No quedan cuestionarios por agregar. Crea uno primero en su pestaña.",
     "chooseAssignment": "Elige una tarea",
     "chooseQuiz": "Elige un cuestionario",
-    "draftLower": "borrador"
+    "draftLower": "borrador",
+    "finishFirst": "Completa primero «{{title}}»"
   },
   "checkin": {
     "failed": "No se pudo registrar la asistencia",
@@ -160,7 +161,10 @@
     "atTime": "a las {{time}}",
     "checkedInAt": "Asistencia registrada a las {{time}}",
     "checkingIn": "Registrando...",
-    "checkIn": "Registrar asistencia"
+    "checkIn": "Registrar asistencia",
+    "noClassToday": "Hoy no hay clase en vivo para registrar asistencia.",
+    "notEnrolled": "No estás inscrito en este curso.",
+    "alreadyRecorded": "Asistencia registrada"
   },
   "certificate": {
     "seal": "★ OFICIAL ★ CERTIFICADO ★ VERIFICADO",

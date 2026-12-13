@@ -22,7 +22,7 @@ function formatTime(isoString: string): string {
 }
 
 interface CheckinState {
-  [courseId: string]: { loading: boolean; checked_in_at: string | null; error: string | null };
+  [courseId: string]: { loading: boolean; checked_in_at: string | null; error: string | null; recorded?: boolean };
 }
 
 export default function AttendanceCheckin({ courses }: AttendanceCheckinProps) {
@@ -50,19 +50,28 @@ export default function AttendanceCheckin({ courses }: AttendanceCheckinProps) {
         body: JSON.stringify({ course_id: courseId }),
       });
 
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
 
       if (!res.ok) {
+        // The server's messages are English; show the student theirs.
+        const error =
+          res.status === 400
+            ? t("course.checkin.noClassToday")
+            : res.status === 403
+            ? t("course.checkin.notEnrolled")
+            : t("course.checkin.failed");
         setStates((prev) => ({
           ...prev,
-          [courseId]: { loading: false, checked_in_at: null, error: json.error ?? t("course.checkin.failed") },
+          [courseId]: { loading: false, checked_in_at: null, error },
         }));
         return;
       }
 
       setStates((prev) => ({
         ...prev,
-        [courseId]: { loading: false, checked_in_at: json.checked_in_at, error: null },
+        // alreadyRecorded: the teacher (or an earlier check-in) already
+        // marked today's attendance; that mark stands.
+        [courseId]: { loading: false, checked_in_at: json.checked_in_at ?? null, error: null, recorded: json.alreadyRecorded === true || !!json.checked_in_at },
       }));
     } catch (err) {
       setStates((prev) => ({
@@ -76,7 +85,7 @@ export default function AttendanceCheckin({ courses }: AttendanceCheckinProps) {
     <div className="space-y-3">
       {courses.map((course) => {
         const state = states[course.id];
-        const checkedIn = !!state?.checked_in_at;
+        const checkedIn = !!state?.checked_in_at || !!state?.recorded;
         const loading = !!state?.loading;
         const error = state?.error;
 
@@ -102,7 +111,9 @@ export default function AttendanceCheckin({ courses }: AttendanceCheckinProps) {
                     <svg className="w-5 h-5 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                     </svg>
-                    {t("course.checkin.checkedInAt", { time: formatTime(state.checked_in_at!) })}
+                    {state?.checked_in_at
+                      ? t("course.checkin.checkedInAt", { time: formatTime(state.checked_in_at) })
+                      : t("course.checkin.alreadyRecorded")}
                   </span>
                 ) : (
                   <Button

@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
-import { recipientLocales, t } from "../i18n";
+import { msg } from "../i18n";
+import { dispatchNotifications } from "../lib/notifyAudience";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { gradeSubmission } from "../lib/gradingEngine";
 import {
@@ -128,6 +129,103 @@ function parseVideoDurationInput(body: Record<string, unknown>): { value?: numbe
   return { value: Math.round(n * 1000) / 1000 };
 }
 
+const ASSIGNMENT_TYPES = ["standard", "video"];
+/** Highest points an assignment may be worth (points_possible is an int column). */
+const MAX_ASSIGNMENT_POINTS = 10000;
+
+/**
+ * Validates and normalises an assignment create/update body. The routes
+ * accept both snake_case and camelCase (the generated client sends
+ * camelCase, older screens snake_case). Returns only the columns present
+ * in the body (all of them, with defaults, on create).
+ *
+ * Previously only POST /assignments validated the rubric, and nothing
+ * validated points: the teacher UI's routes (POST /courses/:id/assignments,
+ * PATCH /assignments/:id) silently dropped the rubric, and negative,
+ * fractional (int column -> 500) or absurd point values were stored.
+ */
+function parseAssignmentInput(
+  body: Record<string, unknown>,
+  mode: "create" | "update"
+): { row: Record<string, unknown>; error: string | null } {
+  const pick = (...keys: string[]) => {
+    for (const k of keys) if (body[k] !== undefined) return body[k];
+    return undefined;
+  };
+  const row: Record<string, unknown> = {};
+  const fail = (error: string) => ({ row, error });
+
+  const title = pick("title");
+  if (title !== undefined || mode === "create") {
+    if (typeof title !== "string" || !title.trim()) return fail("title is required");
+    row.title = title.trim().slice(0, 300);
+  }
+  for (const [col, ...keys] of [
+    ["description", "description"],
+    ["instructions", "instructions"],
+    ["file_url", "file_url", "fileUrl"],
+    ["video_url", "video_url", "videoUrl"],
+  ]) {
+    const v = pick(...keys);
+    if (v === undefined) { if (mode === "create") row[col] = null; continue; }
+    if (v !== null && typeof v !== "string") return fail(`${keys[0]} must be text`);
+    row[col] = typeof v === "string" && v.trim() ? v : null;
+  }
+
+  const due = pick("due_date", "dueDate");
+  if (due !== undefined) {
+    if (due === null || due === "") row.due_date = null;
+    else if (typeof due !== "string" || isNaN(Date.parse(due))) return fail("due_date must be a valid date");
+    else row.due_date = new Date(due).toISOString();
+  } else if (mode === "create") row.due_date = null;
+
+  const points = pick("points", "pointsPossible", "points_possible");
+  if (points !== undefined) {
+    if (points === null || points === "") row.points_possible = null;
+    else {
+      const n = typeof points === "number" ? points : Number(points);
+      if (!Number.isInteger(n) || n < 0 || n > MAX_ASSIGNMENT_POINTS) {
+        return fail(`Points must be a whole number between 0 and ${MAX_ASSIGNMENT_POINTS}`);
+      }
+      row.points_possible = n;
+    }
+  } else if (mode === "create") row.points_possible = null;
+
+  const type = pick("assignment_type", "assignmentType");
+  if (type !== undefined) {
+    if (typeof type !== "string" || !ASSIGNMENT_TYPES.includes(type)) return fail("assignment_type must be standard or video");
+    row.assignment_type = type;
+  } else if (mode === "create") row.assignment_type = "standard";
+  if (row.assignment_type === "video" && mode === "create" && !row.video_url) return fail("video_url is required for a video assignment");
+
+  const fullWatch = pick("require_full_watch", "requireFullWatch");
+  if (fullWatch !== undefined) row.require_full_watch = fullWatch === true;
+  else if (mode === "create") row.require_full_watch = false;
+
+  const published = pick("isPublished", "is_published");
+  if (published !== undefined) row.is_published = published === true;
+  else if (mode === "create") row.is_published = false;
+
+  const rubricInput = pick("rubric");
+  if (rubricInput !== undefined) {
+    const { rubric, error } = validateRubric(rubricInput);
+    if (error) return fail(error);
+    row.rubric = rubric;
+  } else if (mode === "create") row.rubric = null;
+
+  // A rubric-graded assignment is worth exactly its rubric total, so the
+  // gradebook never shows e.g. "10 / 100" for a perfect rubric score.
+  if (Array.isArray(row.rubric) && row.rubric.length > 0) {
+    row.points_possible = (row.rubric as RubricCriterion[]).reduce((sum, c) => sum + c.maxPoints, 0);
+  }
+
+  const { updates: latePolicy, error: lateError } = parseLatePolicyInput(body);
+  if (lateError) return fail(lateError);
+  Object.assign(row, latePolicy);
+
+  return { row, error: null };
+}
+
 /**
  * Student view of assignment rows: `dueDate` becomes the student's
  * effective due date (their extension, if any — so every list, the "Due
@@ -159,6 +257,12 @@ async function withStudentView<T extends { id: unknown; dueDate: unknown }>(
       hasSubmitted: handedIn,
       submissionStatus: handedIn ? sub!.status : null,
       grade: sub?.grade ?? null,
+      // The student's own feedback: it was saved by the teacher and
+      // emailed about, but no student screen could ever show it.
+      feedback: sub?.status === "graded" ? (sub.feedback as string | null) ?? null : null,
+      rubricScores: sub?.status === "graded" ? sub.rubric_scores ?? null : null,
+      gradedAt: sub?.graded_at ?? null,
+      submittedAt: handedIn ? sub!.submitted_at ?? null : null,
       ...(sub
         ? submissionLateFields(sub)
         : { submittedLate: false, minutesLate: 0, daysLate: 0, rawGrade: null, latePenaltyPercent: 0 }),
@@ -168,6 +272,37 @@ async function withStudentView<T extends { id: unknown; dueDate: unknown }>(
 
 function isStudentViewer(role?: string): boolean {
   return role === "student" || role === "staff";
+}
+
+/**
+ * Who may list/open a course's assignments, and whether drafts are
+ * included. Staff of the course's school (super_admin anywhere) see them;
+ * only the course's own teacher and admins see drafts. Students must be
+ * actively enrolled: the routes below only checked the school, so any
+ * student (including one who had dropped the course) could read every
+ * published assignment of every course in their school.
+ */
+async function courseViewAccess(
+  req: AuthenticatedRequest,
+  course: { teacher_id?: unknown; school_id?: unknown },
+  courseId: string
+): Promise<{ ok: true; includeDrafts: boolean } | { ok: false }> {
+  const role = req.userRole;
+  if (role === "super_admin") return { ok: true, includeDrafts: true };
+  if (course.school_id !== req.schoolId) return { ok: false };
+  if (role === "admin") return { ok: true, includeDrafts: true };
+  if (role === "teacher") return { ok: true, includeDrafts: course.teacher_id === req.userId };
+  if (isStudentViewer(role)) {
+    const { data: enrollment } = await supabaseAdmin
+      .from("course_enrollments")
+      .select("course_id")
+      .eq("course_id", courseId)
+      .eq("student_id", req.userId ?? "")
+      .eq("status", "active")
+      .maybeSingle();
+    return enrollment ? { ok: true, includeDrafts: false } : { ok: false };
+  }
+  return { ok: false };
 }
 
 // Pending assignments for current student
@@ -241,16 +376,12 @@ router.get("/assignments", requireAuth, async (req: AuthenticatedRequest, res): 
   // caller's school.
   const { data: courseForAccess } = await supabaseAdmin
     .from("courses")
-    .select("school_id, title")
+    .select("school_id, teacher_id, title")
     .eq("id", courseId)
     .maybeSingle();
 
-  if (!courseForAccess) {
-    res.status(404).json({ error: "Course not found" });
-    return;
-  }
-
-  if (req.userRole !== "super_admin" && courseForAccess.school_id !== req.schoolId) {
+  const view = courseForAccess ? await courseViewAccess(req, courseForAccess, courseId) : { ok: false as const };
+  if (!courseForAccess || !view.ok) {
     res.status(404).json({ error: "Course not found" });
     return;
   }
@@ -260,8 +391,9 @@ router.get("/assignments", requireAuth, async (req: AuthenticatedRequest, res): 
     .select("*")
     .eq("course_id", courseId);
 
-  // Students only see published assignments; teachers/admins see drafts too.
-  if (!isTeacherOrAdmin(req.userRole)) {
+  // Students only see published assignments; the course's teacher and
+  // admins see drafts too.
+  if (!view.includeDrafts) {
     query = query.eq("is_published", true);
   }
 
@@ -318,29 +450,14 @@ router.post("/assignments", requireAuth, async (req: AuthenticatedRequest, res):
     return;
   }
 
-  const { course_id, title, description, due_date, points, file_url, instructions, assignment_type, video_url, require_full_watch, isPublished, rubric: rubricInput } = req.body;
-
-  if (!course_id) {
+  const course_id = (req.body ?? {}).course_id;
+  if (!course_id || typeof course_id !== "string") {
     res.status(400).json({ error: "course_id is required" });
     return;
   }
-  if (!title) {
-    res.status(400).json({ error: "title is required" });
-    return;
-  }
-  if (due_date && isNaN(Date.parse(due_date))) {
-    res.status(400).json({ error: "due_date must be a valid date" });
-    return;
-  }
-
-  const { rubric, error: rubricError } = validateRubric(rubricInput);
-  if (rubricError) {
-    res.status(400).json({ error: rubricError });
-    return;
-  }
-  const { updates: latePolicy, error: lateError } = parseLatePolicyInput(req.body ?? {});
-  if (lateError) {
-    res.status(400).json({ error: lateError });
+  const input = parseAssignmentInput(req.body ?? {}, "create");
+  if (input.error) {
+    res.status(400).json({ error: input.error });
     return;
   }
 
@@ -356,46 +473,40 @@ router.post("/assignments", requireAuth, async (req: AuthenticatedRequest, res):
     return;
   }
 
-  const duration = parseVideoDurationInput(req.body ?? {});
-  if (duration.error) {
-    res.status(400).json({ error: duration.error });
+  const created = await createAssignmentRow(course_id, input.row, req.body ?? {});
+  if ("error" in created) {
+    res.status(created.status).json({ error: created.error });
     return;
   }
+  res.status(201).json(created.assignment);
+});
 
-  const publishNow = isPublished === true;
+/** Shared by both create routes: video length, insert, publish notification. */
+async function createAssignmentRow(
+  courseId: string,
+  row: Record<string, unknown>,
+  body: Record<string, unknown>
+): Promise<{ assignment: Record<string, unknown> } | { status: number; error: string }> {
+  const duration = parseVideoDurationInput(body);
+  if (duration.error) return { status: 400, error: duration.error };
 
-  const { data: assignment, error } = await writeAssignment((row) => supabaseAdmin
+  const { data: assignment, error } = await writeAssignment((r) => supabaseAdmin
     .from("assignments")
-    .insert(row)
+    .insert(r)
     .select()
     .single(), {
-      ...latePolicy,
-      course_id,
-      title,
-      description: description ?? null,
-      due_date: due_date ?? null,
-      points_possible: points ?? null,
-      file_url: file_url ?? null,
-      instructions: instructions ?? null,
-      is_published: publishNow,
-      assignment_type: assignment_type ?? "standard",
-      video_url: video_url ?? null,
-      require_full_watch: require_full_watch ?? false,
+      ...row,
+      course_id: courseId,
       ...(duration.value !== undefined ? { video_duration_seconds: duration.value } : {}),
-      rubric,
     });
 
-  if (error) {
-    res.status(400).json({ error: error.message });
-    return;
-  }
+  if (error || !assignment) return { status: 400, error: error?.message ?? "Failed to create assignment" };
 
-  if (publishNow) {
-    await notifyStudentsOfPublish(course_id, assignment.id as string, title, "assignment");
+  if (assignment.is_published === true) {
+    await notifyStudentsOfPublish(courseId, assignment.id as string, assignment.title as string, "assignment");
   }
-
-  res.status(201).json(await enrichAssignment(assignment));
-});
+  return { assignment: await enrichAssignment(assignment) };
+}
 
 // PUT /assignments/:id — update assignment (teacher who owns course / admin)
 router.put("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -421,42 +532,27 @@ router.put("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, re
     return;
   }
 
-  const { title, description, due_date, points, file_url, instructions, assignment_type, video_url, require_full_watch, isPublished, rubric: rubricInput } = req.body;
+  const result = await updateAssignmentRow(id, existing, req.body ?? {});
+  if ("error" in result) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.json(result.assignment);
+});
 
-  if (due_date !== undefined && due_date !== null && isNaN(Date.parse(due_date))) {
-    res.status(400).json({ error: "due_date must be a valid date" });
-    return;
-  }
-
-  const { rubric, error: rubricError } = validateRubric(rubricInput);
-  if (rubricError) {
-    res.status(400).json({ error: rubricError });
-    return;
-  }
-  const { updates: latePolicy, error: lateError } = parseLatePolicyInput(req.body ?? {});
-  if (lateError) {
-    res.status(400).json({ error: lateError });
-    return;
-  }
-
-  const updates: Record<string, unknown> = { ...latePolicy };
-  if (title !== undefined) updates.title = title;
-  if (description !== undefined) updates.description = description;
-  if (due_date !== undefined) updates.due_date = due_date;
-  if (points !== undefined) updates.points_possible = points;
-  if (file_url !== undefined) updates.file_url = file_url;
-  if (instructions !== undefined) updates.instructions = instructions;
-  if (assignment_type !== undefined) updates.assignment_type = assignment_type;
-  if (video_url !== undefined) updates.video_url = video_url;
-  if (require_full_watch !== undefined) updates.require_full_watch = require_full_watch;
-  if (isPublished !== undefined) updates.is_published = isPublished;
-  if (rubricInput !== undefined) updates.rubric = rubric;
-  const duration = parseVideoDurationInput(req.body ?? {});
-  if (duration.error) {
-    res.status(400).json({ error: duration.error });
-    return;
-  }
-  applyVideoDuration(updates, existing, video_url, duration.value);
+/** Shared by PUT and PATCH /assignments/:id. */
+async function updateAssignmentRow(
+  id: string,
+  existing: Record<string, unknown>,
+  body: Record<string, unknown>
+): Promise<{ assignment: Record<string, unknown> } | { status: number; error: string }> {
+  const input = parseAssignmentInput(body, "update");
+  if (input.error) return { status: 400, error: input.error };
+  const updates = input.row;
+  const duration = parseVideoDurationInput(body);
+  if (duration.error) return { status: 400, error: duration.error };
+  applyVideoDuration(updates, existing, updates.video_url, duration.value);
+  if (Object.keys(updates).length === 0) return { assignment: await enrichAssignment(existing) };
 
   const wasPublished = existing.is_published === true;
 
@@ -467,17 +563,13 @@ router.put("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, re
     .select()
     .single(), updates);
 
-  if (error || !data) {
-    res.status(400).json({ error: error?.message ?? "Failed to update assignment" });
-    return;
-  }
+  if (error || !data) return { status: 400, error: error?.message ?? "Failed to update assignment" };
 
-  if (isPublished === true && !wasPublished) {
+  if (data.is_published === true && !wasPublished) {
     await notifyStudentsOfPublish(data.course_id as string, data.id as string, data.title as string, "assignment");
   }
-
-  res.json(await enrichAssignment(data));
-});
+  return { assignment: await enrichAssignment(data) };
+}
 
 // DELETE /assignments/:id — delete assignment (teacher who owns course / admin)
 router.delete("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -503,6 +595,28 @@ router.delete("/assignments/:id", requireAuth, async (req: AuthenticatedRequest,
     return;
   }
 
+  // submissions.assignment_id has no ON DELETE CASCADE, so deleting an
+  // assignment anyone had handed in failed with a foreign-key error (a 500)
+  // even though the confirm dialog promises to remove its submissions. Their
+  // transcript rows (keyed by submission, not cascaded) go with them.
+  const { data: subs } = await supabaseAdmin.from("submissions").select("id").eq("assignment_id", id);
+  const subIds = (subs ?? []).map((r) => r.id as string);
+  for (let i = 0; i < subIds.length; i += 200) {
+    const part = subIds.slice(i, i + 200);
+    const { error: tErr } = await supabaseAdmin.from("transcripts").delete().in("submission_id", part);
+    if (tErr) {
+      res.status(500).json({ error: tErr.message });
+      return;
+    }
+  }
+  if (subIds.length > 0) {
+    const { error: sErr } = await supabaseAdmin.from("submissions").delete().eq("assignment_id", id);
+    if (sErr) {
+      res.status(500).json({ error: sErr.message });
+      return;
+    }
+  }
+
   const { error } = await supabaseAdmin.from("assignments").delete().eq("id", id);
 
   if (error) {
@@ -523,16 +637,12 @@ router.get("/courses/:courseId/assignments", requireAuth, async (req: Authentica
   // course id.
   const { data: course } = await supabaseAdmin
     .from("courses")
-    .select("school_id")
+    .select("school_id, teacher_id")
     .eq("id", courseId)
     .maybeSingle();
 
-  if (!course) {
-    res.status(404).json({ error: "Course not found" });
-    return;
-  }
-
-  if (req.userRole !== "super_admin" && course.school_id !== req.schoolId) {
+  const view = course ? await courseViewAccess(req, course, courseId) : { ok: false as const };
+  if (!course || !view.ok) {
     res.status(404).json({ error: "Course not found" });
     return;
   }
@@ -542,7 +652,7 @@ router.get("/courses/:courseId/assignments", requireAuth, async (req: Authentica
     .select("*")
     .eq("course_id", courseId);
 
-  if (!isTeacherOrAdmin(req.userRole)) {
+  if (!view.includeDrafts) {
     query = query.eq("is_published", true);
   }
 
@@ -577,66 +687,17 @@ router.post(
     }
 
     const body = req.body ?? {};
-    const title = body.title;
-    const description = body.description;
-    const dueDate = body.due_date ?? body.dueDate;
-    const pointsPossible = body.points ?? body.pointsPossible;
-    const fileUrl = body.file_url ?? body.fileUrl;
-    const instructions = body.instructions;
-    const assignmentType = body.assignment_type ?? body.assignmentType ?? "standard";
-    const videoUrl = body.video_url ?? body.videoUrl;
-    const requireFullWatch = body.require_full_watch ?? body.requireFullWatch ?? false;
-    const isPublished = body.isPublished === true;
-
-    if (!title) {
-      res.status(400).json({ error: "title is required" });
+    const input = parseAssignmentInput(body, "create");
+    if (input.error) {
+      res.status(400).json({ error: input.error });
       return;
     }
-    if (dueDate && isNaN(Date.parse(dueDate))) {
-      res.status(400).json({ error: "due_date must be a valid date" });
+    const created = await createAssignmentRow(courseId, input.row, body);
+    if ("error" in created) {
+      res.status(created.status).json({ error: created.error });
       return;
     }
-    const { updates: latePolicy, error: lateError } = parseLatePolicyInput(body);
-    if (lateError) {
-      res.status(400).json({ error: lateError });
-      return;
-    }
-    const duration = parseVideoDurationInput(body);
-    if (duration.error) {
-      res.status(400).json({ error: duration.error });
-      return;
-    }
-
-    const { data, error } = await writeAssignment((row) => supabaseAdmin
-      .from("assignments")
-      .insert(row)
-      .select()
-      .single(), {
-        ...latePolicy,
-        course_id: courseId,
-        title,
-        description: description ?? null,
-        due_date: dueDate ?? null,
-        points_possible: pointsPossible ?? null,
-        file_url: fileUrl ?? null,
-        instructions: instructions ?? null,
-        is_published: isPublished,
-        assignment_type: assignmentType,
-        video_url: videoUrl ?? null,
-        require_full_watch: requireFullWatch,
-        ...(duration.value !== undefined ? { video_duration_seconds: duration.value } : {}),
-      });
-
-    if (error) {
-      res.status(400).json({ error: error.message });
-      return;
-    }
-
-    if (isPublished) {
-      await notifyStudentsOfPublish(courseId, data.id as string, title, "assignment");
-    }
-
-    res.status(201).json(await enrichAssignment(data));
+    res.status(201).json(created.assignment);
   }
 );
 
@@ -646,7 +707,7 @@ router.get("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, re
 
   const { data, error } = await supabaseAdmin
     .from("assignments")
-    .select("*, courses(school_id)")
+    .select("*, courses(school_id, teacher_id)")
     .eq("id", id)
     .single();
 
@@ -655,14 +716,11 @@ router.get("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, re
     return;
   }
 
-  const courseSchoolId = (data.courses as Record<string, unknown> | null)?.school_id;
-  if (req.userRole !== "super_admin" && courseSchoolId !== req.schoolId) {
-    res.status(404).json({ error: "Assignment not found" });
-    return;
-  }
-
-  // Drafts are for staff, as in the list routes above.
-  if (!isTeacherOrAdmin(req.userRole) && data.is_published !== true) {
+  // Same rule as the list routes: enrolled students, staff of the school;
+  // drafts only for the course's teacher and admins.
+  const course = (data.courses as Record<string, unknown> | null) ?? {};
+  const view = await courseViewAccess(req, course, data.course_id as string);
+  if (!view.ok || (!view.includeDrafts && data.is_published !== true)) {
     res.status(404).json({ error: "Assignment not found" });
     return;
   }
@@ -920,65 +978,12 @@ router.patch("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, 
     return;
   }
 
-  const body = req.body ?? {};
-  const title = body.title;
-  const description = body.description;
-  const dueDate = body.due_date ?? body.dueDate;
-  const pointsPossible = body.points ?? body.pointsPossible;
-  const fileUrl = body.file_url ?? body.fileUrl;
-  const instructions = body.instructions;
-  const assignmentType = body.assignment_type ?? body.assignmentType;
-  const videoUrl = body.video_url ?? body.videoUrl;
-  const requireFullWatch = body.require_full_watch ?? body.requireFullWatch;
-  const isPublished = body.isPublished;
-
-  if (dueDate !== undefined && dueDate !== null && isNaN(Date.parse(dueDate))) {
-    res.status(400).json({ error: "due_date must be a valid date" });
+  const result = await updateAssignmentRow(id, existing, req.body ?? {});
+  if ("error" in result) {
+    res.status(result.status).json({ error: result.error });
     return;
   }
-  const { updates: latePolicy, error: lateError } = parseLatePolicyInput(body);
-  if (lateError) {
-    res.status(400).json({ error: lateError });
-    return;
-  }
-
-  const updates: Record<string, unknown> = { ...latePolicy };
-  if (title !== undefined) updates.title = title;
-  if (description !== undefined) updates.description = description;
-  if (dueDate !== undefined) updates.due_date = dueDate;
-  if (pointsPossible !== undefined) updates.points_possible = pointsPossible;
-  if (fileUrl !== undefined) updates.file_url = fileUrl;
-  if (instructions !== undefined) updates.instructions = instructions;
-  if (isPublished !== undefined) updates.is_published = isPublished;
-  if (assignmentType !== undefined) updates.assignment_type = assignmentType;
-  if (videoUrl !== undefined) updates.video_url = videoUrl;
-  if (requireFullWatch !== undefined) updates.require_full_watch = requireFullWatch;
-  const duration = parseVideoDurationInput(body);
-  if (duration.error) {
-    res.status(400).json({ error: duration.error });
-    return;
-  }
-  applyVideoDuration(updates, existing, videoUrl, duration.value);
-
-  const wasPublished = existing.is_published === true;
-
-  const { data, error } = await writeAssignment((row) => supabaseAdmin
-    .from("assignments")
-    .update(row)
-    .eq("id", id)
-    .select()
-    .single(), updates);
-
-  if (error || !data) {
-    res.status(404).json({ error: "Assignment not found" });
-    return;
-  }
-
-  if (isPublished === true && !wasPublished) {
-    await notifyStudentsOfPublish(data.course_id as string, data.id as string, data.title as string, "assignment");
-  }
-
-  res.json(await enrichAssignment(data));
+  res.json(result.assignment);
 });
 
 /**
@@ -1010,20 +1015,20 @@ async function notifyStudentsOfPublish(courseId: string, referenceId: string, ti
 
   if (!enrollments || enrollments.length === 0) return;
 
-  // Matches the real notifications schema (title/body/link/is_read) — not
-  // message/type/reference_id, which don't exist and would silently fail
-  // to insert every "new assignment" notification.
-  const locales = await recipientLocales(enrollments.map((e: Record<string, unknown>) => e.student_id as string));
-  const notifications = enrollments.map((e: Record<string, unknown>) => ({
-    user_id: e.student_id as string,
-    title: t(locales.get(e.student_id as string), "notifications.assignment_published.title"),
-    body: t(locales.get(e.student_id as string), "notifications.assignment_published.body", { title }),
-    link: `/dashboard/student/courses/${courseId}`,
-    is_read: false,
-  }));
-
-  const { error } = await supabaseAdmin.from("notifications").insert(notifications);
-  if (error) console.warn("[assignments] publish notification failed:", error.message, { referenceId, type });
+  // Through the shared fan-out so the student's notification preferences
+  // ("assignments"), language and email delivery apply like every other
+  // notification; this used to insert in-app rows directly, ignoring all three.
+  dispatchNotifications({
+    recipients: enrollments.map((e: Record<string, unknown>) => ({
+      userId: e.student_id as string,
+      link: `/dashboard/student/courses/${courseId}`,
+    })),
+    type: "assignment_published",
+    category: "assignments",
+    title: msg("notifications.assignment_published.title"),
+    body: msg("notifications.assignment_published.body", { title }),
+    metadata: { courseId, referenceId, kind: type },
+  });
 }
 
 function enrichAssignmentFields(a: Record<string, unknown>, courseTitle: string | null) {

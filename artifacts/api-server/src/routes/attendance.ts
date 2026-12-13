@@ -83,6 +83,11 @@ router.post("/courses/:courseId/attendance", requireAuth, async (req: Authentica
     res.status(400).json({ error: "Invalid status" });
     return;
   }
+  // session_date is a date column: anything else was a raw database error.
+  if (typeof sessionDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) || isNaN(Date.parse(sessionDate))) {
+    res.status(400).json({ error: "sessionDate must be a date (YYYY-MM-DD)" });
+    return;
+  }
 
   // studentId was raw client input — attendance could be recorded for any
   // profile id on the platform (another school's user, a teacher, anyone)
@@ -93,6 +98,7 @@ router.post("/courses/:courseId/attendance", requireAuth, async (req: Authentica
     .select("student_id")
     .eq("course_id", courseId)
     .eq("student_id", studentId)
+    .eq("status", "active")
     .maybeSingle();
   if (!enrollment) {
     res.status(400).json({ error: "That student is not enrolled in this course" });
@@ -156,11 +162,33 @@ router.post("/attendance/checkin", requireAuth, async (req: AuthenticatedRequest
     .from("course_enrollments")
     .select("student_id")
     .eq("course_id", course_id)
-    .eq("student_id", studentId)
-    .single();
+    .eq("student_id", studentId ?? "")
+    .eq("status", "active")
+    .maybeSingle();
 
   if (!enrollment) {
     res.status(403).json({ error: "You are not enrolled in this course" });
+    return;
+  }
+
+  // A mark the teacher already made for today ("late", "absent", or an
+  // earlier check-in) stands: self check-in used to overwrite it with
+  // "present".
+  const { data: existing } = await supabaseAdmin
+    .from("attendance")
+    .select("status, checked_in_at")
+    .eq("course_id", course_id)
+    .eq("student_id", studentId ?? "")
+    .eq("session_date", today)
+    .maybeSingle();
+  if (existing) {
+    res.json({
+      success: true,
+      alreadyRecorded: true,
+      status: existing.status,
+      message: "Attendance already recorded for today",
+      checked_in_at: existing.checked_in_at ?? null,
+    });
     return;
   }
 
@@ -217,7 +245,8 @@ router.get("/attendance/live-class", requireAuth, async (req: AuthenticatedReque
   const { data: enrollments, error: enrollError } = await supabaseAdmin
     .from("course_enrollments")
     .select("student_id, profiles:student_id(first_name, last_name, unique_student_id)")
-    .eq("course_id", course_id);
+    .eq("course_id", course_id)
+    .eq("status", "active");
 
   if (enrollError) {
     res.status(500).json({ error: enrollError.message });
@@ -249,7 +278,9 @@ router.get("/attendance/live-class", requireAuth, async (req: AuthenticatedReque
         ? [profile.first_name, profile.last_name].filter(Boolean).join(" ")
         : null,
       unique_student_id: profile?.unique_student_id ?? null,
-      checked_in: att?.status === "present",
+      // Late arrivals checked in too.
+      checked_in: att?.status === "present" || att?.status === "late",
+      status: att?.status ?? null,
       checked_in_at: att?.checked_in_at ?? null,
       attendance_id: att?.id ?? null,
     };

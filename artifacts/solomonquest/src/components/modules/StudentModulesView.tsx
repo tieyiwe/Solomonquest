@@ -117,6 +117,13 @@ export function StudentModulesView({
   );
 }
 
+
+/** Why something is locked, in the student's language (the API's own
+ *  lockReason text is English). */
+function lockText(x: { lockTitle?: string | null; lockReason?: string | null }): string {
+  return x.lockTitle ? t("course.modules.finishFirst", { title: x.lockTitle }) : t("course.modules.locked");
+}
+
 function ItemLink({
   item,
   onOpenLesson,
@@ -132,7 +139,7 @@ function ItemLink({
 }) {
   if (item.locked) {
     return (
-      <div className={cn(className, "cursor-not-allowed opacity-70")} aria-disabled="true" title={item.lockReason ?? t("course.modules.locked")}>
+      <div className={cn(className, "cursor-not-allowed opacity-70")} aria-disabled="true" title={lockText(item)}>
         {children}
       </div>
     );
@@ -186,8 +193,8 @@ function ModuleOutline({
             )}
           </div>
         </div>
-        {m.locked && m.lockReason && (
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Lock className="h-3 w-3" /> {m.lockReason}</p>
+        {m.locked && (m.lockTitle || m.lockReason) && (
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Lock className="h-3 w-3" /> {lockText(m)}</p>
         )}
         {!m.locked && (m.totalItems ?? 0) > 0 && <Progress value={pct} className="h-1.5" />}
       </CardHeader>
@@ -220,7 +227,7 @@ function ModuleOutline({
                       <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
                         <Icon className="h-3 w-3" /> {t(itemLabelKey[item.itemType])}
                         {item.hasVideo && <><span>·</span><Video className="h-3 w-3" /> {t("course.modules.video")}</>}
-                        {item.locked && item.lockReason && <span className="basis-full sm:basis-auto">· {item.lockReason}</span>}
+                        {item.locked && (item.lockTitle || item.lockReason) && <span className="basis-full sm:basis-auto">· {lockText(item)}</span>}
                       </span>
                     </span>
                     {!item.locked && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
@@ -261,7 +268,7 @@ function NavButton({
   const cls = cn("max-w-[48%] sm:max-w-[45%]", dir === "next" && "ml-auto");
   if (item.locked) {
     return (
-      <Button variant="outline" size="sm" className={cls} disabled title={item.lockReason ?? t("course.modules.locked")}>
+      <Button variant="outline" size="sm" className={cls} disabled title={lockText(item)}>
         {label}
       </Button>
     );
