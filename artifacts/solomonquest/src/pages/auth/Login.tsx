@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -15,6 +15,7 @@ import { clearImpersonationState } from "@/lib/impersonation";
 import { rich } from "@/components/public/RichText";
 import { t } from "@/i18n";
 import { authErrorMessage } from "./authErrors";
+import { safeRedirectPath } from "@/lib/roleHome";
 
 // Built at render so validation messages are in the current language.
 const makeLoginSchema = () =>
@@ -33,7 +34,14 @@ type ResetFormValues = z.infer<ReturnType<typeof makeResetSchema>>;
 
 export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
-  const [showReset, setShowReset] = useState(false);
+  // ?redirect=/path (or ?next=) sends the person there after signing in
+  // (same site only); ?reset=1 opens "Forgot password?" straight away (the
+  // "get a new link" button in the admission email); ?email= pre-fills.
+  const search = useSearch();
+  const params = new URLSearchParams(search);
+  const redirectTo = safeRedirectPath(params.get("redirect") ?? params.get("next"));
+  const presetEmail = (params.get("email") ?? "").slice(0, 254);
+  const [showReset, setShowReset] = useState(params.get("reset") === "1");
   const [resetSent, setResetSent] = useState(false);
   const [_, setLocation] = useLocation();
   const { user, signOut, suspendedSchoolMessage } = useAuth();
@@ -52,7 +60,9 @@ export default function Login() {
 
   useEffect(() => {
     if (!user) return;
-    if (user.role === "admin" || user.role === "super_admin") {
+    if (redirectTo) {
+      setLocation(redirectTo);
+    } else if (user.role === "admin" || user.role === "super_admin") {
       setLocation("/dashboard/admin");
     } else if (user.role === "teacher") {
       setLocation("/dashboard/teacher");
@@ -63,20 +73,22 @@ export default function Login() {
     } else {
       setLocation("/onboarding/setup");
     }
-  }, [user, setLocation]);
+  }, [user, setLocation, redirectTo]);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(makeLoginSchema()),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: presetEmail, password: "" },
   });
 
   const resetForm = useForm<ResetFormValues>({
     resolver: zodResolver(makeResetSchema()),
-    defaultValues: { email: "" },
+    defaultValues: { email: presetEmail },
   });
 
   function redirectByRole(role: string | null | undefined) {
-    if (role === "admin" || role === "super_admin") {
+    if (redirectTo) {
+      setLocation(redirectTo);
+    } else if (role === "admin" || role === "super_admin") {
       setLocation("/dashboard/admin");
     } else if (role === "teacher") {
       setLocation("/dashboard/teacher");
@@ -132,7 +144,7 @@ export default function Login() {
     setIsLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(data.email, {
-        redirectTo: `${window.location.origin}/auth/reset-password`,
+        redirectTo: `${window.location.origin}/auth/reset-password${redirectTo ? `?next=${encodeURIComponent(redirectTo)}` : ""}`,
       });
       if (error) throw error;
       setResetSent(true);
@@ -289,7 +301,7 @@ export default function Login() {
             <p>
               {rich(t("auth.login.newHere"), {
                 link: (s) => (
-                  <Link href="/auth/register" className={inlineLink}>
+                  <Link href={redirectTo ? `/auth/register?next=${encodeURIComponent(redirectTo)}` : "/auth/register"} className={inlineLink}>
                     {s}
                   </Link>
                 ),

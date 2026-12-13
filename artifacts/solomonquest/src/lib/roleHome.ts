@@ -20,3 +20,17 @@ export function roleLabel(role: string | null | undefined): string {
   if (hasKey(key)) return t(key);
   return role.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
+
+/**
+ * A `?redirect=` / `?next=` value that is safe to navigate to after signing
+ * in: a path on this site only ("/x"), never "//host", "/\host" or a full
+ * URL, and never back into the sign-in pages themselves. Anything else is
+ * ignored (null).
+ */
+export function safeRedirectPath(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== "string" || raw.length > 500) return null;
+  if (!/^\/(?![/\\])/.test(raw)) return null;
+  if (/[\u0000-\u001f\\]/.test(raw)) return null;
+  if (/^\/auth\/(login|register|reset-password)(?:[/?#]|$)/.test(raw)) return null;
+  return raw;
+}

@@ -237,14 +237,21 @@
       "start_date": "votre date de rentrée"
     },
     "account": {
-      "sign_in": "Accéder à votre tableau de bord élève",
-      "set_up": "Configurer votre compte",
-      "set_up_hint": "Ce lien vous permet de choisir un mot de passe. Il expire rapidement."
+      "sign_in": "Accéder à votre tableau de bord étudiant",
+      "set_up": "Choisir votre mot de passe et commencer",
+      "sign_in_hint": "Connectez-vous avec {{email}}. Mot de passe oublié ? Choisissez « Mot de passe oublié ? » sur la page de connexion.",
+      "sign_in_hint_generic": "Connectez-vous avec l’adresse e-mail à laquelle ce message a été envoyé. Mot de passe oublié ? Choisissez « Mot de passe oublié ? » sur la page de connexion.",
+      "set_up_hint_one": "Pour votre sécurité, ce bouton ne fonctionne qu’une fois et expire {{count}} heure après l’envoi de cet e-mail.",
+      "set_up_hint_other": "Pour votre sécurité, ce bouton ne fonctionne qu’une fois et expire {{count}} heures après l’envoi de cet e-mail.",
+      "fallback": "Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :",
+      "expired": "Le lien a expiré ?",
+      "new_link": "Recevoir un nouveau lien"
     },
     "label": {
       "programme": "Programme",
       "start": "Rentrée / orientation",
-      "tuition": "Frais de scolarité"
+      "tuition": "Frais de scolarité",
+      "term": "Trimestre"
     },
     "installments_one": "({{count}} échéance)",
     "installments_other": "({{count}} échéances)",
@@ -271,8 +278,13 @@
       "step2": {
         "title": "Complétez votre profil",
         "description": "Ajoutez une photo de profil et vérifiez vos coordonnées pour que vos enseignants puissent vous joindre."
+      },
+      "step1_setup": {
+        "title": "Choisissez votre mot de passe",
+        "description": "Utilisez le bouton de cet e-mail pour choisir votre mot de passe. Vous verrez ensuite vos cours, votre emploi du temps et les annonces."
       }
-    }
+    },
+    "term_value": "{{term}}, à partir du {{date}}"
   },
   "digest": {
     "period": {

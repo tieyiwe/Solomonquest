@@ -237,14 +237,21 @@
       "start_date": "su fecha de inicio"
     },
     "account": {
-      "sign_in": "Entrar a su panel de estudiante",
-      "set_up": "Configurar su cuenta",
-      "set_up_hint": "Este enlace le permite elegir una contraseña. Vence en poco tiempo."
+      "sign_in": "Ir a tu panel de estudiante",
+      "set_up": "Crear tu contraseña y empezar",
+      "sign_in_hint": "Inicia sesión con {{email}}. ¿Olvidaste tu contraseña? Elige \"¿Olvidaste tu contraseña?\" en la página de inicio de sesión.",
+      "sign_in_hint_generic": "Inicia sesión con el correo al que se envió este mensaje. ¿Olvidaste tu contraseña? Elige \"¿Olvidaste tu contraseña?\" en la página de inicio de sesión.",
+      "set_up_hint_one": "Por tu seguridad, este botón funciona una sola vez y caduca {{count}} hora después del envío de este correo.",
+      "set_up_hint_other": "Por tu seguridad, este botón funciona una sola vez y caduca {{count}} horas después del envío de este correo.",
+      "fallback": "Si el botón no funciona, copia este enlace en tu navegador:",
+      "expired": "¿Caducó el enlace?",
+      "new_link": "Obtener un enlace nuevo"
     },
     "label": {
       "programme": "Programa",
       "start": "Inicio / orientación",
-      "tuition": "Cuotas escolares"
+      "tuition": "Cuotas escolares",
+      "term": "Periodo"
     },
     "installments_one": "({{count}} cuota)",
     "installments_other": "({{count}} cuotas)",
@@ -271,8 +278,13 @@
       "step2": {
         "title": "Complete su perfil",
         "description": "Agregue una foto de perfil y revise sus datos de contacto para que sus docentes puedan comunicarse con usted."
+      },
+      "step1_setup": {
+        "title": "Crea tu contraseña",
+        "description": "Usa el botón de este correo para elegir tu contraseña. Después verás tus cursos, tu horario y los avisos."
       }
-    }
+    },
+    "term_value": "{{term}}, a partir del {{date}}"
   },
   "digest": {
     "period": {

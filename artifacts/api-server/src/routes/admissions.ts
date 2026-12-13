@@ -25,10 +25,15 @@ import {
 } from "../lib/admissions";
 import {
   APP_URL,
+  accountLinkFor,
+  congratulationsEmailPreview,
+  describeAdmission,
   feeConfigFromRow,
   loadSchoolAdmissionSettings,
   sendCongratulationsEmail,
+  signInUrl,
 } from "../lib/admissionApproval";
+import { logPlatformAction } from "../lib/auditLog";
 
 /**
  * Admissions settings and the application-fee flow.
@@ -44,7 +49,10 @@ import {
  *   POST /applications/:id/fee-checkout        applicant: Stripe Checkout for the fee
  *   POST /applications/:id/fee-checkout/confirm applicant: re-check the session after returning from Stripe
  *   POST /applications/:id/waive-fee           admin: waive an unpaid fee
- *   POST /applications/:id/resend-congratulations admin: resend the approval email
+ *   POST /applications/:id/resend-congratulations admin: resend the approval email (fresh account link)
+ *   GET  /applications/:id/admission           admin: what approval did (courses, tuition, email)
+ *   GET  /applications/:id/congratulations-email admin: the email as the student got it
+ *   POST /applications/:id/account-link        admin: a fresh account link to share by hand
  */
 
 const router: IRouter = Router();
@@ -370,7 +378,7 @@ async function renderForAdmin(req: AuthenticatedRequest, schoolId: string) {
     programName,
     school: { name: (school?.name as string) ?? "Your school", logoUrl: (school?.logo_url as string | null) ?? null },
     tuition,
-    account: { url: `${APP_URL}/auth/login`, label: "Sign in to your student dashboard", kind: "sign_in" },
+    account: { url: signInUrl(), kind: "sign_in", email: (me?.email as string | null) ?? null },
     locale,
   });
   return { rendered, to: (me?.email as string | null) ?? null };
@@ -622,7 +630,79 @@ router.post("/applications/:id/resend-congratulations", requireAuth, async (req:
     return;
   }
   const result = await sendCongratulationsEmail(loaded.app);
-  res.status(result.status === "sent" ? 200 : 502).json({ congratsEmail: result, ...(result.error ? { error: result.error } : {}) });
+  const { data: refreshed } = await supabaseAdmin.from("student_applications").select("*").eq("id", loaded.app.id as string).maybeSingle();
+  const admission = await describeAdmission((refreshed as Record<string, unknown> | null) ?? loaded.app);
+  res
+    .status(result.status === "sent" ? 200 : 502)
+    .json({ congratsEmail: result, admission, ...(result.error ? { error: result.error } : {}) });
+});
+
+/** An approved application of the admin's own school (super admins: any). */
+async function loadApprovedForAdmin(req: AuthenticatedRequest, res: Response) {
+  const loaded = await loadApplicationFor(req, res, "admin");
+  if (!loaded) return null;
+  if (loaded.app.status !== "approved") {
+    res.status(409).json({ code: "not_approved", error: "This application hasn't been approved yet." });
+    return null;
+  }
+  return loaded.app;
+}
+
+// ─── Admin: what approval did ───────────────────────────────────────────────
+router.get("/applications/:id/admission", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const app = await loadApprovedForAdmin(req, res);
+  if (!app) return;
+  res.json({ admission: await describeAdmission(app) });
+});
+
+// ─── Admin: the congratulations email as sent ───────────────────────────────
+router.get("/applications/:id/congratulations-email", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const app = await loadApprovedForAdmin(req, res);
+  if (!app) return;
+  res.setHeader("Cache-Control", "no-store");
+  res.json(await congratulationsEmailPreview(app));
+});
+
+// ─── Admin: a fresh account link to share by hand (WhatsApp, SMS) ───────────
+// Only for a student of the admin's own school. A password set-up link is
+// only ever made for a student account that hasn't set up its sign-in yet;
+// anyone else gets the plain sign-in page link, which grants nothing.
+// Making a set-up link replaces the one in the email.
+router.post("/applications/:id/account-link", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const app = await loadApprovedForAdmin(req, res);
+  if (!app) return;
+  const { data: applicant } = await supabaseAdmin
+    .from("profiles")
+    .select("id, email, role, school_id, first_name, last_name")
+    .eq("id", app.applicant_id as string)
+    .maybeSingle();
+  if (!applicant || applicant.school_id !== app.school_id) {
+    res.status(409).json({ code: "not_in_school", error: "This applicant's account no longer belongs to this school." });
+    return;
+  }
+  const email = ((applicant.email as string | null) ?? "").trim();
+  if (!email) {
+    res.status(409).json({ code: "no_email", error: "The applicant has no email address on file." });
+    return;
+  }
+  const link = await accountLinkFor(applicant.id as string, email, { allowSetUp: applicant.role === "student" });
+  logPlatformAction({
+    action: "applications.account_link_copied",
+    performedBy: req.userId,
+    targetType: "user",
+    targetId: applicant.id as string,
+    targetName: [applicant.first_name, applicant.last_name].filter(Boolean).join(" ") || (applicant.id as string),
+    metadata: { applicationId: app.id, schoolId: app.school_id, kind: link.kind },
+  });
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    kind: link.kind,
+    url: link.url,
+    fallbackUrl: link.fallbackUrl,
+    expiresInHours: link.expiresInHours,
+    email,
+    ...(link.warning ? { warning: link.warning } : {}),
+  });
 });
 
 export default router;

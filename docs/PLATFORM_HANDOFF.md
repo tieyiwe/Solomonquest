@@ -121,7 +121,7 @@ individually, don't assume a whole file requires auth.
 | `super-admin.ts` | Everything platform-level: dashboard stats, schools list/archive/delete, feature flags, usage & cost analytics, platform audit log |
 | `courses.ts`, `programs.ts`, `terms.ts`, `course-resources.ts` | Academic structure |
 | `applications.ts` | Prospective-student applications (auto-enroll on approval, fee gate, congratulations email + program tuition on approval) |
-| `admissions.ts` | Application fee (off by default; needs Stripe Connect), admission-details email settings/preview/test, per-program overrides, applicant fee checkout + status page data (`admissions-pricing.sql`) |
+| `admissions.ts` | Application fee (off by default; needs Stripe Connect), admission-details email settings/preview/test, per-program overrides, applicant fee checkout + status page data (`admissions-pricing.sql`); after approval: admission summary, the email as sent, resend, and a fresh account link for the admin to share (`admissions-flow.sql`) |
 | `assignments.ts`, `submissions.ts`, `grading.ts`, `quizzes.ts` | Coursework |
 | `attendance.ts` | Attendance tracking |
 | `chat.ts`, `messages.ts`, `forum.ts`, `video.ts` | Real-time-ish communication, gated by feature flags |

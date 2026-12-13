@@ -85,6 +85,9 @@ const EMAIL_SENDING_PATHS = [
   /^\/accounting\/students\/[^/]+\/remind\/?$/,
   /^\/tuition\/receipts\/[^/]+\/email\/?$/,
   /^\/admissions\/settings\/test-email\/?$/,
+  // Resending the congratulations email / making a fresh account link.
+  /^\/applications\/[^/]+\/resend-congratulations\/?$/,
+  /^\/applications\/[^/]+\/account-link\/?$/,
   /^\/transcripts\/release\/?$/,
   /^\/agent\/execute-action\/?$/,
 ];

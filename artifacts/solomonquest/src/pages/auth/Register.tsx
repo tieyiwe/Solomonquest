@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetMeQueryKey } from "@workspace/api-client-react";
+import { safeRedirectPath } from "@/lib/roleHome";
 import { joinSchool, PENDING_SCHOOL_KEY } from "@/lib/joinSchool";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -50,7 +51,8 @@ export default function Register() {
   const schoolName = params.get("schoolName");
   // Only a path on this site ("/x"), never "//host" or "https://host".
   const rawNext = params.get("next");
-  const nextPath = rawNext && /^\/(?![/\\])/.test(rawNext) ? rawNext : "/onboarding/setup";
+  const safeNext = safeRedirectPath(rawNext);
+  const nextPath = safeNext ?? "/onboarding/setup";
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(makeRegisterSchema()),
@@ -70,6 +72,9 @@ export default function Register() {
         email: data.email,
         password: data.password,
         options: {
+          // Coming from a school's apply page: the confirmation email brings
+          // them back to sign in and on to that page.
+          ...(safeNext ? { emailRedirectTo: `${window.location.origin}/auth/login?redirect=${encodeURIComponent(safeNext)}` } : {}),
           data: {
             first_name: data.firstName,
             last_name: data.lastName,
@@ -106,7 +111,7 @@ export default function Register() {
       } else {
         // Email confirmation required
         toast.success(t("auth.register.createdConfirm"));
-        setLocation("/auth/login");
+        setLocation(safeNext ? `/auth/login?redirect=${encodeURIComponent(safeNext)}` : "/auth/login");
       }
     } catch (error: unknown) {
       toast.error(authErrorMessage(error, t("auth.register.failed")));
@@ -259,7 +264,7 @@ export default function Register() {
       <p className="mt-8 border-t border-hairline pt-6 text-sm text-ink-soft">
         {rich(t("public.home.hero.haveAccount"), {
           link: (s) => (
-            <Link href="/auth/login" className={inlineLink}>
+            <Link href={safeNext ? `/auth/login?redirect=${encodeURIComponent(safeNext)}` : "/auth/login"} className={inlineLink}>
               {s}
             </Link>
           ),

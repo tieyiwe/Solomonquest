@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import {
   useListApplications,
@@ -8,6 +8,23 @@ import {
 import type { Application as BaseApplication } from "@workspace/api-client-react";
 import { supabase } from "@/lib/supabase";
 import { api, ApiError, formatMoney, type FeeStatus } from "@/lib/admissions";
+import {
+  AdmissionConfirmedDialog,
+  type AdmissionResult,
+  type AdmissionSummary,
+  type CongratsEmailResult,
+} from "@/components/admissions/AdmissionConfirmedDialog";
+import { StudentDetailDialog } from "@/components/StudentDetailDialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { t } from "@/i18n";
 import { formatDistance } from "@/i18n/format";
 
@@ -28,7 +45,18 @@ type Application = BaseApplication & {
 interface StatusChangeOptions {
   waiveFee?: boolean;
   waiverReason?: string;
+  /** The admin confirmed moving a student of another school to this one. */
+  transferStudent?: boolean;
 }
+
+/** PATCH /applications/:id/status when approving. */
+type StatusChangeResult = Application & {
+  congratsEmail?: CongratsEmailResult | null;
+  admission?: AdmissionSummary;
+  profile?: AdmissionResult["profile"];
+  tuition?: { outcome: string } | null;
+  alreadyApproved?: boolean;
+};
 
 function FeeBadge({ app, testId = "fee-badge" }: { app: Application; testId?: string }) {
   const st = app.feeStatus ?? "not_required";
@@ -158,8 +186,14 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+// New applications arrive as "submitted": the same stage as "received".
+function stageOf(status: string | null | undefined): string {
+  const s = (status ?? "").toLowerCase();
+  return s === "submitted" ? "received" : s;
+}
+
 function getNextStatus(current: string): string | null {
-  const idx = STATUS_PIPELINE.indexOf(current?.toLowerCase());
+  const idx = STATUS_PIPELINE.indexOf(stageOf(current));
   if (idx === -1 || idx === STATUS_PIPELINE.length - 1) return null;
   return STATUS_PIPELINE[idx + 1];
 }
@@ -171,6 +205,8 @@ function ApplicationDetailPanel({
   onStatusChange,
   updating,
   onChanged,
+  onShowAdmission,
+  keepOpen = () => false,
 }: {
   app: Application | null;
   open: boolean;
@@ -178,11 +214,15 @@ function ApplicationDetailPanel({
   onStatusChange: (id: string, status: string, notes?: string, opts?: StatusChangeOptions) => void;
   updating: boolean;
   onChanged: (patch: Partial<Application>) => void;
+  onShowAdmission: (id: string) => Promise<void>;
+  /** A dialog opened over this panel is showing (or just closed): clicks in it mustn't close the panel. */
+  keepOpen?: () => boolean;
 }) {
   const [notes, setNotes] = useState("");
   const [waiveOpen, setWaiveOpen] = useState<null | "waive" | "approve">(null);
   const [waiverReason, setWaiverReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loadingSummary, setLoadingSummary] = useState(false);
 
   if (!app) return null;
   const feeUnpaid = app.feeStatus === "awaiting_payment";
@@ -220,7 +260,7 @@ function ApplicationDetailPanel({
   const isApproved = app.status?.toLowerCase() === "approved";
 
   return (
-    <Sheet open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
+    <Sheet open={open} onOpenChange={(v) => { if (!v && !keepOpen()) onClose(); }}>
       <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
         <SheetHeader>
           <SheetTitle>{t("admin.admissions.details")}</SheetTitle>
@@ -340,7 +380,7 @@ function ApplicationDetailPanel({
             </Label>
             <div className="mt-3 flex items-center gap-1">
               {STATUS_PIPELINE.map((s, i) => {
-                const currentIdx = STATUS_PIPELINE.indexOf(app.status?.toLowerCase());
+                const currentIdx = STATUS_PIPELINE.indexOf(stageOf(app.status));
                 const isDone = i <= currentIdx;
                 const cfg = STATUS_CONFIG[s];
                 return (
@@ -438,10 +478,28 @@ function ApplicationDetailPanel({
                       : t("admin.admissions.couldNotSend")
                     : t("admin.admissions.noRecord")}
                 </p>
-                <Button size="sm" variant="outline" className="mt-2" onClick={resend} disabled={busy}>
-                  {busy ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-1.5" />}
-                  {t("admin.admissions.resendCongrats")}
-                </Button>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={resend} disabled={busy}>
+                    {busy ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-1.5" />}
+                    {t("admin.admissions.resendCongrats")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={async () => {
+                      setLoadingSummary(true);
+                      try {
+                        await onShowAdmission(app.id);
+                      } finally {
+                        setLoadingSummary(false);
+                      }
+                    }}
+                    disabled={loadingSummary}
+                  >
+                    {loadingSummary ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <ClipboardList className="h-3.5 w-3.5 mr-1.5" />}
+                    {t("admin.admissions.confirm.showSummary")}
+                  </Button>
+                </div>
               </div>
             </div>
           )}
@@ -504,23 +562,78 @@ export default function AdminAdmissions() {
     }
   };
 
-  const { data: applications, isLoading } = useListApplications(
-    statusFilter !== "all" ? { status: statusFilter } : undefined
-  );
+  // All of the school's applications (GET /applications has no status
+  // filter); the tabs filter here, and the counts are over all of them.
+  const { data: applications, isLoading } = useListApplications();
   const [updating, setUpdating] = useState(false);
+  // After an approval: the confirmation dialog, and the student it opens.
+  const [admitted, setAdmitted] = useState<AdmissionResult | null>(null);
+  const [admittedOpen, setAdmittedOpenState] = useState(false);
+  // The dialogs below open over the application panel. Closing one (a click
+  // or the focus going back) reads as "outside the panel" to it, so the
+  // panel ignores close requests while they're open and just after.
+  const holdPanelUntil = useRef(0);
+  const setAdmittedOpen = (v: boolean) => {
+    if (!v) holdPanelUntil.current = Date.now() + 500;
+    setAdmittedOpenState(v);
+  };
+  const [viewStudentId, setViewStudentId] = useState<string | null>(null);
+  // A student of another school: confirm moving them before approving.
+  const [transferAsk, setTransferAsk] = useState<null | { id: string; notes?: string; opts?: StatusChangeOptions; name: string }>(null);
+
+  const syncEmailToPanel = (applicationId: string, r: AdmissionResult) => {
+    const e = r.congratsEmail;
+    const status = e?.status ?? r.admission.email.status;
+    setSelectedApp((prev) =>
+      prev && prev.id === applicationId
+        ? {
+            ...prev,
+            congratsEmailStatus: status ?? prev.congratsEmailStatus,
+            congratsEmailError: status === "failed" ? e?.error ?? r.admission.email.error ?? null : null,
+            congratsEmailSentAt: r.admission.email.sentAt ?? prev.congratsEmailSentAt,
+          }
+        : prev
+    );
+  };
+
+  const showAdmission = async (id: string) => {
+    try {
+      const { admission } = await api<{ admission: AdmissionSummary }>(`/applications/${id}/admission`);
+      setAdmitted({ admission });
+      setAdmittedOpen(true);
+    } catch (err) {
+      toast.error((err as Error).message || t("admin.admissions.confirm.summaryFailed"));
+    }
+  };
 
   // PATCH /applications/:id/status directly (not the generated hook) so the
   // fee gate's 409 code and the approval email result come through.
   const handleStatusChange = async (id: string, status: string, notes?: string, opts?: StatusChangeOptions) => {
     setUpdating(true);
     try {
-      const result = await api<Application & { congratsEmail?: { status: "sent" | "failed"; error?: string } | null }>(
+      const result = await api<StatusChangeResult>(
         `/applications/${id}/status`,
         {
           method: "PATCH",
-          body: JSON.stringify({ status, ...(notes ? { notes } : {}), ...(opts?.waiveFee ? { waiveFee: true, waiverReason: opts.waiverReason } : {}) }),
+          body: JSON.stringify({
+            status,
+            ...(notes ? { notes } : {}),
+            ...(opts?.waiveFee ? { waiveFee: true, waiverReason: opts.waiverReason } : {}),
+            ...(opts?.transferStudent ? { transferStudent: true } : {}),
+          }),
         }
       );
+      if (status === "approved" && result.admission) {
+        // What just happened, with the follow-ups (copy link, resend, preview).
+        setAdmitted({
+          admission: result.admission,
+          congratsEmail: result.congratsEmail ?? null,
+          profile: result.profile ?? null,
+          tuitionOutcome: result.tuition?.outcome ?? null,
+          alreadyApproved: result.alreadyApproved === true,
+        });
+        setAdmittedOpen(true);
+      }
       if (status === "approved" && result.congratsEmail?.status === "failed") {
         toast.warning(t("admin.admissions.approvedEmailFailed"), {
           description: t("admin.admissions.openToResend"),
@@ -552,6 +665,11 @@ export default function AdminAdmissions() {
         toast.error(t("admin.admissions.feeUnpaid"), { description: t("admin.admissions.feeUnpaidDesc") });
         const app = (applications as Application[] | undefined)?.find((a) => a.id === id);
         if (app) setSelectedApp(app);
+      } else if (err instanceof ApiError && err.code === "applicant_in_other_school") {
+        const app = (applications as Application[] | undefined)?.find((a) => a.id === id);
+        setTransferAsk({ id, notes, opts, name: app?.applicantName || t("admin.admissions.confirm.theStudent") });
+      } else if (err instanceof ApiError && (err.code === "applicant_is_staff_elsewhere" || err.code === "applicant_missing" || err.code === "already_approved")) {
+        toast.error(t(`admin.admissions.blocked.${err.code}`));
       } else {
         toast.error((err as Error).message || t("admin.admissions.updateFailed"));
       }
@@ -560,7 +678,8 @@ export default function AdminAdmissions() {
     }
   };
 
-  const apps = (applications ?? []) as Application[];
+  const allApps = (applications ?? []) as Application[];
+  const apps = statusFilter === "all" ? allApps : allApps.filter((a) => stageOf(a.status) === statusFilter);
 
   // Deep link from the dashboard: /dashboard/admin/admissions?review=<id>
   const [reviewHandled, setReviewHandled] = useState(false);
@@ -574,12 +693,12 @@ export default function AdminAdmissions() {
   }, [applications, reviewHandled]);
 
   const counts = {
-    all: apps.length,
-    received: apps.filter((a) => a.status === "received").length,
-    under_review: apps.filter((a) => a.status === "under_review").length,
-    finalizing: apps.filter((a) => a.status === "finalizing").length,
-    approved: apps.filter((a) => a.status === "approved").length,
-    rejected: apps.filter((a) => a.status === "rejected").length,
+    all: allApps.length,
+    received: allApps.filter((a) => stageOf(a.status) === "received").length,
+    under_review: allApps.filter((a) => a.status === "under_review").length,
+    finalizing: allApps.filter((a) => a.status === "finalizing").length,
+    approved: allApps.filter((a) => a.status === "approved").length,
+    rejected: allApps.filter((a) => a.status === "rejected").length,
   };
 
   return (
@@ -592,6 +711,12 @@ export default function AdminAdmissions() {
             <h1>{t("admin.admissions.title")}</h1>
             <p className="text-muted-foreground">
               {t("admin.admissions.subtitle")}
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground" data-testid="walk-in-hint">
+              {t("admin.admissions.walkIn")}{" "}
+              <Link href="/dashboard/admin/users?tab=students" className="font-medium text-foreground underline underline-offset-4 decoration-gold/70 hover:decoration-foreground">
+                {t("admin.admissions.walkInLink")}
+              </Link>
             </p>
           </div>
           <div className="flex flex-col items-start gap-1.5 lg:items-end">
@@ -822,7 +947,64 @@ export default function AdminAdmissions() {
           setSelectedApp((prev) => (prev ? { ...prev, ...patch } : prev));
           queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
         }}
+        onShowAdmission={showAdmission}
+        keepOpen={() => admittedOpen || !!viewStudentId || !!transferAsk || Date.now() < holdPanelUntil.current}
       />
+
+      <AdmissionConfirmedDialog
+        result={admitted}
+        open={admittedOpen}
+        onOpenChange={setAdmittedOpen}
+        onUpdated={(r) => {
+          setAdmitted(r);
+          syncEmailToPanel(r.admission.applicationId, r);
+          queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
+        }}
+        onViewStudent={(studentId) => {
+          setAdmittedOpen(false);
+          setViewStudentId(studentId);
+        }}
+      />
+      <StudentDetailDialog
+        studentId={viewStudentId}
+        open={!!viewStudentId}
+        onOpenChange={(v) => {
+          if (!v) {
+            holdPanelUntil.current = Date.now() + 500;
+            setViewStudentId(null);
+          }
+        }}
+      />
+
+      <AlertDialog
+        open={!!transferAsk}
+        onOpenChange={(v) => {
+          if (!v) {
+            holdPanelUntil.current = Date.now() + 500;
+            setTransferAsk(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-serif text-xl font-medium">{t("admin.admissions.transfer.title", { name: transferAsk?.name ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("admin.admissions.transfer.body")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const ask = transferAsk;
+                holdPanelUntil.current = Date.now() + 500;
+                setTransferAsk(null);
+                if (ask) handleStatusChange(ask.id, "approved", ask.notes, { ...ask.opts, transferStudent: true });
+              }}
+            >
+              {t("admin.admissions.transfer.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AdminLayout>
   );
 }
