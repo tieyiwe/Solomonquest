@@ -173,7 +173,11 @@ async function send(to: string, subject: string, html: string): Promise<void> {
   try {
     await tr.sendMail({ from: FROM, to, subject, html });
   } catch (err) {
-    console.error(`[email] Failed to send email to ${to} (subject: "${subject}"):`, err);
+    // Recipient domain only: full addresses and subjects (names, grades)
+    // don't belong in the logs.
+    const domain = String(to).split("@").pop() ?? "?";
+    const reason = err instanceof Error ? err.message.replace(/[^\s<>"']+@[^\s<>"']+/g, "<address>") : "unknown error";
+    console.error(`[email] Failed to send an email to a ${domain} address: ${reason}`);
   }
 }
 
