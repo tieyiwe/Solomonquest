@@ -1235,8 +1235,13 @@ router.get(
             ...a,
             answers_detail: ((a.graded_answers as Record<string, unknown>[] | null) ?? []).map((g) => {
               const q = qById.get(g.question_id as string);
+              // A multiple-choice answer is stored as the option id; show its text.
+              const opt = Array.isArray(q?.options)
+                ? (q!.options as Record<string, unknown>[]).find((o) => o && String(o.id) === String(g.submitted_answer))
+                : undefined;
               return {
                 ...g,
+                submitted_text: opt ? String(opt.text ?? "") : g.submitted_answer ?? null,
                 question: q ? String(q.question ?? q.question_text ?? "") : "",
                 type: q ? String(q.type ?? q.question_type ?? "") : "",
                 max_score: g.max_score ?? (q ? Number(q.points ?? 1) : null),

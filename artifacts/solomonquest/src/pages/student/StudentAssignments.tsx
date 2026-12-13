@@ -126,11 +126,12 @@ function getDuePriority(dueDate?: string | null): DuePriority {
   return "future";
 }
 
-function DueDateBadge({ dueDate, extended }: { dueDate?: string | null; extended?: boolean }) {
+function DueDateBadge({ dueDate, extended, done }: { dueDate?: string | null; extended?: boolean; done?: boolean }) {
   if (!dueDate) return <span className="text-xs text-muted-foreground">{t("student.assignments.noDueDate")}</span>;
   const date = new Date(dueDate);
   if (!isValid(date)) return <span className="text-xs text-muted-foreground">{t("student.assignments.noDueDate")}</span>;
-  const priority = getDuePriority(dueDate);
+  // Handed-in work is never "overdue".
+  const priority: DuePriority = done ? "future" : getDuePriority(dueDate);
 
   const colorMap: Record<DuePriority, string> = {
     overdue: "text-destructive",
@@ -523,7 +524,8 @@ function AssignmentRow({
   assignment: EnrichedAssignment;
   onSubmit: () => void;
 }) {
-  const priority = getDuePriority(assignment.dueDate);
+  const submitted = assignment.hasSubmitted || assignment.submissionStatus;
+  const priority = submitted ? "future" : getDuePriority(assignment.dueDate);
 
   const borderClass =
     priority === "overdue"
@@ -532,7 +534,6 @@ function AssignmentRow({
       ? "border-warning/30 bg-warning/10 "
       : "";
 
-  const submitted = assignment.hasSubmitted || assignment.submissionStatus;
   const graded = assignment.submissionStatus === "graded" || assignment.grade != null;
   const closedReason = submitted ? null : submissionClosedReason(assignment, assignment);
   const penalty = assignment.latePenaltyPercent ?? 0;
@@ -592,7 +593,7 @@ function AssignmentRow({
           )}
 
           <div className="flex items-center justify-between mt-2 flex-wrap gap-2">
-            <DueDateBadge dueDate={assignment.dueDate} extended={!!assignment.extendedDueDate} />
+            <DueDateBadge dueDate={assignment.dueDate} extended={!!assignment.extendedDueDate} done={!!submitted} />
 
             {submitted ? (
               <div className="flex items-center gap-2 flex-wrap">

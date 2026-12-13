@@ -603,6 +603,7 @@ interface AttemptAnswer {
   question: string;
   type: string;
   submitted_answer: string | null;
+  submitted_text?: string | null;
   score: number | null;
   max_score: number | null;
   is_correct: boolean | null;
@@ -761,7 +762,12 @@ function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => voi
                           {i + 1}. {d.question}
                         </p>
                         <p className="text-sm whitespace-pre-wrap break-words rounded-md bg-muted/40 px-3 py-2">
-                          {d.submitted_answer ? String(d.submitted_answer) : <span className="text-muted-foreground">{t("student.quiz.noAnswer")}</span>}
+                          {(() => {
+                            const text = d.submitted_text ?? d.submitted_answer;
+                            if (!text) return <span className="text-muted-foreground">{t("student.quiz.noAnswer")}</span>;
+                            if (d.type === "true_false" && (text === "True" || text === "False")) return text === "True" ? t("student.quiz.true") : t("student.quiz.false");
+                            return String(text);
+                          })()}
                         </p>
                         {d.manual ? (
                           <div className="flex items-center gap-2">
