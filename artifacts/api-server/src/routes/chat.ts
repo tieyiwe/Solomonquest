@@ -3,6 +3,7 @@ import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
+import { getCachedProfile } from "../lib/profileCache";
 import { logUsageEvent } from "../lib/usageTracking";
 import { scanFile } from "../lib/fileScan";
 import { logger } from "../lib/logger";
@@ -30,18 +31,49 @@ function ensureAttachmentsBucket(): Promise<void> {
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
+/** The user's current school and role (from requireAuth's short cache when warm). */
+async function currentSchoolOf(userId: string): Promise<{ schoolId: string | null; role: string | null }> {
+  const cached = getCachedProfile(userId);
+  if (cached) return { schoolId: cached.schoolId, role: cached.role };
+  const { data } = await supabaseAdmin.from("profiles").select("school_id, role").eq("id", userId).maybeSingle();
+  return { schoolId: (data?.school_id as string | null) ?? null, role: (data?.role as string | null) ?? null };
+}
+
+/**
+ * A channel that belongs to a school is only open to people currently in
+ * that school. Memberships are not removed when someone moves to another
+ * school (accepting another school's invitation, an approved application),
+ * so without this a transferred student or teacher kept reading, posting in
+ * and getting notified about their old school's channels and DMs.
+ * Channels without a school (a super admin's DMs) keep the plain rule.
+ */
+export function channelOpenTo(channelSchoolId: string | null | undefined, user: { schoolId: string | null; role: string | null }): boolean {
+  if (!channelSchoolId) return true;
+  if (user.role === "super_admin") return true;
+  return user.schoolId === channelSchoolId;
+}
+
 export async function assertChannelMember(
   channelId: string,
   userId: string
 ): Promise<boolean> {
   const { data } = await supabaseAdmin
     .from("chat_channel_members")
-    .select("channel_id")
+    .select("channel_id, chat_channels(school_id)")
     .eq("channel_id", channelId)
     .eq("user_id", userId)
     .maybeSingle();
-  return data !== null;
+  if (data === null) return false;
+  const rel = (data as { chat_channels?: unknown }).chat_channels as { school_id?: string | null } | { school_id?: string | null }[] | null | undefined;
+  const channelSchoolId = (Array.isArray(rel) ? rel[0]?.school_id : rel?.school_id) ?? null;
+  return channelOpenTo(channelSchoolId, await currentSchoolOf(userId));
 }
+
+/** Longest chat message accepted (a long essay pasted in is still fine). */
+const MAX_MESSAGE_CHARS = 10_000;
+const MAX_CHANNEL_NAME_CHARS = 100;
+const MAX_CHANNEL_MEMBERS = 500;
+const MAX_EMOJI_CHARS = 32;
 
 /** Validate that a value looks like a UUID v4. */
 function isUUID(value: unknown): value is string {
@@ -49,6 +81,13 @@ function isUUID(value: unknown): value is string {
     typeof value === "string" &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
   );
+}
+
+/** True when `messageId` is a message of `channelId` (thread replies must stay in their channel). */
+async function isMessageInChannel(messageId: unknown, channelId: string): Promise<boolean> {
+  if (!isUUID(messageId)) return false;
+  const { data } = await supabaseAdmin.from("chat_messages").select("channel_id").eq("id", messageId).maybeSingle();
+  return !!data && data.channel_id === channelId;
 }
 
 // ─── Soft delete (chat-message-delete.sql) ─────────────────────────────────
@@ -161,6 +200,7 @@ router.get(
           name,
           type,
           course_id,
+          school_id,
           created_at,
           created_by,
           is_archived
@@ -168,6 +208,7 @@ router.get(
       `
       )
       .eq("user_id", req.userId ?? "");
+    const viewer = { schoolId: req.schoolId ?? null, role: req.userRole ?? null };
 
     if (error) {
       res.status(500).json({ error: error.message });
@@ -178,6 +219,8 @@ router.get(
       .map((m: Record<string, unknown>) => {
         const channel = m.chat_channels as Record<string, unknown> | null;
         if (!channel) return null;
+        // Channels of a school the user has since left stay hidden.
+        if (!channelOpenTo(channel.school_id as string | null, viewer)) return null;
         return {
           id: channel.id,
           name: channel.name,
@@ -440,8 +483,12 @@ router.post(
       memberIds?: string[];
     };
 
-    if (!name) {
+    if (!name || typeof name !== "string" || !name.trim()) {
       res.status(400).json({ error: "name is required" });
+      return;
+    }
+    if (name.length > MAX_CHANNEL_NAME_CHARS) {
+      res.status(400).json({ error: `name must be at most ${MAX_CHANNEL_NAME_CHARS} characters` });
       return;
     }
 
@@ -452,6 +499,10 @@ router.post(
 
     if (!Array.isArray(memberIds)) {
       res.status(400).json({ error: "memberIds must be an array" });
+      return;
+    }
+    if (memberIds.length > MAX_CHANNEL_MEMBERS) {
+      res.status(400).json({ error: `A channel can have at most ${MAX_CHANNEL_MEMBERS} members` });
       return;
     }
 
@@ -760,13 +811,22 @@ router.post(
       return;
     }
 
-    const { content, threadParentId } = req.body as {
+    const { content, threadParentId: rawThreadParentId } = req.body as {
       content?: string;
       threadParentId?: string;
     };
+    const threadParentId = rawThreadParentId || undefined;
 
-    if (!content || content.trim() === "") {
+    if (typeof content !== "string" || content.trim() === "") {
       res.status(400).json({ error: "content is required" });
+      return;
+    }
+    if (content.length > MAX_MESSAGE_CHARS) {
+      res.status(400).json({ error: `Messages can be at most ${MAX_MESSAGE_CHARS.toLocaleString("en")} characters` });
+      return;
+    }
+    if (threadParentId != null && !(await isMessageInChannel(threadParentId, channelId))) {
+      res.status(400).json({ error: "threadParentId must be a message in this channel" });
       return;
     }
 
@@ -839,14 +899,27 @@ async function notifyOtherChannelMembers(
   senderName: string,
   content: string
 ): Promise<void> {
-  const { data: members } = await supabaseAdmin
-    .from("chat_channel_members")
-    .select("user_id")
-    .eq("channel_id", channelId);
+  const [{ data: members }, { data: channel }] = await Promise.all([
+    supabaseAdmin.from("chat_channel_members").select("user_id").eq("channel_id", channelId),
+    supabaseAdmin.from("chat_channels").select("school_id").eq("id", channelId).maybeSingle(),
+  ]);
 
-  const recipientIds = (members ?? [])
+  let recipientIds = (members ?? [])
     .map((m: Record<string, unknown>) => m.user_id as string)
     .filter((id) => id !== senderId);
+
+  // Members who have moved to another school no longer get this channel's
+  // messages (title + preview) as notifications or emails.
+  const channelSchoolId = (channel?.school_id as string | null | undefined) ?? null;
+  if (channelSchoolId && recipientIds.length > 0) {
+    const { data: profiles } = await supabaseAdmin.from("profiles").select("id, school_id, role").in("id", recipientIds);
+    const open = new Set(
+      (profiles ?? [])
+        .filter((p) => channelOpenTo(channelSchoolId, { schoolId: (p.school_id as string | null) ?? null, role: (p.role as string | null) ?? null }))
+        .map((p) => p.id as string)
+    );
+    recipientIds = recipientIds.filter((id) => open.has(id));
+  }
 
   if (recipientIds.length === 0) return;
 
@@ -885,7 +958,11 @@ router.post(
       return;
     }
 
-    const threadParentId = (req.body as { threadParentId?: string }).threadParentId;
+    const threadParentId = (req.body as { threadParentId?: string }).threadParentId || undefined;
+    if (threadParentId != null && !(await isMessageInChannel(threadParentId, String(channelId)))) {
+      res.status(400).json({ error: "threadParentId must be a message in this channel" });
+      return;
+    }
 
     const scan = await scanFile(req.file.buffer, req.file.originalname);
     if (!scan.allowed) {
@@ -1159,8 +1236,12 @@ router.post(
     const { messageId } = req.params;
     const { emoji } = req.body as { emoji?: string };
 
-    if (!emoji || emoji.trim() === "") {
+    if (typeof emoji !== "string" || emoji.trim() === "") {
       res.status(400).json({ error: "emoji is required" });
+      return;
+    }
+    if (emoji.length > MAX_EMOJI_CHARS) {
+      res.status(400).json({ error: "emoji is too long" });
       return;
     }
 
@@ -1222,8 +1303,12 @@ router.patch(
     const { messageId } = req.params;
     const { content } = req.body as { content?: string };
 
-    if (!content || content.trim() === "") {
+    if (typeof content !== "string" || content.trim() === "") {
       res.status(400).json({ error: "content is required" });
+      return;
+    }
+    if (content.length > MAX_MESSAGE_CHARS) {
+      res.status(400).json({ error: `Messages can be at most ${MAX_MESSAGE_CHARS.toLocaleString("en")} characters` });
       return;
     }
 
@@ -1243,7 +1328,7 @@ router.patch(
       return;
     }
 
-    if (message.sender_id !== req.userId) {
+    if (message.sender_id !== req.userId || !(await assertChannelMember(message.channel_id as string, req.userId!))) {
       res.status(403).json({ error: "You can only edit your own messages" });
       return;
     }

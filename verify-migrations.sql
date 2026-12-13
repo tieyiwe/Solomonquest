@@ -320,7 +320,16 @@ select * from (values
 
   ('private-files.sql: submission-files + chat-attachments buckets private',
     (select count(*) from storage.buckets
-      where id in ('submission-files', 'chat-attachments') and not public) = 2)
+      where id in ('submission-files', 'chat-attachments') and not public) = 2),
+
+  ('launch-hardening.sql: chat realtime follows the reader''s current school; newer tables revoked',
+    exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname='public' and p.proname='is_channel_member' and p.prosrc like '%current_user_school_id%')
+    and not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace,
+        aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+      where n.nspname='public'
+        and c.relname in ('certificates', 'certificate_settings', 'school_admission_settings', 'program_admission_settings')
+        and a.grantee in (select oid from pg_roles where rolname in ('anon', 'authenticated'))))
 
 ) as checks(migration, ok)
 order by ok asc, migration;
