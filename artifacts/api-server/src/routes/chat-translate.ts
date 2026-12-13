@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { supabaseAdmin } from "../lib/supabase";
 import { CHAT_LANGS, translateMessages, type ChatLang } from "../lib/chatTranslate";
+import { channelOpenTo } from "./chat";
 
 const router = Router();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,10 +43,19 @@ router.post("/chat/translate", requireAuth, async (req: AuthenticatedRequest, re
   const channelIds = [...new Set(rows.map((r) => r.channel_id))];
   const { data: memberships } = await supabaseAdmin
     .from("chat_channel_members")
-    .select("channel_id")
+    .select("channel_id, chat_channels(school_id)")
     .eq("user_id", req.userId!)
     .in("channel_id", channelIds);
-  const allowed = new Set((memberships ?? []).map((m) => m.channel_id as string));
+  // Same rule as the rest of chat: a channel of a school the reader has left is closed to them.
+  const viewer = { schoolId: req.schoolId ?? null, role: req.userRole ?? null };
+  const allowed = new Set(
+    (memberships ?? [])
+      .filter((m) => {
+        const rel = (m as { chat_channels?: unknown }).chat_channels as { school_id?: string | null } | { school_id?: string | null }[] | null | undefined;
+        return channelOpenTo((Array.isArray(rel) ? rel[0]?.school_id : rel?.school_id) ?? null, viewer);
+      })
+      .map((m) => m.channel_id as string),
+  );
   const readable = rows.filter((r) => allowed.has(r.channel_id) && !r.deleted_at);
 
   const outcome = await translateMessages(

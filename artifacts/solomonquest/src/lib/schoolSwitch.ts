@@ -51,6 +51,17 @@ export function removeLinkedSchool(schoolId: string): void {
   writeLinked(readLinked().filter((s) => s.schoolId !== schoolId));
 }
 
+/** Forgets every saved school login on this device (used on sign-out:
+ *  the saved entries hold live session tokens for other accounts, which
+ *  the next person on a shared computer could otherwise switch into). */
+export function clearLinkedSchools(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    /* storage unavailable: nothing saved */
+  }
+}
+
 function dashboardPathFor(role: string): string {
   if (role === "admin" || role === "super_admin") return "/dashboard/admin";
   if (role === "teacher") return "/dashboard/teacher";

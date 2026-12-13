@@ -12,6 +12,8 @@ import { AlertCircle, CheckCircle2, Clock, CreditCard, Layers, Loader2, XCircle 
 import { api, type ApplicationSummary } from "@/lib/admissions";
 import { installmentText, priceText } from "@/components/admissions/pricingText";
 import { t } from "@/i18n";
+import { useAuth } from "@/contexts/AuthContext";
+import { dashboardPathForRole } from "@/lib/roleHome";
 import { formatMoneyCents } from "@/i18n/format";
 
 // Labels are schoolSite.status.statuses.<status>, translated at render.
@@ -32,6 +34,9 @@ const STATUS_TEXT: Record<string, { tone: string; icon: React.ElementType }> = {
 export default function ApplicationStatus() {
   const params = useParams<{ id: string }>();
   const id = params.id ?? "";
+  const { user } = useAuth();
+  // An admin opening an applicant's status page goes back to their own dashboard.
+  const dashboardPath = dashboardPathForRole((user as { role?: string } | null)?.role);
   const search = useSearch();
   const queryClient = useQueryClient();
   const [paying, setPaying] = useState(false);
@@ -131,7 +136,7 @@ export default function ApplicationStatus() {
             {(error as Error)?.message || t("schoolSite.status.notFoundBody")}
           </p>
           <Button asChild variant="outline">
-            <Link href="/dashboard/student">{t("schoolSite.status.goToDashboard")}</Link>
+            <Link href={dashboardPath}>{t("schoolSite.status.goToDashboard")}</Link>
           </Button>
         </div>
       </PublicLayout>
@@ -256,7 +261,7 @@ export default function ApplicationStatus() {
             </Button>
           )}
           <Button asChild variant="ghost">
-            <Link href="/dashboard/student">{t("schoolSite.status.yourDashboard")}</Link>
+            <Link href={dashboardPath}>{t("schoolSite.status.yourDashboard")}</Link>
           </Button>
         </div>
       </div>

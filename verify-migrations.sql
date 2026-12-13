@@ -331,7 +331,16 @@ select * from (values
       where n.nspname='public' and c.relname='user_activity_days' and c.relrowsecurity)
     and exists (select 1 from pg_proc where proname='touch_user_activity')
     and exists (select 1 from pg_proc where proname='activity_people')
-    and exists (select 1 from pg_indexes where schemaname='public' and indexname='profiles_school_online_at_idx'))
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='profiles_school_online_at_idx')),
+
+  ('launch-hardening.sql: chat realtime follows the reader''s current school; newer tables revoked',
+    exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname='public' and p.proname='is_channel_member' and p.prosrc like '%current_user_school_id%')
+    and not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace,
+        aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+      where n.nspname='public'
+        and c.relname in ('certificates', 'certificate_settings', 'school_admission_settings', 'program_admission_settings')
+        and a.grantee in (select oid from pg_roles where rolname in ('anon', 'authenticated'))))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

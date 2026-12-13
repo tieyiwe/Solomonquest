@@ -25,6 +25,10 @@ const VALID_STATUSES = [
 
 type ApplicationStatus = (typeof VALID_STATUSES)[number];
 
+const MAX_FORM_RESPONSES = 100;
+const MAX_ANSWER_CHARS = 5000;
+const MAX_COURSE_SELECTIONS = 50;
+
 // ─── Helper: format a single application row ──────────────────────────────────
 
 function formatApplication(a: Record<string, unknown>) {
@@ -79,14 +83,57 @@ router.post(
       programId?: string | null;
     };
 
-    if (!schoolId) {
+    if (!schoolId || typeof schoolId !== "string") {
       res.status(400).json({ error: "schoolId is required" });
       return;
+    }
+
+    // Only an existing, active school can be applied to.
+    const { data: targetSchool } = await supabaseAdmin
+      .from("schools")
+      .select("id, is_active, deleted_at")
+      .eq("id", schoolId)
+      .maybeSingle();
+    if (!targetSchool || targetSchool.is_active === false || targetSchool.deleted_at) {
+      res.status(404).json({ error: "School not found" });
+      return;
+    }
+
+    if (formResponses !== undefined && !Array.isArray(formResponses)) {
+      res.status(400).json({ error: "formResponses must be a list" });
+      return;
+    }
+    const responses = (formResponses ?? []) as { fieldId?: unknown; value?: unknown }[];
+    if (responses.length > MAX_FORM_RESPONSES) {
+      res.status(400).json({ error: "Too many form answers" });
+      return;
+    }
+    if (responses.some((r) => !r || typeof r.fieldId !== "string" || (r.value != null && typeof r.value !== "string") || String(r.value ?? "").length > MAX_ANSWER_CHARS)) {
+      res.status(400).json({ error: `Each answer must be text of at most ${MAX_ANSWER_CHARS} characters` });
+      return;
+    }
+    if (responses.length > 0) {
+      // Answers may only be attached to this school's own application-form fields.
+      const fieldIds = Array.from(new Set(responses.map((r) => r.fieldId as string)));
+      const { data: fields } = await supabaseAdmin
+        .from("application_form_fields")
+        .select("id")
+        .eq("school_id", schoolId)
+        .in("id", fieldIds);
+      const known = new Set((fields ?? []).map((f) => f.id as string));
+      if (fieldIds.some((id) => !known.has(id))) {
+        res.status(400).json({ error: "One or more answers are for a question this school doesn't ask" });
+        return;
+      }
     }
 
     // Applying to a program can stand on its own (its courses are enrolled
     // on approval); otherwise at least one course is still required.
     const courseIds = Array.isArray(rawCourseIds) ? rawCourseIds : [];
+    if (courseIds.length > MAX_COURSE_SELECTIONS || courseIds.some((c) => typeof c !== "string")) {
+      res.status(400).json({ error: "Too many courses selected" });
+      return;
+    }
     if (courseIds.length === 0 && !programId) {
       res.status(400).json({ error: "courseIds must be a non-empty array" });
       return;
@@ -400,7 +447,23 @@ router.get(
       return;
     }
 
-    res.json(data);
+    if (isAdmin) {
+      res.json(data);
+      return;
+    }
+    // The applicant gets their application back without the school's
+    // internal review fields (staff notes, reviewer, fee-waiver details).
+    const {
+      notes: _notes,
+      reviewed_by: _reviewedBy,
+      fee_waived_by: _waivedBy,
+      fee_waiver_reason: _waiverReason,
+      congrats_email_error: _emailError,
+      fee_stripe_session_id: _session,
+      fee_stripe_payment_intent_id: _intent,
+      ...visible
+    } = data as Record<string, unknown>;
+    res.json(visible);
   }
 );
 

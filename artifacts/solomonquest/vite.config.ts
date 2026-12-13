@@ -1,8 +1,69 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
+import { createHash } from "crypto";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
+
+/**
+ * Content-Security-Policy for the built app (a <meta> tag: the static host
+ * sends no headers of its own). Only production builds get it: the dev
+ * server injects inline scripts of its own. It allows exactly what the app
+ * uses: its own scripts plus the hash of the inline theme script in
+ * index.html, the Supabase project (REST, storage, realtime websocket),
+ * Google Fonts, Jitsi/YouTube/Vimeo frames, and images or videos from any
+ * https address (school logos, avatars and lesson media live anywhere).
+ * frame-ancestors can't be set from a meta tag; set it as a header on the
+ * host if it ever supports headers.
+ */
+function contentSecurityPolicy(): Plugin {
+  let env: Record<string, string> = {};
+  return {
+    name: "sq-content-security-policy",
+    apply: "build",
+    configResolved(config) {
+      env = config.env as Record<string, string>;
+    },
+    transformIndexHtml: {
+      order: "post",
+      handler(html) {
+        const inlineHashes = Array.from(html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g))
+          .map((m) => m[1])
+          .filter((code) => code.trim())
+          .map((code) => `'sha256-${createHash("sha256").update(code).digest("base64")}'`);
+        let supabase = "https://*.supabase.co wss://*.supabase.co";
+        try {
+          const u = new URL(env.VITE_SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? "");
+          if (u.protocol === "https:" || u.protocol === "http:") {
+            supabase = `${u.origin} ${u.protocol === "https:" ? "wss" : "ws"}://${u.host}`;
+          }
+        } catch {
+          /* no project URL at build time: allow any Supabase project */
+        }
+        const csp = [
+          "default-src 'self'",
+          `script-src 'self' ${inlineHashes.join(" ")}`.trim(),
+          "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+          "font-src 'self' data: https://fonts.gstatic.com",
+          "img-src 'self' data: blob: https:",
+          "media-src 'self' blob: https:",
+          `connect-src 'self' ${supabase}`,
+          "frame-src https://meet.jit.si https://www.youtube-nocookie.com https://player.vimeo.com",
+          "worker-src 'self' blob:",
+          "manifest-src 'self'",
+          "object-src 'none'",
+          "base-uri 'self'",
+          "form-action 'self'",
+        ].join("; ");
+        const tag = `<meta http-equiv="Content-Security-Policy" content="${csp}" />`;
+        // After <meta charset> (which must come first), before any script.
+        return /<meta charset[^>]*>/i.test(html)
+          ? html.replace(/(<meta charset[^>]*>)/i, `$1\n    ${tag}`)
+          : html.replace(/<head>/i, `<head>\n    ${tag}`);
+      },
+    },
+  };
+}
 
 const rawPort = process.env.PORT ?? "3000";
 const port = Number(rawPort);
@@ -13,6 +74,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    contentSecurityPolicy(),
     runtimeErrorOverlay(),
     ...(process.env.NODE_ENV !== "production" &&
     process.env.REPL_ID !== undefined

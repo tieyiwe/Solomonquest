@@ -6,6 +6,7 @@ import { notifyUsers } from "../lib/notifications";
 import { msg, recipientLocale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { invalidateCachedProfile } from "../lib/profileCache";
+import { isWebUrl } from "../lib/safeUrl";
 
 const router: IRouter = Router();
 
@@ -272,6 +273,10 @@ router.post("/users/me/avatar", requireAuth, async (req: AuthenticatedRequest, r
   } else if (avatar_url !== undefined) {
     if (typeof avatar_url !== "string" || avatar_url.trim() === "") {
       res.status(400).json({ error: "avatar_url must be a non-empty string" });
+      return;
+    }
+    if (!isWebUrl(avatar_url.trim())) {
+      res.status(400).json({ error: "avatar_url must be a web address starting with https://" });
       return;
     }
     resolvedAvatarUrl = avatar_url.trim();
@@ -542,6 +547,21 @@ router.patch("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): 
   // Only allow safe profile fields — never role
   const { firstName, lastName, avatarUrl, bio, phone } = req.body;
 
+  const badText = (v: unknown, max: number) => v !== undefined && v !== null && (typeof v !== "string" || v.length > max);
+  if (badText(firstName, 100) || badText(lastName, 100) || badText(bio, 2000)) {
+    res.status(400).json({ error: "Names must be text of at most 100 characters, and the bio at most 2,000" });
+    return;
+  }
+  if (
+    avatarUrl !== undefined &&
+    avatarUrl !== null &&
+    avatarUrl !== "" &&
+    !(typeof avatarUrl === "string" && (/^default:[0-7]$/.test(avatarUrl) || isWebUrl(avatarUrl)))
+  ) {
+    res.status(400).json({ error: "avatarUrl must be a web address starting with https://" });
+    return;
+  }
+
   const updates: Record<string, unknown> = {};
   if (firstName !== undefined) updates.first_name = firstName;
   if (lastName !== undefined) updates.last_name = lastName;
@@ -773,6 +793,10 @@ router.post("/users/admin/reset-password", requireAuth, async (req: Authenticate
 
   if (!user_id || !new_password) {
     res.status(400).json({ error: "user_id and new_password are required" });
+    return;
+  }
+  if (typeof new_password !== "string" || new_password.length < 8 || new_password.length > 72) {
+    res.status(400).json({ error: "The new password must be 8 to 72 characters" });
     return;
   }
 
