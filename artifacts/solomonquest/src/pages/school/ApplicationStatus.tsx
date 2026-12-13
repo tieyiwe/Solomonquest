@@ -82,6 +82,9 @@ export default function ApplicationStatus() {
       tries++;
       try {
         const r = await api<{ feeStatus: string }>(`/applications/${id}/fee-checkout/confirm`, { method: "POST" });
+        // The page's first load may still be in flight with the pre-payment
+        // status; an invalidate would just reuse it. Cancel it, then reload.
+        await queryClient.cancelQueries({ queryKey: ["application-summary", id] });
         await queryClient.invalidateQueries({ queryKey: ["application-summary", id] });
         if (r.feeStatus === "paid" || tries >= 5) {
           setConfirming(false);
