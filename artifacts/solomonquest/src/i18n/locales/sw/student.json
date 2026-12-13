@@ -129,7 +129,21 @@
     "allCaughtUp": "Hakuna kinachosubiri!",
     "noPending": "Huna kazi zinazosubiri kwa sasa.",
     "byCourse": "Kazi zote kwa kozi",
-    "notEnrolled": "Bado hujasajiliwa katika kozi yoyote."
+    "notEnrolled": "Bado hujasajiliwa katika kozi yoyote.",
+    "errors": {
+      "empty": "Andika jibu, ongeza kiungo au ambatisha faili kabla ya kuwasilisha.",
+      "watch_video": "Tazama video yote kabla ya kuwasilisha.",
+      "not_enrolled": "Hujasajiliwa katika kozi hii.",
+      "locked": "Kazi hii imefungwa. Maliza kwanza vipengele vilivyotangulia katika kozi.",
+      "already_graded": "Kazi hii tayari imepewa alama na haiwezi kubadilishwa.",
+      "deadline_passed": "Muda umepita na uwasilishaji umefungwa.",
+      "late_not_accepted": "Kazi hii haikubali kazi iliyochelewa.",
+      "not_published": "Kazi hii bado haipatikani."
+    },
+    "fileRejected": "Aina hii ya faili haiwezi kupakiwa. Tumia hati au picha.",
+    "openHandout": "Fungua nyenzo iliyoambatishwa",
+    "resubmit": "Wasilisha tena",
+    "teacherFeedback": "Maoni ya mwalimu"
   },
   "course": {
     "noResources": "Bado hakuna nyenzo",

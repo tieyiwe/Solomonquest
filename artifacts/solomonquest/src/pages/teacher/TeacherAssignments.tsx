@@ -102,6 +102,7 @@ interface AssignmentFormData {
   late_penalty_per_day: string;
   late_penalty_max: string;
   late_cutoff_at: string;
+  is_published: boolean;
 }
 
 const emptyForm: AssignmentFormData = {
@@ -120,6 +121,7 @@ const emptyForm: AssignmentFormData = {
   late_penalty_per_day: "0",
   late_penalty_max: "100",
   late_cutoff_at: "",
+  is_published: false,
 };
 
 /** ISO -> local "yyyy-MM-ddTHH:mm" for datetime-local inputs. */
@@ -201,7 +203,9 @@ function toFormData(a: Assignment & { instructions?: string | null; fileUrl?: st
     description: a.description ?? "",
     instructions: (a as any).instructions ?? "",
     file_url: (a as any).fileUrl ?? "",
-    due_date: a.dueDate ? a.dueDate.slice(0, 16) : "",
+    // Local time for the datetime-local input (slicing the UTC string
+    // shifted the time by the teacher's UTC offset on every edit).
+    due_date: isoToLocalInput(a.dueDate),
     points: String(a.pointsPossible ?? 100),
     assignment_type: (a as any).assignmentType ?? "standard",
     video_url: (a as any).videoUrl ?? "",
@@ -212,6 +216,7 @@ function toFormData(a: Assignment & { instructions?: string | null; fileUrl?: st
     late_penalty_per_day: String((a as any).latePenaltyPerDay ?? 0),
     late_penalty_max: String((a as any).latePenaltyMax ?? 100),
     late_cutoff_at: isoToLocalInput((a as any).lateCutoffAt),
+    is_published: a.isPublished === true,
   };
 }
 
@@ -239,6 +244,10 @@ function SubmissionsPanel({
   const gradeSubmission = useGradeSubmission();
 
   const handleGrade = (submissionId: string, grade: number) => {
+    if (!Number.isFinite(grade) || grade < 0 || (pointsPossible != null && grade > pointsPossible)) {
+      toast.error(t("teacher.gradebook.gradeRange", { max: pointsPossible ?? "∞" }));
+      return;
+    }
     gradeSubmission.mutate(
       { id: submissionId, data: { grade } },
       {
@@ -353,7 +362,11 @@ function SubmissionsPanel({
                         defaultValue={(sub as any).rawGrade ?? sub.grade ?? ""}
                         className="h-7 w-16 text-xs"
                         onBlur={(e) => {
-                          if (e.target.value !== "") {
+                          // Only a changed score is saved: re-saving on every
+                          // blur (tabbing through the column) re-sent the grade
+                          // notification to the student and parents each time.
+                          const current = (sub as any).rawGrade ?? sub.grade ?? null;
+                          if (e.target.value !== "" && Number(e.target.value) !== (current == null ? null : Number(current))) {
                             handleGrade(sub.id, Number(e.target.value));
                           }
                         }}
@@ -454,6 +467,12 @@ function AssignmentFormDialog({
       return;
     }
 
+    const points = form.points.trim() === "" ? null : Number(form.points);
+    if (points !== null && (!Number.isInteger(points) || points < 0 || points > 10000)) {
+      toast.error(t("assignment.form.errPoints"));
+      return;
+    }
+
     const rubricRows = form.rubric.filter((c) => c.name.trim());
     for (const c of rubricRows) {
       const max = Number(c.maxPoints);
@@ -469,14 +488,18 @@ function AssignmentFormDialog({
       description: form.description || undefined,
       instructions: form.instructions || undefined,
       file_url: form.file_url || undefined,
-      due_date: form.due_date || undefined,
-      points: form.points ? Number(form.points) : undefined,
+      // datetime-local is the teacher's local time; send an absolute time
+      // (the server used to read it as UTC, moving deadlines by hours).
+      due_date: form.due_date ? new Date(form.due_date).toISOString() : isEditing ? null : undefined,
+      points: points ?? undefined,
       assignment_type: form.assignment_type,
       video_url: isVideo ? form.video_url.trim() : undefined,
       require_full_watch: isVideo ? form.require_full_watch : undefined,
       // The real length, checked by the server on every watch-progress report.
       videoDurationSeconds: isVideo ? videoDuration : undefined,
-      rubric: rubricRows.length > 0 ? rubricRows.map((c) => ({ id: c.id, name: c.name.trim(), maxPoints: Number(c.maxPoints) })) : undefined,
+      // [] on edit clears a rubric the teacher removed.
+      rubric: rubricRows.length > 0 ? rubricRows.map((c) => ({ id: c.id, name: c.name.trim(), maxPoints: Number(c.maxPoints) })) : isEditing ? [] : undefined,
+      isPublished: form.is_published,
       allow_late_submissions: form.allow_late_submissions,
       late_penalty_per_day: form.allow_late_submissions ? perDay : 0,
       late_penalty_max: maxPenalty,
@@ -490,8 +513,6 @@ function AssignmentFormDialog({
           data: {
             title: payload.title,
             description: payload.description,
-            dueDate: payload.due_date,
-            pointsPossible: payload.points,
             ...(payload as any),
           },
         },
@@ -511,14 +532,12 @@ function AssignmentFormDialog({
           data: {
             title: payload.title,
             description: payload.description,
-            dueDate: payload.due_date,
-            pointsPossible: payload.points,
             ...(payload as any),
           },
         },
         {
           onSuccess: () => {
-            toast.success(t("assignment.form.created"));
+            toast.success(form.is_published ? t("course.detail.assignmentCreatedPublished") : t("course.detail.assignmentSavedDraft"));
             onOpenChange(false);
             onSuccess();
           },
@@ -696,9 +715,15 @@ function AssignmentFormDialog({
                 id="points"
                 type="number"
                 min={0}
+                max={10000}
+                step={1}
                 value={form.points}
                 onChange={set("points")}
+                disabled={form.rubric.some((c) => c.name.trim())}
               />
+              {form.rubric.some((c) => c.name.trim()) && (
+                <p className="text-xs text-muted-foreground">{t("assignment.form.pointsFromRubric")}</p>
+              )}
             </div>
           </div>
 
@@ -825,6 +850,19 @@ function AssignmentFormDialog({
                 </p>
               </div>
             )}
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-lg border p-4">
+            <div>
+              <p className="text-sm font-medium">{t("assignment.form.publishLabel")}</p>
+              <p className="text-xs text-muted-foreground">{t("assignment.form.publishHint")}</p>
+            </div>
+            <Switch
+              aria-label={t("assignment.form.publishLabel")}
+              checked={form.is_published}
+              onCheckedChange={(v) => setForm((f) => ({ ...f, is_published: v }))}
+              data-testid="assignment-publish-switch"
+            />
           </div>
 
           <DialogFooter>

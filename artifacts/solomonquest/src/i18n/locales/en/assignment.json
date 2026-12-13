@@ -93,7 +93,11 @@
     "pts": "Pts",
     "removeCriterion": "Remove criterion",
     "rubricTotal": "Total: {{points}} points across {{criteria}} criteria — grading will score each one and sum them.",
-    "saveChanges": "Save Changes"
+    "saveChanges": "Save Changes",
+    "errPoints": "Points must be a whole number from 0 to 10,000.",
+    "pointsFromRubric": "Set by the rubric total.",
+    "publishLabel": "Published",
+    "publishHint": "Students see published assignments and are notified when one is published."
   },
   "list": {
     "video": "Video",

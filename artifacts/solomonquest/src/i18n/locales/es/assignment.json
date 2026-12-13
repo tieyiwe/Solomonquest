@@ -93,7 +93,11 @@
     "pts": "Pts",
     "removeCriterion": "Quitar criterio",
     "rubricTotal": "Total: {{points}} puntos en {{criteria}} criterios; al calificar se puntúa cada uno y se suman.",
-    "saveChanges": "Guardar cambios"
+    "saveChanges": "Guardar cambios",
+    "errPoints": "Los puntos deben ser un número entero de 0 a 10.000.",
+    "pointsFromRubric": "Lo fija el total de la rúbrica.",
+    "publishLabel": "Publicada",
+    "publishHint": "Los estudiantes ven las tareas publicadas y reciben un aviso cuando se publica una."
   },
   "list": {
     "video": "Video",

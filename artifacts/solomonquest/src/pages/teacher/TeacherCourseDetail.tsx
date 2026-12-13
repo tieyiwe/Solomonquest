@@ -79,7 +79,7 @@ const makeAssignmentSchema = () => z.object({
   title: z.string().min(2, t("assignment.form.errTitle")),
   description: z.string().optional(),
   dueDate: z.string().optional(),
-  pointsPossible: z.coerce.number().optional(),
+  pointsPossible: z.coerce.number().int(t("assignment.form.errPoints")).min(0, t("assignment.form.errPoints")).max(10000, t("assignment.form.errPoints")).optional(),
 });
 
 type AssignmentFormValues = z.infer<ReturnType<typeof makeAssignmentSchema>>;
@@ -196,7 +196,16 @@ export default function TeacherCourseDetail() {
 
   const handleCreateAssignment = (data: AssignmentFormValues) => {
     createAssignment.mutate(
-      { courseId, data: { ...data, isPublished: publishOnCreate } as any },
+      {
+        courseId,
+        data: {
+          ...data,
+          // datetime-local is local time; send an absolute time (the server
+          // read the bare value as UTC, shifting the deadline by hours).
+          dueDate: data.dueDate ? new Date(data.dueDate).toISOString() : undefined,
+          isPublished: publishOnCreate,
+        } as any,
+      },
       {
         onSuccess: () => {
           toast.success(publishOnCreate ? t("course.detail.assignmentCreatedPublished") : t("course.detail.assignmentSavedDraft"));

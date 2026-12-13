@@ -212,6 +212,8 @@
     "selectCourse": "Selecciona un curso para ver las calificaciones",
     "pickCourse": "Elige un curso arriba o usa la lista desplegable.",
     "notAssigned": "Todavía no estás asignado a ningún curso. Contacta a tu administrador.",
-    "gradeNoun": "Calificación"
+    "gradeNoun": "Calificación",
+    "gradeRange": "Introduce una calificación de 0 a {{max}}.",
+    "openFile": "Abrir el archivo entregado"
   }
 }

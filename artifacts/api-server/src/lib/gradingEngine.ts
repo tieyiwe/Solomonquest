@@ -164,7 +164,16 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
       if (error) console.warn("[gradingEngine] transcript upsert failed:", error.message);
     });
 
-  if (existing.student_id && params.notify !== false) {
+  // Re-saving the same mark (e.g. reopening the grading panel and pressing
+  // Save) must not notify the student and parents again.
+  const prevScore = (existing as Record<string, unknown>).raw_grade ?? existing.grade;
+  const unchanged =
+    existing.status === "graded" &&
+    prevScore !== null && prevScore !== undefined &&
+    Number(prevScore) === Number(updates.raw_grade ?? updates.grade) &&
+    (feedback === undefined || (feedback ?? null) === (existing.feedback ?? null));
+
+  if (existing.student_id && params.notify !== false && !unchanged) {
     const studentId = existing.student_id as string;
     const points = typeof assignment?.points_possible === "number" ? (assignment.points_possible as number) : null;
     const penalty =

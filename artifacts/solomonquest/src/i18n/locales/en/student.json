@@ -288,7 +288,21 @@
     "allCaughtUp": "All Caught Up!",
     "noPending": "You have no pending assignments right now.",
     "byCourse": "All Assignments by Course",
-    "notEnrolled": "You are not enrolled in any courses yet."
+    "notEnrolled": "You are not enrolled in any courses yet.",
+    "errors": {
+      "empty": "Write an answer, add a link or attach a file before submitting.",
+      "watch_video": "Watch the whole video before submitting.",
+      "not_enrolled": "You are not enrolled in this course.",
+      "locked": "This assignment is locked. Finish the earlier items in the course first.",
+      "already_graded": "This work has already been graded and can't be changed.",
+      "deadline_passed": "The deadline has passed and submissions are closed.",
+      "late_not_accepted": "This assignment does not accept late work.",
+      "not_published": "This assignment is not available yet."
+    },
+    "fileRejected": "This file type can't be uploaded. Use a document or an image.",
+    "openHandout": "Open the attached material",
+    "resubmit": "Resubmit",
+    "teacherFeedback": "Teacher feedback"
   },
   "course": {
     "noResources": "No Resources Yet",

@@ -212,6 +212,8 @@
     "selectCourse": "Selecione um curso para ver as notas",
     "pickCourse": "Escolha um curso acima ou use a lista.",
     "notAssigned": "Você ainda não está atribuído a nenhum curso. Fale com o administrador.",
-    "gradeNoun": "Nota"
+    "gradeNoun": "Nota",
+    "gradeRange": "Insira uma nota de 0 a {{max}}.",
+    "openFile": "Abrir o arquivo enviado"
   }
 }

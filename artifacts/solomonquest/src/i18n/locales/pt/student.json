@@ -129,7 +129,21 @@
     "allCaughtUp": "Tudo em dia!",
     "noPending": "Você não tem tarefas pendentes no momento.",
     "byCourse": "Todas as tarefas por curso",
-    "notEnrolled": "Você ainda não está matriculado em nenhum curso."
+    "notEnrolled": "Você ainda não está matriculado em nenhum curso.",
+    "errors": {
+      "empty": "Escreva uma resposta, adicione um link ou anexe um arquivo antes de enviar.",
+      "watch_video": "Assista ao vídeo inteiro antes de enviar.",
+      "not_enrolled": "Você não está matriculado neste curso.",
+      "locked": "Esta tarefa está bloqueada. Conclua primeiro os itens anteriores do curso.",
+      "already_graded": "Este trabalho já foi avaliado e não pode ser alterado.",
+      "deadline_passed": "O prazo terminou e os envios estão encerrados.",
+      "late_not_accepted": "Esta tarefa não aceita entregas atrasadas.",
+      "not_published": "Esta tarefa ainda não está disponível."
+    },
+    "fileRejected": "Este tipo de arquivo não pode ser enviado. Use um documento ou uma imagem.",
+    "openHandout": "Abrir o material anexado",
+    "resubmit": "Reenviar",
+    "teacherFeedback": "Comentário do professor"
   },
   "course": {
     "noResources": "Nenhum material ainda",

@@ -257,6 +257,12 @@ async function withStudentView<T extends { id: unknown; dueDate: unknown }>(
       hasSubmitted: handedIn,
       submissionStatus: handedIn ? sub!.status : null,
       grade: sub?.grade ?? null,
+      // The student's own feedback: it was saved by the teacher and
+      // emailed about, but no student screen could ever show it.
+      feedback: sub?.status === "graded" ? (sub.feedback as string | null) ?? null : null,
+      rubricScores: sub?.status === "graded" ? sub.rubric_scores ?? null : null,
+      gradedAt: sub?.graded_at ?? null,
+      submittedAt: handedIn ? sub!.submitted_at ?? null : null,
       ...(sub
         ? submissionLateFields(sub)
         : { submittedLate: false, minutesLate: 0, daysLate: 0, rawGrade: null, latePenaltyPercent: 0 }),
