@@ -160,7 +160,10 @@
     "atTime": "às {{time}}",
     "checkedInAt": "Presença registrada às {{time}}",
     "checkingIn": "Registrando...",
-    "checkIn": "Registrar presença"
+    "checkIn": "Registrar presença",
+    "noClassToday": "Não há aula ao vivo para registrar presença hoje.",
+    "notEnrolled": "Você não está matriculado neste curso.",
+    "alreadyRecorded": "Presença registrada"
   },
   "certificate": {
     "seal": "★ OFICIAL ★ CERTIFICADO ★ VERIFICADO",

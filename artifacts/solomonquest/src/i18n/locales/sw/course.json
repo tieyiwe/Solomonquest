@@ -160,7 +160,10 @@
     "atTime": "saa {{time}}",
     "checkedInAt": "Umejiandikisha saa {{time}}",
     "checkingIn": "Inajiandikisha...",
-    "checkIn": "Jiandikishe kuwepo"
+    "checkIn": "Jiandikishe kuwepo",
+    "noClassToday": "Hakuna darasa la moja kwa moja la kujiandikisha leo.",
+    "notEnrolled": "Hujasajiliwa katika kozi hii.",
+    "alreadyRecorded": "Mahudhurio yamerekodiwa"
   },
   "certificate": {
     "seal": "★ RASMI ★ CHETI ★ KIMETHIBITISHWA",

@@ -160,7 +160,10 @@
     "atTime": "at {{time}}",
     "checkedInAt": "Checked in at {{time}}",
     "checkingIn": "Checking in...",
-    "checkIn": "Check In"
+    "checkIn": "Check In",
+    "noClassToday": "There is no live class to check in to today.",
+    "notEnrolled": "You are not enrolled in this course.",
+    "alreadyRecorded": "Attendance recorded"
   },
   "certificate": {
     "seal": "★ OFFICIAL ★ CERTIFICATE ★ VERIFIED",

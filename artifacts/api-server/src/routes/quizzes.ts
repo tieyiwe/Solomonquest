@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { lockedItemError } from "../lib/courseProgress";
+import { maybeIssueCertificate } from "../lib/certificates";
 import { dispatchNotifications, studentAndParentRecipients, parentsOfStudents, parentLinkForChild } from "../lib/notifyAudience";
 import { formatNumberL, formatPercentL, msg, t } from "../i18n";
 import { logger } from "../lib/logger";
@@ -313,7 +314,18 @@ async function finalizeAttempt(
     .eq("status", "in_progress")
     .select()
     .maybeSingle();
+  if (data) checkCertificateAfterQuiz(quizId, data.student_id as string);
   return { attempt: data ?? null, error: error?.message, questions, earned, total, percent };
+}
+
+/** A quiz result can complete a course (module items, course grade):
+ *  give "issue automatically" certificates a chance, in the background. */
+function checkCertificateAfterQuiz(quizId: string, studentId: string | null | undefined): void {
+  if (!studentId) return;
+  (async () => {
+    const { data: quiz } = await supabaseAdmin.from("quizzes").select("course_id").eq("id", quizId).maybeSingle();
+    if (quiz?.course_id) await maybeIssueCertificate(studentId, quiz.course_id as string);
+  })().catch((err) => logger.warn({ err }, "certificate check after quiz failed"));
 }
 
 // ---------------------------------------------------------------------------
@@ -1332,6 +1344,7 @@ router.patch(
         .catch((err) => logger.error({ err }, "quiz graded notification failed"));
     }
 
+    if (pendingManual === 0) checkCertificateAfterQuiz(id, attempt.student_id as string);
     res.json({ ...updated, needs_manual_grading: pendingManual > 0 });
   }
 );
