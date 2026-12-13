@@ -594,6 +594,18 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
     res.status(400).json({ error: "Colours must look like #1a2b3c" });
     return;
   }
+  // Suspending or reactivating a school is a platform decision (super admin
+  // console, PATCH /super-admin/schools/:id/toggle-active). A school admin
+  // sending isActive:false locked their whole school out with no way back,
+  // since requireAuth then refuses everyone in it.
+  if (isActive !== undefined && req.userRole !== "super_admin") {
+    res.status(403).json({ error: "Only a platform administrator can suspend or reactivate a school" });
+    return;
+  }
+  if (applicationsOpen !== undefined && typeof applicationsOpen !== "boolean") {
+    res.status(400).json({ error: "applicationsOpen must be true or false" });
+    return;
+  }
   if (logoUrl !== undefined && logoUrl !== null && logoUrl !== "" && !/^https?:\/\//i.test(String(logoUrl))) {
     res.status(400).json({ error: "Logo must be a web address starting with https://" });
     return;

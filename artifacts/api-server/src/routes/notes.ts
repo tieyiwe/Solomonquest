@@ -7,11 +7,15 @@ const router: IRouter = Router();
 
 async function getAccess(
   noteId: string,
-  userId: string
+  userId: string,
+  schoolId?: string | null
 ): Promise<{ note: any; role: "owner" | "edit" | "view" | null }> {
   const { data: note } = await supabaseAdmin.from("notes").select("*").eq("id", noteId).single();
   if (!note) return { note: null, role: null };
   if (note.owner_id === userId) return { note, role: "owner" };
+  // A share is only honoured inside the note's school (GET /notes already
+  // hides other schools' shared notes; edits followed the share alone).
+  if (!schoolId || note.school_id !== schoolId) return { note, role: null };
 
   const { data: share } = await supabaseAdmin
     .from("note_shares")
@@ -136,7 +140,7 @@ router.patch(
       const { userId } = req;
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-      const { note, role } = await getAccess(id, userId!);
+      const { note, role } = await getAccess(id, userId!, req.schoolId);
       if (!note) {
         res.status(404).json({ error: "Note not found" });
         return;
@@ -191,7 +195,7 @@ router.delete(
       const { userId } = req;
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-      const { note, role } = await getAccess(id, userId!);
+      const { note, role } = await getAccess(id, userId!, req.schoolId);
       if (!note) {
         res.status(404).json({ error: "Note not found" });
         return;
@@ -224,7 +228,7 @@ router.get(
       const { userId } = req;
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-      const { note, role } = await getAccess(id, userId!);
+      const { note, role } = await getAccess(id, userId!, req.schoolId);
       if (!note) {
         res.status(404).json({ error: "Note not found" });
         return;
@@ -283,7 +287,7 @@ router.post(
         return;
       }
 
-      const { note, role } = await getAccess(id, userId!);
+      const { note, role } = await getAccess(id, userId!, req.schoolId);
       if (!note) {
         res.status(404).json({ error: "Note not found" });
         return;
@@ -338,7 +342,7 @@ router.delete(
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
       const targetUserId = Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId;
 
-      const { note, role } = await getAccess(id, userId!);
+      const { note, role } = await getAccess(id, userId!, req.schoolId);
       if (!note) {
         res.status(404).json({ error: "Note not found" });
         return;

@@ -498,6 +498,20 @@ router.post(
       }
     }
 
+    // Admins may scope to anything in their OWN school: a course or program
+    // id from another school was stored as-is before.
+    if (courseId || programId) {
+      const [courseRow, programRow] = await Promise.all([
+        courseId ? supabaseAdmin.from("courses").select("school_id").eq("id", courseId).maybeSingle() : Promise.resolve({ data: null }),
+        programId ? supabaseAdmin.from("programs").select("school_id").eq("id", programId).maybeSingle() : Promise.resolve({ data: null }),
+      ]);
+      const foreign = (row: { school_id?: unknown } | null) => !row || row.school_id !== req.schoolId;
+      if ((courseId && foreign(courseRow.data)) || (programId && foreign(programRow.data))) {
+        res.status(404).json({ error: "Course or program not found in your school" });
+        return;
+      }
+    }
+
     const coverImage = typeof req.body.coverImage === "string" ? req.body.coverImage.trim() : null;
 
     const { data, error } = await supabaseAdmin

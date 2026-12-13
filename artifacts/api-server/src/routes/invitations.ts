@@ -11,6 +11,9 @@ import { invalidateCachedProfile } from "../lib/profileCache";
 
 const router: IRouter = Router();
 
+/** One plain address: no spaces, commas, semicolons, angle brackets or quotes. */
+const SINGLE_EMAIL_RX = /^[^\s@,;<>"'()]+@[^\s@,;<>"'()]+\.[^\s@,;<>"'()]+$/;
+
 interface CreateInviteParams {
   email: string;
   role: string;
@@ -38,9 +41,13 @@ export type CreateInviteResult =
  * program-required-for-students check a one-off invite enforces).
  */
 export async function createInvitation(params: CreateInviteParams): Promise<CreateInviteResult> {
-  const { email, role, programId, studentId, schoolId, invitedBy, firstName, lastName, courseIds, programOptional } = params;
+  const { role, programId, studentId, schoolId, invitedBy, firstName, lastName, courseIds, programOptional } = params;
+  const email = typeof params.email === "string" ? params.email.trim().toLowerCase() : "";
 
-  if (!email || !email.includes("@")) {
+  // Exactly one address. A value like "a@x.org, b@y.org" used to pass the
+  // old "contains @" check and the mailer sent the invitation to every
+  // address in it.
+  if (!email || email.length > 254 || !SINGLE_EMAIL_RX.test(email)) {
     return { ok: false, email, error: "Missing or invalid email" };
   }
 
@@ -505,6 +512,23 @@ router.post(
       if (!callerEmail || callerEmail !== invitation.email.toLowerCase().trim()) {
         res.status(403).json({
           error: "This invitation was sent to a different email address than the account you're signed in as.",
+        });
+        return;
+      }
+
+      // An invitation can't demote a platform super admin, or silently move
+      // the admin of another school out of it (they'd lose that school).
+      const { data: callerRole } = await supabaseAdmin
+        .from("profiles")
+        .select("role, school_id")
+        .eq("id", userId!)
+        .maybeSingle();
+      if (
+        callerRole?.role === "super_admin" ||
+        (callerRole?.role === "admin" && callerRole.school_id && callerRole.school_id !== invitation.school_id)
+      ) {
+        res.status(409).json({
+          error: "This account administers a school, so it can't accept an invitation to another one. Sign up with a different email address, or ask the platform administrator.",
         });
         return;
       }

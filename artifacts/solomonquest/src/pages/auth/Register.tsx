@@ -31,7 +31,7 @@ const makeRegisterSchema = () =>
     lastName: z.string().min(2, t("auth.validation.lastName")),
     email: z.string().email(t("auth.validation.email")),
     phone: z.string().min(7, t("auth.validation.phone")),
-    password: z.string().min(6, t("auth.validation.passwordMin", { count: 6 })),
+    password: z.string().min(8, t("auth.validation.passwordMin", { count: 8 })),
   });
 
 type RegisterFormValues = z.infer<ReturnType<typeof makeRegisterSchema>>;
