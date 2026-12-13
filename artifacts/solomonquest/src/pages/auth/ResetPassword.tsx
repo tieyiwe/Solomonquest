@@ -1,5 +1,8 @@
 import { useState, useEffect } from "react";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
+import { getGetMeQueryKey } from "@workspace/api-client-react";
+import { safeRedirectPath } from "@/lib/roleHome";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -32,6 +35,10 @@ export default function ResetPassword() {
   const [isLoading, setIsLoading] = useState(false);
   const [isValidSession, setIsValidSession] = useState<boolean | null>(null);
   const [_, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+  // Where to go once the password is set (e.g. an admitted student's set-up
+  // link carries ?next=/dashboard/student). Same site only.
+  const next = safeRedirectPath(new URLSearchParams(useSearch()).get("next"));
 
   useEffect(() => {
     async function checkSession() {
@@ -95,6 +102,13 @@ export default function ResetPassword() {
       const { error } = await supabase.auth.updateUser({ password: data.password });
       if (error) throw error;
       toast.success(t("auth.reset.updatedToast"));
+      if (next) {
+        // Still signed in from the link: straight on, with a fresh profile
+        // (an admitted student's role changed since it was last loaded).
+        await queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+        setLocation(next);
+        return;
+      }
       setTimeout(() => setLocation("/auth/login"), 2000);
     } catch (error: unknown) {
       toast.error(authErrorMessage(error, t("auth.reset.failed")));
@@ -126,7 +140,13 @@ export default function ResetPassword() {
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">
             {t("auth.reset.expiredBody")}
           </p>
-          <Link href="/auth/login" className={`${authSubmit} mt-6`}>
+          <Link
+            href={`/auth/login?reset=1${next ? `&redirect=${encodeURIComponent(next)}` : ""}`}
+            className={`${authSubmit} mt-6`}
+          >
+            {t("auth.reset.getNewLink")}
+          </Link>
+          <Link href={next ? `/auth/login?redirect=${encodeURIComponent(next)}` : "/auth/login"} className={`${inlineLink} mt-4 inline-block text-sm`}>
             {t("auth.backToSignIn")}
           </Link>
         </div>

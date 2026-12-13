@@ -284,6 +284,12 @@ select * from (values
     and exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='tuition_plans' and column_name='pricing_note')),
 
+  ('admissions-flow.sql: stored copy of the congratulations email (to, language, account step, html)',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='congrats_email_html')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='congrats_email_account_kind')),
+
   ('question-bank-order.sql: question_bank_questions.position',
     exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='question_bank_questions' and column_name='position')),

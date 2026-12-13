@@ -366,7 +366,7 @@ function FormFieldRenderer({
 export default function SchoolApply() {
   const params = useParams();
   const slug = params.slug || "";
-  const [_, setLocation] = useLocation();
+  const [applyPath, setLocation] = useLocation();
   const { user, session } = useAuth();
 
   const [step, setStep] = useState(1);
@@ -474,7 +474,7 @@ export default function SchoolApply() {
   const handleSubmit = async () => {
     if (!school || !user || !session) {
       toast.error(t("schoolSite.apply.loginToSubmit"));
-      setLocation("/auth/login");
+      setLocation(`/auth/login?redirect=${encodeURIComponent(applyPath)}`);
       return;
     }
 
@@ -526,7 +526,9 @@ export default function SchoolApply() {
       }
 
       toast.success(t("schoolSite.apply.submittedToast", { school: school.name }));
-      setLocation("/dashboard/student");
+      // The application's own page: a new applicant has no student dashboard
+      // until they're admitted (it would bounce them to the home page).
+      setLocation(created.id ? `/applications/${created.id}` : "/dashboard/student");
     } catch (err: any) {
       toast.error(err.message || t("schoolSite.apply.submitFailed"));
     } finally {
@@ -829,10 +831,10 @@ export default function SchoolApply() {
                   </p>
                   <div className="flex gap-3 mt-3">
                     <Button size="sm" variant="outline" asChild>
-                      <Link href="/auth/login">{t("schoolSite.apply.logIn")}</Link>
+                      <Link href={`/auth/login?redirect=${encodeURIComponent(applyPath)}`}>{t("schoolSite.apply.logIn")}</Link>
                     </Button>
                     <Button size="sm" asChild>
-                      <Link href="/auth/register">{t("schoolSite.apply.signUp")}</Link>
+                      <Link href={`/auth/register?next=${encodeURIComponent(applyPath)}`}>{t("schoolSite.apply.signUp")}</Link>
                     </Button>
                   </div>
                 </div>

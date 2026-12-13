@@ -3,7 +3,7 @@ import { Link, useParams, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { SchoolShell } from "@/components/public/SchoolTheme";
-import { getGetSchoolBySlugQueryKey, useGetSchoolBySlug } from "@workspace/api-client-react";
+import { getGetMeQueryKey, getGetSchoolBySlugQueryKey, useGetSchoolBySlug } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,7 +36,8 @@ export default function ApplicationStatus() {
   const id = params.id ?? "";
   const { user } = useAuth();
   // An admin opening an applicant's status page goes back to their own dashboard.
-  const dashboardPath = dashboardPathForRole((user as { role?: string } | null)?.role);
+  const role = (user as { role?: string | null } | null)?.role ?? null;
+  const dashboardPath = dashboardPathForRole(role);
   const search = useSearch();
   const queryClient = useQueryClient();
   const [paying, setPaying] = useState(false);
@@ -63,6 +64,13 @@ export default function ApplicationStatus() {
     (app ? { name: app.schoolName ?? t("schoolSite.status.yourSchool"), slug: app.schoolSlug } : null)) as
     | (Record<string, unknown> & { name?: string; slug?: string })
     | null;
+
+  // Approved since the profile was loaded: the account is a student now, so
+  // reload it (their dashboard link and access depend on it).
+  const approvedNow = app?.status === "approved";
+  useEffect(() => {
+    if (approvedNow && !role) queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+  }, [approvedNow, role, queryClient]);
 
   // Back from Stripe: ask the server to check the session (the webhook may
   // not have arrived yet), then poll briefly until it reads "paid".
@@ -263,9 +271,12 @@ export default function ApplicationStatus() {
               <Link href={`/${app.schoolSlug}`}>{t("schoolSite.apply.backTo", { school: app.schoolName ?? "" })}</Link>
             </Button>
           )}
-          <Button asChild variant="ghost">
-            <Link href={dashboardPath}>{t("schoolSite.status.yourDashboard")}</Link>
-          </Button>
+          {/* An applicant without a role has no dashboard yet (it would bounce them home). */}
+          {role && (
+            <Button asChild variant="ghost">
+              <Link href={dashboardPath}>{t("schoolSite.status.yourDashboard")}</Link>
+            </Button>
+          )}
         </div>
       </div>
     </SchoolShell>

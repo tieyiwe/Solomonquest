@@ -237,14 +237,21 @@
       "start_date": "tarehe yako ya kuanza"
     },
     "account": {
-      "sign_in": "Ingia kwenye dashibodi yako ya mwanafunzi",
-      "set_up": "Weka akaunti yako",
-      "set_up_hint": "Kiungo hiki kinakuwezesha kuchagua nenosiri. Kinaisha baada ya muda mfupi."
+      "sign_in": "Nenda kwenye dashibodi yako ya mwanafunzi",
+      "set_up": "Weka nenosiri lako uanze",
+      "sign_in_hint": "Ingia kwa {{email}}. Umesahau nenosiri? Chagua \"Umesahau nenosiri?\" kwenye ukurasa wa kuingia.",
+      "sign_in_hint_generic": "Ingia kwa anwani ya barua pepe ambayo ujumbe huu ulitumwa. Umesahau nenosiri? Chagua \"Umesahau nenosiri?\" kwenye ukurasa wa kuingia.",
+      "set_up_hint_one": "Kwa usalama wako, kitufe hiki kinafanya kazi mara moja tu na kinaisha muda saa {{count}} baada ya barua pepe hii kutumwa.",
+      "set_up_hint_other": "Kwa usalama wako, kitufe hiki kinafanya kazi mara moja tu na kinaisha muda saa {{count}} baada ya barua pepe hii kutumwa.",
+      "fallback": "Ikiwa kitufe hakifanyi kazi, nakili kiungo hiki kwenye kivinjari chako:",
+      "expired": "Je, kiungo kimeisha muda?",
+      "new_link": "Pata kiungo kipya"
     },
     "label": {
       "programme": "Programu",
       "start": "Kuanza / utangulizi",
-      "tuition": "Ada"
+      "tuition": "Ada",
+      "term": "Muhula"
     },
     "installments_one": "(awamu {{count}})",
     "installments_other": "(awamu {{count}})",
@@ -271,8 +278,13 @@
       "step2": {
         "title": "Kamilisha wasifu wako",
         "description": "Ongeza picha ya wasifu na uhakiki maelezo yako ya mawasiliano ili walimu wako waweze kukufikia."
+      },
+      "step1_setup": {
+        "title": "Weka nenosiri lako",
+        "description": "Tumia kitufe kilicho kwenye barua pepe hii kuchagua nenosiri lako. Kisha utaona kozi zako, ratiba na matangazo."
       }
-    }
+    },
+    "term_value": "{{term}}, kuanzia {{date}}"
   },
   "digest": {
     "period": {

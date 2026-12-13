@@ -26,11 +26,25 @@ export interface AdmissionEmailInput {
   /** Set when the approved program is priced. */
   tuition?: { amountCents: number; currency: string; installmentCount?: number; pricingNote?: string | null; url: string } | null;
   /**
-   * Where the student goes next: sign in, or set up their password. With
-   * `kind`, the label and hint are written in the email's language;
-   * otherwise `label`/`hint` are used as given.
+   * Where the student goes next: their student dashboard (`sign_in`), or a
+   * one-time link to choose a password (`set_up`). With `kind`, the label
+   * and hint are written in the email's language; otherwise `label`/`hint`
+   * are used as given.
    */
-  account: { url: string; label: string; hint?: string; kind?: "sign_in" | "set_up" };
+  account: {
+    url: string;
+    label?: string;
+    hint?: string;
+    kind?: "sign_in" | "set_up";
+    /** Where to get a new link once a set-up link has expired (sign-in page, "Forgot password?"). */
+    fallbackUrl?: string | null;
+    /** How long a set-up link lasts, for the hint. */
+    expiresInHours?: number;
+    /** The address the email goes to (the one they sign in with). */
+    email?: string | null;
+  };
+  /** The term the student's courses run in, when the school uses terms. */
+  term?: { name: string; startDate: string | null } | null;
   /** The student's language (default English). */
   locale?: Locale;
 }
@@ -40,8 +54,7 @@ export interface AdmissionEmailInput {
  * the platform's default text (the school never changed them) are ours, so
  * they are translated.
  */
-function localizedDetails(d: AdmissionDetails, l: Locale): AdmissionDetails {
-  if (l === "en") return d;
+function localizedDetails(d: AdmissionDetails, l: Locale, accountKind?: "sign_in" | "set_up"): AdmissionDetails {
   const def = DEFAULT_ADMISSION_DETAILS;
   return {
     ...d,
@@ -49,8 +62,11 @@ function localizedDetails(d: AdmissionDetails, l: Locale): AdmissionDetails {
     message: d.message === def.message ? t(l, "admission.default.message") : d.message,
     nextSteps: d.nextSteps.map((s) => {
       const i = def.nextSteps.findIndex((x) => x.title === s.title && x.description === s.description);
+      // The default first step says "sign in"; someone who still has to
+      // choose a password is told that instead.
+      const key = i === 0 && accountKind === "set_up" ? "step1_setup" : `step${i + 1}`;
       return i === 0 || i === 1
-        ? { ...s, title: t(l, `admission.default.step${i + 1}.title`), description: t(l, `admission.default.step${i + 1}.description`) }
+        ? { ...s, title: t(l, `admission.default.${key}.title`), description: t(l, `admission.default.${key}.description`) }
         : s;
     }),
   };
@@ -78,23 +94,46 @@ function cta(url: string, label: string): string {
   return `<a href="${escapeHtml(url)}" style="display:inline-block;padding:14px 34px;background:${ACCENT};color:#ffffff;text-decoration:none;border-radius:6px;font-size:15px;font-weight:bold;">${escapeHtml(label)}</a>`;
 }
 
+/** Account links (Supabase verify links) can be longer than a school-typed link. */
+function accountHttpUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const v = value.trim();
+  if (!v || v.length > 2000 || !/^https?:\/\//i.test(v)) return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === "http:" || u.protocol === "https:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export function renderAdmissionEmail(input: AdmissionEmailInput): RenderedEmail {
   const l = input.locale ?? DEFAULT_LOCALE;
-  const details = localizedDetails(input.details, l);
+  const kind = input.account.kind;
+  const details = localizedDetails(input.details, l, kind);
   const startDate = details.startDate && /^\d{4}-\d{2}-\d{2}$/.test(details.startDate) ? formatLongDateL(details.startDate, l) : "";
+  const termStart =
+    input.term?.startDate && /^\d{4}-\d{2}-\d{2}/.test(input.term.startDate) ? formatLongDateL(input.term.startDate, l) : "";
   const vars = {
     studentName: input.studentName || t(l, "admission.fallback.student"),
     programName: input.programName || t(l, "admission.fallback.programme"),
     schoolName: input.school.name,
-    startDate: startDate || t(l, "admission.fallback.start_date"),
+    startDate: startDate || termStart || t(l, "admission.fallback.start_date"),
   };
-  const account = input.account.kind
+  const recipient = (input.account.email ?? "").trim();
+  const hours = Math.max(1, Math.round(input.account.expiresInHours ?? 1));
+  const account = kind
     ? {
         ...input.account,
-        label: t(l, input.account.kind === "set_up" ? "admission.account.set_up" : "admission.account.sign_in"),
-        hint: input.account.kind === "set_up" ? t(l, "admission.account.set_up_hint") : input.account.hint,
+        label: t(l, kind === "set_up" ? "admission.account.set_up" : "admission.account.sign_in"),
+        hint:
+          kind === "set_up"
+            ? t(l, "admission.account.set_up_hint", { count: hours })
+            : recipient
+            ? t(l, "admission.account.sign_in_hint", { email: recipient })
+            : t(l, "admission.account.sign_in_hint_generic"),
       }
-    : input.account;
+    : { ...input.account, label: input.account.label ?? t(l, "admission.account.sign_in") };
   const money = (cents: number, currency: string) => formatMoneyL(cents, currency || "usd", l);
   const fill = (t: string) => fillPlaceholders(t, vars);
 
@@ -102,11 +141,19 @@ export function renderAdmissionEmail(input: AdmissionEmailInput): RenderedEmail 
   const message = fill(details.message);
   const subject = t(l, "admission.subject", { school: input.school.name }).replace(/[\r\n]+/g, " ").slice(0, 200);
 
-  const accountUrl = safeHttpUrl(account.url);
+  const accountUrl = accountHttpUrl(account.url);
+  const fallbackUrl = kind === "set_up" ? safeHttpUrl(input.account.fallbackUrl) : null;
   const tuitionUrl = input.tuition ? safeHttpUrl(input.tuition.url) : null;
 
   const summaryRows: [string, string][] = [];
   if (input.programName) summaryRows.push([t(l, "admission.label.programme"), input.programName]);
+  if (input.term?.name) {
+    summaryRows.push([
+      t(l, "admission.label.term"),
+      // The start date is its own row when the school set one; don't say it twice.
+      termStart && termStart !== startDate ? t(l, "admission.term_value", { term: input.term.name, date: termStart }) : input.term.name,
+    ]);
+  }
   if (startDate) summaryRows.push([t(l, "admission.label.start"), startDate]);
   if (input.tuition) {
     const plan =
@@ -120,12 +167,24 @@ export function renderAdmissionEmail(input: AdmissionEmailInput): RenderedEmail 
         ${summaryRows
           .map(
             ([k, v], i) => `<tr${i % 2 === 0 ? ' style="background:#f9f9f9;"' : ""}>
-          <td style="padding:12px 16px;color:#666666;font-size:13px;font-weight:bold;width:40%;">${escapeHtml(k)}</td>
+          <td style="padding:12px 16px;color:#666666;font-size:13px;font-weight:bold;width:40%;vertical-align:top;">${escapeHtml(k)}</td>
           <td style="padding:12px 16px;color:#333333;font-size:13px;">${escapeHtml(v)}</td>
         </tr>`
           )
           .join("")}
       </table>`
+    : "";
+
+  // The invitation: one clear button, a hint, and the same link as text for
+  // mail apps that don't show buttons.
+  const accountBlock = accountUrl
+    ? `<div style="margin:28px 0;padding:24px 20px;border:1px solid #eadfcb;background:#fbf8f2;border-radius:8px;text-align:center;" data-account-kind="${kind ?? "custom"}">
+        ${cta(accountUrl, account.label)}
+        ${account.hint ? `<p style="margin:14px 0 0;color:#666666;font-size:13px;line-height:1.5;">${escapeHtml(account.hint)}</p>` : ""}
+        <p style="margin:14px 0 0;color:#888888;font-size:12px;line-height:1.5;">${escapeHtml(t(l, "admission.account.fallback"))}<br/>
+          <a href="${escapeHtml(accountUrl)}" style="color:${PRIMARY};word-break:break-all;">${escapeHtml(accountUrl)}</a></p>
+        ${fallbackUrl ? `<p style="margin:12px 0 0;color:#888888;font-size:12px;line-height:1.5;">${escapeHtml(t(l, "admission.account.expired"))} <a href="${escapeHtml(fallbackUrl)}" style="color:${ACCENT};font-weight:bold;">${escapeHtml(t(l, "admission.account.new_link"))}</a></p>` : ""}
+      </div>`
     : "";
 
   const tuitionBlock =
@@ -162,12 +221,12 @@ export function renderAdmissionEmail(input: AdmissionEmailInput): RenderedEmail 
     : "";
 
   const links = details.extraLinks
-    .map((l) => ({ label: fill(l.label), url: safeHttpUrl(l.url) }))
-    .filter((l) => l.url);
+    .map((x) => ({ label: fill(x.label), url: safeHttpUrl(x.url) }))
+    .filter((x) => x.url);
   const linksBlock = links.length
     ? `${sectionTitle(t(l, "admission.section.links"))}
        <ul style="margin:0 0 8px;padding-left:20px;font-size:14px;line-height:1.7;">
-         ${links.map((l) => `<li><a href="${escapeHtml(l.url!)}" style="color:${PRIMARY};">${escapeHtml(l.label)}</a></li>`).join("")}
+         ${links.map((x) => `<li><a href="${escapeHtml(x.url!)}" style="color:${PRIMARY};">${escapeHtml(x.label)}</a></li>`).join("")}
        </ul>`
     : "";
 
@@ -189,12 +248,11 @@ export function renderAdmissionEmail(input: AdmissionEmailInput): RenderedEmail 
       .map((para) => p(textToHtml(para)))
       .join("")}
     ${summary}
+    ${accountBlock}
     ${tuitionBlock}
     ${steps ? `${sectionTitle(t(l, "admission.section.next_steps"))}<table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px;">${steps}</table>` : ""}
     ${docs}
     ${linksBlock}
-    ${accountUrl ? `<div style="text-align:center;margin:32px 0 8px;">${cta(accountUrl, account.label)}</div>` : ""}
-    ${account.hint ? `<p style="margin:0;text-align:center;color:#999999;font-size:12px;">${escapeHtml(account.hint)}</p>` : ""}
     ${contact}
   `;
 
@@ -207,7 +265,12 @@ export function renderAdmissionEmail(input: AdmissionEmailInput): RenderedEmail 
 
   const textLines: string[] = [headline, "", message, ""];
   for (const [k, v] of summaryRows) textLines.push(`${k}: ${v}`);
-  if (input.tuition && tuitionUrl) textLines.push(`${t(l, "admission.view_tuition")}: ${tuitionUrl}`);
+  if (accountUrl) {
+    textLines.push("", `${account.label}:`, accountUrl);
+    if (account.hint) textLines.push(account.hint);
+    if (fallbackUrl) textLines.push(`${t(l, "admission.account.expired")} ${t(l, "admission.account.new_link")}: ${fallbackUrl}`);
+  }
+  if (input.tuition && tuitionUrl) textLines.push("", `${t(l, "admission.view_tuition")}: ${tuitionUrl}`);
   if (details.nextSteps.length) {
     textLines.push("", `${t(l, "admission.section.next_steps")}:`);
     details.nextSteps.forEach((s, i) => {
@@ -219,8 +282,7 @@ export function renderAdmissionEmail(input: AdmissionEmailInput): RenderedEmail 
     textLines.push("", `${t(l, "admission.text.documents")}:`);
     details.requiredDocuments.forEach((d) => textLines.push(`- ${fill(d)}`));
   }
-  for (const l of links) textLines.push(`${l.label}: ${l.url}`);
-  if (accountUrl) textLines.push("", `${account.label}: ${accountUrl}`);
+  for (const x of links) textLines.push(`${x.label}: ${x.url}`);
   if (contactParts.length) textLines.push("", `${t(l, "admission.text.contact")}: ${[details.contactName, details.contactEmail, details.contactPhone].filter(Boolean).join(", ")}`);
 
   return { subject, html, text: textLines.join("\n") };

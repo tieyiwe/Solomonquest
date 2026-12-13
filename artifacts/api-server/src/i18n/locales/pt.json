@@ -237,14 +237,21 @@
       "start_date": "sua data de início"
     },
     "account": {
-      "sign_in": "Entrar no seu painel de aluno",
-      "set_up": "Configurar sua conta",
-      "set_up_hint": "Este link permite escolher uma senha. Ele expira em pouco tempo."
+      "sign_in": "Ir para o seu painel de aluno",
+      "set_up": "Criar sua senha e começar",
+      "sign_in_hint": "Entre com {{email}}. Esqueceu a senha? Escolha \"Esqueceu a senha?\" na página de entrada.",
+      "sign_in_hint_generic": "Entre com o e-mail para o qual esta mensagem foi enviada. Esqueceu a senha? Escolha \"Esqueceu a senha?\" na página de entrada.",
+      "set_up_hint_one": "Para sua segurança, este botão funciona uma única vez e expira {{count}} hora após o envio deste e-mail.",
+      "set_up_hint_other": "Para sua segurança, este botão funciona uma única vez e expira {{count}} horas após o envio deste e-mail.",
+      "fallback": "Se o botão não funcionar, copie este link no seu navegador:",
+      "expired": "O link expirou?",
+      "new_link": "Receber um novo link"
     },
     "label": {
       "programme": "Programa",
       "start": "Início / acolhimento",
-      "tuition": "Mensalidade"
+      "tuition": "Mensalidade",
+      "term": "Período letivo"
     },
     "installments_one": "({{count}} parcela)",
     "installments_other": "({{count}} parcelas)",
@@ -271,8 +278,13 @@
       "step2": {
         "title": "Complete seu perfil",
         "description": "Adicione uma foto de perfil e confira seus dados de contato para que seus professores possam falar com você."
+      },
+      "step1_setup": {
+        "title": "Crie sua senha",
+        "description": "Use o botão deste e-mail para escolher sua senha. Depois você verá seus cursos, horários e avisos."
       }
-    }
+    },
+    "term_value": "{{term}}, com início em {{date}}"
   },
   "digest": {
     "period": {

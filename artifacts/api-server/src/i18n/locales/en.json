@@ -237,14 +237,21 @@
       "start_date": "your start date"
     },
     "account": {
-      "sign_in": "Sign in to your student dashboard",
-      "set_up": "Set up your account",
-      "set_up_hint": "This link lets you choose a password. It expires after a short time."
+      "sign_in": "Go to your student dashboard",
+      "set_up": "Set up your password and start",
+      "sign_in_hint": "Sign in with {{email}}. Forgot your password? Choose \"Forgot password?\" on the sign-in page.",
+      "sign_in_hint_generic": "Sign in with the email address this message was sent to. Forgot your password? Choose \"Forgot password?\" on the sign-in page.",
+      "set_up_hint_one": "For your security, this button works once and expires {{count}} hour after this email was sent.",
+      "set_up_hint_other": "For your security, this button works once and expires {{count}} hours after this email was sent.",
+      "fallback": "If the button doesn't work, copy this link into your browser:",
+      "expired": "Has the link expired?",
+      "new_link": "Get a new link"
     },
     "label": {
       "programme": "Programme",
       "start": "Start / orientation",
-      "tuition": "Tuition"
+      "tuition": "Tuition",
+      "term": "Term"
     },
     "installments_one": "({{count}} installment)",
     "installments_other": "({{count}} installments)",
@@ -271,8 +278,13 @@
       "step2": {
         "title": "Complete your profile",
         "description": "Add a profile photo and check your contact details so your teachers can reach you."
+      },
+      "step1_setup": {
+        "title": "Set up your password",
+        "description": "Use the button in this email to choose your password. Then you can see your courses, timetable and announcements."
       }
-    }
+    },
+    "term_value": "{{term}}, starting {{date}}"
   },
   "digest": {
     "period": {

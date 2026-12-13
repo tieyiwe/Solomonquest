@@ -3,8 +3,9 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendApplicationStatusUpdate } from "../lib/email";
 import { recipientLocale, t } from "../i18n";
-import { canApproveApplication, resolveApplicationFee } from "../lib/admissions";
+import { canApproveApplication, planAdmissionProfile, resolveApplicationFee, type AdmissionProfilePlan } from "../lib/admissions";
 import {
+  describeAdmission,
   ensureTuitionForApplication,
   feeConfigFromRow,
   loadProgramOverride,
@@ -482,12 +483,14 @@ router.patch(
       return;
     }
 
-    const { status, notes, rejectionReason, waiveFee, waiverReason } = req.body as {
+    const { status, notes, rejectionReason, waiveFee, waiverReason, transferStudent } = req.body as {
       status?: string;
       notes?: string;
       rejectionReason?: string;
       waiveFee?: boolean;
       waiverReason?: string;
+      /** The admin confirmed moving a student of another school to this one. */
+      transferStudent?: boolean;
     };
 
     if (!status || !VALID_STATUSES.includes(status as ApplicationStatus)) {
@@ -519,6 +522,33 @@ router.patch(
 
     const approving = status === "approved";
     const alreadyApproved = existing.status === "approved";
+
+    // Approval enrols, bills and re-homes the student, none of which a later
+    // status change would undo, so an approved application stays approved.
+    if (alreadyApproved && !approving) {
+      res.status(409).json({
+        code: "already_approved",
+        error: "This application is already approved and the student is enrolled. Manage the student from Users instead.",
+      });
+      return;
+    }
+
+    // What approval would do to the applicant's account. Refused before
+    // anything changes when it would take an account away from another
+    // school (staff never; students only once the admin confirms).
+    let profilePlan: AdmissionProfilePlan | null = null;
+    if (approving && !alreadyApproved) {
+      const { data: applicant } = await supabaseAdmin
+        .from("profiles")
+        .select("id, role, school_id")
+        .eq("id", existing.applicant_id as string)
+        .maybeSingle();
+      profilePlan = planAdmissionProfile(applicant, existing.school_id as string, { transferConfirmed: transferStudent === true });
+      if (profilePlan.action === "block") {
+        res.status(409).json({ code: profilePlan.code, error: profilePlan.reason });
+        return;
+      }
+    }
 
     // An unpaid application fee blocks approval unless the admin waives it
     // here (recorded with who and when). See POST /applications/:id/waive-fee.
@@ -562,7 +592,8 @@ router.patch(
       // Someone else approved it (or paid/waived the fee) in the meantime.
       const { data: current } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).single();
       if (current?.status === "approved") {
-        res.json({ ...formatApplication(current), congratsEmail: null });
+        // A double click / second admin: nothing runs twice; describe what the first did.
+        res.json({ ...formatApplication(current), congratsEmail: null, alreadyApproved: true, admission: await describeAdmission(current) });
         return;
       }
       res.status(409).json({ error: "This application changed while you were working on it. Refresh and try again." });
@@ -575,15 +606,24 @@ router.patch(
         // (idempotent). The email isn't resent -- use "Resend
         // congratulations email" for that.
         const tuition = await ensureTuitionForApplication(updated);
-        res.json({ ...formatApplication(updated), congratsEmail: null, tuition });
+        const { data: current } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).single();
+        res.json({
+          ...formatApplication(current ?? updated),
+          congratsEmail: null,
+          tuition,
+          alreadyApproved: true,
+          admission: await describeAdmission(current ?? updated),
+        });
         return;
       }
-      const outcome = await runApprovalSideEffects(updated);
+      const outcome = await runApprovalSideEffects(updated, profilePlan!);
       const { data: refreshed } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).single();
       res.json({
         ...formatApplication(refreshed ?? updated),
         congratsEmail: outcome.congratsEmail,
         tuition: outcome.tuition,
+        profile: outcome.profile,
+        admission: outcome.admission,
       });
       return;
     }

@@ -102,6 +102,57 @@ export function canApproveApplication(app: { fee_status?: string | null }): { ok
   return { ok: true };
 }
 
+// ─── What approval does to the applicant's account ──────────────────────────
+
+/**
+ * How approving an application changes the applicant's profile. An account
+ * belongs to one school at a time, so:
+ *  - a new account (no role) or a student of this school becomes / stays a
+ *    student of this school;
+ *  - a student of ANOTHER school is only moved here when the admin confirms
+ *    it (`transferConfirmed`), since it takes them out of their old school;
+ *  - staff (admin, super admin, teacher, staff, parent) are never demoted:
+ *    at this school they keep their role (and are still enrolled); at
+ *    another school the approval is refused, because making them a student
+ *    here would take their account away from that school.
+ */
+export type AdmissionProfilePlan =
+  | { action: "make_student"; movedFromOtherSchool: boolean }
+  | { action: "keep_role"; role: string }
+  | { action: "block"; code: "applicant_missing" | "applicant_in_other_school" | "applicant_is_staff_elsewhere"; reason: string };
+
+const STAFF_ROLES = new Set(["admin", "super_admin", "teacher", "staff", "parent"]);
+
+export function planAdmissionProfile(
+  profile: { role?: string | null; school_id?: string | null } | null | undefined,
+  schoolId: string,
+  opts: { transferConfirmed?: boolean } = {}
+): AdmissionProfilePlan {
+  if (!profile) {
+    return { action: "block", code: "applicant_missing", reason: "The applicant's account no longer exists, so they can't be admitted." };
+  }
+  const role = profile.role ?? "";
+  const sameSchool = profile.school_id === schoolId;
+  if (role === "super_admin") return { action: "keep_role", role };
+  if (STAFF_ROLES.has(role)) {
+    if (sameSchool) return { action: "keep_role", role };
+    return {
+      action: "block",
+      code: "applicant_is_staff_elsewhere",
+      reason:
+        "This applicant's account is a staff or parent account at another school, so it can't be admitted here. Ask them to apply with a different email address.",
+    };
+  }
+  // A student, or an account with no role yet.
+  if (!profile.school_id || sameSchool) return { action: "make_student", movedFromOtherSchool: false };
+  if (opts.transferConfirmed) return { action: "make_student", movedFromOtherSchool: true };
+  return {
+    action: "block",
+    code: "applicant_in_other_school",
+    reason: "This applicant's account currently belongs to another school. Admitting them moves their account to your school.",
+  };
+}
+
 // ─── Application-fee webhook checks ─────────────────────────────────────────
 
 export interface FeeSessionLike {

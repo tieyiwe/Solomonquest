@@ -1318,7 +1318,11 @@ function InvitationsTab({
 
 export default function AdminUsers() {
   const [search, setSearch] = useState("");
-  const [activeTab, setActiveTab] = useState("teachers");
+  // ?tab=students opens that tab (e.g. "Invite a walk-in student" from Admissions).
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    return tab && ["teachers", "students", "staff", "parents", "invitations"].includes(tab) ? tab : "teachers";
+  });
   const [inviteRefreshKey, setInviteRefreshKey] = useState(0);
   const addInvite = () => setInviteRefreshKey((k) => k + 1);
 

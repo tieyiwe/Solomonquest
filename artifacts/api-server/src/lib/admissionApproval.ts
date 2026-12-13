@@ -4,7 +4,8 @@ import { logger } from "./logger";
 import { enrollStudentInCourse } from "./enrollment";
 import { invalidateCachedProfile } from "./profileCache";
 import { isFeatureEnabled } from "./featureFlags";
-import { sendEmailOrThrow } from "./email";
+import { escapeHtml, sendEmailOrThrow } from "./email";
+import { logPlatformAction } from "./auditLog";
 import { recipientLocale, recipientLocales, t } from "../i18n";
 import { renderAdmissionEmail, type RenderedEmail } from "./admissionEmail";
 import {
@@ -12,6 +13,7 @@ import {
   detailsFromRow,
   evaluateApplicationFeeSession,
   type AdmissionDetails,
+  type AdmissionProfilePlan,
   type NextStep,
   type SchoolFeeConfig,
 } from "./admissions";
@@ -117,48 +119,162 @@ export async function effectiveDetails(schoolId: string, programId: string | nul
   return applyProgramOverride(detailsFromRow(settings), overrideFromRow(override));
 }
 
+// ─── The account link in the email (the invitation) ─────────────────────────
+
+/** Where an admitted student lands once signed in (their school's student dashboard). */
+export const STUDENT_HOME = "/dashboard/student";
+
 /**
- * The account link for an applicant. Applicants sign up before applying, so
- * normally this is "Sign in". If they somehow never signed in (account made
- * for them), a password-setup link is generated instead.
+ * How long a password set-up link lasts. Supabase sets this ("Email OTP
+ * expiration", 1 hour by default, at most 24); set ACCOUNT_LINK_EXPIRY_HOURS
+ * to the same value so the email states it correctly.
  */
-async function accountLinkFor(applicantId: string, email: string): Promise<{ url: string; label: string; hint?: string; kind: "sign_in" | "set_up" }> {
-  const signIn = { url: `${APP_URL}/auth/login`, label: "Sign in to your student dashboard", kind: "sign_in" as const };
-  try {
-    const { data } = await supabaseAdmin.auth.admin.getUserById(applicantId);
-    if (data?.user && !data.user.last_sign_in_at) {
-      const { data: link } = await supabaseAdmin.auth.admin.generateLink({
-        type: "recovery",
-        email,
-        options: { redirectTo: `${APP_URL}/auth/reset-password` },
-      });
-      const url = link?.properties?.action_link;
-      if (url && /^https?:\/\//i.test(url)) {
-        return { url, label: "Set up your account", hint: "This link lets you choose a password. It expires after a short time.", kind: "set_up" };
-      }
-    }
-  } catch (err) {
-    logger.warn({ err }, "[admissions] could not check applicant sign-in state; using the sign-in link");
-  }
-  return signIn;
+export const ACCOUNT_LINK_EXPIRY_HOURS = Math.min(24 * 7, Math.max(1, Math.round(Number(process.env.ACCOUNT_LINK_EXPIRY_HOURS) || 1)));
+
+export function signInUrl(): string {
+  return `${APP_URL}/auth/login?redirect=${encodeURIComponent(STUDENT_HOME)}`;
 }
+
+/** The sign-in page opened on "Forgot password?": always works, never expires. */
+export function newLinkUrl(): string {
+  return `${APP_URL}/auth/login?reset=1&redirect=${encodeURIComponent(STUDENT_HOME)}`;
+}
+
+export interface AccountLink {
+  kind: "sign_in" | "set_up";
+  url: string;
+  /** set_up only: where to get a new link once this one expires. */
+  fallbackUrl: string | null;
+  expiresInHours: number | null;
+  /** Set when a set-up link was needed but couldn't be made (the sign-in link is used instead). */
+  warning?: string;
+}
+
+const signInLink = (warning?: string): AccountLink => ({
+  kind: "sign_in",
+  url: signInUrl(),
+  fallbackUrl: null,
+  expiresInHours: null,
+  ...(warning ? { warning } : {}),
+});
+
+/**
+ * The account step for an applicant. Someone who has signed in before with a
+ * confirmed email gets "Go to your student dashboard" (the sign-in page,
+ * which then opens their dashboard). Someone who never signed in, or whose
+ * email isn't confirmed (an account made for them, by invite or magic link),
+ * gets a one-time Supabase recovery link to choose a password; opening it
+ * also confirms their email. It lands on /auth/reset-password, which sends
+ * them on to their student dashboard.
+ *
+ * Generating a recovery link replaces any earlier one for that account, so
+ * each call (approval, Resend, Copy link) makes the previous link stop
+ * working. `allowSetUp: false` never makes one (sign-in link only).
+ */
+export async function accountLinkFor(applicantId: string, email: string, opts: { allowSetUp?: boolean } = {}): Promise<AccountLink> {
+  type AuthInfo = { email?: string | null; email_confirmed_at?: string | null; last_sign_in_at?: string | null };
+  let authUser = null as AuthInfo | null;
+  try {
+    const { data, error } = await supabaseAdmin.auth.admin.getUserById(applicantId);
+    if (error) throw error;
+    authUser = (data?.user as unknown as AuthInfo | null) ?? null;
+  } catch (err) {
+    logger.warn({ err }, "[admissions] could not check the applicant's sign-in state; using the sign-in link");
+    return signInLink();
+  }
+  if (!authUser) return signInLink();
+  const needsSetUp = !authUser.email_confirmed_at || !authUser.last_sign_in_at;
+  if (!needsSetUp || opts.allowSetUp === false) return signInLink();
+
+  try {
+    const { data, error } = await supabaseAdmin.auth.admin.generateLink({
+      type: "recovery",
+      email: authUser.email || email,
+      options: { redirectTo: `${APP_URL}/auth/reset-password?next=${encodeURIComponent(STUDENT_HOME)}` },
+    });
+    if (error) throw error;
+    const url = data?.properties?.action_link;
+    if (!url || !/^https:\/\//i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)[:/]/i.test(url)) throw new Error("Supabase returned no usable link");
+    return { kind: "set_up", url, fallbackUrl: newLinkUrl(), expiresInHours: ACCOUNT_LINK_EXPIRY_HOURS };
+  } catch (err: any) {
+    logger.error({ err }, "[admissions] could not create a password set-up link; using the sign-in link");
+    return signInLink(`Could not create a password set-up link (${String(err?.message ?? err).slice(0, 200)}). The student was sent the sign-in link; they can use "Forgot password?" there.`);
+  }
+}
+
+// ─── Congratulations email ──────────────────────────────────────────────────
 
 export interface CongratsEmailResult {
   status: "sent" | "failed";
   error?: string;
   sentAt?: string;
+  /** Where it went (or would have gone). */
+  to?: string | null;
+  /** The language it was written in. */
+  locale?: string;
+  /** The account step it carried. */
+  accountKind?: "sign_in" | "set_up";
+  /** e.g. a set-up link couldn't be made, so the sign-in link was sent. */
+  warning?: string;
 }
 
-interface RenderContext {
+interface BuiltEmail {
   rendered: RenderedEmail;
   to: string | null;
+  locale: string;
+  account: AccountLink;
 }
 
-async function buildCongratsEmail(app: Record<string, unknown>): Promise<RenderContext> {
+/** The courses an application is about: the ones picked, else the program's. */
+async function applicationCourseIds(app: Record<string, unknown>): Promise<string[]> {
+  const { data: selections } = await supabaseAdmin
+    .from("application_course_selections")
+    .select("course_id")
+    .eq("application_id", app.id as string);
+  const ids = (selections ?? []).map((s) => s.course_id as string);
+  if (ids.length === 0 && app.program_id) {
+    const { data: programCourses } = await supabaseAdmin
+      .from("courses")
+      .select("id")
+      .eq("program_id", app.program_id as string)
+      .eq("school_id", app.school_id as string);
+    return (programCourses ?? []).map((c) => c.id as string);
+  }
+  return ids;
+}
+
+/** The earliest current or upcoming term the application's courses belong to. */
+async function termFor(schoolId: string, courseIds: string[]): Promise<{ name: string; startDate: string | null } | null> {
+  if (courseIds.length === 0) return null;
+  try {
+    const { data: courses, error } = await supabaseAdmin.from("courses").select("term_id").eq("school_id", schoolId).in("id", courseIds);
+    if (error) return null;
+    const termIds = Array.from(new Set((courses ?? []).map((c) => (c as { term_id?: string | null }).term_id).filter(Boolean))) as string[];
+    if (termIds.length === 0) return null;
+    const { data: terms } = await supabaseAdmin
+      .from("terms")
+      .select("name, start_date, status")
+      .eq("school_id", schoolId)
+      .in("id", termIds)
+      .order("start_date", { ascending: true });
+    const current = (terms ?? []).filter((x) => x.status === "active" || x.status === "upcoming");
+    const term = current[0] ?? null;
+    return term ? { name: term.name as string, startDate: (term.start_date as string | null) ?? null } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Builds the email for an approved application. `account: "preview"` never
+ * creates a sign-in credential: it shows the step the student got, with a
+ * link that is safe to display.
+ */
+async function buildCongratsEmail(app: Record<string, unknown>, opts: { account?: AccountLink | "preview" } = {}): Promise<BuiltEmail> {
   const schoolId = app.school_id as string;
   const programId = (app.program_id as string | null) ?? null;
 
-  const [{ data: profile }, locale, { data: school }, { data: program }, details, plan] = await Promise.all([
+  const [{ data: profile }, locale, { data: school }, { data: program }, details, plan, courseIds] = await Promise.all([
     supabaseAdmin.from("profiles").select("id, email, first_name, last_name").eq("id", app.applicant_id as string).maybeSingle(),
     recipientLocale(app.applicant_id as string),
     supabaseAdmin.from("schools").select("name, logo_url").eq("id", schoolId).maybeSingle(),
@@ -167,11 +283,13 @@ async function buildCongratsEmail(app: Record<string, unknown>): Promise<RenderC
       : Promise.resolve({ data: null as { name: string } | null }),
     effectiveDetails(schoolId, programId),
     programId ? loadProgramPlan(schoolId, programId) : Promise.resolve(null),
+    applicationCourseIds(app),
   ]);
+  const term = await termFor(schoolId, courseIds);
 
   // Empty name: the template greets them without one, in their language.
   const studentName = profile ? [profile.first_name, profile.last_name].filter(Boolean).join(" ") : "";
-  const email = (profile?.email as string | null) ?? null;
+  const email = ((profile?.email as string | null) ?? "").trim() || null;
 
   let tuition: Parameters<typeof renderAdmissionEmail>[0]["tuition"] = null;
   if (plan && plan.amount_cents > 0) {
@@ -184,9 +302,16 @@ async function buildCongratsEmail(app: Record<string, unknown>): Promise<RenderC
     };
   }
 
-  const account = email
-    ? await accountLinkFor(app.applicant_id as string, email)
-    : { url: `${APP_URL}/auth/login`, label: "Sign in to your student dashboard", kind: "sign_in" as const };
+  let account: AccountLink;
+  if (opts.account === "preview") {
+    const kind = app.congrats_email_account_kind === "set_up" ? "set_up" : "sign_in";
+    account =
+      kind === "set_up"
+        ? { kind, url: newLinkUrl(), fallbackUrl: newLinkUrl(), expiresInHours: ACCOUNT_LINK_EXPIRY_HOURS }
+        : signInLink();
+  } else {
+    account = opts.account ?? (email ? await accountLinkFor(app.applicant_id as string, email) : signInLink());
+  }
 
   const rendered = renderAdmissionEmail({
     details,
@@ -194,28 +319,49 @@ async function buildCongratsEmail(app: Record<string, unknown>): Promise<RenderC
     programName: (program?.name as string | undefined) ?? null,
     school: { name: (school?.name as string) ?? "Your school", logoUrl: (school?.logo_url as string | null) ?? null },
     tuition,
-    account,
+    term,
+    account: {
+      kind: account.kind,
+      url: account.url,
+      fallbackUrl: account.fallbackUrl,
+      expiresInHours: account.expiresInHours ?? undefined,
+      email,
+    },
     locale,
   });
-  return { rendered, to: email };
+  return { rendered, to: email, locale, account };
+}
+
+/** Replaces a one-time link with the always-safe "get a new link" page before the email is stored. */
+function redactLink(text: string, url: string, replacement: string): string {
+  if (!url) return text;
+  return text.split(escapeHtml(url)).join(escapeHtml(replacement)).split(url).join(replacement);
 }
 
 /**
  * Sends the congratulations email for an approved application and records
  * the outcome on the application. Never throws: approval must not fail
- * because email did.
+ * because email did. Each call makes a fresh account link.
  */
 export async function sendCongratulationsEmail(app: Record<string, unknown>): Promise<CongratsEmailResult> {
   let result: CongratsEmailResult;
+  let built: BuiltEmail | null = null;
   try {
-    const { rendered, to } = await buildCongratsEmail(app);
-    if (!to) throw new Error("The applicant has no email address on file");
-    await sendEmailOrThrow(to, rendered.subject, rendered.html, rendered.text);
+    built = await buildCongratsEmail(app);
+    if (!built.to) throw new Error("The applicant has no email address on file");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(built.to)) throw new Error(`"${built.to}" is not a valid email address`);
+    await sendEmailOrThrow(built.to, built.rendered.subject, built.rendered.html, built.rendered.text);
     result = { status: "sent", sentAt: new Date().toISOString() };
   } catch (err: any) {
     const message = String(err?.message ?? err ?? "Unknown error").slice(0, 500);
     logger.error({ err, applicationId: app.id }, "[admissions] congratulations email could not be sent");
     result = { status: "failed", error: message };
+  }
+  if (built) {
+    result.to = built.to;
+    result.locale = built.locale;
+    result.accountKind = built.account.kind;
+    if (built.account.warning) result.warning = built.account.warning;
   }
 
   const { error } = await supabaseAdmin
@@ -228,37 +374,188 @@ export async function sendCongratulationsEmail(app: Record<string, unknown>): Pr
     .eq("id", app.id as string);
   if (error) logger.warn({ err: error }, "[admissions] could not record congratulations email status");
 
+  // What was sent, for the admin's "Preview email" (admissions-flow.sql). A
+  // one-time set-up link is never stored: it's swapped for the "get a new
+  // link" page. Separate update, so a database without these columns still
+  // records the status above.
+  if (built) {
+    const safe = built.account.kind === "set_up" ? newLinkUrl() : built.account.url;
+    const { error: storeError } = await supabaseAdmin
+      .from("student_applications")
+      .update({
+        congrats_email_to: built.to,
+        congrats_email_locale: built.locale,
+        congrats_email_account_kind: built.account.kind,
+        congrats_email_subject: built.rendered.subject,
+        congrats_email_html: redactLink(built.rendered.html, built.account.url, safe),
+      })
+      .eq("id", app.id as string);
+    if (storeError) logger.info({ err: storeError }, "[admissions] email copy not stored (run admissions-flow.sql)");
+  }
+
   return result;
+}
+
+/** The email as the student got it (stored copy), or re-rendered when no copy was stored. */
+export async function congratulationsEmailPreview(app: Record<string, unknown>): Promise<{ subject: string; html: string; stored: boolean; to: string | null; locale: string | null; accountKind: "sign_in" | "set_up" | null }> {
+  if (typeof app.congrats_email_html === "string" && app.congrats_email_html) {
+    return {
+      subject: (app.congrats_email_subject as string | null) ?? "",
+      html: app.congrats_email_html,
+      stored: true,
+      to: (app.congrats_email_to as string | null) ?? null,
+      locale: (app.congrats_email_locale as string | null) ?? null,
+      accountKind: (app.congrats_email_account_kind as "sign_in" | "set_up" | null) ?? null,
+    };
+  }
+  const built = await buildCongratsEmail(app, { account: "preview" });
+  return { subject: built.rendered.subject, html: built.rendered.html, stored: false, to: built.to, locale: built.locale, accountKind: null };
 }
 
 // ─── Approval side effects ──────────────────────────────────────────────────
 
+/** What an admin sees after approving: who, where, and what happened. */
+export interface AdmissionSummary {
+  applicationId: string;
+  status: string;
+  student: { id: string; name: string; email: string | null; role: string | null };
+  school: { id: string; name: string };
+  program: { id: string; name: string } | null;
+  enrolment: { courseCount: number; courses: { id: string; title: string }[] };
+  tuition: { amountCents: number; currency: string; installmentCount: number | null } | null;
+  email: {
+    status: "sent" | "failed" | null;
+    sentAt: string | null;
+    error: string | null;
+    to: string | null;
+    locale: string | null;
+    accountKind: "sign_in" | "set_up" | null;
+  };
+}
+
 export interface ApprovalOutcome {
   tuition: EnsureTuitionResult;
   congratsEmail: CongratsEmailResult;
+  profile: { action: "make_student" | "keep_role"; role: string | null; movedFromOtherSchool: boolean };
+  admission: AdmissionSummary;
 }
 
 /**
- * Runs once per approval (the caller makes sure the status actually changed):
- * enrols the student, makes them a student of the school, creates the
- * program's tuition record, notifies them in-app and emails them.
+ * Reads where an approved applicant stands now (no side effects): the
+ * courses of this application they're actively enrolled in, the tuition
+ * record, and the congratulations email.
  */
-export async function runApprovalSideEffects(app: Record<string, unknown>): Promise<ApprovalOutcome> {
+export async function describeAdmission(app: Record<string, unknown>): Promise<AdmissionSummary> {
+  const schoolId = app.school_id as string;
+  const applicantId = app.applicant_id as string;
+  const programId = (app.program_id as string | null) ?? null;
+  const picked = await applicationCourseIds(app);
+
+  // The application's courses, plus the rest of their programs (enrolment cascades).
+  const { data: pickedCourses } = picked.length
+    ? await supabaseAdmin.from("courses").select("id, program_id").eq("school_id", schoolId).in("id", picked)
+    : { data: [] as { id: string; program_id: string | null }[] };
+  const programIds = Array.from(
+    new Set([programId, ...(pickedCourses ?? []).map((c) => (c as { program_id?: string | null }).program_id ?? null)].filter(Boolean))
+  ) as string[];
+  const { data: programCourses } = programIds.length
+    ? await supabaseAdmin.from("courses").select("id").eq("school_id", schoolId).in("program_id", programIds)
+    : { data: [] as { id: string }[] };
+  const candidateIds = Array.from(new Set([...picked, ...(programCourses ?? []).map((c) => c.id as string)]));
+
+  const [{ data: enrolled }, { data: profile }, { data: school }, { data: program }, { data: payment }] = await Promise.all([
+    candidateIds.length
+      ? supabaseAdmin.from("course_enrollments").select("course_id").eq("student_id", applicantId).eq("status", "active").in("course_id", candidateIds)
+      : Promise.resolve({ data: [] as { course_id: string }[] }),
+    supabaseAdmin.from("profiles").select("id, first_name, last_name, email, role").eq("id", applicantId).maybeSingle(),
+    supabaseAdmin.from("schools").select("id, name").eq("id", schoolId).maybeSingle(),
+    programId ? supabaseAdmin.from("programs").select("id, name").eq("id", programId).maybeSingle() : Promise.resolve({ data: null }),
+    app.tuition_payment_id
+      ? supabaseAdmin.from("tuition_payments").select("amount_cents, currency, installment_count").eq("id", app.tuition_payment_id as string).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  const enrolledIds = (enrolled ?? []).map((e) => e.course_id as string);
+  const { data: courseRows } = enrolledIds.length
+    ? await supabaseAdmin.from("courses").select("id, title").in("id", enrolledIds).order("title")
+    : { data: [] as { id: string; title: string }[] };
+
+  const p = profile as Record<string, unknown> | null;
+  const pay = payment as Record<string, unknown> | null;
+  return {
+    applicationId: app.id as string,
+    status: app.status as string,
+    student: {
+      id: applicantId,
+      name: p ? [p.first_name, p.last_name].filter(Boolean).join(" ") : "",
+      email: (p?.email as string | null) ?? null,
+      role: (p?.role as string | null) ?? null,
+    },
+    school: { id: schoolId, name: (school?.name as string | undefined) ?? "" },
+    program: program ? { id: (program as { id: string }).id, name: (program as { name: string }).name } : null,
+    enrolment: {
+      courseCount: enrolledIds.length,
+      courses: (courseRows ?? []).slice(0, 50).map((c) => ({ id: c.id as string, title: c.title as string })),
+    },
+    tuition: pay
+      ? {
+          amountCents: Number(pay.amount_cents ?? 0),
+          currency: ((pay.currency as string | null) || "usd").toLowerCase(),
+          installmentCount: (pay.installment_count as number | null) ?? null,
+        }
+      : null,
+    email: {
+      status: (app.congrats_email_status as "sent" | "failed" | null) ?? null,
+      sentAt: (app.congrats_email_sent_at as string | null) ?? null,
+      error: (app.congrats_email_error as string | null) ?? null,
+      to: (app.congrats_email_to as string | null) ?? (p?.email as string | null) ?? null,
+      locale: (app.congrats_email_locale as string | null) ?? null,
+      accountKind: (app.congrats_email_account_kind as "sign_in" | "set_up" | null) ?? null,
+    },
+  };
+}
+
+/**
+ * Runs once per approval (the caller makes sure the status actually changed
+ * and has already checked the profile plan): enrols the student, makes them
+ * a student of the school (never demoting staff), creates the program's
+ * tuition record, notifies them in-app and emails them.
+ */
+export async function runApprovalSideEffects(app: Record<string, unknown>, plan: AdmissionProfilePlan): Promise<ApprovalOutcome> {
   const applicationId = app.id as string;
   const applicantId = app.applicant_id as string;
   const schoolId = app.school_id as string;
-  const programId = (app.program_id as string | null) ?? null;
 
-  // 1. Enrol in the selected courses (each cascades to its program's other courses).
-  const { data: selections } = await supabaseAdmin
-    .from("application_course_selections")
-    .select("course_id")
-    .eq("application_id", applicationId);
-  let courseIds = (selections ?? []).map((s) => s.course_id as string);
-  if (courseIds.length === 0 && programId) {
-    const { data: programCourses } = await supabaseAdmin.from("courses").select("id").eq("program_id", programId).eq("school_id", schoolId);
-    courseIds = (programCourses ?? []).map((c) => c.id as string);
+  // 1. Make them a student of this school first, so their language falls
+  // back to this school's and the enrolments below sit in their school.
+  let profileOutcome: ApprovalOutcome["profile"] = { action: "keep_role", role: null, movedFromOtherSchool: false };
+  if (plan.action === "make_student") {
+    // Guarded: only an account that is a student or has no role is changed,
+    // whatever happened since the plan was made.
+    const { data: changed, error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .update({ role: "student", school_id: schoolId })
+      .eq("id", applicantId)
+      .or("role.is.null,role.eq.student")
+      .select("id")
+      .maybeSingle();
+    if (profileError) logger.error({ err: profileError }, "[applications] Failed to update student profile");
+    invalidateCachedProfile(applicantId);
+    profileOutcome = { action: changed ? "make_student" : "keep_role", role: changed ? "student" : null, movedFromOtherSchool: !!changed && plan.movedFromOtherSchool };
+    if (changed && plan.movedFromOtherSchool) {
+      logPlatformAction({
+        action: "applications.student_moved_school",
+        performedBy: (app.reviewed_by as string | undefined) ?? undefined,
+        targetType: "user",
+        targetId: applicantId,
+        metadata: { applicationId, toSchoolId: schoolId },
+      });
+    }
+  } else if (plan.action === "keep_role") {
+    profileOutcome = { action: "keep_role", role: plan.role, movedFromOtherSchool: false };
   }
+
+  // 2. Enrol in the selected courses (each cascades to its program's other courses).
+  const courseIds = await applicationCourseIds(app);
   for (const courseId of courseIds) {
     try {
       await enrollStudentInCourse(courseId, applicantId);
@@ -266,14 +563,6 @@ export async function runApprovalSideEffects(app: Record<string, unknown>): Prom
       logger.error({ err }, "[applications] Failed to enroll student in course");
     }
   }
-
-  // 2. Make them a student of this school.
-  const { error: profileError } = await supabaseAdmin
-    .from("profiles")
-    .update({ role: "student", school_id: schoolId })
-    .eq("id", applicantId);
-  if (profileError) logger.error({ err: profileError }, "[applications] Failed to update student profile");
-  else invalidateCachedProfile(applicantId);
 
   // 3. Tuition for a priced program (idempotent).
   const tuition = await ensureTuitionForApplication(app);
@@ -298,10 +587,12 @@ export async function runApprovalSideEffects(app: Record<string, unknown>): Prom
   });
   if (notifyError) logger.warn({ err: notifyError }, "[applications] Failed to create approval notification");
 
-  // 5. The school's congratulations email.
+  // 5. The school's congratulations email (with the account link).
   const congratsEmail = await sendCongratulationsEmail(app);
 
-  return { tuition, congratsEmail };
+  const { data: refreshed } = await supabaseAdmin.from("student_applications").select("*").eq("id", applicationId).maybeSingle();
+  const admission = await describeAdmission((refreshed as Record<string, unknown> | null) ?? app);
+  return { tuition, congratsEmail, profile: profileOutcome, admission };
 }
 
 export async function ensureTuitionForApplication(app: Record<string, unknown>): Promise<EnsureTuitionResult> {
