@@ -75,6 +75,17 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
     }
   }
 
+  // The school's default language, for people who haven't chosen one.
+  let schoolDefaultLocale: string | null = null;
+  if (profile.school_id) {
+    const { data: school } = await supabaseAdmin
+      .from("schools")
+      .select("default_locale")
+      .eq("id", profile.school_id)
+      .maybeSingle();
+    schoolDefaultLocale = ((school as { default_locale?: string | null } | null)?.default_locale) ?? null;
+  }
+
   res.json({
     id: profile.id,
     schoolId: profile.school_id,
@@ -87,6 +98,11 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
     internalEmail: profile.internal_email ?? null,
     uniqueStudentId: profile.unique_student_id ?? null,
     testModeEnabled: profile.test_mode_enabled ?? false,
+    // Language chosen by the person (also used for their emails), the
+    // school's default, and their chat auto-translation setting.
+    locale: profile.locale ?? null,
+    schoolDefaultLocale,
+    chatAutoTranslate: profile.chat_auto_translate ?? true,
   });
 });
 

@@ -83,5 +83,11 @@
     "customHint": "Pakia picha yako kwenye Supabase Storage kisha bandika URL ya umma hapa.",
     "preview": "Hakiki",
     "saving": "Inahifadhi..."
+  },
+  "languageWelcome": {
+    "title": "Chagua lugha yako",
+    "body": "SolomonQuest, arifa zako na barua pepe zako zitatumia lugha hii.",
+    "later": "Unaweza kuibadilisha wakati wowote kwenye menyu ya akaunti yako.",
+    "continue": "Endelea"
   }
 }

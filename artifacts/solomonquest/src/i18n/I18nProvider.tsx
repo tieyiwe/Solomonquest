@@ -22,9 +22,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
  * default) unless the person already picked one in this browser.
  */
 export function LocaleFromProfile() {
-  const { user } = useAuth() as { user?: { locale?: string | null; school?: { default_locale?: string | null } | null } | null };
+  const { user } = useAuth() as { user?: { locale?: string | null; schoolDefaultLocale?: string | null } | null };
   const saved = user?.locale ?? null;
-  const schoolDefault = user?.school?.default_locale ?? null;
+  const schoolDefault = user?.schoolDefaultLocale ?? null;
   useEffect(() => {
     if (hasExplicitLocale()) return;
     const want = (saved || schoolDefault) as Locale | null;

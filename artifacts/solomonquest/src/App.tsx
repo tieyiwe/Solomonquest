@@ -13,6 +13,7 @@ import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { registerServiceWorker } from "@/lib/pwa";
 import { SchoolThemeSync } from "@/hooks/useSchoolTheme";
 import { I18nProvider, LocaleFromProfile } from "@/i18n/I18nProvider";
+import { LanguageWelcome } from "@/components/onboarding/LanguageWelcome";
 import { PresenceHeartbeat } from "@/components/PresenceHeartbeat";
 
 /** HTTP status carried by a failed query's error, if any (ApiError from the
@@ -112,6 +113,7 @@ function App() {
                 <NotesProvider>
                   <ImpersonationBanner />
                   <Router />
+                  <LanguageWelcome />
                   <TestModeSwitcher />
                   <InstallPrompt />
                   <Toaster />

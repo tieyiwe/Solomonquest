@@ -83,5 +83,11 @@
     "customHint": "Déposez votre image dans Supabase Storage et collez ici l'URL publique.",
     "preview": "Aperçu",
     "saving": "Enregistrement..."
+  },
+  "languageWelcome": {
+    "title": "Choisissez votre langue",
+    "body": "SolomonQuest, vos notifications et vos e-mails utiliseront cette langue.",
+    "later": "Vous pourrez la modifier à tout moment depuis le menu de votre compte.",
+    "continue": "Continuer"
   }
 }

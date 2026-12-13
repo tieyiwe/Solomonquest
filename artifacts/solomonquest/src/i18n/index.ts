@@ -51,15 +51,15 @@ function safeGet(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 
-/** The language to start in: a saved choice, else the browser's languages, else the school default, else English. */
+/**
+ * The language to start in: the person's saved choice (this browser), else
+ * the school's default, else English. The browser's own language is not used:
+ * English is the default until someone picks a language (students do so
+ * during onboarding; anyone can switch from the account menu or the footer).
+ */
 export function detectLocale(schoolDefault?: string | null): Locale {
   const stored = safeGet(STORAGE_KEY);
   if (isLocale(stored)) return stored;
-  const prefs = typeof navigator !== "undefined" ? (navigator.languages?.length ? navigator.languages : [navigator.language]) : [];
-  for (const p of prefs) {
-    const base = (p || "").toLowerCase().split("-")[0];
-    if (isLocale(base)) return base;
-  }
   if (isLocale(schoolDefault)) return schoolDefault;
   return "en";
 }

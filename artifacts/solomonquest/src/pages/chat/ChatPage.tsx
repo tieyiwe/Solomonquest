@@ -68,7 +68,7 @@ function deletedPreview(c: Channel, messageId: string): Partial<Channel> {
 export default function ChatPage() {
   const { user } = useAuth();
   const autoTranslate = useAutoTranslate();
-  const accountAutoTranslate = (user as { chat_auto_translate?: boolean | null } | null)?.chat_auto_translate;
+  const accountAutoTranslate = (user as { chatAutoTranslate?: boolean | null } | null)?.chatAutoTranslate;
   useEffect(() => adoptAccountSetting(accountAutoTranslate), [accountAutoTranslate]);
   const isMobile = useIsMobile();
   const vv = useVisualViewport(isMobile);
