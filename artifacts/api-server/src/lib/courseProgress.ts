@@ -131,7 +131,7 @@ export async function loadCourseStructure(
       ? supabaseAdmin.from("assignments").select("id, title, is_published, due_date").in("id", assignmentIds)
       : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
     quizIds.length
-      ? supabaseAdmin.from("quizzes").select("id, title, is_published, due_date").in("id", quizIds)
+      ? supabaseAdmin.from("quizzes").select("id, title, is_published").in("id", quizIds)
       : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
   ]);
 

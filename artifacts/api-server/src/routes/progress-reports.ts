@@ -261,7 +261,7 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
       .from("quiz_attempts")
       .select("submitted_at, score, quizzes:quiz_id (title, course_id)")
       .eq("student_id", studentId)
-      .eq("status", "submitted")
+      .in("status", ["submitted", "graded"])
       .order("submitted_at", { ascending: false })
       .limit(10),
     supabaseAdmin

@@ -259,7 +259,9 @@ export async function computeCourseGrade(courseId: string, studentId: string): P
       .select("quiz_id, earned_points, total_points, submitted_at")
       .in("quiz_id", quizIds)
       .eq("student_id", studentId)
-      .eq("status", "submitted")
+      // "graded" = every question marked (auto-only quizzes, or essays marked
+      // by the teacher); "submitted" = still waiting on essay marks.
+      .in("status", ["submitted", "graded"])
       .order("submitted_at", { ascending: false });
 
     // Best (most recent, since order is submitted_at desc) attempt per quiz.

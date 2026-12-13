@@ -375,7 +375,9 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
       const { data: quizAttempts } = await supabaseAdmin
         .from("quiz_attempts")
         .select("quiz_id, score, quizzes!inner(course_id)")
-        .in("quizzes.course_id", myCourseIds);
+        .in("quizzes.course_id", myCourseIds)
+        // Unfinished attempts have no score yet.
+        .in("status", ["submitted", "graded"]);
 
       const quizScoresByCourse: Record<string, number[]> = {};
       for (const qa of quizAttempts ?? []) {
