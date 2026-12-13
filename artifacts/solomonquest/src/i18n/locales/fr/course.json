@@ -150,7 +150,8 @@
     "noQuizzesLeft": "Plus aucun quiz à ajouter. Créez-en un dans son onglet d'abord.",
     "chooseAssignment": "Choisir un devoir",
     "chooseQuiz": "Choisir un quiz",
-    "draftLower": "brouillon"
+    "draftLower": "brouillon",
+    "finishFirst": "Terminez d'abord « {{title}} »"
   },
   "checkin": {
     "failed": "Échec de l'enregistrement",

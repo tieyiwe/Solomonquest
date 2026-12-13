@@ -150,7 +150,8 @@
     "noQuizzesLeft": "No quedan cuestionarios por agregar. Crea uno primero en su pestaña.",
     "chooseAssignment": "Elige una tarea",
     "chooseQuiz": "Elige un cuestionario",
-    "draftLower": "borrador"
+    "draftLower": "borrador",
+    "finishFirst": "Completa primero «{{title}}»"
   },
   "checkin": {
     "failed": "No se pudo registrar la asistencia",

@@ -150,7 +150,8 @@
     "noQuizzesLeft": "Não há mais questionários para adicionar. Crie um na aba correspondente primeiro.",
     "chooseAssignment": "Escolha a tarefa",
     "chooseQuiz": "Escolha o questionário",
-    "draftLower": "rascunho"
+    "draftLower": "rascunho",
+    "finishFirst": "Conclua “{{title}}” primeiro"
   },
   "checkin": {
     "failed": "Não foi possível registrar a presença",

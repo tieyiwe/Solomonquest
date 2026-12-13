@@ -639,7 +639,7 @@ router.get("/lessons/:id", requireAuth, async (req: AuthenticatedRequest, res): 
       return;
     }
     if (lock.locked) {
-      res.status(403).json({ error: lock.reason ?? "This lesson is locked", locked: true, lockReason: lock.reason });
+      res.status(403).json({ error: lock.reason ?? "This lesson is locked", locked: true, lockReason: lock.reason, lockTitle: lock.item.lockTitle });
       return;
     }
     res.json({

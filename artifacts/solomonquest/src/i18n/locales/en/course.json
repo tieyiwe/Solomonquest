@@ -150,7 +150,8 @@
     "noQuizzesLeft": "No quizzes left to add. Create one in its tab first.",
     "chooseAssignment": "Choose assignment",
     "chooseQuiz": "Choose quiz",
-    "draftLower": "draft"
+    "draftLower": "draft",
+    "finishFirst": "Finish “{{title}}” first"
   },
   "checkin": {
     "failed": "Check-in failed",

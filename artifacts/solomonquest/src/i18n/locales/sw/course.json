@@ -150,7 +150,8 @@
     "noQuizzesLeft": "Hakuna majaribio yaliyobaki ya kuongeza. Unda moja kwenye kichupo chake kwanza.",
     "chooseAssignment": "Chagua kazi",
     "chooseQuiz": "Chagua jaribio",
-    "draftLower": "rasimu"
+    "draftLower": "rasimu",
+    "finishFirst": "Maliza “{{title}}” kwanza"
   },
   "checkin": {
     "failed": "Kujiandikisha kuwepo kumeshindwa",
