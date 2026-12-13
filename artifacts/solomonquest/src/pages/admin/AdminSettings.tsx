@@ -46,6 +46,7 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { SUPPORTED_LANGUAGES, t, type Locale } from "@/i18n";
 import { formatDate } from "@/i18n/format";
+import { BackLink } from "@/components/layout/BackLink";
 
 // ─── apiFetch helper ──────────────────────────────────────────────────────────
 
@@ -1011,24 +1012,17 @@ export default function AdminSettings() {
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            {t("admin.settings.backToDashboard")}
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin" label={t("admin.settings.backToDashboard")} />
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.settings.title")}</h1>
+          <h1>{t("admin.settings.title")}</h1>
           <p className="text-muted-foreground mt-0.5">
             {t("admin.settings.subtitle")}
           </p>
         </div>
 
         <Tabs defaultValue="permissions">
-          <TabsList className="border-b rounded-none bg-transparent p-0 h-auto gap-0">
+          <TabsList className="w-full justify-start overflow-x-auto no-scrollbar border-b rounded-none bg-transparent p-0 h-auto gap-0">
             {[
               { value: "permissions", label: t("admin.settings.tabPermissions"), icon: Shield },
               { value: "form", label: t("admin.settings.tabForm"), icon: FileText },
@@ -1041,7 +1035,7 @@ export default function AdminSettings() {
                 <TabsTrigger
                   key={tab.value}
                   value={tab.value}
-                  className="flex items-center gap-2 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-2.5 text-sm font-medium"
+                  className="flex shrink-0 items-center gap-2 rounded-none border-b-2 border-transparent text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-gold data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-sm font-medium"
                 >
                   <Icon className="h-4 w-4" />
                   {tab.label}

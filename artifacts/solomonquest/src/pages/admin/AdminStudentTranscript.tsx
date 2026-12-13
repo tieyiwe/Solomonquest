@@ -1,7 +1,8 @@
-import { useParams, Link } from "wouter";
+import { useParams } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { TranscriptDocument } from "@/pages/student/StudentTranscript";
-import { ArrowLeft } from "lucide-react";
+import { TranscriptSharePanel } from "@/components/transcript/TranscriptSharePanel";
+import { BackLink } from "@/components/layout/BackLink";
 import { t } from "@/i18n";
 
 export default function AdminStudentTranscript() {
@@ -10,15 +11,16 @@ export default function AdminStudentTranscript() {
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0 print:hidden">
-        <Link href="/dashboard/admin/users">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            {t("admin.transcript.backToUsers")}
-          </button>
-        </Link>
-      </div>
-      <div className="px-6 pb-6">
+      <BackLink href="/dashboard/admin/users" label={t("admin.transcript.backToUsers")} />
+      <div className="space-y-6 pb-6">
+        {/* Share codes for this student (the API checks the admin's school). */}
+        <div className="print:hidden" data-testid="admin-transcript-share">
+          <TranscriptSharePanel
+            studentId={studentId}
+            title={t("admin.transcript.shareTitle")}
+            description={t("admin.transcript.shareDescription")}
+          />
+        </div>
         <TranscriptDocument studentId={studentId} bare />
       </div>
     </AdminLayout>

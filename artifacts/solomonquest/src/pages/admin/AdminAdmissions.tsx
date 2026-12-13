@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import {
   useListApplications,
@@ -30,7 +30,7 @@ interface StatusChangeOptions {
   waiverReason?: string;
 }
 
-function FeeBadge({ app }: { app: Application }) {
+function FeeBadge({ app, testId = "fee-badge" }: { app: Application; testId?: string }) {
   const st = app.feeStatus ?? "not_required";
   if (st === "not_required") return <span className="text-xs text-muted-foreground">{t("admin.admissions.free")}</span>;
   const amount = app.feeAmountCents != null ? formatMoney(app.feeAmountCents, app.feeCurrency) : "";
@@ -41,7 +41,7 @@ function FeeBadge({ app }: { app: Application }) {
       ? "bg-muted text-muted-foreground border-border"
       : "bg-warning/10 text-warning border-warning/40";
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${cls}`} data-testid="fee-badge">
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${cls}`} data-testid={testId}>
       {t(`admin.admissions.fee.${st}`)}
       {amount && <span className="opacity-80">· {amount}</span>}
     </span>
@@ -103,6 +103,7 @@ import {
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
+import { BackLink } from "@/components/layout/BackLink";
 
 
 // Labels below are translation keys; render them with t().
@@ -126,8 +127,8 @@ const STATUS_CONFIG: Record<
   },
   finalizing: {
     label: "admin.admissions.status.finalizing",
-    color: "text-chart-5",
-    badgeClass: "bg-chart-5/10 text-chart-5 border-chart-5/30",
+    color: "text-foreground/70",
+    badgeClass: "bg-muted text-foreground/80 border-border",
     icon: FileText,
   },
   approved: {
@@ -561,6 +562,17 @@ export default function AdminAdmissions() {
 
   const apps = (applications ?? []) as Application[];
 
+  // Deep link from the dashboard: /dashboard/admin/admissions?review=<id>
+  const [reviewHandled, setReviewHandled] = useState(false);
+  useEffect(() => {
+    if (reviewHandled || !applications) return;
+    const id = new URLSearchParams(window.location.search).get("review");
+    setReviewHandled(true);
+    if (!id) return;
+    const app = (applications as Application[]).find((a) => a.id === id);
+    if (app) setSelectedApp(app);
+  }, [applications, reviewHandled]);
+
   const counts = {
     all: apps.length,
     received: apps.filter((a) => a.status === "received").length,
@@ -572,26 +584,19 @@ export default function AdminAdmissions() {
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            {t("admin.admissions.backToDashboard")}
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin" label={t("admin.admissions.backToDashboard")} />
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.admissions.title")}</h1>
-            <p className="text-muted-foreground mt-0.5">
+            <h1>{t("admin.admissions.title")}</h1>
+            <p className="text-muted-foreground">
               {t("admin.admissions.subtitle")}
             </p>
           </div>
-          <div className="flex flex-col items-end gap-1">
-            <div className="flex flex-wrap justify-end gap-2">
-            <Button asChild variant="outline">
+          <div className="flex flex-col items-start gap-1.5 lg:items-end">
+            <div className="flex flex-wrap gap-2 lg:justify-end">
+            <Button asChild variant="outline" className="rounded-full">
               <Link href="/dashboard/admin/admissions/settings">
                 <Settings2 className="h-4 w-4 mr-2" />
                 {t("admin.admissions.settings")}
@@ -601,7 +606,7 @@ export default function AdminAdmissions() {
               onClick={togglePublish}
               disabled={publishing}
               variant={isOpen ? "outline" : "default"}
-              className={isOpen ? "border-success/30 text-success hover:bg-success/20" : ""}
+              className={isOpen ? "rounded-full" : "rounded-full"}
             >
               {publishing ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -613,61 +618,43 @@ export default function AdminAdmissions() {
               {isOpen ? t("admin.admissions.closeApplications") : t("admin.admissions.publishNow")}
             </Button>
             </div>
-            <span className={`text-xs font-medium ${isOpen ? "text-success" : "text-muted-foreground"}`}>
+            <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${isOpen ? "text-success" : "text-muted-foreground"}`}>
+              <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${isOpen ? "bg-success" : "bg-muted-foreground/50"}`} />
               {isOpen ? t("admin.admissions.isLive") : t("admin.admissions.isClosed")}
             </span>
           </div>
         </div>
 
         {/* Summary cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3" role="group" aria-label={t("admin.admissions.filterByStatus")}>
           {FILTER_TABS.map((tab) => {
-            const cfg = STATUS_CONFIG[tab.value] || { badgeClass: "bg-muted/50 text-foreground/80 border-border", icon: ClipboardList };
+            const cfg = STATUS_CONFIG[tab.value] || { badgeClass: "bg-muted/50 text-foreground/80 border-border", icon: ClipboardList, color: "text-muted-foreground" };
             const Icon = cfg.icon || ClipboardList;
             const count = counts[tab.value as keyof typeof counts] ?? 0;
             return (
               <button
                 key={tab.value}
                 onClick={() => setStatusFilter(tab.value)}
-                className={`text-left p-3 rounded-xl border transition-all ${
+                aria-pressed={statusFilter === tab.value}
+                className={`group min-w-0 text-left px-3 py-2.5 sm:px-4 sm:py-3.5 rounded-xl sm:rounded-2xl border transition-colors ${
                   statusFilter === tab.value
-                    ? "border-primary bg-primary/5 ring-1 ring-primary"
-                    : "border-border bg-card hover:border-input"
+                    ? "border-foreground/30 bg-card shadow-sm"
+                    : "border-border bg-card/60 hover:bg-card hover:border-foreground/20"
                 }`}
               >
-                <p className="text-2xl font-bold text-foreground">{count}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{t(tab.label)}</p>
+                <p className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-medium text-muted-foreground">
+                  <span className="truncate">{t(tab.label)}</span>
+                  <Icon className={`hidden sm:block h-3.5 w-3.5 shrink-0 ${cfg.color ?? ""}`} aria-hidden="true" />
+                </p>
+                <p className="sq-numeral mt-1.5 sm:mt-2 text-[1.6rem] sm:text-[2rem] text-foreground">{count}</p>
+                <span aria-hidden="true" className={`mt-2 block h-0.5 rounded-full transition-colors ${statusFilter === tab.value ? "bg-gold" : "bg-transparent"}`} />
               </button>
             );
           })}
         </div>
 
-        {/* Filter tabs */}
-        <div className="flex gap-1 border-b overflow-x-auto">
-          {FILTER_TABS.map((tab) => (
-            <button
-              key={tab.value}
-              onClick={() => setStatusFilter(tab.value)}
-              className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
-                statusFilter === tab.value
-                  ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground/80"
-              }`}
-            >
-              {t(tab.label)}
-              <span
-                className={`ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold ${
-                  statusFilter === tab.value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-                }`}
-              >
-                {counts[tab.value as keyof typeof counts] ?? 0}
-              </span>
-            </button>
-          ))}
-        </div>
-
         {/* Table */}
-        <Card className="border-0 shadow-sm">
+        <Card className="border-0 shadow-sm overflow-hidden">
           <CardContent className="p-0">
             {isLoading ? (
               <div className="divide-y">
@@ -684,16 +671,52 @@ export default function AdminAdmissions() {
                 ))}
               </div>
             ) : apps.length === 0 ? (
-              <div className="text-center py-20 text-muted-foreground">
-                <ClipboardList className="h-10 w-10 mx-auto mb-3 opacity-30" />
-                <p className="font-medium">{t("admin.admissions.noneFound")}</p>
-                <p className="text-sm mt-1">
+              <div className="flex flex-col items-center px-6 py-16 text-center">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <ClipboardList className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <p className="mt-4 font-serif text-xl font-semibold text-foreground">{t("admin.admissions.noneFound")}</p>
+                <p className="mt-1 max-w-sm text-sm text-muted-foreground">
                   {statusFilter !== "all"
                     ? t("admin.admissions.noneWithStatus", { status: STATUS_CONFIG[statusFilter] ? t(STATUS_CONFIG[statusFilter].label) : statusFilter })
-                    : t("admin.admissions.noneSubmitted")}
+                    : isOpen
+                    ? t("admin.admissions.noneSubmitted")
+                    : t("admin.admissions.noneClosedNext")}
                 </p>
+                {statusFilter === "all" && !isOpen && (
+                  <Button className="mt-5 rounded-full" onClick={togglePublish} disabled={publishing}>
+                    <Globe className="h-4 w-4 mr-2" aria-hidden="true" />
+                    {t("admin.admissions.publishNow")}
+                  </Button>
+                )}
               </div>
             ) : (
+              <>
+              <ul className="sm:hidden divide-y divide-border/70" data-testid="admissions-cards">
+                {apps.map((app) => (
+                  <li key={app.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedApp(app)}
+                      className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-muted/40"
+                    >
+                      <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-foreground/80">
+                        {(app.applicantName || "?")[0].toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-foreground">{app.applicantName || t("admin.admissions.unknown")}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{app.programName || t("admin.admissions.generalAdmission")}</span>
+                        <span className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <StatusBadge status={app.status} />
+                          <FeeBadge app={app} testId="fee-badge-card" />
+                        </span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden sm:block">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30">
@@ -781,6 +804,8 @@ export default function AdminAdmissions() {
                   })}
                 </TableBody>
               </Table>
+              </div>
+              </>
             )}
           </CardContent>
         </Card>

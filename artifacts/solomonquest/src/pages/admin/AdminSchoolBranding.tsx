@@ -875,7 +875,8 @@ export default function AdminSchoolBranding() {
               </Button>
             </Link>
             <div>
-              <h1 className="text-xl font-bold text-foreground">{t("admin.branding.title")}</h1>
+              <p className="sq-label text-muted-foreground">{t("nav.groups.school")}</p>
+              <h1 className="font-serif text-[1.85rem] font-medium leading-tight tracking-[-0.01em] text-foreground">{t("admin.branding.title")}</h1>
               <p className="text-sm text-muted-foreground">{t("admin.branding.subtitle")}</p>
             </div>
           </div>
@@ -883,7 +884,7 @@ export default function AdminSchoolBranding() {
             {branding.slug && (
               <Button
                 variant="outline"
-                size="sm"
+                className="rounded-full"
                 onClick={() => window.open(`/${branding.slug}`, "_blank")}
               >
                 <Eye className="w-4 h-4 mr-1" />
@@ -891,7 +892,7 @@ export default function AdminSchoolBranding() {
                 <ExternalLink className="w-3 h-3 ml-1" />
               </Button>
             )}
-            <Button onClick={handleSave} disabled={saving || loadError} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+            <Button onClick={handleSave} disabled={saving || loadError} className="rounded-full bg-primary hover:bg-primary/90 text-primary-foreground">
               {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
               {saving ? t("admin.branding.savingDots") : t("admin.branding.saveBranding")}
             </Button>

@@ -10,8 +10,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { NotificationBell } from "@/components/NotificationBell";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
-import { AgentWidget } from "@/components/agent/AgentWidget";
-import { NotesWidget } from "@/components/notes/NotesWidget";
+import { FloatingDock, HeaderDock } from "@/components/layout/FloatingDock";
 import { StickyNotesLayer } from "@/components/notes/StickyNotesLayer";
 import { TourOverlay, useTour } from "@/components/lazyOverlays";
 import { HelpCenter, HelpButton } from "@/components/lazyOverlays";
@@ -475,13 +474,14 @@ export default function StudentOverview() {
             )}
           </div>
 
+          <HeaderDock />
           <NotificationBell />
           <ProfileMenu />
         </header>
 
         {/* Page Body */}
         <main className="flex-1 overflow-y-auto">
-          <div className="max-w-7xl mx-auto p-4 md:p-6 lg:p-8 space-y-8">
+          <div className="max-w-7xl mx-auto p-4 md:p-6 lg:p-8 space-y-8 sq-dock-pad sq-dock-solo">
 
             <MyCertificatesCard />
 
@@ -847,8 +847,7 @@ export default function StudentOverview() {
         </main>
       </div>
 
-      <AgentWidget />
-      <NotesWidget />
+      <FloatingDock bottomNav={false} />
       <StickyNotesLayer />
       <HelpButton onClick={() => setHelpOpen(true)} />
       {helpOpen && (

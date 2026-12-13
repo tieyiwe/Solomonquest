@@ -100,7 +100,15 @@ router.post(
         return;
       }
 
-      const { title, content, color } = req.body as { title?: string; content?: string; color?: string };
+      const { title, content, color, pos_x, pos_y } = req.body as {
+        title?: string; content?: string; color?: string; pos_x?: unknown; pos_y?: unknown;
+      };
+      // Where the client wants a new sticky note (a free spot in its content
+      // area). Whole, non-negative screen pixels only; otherwise the DB default.
+      const pos = (v: unknown) =>
+        typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 10000 ? Math.round(v) : undefined;
+      const px = pos(pos_x);
+      const py = pos(pos_y);
 
       const { data, error } = await supabaseAdmin
         .from("notes")
@@ -110,6 +118,8 @@ router.post(
           title: title ?? null,
           content: content ?? "",
           color: color ?? "#fef08a",
+          ...(px !== undefined ? { pos_x: px } : {}),
+          ...(py !== undefined ? { pos_y: py } : {}),
         })
         .select()
         .single();

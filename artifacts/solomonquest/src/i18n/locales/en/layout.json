@@ -92,5 +92,10 @@
     "hoursAgo_other": "{{count}}h ago",
     "daysAgo_one": "{{count}} days ago",
     "daysAgo_other": "{{count}} days ago"
+  },
+  "dock": {
+    "label": "Quick tools",
+    "hide": "Tuck the quick tools away",
+    "show": "Show Notes and Sol"
   }
 }

@@ -16,7 +16,7 @@ export const navIconIdle = "h-4 w-4 shrink-0 text-sidebar-foreground/55";
 export const navIconActive = "h-4 w-4 shrink-0 text-sidebar-primary";
 
 export const navSectionLabel =
-  "px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/50";
+  "px-3 pt-5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-sidebar-foreground/60";
 
 export function navItemClass(active: boolean) {
   return `${navItemBase} ${active ? navItemActive : navItemIdle}`;

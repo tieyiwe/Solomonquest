@@ -15,7 +15,9 @@
     "staff": "Personnel",
     "title": "Annonces",
     "titleLabel": "Titre de l'annonce",
-    "titlePlaceholder": "Titre"
+    "titlePlaceholder": "Titre",
+    "new": "Nouvelle annonce",
+    "emptyCanPost": "Aucune annonce pour l'instant. Publiez-en une pour toucher toute l'école."
   },
   "attendance": "Assiduité",
   "attendanceSummary": "{{present}} présent(s) · {{late}} retard(s) · {{absent}} absent(s)",

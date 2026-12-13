@@ -149,6 +149,8 @@ app.use((req, res, next) => {
   if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
     res.on("finish", () => {
       if (res.statusCode >= 400) return;
+      // The presence heartbeat changes no school data.
+      if (req.originalUrl.startsWith("/api/users/me/online")) return;
       const { schoolId, userRole } = req as Request & { schoolId?: string | null; userRole?: string | null };
       if (req.originalUrl.startsWith("/api/stripe/webhook") || userRole === "super_admin") invalidateSchoolCaches();
       else if (schoolId) invalidateSchoolCaches(schoolId);

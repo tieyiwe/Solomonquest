@@ -5,8 +5,7 @@ import { HelpCenter, HelpButton } from "@/components/lazyOverlays";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
-import { AgentWidget } from "@/components/agent/AgentWidget";
-import { NotesWidget } from "@/components/notes/NotesWidget";
+import { FloatingDock, HeaderDock } from "@/components/layout/FloatingDock";
 import { StickyNotesLayer } from "@/components/notes/StickyNotesLayer";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -250,6 +249,7 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
           </div>
 
           <div className="flex items-center gap-2">
+            <HeaderDock />
             <GlobalSearch />
             <Button variant="ghost" size="icon" className="rounded-full relative" aria-label={t("layout.notifications")}>
               <Bell className="h-5 w-5 text-muted-foreground" />
@@ -259,7 +259,7 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 px-4 py-5 md:p-6 lg:p-8 overflow-y-auto bg-background has-bottom-nav md:pb-8">
+        <main className="flex-1 px-4 py-5 md:p-6 lg:p-8 overflow-y-auto bg-background has-bottom-nav md:pb-8 sq-dock-pad">
           {children}
         </main>
       </div>
@@ -273,8 +273,7 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
       />
 
       <HelpButton onClick={() => setHelpOpen(true)} />
-      <AgentWidget />
-      <NotesWidget />
+      <FloatingDock />
       <StickyNotesLayer />
       {helpOpen && (
         <HelpCenter role="teacher" onClose={() => setHelpOpen(false)} onStartTour={launchTour} />

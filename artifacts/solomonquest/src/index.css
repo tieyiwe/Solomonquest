@@ -575,3 +575,98 @@ html:focus-within { scroll-behavior: smooth; }
   &::-webkit-scrollbar { display: none; }
 }
 .swipe-row { touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+
+/* ─── Signed-in app: "quiet luxury" layer ─────────────────────────────────────
+   Used by the admin shell (and the floating dock / page headers shared with
+   the other roles). Colours come from the app tokens above, which a school's
+   branding overrides (primary, gold, sidebar…), so these styles keep the
+   school's look while adding the premium type, spacing and surfaces. */
+@utility sq-title {
+  font-family: var(--app-font-serif);
+  font-weight: 500;
+  font-size: clamp(1.9rem, 1.45rem + 1.3vw, 2.55rem);
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+@utility sq-section-title {
+  font-family: var(--app-font-serif);
+  font-weight: 600;
+  font-size: 1.35rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+@utility sq-numeral {
+  font-family: var(--app-font-serif);
+  font-weight: 500;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+@utility sq-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+/* Soft paper card */
+@utility sq-card {
+  border-radius: 1rem;
+  border: 1px solid hsl(var(--card-border));
+  background-color: hsl(var(--card));
+  box-shadow: 0 1px 2px hsl(224 32% 12% / 0.04), 0 12px 32px -24px hsl(224 32% 12% / 0.22);
+}
+.dark .sq-card {
+  box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 20px 50px -30px rgba(0,0,0,0.8);
+}
+
+/* Admin pages: every page title becomes the serif display title, cards get the
+   soft paper surface, and table headers the small-caps label. Unlayered so it
+   wins over the page's own utility classes without editing every page. */
+.sq-admin-main h1 {
+  font-family: var(--app-font-serif);
+  font-weight: 500;
+  font-size: clamp(1.9rem, 1.45rem + 1.3vw, 2.55rem);
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: hsl(var(--foreground));
+}
+.sq-admin-main h1 + p { margin-top: 0.4rem; }
+.sq-admin-main [data-slot="card"] {
+  border-radius: 1rem;
+  border-color: hsl(var(--card-border));
+  box-shadow: 0 1px 2px hsl(224 32% 12% / 0.04), 0 12px 32px -24px hsl(224 32% 12% / 0.22);
+}
+.dark .sq-admin-main [data-slot="card"] {
+  box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 20px 50px -30px rgba(0,0,0,0.8);
+}
+.sq-admin-main [data-slot="card"].border-0 { border-width: 1px; }
+.sq-admin-main [data-slot="card-title"] { letter-spacing: -0.005em; }
+.sq-admin-main thead th {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
+}
+.sq-admin-main thead tr { background-color: hsl(var(--muted) / 0.55); }
+.sq-admin-main tbody tr { transition: background-color 150ms ease; }
+/* Long tables: the header stays put while the rows scroll inside the card. */
+.sq-sticky-head thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: hsl(var(--muted));
+}
+
+/* Notes + assistant: in the top bar on tablets/computers, a slim gutter tab on
+   phones (see FloatingDock). Pages still keep a little room above the tab bar. */
+@media (max-width: 767px) {
+  .sq-dock-pad { padding-bottom: calc(4rem + 2rem + env(safe-area-inset-bottom, 0px)) !important; }
+  .sq-dock-pad.sq-dock-solo { padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px)) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sq-dock, .sq-dock * { transition: none !important; animation: none !important; }
+}

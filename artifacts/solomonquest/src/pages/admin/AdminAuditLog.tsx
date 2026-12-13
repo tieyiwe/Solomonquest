@@ -27,6 +27,7 @@ import { EmptyState } from "@/components/common/States";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
 import { isEnglish, roleText } from "./i18nHelpers";
+import { BackLink } from "@/components/layout/BackLink";
 
 interface AuditEntry {
   id: string;
@@ -126,19 +127,10 @@ export default function AdminAuditLog() {
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            {t("admin.audit.backToDashboard")}
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin" label={t("admin.audit.backToDashboard")} />
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <History className="h-6 w-6" />
-            {t("admin.audit.title")}
+          <h1>{t("admin.audit.title")}
           </h1>
           <p className="text-muted-foreground mt-0.5">
             {t("admin.audit.subtitle")}

@@ -139,7 +139,11 @@ function revenueCategoryLabel(c: string): string {
 }
 
 export default function AdminAccounting() {
-  const [tab, setTab] = useState("overview");
+  // ?tab=students|expenses|settings opens that tab (links from the dashboard).
+  const [tab, setTab] = useState(() => {
+    const q = new URLSearchParams(window.location.search).get("tab");
+    return q && ["overview", "students", "expenses", "settings"].includes(q) ? q : "overview";
+  });
   const [range, setRange] = useState(defaultRange());
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -234,14 +238,11 @@ export default function AdminAccounting() {
 
   return (
     <AdminLayout>
-      <div className="space-y-6">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2">
-              <Wallet className="h-6 w-6 text-primary" />
-              {t("accounting.page.title")}
-            </h1>
-            <p className="text-muted-foreground text-sm">{t("accounting.page.subtitle")}</p>
+      <div className="space-y-8">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <h1>{t("accounting.page.title")}</h1>
+            <p className="text-muted-foreground">{t("accounting.page.subtitle")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <HelpLink slug="admin-accounting" label={t("accounting.page.howItWorks")} />
@@ -306,7 +307,7 @@ export default function AdminAccounting() {
                       <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
                         <TrendingUp className="h-4 w-4 text-success" /> {t("accounting.page.tuitionRevenue")}
                       </div>
-                      <div className="text-2xl font-bold text-success tabular-nums" data-testid="pl-revenue">{money(summary.revenueCents)}</div>
+                      <div className="sq-numeral text-[2.2rem] text-foreground" data-testid="pl-revenue">{money(summary.revenueCents)}</div>
                       {summary.revenueByCategory && summary.revenueByCategory.some((c) => c.amountCents > 0) && (
                         <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground" data-testid="revenue-by-category">
                           {summary.revenueByCategory.map((c) => (
@@ -332,7 +333,7 @@ export default function AdminAccounting() {
                       <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
                         <TrendingDown className="h-4 w-4 text-destructive" /> {t("accounting.page.expenses")}
                       </div>
-                      <div className="text-2xl font-bold text-destructive tabular-nums">{money(summary.expensesCents)}</div>
+                      <div className="sq-numeral text-[2.2rem] text-foreground">{money(summary.expensesCents)}</div>
                     </CardContent>
                   </Card>
                   <Card>
@@ -340,7 +341,7 @@ export default function AdminAccounting() {
                       <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
                         <DollarSign className="h-4 w-4 text-primary" /> {t("accounting.page.net")}
                       </div>
-                      <div className={`text-2xl font-bold tabular-nums ${summary.netCents >= 0 ? "text-success" : "text-destructive"}`}>{money(summary.netCents)}</div>
+                      <div className={`sq-numeral text-[2.2rem] ${summary.netCents >= 0 ? "text-success" : "text-destructive"}`}>{money(summary.netCents)}</div>
                     </CardContent>
                   </Card>
                 </div>

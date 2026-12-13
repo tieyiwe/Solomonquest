@@ -64,7 +64,23 @@ async function runRetentionIfDue(): Promise<ScheduledRunResult["retention"]> {
     usage_events_deleted: Number(result.usage_events_deleted ?? 0),
   };
   logger.info(out, "[retention] cleanup done");
+  await pruneUserActivity();
   return out;
+}
+
+/** user_activity_days keeps 13 months (user-activity.sql); a missing table is fine. */
+async function pruneUserActivity(): Promise<void> {
+  try {
+    const cutoff = new Date();
+    cutoff.setUTCMonth(cutoff.getUTCMonth() - 13);
+    const { error } = await supabaseAdmin
+      .from("user_activity_days")
+      .delete()
+      .lt("day", cutoff.toISOString().slice(0, 10));
+    if (error) logger.warn({ err: error.message }, "[retention] user_activity_days cleanup skipped");
+  } catch (err) {
+    logger.warn({ err }, "[retention] user_activity_days cleanup failed");
+  }
 }
 
 async function runOnce(): Promise<ScheduledRunResult> {

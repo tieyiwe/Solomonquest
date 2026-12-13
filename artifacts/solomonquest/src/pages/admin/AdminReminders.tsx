@@ -41,6 +41,7 @@ import { EmptyState } from "@/components/common/States";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
 import { roleText } from "./i18nHelpers";
+import { BackLink } from "@/components/layout/BackLink";
 
 interface Reminder {
   id: string;
@@ -244,18 +245,11 @@ export default function AdminReminders() {
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            {t("admin.reminders.backToDashboard")}
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin" label={t("admin.reminders.backToDashboard")} />
       <div className="space-y-6">
         {/* Header */}
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.reminders.title")}</h1>
+          <h1>{t("admin.reminders.title")}</h1>
           <p className="text-muted-foreground mt-0.5">
             {t("admin.reminders.subtitle")}
           </p>

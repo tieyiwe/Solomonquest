@@ -118,7 +118,7 @@ function Stat({ icon: Icon, label, value, tone }: { icon: React.ComponentType<{ 
       </div>
       <div>
         <p className="text-xs text-muted-foreground">{label}</p>
-        <p className={cn("text-xl font-bold", tone)}>{value}</p>
+        <p className={cn("sq-numeral text-[1.75rem]", tone)}>{value}</p>
       </div>
     </div>
   );

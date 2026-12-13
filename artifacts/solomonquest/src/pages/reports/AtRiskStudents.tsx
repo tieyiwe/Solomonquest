@@ -255,7 +255,7 @@ export default function AtRiskStudents() {
                     ruleFilter === rule ? "border-primary ring-1 ring-primary" : "hover:border-primary/40"
                   )}
                 >
-                  <p className="text-2xl font-bold">{countByRule(rule)}</p>
+                  <p className="sq-numeral text-[2rem]">{countByRule(rule)}</p>
                   <p className="text-xs font-medium">{t(RULE_LABEL[rule])}</p>
                   <p className="text-[11px] text-muted-foreground">{text}</p>
                 </button>

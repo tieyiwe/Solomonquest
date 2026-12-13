@@ -15,6 +15,8 @@ interface PageHeaderProps {
   actions?: ReactNode;
   /** @deprecated use `actions` */
   action?: ReactNode;
+  /** Small-caps line above the title (section name, e.g. "Finance"). */
+  eyebrow?: ReactNode;
   className?: string;
 }
 
@@ -22,10 +24,10 @@ interface PageHeaderProps {
  * Standard page header: title, optional description and actions.
  * Usage: <PageHeader title="Users" description="Manage everyone at your school." actions={<Button>Invite</Button>} />
  */
-export default function PageHeader({ title, description, icon: Icon, backHref, actions, action, className }: PageHeaderProps) {
+export default function PageHeader({ title, description, icon: Icon, backHref, actions, action, eyebrow, className }: PageHeaderProps) {
   const right = actions ?? action;
   return (
-    <header className={cn("flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-6", className)}>
+    <header className={cn("flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mb-8", className)}>
       <div className="flex items-start gap-3 min-w-0">
         {backHref && (
           <Link
@@ -37,13 +39,19 @@ export default function PageHeader({ title, description, icon: Icon, backHref, a
           </Link>
         )}
         {Icon && (
-          <div className="hidden sm:flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary" aria-hidden="true">
+          <div className="hidden sm:flex mt-1 h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-primary shadow-sm" aria-hidden="true">
             <Icon className="h-5 w-5" />
           </div>
         )}
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
-          {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+          {eyebrow && (
+            <p className="sq-label mb-2 flex items-center gap-2.5 text-muted-foreground">
+              <span aria-hidden="true" className="h-px w-6 bg-gold" />
+              {eyebrow}
+            </p>
+          )}
+          <h1 className="sq-title text-foreground break-words">{title}</h1>
+          {description && <p className="mt-2 max-w-2xl text-[0.95rem] leading-relaxed text-muted-foreground">{description}</p>}
         </div>
       </div>
       {right && <div className="flex flex-wrap items-center gap-2 shrink-0">{right}</div>}

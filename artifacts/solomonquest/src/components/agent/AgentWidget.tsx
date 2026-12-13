@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, Fragment } from "react";
+import { useCallback, useEffect, useRef, useState, Fragment } from "react";
+import { createPortal } from "react-dom";
+import { announceDockPanel, DOCK_PANEL_CLASS, useDockPanelSync } from "@/components/layout/dockEvents";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -136,7 +138,8 @@ function AgentAvatar() {
   );
 }
 
-export function AgentWidget() {
+/** The assistant: a button in the floating dock and a chat panel above it. */
+export function AgentWidget({ variant = "header" }: { variant?: "header" | "dock" } = {}) {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   const [open, setOpen] = useState(false);
@@ -147,6 +150,9 @@ export function AgentWidget() {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const closePanel = useCallback(() => setOpen(false), []);
+  const panelId = `assistant-${variant}`;
+  useDockPanelSync(panelId, closePanel);
 
   const canUseAgent =
     user?.role === "admin" || user?.role === "super_admin" || user?.role === "teacher" || user?.role === "staff";
@@ -230,22 +236,31 @@ export function AgentWidget() {
 
   return (
     <>
-      {/* Floating trigger */}
-      {!open && (
-        <button
-          onClick={() => setOpen(true)}
-          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-24 z-40 h-14 w-14 rounded-full bg-brand text-white shadow-lg flex flex-col items-center justify-center gap-0.5 hover:scale-105 hover:shadow-xl transition-all duration-200"
-          title={t("assistant.chatWith", { name: agentName })}
-          aria-label={t("assistant.chatWith", { name: agentName })}
-        >
-          <Sparkles className="h-4 w-4" />
-          <span className="text-[9px] font-semibold leading-none">Sol</span>
-        </button>
-      )}
+      {/* Dock button */}
+      <button
+        type="button"
+        onClick={() => {
+          if (!open) announceDockPanel(panelId);
+          setOpen((o) => !o);
+        }}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        className={`flex items-center gap-2 rounded-full text-sm font-medium transition-colors ${
+          variant === "header" ? "h-9 pl-1 pr-1 lg:pr-3" : "h-10 px-1.5"
+        } ${open ? "bg-muted text-foreground" : "text-foreground hover:bg-muted"}`}
+        title={t("assistant.chatWith", { name: agentName })}
+        aria-label={t("assistant.chatWith", { name: agentName })}
+        data-testid={`assistant-button-${variant}`}
+      >
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand text-white">
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
+        {variant === "header" && <span className="hidden lg:inline">Sol</span>}
+      </button>
 
       {/* Panel */}
-      {open && (
-        <div className="fixed bottom-0 right-0 md:bottom-6 md:right-24 z-50 w-full md:w-96 h-[85dvh] md:h-[600px] pb-[env(safe-area-inset-bottom,0px)] md:pb-0 bg-card md:rounded-2xl shadow-2xl border border-black/5 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
+      {open && createPortal(
+        <div role="dialog" aria-label={agentName} data-dock-panel="assistant" className={`${DOCK_PANEL_CLASS[variant]} bg-card shadow-2xl border border-border flex flex-col overflow-hidden animate-in fade-in ${variant === "header" ? "slide-in-from-top-2" : "slide-in-from-bottom-4"} duration-200 motion-reduce:animate-none`}>
           <div className="relative flex items-center justify-between px-4 py-3.5 shrink-0 bg-brand text-white overflow-hidden">
             <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_20%_-20%,white,transparent_60%)]" />
             <div className="relative flex items-center gap-2.5">
@@ -257,7 +272,7 @@ export function AgentWidget() {
                 <p className="text-[11px] text-white/70 leading-tight">{t("assistant.aiAssistant")}</p>
               </div>
             </div>
-            <button onClick={() => setOpen(false)} aria-label={t("assistant.close")} className="relative -mr-2 p-2.5 rounded-full opacity-80 hover:opacity-100 hover:bg-white/10 transition-opacity">
+            <button onClick={closePanel} aria-label={t("assistant.close")} className="relative -mr-2 p-2.5 rounded-full opacity-80 hover:opacity-100 hover:bg-white/10 transition-opacity">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -341,7 +356,8 @@ export function AgentWidget() {
               <Send className="h-4 w-4" />
             </Button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

@@ -2,6 +2,7 @@ import { type Request, type Response, type NextFunction } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { getCachedProfile, setCachedProfile } from "../lib/profileCache";
 import { verifyAccessToken } from "../lib/verifyToken";
+import { recordUserActivity } from "../lib/userActivity";
 
 export interface AuthenticatedRequest extends Request {
   userId?: string;
@@ -104,6 +105,9 @@ export async function requireAuth(
     req.userId = verified.id;
     req.userRole = cached?.role ?? undefined;
     req.schoolId = cached?.schoolId ?? undefined;
+
+    // Presence + daily activity (throttled, fire-and-forget; see lib/userActivity.ts).
+    recordUserActivity(verified.id, cached?.schoolId ?? null, cached?.role ?? null);
 
     next();
   } catch (_err) {

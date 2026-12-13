@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { createPortal } from "react-dom";
+import { announceDockPanel, DOCK_PANEL_CLASS, useDockPanelSync } from "@/components/layout/dockEvents";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -93,41 +95,67 @@ function NoteCard({ note }: { note: Note }) {
   );
 }
 
-export function NotesWidget() {
+/**
+ * Notes: a button in the top bar (tablets and computers) or the phone dock
+ * (see FloatingDock), and a panel under the top bar / a bottom sheet.
+ */
+export function NotesWidget({ variant = "header" }: { variant?: "header" | "dock" } = {}) {
   const [open, setOpen] = useState(false);
   const { notes, loading, createNote } = useNotes();
+  const close = useCallback(() => setOpen(false), []);
+  const panelId = `notes-${variant}`;
+  useDockPanelSync(panelId, close);
+
+  const toggle = () => {
+    if (!open) announceDockPanel(panelId);
+    setOpen((o) => !o);
+  };
 
   return (
     <>
-      {!open && (
-        <button
-          onClick={() => setOpen(true)}
-          className="fixed bottom-[calc(10rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-40 z-40 h-12 w-12 rounded-full bg-gold text-gold-foreground shadow-lg flex items-center justify-center hover:scale-105 transition-transform"
-          title={t("notes.title")}
-          aria-label={t("notes.title")}
-        >
-          <StickyNoteIcon className="h-5 w-5" />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        className={`group flex items-center gap-2 rounded-full text-sm font-medium transition-colors ${
+          variant === "header" ? "h-9 pl-1 pr-1 lg:pr-3" : "h-10 px-1.5"
+        } ${open ? "bg-muted text-foreground" : "text-foreground hover:bg-muted"}`}
+        title={t("notes.title")}
+        aria-label={t("notes.title")}
+        data-testid={`notes-button-${variant}`}
+      >
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gold text-gold-foreground">
+          <StickyNoteIcon className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
+        {variant === "header" && <span className="hidden lg:inline">{t("notes.title")}</span>}
+      </button>
 
-      {open && (
-        <div className="fixed bottom-0 right-0 md:bottom-6 md:right-40 z-50 w-full md:w-96 h-[85dvh] md:h-[600px] pb-[env(safe-area-inset-bottom,0px)] md:pb-0 bg-card md:rounded-xl shadow-2xl border flex flex-col overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b bg-warning text-warning-foreground shrink-0">
-            <div className="flex items-center gap-2">
-              <StickyNoteIcon className="h-4 w-4" />
-              <span className="font-semibold text-sm">{t("notes.title")}</span>
+      {open && createPortal(
+        <div
+          role="dialog"
+          aria-label={t("notes.title")}
+          data-dock-panel="notes"
+          className={`${DOCK_PANEL_CLASS[variant]} bg-card shadow-2xl border border-border flex flex-col overflow-hidden animate-in fade-in ${variant === "header" ? "slide-in-from-top-2" : "slide-in-from-bottom-2"} duration-200 motion-reduce:animate-none`}
+        >
+          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gold text-gold-foreground">
+                <StickyNoteIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+              <span className="font-serif text-xl font-semibold leading-none truncate">{t("notes.title")}</span>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               <Button
                 size="sm"
-                variant="ghost"
-                className="h-9 sm:h-7 text-warning hover:bg-warning/15 hover:text-warning"
+                variant="outline"
+                className="h-9 sm:h-8 rounded-full"
                 onClick={createNote}
               >
                 <Plus className="h-3.5 w-3.5 mr-1" />
                 {t("notes.new")}
               </Button>
-              <button onClick={() => setOpen(false)} aria-label={t("notes.close")} className="-mr-1 opacity-80 hover:opacity-100 p-2.5 sm:p-1">
+              <button onClick={close} aria-label={t("notes.close")} className="-mr-1 rounded-full p-2.5 sm:p-2 text-muted-foreground hover:bg-muted hover:text-foreground">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -137,7 +165,7 @@ export function NotesWidget() {
             {loading ? (
               <p className="text-sm text-muted-foreground text-center py-8">{t("notes.loading")}</p>
             ) : notes.length === 0 ? (
-              <div className="text-center text-sm text-muted-foreground py-12">
+              <div className="text-center text-sm text-muted-foreground py-12 px-4">
                 <StickyNoteIcon className="h-8 w-8 mx-auto mb-2 opacity-30" />
                 <p>{t("notes.empty")}</p>
                 <p className="mt-2 flex items-center justify-center gap-1 text-xs">
@@ -148,7 +176,8 @@ export function NotesWidget() {
               notes.map((note) => <NoteCard key={note.id} note={note} />)
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

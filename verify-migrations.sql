@@ -324,7 +324,14 @@ select * from (values
 
   ('purge-tools.sql: purge_school + purge_test_users',
     exists (select 1 from pg_proc where proname='purge_school')
-    and exists (select 1 from pg_proc where proname='purge_test_users'))
+    and exists (select 1 from pg_proc where proname='purge_test_users')),
+
+  ('user-activity.sql: user_activity_days (RLS on) + touch_user_activity()/activity_*() + profiles online_at index',
+    exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='user_activity_days' and c.relrowsecurity)
+    and exists (select 1 from pg_proc where proname='touch_user_activity')
+    and exists (select 1 from pg_proc where proname='activity_people')
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='profiles_school_online_at_idx'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

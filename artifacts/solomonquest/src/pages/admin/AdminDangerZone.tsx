@@ -30,6 +30,7 @@ import {
 import { AlertTriangle, ArrowLeft, CheckCircle2, XCircle, Loader2, Trash2, Crown } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
+import { BackLink } from "@/components/layout/BackLink";
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -458,14 +459,7 @@ export default function AdminDangerZone() {
   if (schoolLoading || statusLoading) {
     return (
       <AdminLayout>
-        <div className="px-6 pt-4 pb-0">
-          <Link href="/dashboard/admin">
-            <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-              <ArrowLeft className="h-4 w-4" />
-              {t("admin.danger.backToDashboard")}
-            </button>
-          </Link>
-        </div>
+        <BackLink href="/dashboard/admin" label={t("admin.danger.backToDashboard")} />
         <div className="space-y-4 max-w-2xl">
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-64 w-full rounded-xl" />
@@ -476,17 +470,10 @@ export default function AdminDangerZone() {
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            {t("admin.danger.backToDashboard")}
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin" label={t("admin.danger.backToDashboard")} />
       <div className="space-y-6 max-w-2xl">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.danger.title")}</h1>
+          <h1>{t("admin.danger.title")}</h1>
           <p className="text-muted-foreground mt-0.5">
             {t("admin.danger.subtitle")}
           </p>

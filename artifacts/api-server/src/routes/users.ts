@@ -167,23 +167,16 @@ router.put("/users/me/join-school", requireAuth, async (req: AuthenticatedReques
   res.json({ success: true, schoolId, schoolName: school.name });
 });
 
-// PUT /users/me/online - update last online time
+// PUT /users/me/online - the app's presence heartbeat (every 4 minutes while
+// a tab is visible). requireAuth already records presence + today's activity
+// for every authenticated request (throttled, lib/userActivity.ts), so this
+// route has nothing left to write: it exists so an idle-but-open tab still
+// counts as online.
 router.put("/users/me/online", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   if (!req.userId) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
-
-  const { error } = await supabaseAdmin
-    .from("profiles")
-    .update({ online_at: new Date().toISOString() })
-    .eq("id", req.userId);
-
-  if (error) {
-    res.status(500).json({ error: "Failed to update online status" });
-    return;
-  }
-
   res.json({ success: true });
 });
 
