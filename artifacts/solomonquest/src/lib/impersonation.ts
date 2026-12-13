@@ -79,6 +79,18 @@ export function clearImpersonationState(): void {
   sessionStorage.removeItem(TARGET_KEY);
 }
 
+/** The original (admin/tester) session saved when a view-as session started, if any. */
+export function getOriginSession(): { access_token: string; refresh_token: string } | null {
+  try {
+    const raw = sessionStorage.getItem(ADMIN_SESSION_KEY);
+    if (!raw) return null;
+    const { access_token, refresh_token } = JSON.parse(raw);
+    return typeof access_token === "string" && typeof refresh_token === "string" ? { access_token, refresh_token } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function getImpersonationTarget(): ImpersonationTarget | null {
   const raw = sessionStorage.getItem(TARGET_KEY);
   if (!raw) return null;

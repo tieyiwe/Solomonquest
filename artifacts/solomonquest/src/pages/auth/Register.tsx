@@ -48,7 +48,9 @@ export default function Register() {
   const params = new URLSearchParams(search);
   const schoolId = params.get("schoolId");
   const schoolName = params.get("schoolName");
-  const nextPath = params.get("next") ?? "/onboarding/setup";
+  // Only a path on this site ("/x"), never "//host" or "https://host".
+  const rawNext = params.get("next");
+  const nextPath = rawNext && /^\/(?![/\\])/.test(rawNext) ? rawNext : "/onboarding/setup";
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(makeRegisterSchema()),
