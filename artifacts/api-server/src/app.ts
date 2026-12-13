@@ -30,13 +30,25 @@ app.use(
   cors({
     origin: (origin, cb) => {
       if (!origin || allowedOrigins.includes(origin)) cb(null, true);
-      else cb(new Error("CORS not allowed"));
+      // 403, not a 500 in the logs for every probe from another origin.
+      else cb(Object.assign(new Error("CORS not allowed"), { status: 403 }));
     },
     credentials: true,
   }),
 );
 
 const apiLimiter = rateLimit({ windowMs: 1 * 60 * 1000, max: 300 });
+// Public certificate lookups: same reasoning as transcript verification.
+const certificateVerifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  message: { error: "Too many verification attempts, please try again later" },
+});
+// Account-changing self-service writes (accept an invitation, join a school,
+// start a view-as session): a person does these a handful of times, so a
+// tight per-IP budget costs nobody anything and slows token guessing.
+const accountChangeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: { error: "Too many requests. Please wait a few minutes and try again." } });
+const ACCOUNT_CHANGE_PATHS = [/^\/invitations\/accept\/[^/]+\/?$/, /^\/users\/me\/join-school\/?$/, /^\/admin\/impersonate\/[^/]+\/?$/];
 // The public transcript-verify endpoint (no auth) takes a transcript share
 // code (8 symbols from 32 = 40 bits, see lib/transcriptShares.ts). This
 // per-IP limit keeps guessing a live code out of reach while still letting
@@ -165,12 +177,22 @@ app.use("/api", stripeWebhookRouter);
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
 
+// API responses carry personal data and must never be kept by the browser's
+// HTTP cache or a shared proxy (a shared school computer after sign-out).
+// Routes that want caching (none today) can override this header.
+app.use("/api", (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+});
+
 app.use("/api/transcripts/verify", transcriptVerifyLimiter);
+app.use("/api/certificates/verify", certificateVerifyLimiter);
 app.use("/api/chat/translate", chatTranslateLimiter);
 app.use("/api", apiLimiter);
 app.use("/api", limitWrites(emailSendingLimiter, EMAIL_SENDING_PATHS));
 app.use("/api", limitWrites(publicSubmissionLimiter, PUBLIC_SUBMISSION_PATHS));
 app.use("/api", limitWrites(heavyWorkLimiter, HEAVY_WORK_PATHS));
+app.use("/api", limitWrites(accountChangeLimiter, ACCOUNT_CHANGE_PATHS));
 
 // In production, never hand a raw database / PostgREST error to the client:
 // ~260 routes answer `{ error: error.message }`, which exposes table,
