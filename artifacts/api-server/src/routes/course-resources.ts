@@ -4,6 +4,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendResourceNotification } from "../lib/email";
 import { recipientLocales, t } from "../i18n";
 import { logger } from "../lib/logger";
+import { optionalLink } from "../lib/safeUrl";
 
 const router: IRouter = Router({ mergeParams: true });
 
@@ -133,6 +134,11 @@ router.post(
       res.status(400).json({ error: "title and resourceType are required" });
       return;
     }
+    // Students open these links (window.open runs a javascript: URL in the app's origin).
+    if (!optionalLink(fileUrl).ok || !optionalLink(externalUrl).ok) {
+      res.status(400).json({ error: "Links must be web addresses starting with https://" });
+      return;
+    }
 
     // Fetch course to get its title for notifications
     const { data: course, error: courseError } = await supabaseAdmin
@@ -198,6 +204,10 @@ router.patch(
     }
 
     const { title, description, resourceType, fileUrl, externalUrl, section, isPublished } = req.body;
+    if (!optionalLink(fileUrl).ok || !optionalLink(externalUrl).ok) {
+      res.status(400).json({ error: "Links must be web addresses starting with https://" });
+      return;
+    }
 
     const { data: existing } = await supabaseAdmin
       .from("course_resources")
