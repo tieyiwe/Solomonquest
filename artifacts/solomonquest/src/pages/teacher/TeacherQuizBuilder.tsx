@@ -596,6 +596,211 @@ function AnalyticsPanel({ quizId }: { quizId: string }) {
   );
 }
 
+// ---- Attempts & grading panel ----
+
+interface AttemptAnswer {
+  question_id: string;
+  question: string;
+  type: string;
+  submitted_answer: string | null;
+  score: number | null;
+  max_score: number | null;
+  is_correct: boolean | null;
+  manual?: boolean;
+}
+
+interface TeacherAttempt {
+  id: string;
+  student_id: string;
+  student_name: string | null;
+  status: "in_progress" | "submitted" | "graded";
+  earned_points: number | null;
+  total_points: number | null;
+  submitted_at: string | null;
+  needs_manual_grading: boolean;
+  answers_detail: AttemptAnswer[];
+}
+
+/** Lists students' attempts, lets the teacher mark essay / short answers,
+ *  and releases held-back scores. None of this had a screen before: essay
+ *  answers could never be marked and held scores could never be released. */
+function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => void }) {
+  const [attempts, setAttempts] = useState<TeacherAttempt[] | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [marks, setMarks] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [releasing, setReleasing] = useState(false);
+
+  const load = () =>
+    apiFetch(`/api/quizzes/${quiz.id}/attempts`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => setAttempts(Array.isArray(data) ? data : []))
+      .catch(() => setAttempts([]));
+
+  useEffect(() => {
+    setAttempts(null);
+    void load();
+  }, [quiz.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const open = attempts?.find((a) => a.id === openId) ?? null;
+
+  const openAttempt = (a: TeacherAttempt) => {
+    setOpenId(a.id === openId ? null : a.id);
+    setMarks(
+      Object.fromEntries(
+        a.answers_detail.filter((d) => d.manual).map((d) => [d.question_id, d.score != null ? String(d.score) : ""])
+      )
+    );
+  };
+
+  const saveMarks = async () => {
+    if (!open) return;
+    const scores: Record<string, number> = {};
+    for (const d of open.answers_detail.filter((x) => x.manual)) {
+      const raw = marks[d.question_id];
+      if (raw === undefined || raw === "") continue;
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 0 || (d.max_score != null && n > d.max_score)) {
+        toast.error(t("teacher.gradebook.gradeRange", { max: d.max_score ?? "∞" }));
+        return;
+      }
+      scores[d.question_id] = n;
+    }
+    setSaving(true);
+    try {
+      const res = await apiFetch(`/api/quizzes/${quiz.id}/attempts/${open.id}/grade`, {
+        method: "PATCH",
+        body: JSON.stringify({ scores }),
+      });
+      if (!res.ok) throw new Error();
+      toast.success(t("quiz.attempts.marksSaved"));
+      await load();
+    } catch {
+      toast.error(t("quiz.attempts.marksError"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const release = async () => {
+    setReleasing(true);
+    try {
+      const res = await apiFetch(`/api/quizzes/${quiz.id}`, {
+        method: "PUT",
+        body: JSON.stringify({ release_scores_immediately: true }),
+      });
+      if (!res.ok) throw new Error();
+      toast.success(t("quiz.attempts.released"));
+      onReleased();
+    } catch {
+      toast.error(t("quiz.attempts.releaseError"));
+    } finally {
+      setReleasing(false);
+    }
+  };
+
+  if (attempts === null) {
+    return (
+      <div className="space-y-2 p-1">
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+      </div>
+    );
+  }
+
+  const finished = attempts.filter((a) => a.status !== "in_progress");
+  const toMark = finished.filter((a) => a.needs_manual_grading).length;
+
+  return (
+    <div className="space-y-4" data-testid="quiz-attempts-panel">
+      {!quiz.release_scores_immediately && (
+        <Card className="border-warning/40 bg-warning/5">
+          <CardContent className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-sm">{t("quiz.attempts.heldBack")}</p>
+            <Button size="sm" onClick={release} disabled={releasing} className="shrink-0" data-testid="quiz-release-scores">
+              {releasing && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {t("quiz.attempts.release")}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+      <p className="text-sm text-muted-foreground">
+        {t("quiz.attempts.summary", { count: finished.length })}
+        {toMark > 0 ? ` · ${t("quiz.attempts.toMark", { count: toMark })}` : ""}
+      </p>
+      {finished.length === 0 ? (
+        <div className="text-center py-12 text-muted-foreground text-sm border border-dashed rounded-lg">{t("quiz.attempts.none")}</div>
+      ) : (
+        <div className="space-y-2">
+          {finished.map((a) => (
+            <Card key={a.id} className={a.id === openId ? "border-primary" : undefined}>
+              <CardContent className="py-3 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => openAttempt(a)}
+                  className="w-full flex flex-wrap items-center justify-between gap-2 text-left min-h-10"
+                  aria-expanded={a.id === openId}
+                >
+                  <span className="font-medium text-sm">{a.student_name ?? t("common.roles.student")}</span>
+                  <span className="flex items-center gap-2">
+                    {a.needs_manual_grading ? (
+                      <Badge variant="secondary">{t("quiz.attempts.needsMarking")}</Badge>
+                    ) : (
+                      <Badge variant="outline">{t("teacher.gradebook.graded")}</Badge>
+                    )}
+                    <span className="text-sm font-semibold tabular-nums">
+                      {a.earned_points ?? 0} / {a.total_points ?? 0}
+                    </span>
+                  </span>
+                </button>
+                {a.id === openId && (
+                  <div className="space-y-3 border-t pt-3">
+                    {a.answers_detail.map((d, i) => (
+                      <div key={d.question_id} className="space-y-1">
+                        <p className="text-sm font-medium">
+                          {i + 1}. {d.question}
+                        </p>
+                        <p className="text-sm whitespace-pre-wrap break-words rounded-md bg-muted/40 px-3 py-2">
+                          {d.submitted_answer ? String(d.submitted_answer) : <span className="text-muted-foreground">{t("student.quiz.noAnswer")}</span>}
+                        </p>
+                        {d.manual ? (
+                          <div className="flex items-center gap-2">
+                            <Label htmlFor={`mark-${d.question_id}`} className="text-xs">{t("quiz.attempts.points")}</Label>
+                            <Input
+                              id={`mark-${d.question_id}`}
+                              type="number"
+                              min={0}
+                              max={d.max_score ?? undefined}
+                              className="w-20 h-8"
+                              value={marks[d.question_id] ?? ""}
+                              onChange={(e) => setMarks((m) => ({ ...m, [d.question_id]: e.target.value }))}
+                            />
+                            <span className="text-xs text-muted-foreground">/ {d.max_score ?? "?"}</span>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">
+                            {d.is_correct ? t("student.quiz.correct") : t("student.quiz.incorrect")} · {d.score ?? 0} / {d.max_score ?? "?"}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                    {a.answers_detail.some((d) => d.manual) && (
+                      <Button size="sm" onClick={saveMarks} disabled={saving} data-testid="quiz-save-marks">
+                        {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                        {t("quiz.attempts.saveMarks")}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---- Quiz Detail Panel ----
 
 interface QuizDetailProps {
@@ -606,7 +811,7 @@ interface QuizDetailProps {
 function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loadingQuestions, setLoadingQuestions] = useState(true);
-  const [activeTab, setActiveTab] = useState<"questions" | "analytics">("questions");
+  const [activeTab, setActiveTab] = useState<"questions" | "attempts" | "analytics">("questions");
   const [publishing, setPublishing] = useState(false);
   const [addingType, setAddingType] = useState<QuestionType | null>(null);
   const [savingQuestion, setSavingQuestion] = useState(false);
@@ -624,14 +829,23 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
     setPublishing(true);
     try {
       const res = await apiFetch(`/api/quizzes/${quiz.id}/publish`, { method: "POST" });
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        // Not published: say why (the page used to show it as published
+        // after any failure).
+        const body = await res.json().catch(() => ({}));
+        const code = typeof body.code === "string" ? body.code : "";
+        toast.error(
+          ["no_questions", "blank_question", "missing_answer", "missing_options"].includes(code)
+            ? t(`quiz.builder.publishErrors.${code}`)
+            : t("course.detail.quizUpdateError")
+        );
+        return;
+      }
       const updated = await res.json();
       onPublished({ ...quiz, is_published: true, ...updated });
       toast.success(t("quiz.builder.publishedSuccess"));
     } catch {
-      // Optimistically mark published
-      onPublished({ ...quiz, is_published: true });
-      toast.success(t("quiz.builder.published"));
+      toast.error(t("course.detail.quizUpdateError"));
     } finally {
       setPublishing(false);
     }
@@ -711,6 +925,7 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
 
   const tabs = [
     { key: "questions" as const, label: t("quiz.builder.questions"), icon: ClipboardList },
+    { key: "attempts" as const, label: t("quiz.attempts.tab"), icon: CheckCircle2 },
     { key: "analytics" as const, label: t("teacher.nav.analytics"), icon: BarChart2 },
   ];
 
@@ -746,7 +961,7 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
         )}
       </div>
 
-      <div className="flex gap-1 bg-muted/50 p-1 rounded-lg w-fit">
+      <div className="flex flex-wrap gap-1 bg-muted/50 p-1 rounded-lg w-fit max-w-full">
         {tabs.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
@@ -844,6 +1059,9 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
         </div>
       )}
 
+      {activeTab === "attempts" && (
+        <AttemptsPanel quiz={quiz} onReleased={() => onPublished({ ...quiz, release_scores_immediately: true })} />
+      )}
       {activeTab === "analytics" && <AnalyticsPanel quizId={quiz.id} />}
     </div>
   );

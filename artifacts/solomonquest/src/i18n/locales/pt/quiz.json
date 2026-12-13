@@ -104,6 +104,29 @@
     "title": "Criador de questionários",
     "helpLabel": "Como criar um questionário",
     "description": "Crie e gerencie questionários para seus cursos.",
-    "selectQuiz": "Selecione um questionário ou crie um novo"
+    "selectQuiz": "Selecione um questionário ou crie um novo",
+    "publishErrors": {
+      "no_questions": "Adicione pelo menos uma pergunta antes de publicar.",
+      "blank_question": "Todas as perguntas precisam de texto antes de publicar.",
+      "missing_answer": "Marque a resposta correta em todas as perguntas de múltipla escolha, verdadeiro/falso e lacuna.",
+      "missing_options": "Perguntas de múltipla escolha precisam de pelo menos duas opções."
+    }
+  },
+  "attempts": {
+    "tab": "Tentativas e correção",
+    "heldBack": "Os alunos ainda não podem ver as notas deste quiz.",
+    "release": "Liberar notas",
+    "released": "Notas liberadas. Alunos e responsáveis foram avisados.",
+    "releaseError": "Não foi possível liberar as notas. Tente novamente.",
+    "summary_one": "{{count}} tentativa entregue",
+    "summary_other": "{{count}} tentativas entregues",
+    "toMark_one": "{{count}} para corrigir",
+    "toMark_other": "{{count}} para corrigir",
+    "none": "Ninguém entregou este quiz ainda.",
+    "needsMarking": "Precisa de correção",
+    "points": "Pontos",
+    "saveMarks": "Salvar correção",
+    "marksSaved": "Correção salva",
+    "marksError": "Não foi possível salvar a correção. Tente novamente."
   }
 }

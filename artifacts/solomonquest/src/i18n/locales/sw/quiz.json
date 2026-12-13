@@ -104,6 +104,29 @@
     "title": "Kiunda majaribio",
     "helpLabel": "Jinsi ya kuunda jaribio",
     "description": "Unda na usimamie majaribio ya kozi zako.",
-    "selectQuiz": "Chagua jaribio au unda jipya"
+    "selectQuiz": "Chagua jaribio au unda jipya",
+    "publishErrors": {
+      "no_questions": "Ongeza angalau swali moja kabla ya kuchapisha.",
+      "blank_question": "Kila swali linahitaji maandishi kabla ya kuchapisha.",
+      "missing_answer": "Weka jibu sahihi kwa kila swali la kuchagua, kweli/si kweli na la kujaza nafasi.",
+      "missing_options": "Maswali ya kuchagua yanahitaji angalau machaguo mawili."
+    }
+  },
+  "attempts": {
+    "tab": "Majaribio na usahihishaji",
+    "heldBack": "Wanafunzi bado hawawezi kuona alama zao za jaribio hili.",
+    "release": "Toa alama",
+    "released": "Alama zimetolewa. Wanafunzi na wazazi wamearifiwa.",
+    "releaseError": "Imeshindwa kutoa alama. Jaribu tena.",
+    "summary_one": "Jaribio {{count}} lililowasilishwa",
+    "summary_other": "Majaribio {{count}} yaliyowasilishwa",
+    "toMark_one": "{{count}} la kusahihisha",
+    "toMark_other": "{{count}} ya kusahihisha",
+    "none": "Hakuna aliyewasilisha jaribio hili bado.",
+    "needsMarking": "Linahitaji kusahihishwa",
+    "points": "Alama",
+    "saveMarks": "Hifadhi alama",
+    "marksSaved": "Alama zimehifadhiwa",
+    "marksError": "Imeshindwa kuhifadhi alama. Jaribu tena."
   }
 }

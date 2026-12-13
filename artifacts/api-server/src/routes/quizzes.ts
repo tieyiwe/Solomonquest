@@ -171,9 +171,11 @@ function parseQuestionInput(body: Record<string, unknown>, mode: "create" | "upd
     if (typeof type !== "string" || !QUIZ_QUESTION_TYPES.has(type)) return { row, error: "type must be one of multiple_choice, true_false, short_answer, essay, fill_blank" };
     row.type = type;
   }
+  // The builder saves a blank question first and fills it in as the teacher
+  // types, so text and answer may be empty here; publishing checks them.
   if (question !== undefined || mode === "create") {
-    if (typeof question !== "string" || !question.trim()) return { row, error: "question is required" };
-    row.question = question;
+    if (question !== undefined && question !== null && typeof question !== "string") return { row, error: "question must be text" };
+    row.question = typeof question === "string" ? question.slice(0, 5000) : "";
   }
   if (options !== undefined) {
     if (options !== null && !Array.isArray(options)) return { row, error: "options must be a list" };
@@ -190,13 +192,35 @@ function parseQuestionInput(body: Record<string, unknown>, mode: "create" | "upd
     if (!Number.isInteger(n)) return { row, error: "order_index must be a whole number" };
     row.order_index = n;
   }
-  if (row.type === "multiple_choice" && mode === "create" && (!Array.isArray(row.options) || row.options.length < 2)) {
-    return { row, error: "A multiple choice question needs at least two options" };
-  }
-  if (row.type !== undefined && AUTO_GRADE_TYPES.has(row.type as string) && mode === "create" && (row.correct_answer === null || row.correct_answer === undefined || row.correct_answer === "")) {
-    return { row, error: "Set the correct answer for this question" };
-  }
   return { row };
+}
+
+/**
+ * Why this quiz can't be published yet, or null. Publishing used to accept a
+ * quiz with no questions, blank questions, or auto-graded questions with no
+ * correct answer marked (every student then scored 0 on them).
+ */
+async function publishProblem(quizId: string): Promise<{ code: string; error: string } | null> {
+  const { data: questions } = await supabaseAdmin.from("quiz_questions").select("*").eq("quiz_id", quizId);
+  const { data: draws, error: drawsError } = await supabaseAdmin.from("quiz_bank_draws").select("id").eq("quiz_id", quizId);
+  const hasDraws = !drawsError && (draws ?? []).length > 0;
+  if ((questions ?? []).length === 0 && !hasDraws) return { code: "no_questions", error: "Add at least one question before publishing" };
+  for (const q of questions ?? []) {
+    const text = String(q.question ?? q.question_text ?? "").trim();
+    if (!text) return { code: "blank_question", error: "Every question needs text before publishing" };
+    const type = String(q.type ?? q.question_type ?? "");
+    const answer = q.correct_answer;
+    if (AUTO_GRADE_TYPES.has(type) && (answer === null || answer === undefined || String(answer).trim() === "")) {
+      return { code: "missing_answer", error: `Mark the correct answer for "${text.slice(0, 60)}" before publishing` };
+    }
+    if (type === "multiple_choice") {
+      const opts = Array.isArray(q.options) ? (q.options as Record<string, unknown>[]) : [];
+      if (opts.filter((o) => String(o?.text ?? "").trim()).length < 2) {
+        return { code: "missing_options", error: `"${text.slice(0, 60)}" needs at least two answer choices` };
+      }
+    }
+  }
+  return null;
 }
 
 /** Whether students may see their scores on this quiz yet. */
@@ -554,6 +578,13 @@ router.put("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
   if (release_scores_immediately !== undefined)
     updates.release_scores_immediately = release_scores_immediately === true;
   if (is_published !== undefined) updates.is_published = is_published === true;
+  if (updates.is_published === true) {
+    const problem = await publishProblem(String(id));
+    if (problem) {
+      res.status(400).json(problem);
+      return;
+    }
+  }
   if (Object.keys(updates).length === 0) {
     res.status(400).json({ error: "Nothing to update" });
     return;
@@ -779,6 +810,12 @@ router.post(
     const access = await assertCanManageQuiz(id, req.userId, req.userRole);
     if (!access.ok) {
       res.status(access.status).json({ error: access.error });
+      return;
+    }
+
+    const problem = await publishProblem(String(id));
+    if (problem) {
+      res.status(400).json(problem);
       return;
     }
 
@@ -1186,9 +1223,25 @@ router.get(
           : { data: [] as Record<string, unknown>[] };
         const nameById = new Map((profiles ?? []).map((p) => [p.id as string, [p.first_name, p.last_name].filter(Boolean).join(" ") || null]));
 
+        // Question text for the grading screen (fixed questions plus any
+        // drawn from a bank for each attempt).
+        const { data: fixed } = await supabaseAdmin.from("quiz_questions").select("*").eq("quiz_id", id);
+        const drawnIds = Array.from(new Set((data ?? []).flatMap((a) => drawnIdsOf(a))));
+        const qById = new Map<string, Record<string, unknown>>();
+        for (const q of [...(fixed ?? []), ...(await loadBankQuestionsAsQuizRows(drawnIds, id))]) qById.set(q.id as string, q);
+
         res.json(
           (data ?? []).map((a) => ({
             ...a,
+            answers_detail: ((a.graded_answers as Record<string, unknown>[] | null) ?? []).map((g) => {
+              const q = qById.get(g.question_id as string);
+              return {
+                ...g,
+                question: q ? String(q.question ?? q.question_text ?? "") : "",
+                type: q ? String(q.type ?? q.question_type ?? "") : "",
+                max_score: g.max_score ?? (q ? Number(q.points ?? 1) : null),
+              };
+            }),
             student_name: nameById.get(a.student_id as string) ?? null,
             needs_manual_grading:
               a.status === "submitted" &&

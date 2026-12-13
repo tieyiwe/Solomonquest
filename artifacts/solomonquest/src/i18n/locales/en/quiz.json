@@ -104,6 +104,29 @@
     "title": "Quiz Builder",
     "helpLabel": "How to build a quiz",
     "description": "Create and manage quizzes for your courses.",
-    "selectQuiz": "Select a quiz or create a new one"
+    "selectQuiz": "Select a quiz or create a new one",
+    "publishErrors": {
+      "no_questions": "Add at least one question before publishing.",
+      "blank_question": "Every question needs text before publishing.",
+      "missing_answer": "Mark the correct answer on every multiple choice, true/false and fill-in-the-blank question.",
+      "missing_options": "Multiple choice questions need at least two answer choices."
+    }
+  },
+  "attempts": {
+    "tab": "Attempts & marking",
+    "heldBack": "Students can't see their scores on this quiz yet.",
+    "release": "Release scores",
+    "released": "Scores released. Students and parents have been notified.",
+    "releaseError": "Couldn't release the scores. Try again.",
+    "summary_one": "{{count}} submitted attempt",
+    "summary_other": "{{count}} submitted attempts",
+    "toMark_one": "{{count}} to mark",
+    "toMark_other": "{{count}} to mark",
+    "none": "No one has handed in this quiz yet.",
+    "needsMarking": "Needs marking",
+    "points": "Points",
+    "saveMarks": "Save marks",
+    "marksSaved": "Marks saved",
+    "marksError": "Couldn't save the marks. Try again."
   }
 }

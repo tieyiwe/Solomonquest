@@ -286,7 +286,15 @@
     "essayPlaceholder": "Andika insha yako hapa...",
     "answerPlaceholder": "Andika jibu lako hapa...",
     "blankPlaceholder": "Jaza nafasi iliyo wazi...",
-    "noQuestions": "Hakuna maswali."
+    "noQuestions": "Hakuna maswali.",
+    "alreadySubmitted": "Jaribio hili tayari limewasilishwa.",
+    "locked": "Jaribio hili bado halijafunguliwa kwako. Maliza kwanza vipengele vilivyotangulia katika kozi.",
+    "manualGradingNote": "Baadhi ya majibu husahihishwa na mwalimu wako, hivyo alama yako ya mwisho inaweza kubadilika.",
+    "lastScore": "Alama yako ya hivi karibuni: {{score}} / {{max}}",
+    "resume": "Endelea na jaribio",
+    "saving": "Inahifadhi…",
+    "saved": "Majibu yamehifadhiwa",
+    "saveFailed": "Haijahifadhiwa — angalia muunganisho wako"
   },
   "transcript": {
     "loadFailedStatus": "Imeshindwa kupakia ripoti ya alama ({{status}})",

@@ -286,7 +286,15 @@
     "essayPlaceholder": "Escribe aquí tu respuesta de desarrollo...",
     "answerPlaceholder": "Escribe aquí tu respuesta...",
     "blankPlaceholder": "Completa el espacio...",
-    "noQuestions": "No hay preguntas disponibles."
+    "noQuestions": "No hay preguntas disponibles.",
+    "alreadySubmitted": "Este intento ya fue entregado.",
+    "locked": "Este cuestionario aún no está abierto para ti. Completa primero los elementos anteriores del curso.",
+    "manualGradingNote": "Algunas respuestas las corrige tu profesor, así que tu nota final puede cambiar.",
+    "lastScore": "Tu puntuación más reciente: {{score}} / {{max}}",
+    "resume": "Reanudar cuestionario",
+    "saving": "Guardando…",
+    "saved": "Respuestas guardadas",
+    "saveFailed": "No guardado: revisa tu conexión"
   },
   "transcript": {
     "loadFailedStatus": "No se pudo cargar el certificado de notas ({{status}})",

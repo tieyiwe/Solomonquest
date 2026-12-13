@@ -104,6 +104,29 @@
     "title": "Créateur de quiz",
     "helpLabel": "Comment créer un quiz",
     "description": "Créez et gérez les quiz de vos cours.",
-    "selectQuiz": "Sélectionnez un quiz ou créez-en un"
+    "selectQuiz": "Sélectionnez un quiz ou créez-en un",
+    "publishErrors": {
+      "no_questions": "Ajoutez au moins une question avant de publier.",
+      "blank_question": "Chaque question doit avoir un énoncé avant la publication.",
+      "missing_answer": "Indiquez la bonne réponse pour chaque question à choix multiple, vrai/faux et texte à trous.",
+      "missing_options": "Les questions à choix multiple doivent avoir au moins deux choix."
+    }
+  },
+  "attempts": {
+    "tab": "Tentatives et correction",
+    "heldBack": "Les élèves ne voient pas encore leurs résultats à ce quiz.",
+    "release": "Publier les résultats",
+    "released": "Résultats publiés. Les élèves et les parents ont été avertis.",
+    "releaseError": "Impossible de publier les résultats. Réessayez.",
+    "summary_one": "{{count}} tentative remise",
+    "summary_other": "{{count}} tentatives remises",
+    "toMark_one": "{{count}} à corriger",
+    "toMark_other": "{{count}} à corriger",
+    "none": "Personne n'a encore remis ce quiz.",
+    "needsMarking": "À corriger",
+    "points": "Points",
+    "saveMarks": "Enregistrer les notes",
+    "marksSaved": "Notes enregistrées",
+    "marksError": "Impossible d'enregistrer les notes. Réessayez."
   }
 }

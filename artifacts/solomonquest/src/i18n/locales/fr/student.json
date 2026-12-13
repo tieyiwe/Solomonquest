@@ -286,7 +286,15 @@
     "essayPlaceholder": "Rédigez votre réponse ici...",
     "answerPlaceholder": "Saisissez votre réponse ici...",
     "blankPlaceholder": "Complétez le blanc...",
-    "noQuestions": "Aucune question disponible."
+    "noQuestions": "Aucune question disponible.",
+    "alreadySubmitted": "Cette tentative a déjà été remise.",
+    "locked": "Ce quiz n'est pas encore ouvert pour vous. Terminez d'abord les éléments précédents du cours.",
+    "manualGradingNote": "Certaines réponses sont corrigées par votre enseignant : votre note finale peut changer.",
+    "lastScore": "Votre dernier score : {{score}} / {{max}}",
+    "resume": "Reprendre le quiz",
+    "saving": "Enregistrement…",
+    "saved": "Réponses enregistrées",
+    "saveFailed": "Non enregistré — vérifiez votre connexion"
   },
   "transcript": {
     "loadFailedStatus": "Impossible de charger le relevé ({{status}})",

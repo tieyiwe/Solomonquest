@@ -152,7 +152,15 @@
     "essayPlaceholder": "Write your essay answer here...",
     "answerPlaceholder": "Type your answer here...",
     "blankPlaceholder": "Fill in the blank...",
-    "noQuestions": "No questions available."
+    "noQuestions": "No questions available.",
+    "alreadySubmitted": "This attempt has already been handed in.",
+    "locked": "This quiz isn't open to you yet. Finish the earlier items in the course first.",
+    "manualGradingNote": "Some answers are marked by your teacher, so your final score may change.",
+    "lastScore": "Your latest score: {{score}} / {{max}}",
+    "resume": "Resume quiz",
+    "saving": "Saving…",
+    "saved": "Answers saved",
+    "saveFailed": "Not saved — check your connection"
   },
   "transcript": {
     "loadFailedStatus": "Failed to load transcript ({{status}})",

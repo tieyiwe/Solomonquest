@@ -286,7 +286,15 @@
     "essayPlaceholder": "Escreva sua resposta dissertativa aqui...",
     "answerPlaceholder": "Digite sua resposta aqui...",
     "blankPlaceholder": "Preencha a lacuna...",
-    "noQuestions": "Nenhuma pergunta disponível."
+    "noQuestions": "Nenhuma pergunta disponível.",
+    "alreadySubmitted": "Esta tentativa já foi entregue.",
+    "locked": "Este quiz ainda não está liberado para você. Conclua primeiro os itens anteriores do curso.",
+    "manualGradingNote": "Algumas respostas são corrigidas pelo professor, então sua nota final pode mudar.",
+    "lastScore": "Sua nota mais recente: {{score}} / {{max}}",
+    "resume": "Retomar quiz",
+    "saving": "Salvando…",
+    "saved": "Respostas salvas",
+    "saveFailed": "Não salvo — verifique sua conexão"
   },
   "transcript": {
     "loadFailedStatus": "Não foi possível carregar o histórico ({{status}})",
