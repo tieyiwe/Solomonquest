@@ -18,8 +18,8 @@ export function StickyNote({ note }: { note: Note }) {
   const canEdit = note.permission === "owner" || note.permission === "edit";
   const canMove = note.permission === "owner";
 
-  // Keep the note on screen: place never-placed notes (or ones sitting on the
-  // sidebar) in the content area, and pull notes back in when the window
+  // Keep the note on screen: place never-placed notes (DB default 80,80) in
+  // the content area, and pull notes back in when the window
   // shrinks. Only the owner's moves are saved.
   useEffect(() => {
     const { x, y, w, h } = localRef.current;
@@ -117,7 +117,6 @@ export function StickyNote({ note }: { note: Note }) {
             onClick={() => updateNote(note.id, { is_sticky: false })}
             className="rounded p-0.5 text-[#1c2333]/60 hover:text-[#1c2333] shrink-0"
             title={t("notes.unpin")}
-            aria-label={t("notes.unpin")}
           >
             <X className="h-3.5 w-3.5" />
           </button>

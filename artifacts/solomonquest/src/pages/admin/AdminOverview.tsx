@@ -364,7 +364,7 @@ export default function AdminOverview() {
                 {t("admin.overview.inviteTeacher")}
               </Link>
             </Button>
-            <Button asChild variant="outline" className="rounded-full">
+            <Button asChild className="rounded-full">
               <Link href="/dashboard/admin/courses">
                 <BookOpen className="mr-2 h-4 w-4" aria-hidden="true" />
                 {t("admin.overview.createCourse")}
@@ -462,6 +462,7 @@ export default function AdminOverview() {
                       {overdueRows.length > 3 ? ` ${t("admin.dash.plusMore", { count: overdueRows.length - 3 })}` : ""}
                     </p>
                     <Button
+                      variant="outline"
                       className="rounded-full"
                       onClick={() => setRemindIds(overdueRows.map((r) => r.studentId))}
                       data-testid="dash-send-reminders"

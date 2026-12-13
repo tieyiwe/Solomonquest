@@ -226,13 +226,13 @@ export default function AdminTuition() {
           <Card>
             <CardContent className="p-4">
               <p className="text-xs text-muted-foreground">{t("accounting.tuition.plansSet")}</p>
-              <p className="text-2xl font-bold mt-1">{plans === null ? <Skeleton className="h-8 w-12" /> : plans.length}</p>
+              <p className="sq-numeral text-[2.2rem] mt-1">{plans === null ? <Skeleton className="h-8 w-12" /> : plans.length}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-4">
               <p className="text-xs text-muted-foreground">{t("accounting.tuition.collected")}</p>
-              <p className="text-2xl font-bold mt-1 text-success">
+              <p className="sq-numeral text-[2.2rem] mt-1 text-success">
                 {payments === null ? <Skeleton className="h-8 w-20" /> : formatCents(totalCollected)}
               </p>
             </CardContent>
@@ -240,7 +240,7 @@ export default function AdminTuition() {
           <Card>
             <CardContent className="p-4">
               <p className="text-xs text-muted-foreground">{t("accounting.tuition.outstanding")}</p>
-              <p className="text-2xl font-bold mt-1 text-warning">
+              <p className="sq-numeral text-[2.2rem] mt-1 text-warning">
                 {payments === null ? <Skeleton className="h-8 w-20" /> : formatCents(totalOutstanding)}
               </p>
             </CardContent>

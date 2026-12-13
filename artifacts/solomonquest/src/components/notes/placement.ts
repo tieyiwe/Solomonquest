@@ -50,9 +50,11 @@ export function freeSpot(existing: Box[], w = DEFAULT_W, h = DEFAULT_H): { x: nu
   return clampToViewport({ x: area.left + MARGIN, y: area.top + MARGIN, w, h });
 }
 
-/** Notes that were never placed (DB default) or sit over the sidebar get a spot in the content area. */
+/**
+ * A note still at the database default (80, 80) was never placed (it would sit
+ * on the sidebar menu), so it gets a spot in the content area. Notes the user
+ * moved somewhere themselves stay where they put them (only kept on screen).
+ */
 export function needsPlacement(x: number, y: number): boolean {
-  if (x === DB_DEFAULT_POS && y === DB_DEFAULT_POS) return true;
-  const area = contentArea();
-  return x < area.left - 4;
+  return x === DB_DEFAULT_POS && y === DB_DEFAULT_POS;
 }
