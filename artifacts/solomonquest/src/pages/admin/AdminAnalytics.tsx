@@ -1,3 +1,4 @@
+import { downloadCsv } from "@/lib/csv";
 import { useState, useEffect } from "react";
 import { SidebarSchoolBrand } from "@/components/brand/SchoolLogo";
 import { Link, useLocation } from "wouter";
@@ -225,17 +226,8 @@ function FunnelBar({ label, value, total, color }: { label: string; value: numbe
 function exportCSV(rows: Record<string, unknown>[], filename: string) {
   if (!rows.length) return;
   const headers = Object.keys(rows[0]);
-  const lines = [
-    headers.join(","),
-    ...rows.map((r) =>
-      headers.map((h) => JSON.stringify(r[h] ?? "")).join(",")
-    ),
-  ];
-  const blob = new Blob([lines.join("\n")], { type: "text/csv" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url; a.download = filename; a.click();
-  URL.revokeObjectURL(url);
+  // downloadCsv neutralises spreadsheet formulas (=, +, -, @) in names.
+  downloadCsv(filename, [headers, ...rows.map((r) => headers.map((h) => r[h] ?? ""))]);
 }
 
 function exportJSON(data: unknown, filename: string) {

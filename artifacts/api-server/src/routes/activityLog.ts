@@ -57,22 +57,18 @@ router.get("/activity-log", requireAuth, async (req: AuthenticatedRequest, res):
   const fromDate = req.query.from as string | undefined;
   const toDate = req.query.to as string | undefined;
 
-  // Fetch log entries for users in this school
-  const { data: schoolUsers } = await supabaseAdmin
-    .from("profiles")
-    .select("id")
-    .eq("school_id", req.schoolId ?? "");
-
-  const userIds = (schoolUsers ?? []).map((u: { id: string }) => u.id);
-  if (userIds.length === 0) {
+  // Entries by people in this school. Filtering on the joined profile (an
+  // inner join) instead of sending every user id in the URL, which broke
+  // past a few hundred users (URL too long) and hit the 1,000-row cap.
+  if (!req.schoolId) {
     res.json({ entries: [], total: 0 });
     return;
   }
 
   let query = supabaseAdmin
     .from("platform_audit_log")
-    .select("*, profiles:performed_by(first_name, last_name, email, role)", { count: "exact" })
-    .in("performed_by", userIds)
+    .select("*, profiles:performed_by!inner(first_name, last_name, email, role, school_id)", { count: "exact" })
+    .eq("profiles.school_id", req.schoolId)
     .order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);
 
@@ -119,21 +115,16 @@ router.get("/activity-log/actions", requireAuth, async (req: AuthenticatedReques
     return;
   }
 
-  const { data: schoolUsers } = await supabaseAdmin
-    .from("profiles")
-    .select("id")
-    .eq("school_id", req.schoolId ?? "");
-
-  const userIds = (schoolUsers ?? []).map((u: { id: string }) => u.id);
-  if (userIds.length === 0) {
+  if (!req.schoolId) {
     res.json([]);
     return;
   }
 
   const { data, error } = await supabaseAdmin
     .from("platform_audit_log")
-    .select("action")
-    .in("performed_by", userIds)
+    .select("action, profiles:performed_by!inner(school_id)")
+    .eq("profiles.school_id", req.schoolId)
+    .order("created_at", { ascending: false })
     .limit(2000);
 
   if (error) {

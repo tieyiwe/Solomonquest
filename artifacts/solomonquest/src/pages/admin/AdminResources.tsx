@@ -269,7 +269,7 @@ export default function AdminResources() {
   const [form, setForm] = useState<AddResourceForm>(defaultForm);
   const [saving, setSaving] = useState(false);
 
-  const schoolId = (user as any)?.school_id;
+  const schoolId = (user as any)?.schoolId ?? (user as any)?.school_id;
 
   const setField = (key: keyof AddResourceForm, value: string) =>
     setForm((f) => ({ ...f, [key]: value }));

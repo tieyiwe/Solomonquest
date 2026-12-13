@@ -1,3 +1,4 @@
+import { downloadCsv } from "@/lib/csv";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Link } from "wouter";
 import { fetchSubmissionFileUrl, fileNameFromUrl, openFreshLink, urlPathname } from "@/lib/privateFiles";
@@ -137,17 +138,7 @@ function exportCSV(
     ];
   });
 
-  const csv = [headers, ...rows]
-    .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
-    .join("\n");
-
-  const blob = new Blob([csv], { type: "text/csv" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "gradebook.csv";
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadCsv("gradebook.csv", [headers, ...rows]);
 }
 
 // ── Side Panel ────────────────────────────────────────────────────────────────
