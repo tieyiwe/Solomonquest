@@ -282,17 +282,27 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
           code,
           term,
           teacher_id
-        ),
-        submissions:submission_id (
-          id,
-          submitted_at,
-          status
         )
       `)
       .eq("student_id", student_id)
       .order("graded_at", { ascending: false });
 
     if (error) throw error;
+
+    // transcripts.submission_id has no foreign key (it is only UNIQUE), so
+    // PostgREST cannot embed submissions from it: the embed made this whole
+    // route fail with "Could not find a relationship". Fetched separately.
+    const submissionIds = Array.from(
+      new Set((transcripts ?? []).map((t: any) => t.submission_id as string | null).filter((id): id is string => !!id))
+    );
+    const submissionById = new Map<string, { submitted_at: string | null; status: string | null }>();
+    for (let i = 0; i < submissionIds.length; i += 200) {
+      const { data: subs } = await supabaseAdmin
+        .from("submissions")
+        .select("id, submitted_at, status")
+        .in("id", submissionIds.slice(i, i + 200));
+      for (const s of subs ?? []) submissionById.set(s.id as string, s as { submitted_at: string | null; status: string | null });
+    }
 
     // Look up teacher names for any courses involved
     const teacherIds = Array.from(
@@ -319,7 +329,7 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
     for (const t of transcripts || []) {
       const course: any = (t as any).courses;
       const assignment: any = (t as any).assignments;
-      const submission: any = (t as any).submissions;
+      const submission = t.submission_id ? submissionById.get(t.submission_id as string) ?? null : null;
       const courseId = t.course_id ?? "unknown";
 
       if (!courseMap[courseId]) {
@@ -422,7 +432,10 @@ router.get("/gradebook", requireAuth, async (req: AuthenticatedRequest, res) => 
           email
         )
       `)
-      .eq("course_id", course_id as string);
+      .eq("course_id", course_id as string)
+      // Dropped students left the class; the course roster, at-risk report
+      // and every other list only show active enrollments.
+      .eq("status", "active");
 
     if (enrollmentsError) throw enrollmentsError;
 

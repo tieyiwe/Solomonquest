@@ -82,7 +82,10 @@ async function canViewSubmission(req: AuthenticatedRequest, sub: { student_id: s
 async function assertStudentCanSubmit(
   req: AuthenticatedRequest,
   assignmentId: string
-): Promise<{ ok: true; lateFields: Record<string, unknown> } | { ok: false; status: number; error: string }> {
+): Promise<
+  | { ok: true; lateFields: Record<string, unknown>; assignment: Record<string, unknown> }
+  | { ok: false; status: number; error: string }
+> {
   if (req.userRole !== "student") {
     return { ok: false, status: 403, error: "Only students can submit assignments" };
   }
@@ -154,7 +157,7 @@ async function assertStudentCanSubmit(
     lateFields = { submitted_late: mins > 0, minutes_late: mins };
   }
 
-  return { ok: true, lateFields };
+  return { ok: true, lateFields, assignment };
 }
 
 /** Verifies the caller may see/grade submissions for this assignment's course. */
@@ -257,6 +260,19 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
     }
   }
 
+  // An empty hand-in (no text, no file) used to be accepted and showed up
+  // as "submitted" in the gradebook. A video assignment is the exception:
+  // watching it is the work.
+  const hasText = typeof content === "string" && content.trim().length > 0;
+  if (!hasText && !storedFilePath && allowed.assignment.assignment_type !== "video") {
+    res.status(400).json({ error: "Write an answer or attach a file before submitting" });
+    return;
+  }
+  if (typeof content === "string" && content.length > 100_000) {
+    res.status(400).json({ error: "Your answer is too long (at most 100,000 characters)" });
+    return;
+  }
+
   // Upsert submission
   const { data, error } = await supabaseAdmin
     .from("submissions")
@@ -285,6 +301,23 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
   if (error) {
     res.status(400).json({ error: error.message });
     return;
+  }
+
+  // A required-watch video is graded full credit once the server has seen it
+  // watched in full. watch-progress only did this when the video was
+  // finished AFTER a submission existed, but the submit button only appears
+  // once the video is finished, so in the normal flow it never graded.
+  const a = allowed.assignment;
+  if (a.assignment_type === "video" && a.require_full_watch === true) {
+    const graded = await gradeSubmission({
+      submissionId: data.id as string,
+      grade: typeof a.points_possible === "number" ? a.points_possible : 100,
+      gradedBy: undefined,
+    });
+    if (graded.ok) {
+      res.status(201).json(await enrichSubmission(graded.submission));
+      return;
+    }
   }
 
   res.status(201).json(await enrichSubmission(data));

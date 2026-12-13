@@ -15,7 +15,8 @@
     "noData": "Sem dados.",
     "noTuition": "Nenhuma mensalidade registrada.",
     "tuitionLink": "Saldo, pagamentos e recibos",
-    "announcements": "Avisos da escola e das turmas"
+    "announcements": "Avisos da escola e das turmas",
+    "teacherFeedback": "Comentário:"
   },
   "tuition": {
     "title": "Mensalidades",

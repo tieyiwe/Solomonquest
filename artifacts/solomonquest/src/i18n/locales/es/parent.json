@@ -15,7 +15,8 @@
     "noData": "Sin datos.",
     "noTuition": "Sin registros de colegiatura.",
     "tuitionLink": "Saldo, pagos y recibos",
-    "announcements": "Anuncios de la escuela y de las clases"
+    "announcements": "Anuncios de la escuela y de las clases",
+    "teacherFeedback": "Comentario:"
   },
   "tuition": {
     "title": "Colegiatura",

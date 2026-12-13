@@ -25,6 +25,7 @@ interface ChildOverview {
   recentGrades: {
     submissionId: string;
     grade: number | null;
+    feedback?: string | null;
     pointsPossible: number | null;
     assignmentTitle: string;
     courseTitle: string | null;
@@ -144,6 +145,11 @@ export default function ParentOverview() {
                               {g.grade ?? "—"}
                               {g.pointsPossible ? ` / ${g.pointsPossible}` : ""}
                             </span>
+                            {g.feedback && (
+                              <p className="text-xs text-muted-foreground mt-0.5 line-clamp-3 whitespace-pre-wrap" data-testid="parent-grade-feedback">
+                                <span className="font-medium">{t("parent.overview.teacherFeedback")}</span> {g.feedback}
+                              </p>
+                            )}
                           </li>
                         ))}
                       </ul>
