@@ -3,7 +3,9 @@ import { CheckCircle2 } from "lucide-react";
 import { createElement } from "react";
 import { t } from "@/i18n";
 
-const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+// Checks fetch only the tiny static sw.js; every 30 min (and whenever the tab
+// becomes visible again) is plenty to pick up a new release.
+const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 const JUST_UPDATED_KEY = "sq_pwa_just_updated";
 
 /**

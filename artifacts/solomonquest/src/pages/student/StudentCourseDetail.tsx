@@ -61,6 +61,7 @@ function safeFormat(value: string | null | undefined, style: DateStyle): string 
 }
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useUserActive } from "@/lib/userActivity";
 import { cn } from "@/lib/utils";
 import { StudentModulesView } from "@/components/modules/StudentModulesView";
 
@@ -305,6 +306,7 @@ function QuizzesTab({ courseId }: { courseId: string }) {
 }
 
 function VideoTab({ courseId }: { courseId: string }) {
+  const userActive = useUserActive();
   const { session } = useAuth();
   const [joining, setJoining] = useState(false);
 
@@ -328,7 +330,8 @@ function VideoTab({ courseId }: { courseId: string }) {
     // student a notification with a join link, so this is only a fallback:
     // every 10 min, never in a hidden tab (each poll wakes the paid API),
     // plus the usual refetch when the tab regains focus with stale data.
-    refetchInterval: 10 * 60 * 1000,
+    // Also paused while nobody has touched the page for 15 minutes.
+    refetchInterval: userActive ? 10 * 60 * 1000 : false,
     refetchIntervalInBackground: false,
   });
 

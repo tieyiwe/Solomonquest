@@ -346,7 +346,11 @@ select * from (values
         aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
       where n.nspname='public'
         and c.relname in ('certificates', 'certificate_settings', 'school_admission_settings', 'program_admission_settings')
-        and a.grantee in (select oid from pg_roles where rolname in ('anon', 'authenticated'))))
+        and a.grantee in (select oid from pg_roles where rolname in ('anon', 'authenticated')))),
+
+  ('scheduled-work.sql: scheduled_work_due + run_db_maintenance',
+    exists (select 1 from pg_proc where proname='scheduled_work_due')
+    and exists (select 1 from pg_proc where proname='run_db_maintenance'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

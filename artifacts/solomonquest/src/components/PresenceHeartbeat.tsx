@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { PRESENCE_PING_MS } from "@/components/chat/format";
+import { isUserActive, onActivityChange } from "@/lib/userActivity";
 
 /**
  * The app's one presence heartbeat: PUT /api/users/me/online every 4 minutes
@@ -9,7 +10,9 @@ import { PRESENCE_PING_MS } from "@/components/chat/format";
  * a tab left open overnight doesn't wake the usage-billed API). The API also
  * records presence on every authenticated request, so this only matters for
  * a tab that is open but idle. One ping goes out when the tab comes back,
- * unless one went out less than a minute ago.
+ * unless one went out less than a minute ago. It also pauses after 15
+ * minutes without any input (a visible tab nobody is using), so an idle
+ * screen lets the server sleep, and pings again on the next input.
  */
 export function PresenceHeartbeat(): null {
   const { user } = useAuth();
@@ -20,6 +23,7 @@ export function PresenceHeartbeat(): null {
     let last = 0;
     let iv: ReturnType<typeof setInterval> | null = null;
     const ping = async () => {
+      if (!isUserActive()) return;
       last = Date.now();
       try {
         const { data: { session } } = await supabase.auth.getSession();
@@ -39,10 +43,15 @@ export function PresenceHeartbeat(): null {
       iv = null;
     };
     const onVisibility = () => (document.visibilityState === "hidden" ? stop() : start());
+    // Coming back after being idle: ping now rather than at the next beat.
+    const offActivity = onActivityChange(() => {
+      if (document.visibilityState !== "hidden" && isUserActive() && Date.now() - last > 60_000) void ping();
+    });
     if (document.visibilityState !== "hidden") start();
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       stop();
+      offActivity();
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [userId]);

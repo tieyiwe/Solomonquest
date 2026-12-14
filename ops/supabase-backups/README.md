@@ -8,7 +8,7 @@ hold student records, and a public repo's Action logs are public too.
 |---|---|---|
 | `Supabase backup` | Daily, 02:41 UTC | `pg_dump` of the `public`, `auth` and `storage` schemas, encrypted with AES-256, kept on the `backups` branch (newest 30) |
 | `Supabase keep-alive` | Every 6 days | Writes one timestamp so the free plan never hits its 7-day pause |
-| `Scheduled jobs` | Hourly, at :17 | Calls the app's `POST /api/internal/run-scheduled` so scheduled reminders, parent digests and the daily retention cleanup run even while the (autoscale, sleep-when-idle) API server is asleep |
+| `Scheduled jobs` | Hourly, at :17 | Does the daily database cleanup itself, then checks the database for due reminders and parent digests and wakes the (autoscale, billed-while-awake) API server with `POST /api/internal/run-scheduled` **only when something is due** |
 
 Not included: uploaded files themselves (avatars, logos, submissions). Those
 live in Supabase Storage, and the dump only holds their metadata.
@@ -47,7 +47,10 @@ live in Supabase Storage, and the dump only holds their metadata.
      - `APP_API_URL`: the app's public URL, e.g. `https://your-app.replit.app`
        (no trailing `/api`).
      - `CRON_SECRET`: the same value you put in Replit.
-   - Also run `retention.sql` (app repo root) in the Supabase SQL editor; it
+   - Also run `retention.sql`, then `scheduled-work.sql` (app repo root) in the
+     Supabase SQL editor. `scheduled-work.sql` lets the job check the database
+     first, so it wakes the paid API only when a reminder or digest is due.
+     `retention.sql`
      enables the daily cleanup of read notifications older than 90 days and
      usage events older than 13 months. Without it, reminders and digests
      still run and the cleanup is skipped.
@@ -56,8 +59,9 @@ live in Supabase Storage, and the dump only holds their metadata.
    appears. The scheduled-jobs log prints the counts, e.g.
    `{"ok":true,"reminders":0,"digests":0,"retention":"not_due",...}`.
 
-The scheduled-jobs workflow runs hourly. Each run wakes the paid API server
-for a few seconds, so hourly is the balance between cost and how late a
+The scheduled-jobs workflow runs hourly. It only wakes the paid API server
+when a reminder or digest is actually due (it uses the `SUPABASE_DB_URL`
+secret to check), so most runs cost nothing on Replit. Hourly is how late a
 scheduled reminder may go out while nobody is using the app. Change the
 `cron:` line in `scheduled-jobs.yml` to run it more or less often; the
 comments there show examples.
