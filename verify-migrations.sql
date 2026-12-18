@@ -350,7 +350,18 @@ select * from (values
 
   ('scheduled-work.sql: scheduled_work_due + run_db_maintenance',
     exists (select 1 from pg_proc where proname='scheduled_work_due')
-    and exists (select 1 from pg_proc where proname='run_db_maintenance'))
+    and exists (select 1 from pg_proc where proname='run_db_maintenance')),
+
+  ('zelle-payments.sql: school_payment_methods + manual_payment_reports (RLS on, memo unique per school) + ledger method zelle',
+    exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='school_payment_methods' and c.relrowsecurity)
+    and exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='manual_payment_reports' and c.relrowsecurity)
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='manual_payment_reports_school_memo_key')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='fee_payment_method')
+    and exists (select 1 from pg_constraint where conname='tuition_ledger_entries_method_check'
+      and pg_get_constraintdef(oid) like '%zelle%'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

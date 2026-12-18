@@ -46,6 +46,9 @@ import { EmptyState } from "@/components/common/States";
 import { HelpLink } from "@/help/components/HelpLink";
 import { StudentBalancesTab } from "@/components/accounting/StudentBalancesTab";
 import { PaymentInstructionsCard } from "@/components/accounting/PaymentInstructionsCard";
+import { ZelleSetupCard } from "@/components/payments/zelle/ZelleSetupCard";
+import { ZelleQueue, useZellePending } from "@/components/payments/zelle/ZelleQueue";
+import { methodLabel } from "@/components/accounting/shared";
 import { getLocale, t } from "@/i18n";
 import { formatMoneyCents } from "@/i18n/format";
 
@@ -95,6 +98,8 @@ interface Summary {
   expensesByCategory: { category: string; amountCents: number }[];
   /** Tuition vs "Application fees" (older servers don't send it). */
   revenueByCategory?: { category: string; amountCents: number }[];
+  /** Revenue by payment method (cash, Zelle, online card, ...); newer servers only. */
+  revenueByMethod?: { method: string; label: string; amountCents: number }[];
   monthly: { month: string; revenueCents: number; expensesCents: number; netCents: number }[];
 }
 
@@ -139,11 +144,13 @@ function revenueCategoryLabel(c: string): string {
 }
 
 export default function AdminAccounting() {
-  // ?tab=students|expenses|settings opens that tab (links from the dashboard).
+  // ?tab=students|expenses|zelle|settings opens that tab (links from the dashboard).
   const [tab, setTab] = useState(() => {
     const q = new URLSearchParams(window.location.search).get("tab");
-    return q && ["overview", "students", "expenses", "settings"].includes(q) ? q : "overview";
+    return q && ["overview", "students", "expenses", "zelle", "settings"].includes(q) ? q : "overview";
   });
+  const zellePending = useZellePending();
+  const zelleCount = zellePending.data?.pendingCount ?? 0;
   const [range, setRange] = useState(defaultRange());
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -263,6 +270,14 @@ export default function AdminAccounting() {
               <TabsTrigger value="overview">{t("accounting.page.tabOverview")}</TabsTrigger>
               <TabsTrigger value="students">{t("accounting.page.tabStudents")}</TabsTrigger>
               <TabsTrigger value="expenses">{t("accounting.page.tabExpenses")}</TabsTrigger>
+              <TabsTrigger value="zelle" data-testid="tab-zelle">
+                {t("zelle.queue.tab")}
+                {zelleCount > 0 && (
+                  <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-gold px-1.5 text-[11px] font-semibold text-gold-foreground" data-testid="tab-zelle-count">
+                    {zelleCount}
+                  </span>
+                )}
+              </TabsTrigger>
               <TabsTrigger value="settings">{t("accounting.page.tabSettings")}</TabsTrigger>
             </TabsList>
           </div>
@@ -314,6 +329,16 @@ export default function AdminAccounting() {
                             <li key={c.category} className="flex justify-between gap-2">
                               <span>{revenueCategoryLabel(c.category)}</span>
                               <span className="tabular-nums">{money(c.amountCents)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {summary.revenueByMethod && summary.revenueByMethod.length > 0 && (
+                        <ul className="mt-2 space-y-0.5 border-t border-border/60 pt-2 text-xs text-muted-foreground" data-testid="revenue-by-method" aria-label={t("zelle.revenueByMethod")}>
+                          {summary.revenueByMethod.map((m) => (
+                            <li key={m.method} className="flex justify-between gap-2">
+                              <span>{methodLabel(m.method)}</span>
+                              <span className="tabular-nums">{money(m.amountCents)}</span>
                             </li>
                           ))}
                         </ul>
@@ -456,8 +481,15 @@ export default function AdminAccounting() {
             <StudentBalancesTab onDataChanged={fetchSummary} onOpenSettings={() => setTab("settings")} />
           </TabsContent>
 
-          <TabsContent value="settings" className="mt-4 max-w-2xl">
-            <PaymentInstructionsCard />
+          <TabsContent value="zelle" className="mt-4">
+            {tab === "zelle" && <ZelleQueue onChanged={() => { zellePending.refetch(); fetchSummary(); }} />}
+          </TabsContent>
+
+          <TabsContent value="settings" className="mt-4 space-y-6">
+            <div className="max-w-2xl">
+              <PaymentInstructionsCard />
+            </div>
+            <ZelleSetupCard />
           </TabsContent>
         </Tabs>
       </div>

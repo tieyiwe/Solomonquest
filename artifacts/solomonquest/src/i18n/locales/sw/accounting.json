@@ -139,7 +139,8 @@
     "cheque": "Hundi",
     "mobile_money": "Pesa kwa simu",
     "online": "Mtandaoni (kadi)",
-    "other": "Nyingine"
+    "other": "Nyingine",
+    "zelle": "Zelle"
   },
   "page": {
     "actions": "Vitendo",

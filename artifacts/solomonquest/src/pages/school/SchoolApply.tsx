@@ -440,6 +440,8 @@ export default function SchoolApply() {
   })();
   const fee: FeeInfo | null = impliedProgram ? impliedProgram.applicationFee : (admissions?.applicationFee ?? null);
   const feeDue = !!fee?.required;
+  // The fee can only be paid by Zelle (no card checkout yet): word it that way.
+  const zelleOnly = !!admissions?.paymentOptions && !admissions.paymentOptions.card && admissions.paymentOptions.zelle;
 
   const chooseProgram = (programId: string | null) => {
     setSelectedProgramId(programId);
@@ -507,6 +509,12 @@ export default function SchoolApply() {
       }
 
       const created = (await res.json().catch(() => ({}))) as { id?: string; requiresPayment?: boolean };
+      // Only Zelle (no card checkout): the status page shows how to pay.
+      if (created.requiresPayment && created.id && admissions?.paymentOptions && !admissions.paymentOptions.card) {
+        toast.success(t("schoolSite.apply.submittedToast", { school: school.name }));
+        setLocation(`/applications/${created.id}`);
+        return;
+      }
       if (created.requiresPayment && created.id) {
         // Saved as "awaiting payment"; pay on the school's Stripe account.
         // If checkout can't start, the status page has a Pay now button.
@@ -666,7 +674,7 @@ export default function SchoolApply() {
               >
                 <CreditCard className="h-5 w-5 text-warning shrink-0 mt-0.5" />
                 <p className="text-sm text-foreground">
-                  {rich(t("schoolSite.apply.feeNotice", { amount: formatMoneyCents(fee.amountCents, fee.currency) }), {
+                  {rich(t(zelleOnly ? "zelle.fee.notice" : "schoolSite.apply.feeNotice", { amount: formatMoneyCents(fee.amountCents, fee.currency) }), {
                     b: (s) => <strong>{s}</strong>,
                   })}
                 </p>
@@ -943,7 +951,7 @@ export default function SchoolApply() {
                     <span>{formatMoneyCents(fee.amountCents, fee.currency)}</span>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {t("schoolSite.apply.feeReviewBody", { school: school.name })}
+                    {zelleOnly ? t("zelle.fee.reviewBody", { school: school.name }) : t("schoolSite.apply.feeReviewBody", { school: school.name })}
                   </p>
                 </CardContent>
               </Card>
@@ -1032,7 +1040,7 @@ export default function SchoolApply() {
                   </>
                 ) : feeDue && fee ? (
                   <>
-                    {t("schoolSite.apply.submitAndPay", { amount: formatMoneyCents(fee.amountCents, fee.currency) })}
+                    {zelleOnly ? t("zelle.fee.submit") : t("schoolSite.apply.submitAndPay", { amount: formatMoneyCents(fee.amountCents, fee.currency) })}
                     <CreditCard className="ml-2 h-4 w-4" />
                   </>
                 ) : (

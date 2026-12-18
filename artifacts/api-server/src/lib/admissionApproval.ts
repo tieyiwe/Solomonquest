@@ -655,43 +655,78 @@ export async function handleApplicationFeeSession(
 
   // Conditional on still awaiting payment, so two concurrent deliveries of
   // the same event can't both "pay" it (and paid_at never moves forward).
-  const { data: updated, error } = await supabaseAdmin
-    .from("student_applications")
-    .update({
-      fee_status: "paid",
-      fee_paid_at: new Date().toISOString(),
-      fee_stripe_session_id: session.id,
-      fee_stripe_payment_intent_id:
-        typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null,
-    })
-    .eq("id", applicationId)
-    .eq("fee_status", "awaiting_payment")
-    .select("id, applicant_id, school_id")
-    .maybeSingle();
-
-  if (error) throw error;
+  const updated = await markApplicationFeePaid(applicationId, {
+    method: "stripe",
+    stripeSessionId: session.id,
+    stripePaymentIntentId:
+      typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null,
+  });
   if (!updated) return "ignored: replay";
 
-  // Tell the school's admins a paid application is ready to review.
-  const { data: admins } = await supabaseAdmin
-    .from("profiles")
-    .select("id")
-    .eq("school_id", updated.school_id as string)
-    .eq("role", "admin");
-  if (admins && admins.length) {
-    const locales = await recipientLocales(admins.map((a) => a.id as string));
-    await supabaseAdmin.from("notifications").insert(
-      admins.map((a) => ({
-        user_id: a.id,
-        type: "application_fee_paid",
-        title: t(locales.get(a.id as string), "notifications.application_fee_paid.title"),
-        body: t(locales.get(a.id as string), "notifications.application_fee_paid.body"),
-        link: "/dashboard/admin/admissions",
-        metadata: { applicationId },
-        is_read: false,
-      }))
-    );
-  }
   logger.info({ applicationId, sessionId: session.id }, "[stripe] application fee recorded");
   return "paid";
+}
+
+/**
+ * The one "application fee paid" path, shared by the Stripe webhook and a
+ * school admin confirming a Zelle payment: a conditional update (only while
+ * the fee is still awaiting payment, so two deliveries / two admins can't
+ * both pay it), then the school's admins are told a paid application is
+ * ready to review. Returns the updated row, or null when the fee was no
+ * longer awaiting payment (already paid, waived, or not required).
+ */
+export async function markApplicationFeePaid(
+  applicationId: string,
+  opts: {
+    method: "stripe" | "zelle";
+    paidAt?: string;
+    reference?: string | null;
+    stripeSessionId?: string | null;
+    stripePaymentIntentId?: string | null;
+    /** Skip telling admins (e.g. an admin is the one confirming it). */
+    notifyAdmins?: boolean;
+  }
+): Promise<{ id: string; applicant_id: string; school_id: string } | null> {
+  const patch: Record<string, unknown> = { fee_status: "paid", fee_paid_at: opts.paidAt ?? new Date().toISOString() };
+  if (opts.stripeSessionId) patch.fee_stripe_session_id = opts.stripeSessionId;
+  if (opts.method === "stripe") patch.fee_stripe_payment_intent_id = opts.stripePaymentIntentId ?? null;
+  // zelle-payments.sql adds these; the Stripe path keeps working without it.
+  const methodCols = { fee_payment_method: opts.method, fee_payment_reference: opts.reference ?? null };
+  const run = (values: Record<string, unknown>) =>
+    supabaseAdmin
+      .from("student_applications")
+      .update(values)
+      .eq("id", applicationId)
+      .eq("fee_status", "awaiting_payment")
+      .select("id, applicant_id, school_id")
+      .maybeSingle();
+  let { data: updated, error } = await run({ ...patch, ...methodCols });
+  if (error && /fee_payment_(method|reference)/.test(error.message ?? "") && opts.method === "stripe") {
+    ({ data: updated, error } = await run(patch));
+  }
+  if (error) throw error;
+  if (!updated) return null;
+
+  if (opts.notifyAdmins !== false) {
+    const { data: admins } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .eq("school_id", updated.school_id as string)
+      .eq("role", "admin");
+    if (admins && admins.length) {
+      const locales = await recipientLocales(admins.map((a) => a.id as string));
+      await supabaseAdmin.from("notifications").insert(
+        admins.map((a) => ({
+          user_id: a.id,
+          type: "application_fee_paid",
+          title: t(locales.get(a.id as string), "notifications.application_fee_paid.title"),
+          body: t(locales.get(a.id as string), "notifications.application_fee_paid.body"),
+          link: "/dashboard/admin/admissions",
+          metadata: { applicationId },
+          is_read: false,
+        }))
+      );
+    }
+  }
+  return updated as { id: string; applicant_id: string; school_id: string };
 }

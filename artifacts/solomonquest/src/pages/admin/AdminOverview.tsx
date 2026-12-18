@@ -21,6 +21,7 @@ import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { OnlineNowCard } from "@/components/activity/OnlineNowCard";
 import { BulkRemindDialog } from "@/components/accounting/BulkRemindDialog";
 import { apiJson, money } from "@/components/accounting/shared";
+import { useZellePending } from "@/components/payments/zelle/ZelleQueue";
 import { useAuth } from "@/contexts/AuthContext";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -314,7 +315,10 @@ export default function AdminOverview() {
   const setupDone = setup.filter((s) => s.done).length;
   const showSetup = setupKnown && setupDone < setup.length && !(terms.isError && programs.isError);
 
+  const zelle = useZellePending();
+  const zelleRows = zelle.data?.reports ?? [];
   const needsCount =
+    (zelleRows.length > 0 ? 1 : 0) +
     toReview.length + (overdueRows.length > 0 ? 1 : 0) + (riskStudents.length > 0 ? 1 : 0) + (courseIssues.length > 0 ? 1 : 0);
   const loadingNeeds = apps.isLoading || overdue.isLoading || atRisk.isLoading;
 
@@ -424,6 +428,36 @@ export default function AdminOverview() {
                 </ul>
               )}
             </Panel>
+
+            {/* Zelle payments people say they sent */}
+            {zelleRows.length > 0 && (
+              <Panel
+                testId="dash-zelle"
+                icon={Wallet}
+                eyebrow={t("zelle.dash.eyebrow")}
+                title={t("zelle.dash.title", { count: zelleRows.length })}
+                count={formatNumber(zelleRows.length)}
+                tone="alert"
+                footer={<FooterLink href="/dashboard/admin/accounting?tab=zelle">{t("zelle.dash.open")}</FooterLink>}
+              >
+                <ul className="divide-y divide-border/70">
+                  {zelleRows.slice(0, 3).map((r) => (
+                    <li key={r.id} className="flex items-center gap-3 py-2.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-foreground">{r.payerName || r.studentName || "—"}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          <span className="font-mono">{r.memoCode}</span> · {formatRelative(r.createdAt)}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">{money(r.amountCents, r.currency)}</span>
+                    </li>
+                  ))}
+                  {zelleRows.length > 3 && (
+                    <li className="pt-2.5 text-xs text-muted-foreground">{t("admin.dash.andMore", { count: zelleRows.length - 3 })}</li>
+                  )}
+                </ul>
+              </Panel>
+            )}
 
             {/* Overdue tuition */}
             {!overdue.isError && (

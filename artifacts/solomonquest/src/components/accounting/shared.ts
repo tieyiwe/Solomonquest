@@ -78,7 +78,7 @@ const METHOD_VALUES = ["cash", "bank_transfer", "cheque", "mobile_money", "card_
 export function paymentMethods(): { value: string; label: string }[] {
   return METHOD_VALUES.map((value) => ({ value, label: t(`accounting.methods.${value}`) }));
 }
-const KNOWN_METHODS = new Set<string>([...METHOD_VALUES, "online"]);
+const KNOWN_METHODS = new Set<string>([...METHOD_VALUES, "online", "zelle"]);
 export function methodLabel(method: string): string {
   return KNOWN_METHODS.has(method) ? t(`accounting.methods.${method}`) : method;
 }

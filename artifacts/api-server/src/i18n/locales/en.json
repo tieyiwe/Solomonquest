@@ -226,7 +226,8 @@
       "mobile_money": "Mobile money",
       "card_in_person": "Card (in person)",
       "online": "Online (card)",
-      "other": "Other"
+      "other": "Other",
+      "zelle": "Zelle"
     }
   },
   "admission": {
@@ -504,6 +505,23 @@
       "score_points": "Score: {{score}} / {{points}}",
       "penalty": "(includes a {{percent}}% late penalty)",
       "feedback": "Your teacher left feedback."
+    }
+  },
+  "zelle": {
+    "admin_reported": {
+      "title": "Zelle payment to confirm: {{amount}}",
+      "body": "{{payer}} says they sent {{amount}} by Zelle for tuition, with memo code {{memo}}. Check your bank, then confirm it or mark it not received in Accounting.",
+      "body_parent": "{{payer}} says they sent {{amount}} by Zelle for {{student}}'s tuition, with memo code {{memo}}. Check your bank, then confirm it or mark it not received in Accounting.",
+      "body_fee": "{{payer}} says they sent the {{amount}} application fee by Zelle, with memo code {{memo}}. Check your bank, then confirm it or mark it not received in Accounting."
+    },
+    "payer_confirmed": {
+      "title": "Zelle payment confirmed: {{amount}}",
+      "body_child": "The school confirmed your Zelle payment of {{amount}} for {{student}} (memo {{memo}}). The receipt is ready.",
+      "body_fee": "The school confirmed your Zelle payment of {{amount}} for the application fee (memo {{memo}}). Your application can now be reviewed."
+    },
+    "payer_rejected": {
+      "title": "Zelle payment not received",
+      "body": "{{school}} could not find your Zelle payment of {{amount}} (memo {{memo}}). Reason: {{reason}} If you did send it, check your bank app and contact the school."
     }
   }
 }

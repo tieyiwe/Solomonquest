@@ -34,6 +34,7 @@ import {
   signInUrl,
 } from "../lib/admissionApproval";
 import { logPlatformAction } from "../lib/auditLog";
+import { loadZelleSettings } from "../lib/zellePayments";
 
 /**
  * Admissions settings and the application-fee flow.
@@ -112,6 +113,15 @@ async function loadStripeReadiness(schoolId: string) {
   };
 }
 
+/** Zelle on for this school (zelle-payments.sql); false when not set up. */
+async function zelleOn(schoolId: string): Promise<boolean> {
+  try {
+    return (await loadZelleSettings(schoolId)).enabled;
+  } catch {
+    return false;
+  }
+}
+
 // ─── Public: programs, prices and the application fee ───────────────────────
 router.get("/schools/:id/admissions/public", async (req, res): Promise<void> => {
   const schoolId = paramId(req.params.id);
@@ -126,11 +136,13 @@ router.get("/schools/:id/admissions/public", async (req, res): Promise<void> => 
     return;
   }
 
-  const [{ data: programs }, { data: plans }, settings, { data: overrides }] = await Promise.all([
+  const [{ data: programs }, { data: plans }, settings, { data: overrides }, stripe, zelle] = await Promise.all([
     supabaseAdmin.from("programs").select("id, name, code, description, level, is_active").eq("school_id", schoolId).order("name"),
     supabaseAdmin.from("tuition_plans").select("*").eq("school_id", schoolId).not("program_id", "is", null),
     loadSchoolAdmissionSettings(schoolId),
     supabaseAdmin.from("program_admission_settings").select("program_id, application_fee_cents").eq("school_id", schoolId),
+    loadStripeReadiness(schoolId),
+    zelleOn(schoolId),
   ]);
 
   const planByProgram = new Map((plans ?? []).map((p) => [p.program_id as string, p as Record<string, unknown>]));
@@ -140,6 +152,8 @@ router.get("/schools/:id/admissions/public", async (req, res): Promise<void> => 
 
   res.json({
     applicationFee: { required: schoolFee.required, amountCents: schoolFee.amountCents, currency: schoolFee.currency },
+    // How an application fee can be paid: card (Stripe) and/or Zelle (USD only).
+    paymentOptions: { card: stripe.view.ready, zelle: zelle && schoolFee.currency === "usd" },
     programs: (programs ?? [])
       .filter((p) => p.is_active !== false)
       .map((p) => {
@@ -162,12 +176,13 @@ router.get("/admissions/settings", requireAuth, async (req: AuthenticatedRequest
   const schoolId = requireSchoolAdmin(req, res);
   if (!schoolId) return;
 
-  const [settings, stripe, { data: programs }, { data: overrides }, { data: plans }] = await Promise.all([
+  const [settings, stripe, { data: programs }, { data: overrides }, { data: plans }, zelle] = await Promise.all([
     loadSchoolAdmissionSettings(schoolId),
     loadStripeReadiness(schoolId),
     supabaseAdmin.from("programs").select("id, name, is_active").eq("school_id", schoolId).order("name"),
     supabaseAdmin.from("program_admission_settings").select("*").eq("school_id", schoolId),
     supabaseAdmin.from("tuition_plans").select("*").eq("school_id", schoolId).not("program_id", "is", null),
+    zelleOn(schoolId),
   ]);
 
   const overrideByProgram = new Map((overrides ?? []).map((o) => [o.program_id as string, o as Record<string, unknown>]));
@@ -177,6 +192,8 @@ router.get("/admissions/settings", requireAuth, async (req: AuthenticatedRequest
   res.json({
     fee: { enabled: fee?.enabled ?? false, amountCents: fee?.amountCents ?? 0, currency: fee?.currency ?? "usd" },
     stripe: stripe.view,
+    // A fee can also be collected by Zelle (US dollars only).
+    zelle: { enabled: zelle },
     details: detailsFromRow(settings),
     isDefaultDetails: !settings || (settings.congrats_message == null && settings.congrats_headline == null),
     defaults: DEFAULT_ADMISSION_DETAILS,
@@ -226,13 +243,15 @@ router.put("/admissions/settings/fee", requireAuth, async (req: AuthenticatedReq
 
   if (body.enabled === true) {
     const { readiness, view } = await loadStripeReadiness(schoolId);
-    if (!stripeReadyForFees(readiness)) {
+    // Zelle (US dollars only) is enough on its own: payers report, the school confirms.
+    const zelleReady = currency === "usd" && (await zelleOn(schoolId));
+    if (!stripeReadyForFees(readiness) && !zelleReady) {
       res.status(409).json({
         code: "stripe_not_ready",
         stripe: view,
         error: !readiness.platformConfigured
-          ? "Online payments aren't available on this platform yet, so a paid application fee can't be turned on."
-          : "Connect your school's Stripe account (and finish Stripe's setup so it can take card payments) before charging an application fee.",
+          ? "Online payments aren't available on this platform yet. To charge an application fee in US dollars, turn on Zelle in Accounting > Settings first."
+          : "Connect your school's Stripe account (and finish Stripe's setup so it can take card payments), or turn on Zelle in Accounting > Settings for a US dollar fee, before charging an application fee.",
       });
       return;
     }
@@ -436,10 +455,12 @@ async function summarize(app: Record<string, unknown>, includeAdminFields: boole
       : Promise.resolve({ data: null }),
     supabaseAdmin.from("application_course_selections").select("course_id, courses ( id, title )").eq("application_id", app.id as string),
   ]);
+  const [stripe, zelle] = await Promise.all([loadStripeReadiness(schoolId), zelleOn(schoolId)]);
   return {
     id: app.id,
     status: app.status,
     createdAt: app.created_at,
+    paymentOptions: { card: stripe.view.ready, zelle: zelle && ((app.fee_currency as string | null) ?? "usd").toLowerCase() === "usd" },
     updatedAt: app.updated_at,
     schoolId,
     schoolName: school?.name ?? null,

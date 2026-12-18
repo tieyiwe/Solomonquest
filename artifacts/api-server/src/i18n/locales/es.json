@@ -226,7 +226,8 @@
       "mobile_money": "Dinero móvil",
       "card_in_person": "Tarjeta (en persona)",
       "online": "En línea (tarjeta)",
-      "other": "Otro"
+      "other": "Otro",
+      "zelle": "Zelle"
     }
   },
   "admission": {
@@ -504,6 +505,23 @@
       "score_points": "Calificación: {{score}} / {{points}}",
       "penalty": "(incluye una penalización de {{percent}} % por retraso)",
       "feedback": "Su docente dejó comentarios."
+    }
+  },
+  "zelle": {
+    "admin_reported": {
+      "title": "Pago por Zelle por confirmar: {{amount}}",
+      "body": "{{payer}} indica que envió {{amount}} por Zelle para la matrícula, con el código {{memo}} en el memo. Revise su banco y luego confírmelo o márquelo como no recibido en Contabilidad.",
+      "body_parent": "{{payer}} indica que envió {{amount}} por Zelle para la matrícula de {{student}}, con el código {{memo}} en el memo. Revise su banco y luego confírmelo o márquelo como no recibido en Contabilidad.",
+      "body_fee": "{{payer}} indica que envió la tarifa de solicitud de {{amount}} por Zelle, con el código {{memo}} en el memo. Revise su banco y luego confírmelo o márquelo como no recibido en Contabilidad."
+    },
+    "payer_confirmed": {
+      "title": "Pago por Zelle confirmado: {{amount}}",
+      "body_child": "La escuela confirmó su pago por Zelle de {{amount}} para {{student}} (código {{memo}}). El recibo está listo.",
+      "body_fee": "La escuela confirmó su pago por Zelle de {{amount}} de la tarifa de solicitud (código {{memo}}). Su solicitud ya puede revisarse."
+    },
+    "payer_rejected": {
+      "title": "Pago por Zelle no recibido",
+      "body": "{{school}} no encontró su pago por Zelle de {{amount}} (código {{memo}}). Motivo: {{reason}} Si lo envió, revise la app de su banco y comuníquese con la escuela."
     }
   }
 }

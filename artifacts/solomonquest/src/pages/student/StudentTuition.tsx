@@ -14,6 +14,7 @@ import { t, hasKey, getLocale } from "@/i18n";
 import { formatDate, formatMoneyCents } from "@/i18n/format";
 import { BalanceSummary, PaymentHistory, PaymentInstructions } from "@/components/accounting/TuitionStatementView";
 import type { StatementPayload } from "@/components/accounting/shared";
+import { ZellePayPanel } from "@/components/payments/zelle/ZellePayPanel";
 
 // Shape of GET /tuition-payments/me (mapPayment in routes/tuition.ts).
 interface Installment {
@@ -155,6 +156,13 @@ export default function StudentTuition() {
               <>
                 <BalanceSummary data={statement} />
                 <PaymentInstructions data={statement} />
+                <ZellePayPanel
+                  purpose="tuition"
+                  onChanged={() => {
+                    queryClient.invalidateQueries({ queryKey: ["tuition-statement-me"] });
+                    queryClient.invalidateQueries({ queryKey: ["tuition-payments-me"] });
+                  }}
+                />
               </>
             ) : (
               <div className="grid gap-4 sm:grid-cols-3">
