@@ -251,22 +251,22 @@ function SchoolSpotlightSlide({ school }: { school: SpotlightSchool }) {
           )}
         </div>
         <div className="space-y-4 p-5 sm:p-6">
-          <div className="-mt-12 flex items-end gap-4">
+          <div className="flex items-start gap-4">
             {school.logoUrl ? (
               <SafeImage
                 src={sizedImageUrl(school.logoUrl, 128)}
                 alt=""
-                className="h-16 w-16 shrink-0 rounded-2xl border-4 border-paper-card bg-white object-contain p-1"
+                className="-mt-12 h-16 w-16 shrink-0 rounded-2xl border-4 border-paper-card bg-white object-contain p-1"
               />
             ) : (
               <span
-                className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-4 border-paper-card font-serif text-base font-semibold text-white"
+                className="-mt-12 flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-4 border-paper-card font-serif text-base font-semibold text-white"
                 style={{ background: color }}
               >
                 {initials}
               </span>
             )}
-            <div className="min-w-0 pb-1">
+            <div className="min-w-0 pt-0.5">
               <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-gold-ink">{t("public.slides.school.eyebrow")}</p>
               <p className="font-serif text-lg font-semibold leading-tight text-ink sm:text-xl break-words">{school.name}</p>
             </div>
