@@ -97,7 +97,7 @@
     "errPoints": "Los puntos deben ser un número entero de 0 a 10.000.",
     "pointsFromRubric": "Lo fija el total de la rúbrica.",
     "publishLabel": "Publicada",
-    "publishHint": "Los estudiantes ven las tareas publicadas y reciben un aviso cuando se publica una."
+    "publishHint": "Los estudiantes ven las tareas publicadas y reciben un aviso cuando cada una se abre (de inmediato si no hay fecha de inicio)."
   },
   "list": {
     "video": "Video",

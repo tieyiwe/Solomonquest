@@ -97,7 +97,7 @@
     "errPoints": "Alama lazima ziwe namba kamili kuanzia 0 hadi 10,000.",
     "pointsFromRubric": "Huwekwa na jumla ya rubriki.",
     "publishLabel": "Imechapishwa",
-    "publishHint": "Wanafunzi huona kazi zilizochapishwa na hupewa taarifa kazi inapochapishwa."
+    "publishHint": "Wanafunzi wanaona kazi zilizochapishwa na wanaarifiwa kila moja inapofunguliwa (mara moja kama hakuna tarehe ya kuanza)."
   },
   "list": {
     "video": "Video",
