@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "./logger";
+import { restFetch } from "./restFetch";
 
 const supabaseUrl =
   process.env.SUPABASE_URL ??
@@ -38,6 +39,9 @@ function makeClient(url: string, key: string): SupabaseClient {
   }
   return createClient(url, key, {
     auth: { autoRefreshToken: false, persistSession: false },
+    // Pages reads past Supabase's max-rows cap and splits over-long in()
+    // filters (see restFetch.ts).
+    global: { fetch: restFetch },
   });
 }
 
