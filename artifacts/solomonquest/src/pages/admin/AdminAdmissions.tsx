@@ -671,7 +671,7 @@ export default function AdminAdmissions() {
       } else if (err instanceof ApiError && err.code === "applicant_in_other_school") {
         const app = (applications as Application[] | undefined)?.find((a) => a.id === id);
         setTransferAsk({ id, notes, opts, name: app?.applicantName || t("admin.admissions.confirm.theStudent") });
-      } else if (err instanceof ApiError && (err.code === "applicant_is_staff_elsewhere" || err.code === "applicant_missing" || err.code === "already_approved")) {
+      } else if (err instanceof ApiError && (err.code === "applicant_is_staff_elsewhere" || err.code === "applicant_missing" || err.code === "already_approved" || err.code === "program_deleted")) {
         toast.error(t(`admin.admissions.blocked.${err.code}`));
       } else {
         toast.error((err as Error).message || t("admin.admissions.updateFailed"));

@@ -191,7 +191,8 @@
     "blocked": {
       "applicant_is_staff_elsewhere": "This applicant's account is a staff or parent account at another school, so it can't be admitted here. Ask them to apply with a different email address.",
       "applicant_missing": "The applicant's account no longer exists, so they can't be admitted.",
-      "already_approved": "This application is already approved and the student is enrolled. Manage the student from Users instead."
+      "already_approved": "This application is already approved and the student is enrolled. Manage the student from Users instead.",
+      "program_deleted": "This program is in Deleted programs. Restore it first."
     },
     "transfer": {
       "title": "Move {{name}} to your school?",
@@ -1247,7 +1248,8 @@
       "restored": "“{{name}}” restored. Everyone who had access has it again.",
       "restoreFailed": "Couldn't restore the program.",
       "unavailable": "Deleted programs isn't set up on this server yet (a database update is needed). Ask your platform administrator."
-    }
+    },
+    "inBin": "This program is in Deleted programs. Restore it first."
   },
   "reminders": {
     "allTeachers": "All Teachers",

@@ -191,7 +191,8 @@
     "blocked": {
       "applicant_is_staff_elsewhere": "A conta deste candidato é de equipe ou de responsável em outra escola, então não pode ser admitida aqui. Peça que se inscreva com outro e-mail.",
       "applicant_missing": "A conta do candidato não existe mais, então não é possível admiti-lo.",
-      "already_approved": "Esta inscrição já foi aprovada e o aluno está matriculado. Gerencie o aluno em Usuários."
+      "already_approved": "Esta inscrição já foi aprovada e o aluno está matriculado. Gerencie o aluno em Usuários.",
+      "program_deleted": "Este programa está em Programas excluídos. Restaure-o primeiro."
     },
     "transfer": {
       "title": "Transferir {{name}} para a sua escola?",
@@ -1247,7 +1248,8 @@
       "restored": "“{{name}}” restaurado. Todos que tinham acesso voltaram a tê-lo.",
       "restoreFailed": "Não foi possível restaurar o programa.",
       "unavailable": "Programas excluídos ainda não está configurado neste servidor (é preciso atualizar o banco de dados). Fale com o administrador da plataforma."
-    }
+    },
+    "inBin": "Este programa está em Programas excluídos. Restaure-o primeiro."
   },
   "reminders": {
     "allTeachers": "Todos os professores",

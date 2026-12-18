@@ -620,13 +620,13 @@
       "title": "Créer un devoir vidéo à regarder en entier",
       "summary": "Assurez-vous que les élèves regardent toute une vidéo avant de pouvoir rendre le devoir.",
       "before": [
-        "Un lien direct vers la vidéo (un fichier .mp4 fonctionne le mieux) ou l'URL d'une vidéo hébergée."
+        "La vidéo sur YouTube (Visibilité : Non répertoriée) ou Google Drive (Accès général : Tous les utilisateurs disposant du lien)."
       ],
       "steps": [
         { "action": "Ouvrez Devoirs, touchez Nouveau devoir et choisissez le cours.", "where": "Devoirs > Nouveau devoir" },
         { "action": "Sous Type de devoir, choisissez Visionnage vidéo." },
-        { "action": "Collez l'URL de la vidéo. La durée est lue dans le fichier." },
-        { "action": "Activez Exiger le visionnage complet. Les élèves ne peuvent pas avancer, et Rendre reste verrouillé jusqu'à la fin de la vidéo." },
+        { "action": "Collez le lien YouTube ou Google Drive. Un aperçu s'affiche et, pour YouTube, la durée de la vidéo est remplie pour vous." },
+        { "action": "Activez Exiger le visionnage complet. Sur YouTube, les élèves ne peuvent pas avancer et Rendre reste verrouillé tant qu'ils n'ont pas regardé la vidéo. Google Drive ne transmet pas le visionnage : les élèves confirment une fois la durée de la vidéo écoulée." },
         { "action": "Ajoutez le titre, la date limite et les points, activez Publié et touchez Créer un devoir.", "tip": "Préférez des vidéos courtes. Les élèves sur téléphone vous remercieront." }
       ],
       "done": [
@@ -634,7 +634,7 @@
         "En testant comme élève, impossible de rendre avant la fin de la vidéo."
       ],
       "problems": [
-        { "q": "Les élèves peuvent encore avancer dans la vidéo.", "a": "Le blocage fonctionne mieux avec des liens .mp4 directs. Utilisez un lien vers le fichier, pas vers une page." }
+        { "q": "Les élèves peuvent encore avancer dans la vidéo.", "a": "Le blocage nécessite un lien YouTube. Google Drive ne transmet pas le visionnage : utilisez YouTube (Non répertoriée) pour les vidéos obligatoires." }
       ]
     },
     "teacher-quizzes": {

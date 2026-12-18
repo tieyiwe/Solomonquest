@@ -9,6 +9,7 @@ import { localeForEmail, msg, recipientLocale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { ensureMembership, getMembership, isMembershipRole, upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile } from "../lib/profileCache";
+import { isHiddenProgram, PROGRAM_DELETED } from "../lib/deletedPrograms";
 
 const router: IRouter = Router();
 
@@ -33,7 +34,7 @@ interface CreateInviteParams {
 
 export type CreateInviteResult =
   | { ok: true; invitation: Record<string, unknown> }
-  | { ok: false; email: string; error: string };
+  | { ok: false; email: string; error: string; code?: string };
 
 /**
  * Shared by the single-invite route and the CSV bulk-import route — same
@@ -82,6 +83,9 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
       .maybeSingle();
     if (!program) {
       return { ok: false, email, error: "Program not found" };
+    }
+    if (await isHiddenProgram(programId)) {
+      return { ok: false, email, ...PROGRAM_DELETED };
     }
   }
 
@@ -195,6 +199,10 @@ router.post(
       });
 
       if (!result.ok) {
+        if (result.code === PROGRAM_DELETED.code) {
+          res.status(409).json(PROGRAM_DELETED);
+          return;
+        }
         const status = result.error === "Program not found" || result.error === "Student not found" ? 404 : 400;
         res.status(status).json({ error: result.error });
         return;
@@ -261,7 +269,7 @@ router.post(
           invitedBy: userId ?? "",
         });
         results.push(
-          result.ok ? { email, success: true } : { email, success: false, error: result.error }
+          result.ok ? { email, success: true } : { email, success: false, error: result.error, ...(result.code ? { code: result.code } : {}) }
         );
       }
 

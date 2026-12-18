@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
 import { fetchSubmissionFileUrl, openFreshLink } from "@/lib/privateFiles";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
+import { VideoLinkField } from "@/components/video/VideoLinkField";
+import { canSaveVideoLink, parseVideoUrl } from "@/lib/videoUrl";
 import {
   useGetMyCourses,
   useListAssignments,
@@ -163,7 +165,7 @@ function parseVideoDuration(text: string): number | null {
 /**
  * Reads the video's real length in a hidden <video preload="metadata">, so
  * the server can check students' watch progress against it instead of the
- * length their own browser reports. Hosted pages (YouTube, Vimeo) and files
+ * length their own browser reports. Hosted pages (YouTube, Google Drive) and files
  * the browser can't open fail here; the teacher then types the length.
  */
 function useVideoMetadataDuration(url: string) {
@@ -451,6 +453,8 @@ function AssignmentFormDialog({
   };
 
   const isEditing = !!editAssignment;
+  // The link saved on this assignment: an older direct-file link may stay.
+  const savedVideoUrl = ((editAssignment as any)?.videoUrl as string | null | undefined) ?? null;
   const isPending = createAssignment.isPending || updateAssignment.isPending;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -471,9 +475,20 @@ function AssignmentFormDialog({
       toast.error(t("assignment.form.errVideoUrl"));
       return;
     }
+    const parsedVideo = isVideo ? parseVideoUrl(form.video_url) : null;
+    if (isVideo && (!parsedVideo || !canSaveVideoLink(form.video_url, savedVideoUrl))) {
+      toast.error(t("video.link.unsupported"));
+      return;
+    }
     const videoDuration = isVideo ? parseVideoDuration(form.video_duration) : null;
     if (isVideo && videoDuration !== null && (!Number.isFinite(videoDuration) || videoDuration <= 0 || videoDuration > MAX_VIDEO_SECONDS)) {
       toast.error(t("assignment.form.errVideoLength"));
+      return;
+    }
+    // Drive can't report watching: students confirm after the video's length
+    // has passed, so a required Drive video needs its length.
+    if (isVideo && parsedVideo?.kind === "drive" && form.require_full_watch && videoDuration === null) {
+      toast.error(t("assignment.form.errDriveLength"));
       return;
     }
 
@@ -549,7 +564,7 @@ function AssignmentFormDialog({
             onOpenChange(false);
             onSuccess();
           },
-          onError: (err: any) => toast.error(scheduleApiError(err?.data) ?? t("assignment.form.updateError")),
+          onError: (err: any) => toast.error(err?.data?.code === "unsupported_video_link" ? t("video.link.unsupported") : scheduleApiError(err?.data) ?? t("assignment.form.updateError")),
         }
       );
     } else {
@@ -568,7 +583,7 @@ function AssignmentFormDialog({
             onOpenChange(false);
             onSuccess();
           },
-          onError: (err: any) => toast.error(scheduleApiError(err?.data) ?? t("assignment.form.createError")),
+          onError: (err: any) => toast.error(err?.data?.code === "unsupported_video_link" ? t("video.link.unsupported") : scheduleApiError(err?.data) ?? t("assignment.form.createError")),
         }
       );
     }
@@ -577,7 +592,18 @@ function AssignmentFormDialog({
   const set = (key: keyof AssignmentFormData) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  const meta = useVideoMetadataDuration(open && form.assignment_type === "video" ? form.video_url : "");
+  // Only a direct file can be read by a hidden <video>; a YouTube length
+  // comes from the preview player instead (onYouTubeDuration).
+  const formVideo = form.assignment_type === "video" ? parseVideoUrl(form.video_url) : null;
+  const meta = useVideoMetadataDuration(open && formVideo?.kind === "file" ? form.video_url : "");
+  const [playerLengthFor, setPlayerLengthFor] = useState<string | null>(null);
+  const onYouTubeDuration = (seconds: number, forUrl: string) => {
+    if (!Number.isFinite(seconds) || seconds <= 0 || seconds > MAX_VIDEO_SECONDS) return;
+    const text = formatVideoDuration(seconds);
+    setForm((f) => (f.video_url.trim() !== forUrl || f.video_duration === text ? f : { ...f, video_duration: text }));
+    setPlayerLengthFor(forUrl);
+  };
+  const lengthFromPlayer = playerLengthFor !== null && playerLengthFor === form.video_url.trim();
   // A length read from the file itself always wins over a typed one. A length
   // filled in automatically for a previous link is cleared if the new link
   // can't be read, so it never sticks to the wrong video.
@@ -625,19 +651,15 @@ function AssignmentFormDialog({
           {/* Video URL + require full watch */}
           {form.assignment_type === "video" && (
             <div className="space-y-3 bg-muted/40 border border-dashed rounded-lg p-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="video_url">{t("assignment.form.videoUrl")}</Label>
-                <Input
-                  id="video_url"
-                  type="url"
-                  placeholder={t("assignment.form.videoUrlPlaceholder")}
-                  value={form.video_url}
-                  onChange={set("video_url")}
-                />
-                <p className="text-xs text-muted-foreground">
-                  {t("assignment.form.videoUrlHint")}
-                </p>
-              </div>
+              <VideoLinkField
+                id="video_url"
+                label={t("assignment.form.videoUrl")}
+                value={form.video_url}
+                onChange={(v) => setForm((f) => ({ ...f, video_url: v }))}
+                requireWatch={form.require_full_watch}
+                onDuration={onYouTubeDuration}
+                savedValue={savedVideoUrl}
+              />
               <div className="space-y-1.5">
                 <Label htmlFor="video_duration">{t("assignment.form.videoLength")}</Label>
                 <div className="flex items-center gap-2">
@@ -653,7 +675,11 @@ function AssignmentFormDialog({
                   {meta.status === "loading" && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label={t("assignment.form.readingLength")} />}
                 </div>
                 <p id="video_duration_help" className="text-xs text-muted-foreground" aria-live="polite">
-                  {meta.status === "ok"
+                  {lengthFromPlayer
+                    ? t("assignment.form.lengthFromPlayer")
+                    : formVideo?.kind === "drive"
+                    ? t("assignment.form.lengthDrive")
+                    : meta.status === "ok"
                     ? t("assignment.form.lengthRead")
                     : meta.status === "error"
                     ? t("assignment.form.lengthError")

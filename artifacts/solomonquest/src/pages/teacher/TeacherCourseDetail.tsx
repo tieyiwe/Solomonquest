@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { isVideoOrAudio, VIDEO_UPLOAD_HINT, COURSE_RESOURCE_ACCEPT } from "@/lib/uploadPolicy";
+import { isVideoOrAudio, videoUploadHint, COURSE_RESOURCE_ACCEPT } from "@/lib/uploadPolicy";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { useParams, Link, useSearch } from "wouter";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
@@ -372,7 +372,7 @@ export default function TeacherCourseDetail() {
 
   const handleFileUpload = async (file: File) => {
     if (!file) return;
-    if (isVideoOrAudio(file)) { toast.error(VIDEO_UPLOAD_HINT); return; }
+    if (isVideoOrAudio(file)) { toast.error(videoUploadHint()); return; }
     setIsUploadingResource(true);
     try {
       const filePath = `courses/${courseId}/${Date.now()}_${file.name}`;

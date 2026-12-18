@@ -304,9 +304,6 @@ export function TranscriptDocument({ studentId: studentIdProp, bare }: StudentTr
         </Button>
       </div>
 
-      {/* Share codes for a university/employer — only on the student's own page. */}
-      {!studentIdProp && !bare && <TranscriptSharePanel />}
-
       {/* Official letterhead — shown on screen too, styled like a real document header */}
       <div className="rounded-xl border-2 border-primary/15 bg-gradient-to-b from-primary/5 to-transparent px-6 py-5 print:border-b-2 print:border-black print:rounded-none print:bg-white print:px-0 print:pb-4">
         <div className="flex items-center gap-4">
@@ -398,7 +395,7 @@ export function TranscriptDocument({ studentId: studentIdProp, bare }: StudentTr
                     )}
                   </div>
 
-                  <div className="text-right space-y-1 text-sm text-muted-foreground">
+                  <div className="sm:text-right space-y-1 text-sm text-muted-foreground">
                     <div>
                       {boldCount("student.transcript.coursesLabel", transcript.courses.length)}
                     </div>
@@ -450,6 +447,11 @@ export function TranscriptDocument({ studentId: studentIdProp, bare }: StudentTr
             )}
           </>
         ) : null}
+
+      {/* Share codes for a university/employer — only on the student's own
+          page, after the grades (on a phone the form used to push the
+          transcript itself a full screen down). */}
+      {!studentIdProp && !bare && <TranscriptSharePanel />}
     </div>
   );
 

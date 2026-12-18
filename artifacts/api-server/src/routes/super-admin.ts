@@ -3,6 +3,7 @@ import { TtlCache } from "../lib/ttlCache";
 import { randomBytes } from "crypto";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { logger } from "../lib/logger";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
 import { upsertMembership } from "../lib/memberships";
@@ -801,11 +802,49 @@ router.delete(
         .eq("id", id)
         .single();
 
+      // A school owner can't be removed while they own a school (it would be
+      // left without an owner). Say which schools; with deleteOwnedSchools=1
+      // (and typed confirmation in the UI) the super admin can permanently
+      // delete those schools first — meant for test accounts.
+      const { data: owned, error: ownedErr } = await supabaseAdmin
+        .from("schools")
+        .select("id, name, deleted_at")
+        .eq("owner_id", id);
+      if (ownedErr) throw ownedErr;
+      const deleteOwnedSchools = req.query.deleteOwnedSchools === "1";
+      if ((owned ?? []).length > 0) {
+        if (!deleteOwnedSchools) {
+          res.status(409).json({
+            code: "owns_school",
+            error: "This person owns a school. Transfer ownership first, or permanently delete the school too.",
+            schools: (owned ?? []).map((s) => ({ id: s.id, name: s.name, archived: !!s.deleted_at })),
+          });
+          return;
+        }
+        for (const s of owned ?? []) {
+          const { error: schoolErr } = await supabaseAdmin.rpc("purge_school", { p_school: s.id });
+          if (schoolErr) {
+            logger.error({ err: schoolErr.message, schoolId: s.id, userId: id }, "[super-admin] purge_school before user delete failed");
+            res.status(500).json({ error: `Couldn't delete the school "${s.name}". Nothing else was changed.` });
+            return;
+          }
+          await auditLog({
+            actorId: req.userId,
+            action: "school_permanently_deleted",
+            targetType: "school",
+            targetId: s.id as string,
+            targetName: (s.name as string) ?? s.id,
+            ipAddress: req.ip,
+          });
+        }
+      }
+
       // Remove the account and everything that belongs to it. A plain auth
       // delete fails as soon as the person has any activity (submissions,
       // messages, enrolments still point at them).
       const { error: purgeErr } = await supabaseAdmin.rpc("purge_user", { p_user: id });
       if (purgeErr) {
+        logger.error({ err: purgeErr.message, code: purgeErr.code, userId: id }, "[super-admin] purge_user failed");
         const missing = /function .*purge_user|does not exist/i.test(purgeErr.message);
         const blocked = /owns a school|platform admins/i.test(purgeErr.message);
         res.status(missing ? 503 : blocked ? 409 : 500).json({
@@ -837,8 +876,8 @@ router.delete(
 
       res.json({ success: true, deleted_id: id });
     } catch (err) {
-      console.error("Delete user error:", err);
-      res.status(500).json({ error: "Internal server error" });
+      logger.error({ err: (err as { message?: string })?.message ?? String(err) }, "[super-admin] delete user failed");
+      res.status(500).json({ error: "Could not delete this user. Nothing was changed." });
     }
   }
 );

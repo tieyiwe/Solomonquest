@@ -326,7 +326,7 @@ function AddToProgramButton({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || t("admin.users.addToProgramFailed"));
+        throw new Error(err.code === "program_deleted" ? t("admin.programs.inBin") : err.error || t("admin.users.addToProgramFailed"));
       }
       toast.success(t("admin.users.enrolledInProgram", { name: studentName }));
       setProgramId("");
@@ -966,7 +966,7 @@ function InviteButton({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || err.message || t("admin.users.inviteFailed"));
+        throw new Error(err.code === "program_deleted" ? t("admin.programs.inBin") : err.error || err.message || t("admin.users.inviteFailed"));
       }
       onSent();
       toast.success(t("admin.users.invitationSent", { email: email.trim() }));
@@ -1075,6 +1075,7 @@ function InviteButton({
 interface BulkImportRowResult {
   email: string;
   success: boolean;
+  code?: string;
   error?: string;
 }
 
@@ -1247,7 +1248,7 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
                   {r.success ? (
                     <Badge variant="outline" className="text-success border-success/30 bg-success/10 shrink-0">{t("admin.users.invited")}</Badge>
                   ) : (
-                    <Badge variant="outline" className="text-destructive border-destructive/30 bg-destructive/5 shrink-0" title={r.error}>
+                    <Badge variant="outline" className="text-destructive border-destructive/30 bg-destructive/5 shrink-0" title={r.code === "program_deleted" ? t("admin.programs.inBin") : r.error}>
                       {t("admin.users.failed")}
                     </Badge>
                   )}

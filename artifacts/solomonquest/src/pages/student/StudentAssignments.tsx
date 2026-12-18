@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_LABEL } from "@/lib/uploadPolicy";
 import { Link } from "wouter";
 import { StudentLayout } from "@/components/layout/StudentLayout";
 import { supabase } from "@/lib/supabase";
-import { RequiredVideoPlayer } from "@/components/video/RequiredVideoPlayer";
+import { VideoPlayer } from "@/components/video/VideoPlayer";
 import {
   useListPendingAssignments,
   useSubmitAssignment,
@@ -45,6 +45,8 @@ import {
   Lock,
   Upload,
   Send,
+  Camera,
+  RotateCcw,
 } from "lucide-react";
 import { isPast, isToday, isWithinInterval, addDays, isValid } from "date-fns";
 import { t } from "@/i18n";
@@ -54,7 +56,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/common/States";
 import PageHeader from "@/components/layout/PageHeader";
-import { formatScheduleDate } from "@/components/assignments/Schedule";
+import { Progress } from "@/components/ui/progress";
+import { DesktopSuggestion } from "@/components/common/DesktopSuggestion";
+import { useKeyboardSafeDialogStyle } from "@/hooks/use-keyboard-safe-dialog";
+import { formatScheduleDate, NotOpenYetNotice } from "@/components/assignments/Schedule";
 
 type DuePriority = "overdue" | "today" | "soon" | "future" | "none";
 
@@ -74,7 +79,7 @@ interface LateInfo {
   latePenaltyPercent?: number;
 }
 
-function lateInfo(a: unknown): LateInfo {
+export function lateInfo(a: unknown): LateInfo {
   return (a ?? {}) as LateInfo;
 }
 
@@ -86,7 +91,7 @@ function effectiveCutoff(info: LateInfo): string | null {
 }
 
 /** Why the student can no longer submit, or null. */
-function submissionClosedReason(a: { dueDate?: string | null }, info: LateInfo): string | null {
+export function submissionClosedReason(a: { dueDate?: string | null }, info: LateInfo): string | null {
   const now = Date.now();
   const cutoff = effectiveCutoff(info);
   if (cutoff && now > new Date(cutoff).getTime()) return t("student.assignments.closedCutoff");
@@ -117,7 +122,7 @@ export function submitErrorMessage(err: unknown): string {
     : t("student.assignments.submitFailed");
 }
 
-function getDuePriority(dueDate?: string | null): DuePriority {
+export function getDuePriority(dueDate?: string | null): DuePriority {
   if (!dueDate) return "none";
   const date = new Date(dueDate);
   if (!isValid(date)) return "none";
@@ -127,7 +132,7 @@ function getDuePriority(dueDate?: string | null): DuePriority {
   return "future";
 }
 
-function DueDateBadge({ dueDate, extended, done }: { dueDate?: string | null; extended?: boolean; done?: boolean }) {
+export function DueDateBadge({ dueDate, extended, done }: { dueDate?: string | null; extended?: boolean; done?: boolean }) {
   if (!dueDate) return <span className="text-xs text-muted-foreground">{t("student.assignments.noDueDate")}</span>;
   const date = new Date(dueDate);
   if (!isValid(date)) return <span className="text-xs text-muted-foreground">{t("student.assignments.noDueDate")}</span>;
@@ -161,6 +166,76 @@ function DueDateBadge({ dueDate, extended, done }: { dueDate?: string | null; ex
   );
 }
 
+const DRAFT_PREFIX = "sq_draft:assignment:";
+/** Past this many characters of typed answer, a phone suggests a laptop keyboard. */
+const LONG_ANSWER_CHARS = 600;
+
+function readDraft(id: string): string {
+  try {
+    return localStorage.getItem(DRAFT_PREFIX + id) ?? "";
+  } catch {
+    return "";
+  }
+}
+function writeDraft(id: string, text: string) {
+  try {
+    if (text.trim()) localStorage.setItem(DRAFT_PREFIX + id, text);
+    else localStorage.removeItem(DRAFT_PREFIX + id);
+  } catch {
+    /* storage unavailable: no draft kept */
+  }
+}
+
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Touch devices get a "Take a photo" shortcut (the file picker offers the camera too). */
+function isTouchDevice(): boolean {
+  try {
+    return typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+  } catch {
+    return false;
+  }
+}
+
+type UploadResult = { filePath: string | null; fileUrl: string | null; fileName: string };
+
+/** POST the file with upload progress (fetch can't report it). */
+function uploadWithProgress(
+  url: string,
+  file: File,
+  token: string | undefined,
+  onProgress: (pct: number) => void,
+  register: (xhr: XMLHttpRequest) => void,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    register(xhr);
+    xhr.open("POST", url);
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100)));
+    };
+    xhr.onload = () => {
+      let body: Record<string, unknown> = {};
+      try {
+        body = JSON.parse(xhr.responseText || "{}");
+      } catch {
+        /* non-JSON error page */
+      }
+      resolve({ status: xhr.status, body });
+    };
+    xhr.onerror = () => reject(new Error("network"));
+    xhr.onabort = () => reject(new Error("aborted"));
+    const form = new FormData();
+    form.append("file", file);
+    xhr.send(form);
+  });
+}
+
 export function SubmitDialog({
   assignment,
   onClose,
@@ -171,44 +246,97 @@ export function SubmitDialog({
   const queryClient = useQueryClient();
   const submitAssignment = useSubmitAssignment();
   const [fileUrl, setFileUrl] = useState("");
-  const [comment, setComment] = useState("");
+  // The note is kept as a draft on this device, so closing the sheet (or the
+  // phone locking) doesn't lose a half-written answer.
+  const [comment, setComment] = useState(() => readDraft(assignment.id));
   // An actual uploaded file (POST /assignments/:id/submissions/upload) —
   // before this the only option was pasting a link.
-  const [attached, setAttached] = useState<{ filePath: string | null; fileUrl: string | null; fileName: string } | null>(null);
+  const [attached, setAttached] = useState<(UploadResult & { size: number | null }) | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [uploadError, setUploadError] = useState<{ message: string; file: File | null } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const xhrRef = useRef<XMLHttpRequest | null>(null);
+  const touch = isTouchDevice();
+  // iPhone keyboard: keep the sheet (and its Submit footer) in the visible area.
+  const keyboardStyle = useKeyboardSafeDialogStyle();
+
+  useEffect(() => {
+    writeDraft(assignment.id, comment);
+  }, [assignment.id, comment]);
+
+  // Leaving mid-upload aborts it.
+  useEffect(() => () => xhrRef.current?.abort(), []);
+
+  const pick = (camera: boolean) => {
+    const el = fileInput.current;
+    if (!el) return;
+    if (camera) {
+      el.setAttribute("capture", "environment");
+      el.setAttribute("accept", "image/*");
+    } else {
+      el.removeAttribute("capture");
+      el.removeAttribute("accept");
+    }
+    el.value = "";
+    el.click();
+  };
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
+    setUploadError(null);
     if (file.size > ATTACHMENT_MAX_BYTES) {
-      toast.error(t("student.assignments.fileTooBig", { max: ATTACHMENT_MAX_LABEL }));
+      setUploadError({ message: t("student.assignments.fileTooBig", { max: ATTACHMENT_MAX_LABEL }), file: null });
+      return;
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setUploadError({ message: t("student.assignments.uploadOffline"), file });
       return;
     }
     setUploading(true);
+    setProgress(0);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const form = new FormData();
-      form.append("file", file);
-      const res = await fetch(`/api/assignments/${assignment.id}/submissions/upload`, {
-        method: "POST",
-        headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
-        body: form,
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(
-          res.status === 413
+      const { status, body } = await uploadWithProgress(
+        `/api/assignments/${assignment.id}/submissions/upload`,
+        file,
+        session?.access_token,
+        setProgress,
+        (xhr) => (xhrRef.current = xhr),
+      );
+      if (status < 200 || status >= 300) {
+        // Too big / wrong type: retrying the same file can't help.
+        const permanent = status === 413 || status === 422;
+        const code = typeof body.code === "string" ? body.code : null;
+        const message =
+          status === 413
             ? t("student.assignments.fileTooBig", { max: ATTACHMENT_MAX_LABEL })
-            : res.status === 422
+            : status === 422
             ? t("student.assignments.fileRejected")
-            : submitErrorMessage({ data: body })
-        );
+            : code && SUBMIT_ERROR_CODES.includes(code)
+            ? submitErrorMessage({ data: body })
+            : t("student.assignments.uploadFailed");
+        setUploadError({ message, file: permanent || code ? null : file });
+        return;
       }
+      setProgress(100);
       // filePath is what gets stored (the bucket is private); fileUrl is a
       // short-lived signed link, kept for older API versions.
-      setAttached({ filePath: body.filePath ?? null, fileUrl: body.fileUrl ?? null, fileName: body.fileName ?? file.name });
+      setAttached({
+        filePath: (body.filePath as string | undefined) ?? null,
+        fileUrl: (body.fileUrl as string | undefined) ?? null,
+        fileName: (body.fileName as string | undefined) ?? file.name,
+        size: file.size,
+      });
     } catch (err: any) {
-      toast.error(err.message || t("student.assignments.uploadFailed"));
+      if (err?.message === "aborted") return;
+      // Network drop (or anything unexpected): the same file can be retried.
+      setUploadError({
+        message: navigator.onLine === false ? t("student.assignments.uploadOffline") : t("student.assignments.uploadFailed"),
+        file,
+      });
     } finally {
+      xhrRef.current = null;
       setUploading(false);
     }
   };
@@ -268,14 +396,18 @@ export function SubmitDialog({
       {
         onSuccess: () => {
           setSubmitted(true);
+          writeDraft(assignment.id, "");
           queryClient.invalidateQueries({ queryKey: getListPendingAssignmentsQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetStudentStatsQueryKey() });
           // The course list shows the submitted / graded state.
           if (assignment.courseId) queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey(assignment.courseId) });
-          setTimeout(onClose, 2000);
         },
         onError: (err: unknown) => {
-          toast.error(submitErrorMessage(err));
+          toast.error(
+            typeof navigator !== "undefined" && navigator.onLine === false
+              ? t("student.assignments.submitOffline")
+              : submitErrorMessage(err)
+          );
         },
       }
     );
@@ -289,30 +421,41 @@ export function SubmitDialog({
   if (submitted) {
     return (
       <DialogContent className="max-w-md">
-        <div className="flex flex-col items-center justify-center py-10 text-center gap-4">
+        <div className="flex flex-col items-center justify-center py-8 text-center gap-4" role="status" aria-live="polite">
           <div className="h-20 w-20 rounded-full bg-success/10 flex items-center justify-center">
-            <CheckCircle2 className="h-10 w-10 text-success" />
+            <CheckCircle2 className="h-10 w-10 text-success" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="text-xl font-bold text-foreground">{t("student.assignments.submittedTitle")}</h3>
+            <DialogTitle className="text-xl font-bold text-foreground">{t("student.assignments.submittedTitle")}</DialogTitle>
             <p className="text-muted-foreground mt-1 text-sm">
               {t("student.assignments.submittedBodyBefore")}<strong>{assignment.title}</strong>{t("student.assignments.submittedBodyAfter")}
             </p>
+            {attached && (
+              <p className="mt-2 text-xs text-muted-foreground break-all">{t("student.assignments.submittedFile", { name: attached.fileName })}</p>
+            )}
           </div>
+          <Button onClick={onClose} className="min-w-32">{t("common.done")}</Button>
         </div>
       </DialogContent>
     );
   }
 
+  // Start date still ahead: the sheet explains when it opens; nothing to hand in yet.
+  const notOpen = (assignment as { notOpenYet?: boolean }).notOpenYet === true;
+  const opensAt = (assignment as { opensAt?: string | null }).opensAt ?? null;
+  const showForm = !notOpen && (!isVideoType || !requireFullWatch || videoWatched);
+
   return (
-    <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-      <DialogHeader>
+    // Phones: a near full-screen sheet whose body scrolls under a fixed
+    // header and a footer that keeps "Submit" in reach.
+    <DialogContent style={keyboardStyle} className="max-w-lg p-0 gap-0 flex flex-col overflow-hidden max-h-[calc(100dvh-1rem)] sm:max-h-[90vh]">
+      <DialogHeader className="px-5 pt-5 pb-3 pr-12 sm:px-6 sm:pr-12 border-b text-left">
         <div className="flex items-start gap-3">
-          <div className={`h-10 w-10 rounded-lg flex items-center justify-center shrink-0 ${isVideoType ? "bg-primary/10" : "bg-primary/10"}`}>
+          <div className="h-10 w-10 rounded-lg flex items-center justify-center shrink-0 bg-primary/10" aria-hidden="true">
             {isVideoType ? <Video className="h-5 w-5 text-primary" /> : <FileText className="h-5 w-5 text-primary" />}
           </div>
-          <div>
-            <DialogTitle className="leading-tight">{assignment.title}</DialogTitle>
+          <div className="min-w-0">
+            <DialogTitle className="leading-tight break-words">{assignment.title}</DialogTitle>
             {assignment.courseTitle && (
               <p className="text-sm text-primary font-medium mt-0.5">{assignment.courseTitle}</p>
             )}
@@ -320,11 +463,12 @@ export function SubmitDialog({
         </div>
       </DialogHeader>
 
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 space-y-4">
       {/* Due date banner */}
       {assignment.dueDate && isValid(new Date(assignment.dueDate)) && (
         <div
           className={cn(
-            "flex items-center gap-2 text-sm font-medium px-3 py-2 rounded-lg",
+            "flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium px-3 py-2 rounded-lg",
             priority === "overdue"
               ? "bg-destructive/10 text-destructive"
               : priority === "today"
@@ -332,7 +476,8 @@ export function SubmitDialog({
               : "bg-muted/50 text-muted-foreground"
           )}
         >
-          <Clock className="h-4 w-4 shrink-0" />
+          <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
           {t(
             priority === "overdue" ? "student.assignments.banner.overdueSince" : info.extendedDueDate ? "student.assignments.banner.extendedTo" : "student.assignments.banner.due",
             {
@@ -342,8 +487,9 @@ export function SubmitDialog({
               }),
             },
           )}
+          </span>
           {assignment.pointsPossible != null && (
-            <span className="ml-auto font-semibold">{t("student.assignments.pts", { count: assignment.pointsPossible })}</span>
+            <span className="font-semibold">{t("student.assignments.pts", { count: assignment.pointsPossible })}</span>
           )}
         </div>
       )}
@@ -373,40 +519,46 @@ export function SubmitDialog({
             {t("student.assignments.instructions")}
           </p>
           {assignment.description && (
-            <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">{assignment.description}</p>
+            <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">{assignment.description}</p>
           )}
           {instructions && (
-            <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">{instructions}</p>
+            <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">{instructions}</p>
           )}
           {handoutUrl && /^https?:\/\//i.test(handoutUrl) && (
             <a
               href={handoutUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline break-all"
+              className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-primary hover:underline break-all"
             >
-              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+              <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {t("student.assignments.openHandout")}
             </a>
           )}
         </div>
       )}
 
+      {notOpen && <NotOpenYetNotice opensAt={opensAt} kind="assignment" />}
+
       {/* Video player for video assignments */}
-      {isVideoType && videoUrl && (
+      {!notOpen && isVideoType && videoUrl && (
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground/80">
-            <Video className="h-4 w-4 text-primary" />
+          <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground/80">
+            <Video className="h-4 w-4 text-primary" aria-hidden="true" />
             {t("student.assignments.watchVideo")}
             {requireFullWatch && (
-              <span className="flex items-center gap-1 text-xs text-warning font-normal ml-auto">
-                <Lock className="h-3 w-3" /> {t("student.assignments.mustWatch")}
+              <span className="flex items-center gap-1 text-xs text-warning font-normal sm:ml-auto">
+                <Lock className="h-3 w-3" aria-hidden="true" /> {t("student.assignments.mustWatch")}
               </span>
             )}
           </div>
-          <RequiredVideoPlayer
-            src={videoUrl}
+          <VideoPlayer
+            url={videoUrl}
+            title={assignment.title}
+            requireWatch={requireFullWatch}
+            fileAlwaysRequired
             assignmentId={assignment.id}
+            knownDurationSeconds={(assignment as any).videoDurationSeconds ?? null}
             onComplete={() => setVideoWatched(true)}
           />
           {requireFullWatch && !videoWatched && (
@@ -415,8 +567,8 @@ export function SubmitDialog({
             </p>
           )}
           {videoWatched && (
-            <div className="flex items-center gap-2 text-xs text-success font-semibold bg-success/10 border border-success/30 rounded-lg px-3 py-2">
-              <CheckCircle2 className="h-4 w-4" />
+            <div className="flex items-center gap-2 text-xs text-success font-semibold bg-success/10 border border-success/30 rounded-lg px-3 py-2" role="status">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               {t("student.assignments.videoWatched")}
             </div>
           )}
@@ -424,45 +576,98 @@ export function SubmitDialog({
       )}
 
       {/* Submission inputs (hidden for video-only if requireFullWatch but no extra submission) */}
-      {(!isVideoType || !requireFullWatch || videoWatched) && (
+      {showForm && (
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="submission_file" className="flex items-center gap-1.5">
-              <Upload className="h-3.5 w-3.5" />
+            <Label htmlFor="submission_file" className="flex flex-wrap items-center gap-1.5">
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               {t("student.assignments.uploadFile")}
               <span className="text-muted-foreground font-normal text-xs">{t("student.assignments.optionalMax", { max: ATTACHMENT_MAX_LABEL })}</span>
             </Label>
+            {/* One file input; the buttons below open it as a file picker or
+                straight to the camera. */}
+            <input
+              ref={fileInput}
+              id="submission_file"
+              type="file"
+              className="sr-only"
+              tabIndex={-1}
+              disabled={uploading}
+              onChange={(e) => handleFile(e.target.files?.[0])}
+            />
             {attached ? (
-              <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
-                <span className="truncate">{attached.fileName}</span>
+              <div className="flex items-center gap-3 rounded-lg border bg-success/5 border-success/30 px-3 py-2 text-sm" data-testid="attached-file">
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-success" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium break-all line-clamp-2">{attached.fileName}</span>
+                  {attached.size != null && <span className="block text-xs text-muted-foreground">{formatBytes(attached.size)}</span>}
+                </span>
                 <Button type="button" variant="ghost" size="sm" onClick={() => setAttached(null)}>
                   {t("common.remove")}
                 </Button>
               </div>
+            ) : uploading ? (
+              <div className="rounded-lg border px-3 py-3 space-y-2" role="status" aria-live="polite">
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span className="flex items-center gap-2 text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    {t("student.assignments.uploadingPct", { pct: progress })}
+                  </span>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => xhrRef.current?.abort()}>
+                    {t("common.cancel")}
+                  </Button>
+                </div>
+                <Progress value={progress} className="h-1.5" aria-label={t("student.assignments.uploading")} />
+              </div>
             ) : (
-              <Input
-                id="submission_file"
-                type="file"
-                disabled={uploading}
-                onChange={(e) => handleFile(e.target.files?.[0])}
-              />
+              <div className={cn("grid gap-2", touch && "grid-cols-2")}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => pick(false)}
+                  className="h-auto min-h-14 flex-col gap-0.5 border-dashed py-3 whitespace-normal"
+                >
+                  <span className="flex items-center gap-2 font-semibold"><Upload className="h-4 w-4" aria-hidden="true" /> {t("student.assignments.chooseFile")}</span>
+                  <span className="text-xs font-normal text-muted-foreground">{t("student.assignments.chooseFileHint", { max: ATTACHMENT_MAX_LABEL })}</span>
+                </Button>
+                {touch && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => pick(true)}
+                    className="h-auto min-h-14 flex-col gap-0.5 border-dashed py-3 whitespace-normal"
+                  >
+                    <span className="flex items-center gap-2 font-semibold"><Camera className="h-4 w-4" aria-hidden="true" /> {t("student.assignments.takePhoto")}</span>
+                    <span className="text-xs font-normal text-muted-foreground">{t("student.assignments.takePhotoHint")}</span>
+                  </Button>
+                )}
+              </div>
             )}
-            {uploading && (
-              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                <Loader2 className="h-3 w-3 animate-spin" /> {t("student.assignments.uploading")}
-              </p>
+            {uploadError && !uploading && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert" data-testid="upload-error">
+                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1 break-words">{uploadError.message}</span>
+                {uploadError.file && (
+                  <Button type="button" variant="outline" size="sm" className="bg-card" onClick={() => handleFile(uploadError.file ?? undefined)}>
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> {t("common.retry")}
+                  </Button>
+                )}
+              </div>
             )}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="file_url" className="flex items-center gap-1.5">
-              <Upload className="h-3.5 w-3.5" />
+            <Label htmlFor="file_url" className="flex flex-wrap items-center gap-1.5">
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               {t("student.assignments.orPasteLink")}
               {!isVideoType && <span className="text-muted-foreground font-normal text-xs">{t("student.assignments.optionalParen")}</span>}
             </Label>
             <Input
               id="file_url"
               type="url"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
               placeholder={t("student.assignments.linkPlaceholder")}
               value={fileUrl}
               onChange={(e) => setFileUrl(e.target.value)}
@@ -480,27 +685,36 @@ export function SubmitDialog({
             <Textarea
               id="comment"
               placeholder={t("student.assignments.notePlaceholder")}
-              className="min-h-[80px] resize-none text-sm"
+              className="min-h-[96px] resize-y"
               value={comment}
               onChange={(e) => setComment(e.target.value)}
             />
+            {comment.trim() && (
+              <p className="text-xs text-muted-foreground">{t("student.assignments.draftKept")}</p>
+            )}
           </div>
+
+          {/* Long written answers: suggest a laptop keyboard, never require it. */}
+          {comment.length >= LONG_ANSWER_CHARS && (
+            <DesktopSuggestion id={`assignment-writing:${assignment.id}`} reason={t("student.assignments.longAnswerHint")} />
+          )}
         </div>
       )}
+      </div>
 
-      <DialogFooter className="gap-2">
-        <Button variant="outline" onClick={onClose}>
+      <DialogFooter className="flex-row gap-2 sm:space-x-0 border-t bg-background px-5 py-3 sm:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <Button variant="outline" onClick={onClose} className="shrink-0">
           {t("common.cancel")}
         </Button>
         <Button
           onClick={handleSubmit}
-          disabled={submitAssignment.isPending || !canSubmit || uploading || !!closedReason}
-          className="gap-2"
+          disabled={submitAssignment.isPending || !canSubmit || uploading || !!closedReason || notOpen}
+          className="gap-2 flex-1 sm:flex-none"
         >
           {submitAssignment.isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
           ) : (
-            <Send className="h-4 w-4" />
+            <Send className="h-4 w-4" aria-hidden="true" />
           )}
           {t("student.assignments.submitToTeacher")}
         </Button>

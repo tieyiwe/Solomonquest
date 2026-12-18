@@ -620,13 +620,13 @@
       "title": "Crie uma tarefa de vídeo de visualização obrigatória",
       "summary": "Garanta que os alunos assistam ao vídeo inteiro antes de poderem entregar.",
       "before": [
-        "Um link direto do vídeo (arquivo .mp4 funciona melhor) ou a URL de um vídeo hospedado."
+        "O vídeo no YouTube (Visibilidade: Não listado) ou no Google Drive (Acesso geral: Qualquer pessoa com o link)."
       ],
       "steps": [
         { "action": "Abra Tarefas, toque em Nova tarefa e escolha o curso.", "where": "Tarefas > Nova tarefa" },
         { "action": "Em Tipo de tarefa, escolha Assistir a vídeo." },
-        { "action": "Cole a URL do vídeo. A duração é lida do próprio arquivo." },
-        { "action": "Ative Exigir que assista ao vídeo inteiro. Os alunos não conseguem avançar o vídeo, e Entregar fica bloqueado até o fim." },
+        { "action": "Cole o link do YouTube ou do Google Drive. Aparece uma pré-visualização e, no YouTube, a duração do vídeo é preenchida para você." },
+        { "action": "Ative Exigir que assista ao vídeo inteiro. No YouTube, os alunos não conseguem avançar e Entregar fica bloqueado até assistirem. O Google Drive não informa o que foi assistido: os alunos confirmam depois que a duração do vídeo passar." },
         { "action": "Adicione título, prazo e pontos, ative Publicada e toque em Criar tarefa.", "tip": "Prefira vídeos curtos. Quem assiste pelo celular agradece." }
       ],
       "done": [
@@ -634,7 +634,7 @@
         "Num teste como aluno, não é possível entregar antes do fim do vídeo."
       ],
       "problems": [
-        { "q": "Os alunos ainda conseguem avançar o vídeo.", "a": "O bloqueio funciona melhor com links diretos .mp4. Use o link do arquivo, não o de uma página." }
+        { "q": "Os alunos ainda conseguem avançar o vídeo.", "a": "O bloqueio precisa de um link do YouTube. O Google Drive não informa o que foi assistido, então use o YouTube (Não listado) para vídeos obrigatórios." }
       ]
     },
     "teacher-quizzes": {

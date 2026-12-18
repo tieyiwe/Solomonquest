@@ -29,6 +29,10 @@ async function readableCourseIds(req: AuthenticatedRequest): Promise<string[]> {
 }
 
 router.get("/announcements", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  if (!req.schoolId) {
+    res.json([]);
+    return;
+  }
   let query = supabaseAdmin
     .from("announcements")
     .select("*")

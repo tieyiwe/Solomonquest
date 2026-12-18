@@ -77,7 +77,7 @@ export function PaymentHistory({ data }: { data: StatementPayload }) {
           <ul className="divide-y rounded-md border">
             {entries.map((e) => (
               <li key={e.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm ${e.voidedAt ? "opacity-60" : ""}`}>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-40">
                   <p className={`font-medium ${e.voidedAt ? "line-through" : ""}`}>{entryTitle(e)}</p>
                   <p className="text-xs text-muted-foreground">
                     {day(e.paidOn)}{e.receiptNumber ? ` · ${e.receiptNumber}` : ""}{e.voidedAt ? ` · ${t("accounting.statement.void")}` : ""}
@@ -101,9 +101,9 @@ export function PaymentHistory({ data }: { data: StatementPayload }) {
 function Tile({ label, value, tone, testId }: { label: string; value: string; tone?: string; testId?: string }) {
   return (
     <Card>
-      <CardContent className="pt-5 pb-4">
+      <CardContent className="px-4 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-4">
         <p className="text-xs text-muted-foreground">{label}</p>
-        <p className={`text-xl sm:text-2xl font-semibold tabular-nums ${tone ?? ""}`} data-testid={testId}>{value}</p>
+        <p className={`text-lg sm:text-2xl font-semibold tabular-nums break-words ${tone ?? ""}`} data-testid={testId}>{value}</p>
       </CardContent>
     </Card>
   );

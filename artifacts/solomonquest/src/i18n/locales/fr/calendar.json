@@ -12,5 +12,6 @@
   "title": "Calendrier",
   "description": "Échéances des devoirs, cours en direct et rappels au même endroit.",
   "empty_one": "Rien de prévu d'ici {{count}} jour.",
-  "empty_other": "Rien de prévu dans les {{count}} prochains jours."
+  "empty_other": "Rien de prévu dans les {{count}} prochains jours.",
+  "earlier": "Plus tôt"
 }

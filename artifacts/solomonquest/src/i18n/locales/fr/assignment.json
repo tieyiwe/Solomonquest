@@ -61,13 +61,11 @@
     "typeStandard": "Standard",
     "typeVideo": "Visionnage vidéo",
     "videoUrl": "URL de la vidéo *",
-    "videoUrlPlaceholder": "https://... (lien .mp4 direct ou URL de vidéo hébergée)",
-    "videoUrlHint": "Utilisez l'URL directe d'un fichier vidéo (ex. depuis Supabase Storage). Le blocage de l'avance rapide fonctionne mieux avec des liens .mp4 directs.",
     "videoLength": "Durée de la vidéo",
     "readingLength": "Lecture de la durée de la vidéo",
     "lengthRead": "Lue dans le fichier vidéo. La progression des élèves est vérifiée par rapport à cette durée.",
-    "lengthError": "Impossible de lire la durée depuis ce lien (les pages hébergées et certains fichiers la bloquent). Saisissez-la, ex. 12:30.",
-    "lengthAuto": "Remplie automatiquement depuis le fichier vidéo. La progression des élèves est vérifiée par rapport à cette durée.",
+    "lengthError": "Impossible de lire la durée depuis ce lien. Saisissez-la, ex. 12:30.",
+    "lengthAuto": "Remplie automatiquement depuis la vidéo si possible. La progression des élèves est vérifiée par rapport à cette durée.",
     "requireFullWatch": "Exiger le visionnage complet",
     "requireFullWatchHint": "Les élèves ne peuvent ni avancer ni continuer avant la fin de la vidéo",
     "titleLabel": "Titre *",
@@ -97,7 +95,10 @@
     "errPoints": "Les points doivent être un nombre entier de 0 à 10 000.",
     "pointsFromRubric": "Défini par le total de la grille.",
     "publishLabel": "Publié",
-    "publishHint": "Les élèves voient les devoirs publiés et sont avertis à leur ouverture (immédiatement s'il n'y a pas de date de début)."
+    "publishHint": "Les élèves voient les devoirs publiés et sont avertis à leur ouverture (immédiatement s'il n'y a pas de date de début).",
+    "errDriveLength": "Saisissez la durée de la vidéo : Google Drive ne la transmet pas, et les élèves confirment le visionnage une fois ce temps écoulé.",
+    "lengthFromPlayer": "Lue depuis le lecteur YouTube. La progression des élèves est vérifiée par rapport à cette durée.",
+    "lengthDrive": "Google Drive ne donne pas la durée. Saisissez-la, ex. 12:30 : les élèves pourront confirmer le visionnage une fois ce temps écoulé."
   },
   "list": {
     "video": "Vidéo",

@@ -30,6 +30,7 @@ import {
   recordLedgerEntry,
   toLite,
   voidLedgerEntry,
+  withdrawLedgerEntry,
   type LedgerRow,
 } from "../lib/tuitionLedger";
 import { buildBalanceRows, buildReceipt, statusCounts } from "../lib/tuitionBalances";
@@ -306,28 +307,24 @@ router.post(
       }
 
       const amount = Math.abs(raw);
-      const st = ledger.statement;
-      let creditCents = 0;
-      if (kind === "payment") {
-        const check = checkPayment(st, amount, currency, body.allowCredit === true);
-        if (!check.ok) {
-          res.status(400).json({ error: check.error, code: "overpayment", outstandingCents: check.outstandingCents });
-          return;
+      const checkAgainst = (st: typeof ledger.statement) => {
+        if (kind === "payment") {
+          const check = checkPayment(st, amount, currency, body.allowCredit === true);
+          return check.ok
+            ? { creditCents: check.creditCents }
+            : { body: { error: check.error, code: "overpayment", outstandingCents: check.outstandingCents } };
         }
-        creditCents = check.creditCents;
-      } else if (kind === "refund") {
-        const err = checkRefund(st, amount, currency);
-        if (err) {
-          res.status(400).json({ error: err });
-          return;
-        }
-      } else if (kind === "discount" || kind === "waiver" || (kind === "adjustment" && raw > 0)) {
-        const err = checkReduction(st, amount, currency);
-        if (err) {
-          res.status(400).json({ error: err });
-          return;
-        }
+        let err: string | null = null;
+        if (kind === "refund") err = checkRefund(st, amount, currency);
+        else if (kind === "discount" || kind === "waiver" || (kind === "adjustment" && raw > 0)) err = checkReduction(st, amount, currency);
+        return err ? { body: { error: err } } : { creditCents: 0 };
+      };
+      const checked = checkAgainst(ledger.statement);
+      if (checked.body) {
+        res.status(400).json(checked.body);
+        return;
       }
+      const creditCents = checked.creditCents ?? 0;
 
       const entry = await recordLedgerEntry({
         schoolId,
@@ -345,10 +342,23 @@ router.post(
         source: "manual",
         recordedBy: req.userId ?? null,
       });
+      const after = await loadStudentLedger(schoolId, studentId);
+      // Two requests for the same student at once (a double-click, two
+      // admins) both passed the check above against the same balance. Check
+      // this entry again against only the entries recorded before it, and
+      // withdraw it if it no longer fits, so the balance is never overpaid.
+      const recordedBefore = (e: LedgerRow) =>
+        e.recorded_at < entry.recorded_at || (e.recorded_at === entry.recorded_at && e.id < entry.id);
+      const earlier = after.entries.filter((e) => e.id !== entry.id && recordedBefore(e));
+      const recheck = checkAgainst(computeStatement(after.items, earlier.map(toLite)));
+      if (recheck.body) {
+        await withdrawLedgerEntry(schoolId, studentId, entry.id);
+        res.status(409).json({ ...recheck.body, code: recheck.body.code ?? "conflict" });
+        return;
+      }
       // Email + in-app receipt to the student for every payment, partial included.
       if (kind === "payment") void sendPaymentConfirmation(entry);
 
-      const after = await loadStudentLedger(schoolId, studentId);
       const before = computeStatement(after.items, after.entries.filter((e) => e.id !== entry.id).map(toLite));
       const appliedTo = allocationDiff(before, after.statement).map((d) => {
         const item = after.items.find((i) => i.id === d.itemId);

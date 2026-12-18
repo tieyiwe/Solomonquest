@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { isVideoOrAudio, VIDEO_UPLOAD_HINT, COURSE_RESOURCE_ACCEPT } from "@/lib/uploadPolicy";
+import { isVideoOrAudio, videoUploadHint, COURSE_RESOURCE_ACCEPT } from "@/lib/uploadPolicy";
 import { Link } from "wouter";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
 import { useGetMyCourses } from "@workspace/api-client-react";
@@ -172,7 +172,7 @@ export default function TeacherResources() {
 
   const handleFileUpload = async (file: File) => {
     if (!resourceCourseId) { toast.error(t("teacher.resources.errCourseFirst")); return; }
-    if (isVideoOrAudio(file)) { toast.error(VIDEO_UPLOAD_HINT); return; }
+    if (isVideoOrAudio(file)) { toast.error(videoUploadHint()); return; }
 
     setIsUploading(true);
     try {

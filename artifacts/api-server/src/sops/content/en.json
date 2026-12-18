@@ -787,13 +787,13 @@
       "title": "Create a must-watch video assignment",
       "summary": "Make sure students watch a whole video before they can submit.",
       "before": [
-        "A direct video link (an .mp4 file works best) or a hosted video URL."
+        "The video on YouTube (Visibility: Unlisted) or Google Drive (General access: Anyone with the link)."
       ],
       "steps": [
         { "action": "Open Assignments, tap New Assignment and pick the course.", "where": "Assignments > New Assignment", "link": "/dashboard/teacher/assignments" },
         { "action": "Under Assignment Type, choose Video Watch." },
-        { "action": "Paste the Video URL. The video length is read from the file." },
-        { "action": "Turn on Require full watch. Students can't skip ahead, and Submit stays locked until the video ends." },
+        { "action": "Paste the YouTube or Google Drive link. A preview appears, and for YouTube the video length is filled in for you." },
+        { "action": "Turn on Require full watch. On YouTube, students can't skip ahead and Submit stays locked until they have watched it. Google Drive can't report watching: students confirm once the video's length has passed." },
         { "action": "Add the title, due date and points, turn on Published and tap Create Assignment.", "tip": "Keep videos short. Students on phones will thank you." }
       ],
       "done": [
@@ -801,7 +801,7 @@
         "A test as a student can't submit before the video ends."
       ],
       "problems": [
-        { "q": "Students can still skip ahead.", "a": "Skip prevention works best with direct .mp4 links. Use a direct file link instead of a page link." }
+        { "q": "Students can still skip ahead.", "a": "Skip prevention needs a YouTube link. Google Drive can't report watching, so use YouTube (Unlisted) for required videos." }
       ],
       "related": ["teacher-assignments"]
     },

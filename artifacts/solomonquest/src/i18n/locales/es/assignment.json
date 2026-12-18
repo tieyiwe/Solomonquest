@@ -61,13 +61,11 @@
     "typeStandard": "Estándar",
     "typeVideo": "Ver video",
     "videoUrl": "URL del video *",
-    "videoUrlPlaceholder": "https://... (enlace directo .mp4 o URL de video alojado)",
-    "videoUrlHint": "Usa la URL directa de un archivo de video (p. ej., de Supabase Storage). El bloqueo de adelantar funciona mejor con enlaces .mp4 directos.",
     "videoLength": "Duración del video",
     "readingLength": "Leyendo la duración del video",
     "lengthRead": "Leída del archivo de video. El progreso de los estudiantes se compara con esta duración.",
-    "lengthError": "No se pudo leer la duración de este enlace (las páginas alojadas y algunos archivos lo bloquean). Escríbela, p. ej., 12:30.",
-    "lengthAuto": "Se completa automáticamente desde el archivo de video. El progreso de los estudiantes se compara con esta duración.",
+    "lengthError": "No se pudo leer la duración de este enlace. Escríbela, p. ej., 12:30.",
+    "lengthAuto": "Se completa automáticamente desde el video cuando es posible. El progreso de los estudiantes se compara con esta duración.",
     "requireFullWatch": "Exigir ver el video completo",
     "requireFullWatchHint": "Los estudiantes no pueden adelantar ni continuar hasta que termine el video",
     "titleLabel": "Título *",
@@ -97,7 +95,10 @@
     "errPoints": "Los puntos deben ser un número entero de 0 a 10.000.",
     "pointsFromRubric": "Lo fija el total de la rúbrica.",
     "publishLabel": "Publicada",
-    "publishHint": "Los estudiantes ven las tareas publicadas y reciben un aviso cuando cada una se abre (de inmediato si no hay fecha de inicio)."
+    "publishHint": "Los estudiantes ven las tareas publicadas y reciben un aviso cuando cada una se abre (de inmediato si no hay fecha de inicio).",
+    "errDriveLength": "Escribe la duración del video: Google Drive no la informa, y los estudiantes confirman que lo vieron cuando pasa ese tiempo.",
+    "lengthFromPlayer": "Leída del reproductor de YouTube. El progreso de los estudiantes se compara con esta duración.",
+    "lengthDrive": "Google Drive no informa la duración. Escríbela, p. ej., 12:30: los estudiantes podrán confirmar que lo vieron cuando pase ese tiempo."
   },
   "list": {
     "video": "Video",

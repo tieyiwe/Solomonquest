@@ -366,5 +366,10 @@
   "requestStudents_other": "wanafunzi {{count}}",
   "approveSchoolName": "Jina la shule",
   "approveSchoolSlug": "Anwani ya wavuti",
-  "approveSlugAuto": "Acha wazi ili itengenezwe kutoka kwa jina"
+  "approveSlugAuto": "Acha wazi ili itengenezwe kutoka kwa jina",
+  "ownsSchoolLead": "{{name}} anamiliki shule hizi, kwa hiyo akaunti haiwezi kufutwa peke yake:",
+  "ownsSchoolArchived": "imehifadhiwa",
+  "ownsSchoolWarning": "Kwa shule halisi, ghairi na uhamishe umiliki kwanza. Ukiendelea, shule zilizo juu na data YAKE YOTE (kozi, uanachama wa watumiaji, alama, malipo, gumzo) zitafutwa kabisa pamoja na akaunti hii. Haiwezi kurudishwa.",
+  "ownsSchoolTypeDelete": "Andika DELETE kuthibitisha",
+  "ownsSchoolDeleteBoth": "Futa akaunti na shule"
 }

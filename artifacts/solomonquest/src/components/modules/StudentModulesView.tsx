@@ -226,7 +226,7 @@ function ModuleOutline({
                       )}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{item.title}</span>
+                      <span className="block text-sm font-medium break-words line-clamp-2">{item.title}</span>
                       <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
                         <Icon className="h-3 w-3" /> {t(itemLabelKey[item.itemType])}
                         {item.hasVideo && <><span>·</span><Video className="h-3 w-3" /> {t("course.modules.video")}</>}
@@ -347,7 +347,8 @@ function LessonReader({
   };
 
   const video = lesson?.videoUrl ? parseVideoUrl(lesson.videoUrl) : null;
-  const mustWatch = !!lesson?.requireVideoWatch && video?.kind === "file";
+  // YouTube and direct files are followed; Drive asks the student to confirm.
+  const mustWatch = !!lesson?.requireVideoWatch && !!video && video.kind !== "unsupported";
   const canComplete = !mustWatch || watched;
 
   return (
@@ -380,6 +381,7 @@ function LessonReader({
           {lesson.videoUrl && (
             <LessonVideo
               url={lesson.videoUrl}
+              title={lesson.title}
               requireWatch={mustWatch}
               onWatched={
                 mustWatch

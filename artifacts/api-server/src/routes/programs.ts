@@ -6,7 +6,7 @@ import { notifyUsers } from "../lib/notifications";
 import { msg, t, formatLongDateL } from "../i18n";
 import { logger } from "../lib/logger";
 import { logPlatformAction } from "../lib/auditLog";
-import { invalidateHiddenIndex, isMissingSoftDeleteColumn } from "../lib/deletedPrograms";
+import { invalidateHiddenIndex, isMissingSoftDeleteColumn, PROGRAM_DELETED } from "../lib/deletedPrograms";
 import { accountHasPassword, reauthRetryAfterSeconds, verifyCurrentPassword } from "../lib/reauth";
 
 const router: IRouter = Router();
@@ -629,7 +629,11 @@ router.post(
       .eq("id", id)
       .eq("school_id", req.schoolId ?? "")
       .maybeSingle();
-    if (!program || program.deleted_at) {
+    if (program?.deleted_at) {
+      res.status(409).json(PROGRAM_DELETED);
+      return;
+    }
+    if (!program) {
       res.status(404).json({ error: "Program not found" });
       return;
     }

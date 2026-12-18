@@ -56,7 +56,8 @@
     "changed": "Alterado por outra pessoa enquanto isso. Atualize e tente novamente.",
     "busy": "Esta ação já está em andamento. Aguarde terminar.",
     "rate_limited": "Muitas ações em massa. Aguarde alguns minutos e tente novamente.",
-    "stopped": "Interrompido antes deste"
+    "stopped": "Interrompido antes deste",
+    "program_deleted": "Este programa está em Programas excluídos. Restaure-o primeiro."
   },
   "users": {
     "barLabel": "Ações em massa para pessoas",

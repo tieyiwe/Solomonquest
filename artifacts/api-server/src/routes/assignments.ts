@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { checkNewVideoLink } from "../lib/videoLinks";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { gradeSubmission } from "../lib/gradingEngine";
 import {
@@ -489,6 +490,11 @@ router.post("/assignments", requireAuth, async (req: AuthenticatedRequest, res):
     res.status(400).json({ error: input.error });
     return;
   }
+  const badVideo = checkNewVideoLink(input.row.video_url, null);
+  if (badVideo) {
+    res.status(400).json(badVideo);
+    return;
+  }
 
   // Security: this was the only write route in this file that never
   // checked the course actually belonged to the caller (every other
@@ -580,6 +586,9 @@ async function updateAssignmentRow(
   const input = parseAssignmentInput(body, "update");
   if (input.error) return { status: 400, error: input.error };
   const updates = input.row;
+  // Only YouTube / Google Drive for new links; an older saved link stays.
+  const badVideo = checkNewVideoLink(updates.video_url, existing.video_url);
+  if (badVideo) return { status: 400, error: badVideo.error, code: badVideo.code };
   const badSchedule = scheduleError(updates, existing);
   if (badSchedule) return { status: 400, error: badSchedule.error, code: badSchedule.code };
   const duration = parseVideoDurationInput(body);
@@ -722,6 +731,11 @@ router.post(
     const input = parseAssignmentInput(body, "create");
     if (input.error) {
       res.status(400).json({ error: input.error });
+      return;
+    }
+    const badVideo = checkNewVideoLink(input.row.video_url, null);
+    if (badVideo) {
+      res.status(400).json(badVideo);
       return;
     }
     const created = await createAssignmentRow(courseId, input.row, body);

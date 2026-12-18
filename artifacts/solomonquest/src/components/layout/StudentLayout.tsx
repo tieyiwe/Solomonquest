@@ -29,6 +29,7 @@ import {
   Wallet,
   FileBarChart,
   Award,
+  Mail,
   BookOpenCheck,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -45,9 +46,12 @@ import { SchoolLogoTile } from "@/components/brand/SchoolLogo";
 import { t } from "@/i18n";
 interface StudentLayoutProps {
   children: React.ReactNode;
+  /** Focus mode (e.g. while taking a quiz): no tab bar or dock on phones, so
+   *  the page can keep its own actions at the bottom of the screen. */
+  focus?: boolean;
 }
 
-export function StudentLayout({ children }: StudentLayoutProps) {
+export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
   const { user, signOut } = useAuth();
   const [location] = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -74,6 +78,7 @@ export function StudentLayout({ children }: StudentLayoutProps) {
       ? [{ href: "/reports/students/me", label: t("nav.progressReport"), icon: FileBarChart, exact: false }]
       : []),
     { href: "/chat", label: t("nav.chat"), icon: MessageSquare, exact: false },
+    { href: "/messages", label: t("nav.messages"), icon: Mail, exact: false },
     { href: "/dashboard/student/tuition", label: t("nav.tuition"), icon: Wallet, exact: false },
     { href: "/dashboard/student/certificates", label: t("nav.certificates"), icon: Award, exact: false },
     { href: "/help", label: t("nav.helpCenter"), icon: HelpCircle, exact: false },
@@ -225,6 +230,12 @@ export function StudentLayout({ children }: StudentLayoutProps) {
 
   return (
     <div className="min-h-screen bg-background flex">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-card focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:shadow-lg focus:ring-2 focus:ring-ring"
+      >
+        {t("public.nav.skipToContent")}
+      </a>
       <aside className="hidden md:flex w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground h-screen sticky top-0 shrink-0">
         <SidebarContent />
       </aside>
@@ -268,19 +279,21 @@ export function StudentLayout({ children }: StudentLayoutProps) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-5 md:p-6 lg:p-8 overflow-y-auto bg-background has-bottom-nav md:pb-8 sq-dock-pad">
+        <main id="main-content" tabIndex={-1} className={cn("flex-1 min-w-0 px-4 py-5 md:p-6 lg:p-8 bg-background focus:outline-none", focus ? "pb-8" : "has-bottom-nav md:pb-8 sq-dock-pad")}>
           {children}
         </main>
       </div>
 
       {/* Mobile Bottom Nav */}
-      <BottomNav
-        links={bottomNavPrimaryLinks}
-        moreCount={bottomNavOverflowLinks.length}
-        onMoreClick={() => setIsMobileMenuOpen(true)}
-        moreActive={bottomNavOverflowLinks.some((l) => isActive(l.href, l.exact))}
-      />
-      <FloatingDock />
+      {!focus && (
+        <BottomNav
+          links={bottomNavPrimaryLinks}
+          moreCount={bottomNavOverflowLinks.length}
+          onMoreClick={() => setIsMobileMenuOpen(true)}
+          moreActive={bottomNavOverflowLinks.some((l) => isActive(l.href, l.exact))}
+        />
+      )}
+      {!focus && <FloatingDock />}
       <StickyNotesLayer />
     </div>
   );

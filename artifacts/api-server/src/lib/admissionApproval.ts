@@ -537,7 +537,9 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
       .update({ role: "student", school_id: schoolId })
       .eq("id", applicantId)
       .or("role.is.null,role.eq.student")
-      .select("id")
+      // PostgREST re-applies an or=() filter to the RETURNING rows, so the
+      // column it tests must be selected (or the update fails with 42703).
+      .select("id, role")
       .maybeSingle();
     if (profileError) logger.error({ err: profileError }, "[applications] Failed to update student profile");
     // A student of another school keeps that membership too (they can

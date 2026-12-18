@@ -56,7 +56,8 @@
     "changed": "Imebadilishwa na mtu mwingine wakati huo. Onyesha upya na ujaribu tena.",
     "busy": "Kitendo hiki tayari kinaendelea. Subiri kikamilike.",
     "rate_limited": "Vitendo vya pamoja ni vingi mno. Subiri dakika chache kisha ujaribu tena.",
-    "stopped": "Imesimamishwa kabla ya hiki"
+    "stopped": "Imesimamishwa kabla ya hiki",
+    "program_deleted": "Programu hii iko kwenye Programu zilizofutwa. Irejeshe kwanza."
   },
   "users": {
     "barLabel": "Vitendo vya pamoja kwa watu",

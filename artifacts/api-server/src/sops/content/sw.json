@@ -620,13 +620,13 @@
       "title": "Unda kazi ya video ya lazima kutazama",
       "summary": "Hakikisha wanafunzi wanatazama video nzima kabla ya kuweza kuwasilisha.",
       "before": [
-        "Kiungo cha moja kwa moja cha video (faili ya .mp4 hufanya kazi vizuri zaidi) au URL ya video iliyohifadhiwa mtandaoni."
+        "Video kwenye YouTube (Mwonekano: Haijaorodheshwa) au Google Drive (Ufikiaji wa jumla: Mtu yeyote mwenye kiungo)."
       ],
       "steps": [
         { "action": "Fungua Kazi, gusa Kazi mpya na uchague kozi.", "where": "Kazi > Kazi mpya" },
         { "action": "Chini ya Aina ya kazi, chagua Kutazama video." },
-        { "action": "Bandika URL ya video. Urefu wa video husomwa kutoka kwenye faili." },
-        { "action": "Washa Lazimisha kutazama yote. Wanafunzi hawawezi kuruka mbele, na kitufe cha Wasilisha kinabaki kimefungwa hadi video iishe." },
+        { "action": "Bandika kiungo cha YouTube au Google Drive. Onyesho la awali linaonekana, na kwa YouTube urefu wa video hujazwa kwa ajili yako." },
+        { "action": "Washa Lazimisha kutazama yote. Kwenye YouTube, wanafunzi hawawezi kuruka mbele na kitufe cha Wasilisha kinabaki kimefungwa hadi waitazame. Google Drive haiwezi kuripoti utazamaji: wanafunzi huthibitisha baada ya urefu wa video kupita." },
         { "action": "Ongeza kichwa, tarehe ya mwisho na alama, washa Imechapishwa na ugusa Unda kazi.", "tip": "Tumia video fupi. Wanafunzi wanaotumia simu watashukuru." }
       ],
       "done": [
@@ -634,7 +634,7 @@
         "Ukijaribu kama mwanafunzi, huwezi kuwasilisha kabla video haijaisha."
       ],
       "problems": [
-        { "q": "Wanafunzi bado wanaweza kuruka mbele.", "a": "Kuzuia kuruka hufanya kazi vizuri zaidi kwa viungo vya moja kwa moja vya .mp4. Tumia kiungo cha faili badala ya kiungo cha ukurasa." }
+        { "q": "Wanafunzi bado wanaweza kuruka mbele.", "a": "Kuzuia kuruka kunahitaji kiungo cha YouTube. Google Drive haiwezi kuripoti utazamaji, kwa hivyo tumia YouTube (Haijaorodheshwa) kwa video za lazima." }
       ]
     },
     "teacher-quizzes": {

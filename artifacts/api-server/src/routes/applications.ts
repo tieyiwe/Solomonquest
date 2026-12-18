@@ -12,7 +12,7 @@ import {
   loadSchoolAdmissionSettings,
   runApprovalSideEffects,
 } from "../lib/admissionApproval";
-import { isHiddenProgram } from "../lib/deletedPrograms";
+import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
 
 const router: IRouter = Router();
 
@@ -534,6 +534,25 @@ router.patch(
         error: "This application is already approved and the student is enrolled. Manage the student from Users instead.",
       });
       return;
+    }
+
+    // Approval enrols the student in the program's courses: not while the
+    // program is in Deleted programs (lib/deletedPrograms.ts). Bulk approve
+    // runs this same handler.
+    if (approving && !alreadyApproved) {
+      let inBin = await isHiddenProgram(existing.program_id as string | null);
+      if (!inBin) {
+        const { data: picks } = await supabaseAdmin
+          .from("application_course_selections")
+          .select("course_id")
+          .eq("application_id", id);
+        const rows = (picks ?? []) as { course_id: string }[];
+        inBin = rows.length > 0 && (await withoutHiddenCourses(rows)).length === 0;
+      }
+      if (inBin) {
+        res.status(409).json(PROGRAM_DELETED);
+        return;
+      }
     }
 
     // What approval would do to the applicant's account. Refused before

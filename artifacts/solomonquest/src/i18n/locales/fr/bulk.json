@@ -56,7 +56,8 @@
     "changed": "Modifié par quelqu'un d'autre entre-temps. Actualisez et réessayez.",
     "busy": "Cette action est déjà en cours. Attendez la fin.",
     "rate_limited": "Trop d'actions groupées. Patientez quelques minutes et réessayez.",
-    "stopped": "Arrêté avant celui-ci"
+    "stopped": "Arrêté avant celui-ci",
+    "program_deleted": "Ce programme se trouve dans Programmes supprimés. Restaurez-le d'abord."
   },
   "users": {
     "barLabel": "Actions groupées pour les personnes",

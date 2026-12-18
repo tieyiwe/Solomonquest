@@ -191,7 +191,8 @@
     "blocked": {
       "applicant_is_staff_elsewhere": "Akaunti ya mwombaji huyu ni ya mfanyakazi au mzazi katika shule nyingine, kwa hiyo haiwezi kukubaliwa hapa. Mwombe aombe kwa anwani nyingine ya barua pepe.",
       "applicant_missing": "Akaunti ya mwombaji haipo tena, kwa hiyo hawezi kukubaliwa.",
-      "already_approved": "Ombi hili tayari limeidhinishwa na mwanafunzi amesajiliwa. Msimamie mwanafunzi kutoka Watumiaji."
+      "already_approved": "Ombi hili tayari limeidhinishwa na mwanafunzi amesajiliwa. Msimamie mwanafunzi kutoka Watumiaji.",
+      "program_deleted": "Programu hii iko kwenye Programu zilizofutwa. Irejeshe kwanza."
     },
     "transfer": {
       "title": "Kumhamishia {{name}} shuleni kwako?",
@@ -1247,7 +1248,8 @@
       "restored": "“{{name}}” imerejeshwa. Kila aliyekuwa na ufikiaji ameupata tena.",
       "restoreFailed": "Imeshindwa kurejesha programu.",
       "unavailable": "Programu zilizofutwa bado haijawekwa kwenye seva hii (inahitaji kusasisha hifadhidata). Wasiliana na msimamizi wa jukwaa."
-    }
+    },
+    "inBin": "Programu hii iko kwenye Programu zilizofutwa. Irejeshe kwanza."
   },
   "reminders": {
     "allTeachers": "Walimu wote",

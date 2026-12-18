@@ -210,7 +210,14 @@ app.use((req, res, next) => {
 // other route gets below.
 app.use("/api", stripeWebhookRouter);
 
-app.use(express.json({ limit: "2mb" }));
+// NUL can't be stored in a Postgres text/jsonb value (22P05 "unsupported
+// Unicode escape sequence" -> 500), so it is dropped from every string.
+app.use(
+  express.json({
+    limit: "2mb",
+    reviver: (_key, value) => (typeof value === "string" && value.includes("\u0000") ? value.replace(/\u0000/g, "") : value),
+  })
+);
 app.use(express.urlencoded({ extended: true }));
 
 // API responses carry personal data and must never be kept by the browser's

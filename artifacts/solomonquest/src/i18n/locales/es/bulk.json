@@ -56,7 +56,8 @@
     "changed": "Otra persona lo cambió mientras tanto. Actualiza y vuelve a intentarlo.",
     "busy": "Esta acción ya está en curso. Espera a que termine.",
     "rate_limited": "Demasiadas acciones masivas. Espera unos minutos y vuelve a intentarlo.",
-    "stopped": "Detenido antes de este"
+    "stopped": "Detenido antes de este",
+    "program_deleted": "Este programa está en Programas eliminados. Restáuralo primero."
   },
   "users": {
     "barLabel": "Acciones masivas para personas",

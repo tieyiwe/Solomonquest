@@ -620,13 +620,13 @@
       "title": "Crea una tarea de video de visualización obligatoria",
       "summary": "Asegúrate de que los estudiantes vean un video completo antes de poder entregar.",
       "before": [
-        "Un enlace directo al video (un archivo .mp4 funciona mejor) o la URL de un video alojado."
+        "El video en YouTube (Visibilidad: No listado) o en Google Drive (Acceso general: Cualquier persona con el enlace)."
       ],
       "steps": [
         { "action": "Abre Tareas, toca Nueva tarea y elige el curso.", "where": "Tareas > Nueva tarea" },
         { "action": "En Tipo de tarea, elige Ver video." },
-        { "action": "Pega la URL del video. La duración se lee del propio archivo." },
-        { "action": "Activa Exigir ver el video completo. Los estudiantes no pueden adelantar, y Entregar queda bloqueado hasta que termine el video." },
+        { "action": "Pega el enlace de YouTube o Google Drive. Aparece una vista previa y, en YouTube, la duración del video se completa sola." },
+        { "action": "Activa Exigir ver el video completo. En YouTube, los estudiantes no pueden adelantar y Entregar queda bloqueado hasta que lo hayan visto. Google Drive no informa lo visto: los estudiantes confirman cuando pasa la duración del video." },
         { "action": "Agrega título, fecha de entrega y puntos, activa Publicada y toca Crear tarea.", "tip": "Prefiere videos cortos. Quienes los ven en el teléfono lo agradecerán." }
       ],
       "done": [
@@ -634,7 +634,7 @@
         "En una prueba como estudiante, no se puede entregar antes de que termine el video."
       ],
       "problems": [
-        { "q": "Los estudiantes todavía pueden adelantar el video.", "a": "El bloqueo funciona mejor con enlaces .mp4 directos. Usa un enlace al archivo, no a una página." }
+        { "q": "Los estudiantes todavía pueden adelantar el video.", "a": "El bloqueo necesita un enlace de YouTube. Google Drive no informa lo visto, así que usa YouTube (No listado) para videos obligatorios." }
       ]
     },
     "teacher-quizzes": {

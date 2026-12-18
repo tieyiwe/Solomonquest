@@ -46,6 +46,12 @@ import { logger } from "./logger";
  * route falls back to the old "archive instead" behaviour).
  */
 
+/** The refusal for acting on a program in the bin (approve, invite, enroll). */
+export const PROGRAM_DELETED = {
+  code: "program_deleted",
+  error: "This program is in Deleted programs. Restore it first.",
+} as const;
+
 const HIDDEN_TTL_MS = 15_000;
 const MISSING_TTL_MS = 5 * 60_000;
 const CHUNK = 150;
@@ -254,7 +260,15 @@ export function deletedProgramGate(req: Request, res: Response, next: NextFuncti
         namesHiddenId(req.query as Record<string, unknown>, ids) ||
         (req.method !== "GET" && namesHiddenId(req.body as unknown, ids));
       if (hit) {
-        res.status(404).json({ error: "Not found", code: "program_deleted" });
+        // Naming the deleted program itself (invite into it, admissions
+        // settings for it, ...): 409 saying why. Its contents: plain 404.
+        const programs = idx.programIds;
+        const namesProgram =
+          path.split("/").some((seg) => programs.has(seg)) ||
+          namesHiddenId(req.query as Record<string, unknown>, programs) ||
+          (req.method !== "GET" && namesHiddenId(req.body as unknown, programs));
+        if (namesProgram) res.status(409).json(PROGRAM_DELETED);
+        else res.status(404).json({ error: "Not found", code: "program_deleted" });
         return;
       }
       if (req.method === "GET" && !startsWithAny(path, SCRUB_EXEMPT)) {
