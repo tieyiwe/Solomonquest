@@ -36,7 +36,10 @@ function parseRange(req: AuthenticatedRequest): { from: string; to: string } {
   // one day early while `defaultTo` (already UTC) did not.
   const defaultFrom = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1)).toISOString().slice(0, 10);
   const defaultTo = now.toISOString().slice(0, 10);
-  return { from: from || defaultFrom, to: to || defaultTo };
+  // An unreadable date (?from=abc) falls back to the default instead of
+  // failing the query (and Invalid Date.toISOString() throwing) with a 500.
+  const valid = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+  return { from: valid(from) ? from : defaultFrom, to: valid(to) ? to : defaultTo };
 }
 
 function mapExpense(e: Record<string, unknown>, creatorName?: string | null) {

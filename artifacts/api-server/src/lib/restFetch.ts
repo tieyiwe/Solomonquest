@@ -16,9 +16,10 @@
  *
  *  3. Malformed filter values. A filter whose value Postgres can't read for
  *     the column's type (a non-uuid id in ?courseId=, '' for a user with no
- *     school) failed the whole query with 22P02 and the route answered 500.
- *     No row can match such a value, so reads/updates/deletes answer "no
- *     rows" instead (and .single() its usual "0 rows" error).
+ *     school, ?from=notadate) failed the whole query (22P02/22007/22008)
+ *     and the route answered 500.
+ *     No row can match such a value, so reads answer "no rows" instead (and
+ *     .single() its usual "0 rows" error). Writes keep the error.
  *
  * Only plain table reads/writes are touched: single-object reads
  * (.single()), explicit .limit()/.range(), HEAD counts, CSV and RPC calls
@@ -33,10 +34,12 @@ const MAX_PAGES = 200;
 
 type Json = Record<string, unknown>;
 
-/** fetch(), answering "no rows" when Postgres rejects a filter value as malformed (22P02). */
+/** fetch(), answering "no rows" when Postgres rejects a filter value as malformed (22P02/22007/22008). */
 async function fetchRest(input: string | URL | Request, init: RequestInit, method: string): Promise<Response> {
   const res = await fetch(input, init);
-  if (res.status !== 400) return res;
+  // Reads only: a write's 22P02 may come from a bad value in its body, which
+  // must still fail loudly.
+  if (res.status !== 400 || (method !== "GET" && method !== "HEAD")) return res;
   const text = await res.text();
   let code: string | undefined;
   try {
@@ -44,7 +47,8 @@ async function fetchRest(input: string | URL | Request, init: RequestInit, metho
   } catch {
     /* not JSON */
   }
-  if (code !== "22P02") return new Response(text, { status: res.status, statusText: res.statusText, headers: res.headers });
+  // 22P02 invalid text (uuid, number, boolean...), 22007/22008 invalid or out-of-range date/time.
+  if (code !== "22P02" && code !== "22007" && code !== "22008") return new Response(text, { status: res.status, statusText: res.statusText, headers: res.headers });
   logger.warn({ path: new URL(typeof input === "string" ? input : input instanceof URL ? input : input.url).pathname, method }, "[rest] malformed filter value; answering no rows");
   const headers = new Headers(init.headers);
   const accept = headers.get("accept") ?? "";
@@ -56,10 +60,7 @@ async function fetchRest(input: string | URL | Request, init: RequestInit, metho
     );
   }
   if (method === "HEAD") return new Response(null, { status: 200, statusText: "OK", headers: out });
-  if (method === "GET" || (headers.get("prefer") ?? "").includes("return=representation")) {
-    return new Response("[]", { status: 200, statusText: "OK", headers: out });
-  }
-  return new Response(null, { status: 204, statusText: "No Content", headers: out });
+  return new Response("[]", { status: 200, statusText: "OK", headers: out });
 }
 
 function parseInList(value: string): { prefix: string; items: string[] } | null {
