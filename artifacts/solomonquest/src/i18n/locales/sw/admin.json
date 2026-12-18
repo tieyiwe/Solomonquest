@@ -1347,7 +1347,8 @@
     "visStudents": "wanafunzi",
     "visTeachers": "walimu",
     "visibility": "Mwonekano",
-    "visibleTo": "Inaonekana kwa"
+    "visibleTo": "Inaonekana kwa",
+    "removeFailed": "Imeshindwa kuondoa rasilimali. Jaribu tena."
   },
   "settings": {
     "addField": "Ongeza sehemu",

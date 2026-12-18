@@ -1347,7 +1347,8 @@
     "visStudents": "students",
     "visTeachers": "teachers",
     "visibility": "Visibility",
-    "visibleTo": "Visible to"
+    "visibleTo": "Visible to",
+    "removeFailed": "Couldn't remove the resource. Try again."
   },
   "settings": {
     "addField": "Add Field",

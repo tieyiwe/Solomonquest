@@ -181,8 +181,16 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     if (timer) clearTimeout(timer);
     timersRef.current.delete(id);
     pendingRef.current.delete(id);
+    const removed = notesRef.current.find((n) => n.id === id);
     setNotes((prev) => prev.filter((n) => n.id !== id));
-    await authedFetch(`/api/notes/${id}`, { method: "DELETE" });
+    try {
+      const res = await authedFetch(`/api/notes/${id}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 404) throw new Error(String(res.status));
+    } catch {
+      // Not deleted: bring it back (it used to vanish until the next load).
+      if (removed) setNotes((prev) => (prev.some((n) => n.id === id) ? prev : [removed, ...prev]));
+      toast.error(t("notes.deleteFailed"));
+    }
   }, []);
 
   return (

@@ -26,5 +26,7 @@
   "shareFailed": "Impossible de partager la note",
   "createFailed": "Impossible de créer la note — vérifiez votre connexion et réessayez.",
   "createFailedStatus": "Impossible de créer la note ({{status}})",
-  "saveFailed": "Impossible d'enregistrer votre note. Nouvel essai quand vous continuerez à écrire."
+  "saveFailed": "Impossible d'enregistrer votre note. Nouvel essai quand vous continuerez à écrire.",
+  "deleteFailed": "Impossible de supprimer la note. Réessayez.",
+  "unshareFailed": "Impossible d'arrêter le partage de la note. Réessayez."
 }

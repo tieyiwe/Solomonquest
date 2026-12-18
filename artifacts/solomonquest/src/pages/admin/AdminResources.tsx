@@ -316,14 +316,18 @@ export default function AdminResources() {
   };
 
   const handleDelete = async (id: string | number) => {
+    // Server errors used to be ignored: the resource vanished with
+    // "Resource removed" and came back on the next visit.
     try {
       const token = await getToken();
-      await fetch(`/api/school-resources/${id}`, {
+      const res = await fetch(`/api/school-resources/${id}`, {
         method: "DELETE",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
+      if (!res.ok && res.status !== 404) throw new Error(String(res.status));
     } catch {
-      // ignore server errors, remove locally
+      toast.error(t("admin.resources.removeFailed"));
+      return;
     }
     setResources((r) => r.filter((res) => res.id !== id));
     toast.success(t("admin.resources.removed"));

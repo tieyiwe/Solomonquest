@@ -551,11 +551,13 @@ export default function AdminAdmissions() {
     if (!school?.id) return;
     setPublishing(true);
     try {
-      await apiFetch(`/api/schools/${school.id}`, {
+      const res = await apiFetch(`/api/schools/${school.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ applicationsOpen: !isOpen }),
       });
+      // A refused change used to show "live"/"closed" all the same.
+      if (!res.ok) throw new Error(String(res.status));
       await refetchSchool();
       toast.success(isOpen ? t("admin.admissions.closed") : t("admin.admissions.live"));
     } catch {

@@ -104,8 +104,16 @@ export function ShareNoteDialog({
   };
 
   const handleUnshare = async (userId: string) => {
+    const before = shares;
     setShares((prev) => prev.filter((s) => s.userId !== userId));
-    await notesAuthedFetch(`/api/notes/${noteId}/share/${userId}`, { method: "DELETE" });
+    try {
+      const res = await notesAuthedFetch(`/api/notes/${noteId}/share/${userId}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 404) throw new Error(String(res.status));
+    } catch {
+      // Still shared: show it again instead of pretending it stopped.
+      setShares(before);
+      toast.error(t("notes.unshareFailed"));
+    }
   };
 
   return (

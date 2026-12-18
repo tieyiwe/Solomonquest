@@ -26,5 +26,7 @@
   "shareFailed": "Imeshindwa kushiriki dokezo",
   "createFailed": "Imeshindwa kuunda dokezo — kagua muunganisho wako kisha ujaribu tena.",
   "createFailedStatus": "Imeshindwa kuunda dokezo ({{status}})",
-  "saveFailed": "Imeshindikana kuhifadhi dokezo lako. Tutajaribu tena ukiendelea kuandika."
+  "saveFailed": "Imeshindikana kuhifadhi dokezo lako. Tutajaribu tena ukiendelea kuandika.",
+  "deleteFailed": "Imeshindwa kufuta dokezo. Jaribu tena.",
+  "unshareFailed": "Imeshindwa kusitisha kushiriki dokezo. Jaribu tena."
 }
