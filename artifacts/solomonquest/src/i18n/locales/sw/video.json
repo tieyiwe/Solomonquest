@@ -40,8 +40,6 @@
     "invalid": "Bandika kiungo kamili kinachoanza na https://",
     "detectedYouTube": "Video ya YouTube imetambuliwa",
     "detectedDrive": "Video ya Google Drive imetambuliwa",
-    "detectedFile": "Kiungo cha moja kwa moja cha faili la video",
-    "unknownLink": "Kiungo hakijatambuliwa. Kitacheza tu kama kinaelekeza moja kwa moja kwenye faili la video.",
     "unsupported": "Kiungo hakitumiki — tumia YouTube (haijaorodheshwa) au Google Drive",
     "reason": {
       "youtubePlaylist": "Hii ni orodha ya kucheza ya YouTube, si video moja. Fungua video unayotaka na unakili kiungo chake.",
@@ -50,7 +48,8 @@
       "vimeo": "Vimeo haitumiki. Pakia video kwenye YouTube (Haijaorodheshwa) au Google Drive badala yake.",
       "driveFolder": "Hii ni folda ya Drive. Fungua faili la video na unakili kiungo chake.",
       "googleDoc": "Hiki ni kiungo cha Google Docs, Slides au Sheets, si video.",
-      "driveOther": "Kiungo hiki cha Drive hakielekezi kwenye faili. Kwenye video, tumia Shiriki → Nakili kiungo."
+      "driveOther": "Kiungo hiki cha Drive hakielekezi kwenye faili. Kwenye video, tumia Shiriki → Nakili kiungo.",
+      "file": "Viungo vya moja kwa moja vya faili za video haviwezi kuongezwa. Pakia video kwenye YouTube (Haijaorodheshwa) au Google Drive na ubandike kiungo hicho."
     },
     "checkPrivate": "Video hii ni ya Faragha — iweke Haijaorodheshwa kwenye YouTube ili wanafunzi waweze kuitazama.",
     "checkNotFound": "YouTube haiwezi kupata video hii. Huenda imefutwa, au kiungo si sahihi.",
@@ -66,6 +65,7 @@
     "driveStep1": "Pakia video kwenye Google Drive",
     "driveStep2": "Shiriki → Ufikiaji wa jumla: Mtu yeyote mwenye kiungo (Mtazamaji)",
     "driveStep3": "Nakili kiungo na ukibandike hapa",
-    "preview": "Onyesho la awali"
+    "preview": "Onyesho la awali",
+    "savedLegacy": "Kiungo hiki kilihifadhiwa awali na bado kinafanya kazi kwa wanafunzi. Ili kukibadilisha, bandika kiungo cha YouTube (haijaorodheshwa) au Google Drive."
   }
 }

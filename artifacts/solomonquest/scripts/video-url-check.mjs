@@ -15,8 +15,17 @@ await build({
   entryPoints: [path.join(root, "src/lib/videoUrl.ts")],
   bundle: true, format: "esm", platform: "node", outfile: tmp, logLevel: "error",
 });
-const { parseVideoUrl, parseYouTubeTime, isPlayableVideo, canTrackWatching, youtubeEmbedUrl } = await import(tmp);
+const { parseVideoUrl, parseYouTubeTime, isPlayableVideo, canTrackWatching, youtubeEmbedUrl, isTeacherVideoLink, canSaveVideoLink } = await import(tmp);
 fs.rmSync(tmp, { force: true });
+// The API's own check (api-server/src/lib/videoLinks.ts) must agree with the app.
+const tmp2 = path.join(os.tmpdir(), `video-links-${process.pid}.mjs`);
+await build({
+  entryPoints: [path.join(root, "../api-server/src/lib/videoLinks.ts")],
+  bundle: true, format: "esm", platform: "node", outfile: tmp2, logLevel: "error",
+});
+const server = await import(tmp2);
+fs.rmSync(tmp2, { force: true });
+const seen = [];
 
 let pass = 0;
 let fail = 0;
@@ -29,20 +38,24 @@ function check(name, cond, got) {
 }
 const ID = "dQw4w9WgXcQ";
 const yt = (url, start = null) => {
+  seen.push(url);
   const v = parseVideoUrl(url);
   check(`youtube ${url}`, v?.kind === "youtube" && v.id === ID && v.start === start, v);
   return v;
 };
 const unsupported = (url, reason) => {
+  seen.push(url);
   const v = parseVideoUrl(url);
   check(`unsupported(${reason}) ${url}`, v?.kind === "unsupported" && v.reason === reason, v);
   return v;
 };
 const drive = (url, id) => {
+  seen.push(url);
   const v = parseVideoUrl(url);
   check(`drive ${url}`, v?.kind === "drive" && v.id === id && v.embedUrl === `https://drive.google.com/file/d/${id}/preview`, v);
 };
 const none = (url) => {
+  if (typeof url === "string") seen.push(url);
   const v = parseVideoUrl(url);
   check(`null ${JSON.stringify(url)}`, v === null, v);
 };
@@ -138,6 +151,22 @@ unsupported("https://drive.google.com/", "drive-other");
   check("other http(s) page is a (doubtful) file", o?.kind === "file" && o.looksLikeVideo === false, o);
 }
 
+// Teachers can only add YouTube or Drive; a saved older link may stay.
+{
+  const mp4 = "https://cdn.example.com/lessons/intro.mp4";
+  seen.push(mp4, "https://example.com/some/page");
+  check("teacher can't add a direct file", !isTeacherVideoLink(parseVideoUrl(mp4)) && !canSaveVideoLink(mp4, null), null);
+  check("teacher can keep a saved direct file", canSaveVideoLink(mp4, mp4) && canSaveVideoLink(` ${mp4} `, mp4), null);
+  check("teacher can't swap one direct file for another", !canSaveVideoLink(mp4 + "?v=2", mp4), null);
+  check("teacher can't add vimeo", !canSaveVideoLink("https://vimeo.com/123456789", null), null);
+  check("teacher can add youtube / drive / nothing", canSaveVideoLink(`https://youtu.be/${ID}`, mp4) && canSaveVideoLink(`https://drive.google.com/file/d/${DID}/view`, null) && canSaveVideoLink("  ", null), null);
+  check("server refuses a new direct file", server.checkNewVideoLink(mp4, null)?.code === "unsupported_video_link", null);
+  check("server keeps a saved direct file", server.checkNewVideoLink(mp4, mp4) === null, null);
+  check("server refuses a changed vimeo link", server.checkNewVideoLink("https://vimeo.com/2", "https://vimeo.com/1")?.code === "unsupported_video_link", null);
+  check("server allows youtube, drive, empty", server.checkNewVideoLink(`https://youtu.be/${ID}`, null) === null && server.checkNewVideoLink(`https://drive.google.com/open?id=${DID}`, null) === null && server.checkNewVideoLink(null, null) === null && server.checkNewVideoLink("", "x") === null, null);
+  check("server refuses non-strings", server.checkNewVideoLink(42, null)?.code === "unsupported_video_link", null);
+}
+
 // Junk and dangerous input.
 none("");
 none("   ");
@@ -164,6 +193,13 @@ check("playable youtube", isPlayableVideo(parseVideoUrl(`https://youtu.be/${ID}`
 check("not playable vimeo", isPlayableVideo(parseVideoUrl("https://vimeo.com/123456789")) === false, null);
 check("not playable null", isPlayableVideo(null) === false, null);
 check("track youtube", canTrackWatching("youtube") && canTrackWatching("file") && !canTrackWatching("drive"), null);
+
+// The server and the app agree on every link above.
+for (const url of seen) {
+  const app = isTeacherVideoLink(parseVideoUrl(url));
+  const api = server.classifyVideoLink(url) !== null;
+  check(`app and API agree on ${url.slice(0, 80)}`, app === api, { app, api });
+}
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

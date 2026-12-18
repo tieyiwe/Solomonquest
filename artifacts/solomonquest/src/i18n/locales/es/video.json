@@ -40,8 +40,6 @@
     "invalid": "Pega un enlace completo que empiece por https://",
     "detectedYouTube": "Video de YouTube detectado",
     "detectedDrive": "Video de Google Drive detectado",
-    "detectedFile": "Enlace directo a un archivo de video",
-    "unknownLink": "Enlace no reconocido. Solo se reproducirá si apunta directamente a un archivo de video.",
     "unsupported": "Enlace no compatible — usa YouTube (no listado) o Google Drive",
     "reason": {
       "youtubePlaylist": "Esto es una lista de reproducción de YouTube, no un video. Abre el video que quieres y copia su enlace.",
@@ -50,7 +48,8 @@
       "vimeo": "Vimeo no es compatible. Sube el video a YouTube (No listado) o a Google Drive.",
       "driveFolder": "Esto es una carpeta de Drive. Abre el archivo de video y copia su enlace.",
       "googleDoc": "Esto es un enlace de Google Docs, Presentaciones u Hojas de cálculo, no un video.",
-      "driveOther": "Este enlace de Drive no lleva a un archivo. En el video, usa Compartir → Copiar enlace."
+      "driveOther": "Este enlace de Drive no lleva a un archivo. En el video, usa Compartir → Copiar enlace.",
+      "file": "No se pueden agregar enlaces directos a archivos de video. Sube el video a YouTube (No listado) o a Google Drive y pega ese enlace."
     },
     "checkPrivate": "Este video es Privado — cámbialo a No listado en YouTube para que los estudiantes puedan verlo.",
     "checkNotFound": "YouTube no encuentra este video. Puede que se haya eliminado o que el enlace esté mal.",
@@ -66,6 +65,7 @@
     "driveStep1": "Sube el video a Google Drive",
     "driveStep2": "Compartir → Acceso general: Cualquier persona con el enlace (Lector)",
     "driveStep3": "Copiar enlace y pégalo aquí",
-    "preview": "Vista previa"
+    "preview": "Vista previa",
+    "savedLegacy": "Este enlace se guardó antes y sigue funcionando para los estudiantes. Para cambiarlo, pega un enlace de YouTube (no listado) o de Google Drive."
   }
 }

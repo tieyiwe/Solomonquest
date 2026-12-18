@@ -299,7 +299,7 @@ export const teacherHelp: HelpCategory[] = [
         ],
         troubleshoot: [
           { problem: "Students say the video won't play", solution: "On YouTube, set Visibility to Unlisted, not Private (the video field warns you about private videos). On Google Drive, set General access to Anyone with the link." },
-          { problem: "Students say the video keeps pausing", solution: "Use YouTube (Unlisted): it adjusts the quality to each student's connection. Large Drive or direct video files can buffer on slow connections." },
+          { problem: "Students say the video keeps pausing", solution: "Use YouTube (Unlisted): it adjusts the quality to each student's connection. Large Google Drive videos can buffer on slow connections." },
         ],
       },
     ],

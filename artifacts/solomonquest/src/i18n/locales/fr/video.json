@@ -40,8 +40,6 @@
     "invalid": "Collez un lien complet commençant par https://",
     "detectedYouTube": "Vidéo YouTube détectée",
     "detectedDrive": "Vidéo Google Drive détectée",
-    "detectedFile": "Lien direct vers un fichier vidéo",
-    "unknownLink": "Lien non reconnu. Il ne sera lu que s'il mène directement à un fichier vidéo.",
     "unsupported": "Lien non pris en charge — utilisez YouTube (non répertoriée) ou Google Drive",
     "reason": {
       "youtubePlaylist": "C'est une playlist YouTube, pas une vidéo. Ouvrez la vidéo voulue et copiez son lien.",
@@ -50,7 +48,8 @@
       "vimeo": "Vimeo n'est pas pris en charge. Mettez plutôt la vidéo sur YouTube (Non répertoriée) ou Google Drive.",
       "driveFolder": "C'est un dossier Drive. Ouvrez le fichier vidéo et copiez son lien.",
       "googleDoc": "C'est un lien Google Docs, Slides ou Sheets, pas une vidéo.",
-      "driveOther": "Ce lien Drive ne mène pas à un fichier. Sur la vidéo, utilisez Partager → Copier le lien."
+      "driveOther": "Ce lien Drive ne mène pas à un fichier. Sur la vidéo, utilisez Partager → Copier le lien.",
+      "file": "Les liens directs vers des fichiers vidéo ne peuvent pas être ajoutés. Mettez la vidéo sur YouTube (Non répertoriée) ou Google Drive et collez ce lien."
     },
     "checkPrivate": "Cette vidéo est Privée — passez-la en Non répertoriée sur YouTube pour que les élèves puissent la voir.",
     "checkNotFound": "YouTube ne trouve pas cette vidéo. Elle a peut-être été supprimée, ou le lien est erroné.",
@@ -66,6 +65,7 @@
     "driveStep1": "Mettez la vidéo sur Google Drive",
     "driveStep2": "Partager → Accès général : Tous les utilisateurs disposant du lien (Lecteur)",
     "driveStep3": "Copier le lien et collez-le ici",
-    "preview": "Aperçu"
+    "preview": "Aperçu",
+    "savedLegacy": "Ce lien a été enregistré plus tôt et fonctionne toujours pour les élèves. Pour le changer, collez un lien YouTube (non répertoriée) ou Google Drive."
   }
 }

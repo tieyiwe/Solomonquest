@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, HardDrive, Info, Link2, Youtube } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, HardDrive, Info, Youtube } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { VideoFrame } from "@/components/video/VideoPlayer";
 import { useEmbedPlayback } from "@/components/video/useEmbedPlayback";
-import { parseVideoUrl, youtubeEmbedUrl, type ParsedVideo } from "@/lib/videoUrl";
+import { isTeacherVideoLink, parseVideoUrl, youtubeEmbedUrl, type ParsedVideo } from "@/lib/videoUrl";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -12,7 +12,7 @@ import { t } from "@/i18n";
 /**
  * The teacher's video link field (lessons and video assignments): how-to
  * steps for YouTube (Unlisted) and Google Drive, a live "detected" badge,
- * warnings for playlists, channels, folders and Vimeo, a YouTube
+ * warnings for playlists, channels, folders, Vimeo and direct files, a YouTube
  * private/deleted check, and a preview of the player students will see.
  * For YouTube the preview also reads the video's length (onDuration).
  */
@@ -145,6 +145,7 @@ export function VideoLinkField({
   requireWatch = false,
   onDuration,
   placeholder,
+  savedValue,
 }: {
   id: string;
   label: string;
@@ -154,6 +155,8 @@ export function VideoLinkField({
   /** Called with the length the YouTube preview reports, and the link it is for. */
   onDuration?: (seconds: number, forUrl: string) => void;
   placeholder?: string;
+  /** The link already saved, if any: an older unsupported link may stay. */
+  savedValue?: string | null;
 }) {
   const trimmed = value.trim();
   const parsed = trimmed ? parseVideoUrl(trimmed) : null;
@@ -169,15 +172,12 @@ export function VideoLinkField({
     badge = <Badge tone="ok" icon={<Youtube className="h-3.5 w-3.5" />} testId="video-link-badge">{t("video.link.detectedYouTube")}</Badge>;
   } else if (parsed?.kind === "drive") {
     badge = <Badge tone="ok" icon={<HardDrive className="h-3.5 w-3.5" />} testId="video-link-badge">{t("video.link.detectedDrive")}</Badge>;
-  } else if (parsed?.kind === "file") {
-    badge = parsed.looksLikeVideo ? (
-      <Badge tone="info" icon={<Link2 className="h-3.5 w-3.5" />} testId="video-link-badge">{t("video.link.detectedFile")}</Badge>
-    ) : (
-      <Badge tone="warn" icon={<AlertTriangle className="h-3.5 w-3.5" />} testId="video-link-badge">{t("video.link.unknownLink")}</Badge>
-    );
-  } else if (parsed?.kind === "unsupported") {
+  } else if (parsed) {
+    // Direct files and Vimeo can't be added any more; a link saved earlier
+    // may stay as it is.
     badge = <Badge tone="bad" icon={<AlertTriangle className="h-3.5 w-3.5" />} testId="video-link-badge">{t("video.link.unsupported")}</Badge>;
   }
+  const keptLegacy = !!parsed && !isTeacherVideoLink(parsed) && !!savedValue && trimmed === savedValue.trim();
 
   return (
     <div className="space-y-2" data-testid="video-link-field">
@@ -195,7 +195,11 @@ export function VideoLinkField({
       />
       <div id={`${id}-status`} aria-live="polite" className="space-y-1.5">
         {badge}
-        {parsed?.kind === "unsupported" && <p className="text-xs text-destructive" data-testid="video-link-reason">{reasonText(parsed)}</p>}
+        {parsed && !isTeacherVideoLink(parsed) && (
+          <p className={cn("text-xs", keptLegacy ? "text-muted-foreground" : "text-destructive")} data-testid="video-link-reason">
+            {keptLegacy ? t("video.link.savedLegacy") : parsed.kind === "file" ? t("video.link.reason.file") : reasonText(parsed)}
+          </p>
+        )}
         {parsed?.kind === "youtube" && check?.status === "private" && (
           <p className="flex items-start gap-1.5 text-xs text-warning" data-testid="video-link-check">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {t("video.link.checkPrivate")}

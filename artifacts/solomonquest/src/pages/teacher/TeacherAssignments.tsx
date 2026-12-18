@@ -3,7 +3,7 @@ import { Link, useParams } from "wouter";
 import { fetchSubmissionFileUrl, openFreshLink } from "@/lib/privateFiles";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
 import { VideoLinkField } from "@/components/video/VideoLinkField";
-import { parseVideoUrl } from "@/lib/videoUrl";
+import { canSaveVideoLink, parseVideoUrl } from "@/lib/videoUrl";
 import {
   useGetMyCourses,
   useListAssignments,
@@ -165,7 +165,7 @@ function parseVideoDuration(text: string): number | null {
 /**
  * Reads the video's real length in a hidden <video preload="metadata">, so
  * the server can check students' watch progress against it instead of the
- * length their own browser reports. Hosted pages (YouTube, Vimeo) and files
+ * length their own browser reports. Hosted pages (YouTube, Google Drive) and files
  * the browser can't open fail here; the teacher then types the length.
  */
 function useVideoMetadataDuration(url: string) {
@@ -453,6 +453,8 @@ function AssignmentFormDialog({
   };
 
   const isEditing = !!editAssignment;
+  // The link saved on this assignment: an older direct-file link may stay.
+  const savedVideoUrl = ((editAssignment as any)?.videoUrl as string | null | undefined) ?? null;
   const isPending = createAssignment.isPending || updateAssignment.isPending;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -474,7 +476,7 @@ function AssignmentFormDialog({
       return;
     }
     const parsedVideo = isVideo ? parseVideoUrl(form.video_url) : null;
-    if (isVideo && (!parsedVideo || parsedVideo.kind === "unsupported")) {
+    if (isVideo && (!parsedVideo || !canSaveVideoLink(form.video_url, savedVideoUrl))) {
       toast.error(t("video.link.unsupported"));
       return;
     }
@@ -562,7 +564,7 @@ function AssignmentFormDialog({
             onOpenChange(false);
             onSuccess();
           },
-          onError: (err: any) => toast.error(scheduleApiError(err?.data) ?? t("assignment.form.updateError")),
+          onError: (err: any) => toast.error(err?.data?.code === "unsupported_video_link" ? t("video.link.unsupported") : scheduleApiError(err?.data) ?? t("assignment.form.updateError")),
         }
       );
     } else {
@@ -581,7 +583,7 @@ function AssignmentFormDialog({
             onOpenChange(false);
             onSuccess();
           },
-          onError: (err: any) => toast.error(scheduleApiError(err?.data) ?? t("assignment.form.createError")),
+          onError: (err: any) => toast.error(err?.data?.code === "unsupported_video_link" ? t("video.link.unsupported") : scheduleApiError(err?.data) ?? t("assignment.form.createError")),
         }
       );
     }
@@ -656,6 +658,7 @@ function AssignmentFormDialog({
                 onChange={(v) => setForm((f) => ({ ...f, video_url: v }))}
                 requireWatch={form.require_full_watch}
                 onDuration={onYouTubeDuration}
+                savedValue={savedVideoUrl}
               />
               <div className="space-y-1.5">
                 <Label htmlFor="video_duration">{t("assignment.form.videoLength")}</Label>

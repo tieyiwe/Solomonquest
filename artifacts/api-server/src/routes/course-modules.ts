@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { checkNewVideoLink } from "../lib/videoLinks";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { maybeIssueCertificate } from "../lib/certificates";
 import {
@@ -382,6 +383,11 @@ router.post("/modules/:id/lessons", requireAuth, async (req: AuthenticatedReques
     res.status(400).json({ error: video.error });
     return;
   }
+  const badVideo = checkNewVideoLink(video.value, null);
+  if (badVideo) {
+    res.status(400).json(badVideo);
+    return;
+  }
   const files = validateAttachments(courseId, attachments);
   if (!files.ok) {
     res.status(400).json({ error: files.error });
@@ -682,6 +688,11 @@ router.patch("/lessons/:id", requireAuth, async (req: AuthenticatedRequest, res)
     const video = validateVideoUrl(videoUrl);
     if (!video.ok) {
       res.status(400).json({ error: video.error });
+      return;
+    }
+    const badVideo = checkNewVideoLink(video.value, lesson.video_url);
+    if (badVideo) {
+      res.status(400).json(badVideo);
       return;
     }
     updates.video_url = video.value;

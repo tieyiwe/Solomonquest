@@ -1,8 +1,9 @@
 /**
- * Teacher video links: YouTube (unlisted is fine), Google Drive, or a direct
- * video file. Vimeo is not supported: an old saved Vimeo link comes back as
- * "unsupported" with an outside link, so students get an "Open video" card
- * instead of a broken player. Turns a pasted link into what the player needs, and
+ * Teacher video links: YouTube (unlisted is fine) or Google Drive. Teachers
+ * can't add direct video files or Vimeo any more, but links saved earlier
+ * still parse: a direct file ("file") keeps playing inline for students, and
+ * an old Vimeo link comes back as "unsupported" with an outside link, so
+ * students get an "Open video" card instead of a broken player. Turns a pasted link into what the player needs, and
  * says clearly when a link can't be played (a playlist, a channel, a Drive
  * folder, a Google Doc).
  *
@@ -163,6 +164,25 @@ export function parseVideoUrl(raw: string | null | undefined): ParsedVideo | nul
 /** A link the platform can play (and save). */
 export function isPlayableVideo(v: ParsedVideo | null): v is Exclude<ParsedVideo, { kind: "unsupported" }> {
   return !!v && v.kind !== "unsupported";
+}
+
+/** What a teacher may add now: one YouTube video or one Google Drive file.
+ *  (Direct file links saved earlier still play for students.) */
+export function isTeacherVideoLink(v: ParsedVideo | null): v is Extract<ParsedVideo, { kind: "youtube" | "drive" }> {
+  return !!v && (v.kind === "youtube" || v.kind === "drive");
+}
+
+/**
+ * Whether a teacher form may save this link: empty, a YouTube / Drive
+ * video, or exactly the link already saved (older direct-file or Vimeo
+ * links stay as they are until the teacher changes them). The server
+ * applies the same rule (api-server lib/videoLinks.ts).
+ */
+export function canSaveVideoLink(value: string, saved: string | null | undefined): boolean {
+  const v = value.trim();
+  if (!v) return true;
+  if (saved && v === saved.trim()) return true;
+  return isTeacherVideoLink(parseVideoUrl(v));
 }
 
 /** Whether the player can follow how much of the video was watched. Drive

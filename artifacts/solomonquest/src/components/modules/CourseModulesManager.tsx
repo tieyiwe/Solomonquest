@@ -48,7 +48,7 @@ import { EmptyState, LoadingRows } from "@/components/common/States";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { SafeMarkdown, safeImageSrc } from "./SafeMarkdown";
-import { parseVideoUrl } from "@/lib/videoUrl";
+import { canSaveVideoLink, parseVideoUrl } from "@/lib/videoUrl";
 import { VideoLinkField } from "@/components/video/VideoLinkField";
 import {
   modulesApi,
@@ -613,8 +613,11 @@ function LessonForm({
   const imageRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const parsed = videoUrl.trim() ? parseVideoUrl(videoUrl.trim()) : null;
-  // Any playable link can be "must watch" (Drive asks students to confirm).
-  const canRequireWatch = !!parsed && parsed.kind !== "unsupported";
+  // YouTube is followed; Drive asks students to confirm. A link saved
+  // earlier (e.g. a direct file) keeps its setting until it is replaced.
+  const savedVideo = lesson?.videoUrl ?? null;
+  const videoAllowed = canSaveVideoLink(videoUrl, savedVideo);
+  const canRequireWatch = !!parsed && parsed.kind !== "unsupported" && videoAllowed;
 
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -713,7 +716,7 @@ function LessonForm({
       toast.error(t("course.modules.errVideoUrl"));
       return;
     }
-    if (parsed?.kind === "unsupported") {
+    if (!videoAllowed) {
       toast.error(t("video.link.unsupported"));
       return;
     }
@@ -734,7 +737,8 @@ function LessonForm({
       onSaved();
       onClose();
     } catch (e) {
-      toast.error((e as Error).message);
+      const code = (e as { body?: { code?: unknown } }).body?.code;
+      toast.error(code === "unsupported_video_link" ? t("video.link.unsupported") : (e as Error).message);
     } finally {
       setSaving(false);
     }
@@ -798,7 +802,7 @@ function LessonForm({
             </TabsContent>
           </Tabs>
           <div className="space-y-1.5">
-            <VideoLinkField id="lesson-video" label={t("course.modules.videoUrl")} value={videoUrl} onChange={setVideoUrl} requireWatch={canRequireWatch && requireVideoWatch} />
+            <VideoLinkField id="lesson-video" label={t("course.modules.videoUrl")} value={videoUrl} onChange={setVideoUrl} savedValue={savedVideo} requireWatch={canRequireWatch && requireVideoWatch} />
             <label className={cn("flex items-center gap-2 text-sm", !canRequireWatch && "opacity-50")}>
               <Switch checked={canRequireWatch && requireVideoWatch} disabled={!canRequireWatch} onCheckedChange={setRequireVideoWatch} />
               {t("course.modules.requireWatch")}

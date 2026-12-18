@@ -40,8 +40,6 @@
     "invalid": "Paste a full link starting with https://",
     "detectedYouTube": "YouTube video detected",
     "detectedDrive": "Google Drive video detected",
-    "detectedFile": "Direct video file link",
-    "unknownLink": "Unrecognized link. It will only play if it points straight to a video file.",
     "unsupported": "Unsupported link — use YouTube (unlisted) or Google Drive",
     "reason": {
       "youtubePlaylist": "This is a YouTube playlist, not a single video. Open the video you want and copy its link.",
@@ -50,7 +48,8 @@
       "vimeo": "Vimeo isn't supported. Upload the video to YouTube (Unlisted) or Google Drive instead.",
       "driveFolder": "This is a Drive folder. Open the video file and copy its link.",
       "googleDoc": "This is a Google Docs, Slides or Sheets link, not a video.",
-      "driveOther": "This Drive link doesn't point to a file. On the video, use Share → Copy link."
+      "driveOther": "This Drive link doesn't point to a file. On the video, use Share → Copy link.",
+      "file": "Direct video file links can't be added. Upload the video to YouTube (Unlisted) or Google Drive and paste that link."
     },
     "checkPrivate": "This video is Private — set it to Unlisted on YouTube so students can watch it.",
     "checkNotFound": "YouTube can't find this video. It may have been deleted, or the link is wrong.",
@@ -66,6 +65,7 @@
     "driveStep1": "Upload the video to Google Drive",
     "driveStep2": "Share → General access: Anyone with the link (Viewer)",
     "driveStep3": "Copy link and paste it here",
-    "preview": "Preview"
+    "preview": "Preview",
+    "savedLegacy": "This link was saved earlier and still works for students. To change it, paste a YouTube (unlisted) or Google Drive link."
   }
 }

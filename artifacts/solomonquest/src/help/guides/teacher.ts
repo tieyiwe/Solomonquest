@@ -196,7 +196,7 @@ export const teacherGuides: Guide[] = [
     category: "teaching",
     format: "steps",
     where: "Assignments → New Assignment → Assignment Type",
-    keywords: ["video", "watch", "required", "must watch", "youtube", "unlisted", "google drive", "mp4"],
+    keywords: ["video", "watch", "required", "must watch", "youtube", "unlisted", "google drive"],
     steps: [
       { title: "New Assignment", text: "Go to Assignments and tap New Assignment." },
       { title: "Choose the video type", text: "Under Assignment Type, choose the video option and paste the video link: YouTube (Unlisted) or Google Drive (Anyone with the link). A preview shows what students will see.", tip: "On YouTube: Upload, set Visibility to Unlisted, then Share and copy the link." },

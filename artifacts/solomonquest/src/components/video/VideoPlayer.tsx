@@ -10,9 +10,11 @@ import { t } from "@/i18n";
 
 /**
  * One player for every teacher video: YouTube and Google Drive play inside
- * the page in the same 16:9 frame, a direct video file uses the existing
- * players, and a link that can't be played here (an old Vimeo link) becomes
- * a small "Open video" card.
+ * the page in the same 16:9 frame. Teachers can only add those two now; a
+ * direct video file saved earlier keeps playing with the existing players
+ * (same as before, so required-watch assignments made with one still
+ * complete), and a link that can't be played here (an old Vimeo link)
+ * becomes a small "Open video" card.
  *
  * "Must watch fully":
  *  - Direct files: RequiredVideoPlayer (unchanged).
