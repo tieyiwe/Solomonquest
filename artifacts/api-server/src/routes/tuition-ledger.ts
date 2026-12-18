@@ -37,6 +37,7 @@ import { MAX_REMINDER_BATCH, previewReminders, sendReminders } from "../lib/tuit
 import { receiptEmailHtml, receiptEmailSubject } from "../lib/tuitionEmails";
 import { recipientLocales } from "../i18n";
 import { sendPaymentConfirmation } from "../lib/paymentConfirmation";
+import zelleRouter from "./zelle";
 
 /**
  * Tuition ledger routes: recording payments/discounts/refunds, voiding,
@@ -47,6 +48,9 @@ import { sendPaymentConfirmation } from "../lib/paymentConfirmation";
  */
 
 const router: IRouter = Router();
+
+// Zelle reports + setup (routes/zelle.ts) live with the rest of tuition payments.
+router.use(zelleRouter);
 
 // Same rule as requireAccountingAccess in routes/accounting.ts: school admins
 // and super_admin. Staff and teachers have no accounting access.

@@ -245,6 +245,30 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
     ? ledgerRevenue.rows.map((r) => ({ amount_cents: r.amountCents, paid_at: r.date }))
     : ((paidInstallmentsRes.data ?? []) as Record<string, unknown>[]).map((r) => ({ amount_cents: r.amount_cents as number, paid_at: r.paid_at as string }));
   const tuitionRevenueCents = revenueRows.reduce((sum, r) => sum + r.amount_cents, 0);
+
+  // Revenue by how it was paid (cash basis, refunds subtracted from their
+  // method): tuition from the ledger, application fees by fee_payment_method
+  // (zelle-payments.sql; a fee paid before it, or by card, counts as "online").
+  const byMethod = new Map<string, number>();
+  const addMethod = (m: string | null | undefined, cents: number) => byMethod.set(m || "other", (byMethod.get(m || "other") ?? 0) + cents);
+  if (ledgerRevenue) {
+    const entries = await ledgerEntriesInRange(schoolId, from, to).catch(() => null);
+    for (const e of entries ?? []) {
+      if (e.voided_at || (e.kind !== "payment" && e.kind !== "refund")) continue;
+      addMethod(e.method, e.kind === "refund" ? -Math.abs(e.amount_cents) : e.amount_cents);
+    }
+  }
+  if (paidFees.length) {
+    const feeMethods = await supabaseAdmin
+      .from("student_applications")
+      .select("fee_amount_cents, fee_payment_method")
+      .eq("school_id", schoolId)
+      .eq("fee_status", "paid")
+      .gte("fee_paid_at", `${from}T00:00:00.000Z`)
+      .lt("fee_paid_at", toExclusive.toISOString().slice(0, 10) + "T00:00:00.000Z");
+    const list = feeMethods.error ? paidFees.map((f) => ({ fee_amount_cents: f.fee_amount_cents, fee_payment_method: null })) : feeMethods.data ?? [];
+    for (const f of list) addMethod((f.fee_payment_method as string | null) === "zelle" ? "zelle" : "online", (f.fee_amount_cents as number | null) ?? 0);
+  }
   const revenueCents = tuitionRevenueCents + applicationFeesCents;
   const expensesCents = (expensesRes.data ?? []).reduce((sum, r) => sum + (r.amount_cents as number), 0);
 
@@ -292,6 +316,10 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
     refundsCents: ledgerRevenue ? ledgerRevenue.refundsCents : 0,
     discountsCents: ledgerRevenue ? ledgerRevenue.discountsCents : 0,
     revenueSource: ledgerRevenue ? "ledger" : "installments",
+    revenueByMethod: Array.from(byMethod.entries())
+      .filter(([, cents]) => cents !== 0)
+      .map(([method, amountCents]) => ({ method, label: METHOD_LABEL[method as PaymentMethod] ?? method, amountCents }))
+      .sort((a, b) => b.amountCents - a.amountCents),
     expensesByCategory: Array.from(expensesByCategory.entries()).map(([category, amountCents]) => ({ category, amountCents })),
     monthly: Array.from(monthly.entries())
       .map(([month, v]) => ({ month, ...v, netCents: v.revenueCents - v.expensesCents }))

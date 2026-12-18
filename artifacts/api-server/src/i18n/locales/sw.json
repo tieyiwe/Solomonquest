@@ -226,7 +226,8 @@
       "mobile_money": "Pesa kwa simu",
       "card_in_person": "Kadi (ana kwa ana)",
       "online": "Mtandaoni (kadi)",
-      "other": "Nyingine"
+      "other": "Nyingine",
+      "zelle": "Zelle"
     }
   },
   "admission": {
@@ -505,6 +506,23 @@
       "score_points": "Alama: {{score}} / {{points}}",
       "penalty": "(ikijumuisha adhabu ya kuchelewa ya {{percent}}%)",
       "feedback": "Mwalimu wako ameacha maoni."
+    }
+  },
+  "zelle": {
+    "admin_reported": {
+      "title": "Malipo ya Zelle ya kuthibitisha: {{amount}}",
+      "body": "{{payer}} anasema ametuma {{amount}} kwa Zelle kwa ada ya masomo, akiwa na msimbo {{memo}} kwenye ujumbe. Angalia benki yako, kisha uthibitishe au uweke alama kuwa hayajapokelewa katika Uhasibu.",
+      "body_parent": "{{payer}} anasema ametuma {{amount}} kwa Zelle kwa ada ya masomo ya {{student}}, akiwa na msimbo {{memo}} kwenye ujumbe. Angalia benki yako, kisha uthibitishe au uweke alama kuwa hayajapokelewa katika Uhasibu.",
+      "body_fee": "{{payer}} anasema ametuma ada ya maombi ya {{amount}} kwa Zelle, akiwa na msimbo {{memo}} kwenye ujumbe. Angalia benki yako, kisha uthibitishe au uweke alama kuwa hayajapokelewa katika Uhasibu."
+    },
+    "payer_confirmed": {
+      "title": "Malipo ya Zelle yamethibitishwa: {{amount}}",
+      "body_child": "Shule imethibitisha malipo yako ya Zelle ya {{amount}} kwa {{student}} (msimbo {{memo}}). Risiti iko tayari.",
+      "body_fee": "Shule imethibitisha malipo yako ya Zelle ya {{amount}} kwa ada ya maombi (msimbo {{memo}}). Ombi lako sasa linaweza kukaguliwa."
+    },
+    "payer_rejected": {
+      "title": "Malipo ya Zelle hayajapokelewa",
+      "body": "{{school}} haikupata malipo yako ya Zelle ya {{amount}} (msimbo {{memo}}). Sababu: {{reason}} Kama uliyatuma, angalia programu ya benki yako na uwasiliane na shule."
     }
   }
 }

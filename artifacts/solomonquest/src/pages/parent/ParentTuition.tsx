@@ -10,6 +10,7 @@ import { apiJson, itemLabel, type StatementPayload } from "@/components/accounti
 import { formatMoneyCents, formatPattern } from "@/i18n/format";
 import { t } from "@/i18n";
 import { BalanceSummary, PaymentHistory, PaymentInstructions } from "@/components/accounting/TuitionStatementView";
+import { ZellePayPanel } from "@/components/payments/zelle/ZellePayPanel";
 
 interface Child {
   id: string;
@@ -89,6 +90,7 @@ export default function ParentTuition() {
           <>
             <BalanceSummary data={data} />
             <PaymentInstructions data={data} />
+            {childId && <ZellePayPanel key={childId} purpose="tuition" studentId={childId} />}
             <Card>
               <CardHeader className="pb-2"><CardTitle className="text-base">{t("parent.tuition.schedule")}</CardTitle></CardHeader>
               <CardContent>

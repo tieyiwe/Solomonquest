@@ -35,6 +35,8 @@ export interface PublicProgram {
 
 export interface PublicAdmissions {
   applicationFee: FeeInfo;
+  /** How an application fee can be paid; older servers omit it. */
+  paymentOptions?: { card: boolean; zelle: boolean };
   programs: PublicProgram[];
 }
 
@@ -76,6 +78,8 @@ export interface ApplicationSummary {
   price: ProgramPrice | null;
   courses: { id: string; title: string }[];
   fee: { status: FeeStatus; amountCents: number | null; currency: string | null; paidAt: string | null; waivedAt: string | null };
+  /** How the fee can be paid: card (Stripe) and/or Zelle (US dollars). Older servers omit it. */
+  paymentOptions?: { card: boolean; zelle: boolean };
   feeWaivedBy?: string | null;
   feeWaiverReason?: string | null;
   congratsEmail?: { status: "sent" | "failed" | null; sentAt: string | null; error: string | null };

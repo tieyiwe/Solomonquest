@@ -139,7 +139,8 @@
     "cheque": "Chèque",
     "mobile_money": "Mobile money",
     "online": "En ligne (carte)",
-    "other": "Autre"
+    "other": "Autre",
+    "zelle": "Zelle"
   },
   "page": {
     "actions": "Actions",

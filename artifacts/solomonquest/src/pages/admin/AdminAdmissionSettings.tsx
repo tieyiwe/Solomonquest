@@ -58,6 +58,8 @@ interface ProgramRow {
 interface SettingsResponse {
   fee: { enabled: boolean; amountCents: number; currency: string };
   stripe: StripeView;
+  /** Zelle on for the school (US-dollar fees can be collected by Zelle). */
+  zelle?: { enabled: boolean };
   details: AdmissionDetails;
   isDefaultDetails: boolean;
   defaults: AdmissionDetails;
@@ -91,6 +93,8 @@ function FeeSettings({ data, onSaved }: { data: SettingsResponse; onSaved: () =>
   const [saving, setSaving] = useState(false);
   const [stripeError, setStripeError] = useState<string | null>(null);
   const stripe = data.stripe;
+  const zelleOn = !!data.zelle?.enabled;
+  const canCharge = stripe.ready || zelleOn;
 
   const save = async (nextEnabled = enabled) => {
     setSaving(true);
@@ -131,11 +135,18 @@ function FeeSettings({ data, onSaved }: { data: SettingsResponse; onSaved: () =>
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {!stripe.ready && (
+        {!stripe.ready && zelleOn && (
+          <div className="flex items-start gap-3 rounded-lg border border-border/70 bg-muted/40 p-3 text-sm" role="status" data-testid="fee-by-zelle">
+            <CreditCard className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+            <p className="text-foreground">{t("zelle.fee.adminByZelle")}</p>
+          </div>
+        )}
+        {!stripe.ready && !zelleOn && (
           <div className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3" role="status" data-testid="stripe-required">
             <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
             <div className="text-sm">
               <p className="font-medium text-foreground">{t("admin.admissionSettings.connectToCharge")}</p>
+              <p className="text-muted-foreground mt-0.5">{t("zelle.fee.adminOrZelle")}</p>
               <p className="text-muted-foreground mt-0.5">
                 {!stripe.platformConfigured
                   ? t("admin.admissionSettings.noPlatformPayments")
@@ -159,7 +170,7 @@ function FeeSettings({ data, onSaved }: { data: SettingsResponse; onSaved: () =>
           </div>
           <Switch
             checked={enabled}
-            disabled={saving || (!enabled && !stripe.ready)}
+            disabled={saving || (!enabled && !canCharge)}
             onCheckedChange={(v) => {
               if (!v) save(false);
               else setEnabled(true);

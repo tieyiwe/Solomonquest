@@ -37,7 +37,7 @@ export type LedgerKind = "payment" | "adjustment" | "discount" | "refund" | "wai
 
 export const LEDGER_KINDS: LedgerKind[] = ["payment", "adjustment", "discount", "refund", "waiver"];
 
-export const PAYMENT_METHODS = ["cash", "bank_transfer", "cheque", "mobile_money", "card_in_person", "online", "other"] as const;
+export const PAYMENT_METHODS = ["cash", "bank_transfer", "cheque", "mobile_money", "card_in_person", "online", "zelle", "other"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const METHOD_LABEL: Record<PaymentMethod, string> = {
@@ -47,6 +47,7 @@ export const METHOD_LABEL: Record<PaymentMethod, string> = {
   mobile_money: "Mobile money",
   card_in_person: "Card (in person)",
   online: "Online (card)",
+  zelle: "Zelle",
   other: "Other",
 };
 

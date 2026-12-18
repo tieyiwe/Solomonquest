@@ -226,7 +226,8 @@
       "mobile_money": "Paiement mobile",
       "card_in_person": "Carte (sur place)",
       "online": "En ligne (carte)",
-      "other": "Autre"
+      "other": "Autre",
+      "zelle": "Zelle"
     }
   },
   "admission": {
@@ -505,6 +506,23 @@
       "score_points": "Note : {{score}} / {{points}}",
       "penalty": "(pénalité de retard de {{percent}} % incluse)",
       "feedback": "Votre enseignant a laissé un commentaire."
+    }
+  },
+  "zelle": {
+    "admin_reported": {
+      "title": "Paiement Zelle à confirmer : {{amount}}",
+      "body": "{{payer}} indique avoir envoyé {{amount}} par Zelle pour les frais de scolarité, avec le code {{memo}} en mémo. Vérifiez votre banque, puis confirmez-le ou indiquez qu'il n'a pas été reçu dans Comptabilité.",
+      "body_parent": "{{payer}} indique avoir envoyé {{amount}} par Zelle pour les frais de scolarité de {{student}}, avec le code {{memo}} en mémo. Vérifiez votre banque, puis confirmez-le ou indiquez qu'il n'a pas été reçu dans Comptabilité.",
+      "body_fee": "{{payer}} indique avoir envoyé les frais de candidature de {{amount}} par Zelle, avec le code {{memo}} en mémo. Vérifiez votre banque, puis confirmez-le ou indiquez qu'il n'a pas été reçu dans Comptabilité."
+    },
+    "payer_confirmed": {
+      "title": "Paiement Zelle confirmé : {{amount}}",
+      "body_child": "L'établissement a confirmé votre paiement Zelle de {{amount}} pour {{student}} (code {{memo}}). Le reçu est disponible.",
+      "body_fee": "L'établissement a confirmé votre paiement Zelle de {{amount}} pour les frais de candidature (code {{memo}}). Votre candidature peut maintenant être examinée."
+    },
+    "payer_rejected": {
+      "title": "Paiement Zelle non reçu",
+      "body": "{{school}} n'a pas trouvé votre paiement Zelle de {{amount}} (code {{memo}}). Motif : {{reason}} Si vous l'avez bien envoyé, vérifiez l'application de votre banque et contactez l'établissement."
     }
   }
 }

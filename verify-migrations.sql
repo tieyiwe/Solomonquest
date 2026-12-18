@@ -361,7 +361,17 @@ select * from (values
     and exists (select 1 from pg_proc where proname='school_overview_counts')
     and exists (select 1 from pg_proc where proname='school_overview_activity')
     and exists (select 1 from information_schema.columns
-      where table_schema='public' and table_name='school_creation_requests' and column_name='requested_slug'))
+      where table_schema='public' and table_name='school_creation_requests' and column_name='requested_slug')),
+  ('zelle-payments.sql: school_payment_methods + manual_payment_reports (RLS on, memo unique per school) + ledger method zelle',
+    exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='school_payment_methods' and c.relrowsecurity)
+    and exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='manual_payment_reports' and c.relrowsecurity)
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='manual_payment_reports_school_memo_key')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='fee_payment_method')
+    and exists (select 1 from pg_constraint where conname='tuition_ledger_entries_method_check'
+      and pg_get_constraintdef(oid) like '%zelle%'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

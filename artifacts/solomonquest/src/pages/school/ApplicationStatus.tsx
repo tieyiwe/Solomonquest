@@ -15,6 +15,7 @@ import { t } from "@/i18n";
 import { useAuth } from "@/contexts/AuthContext";
 import { dashboardPathForRole } from "@/lib/roleHome";
 import { formatMoneyCents } from "@/i18n/format";
+import { ZellePayPanel } from "@/components/payments/zelle/ZellePayPanel";
 
 // Labels are schoolSite.status.statuses.<status>, translated at render.
 const STATUS_TEXT: Record<string, { tone: string; icon: React.ElementType }> = {
@@ -159,6 +160,8 @@ export default function ApplicationStatus() {
   const StatusIcon = st.icon;
   const fee = app.fee;
   const feeAmount = fee.amountCents != null ? formatMoneyCents(fee.amountCents, fee.currency ?? undefined) : null;
+  // Card checkout unless the server says only Zelle is available.
+  const cardOk = app.paymentOptions ? app.paymentOptions.card || !app.paymentOptions.zelle : true;
 
   return (
     <SchoolShell school={schoolRecord}>
@@ -219,8 +222,10 @@ export default function ApplicationStatus() {
               {fee.status === "awaiting_payment" && (
                 <>
                   <p className="text-sm text-muted-foreground">
-                    {t("schoolSite.status.savedBody")}
+                    {cardOk ? t("schoolSite.status.savedBody") : t("zelle.fee.savedBodyZelle")}
                   </p>
+                  {cardOk && (
+                  <>
                   <Button onClick={payNow} disabled={paying || confirming} className="w-full sm:w-auto">
                     {paying || confirming ? (
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -232,10 +237,20 @@ export default function ApplicationStatus() {
                   <p className="text-xs text-muted-foreground">
                     {t("schoolSite.status.stripeNote")}
                   </p>
+                  </>
+                  )}
                 </>
               )}
             </CardContent>
           </Card>
+        )}
+
+        {fee.status !== "not_required" && app.paymentOptions?.zelle !== false && (
+          <ZellePayPanel
+            purpose="application_fee"
+            applicationId={app.id}
+            onChanged={() => queryClient.invalidateQueries({ queryKey: ["application-summary", id] })}
+          />
         )}
 
         {(app.programName || app.courses.length > 0) && (
