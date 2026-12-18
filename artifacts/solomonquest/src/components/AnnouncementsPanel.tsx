@@ -127,7 +127,7 @@ export function AnnouncementsPanel({
             <span className="truncate">{title ?? t("people.announcements.title")}</span>
           </CardTitle>
           {canPost && collapsibleComposer && !composerOpen && (
-            <Button size="sm" variant="outline" className="h-9 shrink-0 rounded-full gap-1.5" onClick={() => setComposerOpen(true)}>
+            <Button size="sm" variant="outline" className="h-9 shrink-0 rounded-full gap-1.5" onClick={() => setComposerOpen(true)} data-sq-action="new-announcement">
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               {t("people.announcements.new")}
             </Button>
@@ -138,6 +138,7 @@ export function AnnouncementsPanel({
         {canPost && composerOpen && (
           <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
             <Input
+              id="announce"
               aria-label={t("people.announcements.titleLabel")}
               placeholder={t("people.announcements.titlePlaceholder")}
               value={composeTitle}

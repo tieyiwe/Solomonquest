@@ -1144,7 +1144,7 @@ export default function TeacherAssignments() {
               {t("assignment.list.description")}
             </p>
           </div>
-          <Button onClick={handleCreate} disabled={!courses?.length}>
+          <Button onClick={handleCreate} disabled={!courses?.length} data-sq-action="new-assignment">
             <Plus className="mr-2 h-4 w-4" />
             {t("assignment.list.new")}
           </Button>
