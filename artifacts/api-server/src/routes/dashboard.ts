@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { computeCourseGrade } from "../lib/gradingEngine";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { hiddenIndex } from "../lib/deletedPrograms";
 
 const router: IRouter = Router();
 
@@ -59,12 +60,26 @@ router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedReque
     })),
   ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 5);
 
+  // Programs in "Deleted programs" and their courses don't count.
+  let hiddenCourses = 0;
+  let hiddenPrograms = 0;
+  const hidden = await hiddenIndex();
+  if (hidden.programIds.size > 0) {
+    const ids = Array.from(hidden.programIds);
+    const [{ count: hc }, { count: hp }] = await Promise.all([
+      supabaseAdmin.from("courses").select("id", { count: "exact", head: true }).eq("school_id", schoolId).in("program_id", ids),
+      supabaseAdmin.from("programs").select("id", { count: "exact", head: true }).eq("school_id", schoolId).eq("is_active", true).in("id", ids),
+    ]);
+    hiddenCourses = hc ?? 0;
+    hiddenPrograms = hp ?? 0;
+  }
+
   res.json({
     totalStudents: totalStudents ?? 0,
     totalTeachers: totalTeachers ?? 0,
-    totalCourses: totalCourses ?? 0,
+    totalCourses: Math.max(0, (totalCourses ?? 0) - hiddenCourses),
     pendingApplications: pendingApplications ?? 0,
-    activePrograms: activePrograms ?? 0,
+    activePrograms: Math.max(0, (activePrograms ?? 0) - hiddenPrograms),
     recentActivity,
   });
 });

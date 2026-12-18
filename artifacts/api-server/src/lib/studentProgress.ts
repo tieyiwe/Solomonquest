@@ -1,3 +1,4 @@
+import { hiddenIndex } from "./deletedPrograms";
 import { supabaseAdmin } from "./supabase";
 import { isNotOpenYet } from "./availability";
 import { percentToLetterGrade } from "./gradingEngine";
@@ -144,9 +145,12 @@ export async function computeStudentMetrics(opts: {
 }): Promise<Map<string, StudentMetrics>> {
   const now = opts.now ?? new Date();
   const result = new Map<string, StudentMetrics>();
-  if (opts.courseIds.length === 0) return result;
+  // Courses of a program in "Deleted programs" are left out (lib/deletedPrograms.ts).
+  const hiddenCourses = (await hiddenIndex()).courseIds;
+  const inputCourseIds = hiddenCourses.size ? opts.courseIds.filter((id) => !hiddenCourses.has(id)) : opts.courseIds;
+  if (inputCourseIds.length === 0) return result;
 
-  let enrollments = await fetchAllIn<Row>(opts.courseIds, (part, from, to) =>
+  let enrollments = await fetchAllIn<Row>(inputCourseIds, (part, from, to) =>
     supabaseAdmin.from("course_enrollments").select("course_id, student_id").in("course_id", part).eq("status", "active").range(from, to)
   );
   if (opts.studentIds) {

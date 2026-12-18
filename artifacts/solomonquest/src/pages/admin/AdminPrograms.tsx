@@ -35,17 +35,6 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { ArrowLeft, Layers, Plus, Search, Pencil, Trash2, Loader2, BookOpen } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -53,9 +42,10 @@ import type { Program } from "@workspace/api-client-react";
 import { LoadingRows } from "@/components/common/States";
 import { CURRENCIES, formatMoney } from "@/lib/admissions";
 import { useQuery } from "@tanstack/react-query";
-import { Rich } from "@/components/accounting/Rich";
 import { t } from "@/i18n";
 import { BackLink } from "@/components/layout/BackLink";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DeleteProgramDialog, DeletedProgramsList, useDeletedPrograms, type DeletedProgram } from "@/components/admin/DeleteProgramDialog";
 
 interface ProgramFormData {
   name: string;
@@ -537,31 +527,38 @@ export default function AdminPrograms() {
     `${p.name} ${p.code}`.toLowerCase().includes(search.toLowerCase())
   );
 
-  // A program can be blocked from deletion (courses, or applications /
-  // tuition / chat history). The server says why; offer the safe next step.
-  const [blocked, setBlocked] = useState<
-    | { id: string; name: string; code: "program_has_courses" | "program_has_history"; courses: number }
-    | null
-  >(null);
-  const [deleting, setDeleting] = useState(false);
+  // Deleting: DeleteProgramDialog asks the API what deleting would do (empty
+  // -> at once; people/records -> password, then 10 days in Deleted programs).
+  const [toDelete, setToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [tab, setTab] = useState<"programs" | "deleted">("programs");
+  const { data: bin, refetch: refetchBin } = useDeletedPrograms();
+  const binCount = bin?.programs.length ?? 0;
+  const [restoringId, setRestoringId] = useState<string | null>(null);
 
-  const handleDelete = async (id: string, name: string, detachCourses = false) => {
-    setDeleting(true);
+  const refreshAll = () => {
+    queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
+    void refetchBin();
+  };
+
+  const onDeleted = (result: "deleted" | "scheduled") => {
+    const name = toDelete?.name ?? "";
+    setToDelete(null);
+    if (result === "scheduled") toast.success(t("admin.programs.del.scheduled", { name }));
+    else toast.success(t("admin.programs.deleted", { name }));
+    refreshAll();
+  };
+
+  const restore = async (p: DeletedProgram) => {
+    setRestoringId(p.id);
     try {
-      await apiJson(`/api/programs/${id}${detachCourses ? "?detachCourses=1" : ""}`, { method: "DELETE" });
-      toast.success(t("admin.programs.deleted", { name }));
-      setBlocked(null);
-      queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
-      queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
+      await apiJson(`/api/programs/${p.id}/restore`, { method: "POST" });
+      toast.success(t("admin.programs.bin.restored", { name: p.name }));
+      refreshAll();
     } catch (err: any) {
-      const body = (err?.body ?? {}) as { code?: string; counts?: { courses?: number } };
-      if (body.code === "program_has_courses" || body.code === "program_has_history") {
-        setBlocked({ id, name, code: body.code, courses: body.counts?.courses ?? 0 });
-      } else {
-        toast.error(err?.message || t("admin.programs.deleteFailed"));
-      }
+      toast.error(err?.message || t("admin.programs.bin.restoreFailed"));
     } finally {
-      setDeleting(false);
+      setRestoringId(null);
     }
   };
 
@@ -571,7 +568,7 @@ export default function AdminPrograms() {
       {
         onSuccess: () => {
           toast.success(t("admin.programs.archived", { name }));
-          setBlocked(null);
+          setToDelete(null);
           queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
         },
         onError: (err: any) => toast.error(err?.message || t("admin.programs.updateFailed")),
@@ -596,6 +593,22 @@ export default function AdminPrograms() {
           </Button>
         </div>
 
+        <Tabs value={tab} onValueChange={(v) => setTab(v as "programs" | "deleted")}>
+          <TabsList className="max-w-full overflow-x-auto justify-start">
+            <TabsTrigger value="programs">{t("admin.programs.tabPrograms")}</TabsTrigger>
+            <TabsTrigger value="deleted" data-testid="deleted-programs-tab">
+              {t("admin.programs.tabDeleted")}
+              {binCount > 0 && (
+                <span className="ml-1.5 rounded-full bg-destructive/10 text-destructive text-xs px-1.5 tabular-nums">{binCount}</span>
+              )}
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="deleted" className="mt-4">
+            <DeletedProgramsList onRestore={restore} restoringId={restoringId} />
+          </TabsContent>
+
+          <TabsContent value="programs" className="mt-4 space-y-6">
         <div className="relative max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -710,36 +723,15 @@ export default function AdminPrograms() {
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/20"
-                                aria-label={t("admin.programs.deleteLabel", { name: program.name })}
-                                disabled={deleting}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>{t("admin.programs.deleteTitle")}</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  <Rich text={t("admin.programs.deleteDesc", { name: program.name })} tags={{ b: (s) => <strong>{s}</strong> }} />
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-                                <AlertDialogAction
-                                  className="bg-destructive hover:bg-destructive/90"
-                                  onClick={() => handleDelete(program.id, program.name)}
-                                >
-                                  {t("common.delete")}
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/20"
+                            aria-label={t("admin.programs.deleteLabel", { name: program.name })}
+                            onClick={() => setToDelete({ id: program.id, name: program.name })}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -749,6 +741,8 @@ export default function AdminPrograms() {
             )}
           </CardContent>
         </Card>
+          </TabsContent>
+        </Tabs>
       </div>
 
       <ProgramFormDialog mode="create" open={createOpen} onOpenChange={setCreateOpen} />
@@ -781,29 +775,12 @@ export default function AdminPrograms() {
           )}
         </DialogContent>
       </Dialog>
-      <AlertDialog open={!!blocked} onOpenChange={(o) => !o && setBlocked(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("admin.programs.blockedTitle", { name: blocked?.name ?? "" })}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {blocked?.code === "program_has_history"
-                ? t("admin.programs.blockedHistory")
-                : t("admin.programs.blockedCourses", { count: blocked?.courses ?? 0 })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="gap-2">
-            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            {blocked?.code === "program_has_courses" && (
-              <Button variant="outline" disabled={deleting} onClick={() => blocked && handleDelete(blocked.id, blocked.name, true)}>
-                {t("admin.programs.deleteKeepCourses")}
-              </Button>
-            )}
-            <Button disabled={updateArchive.isPending} onClick={() => blocked && archiveProgram(blocked.id, blocked.name)}>
-              {t("admin.programs.archiveInstead")}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DeleteProgramDialog
+        program={toDelete}
+        onClose={() => setToDelete(null)}
+        onDone={onDeleted}
+        onArchive={archiveProgram}
+      />
     </AdminLayout>
   );
 }

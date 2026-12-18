@@ -458,6 +458,14 @@
       "body": "Umeongezwa kwenye programu ya {{program}} na kusajiliwa katika kozi zake.",
       "body_unnamed": "Umeongezwa kwenye programu na kusajiliwa katika kozi zake."
     },
+    "program_deleted": {
+      "title": "Programu imefutwa",
+      "body": "{{actor}} amefuta programu ya {{program}}. Iko kwenye Programu zilizofutwa na itafutwa kabisa tarehe {{date}} isipokuwa msimamizi aiirejeshe."
+    },
+    "program_restored": {
+      "title": "Programu imerejeshwa",
+      "body": "{{actor}} amerejesha programu ya {{program}}. Wanafunzi na walimu wake wamepata tena ufikiaji."
+    },
     "resource": {
       "title": "Nyenzo mpya katika {{course}}",
       "body": "{{resource}} imeongezwa"

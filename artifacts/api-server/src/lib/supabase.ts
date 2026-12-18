@@ -44,3 +44,13 @@ function makeClient(url: string, key: string): SupabaseClient {
 export const supabaseAdmin = makeClient(supabaseUrl, supabaseServiceKey);
 export const supabaseAnon = makeClient(supabaseUrl, supabaseAnonKey);
 export { supabaseUrl };
+
+/**
+ * A throwaway anon client for checking a password (lib/reauth.ts).
+ * signInWithPassword stores the session on the client it runs on, so it
+ * must never run on the shared supabaseAnon client: later calls on that
+ * client would act as the signed-in user.
+ */
+export function newAnonAuthClient(): SupabaseClient {
+  return makeClient(supabaseUrl, supabaseAnonKey);
+}

@@ -2,6 +2,7 @@ import { supabaseAdmin } from "./supabase";
 import { sendGenericNotificationEmail } from "./email";
 import { logger } from "./logger";
 import { localize, recipientLocales, type Locale, type Localized } from "../i18n";
+import { mentionsHidden } from "./deletedPrograms";
 
 type NotificationCategory = "chat" | "assignments" | "grades" | "resources" | "forum" | "applications" | "platform" | "enrollment";
 
@@ -31,6 +32,8 @@ const APP_URL = process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.
 export async function notifyUsers({ userIds, type, category, title, body, link }: NotifyOptions): Promise<void> {
   const uniqueIds = Array.from(new Set(userIds));
   if (uniqueIds.length === 0) return;
+  // Nothing about a course of a deleted program (lib/deletedPrograms.ts).
+  if (link && (await mentionsHidden([link]))) return;
 
   const [{ data: profiles, error }, locales] = await Promise.all([
     supabaseAdmin

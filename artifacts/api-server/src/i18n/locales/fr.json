@@ -460,6 +460,14 @@
       "body": "Vous avez été ajouté(e) au programme {{program}} et inscrit(e) à ses cours.",
       "body_unnamed": "Vous avez été ajouté(e) à un programme et inscrit(e) à ses cours."
     },
+    "program_deleted": {
+      "title": "Un programme a été supprimé",
+      "body": "{{actor}} a supprimé le programme {{program}}. Il se trouve dans Programmes supprimés et sera définitivement supprimé le {{date}}, sauf si un administrateur le restaure."
+    },
+    "program_restored": {
+      "title": "Un programme a été restauré",
+      "body": "{{actor}} a restauré le programme {{program}}. Ses élèves et enseignants y ont de nouveau accès."
+    },
     "resource": {
       "title": "Nouvelle ressource dans {{course}}",
       "body": "{{resource}} a été ajouté"

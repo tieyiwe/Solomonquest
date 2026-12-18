@@ -1,3 +1,4 @@
+import { hiddenIndex } from "./deletedPrograms";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { isSmtpConfigured, sendRenderedEmail } from "./email";
@@ -266,7 +267,9 @@ export interface ResolvedAudience {
 export async function schoolCourses(schoolId: string): Promise<{ id: string; title: string; program_id: string | null }[]> {
   const { data, error } = await supabaseAdmin.from("courses").select("id, title, program_id").eq("school_id", schoolId);
   if (error) throw error;
-  return (data ?? []) as { id: string; title: string; program_id: string | null }[];
+  // Courses of a program in "Deleted programs" are left out of digests.
+  const hidden = (await hiddenIndex()).courseIds;
+  return ((data ?? []) as { id: string; title: string; program_id: string | null }[]).filter((c) => !hidden.has(c.id));
 }
 
 /**

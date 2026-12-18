@@ -403,7 +403,22 @@ select * from (values
       where table_schema='public' and table_name='quizzes' and column_name='open_notified_at')
     and exists (select 1 from pg_constraint where conname='assignments_available_before_due' and convalidated)
     and exists (select 1 from pg_constraint where conname='quizzes_available_before_due' and convalidated)
-    and exists (select 1 from pg_proc where proname='scheduled_work_due' and prosrc like '%open_notified_at%'))
+    and exists (select 1 from pg_proc where proname='scheduled_work_due' and prosrc like '%open_notified_at%')),
+
+  ('program-soft-delete.sql: programs.deleted_at/deleted_by/purge_after + applications.program_name_snapshot + purge_deleted_programs() in run_db_maintenance',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='programs' and column_name='deleted_at')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='programs' and column_name='purge_after')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='programs' and column_name='deleted_by')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='program_name_snapshot')
+    and exists (select 1 from pg_constraint where conname='tuition_plans_target_check')
+    and not exists (select 1 from pg_constraint where conname='tuition_plans_check')
+    and exists (select 1 from pg_proc where proname='purge_program')
+    and exists (select 1 from pg_proc where proname='run_db_maintenance' and prosrc like '%purge_deleted_programs%')
+    and not has_function_privilege('authenticated', 'public.purge_deleted_programs()', 'execute'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

@@ -119,7 +119,9 @@
         "Les candidats voient le prix sur votre page de candidature."
       ],
       "problems": [
-        { "q": "Comment rendre un programme de nouveau gratuit ?", "a": "Ouvrez son prix et choisissez Gratuit. Les paiements déjà enregistrés sont conservés." }
+        { "q": "Comment rendre un programme de nouveau gratuit ?", "a": "Ouvrez son prix et choisissez Gratuit. Les paiements déjà enregistrés sont conservés." },
+        { "q": "Comment supprimer un programme ?", "a": "Touchez l'icône de corbeille sur sa ligne. Si personne n'est inscrit et qu'il ne contient aucune donnée, il est supprimé tout de suite et ses cours sont conservés comme cours indépendants. S'il a des élèves, des enseignants ou des données, vous voyez qui perdra l'accès, saisissez votre mot de passe, et il passe dans Programmes supprimés pendant 10 jours. Rien n'est effacé pendant ces jours." },
+        { "q": "J'ai supprimé un programme par erreur.", "a": "Ouvrez Programmes > Programmes supprimés et touchez Restaurer. Tous ceux qui y avaient accès le retrouvent, avec leurs travaux, notes et discussions. À la fin du compte à rebours, le programme et ses cours sont supprimés définitivement ; les frais de scolarité, paiements, reçus, candidatures et certificats délivrés sont conservés." }
       ]
     },
     "admin-invite-users": {

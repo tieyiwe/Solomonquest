@@ -119,7 +119,9 @@
         "Waombaji wanaona bei kwenye ukurasa wako wa maombi."
       ],
       "problems": [
-        { "q": "Ninawezaje kuifanya programu kuwa bure tena?", "a": "Fungua bei yake na uchague Bure. Malipo yaliyokwisha andikwa yanabaki." }
+        { "q": "Ninawezaje kuifanya programu kuwa bure tena?", "a": "Fungua bei yake na uchague Bure. Malipo yaliyokwisha andikwa yanabaki." },
+        { "q": "Ninafutaje programu?", "a": "Gusa aikoni ya pipa kwenye mstari wake. Ikiwa hakuna aliyesajiliwa na haina kumbukumbu, inafutwa mara moja na kozi zake zinabaki kama kozi zinazojitegemea. Ikiwa ina wanafunzi, walimu au kumbukumbu, utaona nani atapoteza ufikiaji, utaweka nenosiri lako, na itahamia Programu zilizofutwa kwa siku 10. Hakuna kinachofutwa katika siku hizo." },
+        { "q": "Nimefuta programu kwa makosa.", "a": "Fungua Programu > Programu zilizofutwa kisha gusa Rejesha. Kila aliyekuwa na ufikiaji anaupata tena, pamoja na kazi, alama na gumzo. Muda ukiisha, programu na kozi zake zinafutwa kabisa; ada zilizotozwa, malipo, risiti, maombi na vyeti vilivyotolewa vinabaki." }
       ]
     },
     "admin-invite-users": {

@@ -9,6 +9,7 @@ import stripeWebhookRouter from "./routes/stripe-webhook";
 import { logger } from "./lib/logger";
 import { maybeCatchUpScheduledJobs } from "./lib/scheduledJobs";
 import { invalidateSchoolCaches } from "./lib/ttlCache";
+import { deletedProgramGate } from "./lib/deletedPrograms";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -260,6 +261,11 @@ app.use("/api", (req, res, next) => {
   };
   next();
 });
+
+// Programs in "Deleted programs" (10-day bin): their courses and everything
+// in them are refused and scrubbed from lists for everyone, in one place
+// (lib/deletedPrograms.ts). Money and admissions records stay visible.
+app.use("/api", deletedProgramGate);
 
 app.use("/api", router);
 

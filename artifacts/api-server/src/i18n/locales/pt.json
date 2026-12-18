@@ -460,6 +460,14 @@
       "body": "Você foi adicionado(a) ao programa {{program}} e matriculado(a) nos cursos dele.",
       "body_unnamed": "Você foi adicionado(a) a um programa e matriculado(a) nos cursos dele."
     },
+    "program_deleted": {
+      "title": "Um programa foi excluído",
+      "body": "{{actor}} excluiu o programa {{program}}. Ele está em Programas excluídos e será excluído permanentemente em {{date}}, a menos que um administrador o restaure."
+    },
+    "program_restored": {
+      "title": "Um programa foi restaurado",
+      "body": "{{actor}} restaurou o programa {{program}}. Os alunos e professores dele voltaram a ter acesso."
+    },
     "resource": {
       "title": "Novo recurso em {{course}}",
       "body": "{{resource}} foi adicionado"

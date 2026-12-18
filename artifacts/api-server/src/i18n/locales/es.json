@@ -460,6 +460,14 @@
       "body": "Se le agregó al programa {{program}} y se le inscribió en sus cursos.",
       "body_unnamed": "Se le agregó a un programa y se le inscribió en sus cursos."
     },
+    "program_deleted": {
+      "title": "Se eliminó un programa",
+      "body": "{{actor}} eliminó el programa {{program}}. Está en Programas eliminados y se eliminará de forma permanente el {{date}}, a menos que un administrador lo restaure."
+    },
+    "program_restored": {
+      "title": "Se restauró un programa",
+      "body": "{{actor}} restauró el programa {{program}}. Sus estudiantes y docentes vuelven a tener acceso."
+    },
     "resource": {
       "title": "Nuevo recurso en {{course}}",
       "body": "Se agregó {{resource}}"

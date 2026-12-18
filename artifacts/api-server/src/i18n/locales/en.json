@@ -458,6 +458,14 @@
       "body": "You've been added to the {{program}} program and enrolled in its courses.",
       "body_unnamed": "You've been added to a program and enrolled in its courses."
     },
+    "program_deleted": {
+      "title": "A program was deleted",
+      "body": "{{actor}} deleted the {{program}} program. It is in Deleted programs and will be permanently deleted on {{date}} unless an admin restores it."
+    },
+    "program_restored": {
+      "title": "A program was restored",
+      "body": "{{actor}} restored the {{program}} program. Its students and teachers have their access back."
+    },
     "resource": {
       "title": "New resource in {{course}}",
       "body": "{{resource}} has been added"

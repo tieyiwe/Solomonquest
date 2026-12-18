@@ -119,7 +119,9 @@
         "Os candidatos veem o preço na sua página de candidatura."
       ],
       "problems": [
-        { "q": "Como deixo um programa gratuito de novo?", "a": "Abra o preço e escolha Gratuito. Os pagamentos já registrados são mantidos." }
+        { "q": "Como deixo um programa gratuito de novo?", "a": "Abra o preço e escolha Gratuito. Os pagamentos já registrados são mantidos." },
+        { "q": "Como excluo um programa?", "a": "Toque no ícone de lixeira na linha dele. Se ninguém estiver matriculado e não houver registros, ele é excluído na hora e os cursos ficam como cursos avulsos. Se tiver alunos, professores ou registros, você vê quem perderá o acesso, digita sua senha e ele vai para Programas excluídos por 10 dias. Nada é apagado nesses dias." },
+        { "q": "Excluí um programa por engano.", "a": "Abra Programas > Programas excluídos e toque em Restaurar. Todos que tinham acesso o recuperam, com trabalhos, notas e chat. Quando a contagem termina, o programa e seus cursos são excluídos permanentemente; cobranças de mensalidade, pagamentos, recibos, inscrições e certificados emitidos são mantidos." }
       ]
     },
     "admin-invite-users": {

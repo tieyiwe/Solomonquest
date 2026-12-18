@@ -119,7 +119,9 @@
         "Los solicitantes ven el precio en tu página de solicitud."
       ],
       "problems": [
-        { "q": "¿Cómo vuelvo a hacer gratis un programa?", "a": "Abre su precio y elige Gratis. Los pagos ya registrados se conservan." }
+        { "q": "¿Cómo vuelvo a hacer gratis un programa?", "a": "Abre su precio y elige Gratis. Los pagos ya registrados se conservan." },
+        { "q": "¿Cómo elimino un programa?", "a": "Toca el icono de papelera en su fila. Si nadie está inscrito y no tiene registros, se elimina al instante y sus cursos se conservan como cursos independientes. Si tiene estudiantes, docentes o registros, verás quién perderá el acceso, escribirás tu contraseña y pasará a Programas eliminados durante 10 días. No se borra nada en esos días." },
+        { "q": "Eliminé un programa por error.", "a": "Abre Programas > Programas eliminados y toca Restaurar. Todos los que tenían acceso lo recuperan, con sus trabajos, calificaciones y chat. Cuando termina la cuenta atrás, el programa y sus cursos se eliminan de forma permanente; los cargos de matrícula, pagos, recibos, solicitudes y certificados emitidos se conservan." }
       ]
     },
     "admin-invite-users": {

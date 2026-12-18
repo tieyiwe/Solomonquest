@@ -49,6 +49,9 @@ $$;
 
 -- The daily retention cleanup, done in the database. Uses the same claim as
 -- the API ('retention'), so whichever runs first does it once per day.
+-- Every run (hourly) also permanently deletes programs whose 10-day
+-- "Deleted programs" window is over (program-soft-delete.sql; skipped
+-- until that file has been run). Keep identical to program-soft-delete.sql.
 create or replace function public.run_db_maintenance()
 returns jsonb
 language plpgsql
@@ -58,16 +61,22 @@ as $$
 declare
   result jsonb;
   activity_deleted bigint := 0;
+  programs_purged jsonb := null;
 begin
+  -- Every run (hourly), not only the daily retention slot: a program is
+  -- purged within the hour its 10 days end.
+  if to_regprocedure('public.purge_deleted_programs()') is not null then
+    programs_purged := public.purge_deleted_programs();
+  end if;
   if not public.claim_scheduled_job('retention', interval '23 hours') then
-    return jsonb_build_object('retention', 'not_due');
+    return jsonb_build_object('retention', 'not_due', 'programs', programs_purged);
   end if;
   result := public.run_retention_cleanup();
   if to_regclass('public.user_activity_days') is not null then
     execute 'delete from public.user_activity_days where day < (current_date - interval ''13 months'')';
     get diagnostics activity_deleted = row_count;
   end if;
-  return jsonb_build_object('retention', result, 'user_activity_deleted', activity_deleted);
+  return jsonb_build_object('retention', result, 'user_activity_deleted', activity_deleted, 'programs', programs_purged);
 end;
 $$;
 

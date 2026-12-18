@@ -148,7 +148,9 @@
         "Applicants see the price on your apply page."
       ],
       "problems": [
-        { "q": "How do I make a program free again?", "a": "Open its price and choose Free. Payments already recorded are kept." }
+        { "q": "How do I make a program free again?", "a": "Open its price and choose Free. Payments already recorded are kept." },
+        { "q": "How do I delete a program?", "a": "Tap the bin icon in its row. If nobody is enrolled and it has no records, it is deleted at once and its courses are kept as standalone courses. If it has students, teachers or records, you see who will lose access, enter your password, and it moves to Deleted programs for 10 days. Nothing is removed during those days." },
+        { "q": "I deleted a program by mistake.", "a": "Open Programs > Deleted programs and tap Restore. Everyone who had access gets it back with their work, grades and chat. After the countdown ends, the program and its courses are deleted permanently; tuition charges, payments, receipts, applications and issued certificates are kept." }
       ],
       "related": ["admin-courses-terms", "admin-admissions-setup", "admin-record-payment"]
     },

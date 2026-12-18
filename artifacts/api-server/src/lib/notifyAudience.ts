@@ -2,6 +2,7 @@ import { supabaseAdmin } from "./supabase";
 import { sendGenericNotificationEmail, isSmtpConfigured } from "./email";
 import { logger } from "./logger";
 import { localize, recipientLocales, type Locale, type Localized } from "../i18n";
+import { mentionsHidden } from "./deletedPrograms";
 
 /**
  * Fan-out notifications (announcements, grades, released quiz scores,
@@ -71,6 +72,11 @@ export async function notifyAudience(n: AudienceNotification): Promise<{ inApp: 
   }
   const ids = Array.from(linkById.keys());
   if (ids.length === 0) return { inApp: 0, emailed: 0 };
+  // Nothing about a course of a deleted program (lib/deletedPrograms.ts).
+  const meta = n.metadata ?? {};
+  if (await mentionsHidden([meta.courseId, meta.referenceId, meta.assignmentId, meta.quizId, ...new Set(linkById.values())])) {
+    return { inApp: 0, emailed: 0 };
+  }
 
   const profiles: { id: string; first_name: string | null; last_name: string | null; email: string | null; notification_prefs: unknown }[] = [];
   for (const part of chunk(ids, ID_CHUNK)) {

@@ -3,6 +3,7 @@ import { logger } from "./logger";
 import { dispatchDueReminders } from "./reminderDispatcher";
 import { dispatchDueDigests } from "./digestDispatcher";
 import { dispatchDueOpenings } from "./availability";
+import { invalidateHiddenIndex } from "./deletedPrograms";
 
 /**
  * One entry point for the periodic work: scheduled reminders, scheduled
@@ -86,6 +87,31 @@ async function pruneUserActivity(): Promise<void> {
   }
 }
 
+// Deleted programs whose 10 days are over (program-soft-delete.sql). The
+// hourly GitHub Action also does this through run_db_maintenance(); here it
+// runs at most every 10 minutes while an instance is awake.
+const PURGE_INTERVAL_MS = 10 * 60_000;
+let lastPurgeAt = 0;
+let purgeUnavailableLogged = false;
+async function purgeDeletedProgramsIfDue(): Promise<number> {
+  if (Date.now() - lastPurgeAt < PURGE_INTERVAL_MS) return 0;
+  lastPurgeAt = Date.now();
+  const { data, error } = await supabaseAdmin.rpc("purge_deleted_programs");
+  if (error) {
+    if (!purgeUnavailableLogged) {
+      purgeUnavailableLogged = true;
+      logger.warn({ err: error.message }, "[programs] purge_deleted_programs unavailable — run program-soft-delete.sql");
+    }
+    return 0;
+  }
+  const purged = Number((data as { purged?: number } | null)?.purged ?? 0);
+  if (purged > 0) {
+    invalidateHiddenIndex();
+    logger.info({ purged }, "[programs] deleted programs purged");
+  }
+  return purged;
+}
+
 async function runOnce(): Promise<ScheduledRunResult> {
   const t0 = Date.now();
   const [reminders, digests, openings] = await Promise.all([
@@ -102,6 +128,7 @@ async function runOnce(): Promise<ScheduledRunResult> {
       return 0;
     }),
   ]);
+  await purgeDeletedProgramsIfDue().catch((err) => logger.error({ err }, "[programs] purge failed"));
   const retention = await runRetentionIfDue().catch((err) => {
     logger.error({ err }, "[retention] failed");
     return "unavailable" as const;

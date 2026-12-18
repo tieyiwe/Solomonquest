@@ -12,6 +12,7 @@ import {
   loadSchoolAdmissionSettings,
   runApprovalSideEffects,
 } from "../lib/admissionApproval";
+import { isHiddenProgram } from "../lib/deletedPrograms";
 
 const router: IRouter = Router();
 
@@ -148,7 +149,7 @@ router.post(
         .eq("id", programId)
         .eq("school_id", schoolId)
         .maybeSingle();
-      if (!program || program.is_active === false) {
+      if (!program || program.is_active === false || (await isHiddenProgram(program.id as string))) {
         res.status(400).json({ error: "That program isn't open for applications at this school" });
         return;
       }
@@ -371,6 +372,8 @@ router.get(
             applicantEmail: (p?.email as string | undefined) ?? null,
             programName:
               (r.program_id ? programNameById.get(r.program_id as string) : null) ??
+              // A permanently deleted program leaves its name behind (program-soft-delete.sql).
+              ((r.program_name_snapshot as string | null | undefined) || null) ??
               (courseTitles.length ? courseTitles.join(", ") : null),
           };
         })
