@@ -63,6 +63,7 @@ export function clearLinkedSchools(): void {
 }
 
 function dashboardPathFor(role: string): string {
+  if (role === "platform_supervisor") return "/super_admin";
   if (role === "admin" || role === "super_admin") return "/dashboard/admin";
   if (role === "teacher") return "/dashboard/teacher";
   return "/dashboard/student"; // staff and student share the student dashboard

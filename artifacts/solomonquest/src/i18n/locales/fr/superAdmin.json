@@ -133,7 +133,8 @@
     "trialing": "en essai",
     "active": "actif",
     "past_due": "en retard",
-    "canceled": "annulé"
+    "canceled": "annulé",
+    "platform_supervisor": "Superviseur de la plateforme"
   },
   "reason": "Motif",
   "noDeletionRequests": "Aucune demande de suppression.",
@@ -349,7 +350,8 @@
     "audit-log": "Journal d'audit",
     "platform-settings": "Paramètres de la plateforme",
     "advanced-settings": "Paramètres avancés",
-    "profile": "Profil"
+    "profile": "Profil",
+    "platform-team": "Équipe de la plateforme"
   },
   "purge": {
     "button": "Supprimer définitivement",
@@ -374,5 +376,168 @@
   "ownsSchoolDeleteBoth": "Supprimer le compte et les écoles",
   "actionsFor": "Actions pour {{name}}",
   "identityCounts": "{{users}} utilisateurs · {{courses}} cours",
-  "typeSchoolNameToConfirm": "Tapez le nom de l'école pour confirmer"
+  "typeSchoolNameToConfirm": "Tapez le nom de l'école pour confirmer",
+  "team": {
+    "nav": "Équipe de la plateforme",
+    "roleName": "Superviseur de la plateforme",
+    "roleDescription": "Administrateur de la plateforme avec les autorisations que vous accordez",
+    "intro": "Les superviseurs de la plateforme sont des administrateurs de la plateforme avec les autorisations que vous accordez. Ils n'appartiennent à aucune école et ne voient que les parties de cette console que vous autorisez. Vous pouvez modifier ou retirer une autorisation à tout moment et annuler ce qu'ils font.",
+    "invite": "Inviter un superviseur",
+    "inviteTitle": "Inviter un superviseur de la plateforme",
+    "email": "E-mail",
+    "firstName": "Prénom",
+    "lastName": "Nom",
+    "permissions": "Autorisations",
+    "sendInvite": "Envoyer l'invitation",
+    "invited": "Invitation envoyée à {{email}}",
+    "inviteSent": "L'e-mail d'invitation a été envoyé. Vous pouvez aussi copier le lien et le transmettre vous-même.",
+    "inviteNotSent": "L'e-mail n'a pas pu être envoyé ({{error}}). Copiez le lien et transmettez-le vous-même.",
+    "copyLink": "Copier le lien",
+    "linkCopied": "Lien copié",
+    "dismiss": "Fermer",
+    "linkSetUp": "Un lien à usage unique pour choisir un mot de passe ; il ouvre la console de la plateforme.",
+    "linkSignIn": "Un lien de connexion à la console de la plateforme (cette personne a déjà un mot de passe).",
+    "setupRequired": "Exécutez platform-supervisor.sql dans l'éditeur SQL de Supabase pour activer les superviseurs de la plateforme.",
+    "emptyTitle": "Pas encore de superviseur de la plateforme",
+    "emptyBody": "Invitez quelqu'un pour aider à gérer la plateforme. Il commence avec l'autorisation d'activer et de désactiver des écoles.",
+    "lastActive": "Dernière activité {{when}}",
+    "neverActive": "Pas encore connecté",
+    "active": "Actif",
+    "suspended": "Suspendu",
+    "noPermissions": "Aucune autorisation",
+    "editPermissions": "Autorisations",
+    "editTitle": "Autorisations de {{name}}",
+    "editHint": "Les changements s'appliquent immédiatement. L'accès en lecture dont une action a besoin est inclus avec elle.",
+    "effectiveCount_one": "{{count}} autorisation en vigueur",
+    "effectiveCount_other": "{{count}} autorisations en vigueur",
+    "permissionsSaved": "Autorisations enregistrées",
+    "suspend": "Suspendre",
+    "reinstate": "Rétablir",
+    "suspendedToast": "{{name}} est suspendu. Ses autorisations sont conservées pour le jour où vous le rétablirez.",
+    "reinstatedToast": "{{name}} est rétabli avec ses autorisations précédentes",
+    "resend": "Renvoyer l'invitation",
+    "remove": "Retirer",
+    "removeTitle": "Retirer {{name}} de l'équipe de la plateforme ?",
+    "removeBody": "La personne perd le rôle de superviseur et toutes ses autorisations. Son compte est conservé sans rôle ; pour le supprimer complètement, utilisez Tous les utilisateurs.",
+    "removedToast": "{{name}} a été retiré de l'équipe de la plateforme",
+    "failed": "Un problème est survenu. Veuillez réessayer.",
+    "includedWith": "Inclus avec : {{names}}",
+    "neverGrantable": "Seuls les super administrateurs peuvent gérer l'équipe de la plateforme, nommer des super administrateurs, supprimer définitivement des utilisateurs ou des écoles, modifier les paramètres avancés ou utiliser Voir en tant que.",
+    "noAccessTitle": "Aucun accès à la plateforme ne vous a encore été accordé",
+    "noAccessBody": "Un super administrateur décide de ce que vous pouvez faire ici. Dès qu'il vous accorde une autorisation, elle apparaît dans cette console.",
+    "yourPermissions": "Ce que vous pouvez faire",
+    "askSuperAdmin": "Besoin d'autre chose ? Demandez à un super administrateur de vous l'accorder.",
+    "area": {
+      "overview": "Vue d'ensemble",
+      "schools": "Écoles",
+      "billing": "Facturation et usage",
+      "users": "Utilisateurs",
+      "system": "Système"
+    },
+    "risk": {
+      "low": "Risque faible",
+      "medium": "Risque moyen",
+      "high": "Risque élevé",
+      "critical": "Critique"
+    },
+    "perm": {
+      "dashboard": {
+        "view": {
+          "label": "Voir le tableau de bord",
+          "desc": "Totaux de la plateforme et inscriptions récentes."
+        }
+      },
+      "analytics": {
+        "view": {
+          "label": "Voir les statistiques",
+          "desc": "Graphiques de croissance, meilleures écoles et chiffres des candidatures."
+        }
+      },
+      "schools": {
+        "view": {
+          "label": "Voir les écoles",
+          "desc": "La liste des écoles avec propriétaires, effectifs et détails."
+        },
+        "toggle_active": {
+          "label": "Activer et désactiver des écoles",
+          "desc": "Les membres d'une école désactivée ne peuvent pas se connecter tant qu'elle n'est pas réactivée."
+        },
+        "features": {
+          "label": "Activer ou désactiver les fonctions d'une école",
+          "desc": "Messagerie, appels vidéo, forum, assistant IA, notes, frais de scolarité et domaines personnalisés par école."
+        },
+        "archive": {
+          "label": "Supprimer des écoles vers l'archive",
+          "desc": "Archive une école (restaurable pendant 30 jours, puis supprimée définitivement) et exécute les demandes de suppression approuvées."
+        }
+      },
+      "school_requests": {
+        "review": {
+          "label": "Examiner les demandes d'école",
+          "desc": "Approuver (crée l'école) ou refuser les demandes de nouvelle école."
+        }
+      },
+      "deletion_requests": {
+        "review": {
+          "label": "Examiner les demandes de suppression",
+          "desc": "Approuver ou refuser la demande d'un administrateur de supprimer son école."
+        }
+      },
+      "domains": {
+        "manage": {
+          "label": "Approuver les domaines personnalisés",
+          "desc": "Voir les demandes de domaine et les approuver après avoir ajouté le domaine chez l'hébergeur."
+        }
+      },
+      "archive": {
+        "restore": {
+          "label": "Restaurer des écoles archivées",
+          "desc": "Voir l'archive et rétablir une école dans ses 30 jours."
+        }
+      },
+      "subscriptions": {
+        "view": {
+          "label": "Voir les abonnements",
+          "desc": "Formules, statuts, prix et revenu mensuel."
+        },
+        "manage": {
+          "label": "Modifier les abonnements",
+          "desc": "Modifier la formule, le statut, le prix et la fin d'essai d'une école."
+        }
+      },
+      "usage": {
+        "view": {
+          "label": "Voir l'usage et les coûts",
+          "desc": "Usage de l'IA, de la messagerie, du forum et de la vidéo avec coûts estimés, par école et par personne."
+        }
+      },
+      "users": {
+        "view": {
+          "label": "Voir tous les utilisateurs",
+          "desc": "Toutes les personnes de la plateforme avec e-mail, rôle et école."
+        },
+        "suspend": {
+          "label": "Suspendre des utilisateurs",
+          "desc": "Bloquer un utilisateur d'école sur toutes les pages, et le débloquer. Jamais les super administrateurs ni les superviseurs."
+        },
+        "change_role": {
+          "label": "Modifier les rôles",
+          "desc": "Modifier le rôle d'un utilisateur d'école. Jamais vers ou depuis super administrateur ou superviseur."
+        }
+      },
+      "audit_log": {
+        "view": {
+          "label": "Voir le journal d'audit",
+          "desc": "Toutes les actions enregistrées sur la plateforme, y compris les vôtres."
+        }
+      },
+      "platform_settings": {
+        "manage": {
+          "label": "Modifier les paramètres de la plateforme",
+          "desc": "Limites des écoles, inscription de nouvelles écoles et mode maintenance."
+        }
+      }
+    },
+    "selfDescription": "Administrateur de la plateforme avec les autorisations qu'un super administrateur vous accorde"
+  }
 }

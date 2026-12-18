@@ -19,6 +19,7 @@ const NAV = [
 ] as const;
 
 function roleHome(role?: string | null) {
+  if (role === "platform_supervisor") return "/super_admin";
   if (role === "admin" || role === "super_admin") return "/dashboard/admin";
   if (role === "teacher") return "/dashboard/teacher";
   if (role === "student" || role === "staff") return "/dashboard/student";

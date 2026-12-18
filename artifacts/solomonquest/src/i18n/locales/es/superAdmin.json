@@ -133,7 +133,8 @@
     "trialing": "en prueba",
     "active": "activa",
     "past_due": "vencida",
-    "canceled": "cancelada"
+    "canceled": "cancelada",
+    "platform_supervisor": "Supervisor de la plataforma"
   },
   "reason": "Motivo",
   "noDeletionRequests": "No hay solicitudes de eliminación.",
@@ -349,7 +350,8 @@
     "audit-log": "Registro de auditoría",
     "platform-settings": "Configuración de la plataforma",
     "advanced-settings": "Configuración avanzada",
-    "profile": "Perfil"
+    "profile": "Perfil",
+    "platform-team": "Equipo de la plataforma"
   },
   "purge": {
     "button": "Eliminar definitivamente",
@@ -374,5 +376,168 @@
   "ownsSchoolDeleteBoth": "Eliminar cuenta y escuelas",
   "actionsFor": "Acciones para {{name}}",
   "identityCounts": "{{users}} usuarios · {{courses}} cursos",
-  "typeSchoolNameToConfirm": "Escribe el nombre de la escuela para confirmar"
+  "typeSchoolNameToConfirm": "Escribe el nombre de la escuela para confirmar",
+  "team": {
+    "nav": "Equipo de la plataforma",
+    "roleName": "Supervisor de la plataforma",
+    "roleDescription": "Administrador de la plataforma con los permisos que tú concedes",
+    "intro": "Los supervisores de la plataforma son administradores de la plataforma con los permisos que tú concedes. No pertenecen a ninguna escuela y solo ven las partes de esta consola que permitas. Puedes cambiar o retirar cualquier permiso en cualquier momento y deshacer lo que hagan.",
+    "invite": "Invitar supervisor",
+    "inviteTitle": "Invitar a un supervisor de la plataforma",
+    "email": "Correo electrónico",
+    "firstName": "Nombre",
+    "lastName": "Apellido",
+    "permissions": "Permisos",
+    "sendInvite": "Enviar invitación",
+    "invited": "Invitación enviada a {{email}}",
+    "inviteSent": "Se envió el correo de invitación. También puedes copiar el enlace y pasarlo tú mismo.",
+    "inviteNotSent": "No se pudo enviar el correo ({{error}}). Copia el enlace y pásalo tú mismo.",
+    "copyLink": "Copiar enlace",
+    "linkCopied": "Enlace copiado",
+    "dismiss": "Cerrar",
+    "linkSetUp": "Un enlace de un solo uso para elegir una contraseña; abre la consola de la plataforma.",
+    "linkSignIn": "Un enlace de inicio de sesión a la consola de la plataforma (esta persona ya tiene contraseña).",
+    "setupRequired": "Ejecuta platform-supervisor.sql en el editor SQL de Supabase para activar los supervisores de la plataforma.",
+    "emptyTitle": "Todavía no hay supervisores de la plataforma",
+    "emptyBody": "Invita a alguien a ayudar a gestionar la plataforma. Empieza con permiso para activar y desactivar escuelas.",
+    "lastActive": "Última actividad {{when}}",
+    "neverActive": "Aún no ha iniciado sesión",
+    "active": "Activo",
+    "suspended": "Suspendido",
+    "noPermissions": "Sin permisos",
+    "editPermissions": "Permisos",
+    "editTitle": "Permisos de {{name}}",
+    "editHint": "Los cambios se aplican al instante. El acceso de lectura que necesita una acción se incluye con ella.",
+    "effectiveCount_one": "{{count}} permiso en vigor",
+    "effectiveCount_other": "{{count}} permisos en vigor",
+    "permissionsSaved": "Permisos guardados",
+    "suspend": "Suspender",
+    "reinstate": "Restablecer",
+    "suspendedToast": "{{name}} está suspendido. Sus permisos se conservan para cuando lo restablezcas.",
+    "reinstatedToast": "{{name}} se restableció con sus permisos anteriores",
+    "resend": "Reenviar invitación",
+    "remove": "Quitar",
+    "removeTitle": "¿Quitar a {{name}} del equipo de la plataforma?",
+    "removeBody": "Pierde el rol de supervisor y todos los permisos. Su cuenta se conserva sin rol; para eliminarla por completo, usa Todos los usuarios.",
+    "removedToast": "{{name}} fue quitado del equipo de la plataforma",
+    "failed": "Algo salió mal. Inténtalo de nuevo.",
+    "includedWith": "Incluido con: {{names}}",
+    "neverGrantable": "Solo los superadministradores pueden gestionar el equipo de la plataforma, nombrar superadministradores, eliminar usuarios o escuelas de forma definitiva, cambiar la configuración avanzada o usar Ver como.",
+    "noAccessTitle": "Todavía no se te ha concedido acceso a la plataforma",
+    "noAccessBody": "Un superadministrador decide qué puedes hacer aquí. Cuando te conceda un permiso, aparecerá en esta consola.",
+    "yourPermissions": "Lo que puedes hacer",
+    "askSuperAdmin": "¿Necesitas algo más? Pide a un superadministrador que te lo conceda.",
+    "area": {
+      "overview": "Resumen",
+      "schools": "Escuelas",
+      "billing": "Facturación y uso",
+      "users": "Usuarios",
+      "system": "Sistema"
+    },
+    "risk": {
+      "low": "Riesgo bajo",
+      "medium": "Riesgo medio",
+      "high": "Riesgo alto",
+      "critical": "Crítico"
+    },
+    "perm": {
+      "dashboard": {
+        "view": {
+          "label": "Ver el panel",
+          "desc": "Totales de la plataforma y registros recientes."
+        }
+      },
+      "analytics": {
+        "view": {
+          "label": "Ver analíticas",
+          "desc": "Gráficos de crecimiento, escuelas principales y cifras de solicitudes."
+        }
+      },
+      "schools": {
+        "view": {
+          "label": "Ver escuelas",
+          "desc": "La lista de escuelas con propietarios, recuentos y detalles."
+        },
+        "toggle_active": {
+          "label": "Activar y desactivar escuelas",
+          "desc": "Las personas de una escuela desactivada no pueden iniciar sesión hasta que se vuelva a activar."
+        },
+        "features": {
+          "label": "Activar o desactivar funciones de la escuela",
+          "desc": "Chat, videollamadas, foro, asistente de IA, notas, matrícula y dominios propios por escuela."
+        },
+        "archive": {
+          "label": "Eliminar escuelas al archivo",
+          "desc": "Archiva una escuela (restaurable durante 30 días y luego eliminada definitivamente) y ejecuta solicitudes de eliminación aprobadas."
+        }
+      },
+      "school_requests": {
+        "review": {
+          "label": "Revisar solicitudes de escuela",
+          "desc": "Aprobar (crea la escuela) o rechazar solicitudes de escuela nueva."
+        }
+      },
+      "deletion_requests": {
+        "review": {
+          "label": "Revisar solicitudes de eliminación",
+          "desc": "Aprobar o rechazar la solicitud de un administrador para eliminar su escuela."
+        }
+      },
+      "domains": {
+        "manage": {
+          "label": "Aprobar dominios propios",
+          "desc": "Ver solicitudes de dominio y aprobarlas tras añadir el dominio en el alojamiento."
+        }
+      },
+      "archive": {
+        "restore": {
+          "label": "Restaurar escuelas archivadas",
+          "desc": "Ver el archivo y recuperar una escuela dentro de sus 30 días."
+        }
+      },
+      "subscriptions": {
+        "view": {
+          "label": "Ver suscripciones",
+          "desc": "Planes, estados, precios e ingresos mensuales."
+        },
+        "manage": {
+          "label": "Cambiar suscripciones",
+          "desc": "Editar el plan, estado, precio y fin de prueba de una escuela."
+        }
+      },
+      "usage": {
+        "view": {
+          "label": "Ver uso y costos",
+          "desc": "Uso de IA, chat, foro y video con costos estimados, por escuela y por persona."
+        }
+      },
+      "users": {
+        "view": {
+          "label": "Ver todos los usuarios",
+          "desc": "Todas las personas de la plataforma con su correo, rol y escuela."
+        },
+        "suspend": {
+          "label": "Suspender usuarios",
+          "desc": "Bloquear a un usuario de escuela en todas las páginas y desbloquearlo. Nunca superadministradores ni supervisores."
+        },
+        "change_role": {
+          "label": "Cambiar roles de usuarios",
+          "desc": "Cambiar el rol de un usuario de escuela. Nunca hacia o desde superadministrador o supervisor."
+        }
+      },
+      "audit_log": {
+        "view": {
+          "label": "Ver el registro de auditoría",
+          "desc": "Todas las acciones registradas en la plataforma, incluidas las tuyas."
+        }
+      },
+      "platform_settings": {
+        "manage": {
+          "label": "Cambiar la configuración de la plataforma",
+          "desc": "Límites de escuelas, registro de escuelas nuevas y modo de mantenimiento."
+        }
+      }
+    },
+    "selfDescription": "Administrador de la plataforma con los permisos que te concede un superadministrador"
+  }
 }

@@ -60,6 +60,8 @@ export interface Profile {
   bio?: string | null;
   /** @nullable */
   email?: string | null;
+  /** Platform console permissions (all for super_admin, granted for platform_supervisor, empty otherwise). */
+  platformPermissions?: string[];
 }
 
 export interface ProfileUpdate {

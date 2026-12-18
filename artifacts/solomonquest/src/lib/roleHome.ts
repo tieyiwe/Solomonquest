@@ -7,6 +7,8 @@ import { hasKey, t } from "@/i18n";
  * student dashboard for them.
  */
 export function dashboardPathForRole(role: string | null | undefined): string {
+  // Platform supervisors belong to no school: their home is the platform console.
+  if (role === "platform_supervisor") return "/super_admin";
   if (role === "admin" || role === "super_admin") return "/dashboard/admin";
   if (role === "teacher") return "/dashboard/teacher";
   if (role === "parent") return "/dashboard/parent";

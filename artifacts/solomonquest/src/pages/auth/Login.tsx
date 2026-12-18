@@ -62,6 +62,8 @@ export default function Login() {
     if (!user) return;
     if (redirectTo) {
       setLocation(redirectTo);
+    } else if (user.role === "platform_supervisor") {
+      setLocation("/super_admin");
     } else if (user.role === "admin" || user.role === "super_admin") {
       setLocation("/dashboard/admin");
     } else if (user.role === "teacher") {
@@ -88,6 +90,8 @@ export default function Login() {
   function redirectByRole(role: string | null | undefined) {
     if (redirectTo) {
       setLocation(redirectTo);
+    } else if (role === "platform_supervisor") {
+      setLocation("/super_admin");
     } else if (role === "admin" || role === "super_admin") {
       setLocation("/dashboard/admin");
     } else if (role === "teacher") {
