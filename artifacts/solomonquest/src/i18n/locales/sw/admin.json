@@ -256,7 +256,11 @@
       "done": "Imekamilika",
       "showSummary": "Muhtasari wa udahili",
       "summaryFailed": "Muhtasari wa udahili haukuweza kupakiwa"
-    }
+    },
+    "answers": "Majibu ya maombi",
+    "applicantMessage": "Ujumbe kutoka kwa mwombaji",
+    "removedQuestion": "Swali halipo tena kwenye fomu",
+    "coursesChosen": "Kozi zilizochaguliwa"
   },
   "analytics": {
     "actions": {

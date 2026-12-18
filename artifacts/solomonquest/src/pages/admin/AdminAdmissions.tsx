@@ -43,7 +43,18 @@ type Application = BaseApplication & {
   congratsEmailSentAt?: string | null;
   congratsEmailError?: string | null;
   applicantEmail?: string | null;
+  /** The application form's questions and the applicant's answers, in the form's order. */
+  answers?: { fieldId: string | null; question: string; type: string | null; value: string }[];
+  /** The optional message from the apply page. */
+  applicantMessage?: string | null;
+  courseTitles?: string[];
 };
+
+/** A stored answer as the admin reads it (checkboxes are stored as "true"/"false"). */
+function answerText(a: { type: string | null; value: string }): string {
+  if (a.type === "checkbox" && (a.value === "true" || a.value === "false")) return a.value === "true" ? t("common.yes") : t("common.no");
+  return a.value;
+}
 
 interface StatusChangeOptions {
   waiveFee?: boolean;
@@ -279,6 +290,11 @@ function ApplicationDetailPanel({
               <h3 className="font-semibold text-foreground text-lg">
                 {app.applicantName || t("admin.admissions.unknownApplicant")}
               </h3>
+              {app.applicantEmail && (
+                <a href={`mailto:${app.applicantEmail}`} className="text-sm text-primary hover:underline break-all" data-testid="applicant-email">
+                  {app.applicantEmail}
+                </a>
+              )}
               <p className="text-sm text-muted-foreground">{t("admin.admissions.applicationId", { id: app.id.slice(0, 8) })}</p>
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <StatusBadge status={app.status} />
@@ -301,6 +317,15 @@ function ApplicationDetailPanel({
               </div>
             </div>
 
+            {(app.courseTitles?.length ?? 0) > 0 && app.programId && (
+              <div>
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  {t("admin.admissions.coursesChosen")}
+                </Label>
+                <p className="mt-1.5 text-sm">{app.courseTitles!.join(", ")}</p>
+              </div>
+            )}
+
             <div>
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 {t("admin.admissions.applicantId")}
@@ -313,6 +338,29 @@ function ApplicationDetailPanel({
               </div>
             </div>
           </div>
+
+          {/* What the applicant wrote: answers to the school's application questions, and their message */}
+          {((app.answers?.length ?? 0) > 0 || app.applicantMessage) && (
+            <div className="space-y-3" data-testid="application-answers">
+              <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {t("admin.admissions.answers")}
+              </Label>
+              <dl className="space-y-3">
+                {(app.answers ?? []).map((a, i) => (
+                  <div key={a.fieldId ?? `removed-${i}`} className="rounded-lg border bg-muted/20 px-3 py-2">
+                    <dt className="text-xs font-medium text-muted-foreground">{a.question || t("admin.admissions.removedQuestion")}</dt>
+                    <dd className="text-sm whitespace-pre-wrap break-words">{answerText(a) || "—"}</dd>
+                  </div>
+                ))}
+                {app.applicantMessage && (
+                  <div className="rounded-lg border bg-muted/20 px-3 py-2">
+                    <dt className="text-xs font-medium text-muted-foreground">{t("admin.admissions.applicantMessage")}</dt>
+                    <dd className="text-sm whitespace-pre-wrap break-words">{app.applicantMessage}</dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+          )}
 
           {/* Application fee */}
           {app.feeStatus && app.feeStatus !== "not_required" && (

@@ -31,7 +31,35 @@ const MAX_FORM_RESPONSES = 100;
 const MAX_ANSWER_CHARS = 5000;
 const MAX_COURSE_SELECTIONS = 50;
 
+/** A column rc-functional-fixes.sql adds is not there yet. */
+const missingColumn = (err: { message?: string } | null | undefined, column: string) =>
+  !!err && new RegExp(`${column}`, "i").test(err.message ?? "") && /column|schema cache|does not exist/i.test(err.message ?? "");
+
+/** Answers with the question's wording (field_label, rc-functional-fixes.sql); the old select before it has run. */
+const RESPONSES_WITH_LABEL = "application_form_responses ( field_id, value, field_label, application_form_fields ( id, label, field_type, sort_order ) )";
+const RESPONSES_PLAIN = "application_form_responses ( field_id, value, application_form_fields ( id, label, field_type, sort_order ) )";
+
 // ─── Helper: format a single application row ──────────────────────────────────
+
+/**
+ * The application's answers in the form's order: the question as it reads
+ * now, or as it read when answered if it has since been removed from the
+ * form (field_label, rc-functional-fixes.sql).
+ */
+export function formAnswers(a: Record<string, unknown>): { fieldId: string | null; question: string; type: string | null; value: string }[] {
+  type Row = { field_id?: string | null; value?: string | null; field_label?: string | null; application_form_fields?: { label?: string | null; field_type?: string | null; sort_order?: number | null } | null };
+  const rows = (a.application_form_responses as Row[] | null | undefined) ?? [];
+  return rows
+    .map((r) => ({
+      fieldId: r.field_id ?? null,
+      question: r.application_form_fields?.label ?? r.field_label ?? "",
+      type: r.application_form_fields?.field_type ?? null,
+      value: r.value ?? "",
+      order: r.application_form_fields?.sort_order ?? Number.MAX_SAFE_INTEGER,
+    }))
+    .sort((x, y) => x.order - y.order)
+    .map(({ order: _order, ...rest }) => rest);
+}
 
 function formatApplication(a: Record<string, unknown>) {
   return {
@@ -78,12 +106,19 @@ router.post(
       courseIds: rawCourseIds,
       formResponses,
       programId,
+      message,
     } = req.body as {
       schoolId?: string;
       courseIds?: string[];
       formResponses?: { fieldId: string; value: string }[];
       programId?: string | null;
+      message?: unknown;
     };
+    if (message !== undefined && message !== null && (typeof message !== "string" || message.length > MAX_ANSWER_CHARS)) {
+      res.status(400).json({ error: `The message must be text of at most ${MAX_ANSWER_CHARS} characters` });
+      return;
+    }
+    const applicantMessage = typeof message === "string" && message.trim() ? message.trim() : null;
 
     if (!schoolId || typeof schoolId !== "string") {
       res.status(400).json({ error: "schoolId is required" });
@@ -114,14 +149,16 @@ router.post(
       res.status(400).json({ error: `Each answer must be text of at most ${MAX_ANSWER_CHARS} characters` });
       return;
     }
+    const fieldLabels = new Map<string, string>();
     if (responses.length > 0) {
       // Answers may only be attached to this school's own application-form fields.
       const fieldIds = Array.from(new Set(responses.map((r) => r.fieldId as string)));
       const { data: fields } = await supabaseAdmin
         .from("application_form_fields")
-        .select("id")
+        .select("id, label")
         .eq("school_id", schoolId)
         .in("id", fieldIds);
+      for (const f of fields ?? []) fieldLabels.set(f.id as string, String(f.label ?? ""));
       const known = new Set((fields ?? []).map((f) => f.id as string));
       if (fieldIds.some((id) => !known.has(id))) {
         res.status(400).json({ error: "One or more answers are for a question this school doesn't ask" });
@@ -211,11 +248,18 @@ router.post(
       insertRow.fee_amount_cents = fee.amountCents;
       insertRow.fee_currency = fee.currency;
     }
-    const { data: application, error: appError } = await supabaseAdmin
+    // The optional "Message" on the apply page used to be dropped.
+    if (applicantMessage) insertRow.applicant_message = applicantMessage;
+    let { data: application, error: appError } = await supabaseAdmin
       .from("student_applications")
       .insert(insertRow)
       .select()
       .single();
+    if (appError && applicantMessage && missingColumn(appError, "applicant_message")) {
+      // Before rc-functional-fixes.sql: keep the application, as before.
+      delete insertRow.applicant_message;
+      ({ data: application, error: appError } = await supabaseAdmin.from("student_applications").insert(insertRow).select().single());
+    }
 
     if (appError || !application) {
       res.status(400).json({ error: appError?.message ?? "Failed to create application" });
@@ -241,15 +285,23 @@ router.post(
 
     // 3. Insert form responses (if provided)
     if (Array.isArray(formResponses) && formResponses.length > 0) {
+      // Each answer keeps the question's wording, so removing the question
+      // from the form later doesn't take the answer with it.
       const responseRows = formResponses.map((r) => ({
         application_id: applicationId,
         field_id: r.fieldId,
         value: r.value,
+        field_label: fieldLabels.get(r.fieldId) ?? null,
       }));
 
-      const { error: responseErr } = await supabaseAdmin
+      let { error: responseErr } = await supabaseAdmin
         .from("application_form_responses")
         .insert(responseRows);
+      if (responseErr && missingColumn(responseErr, "field_label")) {
+        ({ error: responseErr } = await supabaseAdmin
+          .from("application_form_responses")
+          .insert(responseRows.map(({ field_label: _label, ...row }) => row)));
+      }
 
       if (responseErr) {
         res.status(500).json({ error: responseErr.message });
@@ -329,15 +381,14 @@ router.get(
         return;
       }
 
-      const { data, error } = await supabaseAdmin
-        .from("student_applications")
-        .select(
-          `*,
-           application_course_selections ( course_id, courses ( id, title ) ),
-           application_form_responses ( field_id, value, application_form_fields ( label ) )`
-        )
-        .eq("school_id", schoolId)
-        .order("created_at", { ascending: false });
+      const list = async (responses: string) =>
+        (await supabaseAdmin
+          .from("student_applications")
+          .select(`*, application_course_selections ( course_id, courses ( id, title ) ), ${responses}` as "*")
+          .eq("school_id", schoolId)
+          .order("created_at", { ascending: false })) as { data: Record<string, unknown>[] | null; error: { message: string } | null };
+      let { data, error } = await list(RESPONSES_WITH_LABEL);
+      if (missingColumn(error, "field_label")) ({ data, error } = await list(RESPONSES_PLAIN));
 
       if (error) {
         res.status(500).json({ error: error.message });
@@ -370,6 +421,11 @@ router.get(
             ...formatApplication(r),
             applicantName: p ? [p.first_name, p.last_name].filter(Boolean).join(" ") || null : null,
             applicantEmail: (p?.email as string | undefined) ?? null,
+            // What the applicant wrote: the form's questions and answers and
+            // their message. The Admissions page showed none of it.
+            answers: formAnswers(r),
+            applicantMessage: (r.applicant_message as string | null | undefined) ?? null,
+            courseTitles,
             programName:
               (r.program_id ? programNameById.get(r.program_id as string) : null) ??
               // A permanently deleted program leaves its name behind (program-soft-delete.sql).
@@ -420,15 +476,14 @@ router.get(
     const isAdmin =
       req.userRole === "admin" || req.userRole === "super_admin";
 
-    const { data, error } = await supabaseAdmin
-      .from("student_applications")
-      .select(
-        `*,
-         application_course_selections ( course_id, courses ( id, title ) ),
-         application_form_responses ( field_id, value, application_form_fields ( id, label, field_type ) )`
-      )
-      .eq("id", id)
-      .single();
+    const one = async (responses: string) =>
+      (await supabaseAdmin
+        .from("student_applications")
+        .select(`*, application_course_selections ( course_id, courses ( id, title ) ), ${responses}` as "*")
+        .eq("id", id)
+        .single()) as { data: Record<string, unknown> | null; error: { message: string } | null };
+    let { data, error } = await one(RESPONSES_WITH_LABEL);
+    if (missingColumn(error, "field_label")) ({ data, error } = await one(RESPONSES_PLAIN));
 
     if (error || !data) {
       res.status(404).json({ error: "Application not found" });

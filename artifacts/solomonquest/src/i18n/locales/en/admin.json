@@ -256,7 +256,11 @@
       "done": "Done",
       "showSummary": "Admission summary",
       "summaryFailed": "Couldn't load the admission summary"
-    }
+    },
+    "answers": "Application answers",
+    "applicantMessage": "Message from the applicant",
+    "removedQuestion": "Question no longer on the form",
+    "coursesChosen": "Courses chosen"
   },
   "analytics": {
     "actions": {

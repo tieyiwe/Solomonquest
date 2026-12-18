@@ -256,7 +256,11 @@
       "done": "Terminé",
       "showSummary": "Récapitulatif de l'admission",
       "summaryFailed": "Impossible de charger le récapitulatif de l'admission"
-    }
+    },
+    "answers": "Réponses de la candidature",
+    "applicantMessage": "Message du candidat",
+    "removedQuestion": "Question retirée du formulaire",
+    "coursesChosen": "Cours choisis"
   },
   "analytics": {
     "actions": {

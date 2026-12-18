@@ -256,7 +256,11 @@
       "done": "Listo",
       "showSummary": "Resumen de la admisión",
       "summaryFailed": "No se pudo cargar el resumen de la admisión"
-    }
+    },
+    "answers": "Respuestas de la solicitud",
+    "applicantMessage": "Mensaje del solicitante",
+    "removedQuestion": "Pregunta que ya no está en el formulario",
+    "coursesChosen": "Cursos elegidos"
   },
   "analytics": {
     "actions": {

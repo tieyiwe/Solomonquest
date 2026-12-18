@@ -483,7 +483,16 @@ select * from (values
     and exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='invitations' and column_name='email_status')
     and exists (select 1 from information_schema.columns
-      where table_schema='public' and table_name='invitations' and column_name='parent_emails'))
+      where table_schema='public' and table_name='invitations' and column_name='parent_emails')),
+
+  ('rc-functional-fixes.sql: applicant message kept + answers keep their question when it is removed from the form',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='applicant_message')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='application_form_responses' and column_name='field_label')
+    and exists (select 1 from pg_constraint
+      where conrelid='public.application_form_responses'::regclass and contype='f'
+        and confrelid='public.application_form_fields'::regclass and confdeltype='n'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;
