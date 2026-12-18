@@ -81,6 +81,20 @@ const isAdminRole = (role?: string) => role === "admin" || role === "super_admin
 /** Students and staff-role users learn through enrollments (see assignments.ts isStudentViewer). */
 const isLearner = (role?: string) => role === "student" || role === "staff";
 
+/**
+ * Courses of the school that belong to a program in Deleted programs. The
+ * deleted-program gate scrubs these from every response too, but its index
+ * is cached per instance; search filters them itself so a just-deleted
+ * program never shows up here.
+ */
+async function deletedProgramCourseIds(schoolId: string): Promise<Set<string>> {
+  const { data: gone, error } = await supabaseAdmin.from("programs").select("id").eq("school_id", schoolId).not("deleted_at", "is", null);
+  const ids = error ? [] : (gone ?? []).map((p) => p.id as string);
+  if (!ids.length) return new Set();
+  const { data: courses } = await supabaseAdmin.from("courses").select("id").in("program_id", ids);
+  return new Set((courses ?? []).map((c) => c.id as string));
+}
+
 /** Courses of the caller's school that the caller actively takes. */
 async function enrolledCourseIds(req: AuthenticatedRequest): Promise<string[]> {
   const { data: enr } = await supabaseAdmin
@@ -114,8 +128,8 @@ async function workScope(req: AuthenticatedRequest): Promise<{ courses: Map<stri
     if (!ids.length) return null;
     q = q.in("id", ids);
   } else return null;
-  const { data } = await q.limit(1000);
-  const courses = new Map((data ?? []).map((c) => [c.id as string, (c.title as string) ?? ""]));
+  const [{ data }, hidden] = await Promise.all([q.limit(1000), deletedProgramCourseIds(req.schoolId)]);
+  const courses = new Map((data ?? []).filter((c) => !hidden.has(c.id as string)).map((c) => [c.id as string, (c.title as string) ?? ""]));
   return courses.size ? { courses, drafts } : null;
 }
 
@@ -199,9 +213,9 @@ async function searchAnnouncements(req: AuthenticatedRequest, q: string): Promis
     const ids = await enrolledCourseIds(req);
     query = ids.length ? query.or(`course_id.is.null,course_id.in.(${ids.join(",")})`) : query.is("course_id", null);
   }
-  const { data, error } = await query.order("created_at", { ascending: false }).limit(GROUP_LIMIT);
+  const [{ data, error }, hidden] = await Promise.all([query.order("created_at", { ascending: false }).limit(GROUP_LIMIT), deletedProgramCourseIds(req.schoolId)]);
   if (error || !data) return [];
-  return data.map((a) => ({ type: "announcement" as const, id: a.id as string, title: (a.title as string) ?? "", courseId: (a.course_id as string | null) ?? null }));
+  return data.filter((a) => !a.course_id || !hidden.has(a.course_id as string)).map((a) => ({ type: "announcement" as const, id: a.id as string, title: (a.title as string) ?? "", courseId: (a.course_id as string | null) ?? null }));
 }
 
 interface SubmissionResult {
@@ -270,11 +284,11 @@ async function searchCourses(req: AuthenticatedRequest, q: string): Promise<Cour
   } else if (!isStaffRole(req.userRole)) {
     return [];
   }
-  const { data, error } = await query.limit(COURSE_LIMIT);
+  const [{ data, error }, hidden] = await Promise.all([query.limit(COURSE_LIMIT), deletedProgramCourseIds(req.schoolId)]);
 
   if (error || !data) return [];
 
-  return data.map((c) => ({
+  return data.filter((c) => !hidden.has(c.id as string)).map((c) => ({
     type: "course" as const,
     id: c.id as string,
     courseId: c.id as string,
