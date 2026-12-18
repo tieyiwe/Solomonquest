@@ -48,7 +48,11 @@ function splitUrl(url: URL): URL[] | null {
   if (url.toString().length <= MAX_URL) return null;
   let best: { key: string; index: number; items: string[] } | null = null;
   const entries = [...url.searchParams.entries()];
+  if (url.searchParams.has("offset")) return null;
   entries.forEach(([key, value], index) => {
+    // Top-level filters only: a filter on an embedded resource (courses.id)
+    // doesn't narrow the parent rows, so chunks would repeat them.
+    if (key.includes(".")) return;
     const parsed = parseInList(value);
     if (parsed && (!best || parsed.items.length > best.items.length)) best = { key, index, items: parsed.items };
   });
@@ -149,7 +153,7 @@ async function fetchAllPages(url: URL, init: RequestInit): Promise<{ res: Respon
 export async function restFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
   const href = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
   const method = (init.method ?? (typeof input === "object" && "method" in input ? input.method : "GET")).toUpperCase();
-  if (!href.includes("/rest/v1/") || href.includes("/rest/v1/rpc/") || !["GET", "PATCH", "DELETE"].includes(method)) {
+  if (!href.includes("/rest/v1/") || href.includes("/rest/v1/rpc/") || !["GET", "HEAD", "PATCH", "DELETE"].includes(method)) {
     return fetch(input, init);
   }
   const url = new URL(href);
@@ -164,6 +168,22 @@ export async function restFetch(input: string | URL | Request, init: RequestInit
     !accept.includes("text/csv");
   const parts = splitUrl(url);
   if (!parts && !pageable) return fetch(input, init);
+
+  if (method === "HEAD") {
+    // A count over a long id list: add up the chunks' counts.
+    let total: number | null = 0;
+    let last: Response | null = null;
+    for (const part of parts!) {
+      const r = await fetch(part, init);
+      if (!r.ok) return r;
+      const t = totalFrom(r);
+      total = total !== null && t !== null ? total + t : null;
+      last = r;
+    }
+    const h = new Headers(last!.headers);
+    h.set("content-range", `*/${total ?? "*"}`);
+    return new Response(null, { status: 200, statusText: "OK", headers: h });
+  }
 
   if (method !== "GET") {
     // A long PATCH/DELETE filter: run it per chunk and merge any returned rows.
@@ -214,5 +234,7 @@ export async function restFetch(input: string | URL | Request, init: RequestInit
     const cmp = compareBy(order);
     if (cmp) (all as Json[]).sort(cmp);
   }
+  const limit = Number(url.searchParams.get("limit"));
+  if (urls.length > 1 && limit > 0 && all.length > limit) all.length = limit;
   return jsonResponse(first!, all, total);
 }
