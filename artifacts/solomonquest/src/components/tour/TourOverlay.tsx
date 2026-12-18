@@ -51,10 +51,13 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
   const handleClose = useCallback(() => {
     setClosing(true);
     setVisible(false);
-    setTimeout(() => {
+    // Remember right away (not after the fade), so a reload mid-fade doesn't replay it.
+    try {
       localStorage.setItem(getTourKey(role), "true");
-      onClose();
-    }, 300);
+    } catch {
+      /* storage blocked: the tour may show again next time */
+    }
+    setTimeout(onClose, 300);
   }, [role, onClose]);
 
   const step = steps[currentStep];
