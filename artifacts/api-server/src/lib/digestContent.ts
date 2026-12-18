@@ -60,7 +60,7 @@ export interface DigestChildSection {
   averageGrade: number | null;
   /** Present when grades and/or completion are on. */
   courses?: DigestCourseLine[];
-  attendance?: { percent: number | null; present: number; absent: number; late: number; total: number; tone: Tone | null; toneLabel: string | null };
+  attendance?: { percent: number | null; present: number; absent: number; late: number; excused: number; total: number; tone: Tone | null; toneLabel: string | null };
   missing?: DigestWorkLine[];
   late?: DigestWorkLine[];
   upcoming?: DigestWorkLine[];
@@ -196,7 +196,12 @@ function flagLabel(f: RiskFlag, locale: Locale): string {
       return t(locale, "digest.flag_label.missing_late", { missing: p.missing, late: p.late, count: p.days });
     case "inactive":
       return t(locale, "digest.flag_label.inactive", { count: p.days });
+    case "absences":
+      return f.course
+        ? t(locale, "digest.flag_label.absences_course", { count: p.count, course: f.course })
+        : t(locale, "digest.flag_label.absences", { count: p.count });
   }
+  return f.label;
 }
 
 function friendlyFlag(f: RiskFlag, firstName: string, locale: Locale = DEFAULT_LOCALE): string {
@@ -208,7 +213,7 @@ export function childStatus(flags: RiskFlag[], toggles: DigestToggles, firstName
   const relevant = flags.filter(
     (f) =>
       (f.rule === "grade" && toggles.grades) ||
-      (f.rule === "attendance" && toggles.attendance) ||
+      ((f.rule === "attendance" || f.rule === "absences") && toggles.attendance) ||
       (f.rule === "missing_late" && toggles.missingLate) ||
       f.rule === "inactive"
   );
@@ -264,9 +269,9 @@ export function buildChildSection(input: {
     });
   }
   if (toggles.attendance) {
-    const a = m?.attendance ?? { present: 0, absent: 0, late: 0, total: 0, percent: null };
+    const a = m?.attendance ?? { present: 0, absent: 0, late: 0, excused: 0, total: 0, percent: null };
     const at = attendanceTone(a.percent, thresholds, loc);
-    section.attendance = { percent: a.percent, present: a.present, absent: a.absent, late: a.late, total: a.total, tone: at.tone, toneLabel: at.label };
+    section.attendance = { percent: a.percent, present: a.present, absent: a.absent, late: a.late, excused: a.excused ?? 0, total: a.total, tone: at.tone, toneLabel: at.label };
   }
   if (toggles.missingLate) {
     section.missing = (m?.missing ?? []).slice(0, max).map(workLine);

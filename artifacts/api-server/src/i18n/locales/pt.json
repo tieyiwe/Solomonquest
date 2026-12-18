@@ -315,13 +315,20 @@
       "missing_late_one": "{{missing}} pendente(s), {{late}} atrasada(s) no último {{count}} dia",
       "missing_late_other": "{{missing}} pendente(s), {{late}} atrasada(s) nos últimos {{count}} dias",
       "inactive_one": "Sem acesso há mais de {{count}} dia",
-      "inactive_other": "Sem acesso há mais de {{count}} dias"
+      "inactive_other": "Sem acesso há mais de {{count}} dias",
+      "absences_one": "{{count}} falta seguida",
+      "absences_many": "{{count}} faltas seguidas",
+      "absences_other": "{{count}} faltas seguidas",
+      "absences_course_one": "{{count}} falta seguida ({{course}})",
+      "absences_course_many": "{{count}} faltas seguidas ({{course}})",
+      "absences_course_other": "{{count}} faltas seguidas ({{course}})"
     },
     "reason": {
       "grade": "A média de {{name}} está abaixo da meta da escola. {{label}}.",
       "attendance": "{{name}} faltou a algumas aulas. {{label}}.",
       "missing_late": "{{name}} tem tarefas pendentes ou entregues com atraso. {{label}}.",
-      "inactive": "{{name}} não entra na plataforma há algum tempo. {{label}}."
+      "inactive": "{{name}} não entra na plataforma há algum tempo. {{label}}.",
+      "absences": "{{name}} faltou a várias aulas seguidas. {{label}}."
     },
     "inapp": {
       "average_grade": "média {{percent}}",
@@ -506,6 +513,16 @@
       "score_points": "Nota: {{score}} / {{points}}",
       "penalty": "(inclui penalidade de {{percent}}% por atraso)",
       "feedback": "Seu professor deixou um comentário."
+    },
+    "attendance_alert": {
+      "below_threshold": {
+        "title": "Alerta de frequência: {{name}}",
+        "body": "A frequência de {{name}} em {{course}} é de {{value}}%, abaixo da meta de {{target}}% da escola."
+      },
+      "consecutive_absences": {
+        "title": "Alerta de frequência: {{name}}",
+        "body": "{{name}} faltou a {{value}} aulas seguidas em {{course}}."
+      }
     }
   },
   "zelle": {

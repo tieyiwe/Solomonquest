@@ -20,13 +20,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { authedApi, downloadCsv } from "@/lib/authedApi";
 import { cn } from "@/lib/utils";
 
-type RiskRule = "grade" | "attendance" | "missing_late" | "inactive";
+type RiskRule = "grade" | "attendance" | "absences" | "missing_late" | "inactive";
 
 interface Thresholds {
   minGradePercent: number;
   minAttendancePercent: number;
   maxMissingOrLate: number;
   inactiveDays: number;
+  maxConsecutiveAbsences?: number;
+  lateGraceMinutes?: number;
   stored?: boolean;
 }
 
@@ -56,6 +58,7 @@ interface AtRiskResponse {
 const RULE_LABEL: Record<RiskRule, string> = {
   grade: "reports.atRisk.ruleGrade",
   attendance: "reports.atRisk.ruleAttendance",
+  absences: "attendance.risk.ruleAbsences",
   missing_late: "reports.atRisk.ruleMissingLate",
   inactive: "reports.atRisk.ruleInactive",
 };
@@ -63,6 +66,7 @@ const RULE_LABEL: Record<RiskRule, string> = {
 const RULE_STYLE: Record<RiskRule, string> = {
   grade: "border-destructive/40 text-destructive bg-destructive/5",
   attendance: "border-warning/50 text-warning bg-warning/10",
+  absences: "border-destructive/40 text-destructive bg-destructive/5",
   missing_late: "border-primary/30 text-primary bg-primary/5",
   inactive: "border-border text-muted-foreground bg-muted/40",
 };
@@ -83,6 +87,8 @@ function ThresholdsDialog({
     minAttendancePercent: String(initial.minAttendancePercent),
     maxMissingOrLate: String(initial.maxMissingOrLate),
     inactiveDays: String(initial.inactiveDays),
+    maxConsecutiveAbsences: String(initial.maxConsecutiveAbsences ?? 3),
+    lateGraceMinutes: String(initial.lateGraceMinutes ?? 10),
   });
   const [saving, setSaving] = useState(false);
 
@@ -93,6 +99,8 @@ function ThresholdsDialog({
         minAttendancePercent: String(initial.minAttendancePercent),
         maxMissingOrLate: String(initial.maxMissingOrLate),
         inactiveDays: String(initial.inactiveDays),
+        maxConsecutiveAbsences: String(initial.maxConsecutiveAbsences ?? 3),
+        lateGraceMinutes: String(initial.lateGraceMinutes ?? 10),
       });
     }
   }, [open, initial]);
@@ -107,6 +115,8 @@ function ThresholdsDialog({
           minAttendancePercent: Number(form.minAttendancePercent),
           maxMissingOrLate: Number(form.maxMissingOrLate),
           inactiveDays: Number(form.inactiveDays),
+          maxConsecutiveAbsences: Number(form.maxConsecutiveAbsences),
+          lateGraceMinutes: Number(form.lateGraceMinutes),
         }),
       });
       toast.success(t("reports.atRisk.thresholdsSaved"));
@@ -145,6 +155,8 @@ function ThresholdsDialog({
           {field("minAttendancePercent", t("reports.atRisk.minAttendance"), t("reports.atRisk.default", { value: 80 }), { min: 0, max: 100 })}
           {field("maxMissingOrLate", t("reports.atRisk.maxMissing"), t("reports.atRisk.missingHint"), { min: 1, max: 100, step: "1" })}
           {field("inactiveDays", t("reports.atRisk.inactiveDays"), t("reports.atRisk.default", { value: 14 }), { min: 1, max: 365, step: "1" })}
+          {field("maxConsecutiveAbsences", t("attendance.risk.maxAbsences"), t("reports.atRisk.default", { value: 3 }), { min: 1, max: 60, step: "1" })}
+          {field("lateGraceMinutes", t("attendance.risk.graceMinutes"), t("attendance.risk.graceHint"), { min: 0, max: 240, step: "1" })}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -236,11 +248,12 @@ export default function AtRiskStudents() {
                 {t("reports.atRisk.clickToFilter")} {thr.stored ? t("reports.atRisk.customThresholds") : t("reports.atRisk.defaultThresholds")}
               </CardDescription>
             </CardHeader>
-            <CardContent className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            <CardContent className="grid grid-cols-2 lg:grid-cols-5 gap-2">
               {(
                 [
                   ["grade", t("reports.atRisk.ruleGradeText", { value: thr.minGradePercent })],
                   ["attendance", t("reports.atRisk.ruleAttendanceText", { value: thr.minAttendancePercent })],
+                  ["absences", t("attendance.risk.ruleAbsencesText", { count: thr.maxConsecutiveAbsences ?? 3 })],
                   ["missing_late", t("reports.atRisk.ruleMissingText", { count: thr.maxMissingOrLate, days: data?.recentWindowDays ?? 14 })],
                   ["inactive", t("reports.atRisk.ruleInactiveText", { days: thr.inactiveDays })],
                 ] as [RiskRule, string][]

@@ -315,13 +315,18 @@
       "missing_late_one": "{{missing}} hazijawasilishwa, {{late}} zimechelewa katika siku {{count}} iliyopita",
       "missing_late_other": "{{missing}} hazijawasilishwa, {{late}} zimechelewa katika siku {{count}} zilizopita",
       "inactive_one": "Hajaingia kwa zaidi ya siku {{count}}",
-      "inactive_other": "Hajaingia kwa zaidi ya siku {{count}}"
+      "inactive_other": "Hajaingia kwa zaidi ya siku {{count}}",
+      "absences_one": "Kutohudhuria {{count}} mfululizo",
+      "absences_other": "Kutohudhuria mara {{count}} mfululizo",
+      "absences_course_one": "Kutohudhuria {{count}} mfululizo ({{course}})",
+      "absences_course_other": "Kutohudhuria mara {{count}} mfululizo ({{course}})"
     },
     "reason": {
       "grade": "Wastani wa alama za {{name}} uko chini ya lengo la shule. {{label}}.",
       "attendance": "{{name}} amekosa baadhi ya vipindi. {{label}}.",
       "missing_late": "{{name}} ana kazi ambazo hazijawasilishwa au zilizochelewa. {{label}}.",
-      "inactive": "{{name}} hajaingia kwa muda. {{label}}."
+      "inactive": "{{name}} hajaingia kwa muda. {{label}}.",
+      "absences": "{{name}} amekosa madarasa kadhaa mfululizo. {{label}}."
     },
     "inapp": {
       "average_grade": "wastani wa alama {{percent}}",
@@ -506,6 +511,16 @@
       "score_points": "Alama: {{score}} / {{points}}",
       "penalty": "(ikijumuisha adhabu ya kuchelewa ya {{percent}}%)",
       "feedback": "Mwalimu wako ameacha maoni."
+    },
+    "attendance_alert": {
+      "below_threshold": {
+        "title": "Tahadhari ya mahudhurio: {{name}}",
+        "body": "Mahudhurio ya {{name}} katika {{course}} ni {{value}}%, chini ya lengo la shule la {{target}}%."
+      },
+      "consecutive_absences": {
+        "title": "Tahadhari ya mahudhurio: {{name}}",
+        "body": "{{name}} amekosa vipindi {{value}} mfululizo katika {{course}}."
+      }
     }
   },
   "zelle": {

@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TakeAttendanceCard } from "@/components/attendance/TakeAttendanceCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
@@ -402,9 +403,11 @@ export default function TeacherCourseDetail() {
 
   const getAttendanceSummary = (studentId: string) => {
     if (!attendance) return { present: 0, total: 0 };
-    const studentRecords = attendance.filter((r) => r.studentId === studentId);
+    // Same definition as the at-risk list: present + late attended, excused
+    // left out of the count.
+    const studentRecords = attendance.filter((r) => r.studentId === studentId && r.status !== "excused");
     return {
-      present: studentRecords.filter((r) => r.status === "present").length,
+      present: studentRecords.filter((r) => r.status === "present" || r.status === "late").length,
       total: studentRecords.length,
     };
   };
@@ -479,6 +482,9 @@ export default function TeacherCourseDetail() {
             </div>
           </div>
         </div>
+
+        {/* Session day: take the roll for this course (or start a session ad hoc). */}
+        <TakeAttendanceCard courseId={courseId} showEmpty />
 
         {/* Tabs */}
         <Tabs defaultValue={defaultTab} className="space-y-4">

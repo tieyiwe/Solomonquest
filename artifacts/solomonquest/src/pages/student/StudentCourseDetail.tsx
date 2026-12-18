@@ -1,3 +1,4 @@
+import { reportLiveSessionJoin } from "@/lib/attendance";
 import { useState } from "react";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { useParams, Link } from "wouter";
@@ -381,7 +382,11 @@ function VideoTab({ courseId }: { courseId: string }) {
           <Button
             size="sm"
             className="bg-success hover:bg-success/90 text-success-foreground shrink-0"
-            onClick={() => setJoining(true)}
+            onClick={() => {
+              setJoining(true);
+              // Opening the class records attendance for an enrolled student.
+              void reportLiveSessionJoin(videoSession.id);
+            }}
           >
             <PlayCircle className="mr-1.5 h-4 w-4" />
             {t("student.course.joinClass")}

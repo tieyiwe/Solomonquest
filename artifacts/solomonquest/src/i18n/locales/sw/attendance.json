@@ -1,0 +1,126 @@
+{
+  "status": { "present": "Yupo", "late": "Amechelewa", "absent": "Hayupo", "excused": "Ameruhusiwa", "unmarked": "Haijawekwa" },
+  "source": { "teacher": "Imewekwa na mwalimu", "self": "Amejisajili mwenyewe", "call": "Alijiunga na simu", "video": "Alijiunga na darasa la moja kwa moja" },
+  "hint": {
+    "checkedIn": "Alijisajili saa {{time}}",
+    "joinedCall": "Alijiunga na simu saa {{time}}",
+    "joinedLive": "Alijiunga na darasa la moja kwa moja saa {{time}}",
+    "rejoined_one": "Aliingia mara {{count}}, mwisho saa {{time}}",
+    "rejoined_other": "Aliingia mara {{count}}, mwisho saa {{time}}",
+    "markedBy": "Imewekwa na {{name}} saa {{time}}",
+    "marked": "Imewekwa saa {{time}}"
+  },
+  "page": {
+    "title": "Mahudhurio",
+    "description": "Chukua mahudhurio ya kipindi. Kila mguso unahifadhiwa wenyewe.",
+    "course": "Kozi",
+    "selectCourse": "Chagua kozi",
+    "date": "Tarehe ya kipindi",
+    "today": "Leo",
+    "prevDay": "Siku iliyopita",
+    "nextDay": "Siku inayofuata",
+    "loadError": "Imeshindwa kupakia orodha ya mahudhurio",
+    "noCourses": "Hakuna kozi za kuchukua mahudhurio",
+    "noCoursesDesc": "Kozi unazofundisha (au, kwa wasimamizi, kozi za shule) zinaonekana hapa.",
+    "noStudents": "Hakuna wanafunzi waliosajiliwa",
+    "noStudentsDesc": "Wanafunzi wataonekana hapa wakishasajiliwa kwenye kozi.",
+    "rollLabel": "Wanafunzi",
+    "definition": "Yupo na amechelewa huhesabiwa kama amehudhuria. Siku za ruhusa haziingii kwenye kiwango, na siku zisizowekwa alama hazihesabiwi."
+  },
+  "tabs": { "roll": "Mahudhurio", "summary": "Muhtasari", "changes": "Mabadiliko" },
+  "markAll": "Weka wote wapo",
+  "markRest_one": "Weka {{count}} aliyebaki yupo",
+  "markRest_other": "Weka {{count}} waliobaki wapo",
+  "clearMark": "Futa alama",
+  "note": {
+    "toggle": "Maelezo kuhusu {{name}}",
+    "label": "Maelezo kuhusu {{name}}",
+    "placeholder": "Ongeza maelezo (mf. aliondoka mapema, mzazi alipiga simu)",
+    "needsStatus": "Weka alama kwa mwanafunzi kwanza, kisha ongeza maelezo"
+  },
+  "save": {
+    "autosave": "Mabadiliko huhifadhiwa yenyewe",
+    "saving": "Inahifadhi…",
+    "saved": "Mabadiliko yote yamehifadhiwa",
+    "savedAt": "Mabadiliko yote yamehifadhiwa saa {{time}}",
+    "error_one": "Badiliko {{count}} bado halijahifadhiwa. Limewekwa kwenye kifaa hiki na litajaribiwa tena.",
+    "error_other": "Mabadiliko {{count}} bado hayajahifadhiwa. Yamewekwa kwenye kifaa hiki na yatajaribiwa tena.",
+    "retry": "Jaribu sasa",
+    "pendingRow": "(inahifadhi)"
+  },
+  "session": {
+    "todayTitle": "Kipindi cha leo",
+    "onDate": "Kipindi cha {{date}}",
+    "startsAt": "kinaanza saa {{time}}",
+    "inSession": "kinaendelea",
+    "notScheduled": "hakuna kipindi kilichopangwa",
+    "lateAfter": "Wanafunzi wanaojiunga baada ya saa {{time}} (dakika {{minutes}} za uvumilivu) huwekwa kuwa wamechelewa wenyewe.",
+    "autoCapture": "Wanafunzi wanaojisajili, wanaojiunga na darasa la moja kwa moja au simu ya gumzo la kozi huwekwa kuwa wapo wenyewe. Alama yako inashinda daima.",
+    "start": "Anza kipindi cha leo",
+    "started": "Kipindi kimeanza. Wanafunzi sasa wanaweza kujisajili."
+  },
+  "schedule": {
+    "button": "Ratiba ya wiki",
+    "title": "Ratiba ya darasa kwa wiki",
+    "desc": "Siku hizi utakumbushwa kuchukua mahudhurio, na wanafunzi wanaweza kujisajili.",
+    "days": "Siku za darasa",
+    "time": "Saa ya kuanza",
+    "tz": "Saa za eneo: {{tz}}",
+    "saved": "Ratiba imehifadhiwa",
+    "failed": "Imeshindwa kuhifadhi ratiba"
+  },
+  "summary": {
+    "title": "Mahudhurio kwa mwanafunzi",
+    "definition": "Kiwango = (wapo + waliochelewa) ÷ vipindi vilivyowekwa alama, bila za ruhusa. Tahadhari chini ya {{target}}% au baada ya kutohudhuria mara {{streak}} mfululizo.",
+    "export": "Pakua CSV",
+    "exportFailed": "Imeshindwa kupakua mahudhurio",
+    "noneYet": "Bado hakuna mahudhurio yaliyorekodiwa.",
+    "overall": "Mahudhurio ya darasa {{percent}}% katika vipindi {{sessions}}.",
+    "counts": "{{present}} wapo · {{late}} wamechelewa · {{absent}} hawapo · {{excused}} ruhusa",
+    "streak_one": "Kutohudhuria {{count}} mfululizo",
+    "streak_other": "Kutohudhuria mara {{count}} mfululizo",
+    "sessions": "Vipindi",
+    "sessionCounts": "{{marked}}/{{total}} wamewekwa alama · {{present}} walihudhuria · {{absent}} hawapo"
+  },
+  "changes": {
+    "title": "Mabadiliko ya {{date}}",
+    "none": "Bado hakuna mabadiliko yaliyorekodiwa kwa siku hii.",
+    "by": "{{name}} · {{time}}",
+    "auto": "{{source}} · {{time}}"
+  },
+  "card": {
+    "title": "Chukua mahudhurio",
+    "subtitle_one": "Darasa {{count}} lina kipindi leo",
+    "subtitle_other": "Madarasa {{count}} yana vipindi leo",
+    "take": "Chukua mahudhurio",
+    "review": "Kagua",
+    "progress": "{{marked}} kati ya {{total}} wamewekwa alama",
+    "done": "Imekamilika · {{present}} kati ya {{total}} walihudhuria",
+    "noStudents": "Hakuna wanafunzi waliosajiliwa",
+    "live": "Moja kwa moja sasa",
+    "none": "Hakuna madarasa yaliyopangwa leo.",
+    "noneCourse": "Kozi hii haina kipindi leo.",
+    "anyway": "Chukua mahudhurio hata hivyo"
+  },
+  "history": {
+    "title": "Mahudhurio",
+    "none": "Bado hakuna mahudhurio yaliyorekodiwa.",
+    "overall": "Amehudhuria {{percent}}% · {{present}} yupo, {{late}} amechelewa, {{absent}} hayupo, {{excused}} ruhusa",
+    "empty": "Bado hakuna vipindi vilivyowekwa alama.",
+    "showAll": "Onyesha zote ({{count}})",
+    "showLess": "Onyesha chache"
+  },
+  "risk": {
+    "ruleAbsences": "Kutohudhuria mfululizo",
+    "ruleAbsencesText_one": "Kutohudhuria {{count}}+ mfululizo katika kozi",
+    "ruleAbsencesText_other": "Kutohudhuria mara {{count}}+ mfululizo katika kozi",
+    "maxAbsences": "Kutohudhuria mfululizo",
+    "graceMinutes": "Amechelewa baada ya (dakika)",
+    "graceHint": "Kujiunga muda huu baada ya kipindi kuanza huhesabiwa kama kuchelewa. Chaguo-msingi: 10.",
+    "flagAbsences_one": "Kutohudhuria {{count}} mfululizo",
+    "flagAbsences_other": "Kutohudhuria mara {{count}} mfululizo",
+    "flagAbsencesCourse_one": "Kutohudhuria {{count}} mfululizo ({{course}})",
+    "flagAbsencesCourse_other": "Kutohudhuria mara {{count}} mfululizo ({{course}})"
+  },
+  "parent": { "rate": "Amehudhuria {{percent}}%" }
+}

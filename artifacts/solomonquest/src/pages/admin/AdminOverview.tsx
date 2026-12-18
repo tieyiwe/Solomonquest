@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/dialog";
 import { schoolLogoUrl } from "@/lib/schoolTheme";
 import { cn } from "@/lib/utils";
+import { riskFlagLabel } from "@/pages/reports/riskFlags";
 import { t } from "@/i18n";
 import { formatDate, formatNumber, formatRelative } from "@/i18n/format";
 
@@ -84,10 +85,10 @@ interface BalancesResponse {
   hasPaymentInstructions: boolean;
 }
 
-type RiskRule = "grade" | "attendance" | "missing_late" | "inactive";
+type RiskRule = "grade" | "attendance" | "absences" | "missing_late" | "inactive";
 interface AtRiskResponse {
   totalStudents: number;
-  students: { studentId: string; name: string; avatarUrl: string | null; flags: { rule: RiskRule }[] }[];
+  students: { studentId: string; name: string; avatarUrl: string | null; flags: { rule: RiskRule; label: string }[] }[];
 }
 
 interface CourseRow {
@@ -121,6 +122,7 @@ const REVIEW_STATUSES = new Set(["submitted", "received", "under_review", "final
 const RULE_LABEL: Record<RiskRule, string> = {
   grade: "reports.atRisk.ruleGrade",
   attendance: "reports.atRisk.ruleAttendance",
+  absences: "attendance.risk.ruleAbsences",
   missing_late: "reports.atRisk.ruleMissingLate",
   inactive: "reports.atRisk.ruleInactive",
 };
@@ -604,7 +606,9 @@ export default function AdminOverview() {
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium text-foreground">{s.name}</p>
                           <p className="truncate text-xs text-muted-foreground">
-                            {s.flags.map((f) => t(RULE_LABEL[f.rule] ?? "reports.atRisk.ruleGrade")).join(" · ")}
+                            {s.flags
+                              .map((f) => (f.rule === "attendance" || f.rule === "absences" ? riskFlagLabel(f) : t(RULE_LABEL[f.rule] ?? "reports.atRisk.ruleGrade")))
+                              .join(" · ")}
                           </p>
                         </div>
                       </li>

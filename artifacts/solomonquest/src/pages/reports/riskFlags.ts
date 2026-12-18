@@ -18,6 +18,9 @@ export function riskFlagLabel(flag: { rule: string; label: string }): string {
   if (flag.rule === "missing_late" && (m = /(\d+) missing, (\d+) late in the last (\d+) days/.exec(l))) {
     return t("reports.flags.missingLate", { missing: m[1], late: m[2], days: m[3] });
   }
+  if (flag.rule === "absences" && (m = /(\d+) absences in a row(?: \((.*)\))?$/.exec(l))) {
+    return m[2] ? t("attendance.risk.flagAbsencesCourse", { count: Number(m[1]), course: m[2] }) : t("attendance.risk.flagAbsences", { count: Number(m[1]) });
+  }
   if (flag.rule === "inactive" && (m = /No login in (\d+)\+ days/.exec(l))) {
     return t("reports.flags.inactive", { days: m[1] });
   }
