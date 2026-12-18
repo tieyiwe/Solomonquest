@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { recipientLocales, t } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { gradeSubmission, computeCourseGrade, percentToLetterGrade, percentToGpaPoints } from "../lib/gradingEngine";
+import { gradeSubmission, computeCourseGrade, computeCourseGrades, percentToLetterGrade, percentToGpaPoints } from "../lib/gradingEngine";
 import { loadArchivedCourseGrades } from "../lib/archivedGrades";
 import { getMembership } from "../lib/memberships";
 
@@ -548,6 +548,7 @@ router.get("/gradebook", requireAuth, async (req: AuthenticatedRequest, res) => 
     // Build gradebook rows — course_average uses the shared grading engine
     // (percentage-of-points, blending quizzes and any attendance weight
     // the course has set), not a plain mean of raw grade values.
+    const breakdowns = await computeCourseGrades(course_id as string, studentIds);
     const students = await Promise.all(
       (enrollments || []).map(async (enrollment: any) => {
         const profile = enrollment.profiles;
@@ -567,7 +568,7 @@ router.get("/gradebook", requireAuth, async (req: AuthenticatedRequest, res) => 
           };
         });
 
-        const breakdown = await computeCourseGrade(course_id as string, studentId);
+        const breakdown = breakdowns.get(studentId) ?? (await computeCourseGrade(course_id as string, studentId));
 
         return {
           student_id: studentId,

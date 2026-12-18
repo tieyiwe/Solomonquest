@@ -248,23 +248,15 @@ export async function computeCourseGrade(courseId: string, studentId: string): P
     supabaseAdmin.from("attendance").select("status").eq("course_id", courseId).eq("student_id", studentId),
   ]);
 
-  let assignmentPointsEarned = 0;
-  let assignmentPointsPossible = 0;
-  for (const a of assignmentsRes.data ?? []) {
-    const possible = (a.points_possible as number | null) ?? 0;
-    if (possible <= 0) continue;
-    const subs = (a.submissions as unknown as { grade: number | null; student_id: string }[]) ?? [];
-    const mine = subs.find((s) => s.student_id === studentId);
-    if (!mine || mine.grade === null || mine.grade === undefined) continue;
-    assignmentPointsEarned += mine.grade;
-    assignmentPointsPossible += possible;
-  }
+  const assignments = ((assignmentsRes.data ?? []) as unknown as { id: string; points_possible: number | null; submissions: { grade: number | null; student_id: string }[] | null }[]).map((a) => {
+    const mine = (a.submissions ?? []).find((s) => s.student_id === studentId);
+    return { points_possible: a.points_possible, grade: mine ? mine.grade : null };
+  });
 
-  let quizPointsEarned = 0;
-  let quizPointsPossible = 0;
   const quizIds = (quizzesRes.data ?? []).map((q) => q.id as string);
+  let attempts: AttemptRow[] = [];
   if (quizIds.length > 0) {
-    const { data: attempts } = await supabaseAdmin
+    const { data } = await supabaseAdmin
       .from("quiz_attempts")
       .select("quiz_id, earned_points, total_points, submitted_at")
       .in("quiz_id", quizIds)
@@ -273,19 +265,55 @@ export async function computeCourseGrade(courseId: string, studentId: string): P
       // by the teacher); "submitted" = still waiting on essay marks.
       .in("status", ["submitted", "graded"])
       .order("submitted_at", { ascending: false });
+    attempts = (data ?? []) as AttemptRow[];
+  }
 
-    // Best (most recent, since order is submitted_at desc) attempt per quiz.
-    const seenQuiz = new Set<string>();
-    for (const attempt of attempts ?? []) {
-      const qid = attempt.quiz_id as string;
-      if (seenQuiz.has(qid)) continue;
-      seenQuiz.add(qid);
-      const earned = (attempt.earned_points as number | null) ?? 0;
-      const total = (attempt.total_points as number | null) ?? 0;
-      if (total <= 0) continue;
-      quizPointsEarned += earned;
-      quizPointsPossible += total;
-    }
+  return breakdownOf(
+    assignments,
+    attempts,
+    (attendanceRes.data ?? []) as { status?: unknown }[],
+    (courseRes.data?.attendance_weight_percent as number | null) ?? 0
+  );
+}
+
+interface AttemptRow { quiz_id: string; earned_points: number | null; total_points: number | null; submitted_at?: string | null }
+
+/**
+ * The formula itself, from one student's rows: each published assignment's
+ * points and that student's grade on it (null = not graded), their quiz
+ * attempts newest first, their attendance rows and the course's weighting.
+ * computeCourseGrade() and computeCourseGrades() both use it, so the
+ * gradebook (many students at once) and every single-student view agree.
+ */
+function breakdownOf(
+  assignments: { points_possible: number | null; grade: number | null }[],
+  attemptsNewestFirst: AttemptRow[],
+  attendanceRows: { status?: unknown }[],
+  attendanceWeightPercent: number
+): CourseGradeBreakdown {
+  let assignmentPointsEarned = 0;
+  let assignmentPointsPossible = 0;
+  for (const a of assignments) {
+    const possible = a.points_possible ?? 0;
+    if (possible <= 0) continue;
+    if (a.grade === null || a.grade === undefined) continue;
+    assignmentPointsEarned += a.grade;
+    assignmentPointsPossible += possible;
+  }
+
+  let quizPointsEarned = 0;
+  let quizPointsPossible = 0;
+  // Best (most recent, since the rows are newest first) attempt per quiz.
+  const seenQuiz = new Set<string>();
+  for (const attempt of attemptsNewestFirst) {
+    const qid = attempt.quiz_id;
+    if (seenQuiz.has(qid)) continue;
+    seenQuiz.add(qid);
+    const earned = attempt.earned_points ?? 0;
+    const total = attempt.total_points ?? 0;
+    if (total <= 0) continue;
+    quizPointsEarned += earned;
+    quizPointsPossible += total;
   }
 
   const academicPointsEarned = assignmentPointsEarned + quizPointsEarned;
@@ -294,9 +322,7 @@ export async function computeCourseGrade(courseId: string, studentId: string): P
 
   // Shared definition (lib/attendance.ts): present + late attended, excused
   // and unmarked sessions not counted.
-  const attendancePercent = attendancePercentOf(tallyAttendance(attendanceRes.data ?? []));
-
-  const attendanceWeightPercent = (courseRes.data?.attendance_weight_percent as number | null) ?? 0;
+  const attendancePercent = attendancePercentOf(tallyAttendance(attendanceRows));
 
   let overallPercent: number | null;
   if (attendanceWeightPercent > 0 && attendancePercent !== null && academicPercent !== null) {
@@ -316,6 +342,72 @@ export async function computeCourseGrade(courseId: string, studentId: string): P
     quizPointsEarned,
     quizPointsPossible,
   };
+}
+
+/**
+ * computeCourseGrade() for many students of one course in a handful of
+ * queries. The gradebook used to call computeCourseGrade() once per student:
+ * each call re-read every submission of every student in the course, so a
+ * 1,500-student course meant ~6,000 requests and ~8 s per page load.
+ */
+export async function computeCourseGrades(courseId: string, studentIds: string[]): Promise<Map<string, CourseGradeBreakdown>> {
+  const out = new Map<string, CourseGradeBreakdown>();
+  const ids = Array.from(new Set(studentIds));
+  if (ids.length === 0) return out;
+  const [courseRes, assignmentsRes, quizzesRes] = await Promise.all([
+    supabaseAdmin.from("courses").select("attendance_weight_percent").eq("id", courseId).maybeSingle(),
+    supabaseAdmin.from("assignments").select("id, points_possible").eq("course_id", courseId).eq("is_published", true),
+    supabaseAdmin.from("quizzes").select("id").eq("course_id", courseId),
+  ]);
+  const assignments = (assignmentsRes.data ?? []) as { id: string; points_possible: number | null }[];
+  const assignmentIds = assignments.map((a) => a.id);
+  const quizIds = (quizzesRes.data ?? []).map((q) => q.id as string);
+  const wanted = new Set(ids);
+
+  const [subsRes, attemptsRes, attendanceRes] = await Promise.all([
+    assignmentIds.length
+      ? supabaseAdmin.from("submissions").select("assignment_id, student_id, grade").in("assignment_id", assignmentIds)
+      : Promise.resolve({ data: [] as { assignment_id: string; student_id: string; grade: number | null }[] }),
+    quizIds.length
+      ? supabaseAdmin
+          .from("quiz_attempts")
+          .select("quiz_id, student_id, earned_points, total_points, submitted_at")
+          .in("quiz_id", quizIds)
+          .in("status", ["submitted", "graded"])
+          .order("submitted_at", { ascending: false })
+      : Promise.resolve({ data: [] as (AttemptRow & { student_id: string })[] }),
+    supabaseAdmin.from("attendance").select("student_id, status").eq("course_id", courseId),
+  ]);
+
+  const gradeBy = new Map<string, number | null>();
+  for (const s of (subsRes.data ?? []) as { assignment_id: string; student_id: string; grade: number | null }[]) {
+    if (!wanted.has(s.student_id)) continue;
+    const key = `${s.student_id}:${s.assignment_id}`;
+    if (!gradeBy.has(key)) gradeBy.set(key, s.grade);
+  }
+  const attemptsBy = new Map<string, AttemptRow[]>();
+  for (const a of (attemptsRes.data ?? []) as (AttemptRow & { student_id: string })[]) {
+    if (!wanted.has(a.student_id)) continue;
+    (attemptsBy.get(a.student_id) ?? attemptsBy.set(a.student_id, []).get(a.student_id)!).push(a);
+  }
+  const attendanceBy = new Map<string, { status?: unknown }[]>();
+  for (const r of (attendanceRes.data ?? []) as { student_id: string; status: unknown }[]) {
+    if (!wanted.has(r.student_id)) continue;
+    (attendanceBy.get(r.student_id) ?? attendanceBy.set(r.student_id, []).get(r.student_id)!).push(r);
+  }
+  const weight = (courseRes.data?.attendance_weight_percent as number | null) ?? 0;
+  for (const id of ids) {
+    out.set(
+      id,
+      breakdownOf(
+        assignments.map((a) => ({ points_possible: a.points_possible, grade: gradeBy.has(`${id}:${a.id}`) ? gradeBy.get(`${id}:${a.id}`)! : null })),
+        attemptsBy.get(id) ?? [],
+        attendanceBy.get(id) ?? [],
+        weight
+      )
+    );
+  }
+  return out;
 }
 
 /** A-F letter grade from a 0-100 percentage, matching the thresholds already used client-side. */
