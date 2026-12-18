@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
@@ -392,6 +393,16 @@ export default function SuperAdminDashboard() {
   const [userRoleFilter, setUserRoleFilter] = useState("all");
   const [userSchoolFilter, setUserSchoolFilter] = useState("all");
   const [deleteUserDialog, setDeleteUserDialog] = useState<UserRecord | null>(null);
+  // Set when the person owns school(s): list them and require typing DELETE
+  // before also permanently deleting those schools.
+  const [ownedSchools, setOwnedSchools] = useState<{ id: string; name: string; archived: boolean }[] | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deletingUser, setDeletingUser] = useState(false);
+  const closeDeleteUser = () => {
+    setDeleteUserDialog(null);
+    setOwnedSchools(null);
+    setDeleteConfirmText("");
+  };
   const [changeRoleUser, setChangeRoleUser] = useState<{ user: UserRecord; role: string } | null>(null);
 
   // Deletion Requests
@@ -886,14 +897,34 @@ export default function SuperAdminDashboard() {
 
   const handleDeleteUser = async () => {
     if (!deleteUserDialog) return;
+    const withSchools = !!ownedSchools;
+    setDeletingUser(true);
     try {
-      const res = await apiFetch(`/api/super-admin/users/${deleteUserDialog.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error();
+      const res = await apiFetch(
+        `/api/super-admin/users/${deleteUserDialog.id}${withSchools ? "?deleteOwnedSchools=1" : ""}`,
+        { method: "DELETE" },
+      );
+      const body = (await res.json().catch(() => ({}))) as {
+        code?: string;
+        error?: string;
+        schools?: { id: string; name: string; archived: boolean }[];
+      };
+      if (res.status === 409 && body.code === "owns_school" && body.schools?.length) {
+        setOwnedSchools(body.schools);
+        setDeleteConfirmText("");
+        return;
+      }
+      if (!res.ok) {
+        toast.error(body.error || t("superAdmin.failedToDeleteUser"));
+        return;
+      }
       toast.success(t("superAdmin.userDeleted"));
-      setDeleteUserDialog(null);
+      closeDeleteUser();
       fetchUsers();
     } catch {
       toast.error(t("superAdmin.failedToDeleteUser"));
+    } finally {
+      setDeletingUser(false);
     }
   };
 
@@ -2584,20 +2615,46 @@ export default function SuperAdminDashboard() {
       </Dialog>
 
       {/* Delete User */}
-      <Dialog open={!!deleteUserDialog} onOpenChange={() => setDeleteUserDialog(null)}>
+      <Dialog open={!!deleteUserDialog} onOpenChange={(o) => !o && closeDeleteUser()}>
         <DialogContent className="bg-card border-border text-foreground">
           <DialogHeader>
             <DialogTitle>{t("superAdmin.deleteUser")}</DialogTitle>
           </DialogHeader>
-          <p className="text-foreground/80 text-sm">
-            {tRich("superAdmin.d.deleteUser", { name: <strong>{deleteUserDialog?.name}</strong> })}
-          </p>
+          {!ownedSchools ? (
+            <p className="text-foreground/80 text-sm">
+              {tRich("superAdmin.d.deleteUser", { name: <strong>{deleteUserDialog?.name}</strong> })}
+            </p>
+          ) : (
+            <div className="space-y-3 text-sm" data-testid="owned-schools-warning">
+              <p className="text-foreground/80">{t("superAdmin.ownsSchoolLead", { name: deleteUserDialog?.name ?? "" })}</p>
+              <ul className="list-disc space-y-1 pl-5 text-foreground">
+                {ownedSchools.map((s) => (
+                  <li key={s.id}>
+                    <strong>{s.name}</strong>
+                    {s.archived ? <span className="text-muted-foreground"> · {t("superAdmin.ownsSchoolArchived")}</span> : null}
+                  </li>
+                ))}
+              </ul>
+              <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-foreground">
+                {t("superAdmin.ownsSchoolWarning")}
+              </p>
+              <div className="space-y-1.5">
+                <Label htmlFor="sa-delete-confirm">{t("superAdmin.ownsSchoolTypeDelete")}</Label>
+                <Input id="sa-delete-confirm" value={deleteConfirmText} onChange={(e) => setDeleteConfirmText(e.target.value)} autoComplete="off" />
+              </div>
+            </div>
+          )}
           <DialogFooter>
-            <Button variant="outline" className="border-input text-foreground/80" onClick={() => setDeleteUserDialog(null)}>
+            <Button variant="outline" className="border-input text-foreground/80" onClick={closeDeleteUser}>
               {t("superAdmin.cancel")}
             </Button>
-            <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleDeleteUser}>
-              {t("superAdmin.delete")}
+            <Button
+              className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+              onClick={handleDeleteUser}
+              disabled={deletingUser || (!!ownedSchools && deleteConfirmText.trim() !== "DELETE")}
+              data-testid="sa-delete-user-submit"
+            >
+              {ownedSchools ? t("superAdmin.ownsSchoolDeleteBoth") : t("superAdmin.delete")}
             </Button>
           </DialogFooter>
         </DialogContent>
