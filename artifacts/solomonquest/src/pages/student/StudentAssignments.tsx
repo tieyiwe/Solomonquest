@@ -3,7 +3,7 @@ import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_LABEL } from "@/lib/uploadPolicy";
 import { Link } from "wouter";
 import { StudentLayout } from "@/components/layout/StudentLayout";
 import { supabase } from "@/lib/supabase";
-import { RequiredVideoPlayer } from "@/components/video/RequiredVideoPlayer";
+import { VideoPlayer } from "@/components/video/VideoPlayer";
 import {
   useListPendingAssignments,
   useSubmitAssignment,
@@ -404,9 +404,13 @@ export function SubmitDialog({
               </span>
             )}
           </div>
-          <RequiredVideoPlayer
-            src={videoUrl}
+          <VideoPlayer
+            url={videoUrl}
+            title={assignment.title}
+            requireWatch={requireFullWatch}
+            fileAlwaysRequired
             assignmentId={assignment.id}
+            knownDurationSeconds={(assignment as any).videoDurationSeconds ?? null}
             onComplete={() => setVideoWatched(true)}
           />
           {requireFullWatch && !videoWatched && (

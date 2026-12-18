@@ -11,7 +11,8 @@ import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
  * server injects inline scripts of its own. It allows exactly what the app
  * uses: its own scripts plus the hash of the inline theme script in
  * index.html, the Supabase project (REST, storage, realtime websocket),
- * Google Fonts, Jitsi/YouTube/Vimeo frames, and images or videos from any
+ * Google Fonts, Jitsi, YouTube (privacy-enhanced youtube-nocookie) and
+ * Google Drive (file preview) frames, and images or videos from any
  * https address (school logos, avatars and lesson media live anywhere).
  * frame-ancestors can't be set from a meta tag and the static host sends no
  * headers, so production builds also get FRAME_GUARD: a page framed by
@@ -63,7 +64,7 @@ function contentSecurityPolicy(): Plugin {
           "img-src 'self' data: blob: https:",
           "media-src 'self' blob: https:",
           `connect-src 'self' ${supabase}`,
-          "frame-src https://meet.jit.si https://www.youtube-nocookie.com https://player.vimeo.com",
+          "frame-src https://meet.jit.si https://www.youtube-nocookie.com https://drive.google.com",
           "worker-src 'self' blob:",
           "manifest-src 'self'",
           "object-src 'none'",

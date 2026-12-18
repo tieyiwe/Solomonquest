@@ -61,13 +61,11 @@
     "typeStandard": "Standard",
     "typeVideo": "Video Watch",
     "videoUrl": "Video URL *",
-    "videoUrlPlaceholder": "https://... (direct .mp4 link, or hosted video URL)",
-    "videoUrlHint": "Use a direct video file URL (e.g. from Supabase Storage). Skip-prevention works best with direct .mp4 links.",
     "videoLength": "Video length",
     "readingLength": "Reading video length",
     "lengthRead": "Read from the video file. Students' progress is checked against this length.",
-    "lengthError": "Couldn't read the length from this link (hosted pages and some files block it). Type it in, e.g. 12:30.",
-    "lengthAuto": "Filled in automatically from the video file. Students' progress is checked against this length.",
+    "lengthError": "Couldn't read the length from this link. Type it in, e.g. 12:30.",
+    "lengthAuto": "Filled in automatically from the video when possible. Students' progress is checked against this length.",
     "requireFullWatch": "Require full watch",
     "requireFullWatchHint": "Students cannot skip ahead or proceed until the video ends",
     "titleLabel": "Title *",
@@ -97,7 +95,10 @@
     "errPoints": "Points must be a whole number from 0 to 10,000.",
     "pointsFromRubric": "Set by the rubric total.",
     "publishLabel": "Published",
-    "publishHint": "Students see published assignments and are notified when each one opens (right away if there's no start date)."
+    "publishHint": "Students see published assignments and are notified when each one opens (right away if there's no start date).",
+    "errDriveLength": "Enter the video length: Google Drive can't report it, and students confirm watching once that time has passed.",
+    "lengthFromPlayer": "Read from the YouTube player. Students' progress is checked against this length.",
+    "lengthDrive": "Google Drive can't report the length. Type it in, e.g. 12:30: students can confirm they watched once that much time has passed."
   },
   "list": {
     "video": "Video",

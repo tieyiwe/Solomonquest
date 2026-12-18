@@ -150,7 +150,7 @@
     "uploading": "Importation...",
     "dropHere": "Déposez le fichier ici",
     "clickOrDrag": "Cliquez ou glissez pour importer",
-    "fileHint": "PDF, DOCX, PPTX, images jusqu'à 50 Mo. Pour les vidéos, ajoutez un lien YouTube ou Vimeo.",
+    "fileHint": "PDF, DOCX, PPTX, images jusqu'à 50 Mo. Pour les vidéos, ajoutez un lien YouTube (non répertoriée) ou Google Drive.",
     "filterByCourse": "Filtrer par cours",
     "allCourses": "Tous les cours",
     "allResources": "Toutes les ressources ({{count}})",

@@ -150,7 +150,7 @@
     "uploading": "Subiendo...",
     "dropHere": "Suelta el archivo aquí",
     "clickOrDrag": "Haz clic o arrastra para subir",
-    "fileHint": "PDF, DOCX, PPTX e imágenes de hasta 50 MB. Para videos, agrega un enlace de YouTube o Vimeo.",
+    "fileHint": "PDF, DOCX, PPTX e imágenes de hasta 50 MB. Para videos, agrega un enlace de YouTube (no listado) o de Google Drive.",
     "filterByCourse": "Filtrar por curso",
     "allCourses": "Todos los cursos",
     "allResources": "Todos los recursos ({{count}})",

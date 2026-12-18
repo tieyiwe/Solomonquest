@@ -1,3 +1,5 @@
+import { t } from "@/i18n";
+
 /**
  * What may be uploaded to Supabase Storage from the browser. Video and audio
  * are the biggest storage + egress cost by far (every play re-downloads the
@@ -5,7 +7,10 @@
  * video host instead of stored.
  */
 
-export const VIDEO_UPLOAD_HINT = "Upload the video to YouTube or Vimeo as unlisted and paste the link.";
+/** Shown when someone tries to upload a video or audio file. */
+export function videoUploadHint(): string {
+  return t("video.uploadHint");
+}
 
 const MEDIA_EXT = /\.(mp4|m4v|mov|avi|wmv|flv|mkv|webm|mpe?g|3gp|ogv|mp3|m4a|wav|aac|ogg|oga|flac|wma|opus)$/i;
 

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { isVideoOrAudio, VIDEO_UPLOAD_HINT } from "@/lib/uploadPolicy";
+import { isVideoOrAudio, videoUploadHint } from "@/lib/uploadPolicy";
 import { shrinkImage, EXT_FOR_IMAGE_TYPE } from "@/lib/imageShrink";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -48,7 +48,8 @@ import { EmptyState, LoadingRows } from "@/components/common/States";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { SafeMarkdown, safeImageSrc } from "./SafeMarkdown";
-import { parseVideoUrl } from "./LessonVideo";
+import { canSaveVideoLink, parseVideoUrl } from "@/lib/videoUrl";
+import { VideoLinkField } from "@/components/video/VideoLinkField";
 import {
   modulesApi,
   modulesKey,
@@ -612,12 +613,16 @@ function LessonForm({
   const imageRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const parsed = videoUrl.trim() ? parseVideoUrl(videoUrl.trim()) : null;
-  const isDirectFile = parsed?.kind === "file";
+  // YouTube is followed; Drive asks students to confirm. A link saved
+  // earlier (e.g. a direct file) keeps its setting until it is replaced.
+  const savedVideo = lesson?.videoUrl ?? null;
+  const videoAllowed = canSaveVideoLink(videoUrl, savedVideo);
+  const canRequireWatch = !!parsed && parsed.kind !== "unsupported" && videoAllowed;
 
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
     if (Array.from(files).some(isVideoOrAudio)) {
-      toast.error(VIDEO_UPLOAD_HINT);
+      toast.error(videoUploadHint());
       if (fileRef.current) fileRef.current.value = "";
       return;
     }
@@ -711,13 +716,17 @@ function LessonForm({
       toast.error(t("course.modules.errVideoUrl"));
       return;
     }
+    if (!videoAllowed) {
+      toast.error(t("video.link.unsupported"));
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
         title,
         body,
         videoUrl: videoUrl.trim() || null,
-        requireVideoWatch: isDirectFile && requireVideoWatch,
+        requireVideoWatch: canRequireWatch && requireVideoWatch,
         attachments,
         isPublished,
         isSequential,
@@ -728,7 +737,8 @@ function LessonForm({
       onSaved();
       onClose();
     } catch (e) {
-      toast.error((e as Error).message);
+      const code = (e as { body?: { code?: unknown } }).body?.code;
+      toast.error(code === "unsupported_video_link" ? t("video.link.unsupported") : (e as Error).message);
     } finally {
       setSaving(false);
     }
@@ -792,15 +802,9 @@ function LessonForm({
             </TabsContent>
           </Tabs>
           <div className="space-y-1.5">
-            <Label htmlFor="lesson-video">{t("course.modules.videoUrl")}</Label>
-            <Input id="lesson-video" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder={t("course.modules.videoPlaceholder")} />
-            {parsed && (
-              <p className="text-xs text-muted-foreground">
-                {t("course.modules.detected", { kind: parsed.kind === "youtube" ? "YouTube" : parsed.kind === "vimeo" ? "Vimeo" : t("course.modules.directFile") })}
-              </p>
-            )}
-            <label className={cn("flex items-center gap-2 text-sm", !isDirectFile && "opacity-50")}>
-              <Switch checked={isDirectFile && requireVideoWatch} disabled={!isDirectFile} onCheckedChange={setRequireVideoWatch} />
+            <VideoLinkField id="lesson-video" label={t("course.modules.videoUrl")} value={videoUrl} onChange={setVideoUrl} savedValue={savedVideo} requireWatch={canRequireWatch && requireVideoWatch} />
+            <label className={cn("flex items-center gap-2 text-sm", !canRequireWatch && "opacity-50")}>
+              <Switch checked={canRequireWatch && requireVideoWatch} disabled={!canRequireWatch} onCheckedChange={setRequireVideoWatch} />
               {t("course.modules.requireWatch")}
             </label>
           </div>
