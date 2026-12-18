@@ -26,7 +26,7 @@ import { Link } from "wouter";
 import { EmptyState } from "@/components/common/States";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
-import { isEnglish, roleText } from "./i18nHelpers";
+import { auditActionLabel, isEnglish, roleText } from "./i18nHelpers";
 import { BackLink } from "@/components/layout/BackLink";
 
 interface AuditEntry {
@@ -53,52 +53,11 @@ async function apiFetch(path: string) {
   });
 }
 
-const KNOWN_ACTIONS = new Set([
-  "user_role_changed",
-  "user_password_reset_sent",
-  "user_password_set_by_admin",
-  "invitation_sent",
-  "deletion_requested",
-  "advanced_setting_updated",
-  // Everything a school's own people are logged doing (they read as English
-  // words in every language before).
-  "login",
-  "logout",
-  "user_deleted",
-  "user_removed_from_school",
-  "user_school_switched",
-  "program_deleted",
-  "program_restored",
-  "course_deleted",
-  "assignment_deleted",
-  "quiz_deleted",
-  "prior_grade_created",
-  "prior_grade_updated",
-  "prior_grade_deleted",
-  "prior_grades_exported",
-  "bulk_import_students",
-  "bulk_import_prior_grades",
-  "zelle_payment_confirmed",
-  "zelle_payment_rejected",
-  "zelle_settings_updated",
-  "applications_account_link_copied",
-  "applications_student_moved_school",
-  "bulk_users_delete",
-  "bulk_users_role",
-  "bulk_users_program",
-  "bulk_users_course",
-  "bulk_invitations_delete",
-  "bulk_invitations_archive",
-  "bulk_invitations_send",
-  "bulk_applications_status",
-  "bulk_courses_update",
-  "bulk_submissions_grade",
-  "bulk_assignments_extensions",
-]);
+
 
 function actionLabel(action: string) {
-  const key = action.replace(/\./g, "_");
-  if (!isEnglish() && KNOWN_ACTIONS.has(key)) return t(`admin.audit.actions.${key}`);
+  const known = auditActionLabel(action);
+  if (known) return known;
   return action
     .split(".")
     .join(" ")

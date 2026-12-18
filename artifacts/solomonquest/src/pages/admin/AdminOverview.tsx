@@ -41,6 +41,7 @@ import { schoolLogoUrl } from "@/lib/schoolTheme";
 import { cn } from "@/lib/utils";
 import { riskFlagLabel } from "@/pages/reports/riskFlags";
 import { t } from "@/i18n";
+import { auditActionLabel } from "./i18nHelpers";
 import { formatDate, formatNumber, formatRelative } from "@/i18n/format";
 
 /**
@@ -809,18 +810,10 @@ export default function AdminOverview() {
 }
 
 function activityText(e: AuditEntry): string {
-  const key = e.action.replace(/\./g, "_");
-  const known = new Set([
-    "user_role_changed",
-    "user_password_reset_sent",
-    "user_password_set_by_admin",
-    "invitation_sent",
-    "deletion_requested",
-    "advanced_setting_updated",
-  ]);
-  const label = known.has(key)
-    ? t(`admin.audit.actions.${key}`)
-    : e.action.split(".").join(" ").replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+  // Same names as Admin > Audit log (this list used to know only six actions).
+  const label =
+    auditActionLabel(e.action, { inEnglish: true }) ??
+    e.action.split(".").join(" ").replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
   return e.targetName ? `${label}: ${e.targetName}` : label;
 }
 
