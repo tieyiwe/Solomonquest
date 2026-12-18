@@ -3,6 +3,8 @@ import { Link, useLocation } from "wouter";
 import { Download, MoreHorizontal, type LucideIcon } from "lucide-react";
 import { SHOW_INSTALL_EVENT, useInstallState } from "@/components/pwa/InstallPrompt";
 import { promptInstall } from "@/lib/install";
+import { useNavIndex } from "@/components/search/useNavIndex";
+import { OPEN_SEARCH_EVENT } from "@/components/search/GlobalSearch";
 import { t } from "@/i18n";
 import { MoreSheet, type MoreSection, isNavActive } from "@/components/layout/MoreSheet";
 
@@ -40,6 +42,7 @@ export function BottomNav({ links, more, hidden }: BottomNavProps) {
   const [location] = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const install = useInstallState();
+  const { entries: searchEntries } = useNavIndex();
   const primaryLinks = links.slice(0, MAX_PRIMARY_TABS);
   const moreHrefs = more?.sections.flatMap((s) => s.items.flatMap((i) => ("href" in i && i.href ? [i] : []))) ?? [];
   const primaryActive = primaryLinks.some((l) => isNavActive(location, l.href, l.exact));
@@ -127,7 +130,14 @@ export function BottomNav({ links, more, hidden }: BottomNavProps) {
         )}
       </nav>
       {more && (
-        <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} sections={sections} header={more.header} />
+        <MoreSheet
+          open={moreOpen}
+          onOpenChange={setMoreOpen}
+          sections={sections}
+          header={more.header}
+          searchEntries={searchEntries}
+          onSearchEverything={(query) => window.dispatchEvent(new CustomEvent(OPEN_SEARCH_EVENT, { detail: { query } }))}
+        />
       )}
     </>
   );

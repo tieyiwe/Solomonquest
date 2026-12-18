@@ -57,9 +57,15 @@ export function fold(s: string): string {
 
 /** Synonyms for an entry id: `search.kw.<id>` in the viewer's language plus English. */
 function keywordsFor(id: string): string {
-  const key = `search.kw.${id}`;
-  const local = t(key);
-  return fold(`${local === key ? "" : local} ${tEn(key)}`);
+  // "admin-accounting" also uses the shared "accounting" synonyms.
+  const ids = [id, id.replace(/^(admin|teacher|student|parent)-/, "")];
+  const parts: string[] = [];
+  for (const k of new Set(ids)) {
+    const key = `search.kw.${k}`;
+    const local = t(key);
+    if (local !== key) parts.push(local, tEn(key));
+  }
+  return fold(parts.join(" "));
 }
 
 interface SubDef {

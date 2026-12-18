@@ -1,6 +1,7 @@
-import { useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, useLocation } from "wouter";
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronRight, Search, X, type LucideIcon } from "lucide-react";
+import { searchNav, type NavEntry } from "@/lib/navIndex";
 import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -30,14 +31,28 @@ export function MoreSheet({
   onOpenChange,
   sections,
   header,
+  searchEntries,
+  onSearchEverything,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sections: MoreSection[];
   header?: ReactNode;
+  /** The viewer's page index: a "Search menus" field filters it (sub-pages included). */
+  searchEntries?: NavEntry[];
+  /** "Search everything for …": hands the words to the full search. */
+  onSearchEverything?: (query: string) => void;
 }) {
   const [location] = useLocation();
   const [drag, setDrag] = useState(0);
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
+  const hits = query.trim() && searchEntries ? searchNav(searchEntries, query, 20) : null;
+  const shown: MoreSection[] = hits
+    ? [{ items: hits.map((e) => ({ href: e.href, label: e.title, hint: e.path.join(" › ") || undefined, icon: e.icon, exact: true, testId: "more-search-hit" })) }]
+    : sections;
   const start = useRef<number | null>(null);
 
   const onDown = (e: ReactPointerEvent) => {
@@ -76,8 +91,49 @@ export function MoreSheet({
             <SheetPrimitive.Title className="sr-only">{t("layout.more")}</SheetPrimitive.Title>
             {header && <div className="px-4 pt-3 pb-1">{header}</div>}
           </div>
+          {searchEntries && (
+            <div className="shrink-0 px-4 pt-2">
+              <label className="flex h-11 items-center gap-2 rounded-xl bg-muted px-3 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+                <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t("search.menuPlaceholder")}
+                  aria-label={t("search.menuPlaceholder")}
+                  enterKeyHint="search"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  data-testid="more-search"
+                  className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+                />
+                {query && (
+                  <button type="button" onClick={() => setQuery("")} aria-label={t("search.clear")} className="sq-no-min -mr-1 flex h-8 w-8 items-center justify-center rounded-full">
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </label>
+            </div>
+          )}
           <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] [-webkit-overflow-scrolling:touch]">
-            {sections.map((section, si) =>
+            {hits && !hits.length && (
+              <p className="px-3 pt-6 text-center text-sm text-muted-foreground">{t("search.noResults", { query: query.trim() })}</p>
+            )}
+            {hits && onSearchEverything && (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenChange(false);
+                  onSearchEverything(query.trim());
+                }}
+                className="mt-4 flex min-h-12 w-full items-center gap-3 rounded-2xl border border-dashed border-border px-3 text-left text-[15px] font-medium text-primary active:bg-muted"
+                data-testid="more-search-everything"
+              >
+                <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{t("search.everything", { query: query.trim() })}</span>
+              </button>
+            )}
+            {shown.map((section, si) =>
               section.items.length ? (
                 <div key={si} className="mt-4" role="group" aria-label={section.label}>
                   {section.label && (

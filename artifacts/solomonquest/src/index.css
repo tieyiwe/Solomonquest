@@ -476,7 +476,10 @@ html, body {
 /* ─── Phones: list tables become stacked cards (components/layout/ResponsiveTables) ── */
 @media (max-width: 767px) {
   table.sq-rtable { min-width: 0 !important; width: 100% !important; border-collapse: separate; border-spacing: 0; }
-  table.sq-rtable > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Column names move into each card; only a "select all" box stays on top. */
+  table.sq-rtable > thead, table.sq-rtable > thead > tr { display: block; background: transparent !important; border: 0 !important; }
+  table.sq-rtable > thead > tr > th { display: none; }
+  table.sq-rtable > thead > tr > th:has([role="checkbox"], input[type="checkbox"]) { display: flex; justify-content: flex-end; padding: 0.625rem 1.375rem 0 !important; border: 0 !important; }
   table.sq-rtable > tbody, table.sq-rtable > tbody > tr, table.sq-rtable > tbody > tr > td { display: block; }
   table.sq-rtable > tbody > tr {
     position: relative;
