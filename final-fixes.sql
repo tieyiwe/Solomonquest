@@ -321,3 +321,37 @@ $$;
 
 revoke all on function public.purge_program(uuid) from public, anon, authenticated;
 grant execute on function public.purge_program(uuid) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- 5. ONE TUITION CHARGE PER STUDENT AND PRICE PLAN
+--    Two enrolments of the same student at the same moment (a double click
+--    on Enroll, two admins, parallel bulk approvals) each found "no charge
+--    yet" and each created one, so the student was billed twice. The API now
+--    serialises these per student; this index makes it hold across server
+--    instances too (the API reads back the existing charge on a conflict).
+--    Charges marked failed don't count. If your database already holds such
+--    duplicates the index is not created and a NOTICE lists how many
+--    students are affected: review them in Accounting (void the extra
+--    charge), then run this file again.
+do $$
+declare
+  v_dupes bigint;
+begin
+  if to_regclass('public.tuition_payments_one_per_plan') is not null then
+    return;
+  end if;
+  select count(*) into v_dupes from (
+    select student_id, tuition_plan_id
+    from public.tuition_payments
+    where tuition_plan_id is not null and status <> 'failed' and charge_kind = 'tuition'
+    group by student_id, tuition_plan_id
+    having count(*) > 1
+  ) d;
+  if v_dupes > 0 then
+    raise notice 'tuition_payments_one_per_plan NOT created: % student/plan pairs already have more than one charge. Void the extra charges, then run final-fixes.sql again.', v_dupes;
+  else
+    create unique index tuition_payments_one_per_plan
+      on public.tuition_payments (student_id, tuition_plan_id)
+      where tuition_plan_id is not null and status <> 'failed' and charge_kind = 'tuition';
+  end if;
+end $$;

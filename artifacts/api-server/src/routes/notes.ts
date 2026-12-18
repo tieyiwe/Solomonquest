@@ -93,6 +93,30 @@ router.get(
 
 // ─── POST /notes — create a note ───────────────────────────────────────────────
 
+// Notes had no limits: any type and any size (up to the 2 MB body limit)
+// went straight into the table, and colour was an arbitrary string.
+const NOTE_TITLE_MAX = 300;
+const NOTE_CONTENT_MAX = 100_000;
+const NOTE_COLOR_RX = /^#[0-9a-fA-F]{3,8}$/;
+function noteInputError(body: Record<string, unknown>): string | null {
+  if (body.title !== undefined && body.title !== null && (typeof body.title !== "string" || body.title.length > NOTE_TITLE_MAX)) {
+    return `title must be text of at most ${NOTE_TITLE_MAX} characters`;
+  }
+  if (body.content !== undefined && body.content !== null && (typeof body.content !== "string" || body.content.length > NOTE_CONTENT_MAX)) {
+    return `content must be text of at most ${NOTE_CONTENT_MAX} characters`;
+  }
+  if (body.color !== undefined && body.color !== null && (typeof body.color !== "string" || !NOTE_COLOR_RX.test(body.color))) {
+    return "color must be a hex colour like #fef08a";
+  }
+  for (const k of ["pos_x", "pos_y", "width", "height"]) {
+    const v = body[k];
+    if (v !== undefined && v !== null && (typeof v !== "number" || !Number.isFinite(v))) return `${k} must be a number`;
+  }
+  if (body.is_sticky !== undefined && typeof body.is_sticky !== "boolean") return "is_sticky must be true or false";
+  return null;
+}
+const clampPx = (v: unknown) => (typeof v === "number" ? Math.min(10000, Math.max(0, Math.round(v))) : v);
+
 router.post(
   "/notes",
   requireAuth, requireSchoolFeature("notes"),
@@ -104,6 +128,11 @@ router.post(
         return;
       }
 
+      const inputError = noteInputError((req.body ?? {}) as Record<string, unknown>);
+      if (inputError) {
+        res.status(400).json({ error: inputError });
+        return;
+      }
       const { title, content, color, pos_x, pos_y } = req.body as {
         title?: string; content?: string; color?: string; pos_x?: unknown; pos_y?: unknown;
       };
@@ -160,7 +189,12 @@ router.patch(
         return;
       }
 
-      const body = req.body as Record<string, unknown>;
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const inputError = noteInputError(body);
+      if (inputError) {
+        res.status(400).json({ error: inputError });
+        return;
+      }
       const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
       if (body.title !== undefined) updates.title = body.title;
       if (body.content !== undefined) updates.content = body.content;
@@ -170,10 +204,10 @@ router.patch(
       // multiple collaborators fighting over placement.
       if (role === "owner") {
         if (body.is_sticky !== undefined) updates.is_sticky = body.is_sticky;
-        if (body.pos_x !== undefined) updates.pos_x = body.pos_x;
-        if (body.pos_y !== undefined) updates.pos_y = body.pos_y;
-        if (body.width !== undefined) updates.width = body.width;
-        if (body.height !== undefined) updates.height = body.height;
+        if (body.pos_x !== undefined) updates.pos_x = clampPx(body.pos_x);
+        if (body.pos_y !== undefined) updates.pos_y = clampPx(body.pos_y);
+        if (body.width !== undefined) updates.width = clampPx(body.width);
+        if (body.height !== undefined) updates.height = clampPx(body.height);
       }
 
       const { data, error } = await supabaseAdmin

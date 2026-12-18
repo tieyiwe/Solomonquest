@@ -457,7 +457,10 @@ select * from (values
     and not has_table_privilege('authenticated', 'public.archived_course_grades', 'select')
     and not has_table_privilege('anon', 'public.archived_course_grades', 'select')
     and exists (select 1 from pg_trigger where tgname='courses_keep_grades' and tgrelid='public.courses'::regclass)
-    and exists (select 1 from pg_proc where proname='purge_program' and prosrc like '%archive_course_grades%'))
+    and exists (select 1 from pg_proc where proname='purge_program' and prosrc like '%archive_course_grades%')),
+
+  ('final-fixes.sql: one tuition charge per student and plan (if this is false, see the NOTICE the file printed)',
+    exists (select 1 from pg_indexes where schemaname='public' and indexname='tuition_payments_one_per_plan'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;
