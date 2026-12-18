@@ -1,5 +1,33 @@
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
+import { ensureEnrollmentCharges } from "./enrollmentCharges";
+
+/**
+ * The student's enrolments before this one: `inScope` = already in this
+ * program (any of its courses) or this stand-alone course; `inSchool` =
+ * already in any course of the school.
+ */
+async function priorEnrollment(
+  studentId: string,
+  courseId: string,
+  schoolId: string,
+  programId: string | null
+): Promise<{ inScope: boolean; inSchool: boolean } | null> {
+  const { data: rows, error } = await supabaseAdmin.from("course_enrollments").select("course_id").eq("student_id", studentId);
+  if (error) return null;
+  const ids = Array.from(new Set((rows ?? []).map((r) => r.course_id as string)));
+  if (ids.includes(courseId)) return { inScope: true, inSchool: true };
+  if (ids.length === 0) return { inScope: false, inSchool: false };
+  const { data: courses, error: cErr } = await supabaseAdmin
+    .from("courses")
+    .select("id, program_id")
+    .eq("school_id", schoolId)
+    .in("id", ids.slice(0, 500));
+  if (cErr) return null;
+  const inSchool = (courses ?? []).length > 0;
+  const inScope = !!programId && (courses ?? []).some((c) => c.program_id === programId);
+  return { inScope, inSchool };
+}
 
 /**
  * Enrolls a student in a course and, if that course belongs to a program,
@@ -8,6 +36,19 @@ import { logger } from "./logger";
  * Safe to call for a course that isn't in a program (cascade is a no-op).
  */
 export async function enrollStudentInCourse(courseId: string, studentId: string): Promise<void> {
+  const { data: course } = await supabaseAdmin
+    .from("courses")
+    .select("program_id, school_id")
+    .eq("id", courseId)
+    .maybeSingle();
+
+  // Was the student already in this program / stand-alone course (or at this
+  // school at all)? Only a first enrolment creates charges, so students who
+  // were enrolled before a price was set are never billed retroactively.
+  const prior = course?.school_id
+    ? await priorEnrollment(studentId, courseId, course.school_id as string, (course.program_id as string | null) ?? null)
+    : null;
+
   await supabaseAdmin
     .from("course_enrollments")
     .upsert(
@@ -15,14 +56,13 @@ export async function enrollStudentInCourse(courseId: string, studentId: string)
       { onConflict: "course_id,student_id", ignoreDuplicates: true }
     );
 
-  const { data: course } = await supabaseAdmin
-    .from("courses")
-    .select("program_id, school_id")
-    .eq("id", courseId)
-    .single();
-
   const programId = course?.program_id as string | null | undefined;
-  if (!programId) return;
+  if (!programId) {
+    if (course?.school_id && prior && !prior.inScope) {
+      await ensureEnrollmentCharges({ schoolId: course.school_id as string, studentId, courseId, registration: !prior.inSchool });
+    }
+    return;
+  }
 
   // Only cascade within the course's own school: a course linked to another
   // school's program (possible before course create/update validated
@@ -30,6 +70,11 @@ export async function enrollStudentInCourse(courseId: string, studentId: string)
   // program chat.
   const { data: program } = await supabaseAdmin.from("programs").select("school_id").eq("id", programId).maybeSingle();
   if (!program || program.school_id !== course?.school_id) return;
+
+  // Program tuition (never the course's own price) + registration fee.
+  if (prior && !prior.inScope) {
+    await ensureEnrollmentCharges({ schoolId: course!.school_id as string, studentId, programId, registration: !prior.inSchool });
+  }
 
   const { data: siblingCourses, error: siblingsError } = await supabaseAdmin
     .from("courses")

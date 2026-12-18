@@ -390,6 +390,18 @@ select * from (values
       where table_schema='public' and table_name='courses' and column_name='meeting_days')
     and exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='school_risk_settings' and column_name='max_consecutive_absences')),
+  ('fees-and-tuition.sql: registration_fees (RLS on) + tuition_payments.charge_kind + one registration per student + plan FK set null',
+    exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='registration_fees')
+    and exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='registration_fees' and c.relrowsecurity)
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='tuition_payments' and column_name='charge_kind')
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='tuition_payments_one_registration')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='tuition_payments' and column_name='tuition_plan_id' and is_nullable='YES')
+    and exists (select 1 from pg_constraint where conname='tuition_payments_tuition_plan_id_fkey'
+      and pg_get_constraintdef(oid) like '%ON DELETE SET NULL%')),
   ('assignment-start-dates.sql: assignments/quizzes.available_from + quizzes.due_date + start-before-due checks + scheduled_work_due counts openings',
     exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='assignments' and column_name='available_from')

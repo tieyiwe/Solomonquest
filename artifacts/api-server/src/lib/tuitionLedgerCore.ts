@@ -67,6 +67,8 @@ export interface BillItem {
   /** Status currently stored on the installment row (for sync). */
   storedStatus?: string | null;
   paymentCreatedAt?: string | null;
+  /** 'registration' for the one-time registration fee; tuition otherwise. */
+  chargeKind?: "tuition" | "registration";
 }
 
 export interface LedgerEntryLite {

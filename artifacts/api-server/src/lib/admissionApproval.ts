@@ -19,6 +19,8 @@ import {
   type SchoolFeeConfig,
 } from "./admissions";
 import { ensureProgramTuitionPayment, type EnsureTuitionResult, type PlanRow, type TuitionRepo } from "./programTuition";
+import { ensureRegistrationCharge } from "./enrollmentCharges";
+import { syncStudentStatuses } from "./tuitionLedger";
 
 /**
  * Database-side admissions work: what happens when an application is
@@ -76,14 +78,34 @@ export async function loadProgramPlan(schoolId: string, programId: string): Prom
   return (data as PlanRow | null) ?? null;
 }
 
+export async function loadCoursePlan(schoolId: string, courseId: string): Promise<PlanRow | null> {
+  const { data } = await supabaseAdmin
+    .from("tuition_plans")
+    .select("*")
+    .eq("school_id", schoolId)
+    .eq("course_id", courseId)
+    .maybeSingle();
+  return (data as PlanRow | null) ?? null;
+}
+
+// Ids from our own rows; checked anyway since they go into a PostgREST or() filter.
+const ID_RE = /^[A-Za-z0-9_-]+$/;
+
 export const supabaseTuitionRepo: TuitionRepo = {
   findProgramPlan: loadProgramPlan,
-  async findPayment(studentId, planId) {
+  findCoursePlan: loadCoursePlan,
+  async findPayment(studentId, planId, scope) {
+    // Same plan, or the same program / course under an earlier plan (a
+    // replaced plan must not bill an enrolled student twice).
+    const ors = [`tuition_plan_id.eq.${planId}`];
+    if (scope?.programId && ID_RE.test(scope.programId)) ors.push(`program_id.eq.${scope.programId}`);
+    else if (scope?.courseId && ID_RE.test(scope.courseId)) ors.push(`course_id.eq.${scope.courseId}`);
     const { data } = await supabaseAdmin
       .from("tuition_payments")
       .select("id, amount_cents, currency")
       .eq("student_id", studentId)
-      .eq("tuition_plan_id", planId)
+      .or(ors.join(","))
+      .neq("status", "failed")
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
@@ -558,7 +580,12 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
     profileOutcome = { action: "keep_role", role: plan.role, movedFromOtherSchool: false };
   }
 
-  // 2. Enrol in the selected courses (each cascades to its program's other courses).
+  // 2. Tuition for a priced program + the registration fee (idempotent).
+  // Before enrolment, so the enrolment step finds these charges in place.
+  const tuition = await ensureTuitionForApplication(app);
+
+  // 3. Enrol in the selected courses (each cascades to its program's other
+  // courses; a stand-alone course's own price is charged there).
   const courseIds = await applicationCourseIds(app);
   for (const courseId of courseIds) {
     try {
@@ -567,9 +594,6 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
       logger.error({ err }, "[applications] Failed to enroll student in course");
     }
   }
-
-  // 3. Tuition for a priced program (idempotent).
-  const tuition = await ensureTuitionForApplication(app);
 
   // 4. In-app notification.
   const [{ data: school }, locale] = await Promise.all([
@@ -611,6 +635,19 @@ export async function ensureTuitionForApplication(app: Record<string, unknown>):
     await supabaseAdmin.from("student_applications").update({ tuition_payment_id: result.paymentId }).eq("id", app.id as string);
   }
   if (result.outcome === "error") logger.error({ applicationId: app.id, message: result.message }, "[applications] tuition not created");
+  // The one-time registration fee (once per school; a no-op when none is set
+  // or fees-and-tuition.sql hasn't run).
+  const registration = await ensureRegistrationCharge({
+    schoolId,
+    studentId: app.applicant_id as string,
+    programId: (app.program_id as string | null) ?? null,
+  }).catch((err) => {
+    logger.error({ err, applicationId: app.id }, "[applications] registration fee not created");
+    return null;
+  });
+  if (result.outcome === "created" || registration?.outcome === "created") {
+    await syncStudentStatuses(schoolId, app.applicant_id as string);
+  }
   return result;
 }
 

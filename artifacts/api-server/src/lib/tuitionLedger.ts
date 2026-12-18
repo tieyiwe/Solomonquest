@@ -117,7 +117,28 @@ export interface StudentLedger {
   legacy: boolean;
 }
 
+const PAYMENT_COLS = "id, student_id, school_id, tuition_plan_id, course_id, program_id, amount_cents, currency, payment_method, installment_count, status, created_at";
+const PAYMENT_COLS_WITH_KIND = `${PAYMENT_COLS}, charge_kind`;
+
+/**
+ * Whether fees-and-tuition.sql has run (tuition_payments.charge_kind and
+ * registration_fees exist). Once true it stays true; a "no" is re-checked
+ * after a minute so running the migration takes effect without a restart.
+ */
+let chargeKindKnown: { ok: boolean; at: number } | null = null;
+export async function hasChargeKind(): Promise<boolean> {
+  if (chargeKindKnown && (chargeKindKnown.ok || Date.now() - chargeKindKnown.at < 60_000)) return chargeKindKnown.ok;
+  const { error } = await supabaseAdmin.from("tuition_payments").select("charge_kind").limit(0);
+  const ok = !error || !/charge_kind|column/i.test(error.message);
+  chargeKindKnown = { ok, at: Date.now() };
+  return ok;
+}
+
+/** English fallback names; the apps translate by chargeKind. */
+export const REGISTRATION_FEE_LABEL = "Registration fee";
+
 interface PaymentRow {
+  charge_kind?: string | null;
   id: string;
   student_id: string;
   school_id: string;
@@ -152,23 +173,24 @@ export async function loadStudentLedgers(
 ): Promise<Map<string, StudentLedger>> {
   const today = opts.today ?? todayUtc();
   let payments: PaymentRow[] = [];
+  const cols: string = (await hasChargeKind()) ? PAYMENT_COLS_WITH_KIND : PAYMENT_COLS;
   if (opts.studentIds) {
     for (const part of chunk(Array.from(new Set(opts.studentIds)), ID_CHUNK)) {
       const { data, error } = await supabaseAdmin
         .from("tuition_payments")
-        .select("id, student_id, school_id, tuition_plan_id, course_id, program_id, amount_cents, currency, payment_method, installment_count, status, created_at")
+        .select(cols)
         .eq("school_id", schoolId)
         .in("student_id", part);
       if (error) throw new Error(error.message);
-      payments.push(...((data ?? []) as PaymentRow[]));
+      payments.push(...((data ?? []) as unknown as PaymentRow[]));
     }
   } else {
     const { data, error } = await supabaseAdmin
       .from("tuition_payments")
-      .select("id, student_id, school_id, tuition_plan_id, course_id, program_id, amount_cents, currency, payment_method, installment_count, status, created_at")
+      .select(cols)
       .eq("school_id", schoolId);
     if (error) throw new Error(error.message);
-    payments = (data ?? []) as PaymentRow[];
+    payments = (data ?? []) as unknown as PaymentRow[];
   }
   payments = payments.filter((p) => p.status !== "failed");
 
@@ -221,7 +243,8 @@ export async function loadStudentLedgers(
   const itemsByStudent = new Map<string, BillItem[]>();
   const legacyEntries = new Map<string, LedgerRow[]>();
   for (const p of payments) {
-    const planLabel = titles.get((p.program_id ?? p.course_id) as string) ?? "Tuition";
+    const chargeKind: "tuition" | "registration" = p.charge_kind === "registration" ? "registration" : "tuition";
+    const planLabel = chargeKind === "registration" ? REGISTRATION_FEE_LABEL : titles.get((p.program_id ?? p.course_id) as string) ?? "Tuition";
     const list = itemsByStudent.get(p.student_id) ?? [];
     const insts = (instByPayment.get(p.id) ?? []).sort((a, b) => a.installment_number - b.installment_number);
     const count = insts.length || 1;
@@ -229,7 +252,7 @@ export async function loadStudentLedgers(
       list.push({
         id: `payment:${p.id}`, paymentId: p.id, installmentNumber: 1, installmentCount: 1, amountCents: p.amount_cents,
         dueDate: p.created_at ? p.created_at.slice(0, 10) : null, currency: normCurrency(p.currency), planLabel,
-        programId: p.program_id, courseId: p.course_id, storedStatus: p.status === "paid" ? "paid" : "pending", paymentCreatedAt: p.created_at,
+        programId: p.program_id, courseId: p.course_id, storedStatus: p.status === "paid" ? "paid" : "pending", paymentCreatedAt: p.created_at, chargeKind,
       });
       if (legacy && p.status === "paid") {
         const l = legacyEntries.get(p.student_id) ?? [];
@@ -241,7 +264,7 @@ export async function loadStudentLedgers(
       list.push({
         id: i.id, paymentId: p.id, installmentNumber: i.installment_number, installmentCount: count, amountCents: i.amount_cents,
         dueDate: i.due_date, currency: normCurrency(p.currency), planLabel, programId: p.program_id, courseId: p.course_id,
-        storedStatus: i.status, paymentCreatedAt: p.created_at,
+        storedStatus: i.status, paymentCreatedAt: p.created_at, chargeKind,
       });
       if (legacy && i.status === "paid") {
         const l = legacyEntries.get(p.student_id) ?? [];
@@ -519,6 +542,7 @@ export function mapStatement(st: Statement) {
       planLabel: a.item.planLabel,
       programId: a.item.programId ?? null,
       courseId: a.item.courseId ?? null,
+      chargeKind: a.item.chargeKind ?? "tuition",
       amountCents: a.item.amountCents,
       currency: a.item.currency,
       dueDate: a.item.dueDate,
