@@ -5,6 +5,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
+import { upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { estimateCostCents } from "../lib/usageTracking";
@@ -687,7 +688,7 @@ router.patch(
 
       const { data: profile, error: fetchErr } = await supabaseAdmin
         .from("profiles")
-        .select("id, first_name, last_name, role")
+        .select("id, first_name, last_name, role, school_id")
         .eq("id", id)
         .single();
 
@@ -705,6 +706,9 @@ router.patch(
         res.status(500).json({ error: updateErr.message });
         return;
       }
+
+      // Keep the active school's membership in step with the new role.
+      if (profile.school_id && role !== "super_admin") await upsertMembership(id, profile.school_id as string, role);
 
       invalidateCachedProfile(id);
 
@@ -1684,6 +1688,9 @@ router.post(
           return;
         }
         counts = data;
+        // Its members were moved to another of their schools (or left
+        // without one) by the database; drop their cached school.
+        invalidateCachedProfilesForSchool(school.id as string);
 
         // Best-effort: remove the school's uploaded logo/branding images.
         try {

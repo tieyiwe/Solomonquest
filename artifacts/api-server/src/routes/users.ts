@@ -5,6 +5,7 @@ import { sendPasswordResetEmail } from "../lib/email";
 import { notifyUsers } from "../lib/notifications";
 import { msg, recipientLocale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
+import { listMemberships, removeMembership, upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { isWebUrl } from "../lib/safeUrl";
 
@@ -157,6 +158,7 @@ router.put("/users/me/join-school", requireAuth, async (req: AuthenticatedReques
     return;
   }
 
+  await upsertMembership(req.userId!, schoolId, "student");
   invalidateCachedProfile(req.userId!);
 
   // Auto-enroll in school's public chat channels
@@ -231,6 +233,32 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   if (!DELETABLE_ROLES.has(String(target.role ?? ""))) {
     res.status(403).json({ error: "Admins can't be deleted here. Change their role first." });
     return;
+  }
+
+  // Someone who also belongs to other schools is only removed from this
+  // one (their account, and their other schools' records, stay). A school
+  // admin can never delete an account another school relies on.
+  if (role !== "super_admin" && req.schoolId) {
+    const memberships = await listMemberships(id).catch(() => []);
+    if (memberships.some((m) => m.schoolId !== req.schoolId)) {
+      try {
+        await removeMembership(id, req.schoolId);
+      } catch (err) {
+        req.log?.warn?.({ err: (err as Error).message }, "remove membership failed");
+        res.status(500).json({ error: "Could not remove this user from your school. Nothing was changed." });
+        return;
+      }
+      logPlatformAction({
+        action: "user.removed_from_school",
+        performedBy: req.userId,
+        targetType: "user",
+        targetId: id,
+        targetName: [target.first_name, target.last_name].filter(Boolean).join(" ") || String(target.email ?? id),
+        metadata: { role: target.role, schoolId: req.schoolId },
+      });
+      res.json({ success: true, removedFromSchoolOnly: true });
+      return;
+    }
   }
 
   const { data, error } = await supabaseAdmin.rpc("purge_user", { p_user: id });
@@ -734,6 +762,9 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
     return;
   }
 
+  // The role is the one they hold in their active school; keep that
+  // school's membership in step (a super admin is never a member).
+  if (data.school_id && role !== "super_admin") await upsertMembership(id, data.school_id as string, role);
   invalidateCachedProfile(id);
 
   logPlatformAction({

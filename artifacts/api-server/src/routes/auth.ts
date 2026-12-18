@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { invalidateCachedProfile } from "../lib/profileCache";
+import { upsertMembership } from "../lib/memberships";
 
 const router: IRouter = Router();
 
@@ -55,20 +56,25 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
   // Auto-repair role: if user owns a school but has no role, set them as admin
   if (!profile.role && profile.school_id) {
     await supabaseAdmin.from("profiles").update({ role: "admin" }).eq("id", req.userId!);
+    await upsertMembership(req.userId!, profile.school_id, "admin");
     invalidateCachedProfile(req.userId!);
     profile.role = "admin";
   } else if (!profile.role) {
-    // Check if this user is the owner of any school
-    const { data: ownedSchool } = await supabaseAdmin
+    // Check if this user is the owner of a school (the first one, if several)
+    const { data: owned } = await supabaseAdmin
       .from("schools")
       .select("id")
       .eq("owner_id", req.userId)
-      .maybeSingle();
+      .is("deleted_at", null)
+      .order("created_at", { ascending: true })
+      .limit(1);
+    const ownedSchool = (owned ?? [])[0] as { id: string } | undefined;
     if (ownedSchool) {
       await supabaseAdmin
         .from("profiles")
         .update({ role: "admin", school_id: ownedSchool.id })
         .eq("id", req.userId!);
+      await upsertMembership(req.userId!, ownedSchool.id, "admin");
       invalidateCachedProfile(req.userId!);
       profile.role = "admin";
       profile.school_id = ownedSchool.id;

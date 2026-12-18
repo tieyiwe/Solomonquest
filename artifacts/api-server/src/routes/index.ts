@@ -53,6 +53,7 @@ import questionBanksRouter from "./question-banks";
 import bulkImportRouter from "./bulk-import";
 import parentDigestRouter from "./parent-digest";
 import admissionsRouter from "./admissions";
+import meSchoolsRouter from "./me-schools";
 
 const router: IRouter = Router();
 
@@ -110,5 +111,6 @@ router.use(questionBanksRouter);
 router.use(bulkImportRouter);
 router.use(parentDigestRouter);
 router.use(admissionsRouter);
+router.use(meSchoolsRouter);
 
 export default router;

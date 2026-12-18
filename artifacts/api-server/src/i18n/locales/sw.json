@@ -439,7 +439,8 @@
     },
     "school_request_approved": {
       "title": "Shule yako imeidhinishwa!",
-      "body": "\"{{school}}\" iko tayari. Sasa wewe ni msimamizi — ingia ili uanze."
+      "body": "\"{{school}}\" iko tayari. Sasa wewe ni msimamizi — ingia ili uanze.",
+      "body_setup": "\"{{school}}\" iko tayari na wewe ni msimamizi wake. Ingia ili uiweke tayari: nembo na rangi, lugha, programu, mihula, udahili, kisha uwaalike walimu, wanafunzi na wazazi."
     },
     "school_request_rejected": {
       "title": "Ombi lako la shule halikuidhinishwa",

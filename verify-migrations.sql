@@ -350,7 +350,18 @@ select * from (values
 
   ('scheduled-work.sql: scheduled_work_due + run_db_maintenance',
     exists (select 1 from pg_proc where proname='scheduled_work_due')
-    and exists (select 1 from pg_proc where proname='run_db_maintenance'))
+    and exists (select 1 from pg_proc where proname='run_db_maintenance')),
+
+  ('school-memberships.sql: school_memberships (RLS on) + sync triggers + school_overview_counts()/school_overview_activity() + request details',
+    exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='school_memberships' and c.relrowsecurity)
+    and exists (select 1 from pg_trigger where tgname='sq_membership_from_profile')
+    and exists (select 1 from pg_trigger where tgname='sq_membership_from_owner')
+    and exists (select 1 from pg_trigger where tgname='sq_membership_removed')
+    and exists (select 1 from pg_proc where proname='school_overview_counts')
+    and exists (select 1 from pg_proc where proname='school_overview_activity')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='school_creation_requests' and column_name='requested_slug'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

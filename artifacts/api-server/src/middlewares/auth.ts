@@ -52,10 +52,25 @@ async function loadAuthProfile(userId: string): Promise<CachedProfile | null> {
   return getCachedProfile(userId);
 }
 
-export async function requireAuth(
+export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+  return authenticate(req, res, next, false);
+}
+
+/**
+ * Like requireAuth, but lets in a member of a suspended school. Only for the
+ * routes that list the caller's schools and switch the active one (routes/
+ * me-schools.ts), so someone whose active school was suspended can still
+ * move to another school they belong to; every other route stays locked.
+ */
+export function requireAuthAnySchool(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+  return authenticate(req, res, next, true);
+}
+
+async function authenticate(
   req: AuthenticatedRequest,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
+  allowSuspendedSchool: boolean
 ): Promise<void> {
   try {
     const authHeader = req.headers.authorization;
@@ -89,7 +104,7 @@ export async function requireAuth(
 
     // A suspended school locks out everyone in it except super_admin (who
     // isn't scoped to any school and needs access to lift the suspension).
-    if (cached?.role !== "super_admin" && cached?.schoolActive === false) {
+    if (!allowSuspendedSchool && cached?.role !== "super_admin" && cached?.schoolActive === false) {
       res.status(403).json({ error: "This school has been suspended. Contact the platform administrator." });
       return;
     }

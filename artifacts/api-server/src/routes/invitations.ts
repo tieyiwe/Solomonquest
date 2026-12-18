@@ -7,6 +7,7 @@ import { enrollStudentInCourse } from "../lib/enrollment";
 import { notifyUsers } from "../lib/notifications";
 import { localeForEmail, msg, recipientLocale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
+import { getMembership, upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile } from "../lib/profileCache";
 
 const router: IRouter = Router();
@@ -516,24 +517,29 @@ router.post(
         return;
       }
 
-      // An invitation can't demote a platform super admin, or silently move
-      // the admin of another school out of it (they'd lose that school).
+      // An invitation can't demote a platform super admin.
       const { data: callerRole } = await supabaseAdmin
         .from("profiles")
         .select("role, school_id")
         .eq("id", userId!)
         .maybeSingle();
-      if (
-        callerRole?.role === "super_admin" ||
-        (callerRole?.role === "admin" && callerRole.school_id && callerRole.school_id !== invitation.school_id)
-      ) {
+      if (callerRole?.role === "super_admin") {
         res.status(409).json({
-          error: "This account administers a school, so it can't accept an invitation to another one. Sign up with a different email address, or ask the platform administrator.",
+          error: "A platform admin account can't join a school. Sign up with a different email address.",
         });
         return;
       }
 
-      // Update the invitee's profile with the role and school from the invitation
+      // Joining another school ADDS a membership (school-memberships.sql):
+      // someone who already belongs to a school (an owner, a teacher who
+      // teaches at two schools) keeps it and can switch back from the
+      // school switcher. The invited school becomes their active one.
+      const current = await getMembership(userId!, invitation.school_id).catch(() => null);
+      if (current?.role === "admin" && invitation.role !== "admin") {
+        res.status(409).json({ error: "You're already an admin of this school, so this invitation isn't needed." });
+        return;
+      }
+      await upsertMembership(userId!, invitation.school_id, invitation.role);
       const { error: profileError } = await supabaseAdmin
         .from("profiles")
         .update({

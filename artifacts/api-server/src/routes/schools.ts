@@ -5,6 +5,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
 import { invalidateCachedProfile } from "../lib/profileCache";
+import { getMembership, upsertMembership } from "../lib/memberships";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { notifyUsers } from "../lib/notifications";
@@ -702,27 +703,35 @@ router.post(
       return;
     }
 
-    if (targetProfile.school_id !== id) {
+    // Membership in THIS school (the person may currently be working in
+    // another of their schools, so their active profile school can differ).
+    const targetMembership =
+      (await getMembership(newOwnerId, id).catch(() => null)) ??
+      (targetProfile.school_id === id && targetProfile.role !== "super_admin" ? { role: targetProfile.role as string } : null);
+    if (!targetMembership) {
       res.status(400).json({ error: "The new owner must already be a member of this school" });
       return;
     }
 
-    if (targetProfile.role === "student") {
+    if (targetMembership.role === "student" || targetMembership.role === "parent") {
       res.status(400).json({ error: "A student cannot become the school owner — promote them to staff or teacher first" });
       return;
     }
 
-    // The owner must hold admin rights; promote if the target is currently
-    // teacher/staff.
-    if (targetProfile.role !== "admin" && targetProfile.role !== "super_admin") {
-      const { error: promoteError } = await supabaseAdmin
-        .from("profiles")
-        .update({ role: "admin" })
-        .eq("id", newOwnerId);
+    // The owner must hold admin rights in this school; promote if the
+    // target is currently teacher/staff here.
+    if (targetMembership.role !== "admin") {
+      await upsertMembership(newOwnerId, id, "admin");
+      if (targetProfile.school_id === id) {
+        const { error: promoteError } = await supabaseAdmin
+          .from("profiles")
+          .update({ role: "admin" })
+          .eq("id", newOwnerId);
 
-      if (promoteError) {
-        res.status(500).json({ error: promoteError.message });
-        return;
+        if (promoteError) {
+          res.status(500).json({ error: promoteError.message });
+          return;
+        }
       }
 
       invalidateCachedProfile(newOwnerId);

@@ -439,7 +439,8 @@
     },
     "school_request_approved": {
       "title": "Your school was approved!",
-      "body": "\"{{school}}\" is ready. You're now the admin — log in to get started."
+      "body": "\"{{school}}\" is ready. You're now the admin — log in to get started.",
+      "body_setup": "\"{{school}}\" is ready and you're its admin. Sign in to set it up: logo and colours, language, programs, terms, admissions, then invite your teachers, students and parents."
     },
     "school_request_rejected": {
       "title": "Your school request was not approved",

@@ -129,6 +129,20 @@ router.get("/at-risk", requireAuth, async (req: AuthenticatedRequest, res): Prom
   res.json(payload);
 });
 
+/**
+ * How many students of a school are at risk, as the admin's at-risk report
+ * counts them (same computation and 60s cache entry). Used by the owner's
+ * "All my schools" overview; the caller has already checked access.
+ */
+export async function schoolAtRiskCount(schoolId: string): Promise<number> {
+  const { data: courses, error } = await supabaseAdmin.from("courses").select("id, title").eq("school_id", schoolId);
+  if (error) throw new Error(error.message);
+  const payload = (await atRiskCache.wrap(`${schoolId}:admin:`, () =>
+    computeAtRisk(schoolId, (courses ?? []).map((c) => c.id as string), courses ?? []),
+  )) as { students?: unknown[] };
+  return payload.students?.length ?? 0;
+}
+
 async function computeAtRisk(schoolId: string, courseIds: string[], courses: Record<string, any>[]) {
   const thresholds = await getRiskThresholds(schoolId);
   const now = new Date();

@@ -439,7 +439,8 @@
     },
     "school_request_approved": {
       "title": "Votre école a été approuvée !",
-      "body": "« {{school}} » est prête. Vous en êtes maintenant l'administrateur — connectez-vous pour commencer."
+      "body": "« {{school}} » est prête. Vous en êtes maintenant l'administrateur — connectez-vous pour commencer.",
+      "body_setup": "« {{school}} » est prête et vous en êtes l'administrateur. Connectez-vous pour la configurer : logo et couleurs, langue, programmes, périodes, admissions, puis invitez vos enseignants, élèves et parents."
     },
     "school_request_rejected": {
       "title": "Votre demande d'école n'a pas été approuvée",

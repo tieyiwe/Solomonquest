@@ -3,6 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
 import { invalidateCachedProfile } from "../lib/profileCache";
+import { setActiveSchool, upsertMembership } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
@@ -31,9 +32,50 @@ function mapRequest(r: Record<string, unknown>) {
     reviewedAt: r.reviewed_at,
     reviewNotes: r.review_notes,
     schoolId: r.school_id,
+    requestedSlug: r.requested_slug ?? null,
+    country: r.country ?? null,
+    website: r.website ?? null,
+    expectedStudents: r.expected_students ?? null,
+    defaultLocale: r.default_locale ?? null,
     createdAt: r.created_at,
   };
 }
+
+const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$/;
+const LOCALES = ["en", "pt", "fr", "es", "sw"];
+
+/** "Lincoln Academy!" -> "lincoln-academy" */
+export function slugify(name: string): string {
+  return (
+    name
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)+/g, "")
+      .slice(0, 50)
+      .replace(/-+$/g, "") || "school"
+  );
+}
+
+/** Why a web address can't be used, or null if it's free. A permanently deleted school's address is free again. */
+async function slugProblem(slug: string): Promise<"invalid" | "reserved" | "taken" | null> {
+  if (!SLUG_RE.test(slug)) return "invalid";
+  if (isReservedSlug(slug)) return "reserved";
+  const { data } = await supabaseAdmin.from("schools").select("id").eq("slug", slug).maybeSingle();
+  return data ? "taken" : null;
+}
+
+async function nameTaken(name: string): Promise<boolean> {
+  const { data } = await supabaseAdmin.from("schools").select("id").ilike("name", name.replace(/[%_\\]/g, (c) => `\\${c}`)).limit(1);
+  return (data ?? []).length > 0;
+}
+
+const SLUG_ERRORS = {
+  invalid: "The web address can only use lowercase letters, numbers and hyphens (2 to 50 characters).",
+  reserved: "That web address is reserved by the platform. Please choose another.",
+  taken: "That web address is already used by another school. Please choose another.",
+} as const;
 
 // POST /school-requests — a signed-in, school-less user asks to have a
 // school created for them. Replaces instant self-serve creation: a super
@@ -42,26 +84,70 @@ function mapRequest(r: Record<string, unknown>) {
 // immediately).
 router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   try {
-    const { name, phone, suggestedSchoolName, reason } = req.body as {
-      name?: string;
-      phone?: string;
-      suggestedSchoolName?: string;
-      reason?: string;
+    const body = (req.body ?? {}) as {
+      name?: unknown;
+      phone?: unknown;
+      suggestedSchoolName?: unknown;
+      reason?: unknown;
+      requestedSlug?: unknown;
+      country?: unknown;
+      website?: unknown;
+      expectedStudents?: unknown;
+      defaultLocale?: unknown;
     };
+    const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+    const name = text(body.name, 120);
+    const phone = text(body.phone, 40);
+    const suggestedSchoolName = text(body.suggestedSchoolName, 120);
+    const reason = text(body.reason, 2000);
+    const country = text(body.country, 80);
+    const website = text(body.website, 200);
+    const requestedSlug = text(body.requestedSlug, 60).toLowerCase();
+    const defaultLocale = typeof body.defaultLocale === "string" && LOCALES.includes(body.defaultLocale) ? body.defaultLocale : null;
+    const expectedRaw = body.expectedStudents;
+    const expectedStudents =
+      expectedRaw === undefined || expectedRaw === null || expectedRaw === ""
+        ? null
+        : Number.isInteger(Number(expectedRaw)) && Number(expectedRaw) >= 0 && Number(expectedRaw) <= 1_000_000
+          ? Number(expectedRaw)
+          : NaN;
 
-    if (!name?.trim() || !suggestedSchoolName?.trim()) {
+    if (!name || suggestedSchoolName.length < 2) {
       res.status(400).json({ error: "Your name and a suggested school name are required." });
+      return;
+    }
+    if (Number.isNaN(expectedStudents)) {
+      res.status(400).json({ error: "Expected number of students must be a whole number." });
+      return;
+    }
+    if (website && !/^https?:\/\/[^\s]+\.[^\s]+$/i.test(website)) {
+      res.status(400).json({ error: "The website must be a full address starting with https://" });
+      return;
+    }
+    if (requestedSlug) {
+      const problem = await slugProblem(requestedSlug);
+      if (problem) {
+        res.status(problem === "taken" ? 409 : 400).json({ error: SLUG_ERRORS[problem], field: "requestedSlug", reason: problem });
+        return;
+      }
+    }
+    if (await nameTaken(suggestedSchoolName)) {
+      res.status(409).json({ error: "A school with this name already exists. Please choose a different name.", field: "suggestedSchoolName" });
       return;
     }
 
     const { data: requesterProfile } = await supabaseAdmin
       .from("profiles")
-      .select("email, school_id")
+      .select("email, school_id, role")
       .eq("id", req.userId)
       .single();
 
-    if (requesterProfile?.school_id) {
-      res.status(409).json({ error: "You already belong to a school." });
+    // Anyone may ask for a school, including someone who already belongs to
+    // one (an owner opening a second school, a teacher starting their own):
+    // approval ADDS a membership, it never takes their current school away.
+    // A platform admin creates schools directly instead.
+    if (requesterProfile?.role === "super_admin") {
+      res.status(400).json({ error: "Platform admins create schools directly from the platform console." });
       return;
     }
 
@@ -77,19 +163,46 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
       return;
     }
 
-    const { data: created, error } = await supabaseAdmin
+    // The web address and details need school-memberships.sql; without it
+    // the request is still accepted with name + reason only.
+    const details: Record<string, unknown> = {
+      requested_slug: requestedSlug || slugify(suggestedSchoolName),
+      country: country || null,
+      website: website || null,
+      expected_students: expectedStudents,
+      default_locale: defaultLocale,
+    };
+    let { data: created, error } = await supabaseAdmin
       .from("school_creation_requests")
       .insert({
         requester_id: req.userId,
-        requester_name: name.trim(),
+        requester_name: name,
         requester_email: requesterProfile?.email ?? null,
-        requester_phone: phone?.trim() || null,
-        suggested_school_name: suggestedSchoolName.trim(),
-        reason: reason?.trim() || null,
+        requester_phone: phone || null,
+        suggested_school_name: suggestedSchoolName,
+        reason: reason || null,
         status: "pending",
+        ...details,
       })
       .select()
       .single();
+
+    if (error && /requested_slug|country|website|expected_students|default_locale/.test(error.message ?? "")) {
+      for (const k of Object.keys(details)) delete details[k];
+      ({ data: created, error } = await supabaseAdmin
+        .from("school_creation_requests")
+        .insert({
+          requester_id: req.userId,
+          requester_name: name,
+          requester_email: requesterProfile?.email ?? null,
+          requester_phone: phone || null,
+          suggested_school_name: suggestedSchoolName,
+          reason: reason || null,
+          status: "pending",
+        })
+        .select()
+        .single());
+    }
 
     if (error || !created) {
       res.status(500).json({ error: error?.message ?? "Failed to submit request" });
@@ -105,8 +218,8 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
         category: "platform",
         title: msg("notifications.school_request.title"),
         body: requesterProfile?.email
-          ? msg("notifications.school_request.body", { name: name.trim(), email: requesterProfile.email, school: suggestedSchoolName.trim() })
-          : msg("notifications.school_request.body_no_email", { name: name.trim(), school: suggestedSchoolName.trim() }),
+          ? msg("notifications.school_request.body", { name, email: requesterProfile.email, school: suggestedSchoolName })
+          : msg("notifications.school_request.body_no_email", { name, school: suggestedSchoolName }),
         link: "/super_admin",
       }).catch((err) => logger.error({ err }, "Failed to notify super admins of new school request"));
     }
@@ -223,45 +336,71 @@ router.post(
           .eq("id", id);
       };
 
-      const baseSlug = (request.suggested_school_name as string)
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/(^-|-$)+/g, "") || "school";
+      // The super admin may adjust the name / web address while approving;
+      // otherwise the owner's requested ones are used. A taken address gets
+      // a numeric suffix rather than failing the approval.
+      const overrides = (req.body ?? {}) as { name?: unknown; slug?: unknown };
+      const schoolName =
+        typeof overrides.name === "string" && overrides.name.trim().length >= 2
+          ? overrides.name.trim().slice(0, 120)
+          : String(request.suggested_school_name ?? "").trim();
+      if (await nameTaken(schoolName)) {
+        await releaseClaim();
+        res.status(409).json({ error: `A school named "${schoolName}" already exists. Approve it under a different name.`, field: "name" });
+        return;
+      }
+      const explicitSlug = typeof overrides.slug === "string" && overrides.slug.trim() ? overrides.slug.trim().toLowerCase() : "";
+      if (explicitSlug) {
+        const problem = await slugProblem(explicitSlug);
+        if (problem) {
+          await releaseClaim();
+          res.status(problem === "taken" ? 409 : 400).json({ error: SLUG_ERRORS[problem], field: "slug", reason: problem });
+          return;
+        }
+      }
+      const baseSlug = explicitSlug || (typeof request.requested_slug === "string" && SLUG_RE.test(request.requested_slug) ? request.requested_slug : slugify(schoolName));
 
       let slug = baseSlug;
       for (let attempt = 0; attempt < 25; attempt++) {
-        const { data: conflict } = await supabaseAdmin.from("schools").select("id").eq("slug", slug).maybeSingle();
-        if (!conflict && !isReservedSlug(slug)) break;
-        slug = `${baseSlug}-${Math.floor(1000 + Math.random() * 9000)}`;
+        if (!(await slugProblem(slug))) break;
+        slug = `${baseSlug.slice(0, 44)}-${Math.floor(1000 + Math.random() * 9000)}`;
       }
 
-      const { data: school, error: schoolError } = await supabaseAdmin
-        .from("schools")
-        .insert({
-          name: request.suggested_school_name,
-          slug,
-          owner_id: request.requester_id,
-          primary_color: "#141d33",
-          secondary_color: "#c9a054",
-          is_active: true,
-        })
-        .select()
-        .single();
+      const schoolRow: Record<string, unknown> = {
+        name: schoolName,
+        slug,
+        owner_id: request.requester_id,
+        primary_color: "#141d33",
+        secondary_color: "#c9a054",
+        is_active: true,
+      };
+      if (typeof request.default_locale === "string" && LOCALES.includes(request.default_locale)) schoolRow.default_locale = request.default_locale;
+
+      const { data: school, error: schoolError } = await supabaseAdmin.from("schools").insert(schoolRow).select().single();
 
       if (schoolError || !school) {
         await releaseClaim();
-        res.status(500).json({ error: schoolError?.message ?? "Failed to create school" });
+        const duplicate = schoolError?.code === "23505";
+        res.status(duplicate ? 409 : 500).json({
+          error: duplicate ? "A school with this name or web address already exists." : schoolError?.message ?? "Failed to create school",
+        });
         return;
       }
 
-      // Was unchecked: on failure the school existed (owned by the
-      // requester) but they were never made its admin, with a 200 response.
-      const { error: promoteError } = await supabaseAdmin
-        .from("profiles")
-        .update({ school_id: school.id, role: "admin" })
-        .eq("id", request.requester_id);
-
+      // The requester becomes the new school's admin. Someone who already
+      // belongs to another school KEEPS that membership (they can switch
+      // back any time); the new school becomes their active one so they land
+      // in its setup.
+      await upsertMembership(request.requester_id as string, school.id as string, "admin");
+      let promoteError: unknown = null;
+      try {
+        await setActiveSchool(request.requester_id as string, school.id as string, "admin");
+      } catch (err) {
+        promoteError = err;
+      }
       invalidateCachedProfile(request.requester_id as string);
+
+      await supabaseAdmin.from("school_creation_requests").update({ school_id: school.id }).eq("id", id);
 
       if (promoteError) {
         logger.error({ err: promoteError, schoolId: school.id }, "School created but failed to promote requester to admin");
@@ -274,7 +413,7 @@ router.post(
         type: "school_request_approved",
         category: "platform",
         title: msg("notifications.school_request_approved.title"),
-        body: msg("notifications.school_request_approved.body", { school: school.name }),
+        body: msg("notifications.school_request_approved.body_setup", { school: school.name }),
         link: "/dashboard/admin",
       }).catch((err) => logger.error({ err }, "Failed to notify requester of approval"));
 

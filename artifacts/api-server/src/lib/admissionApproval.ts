@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { enrollStudentInCourse } from "./enrollment";
+import { upsertMembership } from "./memberships";
 import { invalidateCachedProfile } from "./profileCache";
 import { isFeatureEnabled } from "./featureFlags";
 import { escapeHtml, sendEmailOrThrow } from "./email";
@@ -539,6 +540,9 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
       .select("id")
       .maybeSingle();
     if (profileError) logger.error({ err: profileError }, "[applications] Failed to update student profile");
+    // A student of another school keeps that membership too (they can
+    // switch back); this school becomes their active one.
+    if (changed) await upsertMembership(applicantId, schoolId, "student");
     invalidateCachedProfile(applicantId);
     profileOutcome = { action: changed ? "make_student" : "keep_role", role: changed ? "student" : null, movedFromOtherSchool: !!changed && plan.movedFromOtherSchool };
     if (changed && plan.movedFromOtherSchool) {

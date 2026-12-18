@@ -439,7 +439,8 @@
     },
     "school_request_approved": {
       "title": "¡Su escuela fue aprobada!",
-      "body": "\"{{school}}\" está lista. Ahora usted es quien la administra — inicie sesión para comenzar."
+      "body": "\"{{school}}\" está lista. Ahora usted es quien la administra — inicie sesión para comenzar.",
+      "body_setup": "\"{{school}}\" está lista y usted es quien la administra. Inicie sesión para configurarla: logotipo y colores, idioma, programas, periodos, admisiones y, después, invite a docentes, estudiantes y familias."
     },
     "school_request_rejected": {
       "title": "Su solicitud de escuela no fue aprobada",
