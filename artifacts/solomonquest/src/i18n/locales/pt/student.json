@@ -145,7 +145,8 @@
       "already_graded": "Este trabalho já foi avaliado e não pode ser alterado.",
       "deadline_passed": "O prazo terminou e os envios estão encerrados.",
       "late_not_accepted": "Esta tarefa não aceita entregas atrasadas.",
-      "not_published": "Esta tarefa ainda não está disponível."
+      "not_published": "Esta tarefa ainda não está disponível.",
+      "not_open_yet": "Isto ainda não abriu. Verifique a data de início."
     },
     "fileRejected": "Este tipo de arquivo não pode ser enviado. Use um documento ou uma imagem.",
     "openHandout": "Abrir o material anexado",
@@ -333,7 +334,10 @@
     "confirmUnanswered_one": "{{count}} sem resposta",
     "confirmUnanswered_other": "{{count}} sem resposta",
     "confirmBody": "Depois de enviar, não é possível alterar as respostas.",
-    "keepWorking": "Continuar respondendo"
+    "keepWorking": "Continuar respondendo",
+    "leaveTitle": "Sair do questionário?",
+    "leaveBody": "Suas respostas estão salvas e você pode voltar para terminar, mas o cronômetro continua correndo.",
+    "leave": "Sair do questionário"
   },
   "transcript": {
     "loadFailedStatus": "Não foi possível carregar o histórico ({{status}})",

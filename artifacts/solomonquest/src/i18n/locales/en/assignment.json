@@ -97,7 +97,7 @@
     "errPoints": "Points must be a whole number from 0 to 10,000.",
     "pointsFromRubric": "Set by the rubric total.",
     "publishLabel": "Published",
-    "publishHint": "Students see published assignments and are notified when one is published."
+    "publishHint": "Students see published assignments and are notified when each one opens (right away if there's no start date)."
   },
   "list": {
     "video": "Video",
@@ -120,5 +120,25 @@
     "needCourse": "You need to be assigned to a course before creating assignments.",
     "deleteTitle": "Delete Assignment",
     "deleteBody": "Are you sure you want to delete \"{{title}}\"? This action cannot be undone and will remove all associated submissions."
+  },
+  "schedule": {
+    "title": "Schedule",
+    "startsOptional": "Starts (optional)",
+    "startsHint": "Leave Starts empty to open it as soon as it's published.",
+    "timezone": "Times are in your time zone ({{tz}}).",
+    "errStart": "Please enter a valid start date",
+    "errOrder": "The due date must be after the start date.",
+    "warnPast": "This start time is already in the past, so students can open it right away.",
+    "opens": "Opens {{date}}",
+    "opened": "Opened {{date}}",
+    "dueOn": "Due {{date}}",
+    "scheduled": "Scheduled",
+    "notOpenYet": "Not open yet",
+    "lockedUntil": "This assignment opens {{date}}. You can see the instructions and hand in work from then.",
+    "quizLockedUntil": "This quiz opens {{date}}. You can start it from then.",
+    "save": "Save dates",
+    "saved": "Dates saved",
+    "saveError": "Could not save the dates",
+    "unavailable": "Start dates aren't switched on yet. Ask your administrator to run the database update (assignment-start-dates.sql)."
   }
 }

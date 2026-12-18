@@ -2,6 +2,9 @@ import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { StudentDetailDialog } from "@/components/StudentDetailDialog";
+import { useBulkSelection } from "@/components/bulk/useBulkSelection";
+import { BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
+import { CoursesBulkActions } from "@/components/bulk/CoursesBulkActions";
 import {
   useListCourses,
   useCreateCourse,
@@ -885,6 +888,7 @@ export default function AdminCourses() {
   const filtered = (courses ?? []).filter((c) =>
     `${c.title} ${c.code} ${c.teacherName}`.toLowerCase().includes(search.toLowerCase())
   );
+  const selection = useBulkSelection(filtered.map((c) => c.id));
 
   const handleDelete = (id: string, title: string) => {
     deleteCourse.mutate(
@@ -966,6 +970,7 @@ export default function AdminCourses() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30">
+                    <TableHead className="w-10"><BulkHeaderCheckbox selection={selection} /></TableHead>
                     <TableHead className="font-semibold">{t("admin.courses.colCourse")}</TableHead>
                     <TableHead className="font-semibold">{t("admin.courses.colTeacher")}</TableHead>
                     <TableHead className="font-semibold">{t("admin.courses.colCodeTerm")}</TableHead>
@@ -978,7 +983,10 @@ export default function AdminCourses() {
                   {filtered.map((course) => {
                     const isLive = !!(course as any).isLive;
                     return (
-                      <TableRow key={course.id} className="hover:bg-muted/30">
+                      <TableRow key={course.id} className="hover:bg-muted/30" data-state={selection.isSelected(course.id) ? "selected" : undefined}>
+                        <TableCell className="w-10">
+                          <BulkRowCheckbox selection={selection} id={course.id} name={course.title} />
+                        </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-3">
                             <div className="h-9 w-9 rounded-xl bg-chart-5/10 flex items-center justify-center shrink-0">
@@ -1110,6 +1118,11 @@ export default function AdminCourses() {
             )}
           </CardContent>
         </Card>
+        <CoursesBulkActions
+          courses={filtered}
+          selection={selection}
+          onFinished={() => queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() })}
+        />
       </div>
 
       {/* Create Dialog */}

@@ -30,6 +30,7 @@ import {
   FileBarChart,
   Award,
   Mail,
+  BookOpenCheck,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { BottomNav } from "@/components/layout/BottomNav";
@@ -82,7 +83,10 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
     { href: "/dashboard/student/certificates", label: t("nav.certificates"), icon: Award, exact: false },
     { href: "/help", label: t("nav.helpCenter"), icon: HelpCircle, exact: false },
     ...(user?.role === "staff"
-      ? [{ href: "/dashboard/admin/terms", label: t("nav.termsScheduling"), icon: CalendarDays, exact: false }]
+      ? [
+          { href: "/dashboard/admin/terms", label: t("nav.termsScheduling"), icon: CalendarDays, exact: false },
+          { href: "/sops", label: t("nav.sops"), icon: BookOpenCheck, exact: false },
+        ]
       : []),
   ];
 

@@ -30,7 +30,7 @@ interface ChildOverview {
     assignmentTitle: string;
     courseTitle: string | null;
   }[];
-  attendanceSummary: { present: number; absent: number; late: number; total: number };
+  attendanceSummary: { present: number; absent: number; late: number; total: number; excused?: number; percent?: number | null };
   tuition: {
     id: string;
     amountCents: number;
@@ -167,6 +167,12 @@ export default function ParentOverview() {
                         <Badge variant="outline">{t("parent.overview.present", { n: overview.attendanceSummary.present })}</Badge>
                         <Badge variant="outline">{t("parent.overview.absent", { n: overview.attendanceSummary.absent })}</Badge>
                         <Badge variant="outline">{t("parent.overview.late", { n: overview.attendanceSummary.late })}</Badge>
+                        {!!overview.attendanceSummary.excused && (
+                          <Badge variant="outline">{t("attendance.status.excused")} {overview.attendanceSummary.excused}</Badge>
+                        )}
+                        {overview.attendanceSummary.percent != null && (
+                          <Badge variant="outline" className="font-semibold">{t("attendance.parent.rate", { percent: overview.attendanceSummary.percent })}</Badge>
+                        )}
                       </div>
                     ) : (
                       <p className="text-sm text-muted-foreground">{t("parent.overview.noData")}</p>

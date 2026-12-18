@@ -315,13 +315,20 @@
       "missing_late_one": "{{missing}} manquant(s), {{late}} en retard sur le dernier jour",
       "missing_late_other": "{{missing}} manquant(s), {{late}} en retard sur les {{count}} derniers jours",
       "inactive_one": "Aucune connexion depuis plus de {{count}} jour",
-      "inactive_other": "Aucune connexion depuis plus de {{count}} jours"
+      "inactive_other": "Aucune connexion depuis plus de {{count}} jours",
+      "absences_one": "{{count}} absence d'affilée",
+      "absences_many": "{{count}} absences d'affilée",
+      "absences_other": "{{count}} absences d'affilée",
+      "absences_course_one": "{{count}} absence d'affilée ({{course}})",
+      "absences_course_many": "{{count}} absences d'affilée ({{course}})",
+      "absences_course_other": "{{count}} absences d'affilée ({{course}})"
     },
     "reason": {
       "grade": "La moyenne de {{name}} est sous l'objectif fixé par l'école. {{label}}.",
       "attendance": "{{name}} a manqué quelques cours. {{label}}.",
       "missing_late": "{{name}} a des devoirs manquants ou rendus en retard. {{label}}.",
-      "inactive": "{{name}} ne s'est pas connecté(e) depuis un moment. {{label}}."
+      "inactive": "{{name}} ne s'est pas connecté(e) depuis un moment. {{label}}.",
+      "absences": "{{name}} a manqué plusieurs cours d'affilée. {{label}}."
     },
     "inapp": {
       "average_grade": "moyenne {{percent}}",
@@ -468,6 +475,10 @@
       "title": "Nouveau devoir",
       "body": "Un nouveau devoir, « {{title}} », a été publié."
     },
+    "quiz_published": {
+      "title": "Nouveau quiz",
+      "body": "Le quiz « {{title}} » est maintenant ouvert."
+    },
     "live_class_started": {
       "title": "Cours en direct commencé",
       "body": "Le cours en direct de {{course}} a commencé. Cliquez pour rejoindre."
@@ -506,6 +517,16 @@
       "score_points": "Note : {{score}} / {{points}}",
       "penalty": "(pénalité de retard de {{percent}} % incluse)",
       "feedback": "Votre enseignant a laissé un commentaire."
+    },
+    "attendance_alert": {
+      "below_threshold": {
+        "title": "Alerte d'assiduité : {{name}}",
+        "body": "L'assiduité de {{name}} en {{course}} est de {{value}} %, sous l'objectif de {{target}} % de l'école."
+      },
+      "consecutive_absences": {
+        "title": "Alerte d'assiduité : {{name}}",
+        "body": "{{name}} a manqué {{value}} séances d'affilée en {{course}}."
+      }
     }
   },
   "zelle": {

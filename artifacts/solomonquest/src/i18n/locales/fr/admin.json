@@ -1178,7 +1178,13 @@
     "tryDifferent": "Essayez une autre recherche.",
     "updateFailed": "Impossible de mettre à jour le programme",
     "updatePriceFailed": "Impossible de mettre à jour le prix",
-    "updated": "Programme mis à jour"
+    "updated": "Programme mis à jour",
+    "blockedTitle": "« {{name}} » ne peut pas encore être supprimé",
+    "blockedCourses": "Il contient encore {{count}} cours. Vous pouvez supprimer le programme et garder les cours (ils restent disponibles, simplement hors programme) ou archiver le programme pour le masquer.",
+    "blockedHistory": "Il comporte des candidatures, des données de frais de scolarité ou un historique de discussion à conserver. Archivez-le plutôt : il est masqué pour les nouveaux candidats et dans les listes, et toutes les données sont conservées.",
+    "deleteKeepCourses": "Supprimer, garder les cours",
+    "archiveInstead": "Archiver le programme",
+    "archived": "« {{name}} » archivé"
   },
   "reminders": {
     "allTeachers": "Tous les enseignants",

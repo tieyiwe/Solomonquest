@@ -58,6 +58,8 @@ import { EmptyState } from "@/components/common/States";
 import PageHeader from "@/components/layout/PageHeader";
 import { Progress } from "@/components/ui/progress";
 import { DesktopSuggestion } from "@/components/common/DesktopSuggestion";
+import { useKeyboardSafeDialogStyle } from "@/hooks/use-keyboard-safe-dialog";
+import { formatScheduleDate, NotOpenYetNotice } from "@/components/assignments/Schedule";
 
 type DuePriority = "overdue" | "today" | "soon" | "future" | "none";
 
@@ -110,7 +112,7 @@ function latePolicyText(info: LateInfo): string | null {
   return t("student.assignments.latePolicy", { pct: info.latePenaltyPerDay });
 }
 
-const SUBMIT_ERROR_CODES = ["empty", "watch_video", "not_enrolled", "locked", "already_graded", "deadline_passed", "late_not_accepted", "not_published"];
+const SUBMIT_ERROR_CODES = ["empty", "watch_video", "not_enrolled", "locked", "already_graded", "deadline_passed", "late_not_accepted", "not_published", "not_open_yet"];
 
 /** The server's reason for refusing a hand-in, in the student's language. */
 export function submitErrorMessage(err: unknown): string {
@@ -256,6 +258,8 @@ export function SubmitDialog({
   const fileInput = useRef<HTMLInputElement>(null);
   const xhrRef = useRef<XMLHttpRequest | null>(null);
   const touch = isTouchDevice();
+  // iPhone keyboard: keep the sheet (and its Submit footer) in the visible area.
+  const keyboardStyle = useKeyboardSafeDialogStyle();
 
   useEffect(() => {
     writeDraft(assignment.id, comment);
@@ -436,12 +440,15 @@ export function SubmitDialog({
     );
   }
 
-  const showForm = !isVideoType || !requireFullWatch || videoWatched;
+  // Start date still ahead: the sheet explains when it opens; nothing to hand in yet.
+  const notOpen = (assignment as { notOpenYet?: boolean }).notOpenYet === true;
+  const opensAt = (assignment as { opensAt?: string | null }).opensAt ?? null;
+  const showForm = !notOpen && (!isVideoType || !requireFullWatch || videoWatched);
 
   return (
     // Phones: a near full-screen sheet whose body scrolls under a fixed
     // header and a footer that keeps "Submit" in reach.
-    <DialogContent className="max-w-lg p-0 gap-0 flex flex-col overflow-hidden max-h-[calc(100dvh-1rem)] sm:max-h-[90vh]">
+    <DialogContent style={keyboardStyle} className="max-w-lg p-0 gap-0 flex flex-col overflow-hidden max-h-[calc(100dvh-1rem)] sm:max-h-[90vh]">
       <DialogHeader className="px-5 pt-5 pb-3 pr-12 sm:px-6 sm:pr-12 border-b text-left">
         <div className="flex items-start gap-3">
           <div className="h-10 w-10 rounded-lg flex items-center justify-center shrink-0 bg-primary/10" aria-hidden="true">
@@ -531,8 +538,10 @@ export function SubmitDialog({
         </div>
       )}
 
+      {notOpen && <NotOpenYetNotice opensAt={opensAt} kind="assignment" />}
+
       {/* Video player for video assignments */}
-      {isVideoType && videoUrl && (
+      {!notOpen && isVideoType && videoUrl && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground/80">
             <Video className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -695,7 +704,7 @@ export function SubmitDialog({
         </Button>
         <Button
           onClick={handleSubmit}
-          disabled={submitAssignment.isPending || !canSubmit || uploading || !!closedReason}
+          disabled={submitAssignment.isPending || !canSubmit || uploading || !!closedReason || notOpen}
           className="gap-2 flex-1 sm:flex-none"
         >
           {submitAssignment.isPending ? (
@@ -717,6 +726,9 @@ interface EnrichedAssignment extends Assignment, LateInfo {
   feedback?: string | null;
   rubricScores?: Record<string, { score: number }> | null;
   rubric?: { id: string; name: string; maxPoints: number }[] | null;
+  /** Start date still ahead: title and dates only, nothing to hand in yet. */
+  notOpenYet?: boolean;
+  opensAt?: string | null;
 }
 
 function AssignmentRow({
@@ -831,6 +843,11 @@ function AssignmentRow({
                   </Button>
                 )}
               </div>
+            ) : assignment.notOpenYet ? (
+              <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1" data-testid="opens-label">
+                <Lock className="h-3 w-3 shrink-0" />
+                {t("assignment.schedule.opens", { date: formatScheduleDate(assignment.opensAt) })}
+              </span>
             ) : closedReason ? (
               <span className="text-xs font-medium text-destructive">{closedReason}</span>
             ) : (

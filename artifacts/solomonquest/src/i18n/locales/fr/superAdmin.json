@@ -366,5 +366,10 @@
   "requestStudents_other": "{{count}} élèves",
   "approveSchoolName": "Nom de l'école",
   "approveSchoolSlug": "Adresse web",
-  "approveSlugAuto": "Laissez vide pour la créer à partir du nom"
+  "approveSlugAuto": "Laissez vide pour la créer à partir du nom",
+  "ownsSchoolLead": "{{name}} est propriétaire de ces écoles, le compte ne peut donc pas être supprimé seul :",
+  "ownsSchoolArchived": "archivée",
+  "ownsSchoolWarning": "Pour une vraie école, annulez et transférez d'abord la propriété. Pour continuer, les écoles ci-dessus et TOUTES leurs données (cours, rattachements des utilisateurs, notes, paiements, discussions) seront supprimées définitivement avec ce compte. C'est irréversible.",
+  "ownsSchoolTypeDelete": "Tapez DELETE pour confirmer",
+  "ownsSchoolDeleteBoth": "Supprimer le compte et les écoles"
 }

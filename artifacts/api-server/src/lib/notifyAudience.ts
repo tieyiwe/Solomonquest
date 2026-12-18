@@ -23,7 +23,7 @@ import { localize, recipientLocales, type Locale, type Localized } from "../i18n
 
 // "digest" = the parent progress digest (lib/parentDigest.ts uses digestChannels,
 // which follows the same rules: a missing key means on).
-export type AudienceCategory = "announcements" | "grades" | "assignments" | "digest";
+export type AudienceCategory = "announcements" | "grades" | "assignments" | "digest" | "attendance";
 
 export interface AudienceRecipient {
   userId: string;

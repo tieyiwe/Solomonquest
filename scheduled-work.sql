@@ -6,7 +6,7 @@
 -- Run in the Supabase SQL editor after retention.sql and user-activity.sql.
 -- Safe to run more than once.
 
--- How many reminders/digests are due now (0 = nothing for the API to do).
+-- How many reminders/digests/"now open" notices are due now (0 = nothing for the API to do).
 -- Tables that don't exist yet count as nothing due.
 create or replace function public.scheduled_work_due()
 returns integer
@@ -25,6 +25,22 @@ begin
   if to_regclass('public.school_digest_settings') is not null then
     execute 'select count(*) from public.school_digest_settings
              where enabled = true and next_run_at is not null and next_run_at <= now()' into m;
+    n := n + coalesce(m, 0);
+  end if;
+  -- assignment-start-dates.sql: published items whose start passed and whose
+  -- "now open" notice has not gone out yet (keep identical to that file).
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'assignments' and column_name = 'open_notified_at') then
+    execute 'select count(*) from public.assignments
+             where is_published = true and open_notified_at is null
+               and available_from is not null and available_from <= now()' into m;
+    n := n + coalesce(m, 0);
+  end if;
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'quizzes' and column_name = 'open_notified_at') then
+    execute 'select count(*) from public.quizzes
+             where is_published = true and open_notified_at is null
+               and available_from is not null and available_from <= now()' into m;
     n := n + coalesce(m, 0);
   end if;
   return n;

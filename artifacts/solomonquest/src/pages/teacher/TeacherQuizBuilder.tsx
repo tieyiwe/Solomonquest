@@ -40,6 +40,15 @@ import { toast } from "sonner";
 import { QuizBankTools } from "@/components/quiz/QuizBankTools";
 import { HelpLink } from "@/help/components/HelpLink";
 import { t } from "@/i18n";
+import {
+  ScheduleFields,
+  ScheduleLine,
+  ScheduledBadge,
+  checkSchedule,
+  isoToLocalInput,
+  localInputToIso,
+  scheduleApiError,
+} from "@/components/assignments/Schedule";
 
 async function apiFetch(url: string, options: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
@@ -83,6 +92,9 @@ interface Quiz {
   release_scores_immediately: boolean;
   is_published: boolean;
   created_at?: string;
+  /** Start date; null = open as soon as it is published. */
+  available_from?: string | null;
+  due_date?: string | null;
 }
 
 interface Course {
@@ -407,12 +419,16 @@ function CreateQuizForm({ courses, onCreated, onCancel }: CreateQuizFormProps) {
   const [timeLimitMinutes, setTimeLimitMinutes] = useState<string>("");
   const [attemptLimit, setAttemptLimit] = useState<string>("1");
   const [releaseScoresImmediately, setReleaseScoresImmediately] = useState(true);
+  const [startsAt, setStartsAt] = useState("");
+  const [dueAt, setDueAt] = useState("");
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) { toast.error(t("quiz.builder.errTitle")); return; }
     if (!courseId) { toast.error(t("teacher.reminders.errCourse")); return; }
+    const schedule = checkSchedule(startsAt, dueAt, { creating: true });
+    if (schedule.error) { toast.error(schedule.error); return; }
 
     setSaving(true);
     try {
@@ -423,11 +439,19 @@ function CreateQuizForm({ courses, onCreated, onCancel }: CreateQuizFormProps) {
         time_limit_minutes: timeLimitMinutes ? Number(timeLimitMinutes) : null,
         attempt_limit: attemptLimit ? Number(attemptLimit) : null,
         release_scores_immediately: releaseScoresImmediately,
+        // Local inputs -> absolute times; empty start = open once published.
+        available_from: localInputToIso(startsAt),
+        due_date: localInputToIso(dueAt),
       };
       const res = await apiFetch("/api/quizzes", {
         method: "POST",
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        const scheduleMsg = scheduleApiError(body);
+        if (scheduleMsg) { toast.error(scheduleMsg); return; }
+      }
       const data = res.ok ? await res.json() : null;
       const quiz: Quiz = data?.quiz ?? data ?? {
         id: makeId(),
@@ -511,6 +535,14 @@ function CreateQuizForm({ courses, onCreated, onCancel }: CreateQuizFormProps) {
               />
             </div>
           </div>
+          <ScheduleFields
+            idPrefix="quiz"
+            start={startsAt}
+            due={dueAt}
+            onStartChange={setStartsAt}
+            onDueChange={setDueAt}
+            creating
+          />
           <div className="flex items-center justify-between py-2">
             <div>
               <div className="text-sm font-medium">{t("quiz.builder.releaseScores")}</div>
@@ -807,6 +839,53 @@ function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => voi
   );
 }
 
+// ---- Quiz schedule (start / due) ----
+
+function QuizScheduleCard({ quiz, onSaved }: { quiz: Quiz; onSaved: (quiz: Quiz) => void }) {
+  const [start, setStart] = useState(isoToLocalInput(quiz.available_from));
+  const [due, setDue] = useState(isoToLocalInput(quiz.due_date));
+  const [saving, setSaving] = useState(false);
+  const dirty = start !== isoToLocalInput(quiz.available_from) || due !== isoToLocalInput(quiz.due_date);
+
+  const save = async () => {
+    const schedule = checkSchedule(start, due, { creating: false });
+    if (schedule.error) { toast.error(schedule.error); return; }
+    setSaving(true);
+    try {
+      const res = await apiFetch(`/api/quizzes/${quiz.id}`, {
+        method: "PUT",
+        body: JSON.stringify({ available_from: localInputToIso(start), due_date: localInputToIso(due) }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(scheduleApiError(body) ?? t("assignment.schedule.saveError"));
+        return;
+      }
+      onSaved({ ...quiz, ...body });
+      toast.success(t("assignment.schedule.saved"));
+    } catch {
+      toast.error(t("assignment.schedule.saveError"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card data-testid="quiz-schedule-card">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-sm">{t("assignment.schedule.title")}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <ScheduleFields idPrefix="quiz-edit" start={start} due={due} onStartChange={setStart} onDueChange={setDue} creating={false} />
+        <Button size="sm" onClick={save} disabled={saving || !dirty} data-testid="quiz-schedule-save">
+          {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+          {t("assignment.schedule.save")}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
 // ---- Quiz Detail Panel ----
 
 interface QuizDetailProps {
@@ -957,6 +1036,10 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
             {quiz.attempt_limit && (
               <Badge variant="outline">{t("quiz.builder.attempts", { count: quiz.attempt_limit })}</Badge>
             )}
+            <ScheduledBadge availableFrom={quiz.available_from} />
+          </div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            <ScheduleLine availableFrom={quiz.available_from} dueDate={quiz.due_date} />
           </div>
         </div>
         {!quiz.is_published && (
@@ -986,6 +1069,8 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
 
       {activeTab === "questions" && (
         <div className="space-y-4">
+          <QuizScheduleCard quiz={quiz} onSaved={onPublished} />
+
           {/* Add question panel */}
           <Card>
             <CardHeader className="pb-3">
@@ -1216,6 +1301,12 @@ export default function TeacherQuizBuilder() {
                     {quiz.time_limit_minutes && (
                       <div className="text-xs text-muted-foreground mt-0.5">
                         {t("quiz.minutes", { count: quiz.time_limit_minutes })}
+                      </div>
+                    )}
+                    {(quiz.available_from || quiz.due_date) && (
+                      <div className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-1">
+                        <ScheduledBadge availableFrom={quiz.available_from} />
+                        <ScheduleLine availableFrom={quiz.available_from} dueDate={quiz.due_date} />
                       </div>
                     )}
                   </button>

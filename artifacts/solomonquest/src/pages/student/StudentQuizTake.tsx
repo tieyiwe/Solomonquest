@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { DesktopSuggestion } from "@/components/common/DesktopSuggestion";
 import { cn } from "@/lib/utils";
+import { NotOpenYetNotice, formatScheduleDate } from "@/components/assignments/Schedule";
 import { t } from "@/i18n";
 
 interface QuizOption {
@@ -328,6 +329,8 @@ export default function StudentQuizTake() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const questionTop = useRef<HTMLDivElement>(null);
   const warned = useRef<{ five: boolean; one: boolean }>({ five: false, one: false });
+  // Before the quiz's start date the API answers 403 not_open_yet.
+  const [notOpen, setNotOpen] = useState<{ title: string; opensAt: string | null } | null>(null);
 
   useEffect(() => {
     if (!quizId || !session) return;
@@ -343,6 +346,13 @@ export default function StudentQuizTake() {
             headers: { Authorization: `Bearer ${session.access_token}` },
           }),
         ]);
+        if (quizRes.status === 403) {
+          const body = await quizRes.json().catch(() => ({}));
+          if (body?.code === "not_open_yet") {
+            setNotOpen({ title: String(body.title ?? ""), opensAt: body.opensAt ?? null });
+            return;
+          }
+        }
         if (!quizRes.ok) throw new Error(t("student.quiz.loadFailed"));
         const quizData = await quizRes.json();
         setQuiz({ ...quizData, questions: (quizData.questions ?? []).map(normalizeQuestion) });
@@ -372,6 +382,45 @@ export default function StudentQuizTake() {
       window.removeEventListener("offline", down);
     };
   }, []);
+
+  // In-app navigation mid-quiz (top-bar back arrow, a menu link) asks first
+  // too: answers are saved, but the timer keeps running. The click is held
+  // and replayed if the student chooses to leave.
+  const [leaveTarget, setLeaveTarget] = useState<HTMLElement | null>(null);
+  const leaveBypass = useRef(false);
+  useEffect(() => {
+    if (!started || submitted) return;
+    const onClick = (e: MouseEvent) => {
+      if (leaveBypass.current || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const el = e.target instanceof Element ? e.target : null;
+      if (!el) return;
+      const back = el.closest<HTMLElement>('[data-testid="header-back"]');
+      const link = el.closest<HTMLAnchorElement>("a[href]");
+      let target: HTMLElement | null = back;
+      if (!target && link && link.target !== "_blank" && !link.hasAttribute("download")) {
+        const url = new URL(link.href, window.location.href);
+        if (url.origin === window.location.origin && url.pathname !== window.location.pathname) target = link;
+      }
+      if (!target) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setLeaveTarget(target);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [started, submitted]);
+
+  const confirmLeave = () => {
+    const el = leaveTarget;
+    setLeaveTarget(null);
+    if (!el) return;
+    leaveBypass.current = true;
+    try {
+      el.click();
+    } finally {
+      leaveBypass.current = false;
+    }
+  };
 
   // Leaving the page mid-quiz (closing the tab, reloading) asks first. The
   // answers are saved either way, but the timer keeps running.
@@ -482,6 +531,8 @@ export default function StudentQuizTake() {
         throw new Error(
           res.status === 400 && /limit/i.test(String(body.error ?? ""))
             ? t("student.quiz.noAttemptsLeft")
+            : body?.code === "not_open_yet"
+            ? t("assignment.schedule.quizLockedUntil", { date: formatScheduleDate(body.opensAt) })
             : res.status === 403
             ? t("student.quiz.locked")
             : t("student.quiz.startFailed")
@@ -546,6 +597,18 @@ export default function StudentQuizTake() {
         <div className="max-w-3xl mx-auto space-y-6" aria-busy="true">
           <Skeleton className="h-10 w-2/3" />
           <Skeleton className="h-48 w-full rounded-xl" />
+        </div>
+      </StudentLayout>
+    );
+  }
+
+  if (notOpen) {
+    return (
+      <StudentLayout>
+        {backLink}
+        <div className="max-w-3xl mx-auto py-6 sm:py-12 space-y-4" data-testid="quiz-not-open">
+          {notOpen.title && <h1 className="text-2xl font-bold text-foreground break-words">{notOpen.title}</h1>}
+          <NotOpenYetNotice opensAt={notOpen.opensAt} kind="quiz" />
         </div>
       </StudentLayout>
     );
@@ -1123,6 +1186,19 @@ export default function StudentQuizTake() {
           )}
         </div>
       )}
+
+      <AlertDialog open={!!leaveTarget} onOpenChange={(v) => !v && setLeaveTarget(null)}>
+        <AlertDialogContent data-testid="quiz-leave-confirm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("student.quiz.leaveTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("student.quiz.leaveBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("student.quiz.keepWorking")}</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmLeave}>{t("student.quiz.leave")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>

@@ -31,6 +31,7 @@ import {
   CheckCircle2,
   ArrowRight,
   Loader2,
+  BookOpenCheck,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +45,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { navIconActive, navIconIdle, navItemClass } from "@/components/layout/navStyles";
 import { t } from "@/i18n";
+import { TakeAttendanceCard } from "@/components/attendance/TakeAttendanceCard";
 import { formatDate as fmtDate, formatDateTime } from "@/i18n/format";
 
 // ─── apiFetch helper ──────────────────────────────────────────────────────────
@@ -122,6 +124,7 @@ const NAV_LINKS = [
   { href: "/forum", label: "forum", icon: MessageSquare },
   { href: "/chat", label: "chat", icon: MessageCircle },
   { href: "/messages", label: "messages", icon: MessageSquare },
+  { href: "/sops", label: "sops", icon: BookOpenCheck },
 ];
 
 function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: () => void }) {
@@ -356,6 +359,9 @@ export default function TeacherOverview() {
                 {t("teacher.overview.subtitle")}
               </p>
             </div>
+
+            {/* Session day: take attendance */}
+            <TakeAttendanceCard showEmpty />
 
             {/* Stats */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

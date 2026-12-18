@@ -145,7 +145,8 @@
       "already_graded": "Este trabajo ya fue calificado y no se puede cambiar.",
       "deadline_passed": "El plazo terminó y las entregas están cerradas.",
       "late_not_accepted": "Esta tarea no acepta entregas tardías.",
-      "not_published": "Esta tarea aún no está disponible."
+      "not_published": "Esta tarea aún no está disponible.",
+      "not_open_yet": "Esto aún no se ha abierto. Revisa la fecha de inicio."
     },
     "fileRejected": "Este tipo de archivo no se puede subir. Usa un documento o una imagen.",
     "openHandout": "Abrir el material adjunto",
@@ -333,7 +334,10 @@
     "confirmUnanswered_one": "{{count}} sin responder",
     "confirmUnanswered_other": "{{count}} sin responder",
     "confirmBody": "No podrás cambiar tus respuestas después de enviarlo.",
-    "keepWorking": "Seguir respondiendo"
+    "keepWorking": "Seguir respondiendo",
+    "leaveTitle": "¿Salir del cuestionario?",
+    "leaveBody": "Tus respuestas están guardadas y puedes volver a terminarlo, pero el cronómetro sigue corriendo.",
+    "leave": "Salir del cuestionario"
   },
   "transcript": {
     "loadFailedStatus": "No se pudo cargar el certificado de notas ({{status}})",

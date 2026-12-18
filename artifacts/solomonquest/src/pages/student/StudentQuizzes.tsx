@@ -7,8 +7,9 @@ import { supabase } from "@/lib/supabase";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ClipboardList, Clock, FileQuestion } from "lucide-react";
+import { ClipboardList, Clock, FileQuestion, Lock } from "lucide-react";
 import { t } from "@/i18n";
+import { formatScheduleDate } from "@/components/assignments/Schedule";
 
 // Raw quizzes rows from GET /quizzes?course_id= (students only get
 // published ones).
@@ -19,6 +20,10 @@ interface QuizRow {
   description?: string | null;
   time_limit_minutes?: number | null;
   attempt_limit?: number | null;
+  due_date?: string | null;
+  /** Set by the API before the quiz's start date (title and dates only). */
+  not_open_yet?: boolean;
+  opens_at?: string | null;
 }
 
 async function fetchQuizzes(courseId: string): Promise<QuizRow[]> {
@@ -81,11 +86,19 @@ export default function StudentQuizzes() {
                           <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{t("student.minutes", { count: quiz.time_limit_minutes })}</span>
                         ) : null}
                         {quiz.attempt_limit ? <span>{t("student.quizzes.attempts", { count: quiz.attempt_limit })}</span> : null}
+                        {quiz.due_date ? <span>{t("assignment.schedule.dueOn", { date: formatScheduleDate(quiz.due_date) })}</span> : null}
                       </div>
                     </div>
-                    <Button size="sm" asChild className="shrink-0">
-                      <Link href={`/dashboard/student/quiz/${quiz.id}`}>{t("common.open")}</Link>
-                    </Button>
+                    {quiz.not_open_yet ? (
+                      <span className="shrink-0 text-xs font-medium text-muted-foreground inline-flex items-center gap-1" data-testid="opens-label">
+                        <Lock className="h-3 w-3 shrink-0" />
+                        {t("assignment.schedule.opens", { date: formatScheduleDate(quiz.opens_at) })}
+                      </span>
+                    ) : (
+                      <Button size="sm" asChild className="shrink-0">
+                        <Link href={`/dashboard/student/quiz/${quiz.id}`}>{t("common.open")}</Link>
+                      </Button>
+                    )}
                   </CardContent>
                 </Card>
               ))}

@@ -2,7 +2,10 @@
   "types": {
     "assignment_due": "Assignment due",
     "video_session": "Live session",
-    "reminder": "Reminder"
+    "reminder": "Reminder",
+    "assignment_opens": "Assignment opens",
+    "quiz_opens": "Quiz opens",
+    "quiz_due": "Quiz due"
   },
   "loadFailed": "Failed to load calendar",
   "backToDashboard": "Back to Dashboard",

@@ -145,7 +145,8 @@
       "already_graded": "Ce travail a déjà été noté et ne peut plus être modifié.",
       "deadline_passed": "La date limite est passée et les remises sont closes.",
       "late_not_accepted": "Ce devoir n'accepte pas les remises en retard.",
-      "not_published": "Ce devoir n'est pas encore disponible."
+      "not_published": "Ce devoir n'est pas encore disponible.",
+      "not_open_yet": "Ce n’est pas encore ouvert. Vérifiez la date de début."
     },
     "fileRejected": "Ce type de fichier ne peut pas être envoyé. Utilisez un document ou une image.",
     "openHandout": "Ouvrir le document joint",
@@ -333,7 +334,10 @@
     "confirmUnanswered_one": "{{count}} sans réponse",
     "confirmUnanswered_other": "{{count}} sans réponse",
     "confirmBody": "Vous ne pourrez plus modifier vos réponses après l'envoi.",
-    "keepWorking": "Continuer"
+    "keepWorking": "Continuer",
+    "leaveTitle": "Quitter le quiz ?",
+    "leaveBody": "Vos réponses sont enregistrées et vous pourrez revenir terminer, mais le chronomètre continue de tourner.",
+    "leave": "Quitter le quiz"
   },
   "transcript": {
     "loadFailedStatus": "Impossible de charger le relevé ({{status}})",

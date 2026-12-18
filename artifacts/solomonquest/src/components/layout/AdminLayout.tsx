@@ -36,6 +36,8 @@ import {
   Mail,
   Activity,
   LayoutGrid,
+  CalendarCheck,
+  BookOpenCheck,
 } from "lucide-react";
 import { TourOverlay, useTour } from "@/components/lazyOverlays";
 import { HelpCenter } from "@/components/lazyOverlays";
@@ -73,9 +75,11 @@ function getAdminLinks() {
   { href: "/dashboard/admin/analytics", label: t("nav.analytics"), icon: BarChart2 },
   { href: "/dashboard/admin/activity", label: t("nav.activity"), icon: Activity },
   { href: "/dashboard/admin/at-risk", label: t("nav.atRisk"), icon: AlertTriangle },
+  { href: "/dashboard/admin/attendance", label: t("nav.attendance"), icon: CalendarCheck },
   { href: "/dashboard/admin/audit-log", label: t("nav.auditLog"), icon: History },
   { href: "/chat", label: t("nav.chat"), icon: MessageSquare },
   { href: "/dashboard/admin/parent-digest", label: t("nav.parentDigest"), icon: Mail },
+  { href: "/sops", label: t("nav.sops"), icon: BookOpenCheck },
   // Settings sub-links kept here so BottomNav includes them
   { href: "/dashboard/admin/reminders", label: t("nav.reminders"), icon: Bell },
   { href: "/dashboard/admin/branding", label: t("nav.branding"), icon: Paintbrush },
@@ -97,6 +101,7 @@ const NAV_GROUPS: { labelKey: string; hrefs: string[] }[] = [
       "/dashboard/admin/admissions",
       "/dashboard/admin/resources",
       "/dashboard/admin/at-risk",
+      "/dashboard/admin/attendance",
       "/dashboard/admin/certificates",
       "/dashboard/admin/question-banks",
     ],
@@ -105,7 +110,7 @@ const NAV_GROUPS: { labelKey: string; hrefs: string[] }[] = [
   // Help Center lives once, in the sidebar footer (it opens the help drawer).
   { labelKey: "nav.groups.communication", hrefs: ["/chat", "/dashboard/admin/parent-digest"] },
   // Danger Zone lives under Settings (after Branding), not here.
-  { labelKey: "nav.groups.administration", hrefs: ["/dashboard/admin/audit-log", "/dashboard/admin/bulk-import"] },
+  { labelKey: "nav.groups.administration", hrefs: ["/dashboard/admin/audit-log", "/dashboard/admin/bulk-import", "/sops"] },
 ];
 
 /** Section + page name for the top bar ("Finance · Tuition"). */

@@ -773,21 +773,19 @@ function ActivityLog() {
             size="sm"
             className="gap-2"
             onClick={() => {
-              const rows = entries.map((e) => ({
-                date: e.createdAt,
-                user: e.performerName,
-                role: e.performerRole,
-                action: ACTION_LABELS[e.action] ?? e.action,
-                target: e.targetName ?? e.targetId ?? "",
-              }));
-              const header = ["csvDate", "csvUser", "csvRole", "csvAction", "csvTarget"].map((k) => t(`admin.analytics.${k}`)).join(",");
-              const lines = [header, ...rows.map((r) =>
-                Object.values(r).map((v) => JSON.stringify(v ?? "")).join(",")
-              )];
-              const blob = new Blob([lines.join("\n")], { type: "text/csv" });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement("a"); a.href = url; a.download = t("admin.analytics.activityCsv"); a.click();
-              URL.revokeObjectURL(url);
+              // downloadCsv quotes properly and neutralises spreadsheet
+              // formulas: names and targets here are user-entered text.
+              const header = ["csvDate", "csvUser", "csvRole", "csvAction", "csvTarget"].map((k) => t(`admin.analytics.${k}`));
+              downloadCsv(t("admin.analytics.activityCsv"), [
+                header,
+                ...entries.map((e) => [
+                  e.createdAt,
+                  e.performerName,
+                  e.performerRole,
+                  ACTION_LABELS[e.action] ?? e.action,
+                  e.targetName ?? e.targetId ?? "",
+                ]),
+              ]);
             }}
           >
             <Download className="h-3.5 w-3.5" />

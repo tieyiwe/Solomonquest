@@ -1178,7 +1178,13 @@
     "tryDifferent": "Jaribu utafutaji mwingine.",
     "updateFailed": "Imeshindwa kusasisha programu",
     "updatePriceFailed": "Imeshindwa kusasisha bei",
-    "updated": "Programu imesasishwa"
+    "updated": "Programu imesasishwa",
+    "blockedTitle": "“{{name}}” bado haiwezi kufutwa",
+    "blockedCourses": "Bado ina kozi {{count}}. Unaweza kufuta programu na kubakiza kozi (zinabaki kupatikana, ila hazitakuwa ndani ya programu) au kuhifadhi programu ili kuificha.",
+    "blockedHistory": "Ina maombi, kumbukumbu za ada au historia ya gumzo zinazopaswa kubaki. Ihifadhi badala yake: inafichwa kwa waombaji wapya na kwenye orodha, na kumbukumbu zote zinabaki salama.",
+    "deleteKeepCourses": "Futa, bakiza kozi",
+    "archiveInstead": "Hifadhi programu",
+    "archived": "“{{name}}” imehifadhiwa"
   },
   "reminders": {
     "allTeachers": "Walimu wote",

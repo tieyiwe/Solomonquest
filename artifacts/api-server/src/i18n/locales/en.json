@@ -315,13 +315,18 @@
       "missing_late_one": "{{missing}} missing, {{late}} late in the last {{count}} day",
       "missing_late_other": "{{missing}} missing, {{late}} late in the last {{count}} days",
       "inactive_one": "No login in {{count}}+ day",
-      "inactive_other": "No login in {{count}}+ days"
+      "inactive_other": "No login in {{count}}+ days",
+      "absences_one": "{{count}} absence in a row",
+      "absences_other": "{{count}} absences in a row",
+      "absences_course_one": "{{count}} absence in a row ({{course}})",
+      "absences_course_other": "{{count}} absences in a row ({{course}})"
     },
     "reason": {
       "grade": "{{name}}'s average grade is below the school's target. {{label}}.",
       "attendance": "{{name}} has missed some classes. {{label}}.",
       "missing_late": "{{name}} has some missing or late work. {{label}}.",
-      "inactive": "{{name}} hasn't signed in for a while. {{label}}."
+      "inactive": "{{name}} hasn't signed in for a while. {{label}}.",
+      "absences": "{{name}} has missed several classes in a row. {{label}}."
     },
     "inapp": {
       "average_grade": "average grade {{percent}}",
@@ -468,6 +473,10 @@
       "title": "New Assignment",
       "body": "A new assignment \"{{title}}\" has been posted."
     },
+    "quiz_published": {
+      "title": "New Quiz",
+      "body": "A new quiz \"{{title}}\" is now open."
+    },
     "live_class_started": {
       "title": "Live class started",
       "body": "Live class started for {{course}}. Click to join."
@@ -506,6 +515,16 @@
       "score_points": "Score: {{score}} / {{points}}",
       "penalty": "(includes a {{percent}}% late penalty)",
       "feedback": "Your teacher left feedback."
+    },
+    "attendance_alert": {
+      "below_threshold": {
+        "title": "Attendance alert: {{name}}",
+        "body": "{{name}}'s attendance in {{course}} is {{value}}%, below the school's {{target}}% target."
+      },
+      "consecutive_absences": {
+        "title": "Attendance alert: {{name}}",
+        "body": "{{name}} has missed {{value}} sessions in a row in {{course}}."
+      }
     }
   },
   "zelle": {

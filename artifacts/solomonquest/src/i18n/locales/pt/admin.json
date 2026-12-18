@@ -1178,7 +1178,13 @@
     "tryDifferent": "Tente outra busca.",
     "updateFailed": "Não foi possível atualizar o programa",
     "updatePriceFailed": "Não foi possível atualizar o preço",
-    "updated": "Programa atualizado"
+    "updated": "Programa atualizado",
+    "blockedTitle": "“{{name}}” ainda não pode ser excluído",
+    "blockedCourses": "Ele ainda tem {{count}} curso(s). Você pode excluir o programa e manter os cursos (continuam disponíveis, só não ficam agrupados em um programa) ou arquivar o programa para ocultá-lo.",
+    "blockedHistory": "Ele tem inscrições, registros de mensalidade ou histórico de chat que precisam ser mantidos. Arquive-o: ele fica oculto para novos candidatos e nas listas, e todos os registros são preservados.",
+    "deleteKeepCourses": "Excluir e manter cursos",
+    "archiveInstead": "Arquivar programa",
+    "archived": "“{{name}}” arquivado"
   },
   "reminders": {
     "allTeachers": "Todos os professores",

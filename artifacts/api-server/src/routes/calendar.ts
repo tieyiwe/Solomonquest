@@ -5,7 +5,55 @@ import { mapExtension, type Extension } from "../lib/lateWork";
 
 const router: IRouter = Router();
 
-export type CalendarEventType = "assignment_due" | "video_session" | "reminder";
+export type CalendarEventType =
+  | "assignment_due"
+  | "assignment_opens"
+  | "quiz_due"
+  | "quiz_opens"
+  | "video_session"
+  | "reminder";
+
+/** Assignment / quiz columns the calendar reads (start date included). */
+const DATED_SELECT = "id, title, due_date, available_from, course_id, courses(title)";
+/** Before assignment-start-dates.sql: assignments without a start date. */
+const LEGACY_ASSIGNMENT_SELECT = "id, title, due_date, course_id, courses(title)";
+
+/**
+ * Rows of `table` in these courses with a due date or a start date inside
+ * the window (two queries, merged). Before assignment-start-dates.sql the
+ * start-date column is missing: assignments fall back to due dates only and
+ * quizzes (which had no dates at all) to nothing.
+ */
+async function datedRows(
+  table: "assignments" | "quizzes",
+  courseIds: string[],
+  startIso: string,
+  endIso: string,
+  publishedOnly: boolean
+): Promise<Record<string, unknown>[]> {
+  const byWindow = (col: "due_date" | "available_from", select: string) => {
+    let q = supabaseAdmin
+      .from(table)
+      .select(select)
+      .in("course_id", courseIds)
+      .not(col, "is", null)
+      .gte(col, startIso)
+      .lte(col, endIso);
+    if (publishedOnly) q = q.eq("is_published", true);
+    return q;
+  };
+  const [dueRes, openRes] = await Promise.all([byWindow("due_date", DATED_SELECT), byWindow("available_from", DATED_SELECT)]);
+  if (dueRes.error || openRes.error) {
+    if (table === "quizzes") return [];
+    const legacy = await byWindow("due_date", LEGACY_ASSIGNMENT_SELECT);
+    return (legacy.data ?? []) as unknown as Record<string, unknown>[];
+  }
+  const out = new Map<string, Record<string, unknown>>();
+  for (const r of [...(dueRes.data ?? []), ...(openRes.data ?? [])] as unknown as Record<string, unknown>[]) {
+    out.set(r.id as string, r);
+  }
+  return Array.from(out.values());
+}
 
 export interface CalendarEvent {
   id: string;
@@ -74,19 +122,10 @@ router.get("/calendar", requireAuth, async (req: AuthenticatedRequest, res): Pro
   if (courseIds.length > 0) {
     const isStaffRole = role === "teacher" || role === "admin" || role === "super_admin";
 
-    let assignmentQuery = supabaseAdmin
-      .from("assignments")
-      .select("id, title, due_date, course_id, courses(title)")
-      .in("course_id", courseIds)
-      .not("due_date", "is", null)
-      .gte("due_date", startIso)
-      .lte("due_date", endIso);
-    if (!isStaffRole) {
-      assignmentQuery = assignmentQuery.eq("is_published", true);
-    }
-
-    const [assignmentsRes, videoRes] = await Promise.all([
-      assignmentQuery,
+    // Due dates and start dates ("opens") of assignments and quizzes.
+    const [assignmentsInWindow, quizRows, videoRes] = await Promise.all([
+      datedRows("assignments", courseIds, startIso, endIso, !isStaffRole),
+      datedRows("quizzes", courseIds, startIso, endIso, !isStaffRole),
       supabaseAdmin
         .from("video_sessions")
         .select("id, title, scheduled_at, course_id, courses(title)")
@@ -100,7 +139,7 @@ router.get("/calendar", requireAuth, async (req: AuthenticatedRequest, res): Pro
     // Extended dates can fall inside the window even when the original
     // doesn't (or vice versa), so fetch those assignments too and filter
     // by the effective date.
-    let assignmentRows = (assignmentsRes.data ?? []) as Record<string, unknown>[];
+    let assignmentRows = assignmentsInWindow;
     const extByAssignment = new Map<string, Extension>();
     if (!isStaffRole && userId) {
       const { data: extRows, error: extError } = await supabaseAdmin
@@ -122,18 +161,49 @@ router.get("/calendar", requireAuth, async (req: AuthenticatedRequest, res): Pro
       }
     }
 
+    const inWindow = (d: string | null | undefined): d is string => !!d && new Date(d) >= start && new Date(d) <= end;
     for (const a of assignmentRows) {
+      const courseTitle = (a.courses as { title?: string } | null)?.title ?? null;
+      const opens = a.available_from as string | null | undefined;
+      if (inWindow(opens)) {
+        events.push({
+          id: a.id as string,
+          type: "assignment_opens",
+          title: a.title as string,
+          date: opens,
+          courseId: a.course_id as string,
+          courseTitle,
+          link: courseLink(role, a.course_id as string),
+        });
+      }
       const date = extByAssignment.get(a.id as string)?.extendedDueAt ?? (a.due_date as string | null);
-      if (!date || new Date(date) < start || new Date(date) > end) continue;
+      if (!inWindow(date)) continue;
       events.push({
         id: a.id as string,
         type: "assignment_due",
         title: a.title as string,
         date,
         courseId: a.course_id as string,
-        courseTitle: (a.courses as { title?: string } | null)?.title ?? null,
+        courseTitle,
         link: courseLink(role, a.course_id as string),
       });
+    }
+
+    for (const q of quizRows) {
+      const courseTitle = (q.courses as { title?: string } | null)?.title ?? null;
+      const link = role === "teacher" ? "/dashboard/teacher/quizzes" : isStaffRole ? courseLink(role, q.course_id as string) : "/dashboard/student/quizzes";
+      for (const [type, date] of [["quiz_opens", q.available_from], ["quiz_due", q.due_date]] as const) {
+        if (!inWindow(date as string | null)) continue;
+        events.push({
+          id: q.id as string,
+          type,
+          title: q.title as string,
+          date: date as string,
+          courseId: q.course_id as string,
+          courseTitle,
+          link,
+        });
+      }
     }
 
     for (const v of videoRes.data ?? []) {

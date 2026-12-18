@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { MyCertificatesCard } from "@/components/certificates/MyCertificatesCard";
 import { Link } from "wouter";
@@ -23,6 +23,7 @@ import {
   Star,
   CheckCircle2,
   ArrowRight,
+  Lock,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +40,8 @@ import { isToday, isFuture, parseISO } from "date-fns";
 import { t, hasKey } from "@/i18n";
 import { formatDateTime, formatDayShort, formatTime, formatDate as fmtDate } from "@/i18n/format";
 import AttendanceCheckin from "@/components/AttendanceCheckin";
+import { reportLiveSessionJoin } from "@/lib/attendance";
+import { formatScheduleDate } from "@/components/assignments/Schedule";
 import { MyCourseProgressBar } from "@/components/modules/MyCourseProgress";
 import { useListPendingAssignments } from "@workspace/api-client-react";
 import type { Assignment } from "@workspace/api-client-react";
@@ -101,6 +104,7 @@ interface Grade {
 }
 
 interface VideoSession {
+  id?: string;
   course_id?: string;
   room_name?: string;
   jitsi_room?: string;
@@ -207,8 +211,12 @@ function StatCard({
 function UpNext() {
   const { data: pending, isLoading, isError } = useListPendingAssignments();
   const [target, setTarget] = useState<Assignment | null>(null);
-  const items = (pending ?? []).slice(0, 3);
-  const more = Math.max(0, (pending?.length ?? 0) - items.length);
+  // Work that can be handed in now comes first; anything whose start date is
+  // still ahead is listed after it as "Opens …" and can't be opened.
+  const all = pending ?? [];
+  const isLocked = (a: Assignment) => (a as { notOpenYet?: boolean }).notOpenYet === true;
+  const items = [...all.filter((a) => !isLocked(a)), ...all.filter(isLocked)].slice(0, 3);
+  const more = Math.max(0, all.length - items.length);
 
   return (
     <section aria-labelledby="up-next-title" className="space-y-3" data-testid="up-next">
@@ -253,6 +261,20 @@ function UpNext() {
             {items.map((a) => {
               const priority = getDuePriority(a.dueDate);
               const closed = submissionClosedReason(a, lateInfo(a));
+              if (isLocked(a)) {
+                return (
+                  <li key={a.id} className="flex items-center gap-3 px-4 py-3 min-h-[64px]" data-testid="up-next-locked">
+                    <span className="min-w-0 flex-1">
+                      {a.courseTitle && <span className="block text-xs font-medium text-muted-foreground truncate">{a.courseTitle}</span>}
+                      <span className="block font-semibold text-foreground/80 leading-snug break-words">{a.title}</span>
+                      <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-muted-foreground" data-testid="opens-label">
+                        <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        {t("assignment.schedule.opens", { date: formatScheduleDate((a as { opensAt?: string | null }).opensAt ?? null) })}
+                      </span>
+                    </span>
+                  </li>
+                );
+              }
               return (
                 <li key={a.id}>
                   <button
@@ -317,6 +339,16 @@ export default function StudentOverview() {
 
   // Active Jitsi sessions keyed by course id
   const [activeSessions, setActiveSessions] = useState<Record<string, string>>({});
+  // Courses that meet today by their weekly schedule or a session started today.
+  const [meetingToday, setMeetingToday] = useState<{ id: string; title: string | null; today: string; startsAt: string | null; status: string | null; checkedInAt: string | null }[]>([]);
+  useEffect(() => {
+    apiFetch<{ courses: typeof meetingToday }>("/api/attendance/my-today")
+      .then((d) => setMeetingToday(d.courses ?? []))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // course id -> live video session id (to record attendance on join)
+  const liveSessionIds = useRef<Record<string, string>>({});
 
   useEffect(() => {
     apiFetch<StudentStats>("/api/dashboard/student/stats")
@@ -351,7 +383,10 @@ export default function StudentOverview() {
           const courseId = session?.course_id;
           const room = session?.room_name || session?.jitsi_room || session?.room;
           const isActive = session?.is_active ?? session?.status === "active";
-          if (courseId && room && isActive) next[courseId] = room;
+          if (courseId && room && isActive) {
+            next[courseId] = room;
+            if (session?.id) liveSessionIds.current[courseId] = String(session.id);
+          }
         }
         if (Object.keys(next).length) setActiveSessions((prev) => ({ ...prev, ...next }));
       } catch {
@@ -420,7 +455,13 @@ export default function StudentOverview() {
             the most time-sensitive thing on the page. (POST /attendance/checkin
             only accepts a course that is live with class_date = today.) */}
         <AttendanceCheckin
-          courses={liveToday.map((c) => ({ id: c.id, name: c.title, class_date: c.classDate as string }))}
+          courses={[
+            ...liveToday.map((c) => ({ id: c.id, name: c.title, class_date: c.classDate as string })),
+            // Weekly-schedule days and sessions the teacher started today.
+            ...meetingToday
+              .filter((m) => !liveToday.some((c) => c.id === m.id))
+              .map((m) => ({ id: m.id, name: m.title ?? "", class_date: m.startsAt ?? m.today, checked_in_at: m.checkedInAt, status: m.status })),
+          ]}
         />
 
         <UpNext />
@@ -542,13 +583,14 @@ export default function StudentOverview() {
                               <Button
                                 size="sm"
                                 className="relative z-10 text-xs gap-1 bg-success hover:bg-success/90"
-                                onClick={() =>
+                                onClick={() => {
                                   window.open(
                                     `https://meet.jit.si/${activeRoom}`,
                                     "_blank",
                                     "noopener,noreferrer"
-                                  )
-                                }
+                                  );
+                                  void reportLiveSessionJoin(liveSessionIds.current[course.id]);
+                                }}
                               >
                                 <Video className="h-3 w-3" aria-hidden="true" />
                                 {t("student.overview.joinNow")}
@@ -611,13 +653,14 @@ export default function StudentOverview() {
                             {activeRoom ? (
                               <Button
                                 className="bg-success hover:bg-success/90 shrink-0 gap-1"
-                                onClick={() =>
+                                onClick={() => {
                                   window.open(
                                     `https://meet.jit.si/${activeRoom}`,
                                     "_blank",
                                     "noopener,noreferrer"
-                                  )
-                                }
+                                  );
+                                  void reportLiveSessionJoin(liveSessionIds.current[course.id]);
+                                }}
                               >
                                 <Video className="h-3.5 w-3.5" aria-hidden="true" />
                                 {t("student.overview.joinNow")}

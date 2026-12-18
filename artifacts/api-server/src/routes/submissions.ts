@@ -5,6 +5,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { gradeSubmission } from "../lib/gradingEngine";
 import { scanFile } from "../lib/fileScan";
 import { lockedItemError } from "../lib/courseProgress";
+import { isNotOpenYet, notOpenRefusal } from "../lib/availability";
 import {
   SUBMISSIONS_BUCKET,
   SIGNED_URL_TTL_SECONDS,
@@ -84,7 +85,7 @@ async function assertStudentCanSubmit(
   assignmentId: string
 ): Promise<
   | { ok: true; lateFields: Record<string, unknown>; assignment: Record<string, unknown> }
-  | { ok: false; status: number; error: string; code: string }
+  | { ok: false; status: number; error: string; code: string; opensAt?: string }
 > {
   if (req.userRole !== "student") {
     return { ok: false, status: 403, error: "Only students can submit assignments", code: "not_student" };
@@ -100,6 +101,11 @@ async function assertStudentCanSubmit(
 
   if (!assignment) return { ok: false, status: 404, error: "Assignment not found", code: "not_found" };
   if (!assignment.is_published) return { ok: false, status: 403, error: "This assignment is not yet published", code: "not_published" };
+  // Start date (assignment-start-dates.sql): nothing can be handed in before it.
+  if (isNotOpenYet(assignment)) {
+    const r = notOpenRefusal(assignment);
+    return { ok: false, status: r.status, error: r.error, code: r.code, opensAt: r.opensAt };
+  }
 
   // "Must watch the full video" used to be enforced only by the browser
   // hiding the submit form, so a direct API call could submit unwatched.
@@ -233,7 +239,7 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
   const allowed = await assertStudentCanSubmit(req, assignmentId);
   if (!allowed.ok) {
     // `code` lets the page show the reason in the student's language.
-    res.status(allowed.status).json({ error: allowed.error, code: allowed.code });
+    res.status(allowed.status).json({ error: allowed.error, code: allowed.code, ...(allowed.opensAt ? { opensAt: allowed.opensAt } : {}) });
     return;
   }
 
@@ -339,7 +345,7 @@ router.post(
 
     const allowed = await assertStudentCanSubmit(req, assignmentId);
     if (!allowed.ok) {
-      res.status(allowed.status).json({ error: allowed.error, code: allowed.code });
+      res.status(allowed.status).json({ error: allowed.error, code: allowed.code, ...(allowed.opensAt ? { opensAt: allowed.opensAt } : {}) });
       return;
     }
 

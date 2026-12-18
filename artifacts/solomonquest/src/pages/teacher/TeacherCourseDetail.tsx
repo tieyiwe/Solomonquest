@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TakeAttendanceCard } from "@/components/attendance/TakeAttendanceCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
@@ -56,13 +57,6 @@ import {
   FileQuestion,
   Trash2,
 } from "lucide-react";
-import { isValid } from "date-fns";
-
-function safeFormat(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return isValid(date) ? formatDate(date) : null;
-}
 import { toast } from "sonner";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -74,11 +68,20 @@ import { CourseModulesManager } from "@/components/modules/CourseModulesManager"
 import { CourseProgressTable } from "@/components/modules/CourseProgressTable";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
+import {
+  ScheduleFields,
+  ScheduleLine,
+  ScheduledBadge,
+  checkSchedule,
+  localInputToIso,
+  scheduleApiError,
+} from "@/components/assignments/Schedule";
 
 const makeAssignmentSchema = () => z.object({
   title: z.string().min(2, t("assignment.form.errTitle")),
   description: z.string().optional(),
   dueDate: z.string().optional(),
+  availableFrom: z.string().optional(),
   pointsPossible: z.coerce.number().int(t("assignment.form.errPoints")).min(0, t("assignment.form.errPoints")).max(10000, t("assignment.form.errPoints")).optional(),
 });
 
@@ -169,7 +172,7 @@ export default function TeacherCourseDetail() {
 
   const assignmentForm = useForm<AssignmentFormValues>({
     resolver: zodResolver(makeAssignmentSchema()),
-    defaultValues: { title: "", description: "", dueDate: "", pointsPossible: 100 },
+    defaultValues: { title: "", description: "", dueDate: "", availableFrom: "", pointsPossible: 100 },
   });
 
   const getInitials = (firstName?: string | null, lastName?: string | null) =>
@@ -195,6 +198,11 @@ export default function TeacherCourseDetail() {
   };
 
   const handleCreateAssignment = (data: AssignmentFormValues) => {
+    const schedule = checkSchedule(data.availableFrom ?? "", data.dueDate ?? "", { creating: true });
+    if (schedule.error) {
+      toast.error(schedule.error);
+      return;
+    }
     createAssignment.mutate(
       {
         courseId,
@@ -203,6 +211,8 @@ export default function TeacherCourseDetail() {
           // datetime-local is local time; send an absolute time (the server
           // read the bare value as UTC, shifting the deadline by hours).
           dueDate: data.dueDate ? new Date(data.dueDate).toISOString() : undefined,
+          // Empty start = open as soon as it is published.
+          availableFrom: localInputToIso(data.availableFrom ?? "") ?? undefined,
           isPublished: publishOnCreate,
         } as any,
       },
@@ -214,7 +224,7 @@ export default function TeacherCourseDetail() {
           setPublishOnCreate(false);
           queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey(courseId) });
         },
-        onError: () => toast.error(t("assignment.form.createError")),
+        onError: (err: any) => toast.error(scheduleApiError(err?.data) ?? t("assignment.form.createError")),
       }
     );
   };
@@ -402,9 +412,11 @@ export default function TeacherCourseDetail() {
 
   const getAttendanceSummary = (studentId: string) => {
     if (!attendance) return { present: 0, total: 0 };
-    const studentRecords = attendance.filter((r) => r.studentId === studentId);
+    // Same definition as the at-risk list: present + late attended, excused
+    // left out of the count.
+    const studentRecords = attendance.filter((r) => r.studentId === studentId && r.status !== "excused");
     return {
-      present: studentRecords.filter((r) => r.status === "present").length,
+      present: studentRecords.filter((r) => r.status === "present" || r.status === "late").length,
       total: studentRecords.length,
     };
   };
@@ -479,6 +491,9 @@ export default function TeacherCourseDetail() {
             </div>
           </div>
         </div>
+
+        {/* Session day: take the roll for this course (or start a session ad hoc). */}
+        <TakeAttendanceCard courseId={courseId} showEmpty />
 
         {/* Tabs */}
         <Tabs defaultValue={defaultTab} className="space-y-4">
@@ -955,20 +970,15 @@ export default function TeacherCourseDetail() {
                           </FormItem>
                         )}
                       />
+                      <ScheduleFields
+                        idPrefix="course-assignment"
+                        start={assignmentForm.watch("availableFrom") ?? ""}
+                        due={assignmentForm.watch("dueDate") ?? ""}
+                        onStartChange={(v) => assignmentForm.setValue("availableFrom", v)}
+                        onDueChange={(v) => assignmentForm.setValue("dueDate", v)}
+                        creating
+                      />
                       <div className="grid grid-cols-2 gap-4">
-                        <FormField
-                          control={assignmentForm.control}
-                          name="dueDate"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>{t("assignment.form.dueDate")}</FormLabel>
-                              <FormControl>
-                                <Input type="datetime-local" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
                         <FormField
                           control={assignmentForm.control}
                           name="pointsPossible"
@@ -1029,14 +1039,10 @@ export default function TeacherCourseDetail() {
                                 {t("course.modules.draft")}
                               </Badge>
                             )}
+                            <ScheduledBadge availableFrom={(assignment as any).availableFrom} />
                           </div>
                           <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-sm text-muted-foreground">
-                            {safeFormat(assignment.dueDate) && (
-                              <span className="flex items-center gap-1">
-                                <Clock className="h-3 w-3" />
-                                {t("assignment.list.due", { date: safeFormat(assignment.dueDate) })}
-                              </span>
-                            )}
+                            <ScheduleLine availableFrom={(assignment as any).availableFrom} dueDate={assignment.dueDate} />
                             <span>{t("quiz.pts", { count: assignment.pointsPossible ?? 0 })}</span>
                           </div>
                           {assignment.description && (
@@ -1233,6 +1239,7 @@ export default function TeacherCourseDetail() {
                                 {t("course.modules.draft")}
                               </Badge>
                             )}
+                            <ScheduledBadge availableFrom={quiz.available_from} />
                           </div>
                           <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-sm text-muted-foreground">
                             {quiz.time_limit_minutes && (
@@ -1241,12 +1248,7 @@ export default function TeacherCourseDetail() {
                                 {t("quiz.minutes", { count: quiz.time_limit_minutes })}
                               </span>
                             )}
-                            {safeFormat(quiz.due_date) && (
-                              <span className="flex items-center gap-1">
-                                <Clock className="h-3 w-3" />
-                                {t("assignment.list.due", { date: safeFormat(quiz.due_date) })}
-                              </span>
-                            )}
+                            <ScheduleLine availableFrom={quiz.available_from} dueDate={quiz.due_date} />
                           </div>
                           {quiz.description && (
                             <p className="text-sm text-muted-foreground mt-1 line-clamp-2">

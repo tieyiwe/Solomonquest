@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendPasswordResetEmail } from "../lib/email";
@@ -525,28 +526,25 @@ router.get("/users/:id/detail", requireAuth, async (req: AuthenticatedRequest, r
 
   if (allowedFields.attendance) {
     const courseIds = courseRows.map((c) => c.id as string);
-    let present = 0;
-    let absent = 0;
-    let late = 0;
+    let counts = tallyAttendance([]);
     if (courseIds.length > 0) {
       const { data: attendanceRows } = await supabaseAdmin
         .from("attendance")
         .select("status")
         .eq("student_id", id)
         .in("course_id", courseIds);
-      for (const row of attendanceRows ?? []) {
-        if (row.status === "present") present += 1;
-        else if (row.status === "absent") absent += 1;
-        else if (row.status === "late") late += 1;
-      }
+      counts = tallyAttendance(attendanceRows ?? []);
     }
-    const total = present + absent + late;
+    // Same definition as the at-risk list (lib/attendance.ts): late counts
+    // as attended, excused is left out.
+    const pct = attendancePercentOf(counts);
     result.attendance = {
-      present,
-      absent,
-      late,
-      total,
-      attendanceRate: total > 0 ? Math.round((present / total) * 100) : null,
+      present: counts.present,
+      absent: counts.absent,
+      late: counts.late,
+      excused: counts.excused,
+      total: counts.total,
+      attendanceRate: pct === null ? null : Math.round(pct),
     };
   }
 

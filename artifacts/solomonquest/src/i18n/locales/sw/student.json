@@ -145,7 +145,8 @@
       "already_graded": "Kazi hii tayari imepewa alama na haiwezi kubadilishwa.",
       "deadline_passed": "Muda umepita na uwasilishaji umefungwa.",
       "late_not_accepted": "Kazi hii haikubali kazi iliyochelewa.",
-      "not_published": "Kazi hii bado haipatikani."
+      "not_published": "Kazi hii bado haipatikani.",
+      "not_open_yet": "Hii bado haijafunguliwa. Angalia tarehe ya kuanza."
     },
     "fileRejected": "Aina hii ya faili haiwezi kupakiwa. Tumia hati au picha.",
     "openHandout": "Fungua nyenzo iliyoambatishwa",
@@ -333,7 +334,10 @@
     "confirmUnanswered_one": "{{count}} halijajibiwa",
     "confirmUnanswered_other": "{{count}} hayajajibiwa",
     "confirmBody": "Hutaweza kubadilisha majibu yako baada ya kuwasilisha.",
-    "keepWorking": "Endelea kujibu"
+    "keepWorking": "Endelea kujibu",
+    "leaveTitle": "Utoke kwenye jaribio?",
+    "leaveBody": "Majibu yako yamehifadhiwa na unaweza kurudi kumaliza, lakini saa inaendelea kuhesabu.",
+    "leave": "Toka kwenye jaribio"
   },
   "transcript": {
     "loadFailedStatus": "Imeshindwa kupakia ripoti ya alama ({{status}})",

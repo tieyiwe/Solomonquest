@@ -2,14 +2,15 @@ import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { supabase } from "@/lib/supabase";
+import { apiJson } from "@/lib/apiClient";
 import { StudentDetailDialog } from "@/components/StudentDetailDialog";
 import {
   useListPrograms,
   useCreateProgram,
   useUpdateProgram,
-  useDeleteProgram,
   useListCourses,
   getListProgramsQueryKey,
+  getListCoursesQueryKey,
 } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -524,7 +525,7 @@ export default function AdminPrograms() {
 
   const { data: programs, isLoading } = useListPrograms();
   const { data: courses } = useListCourses();
-  const deleteProgram = useDeleteProgram();
+  const updateArchive = useUpdateProgram();
 
   const courseCountByProgram = (courses ?? []).reduce<Record<string, number>>((acc, c) => {
     const pid = (c as any).programId as string | null;
@@ -536,15 +537,44 @@ export default function AdminPrograms() {
     `${p.name} ${p.code}`.toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleDelete = (id: string, name: string) => {
-    deleteProgram.mutate(
-      { id },
+  // A program can be blocked from deletion (courses, or applications /
+  // tuition / chat history). The server says why; offer the safe next step.
+  const [blocked, setBlocked] = useState<
+    | { id: string; name: string; code: "program_has_courses" | "program_has_history"; courses: number }
+    | null
+  >(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDelete = async (id: string, name: string, detachCourses = false) => {
+    setDeleting(true);
+    try {
+      await apiJson(`/api/programs/${id}${detachCourses ? "?detachCourses=1" : ""}`, { method: "DELETE" });
+      toast.success(t("admin.programs.deleted", { name }));
+      setBlocked(null);
+      queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
+      queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
+    } catch (err: any) {
+      const body = (err?.body ?? {}) as { code?: string; counts?: { courses?: number } };
+      if (body.code === "program_has_courses" || body.code === "program_has_history") {
+        setBlocked({ id, name, code: body.code, courses: body.counts?.courses ?? 0 });
+      } else {
+        toast.error(err?.message || t("admin.programs.deleteFailed"));
+      }
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const archiveProgram = (id: string, name: string) => {
+    updateArchive.mutate(
+      { id, data: { isActive: false } as any },
       {
         onSuccess: () => {
-          toast.success(t("admin.programs.deleted", { name }));
+          toast.success(t("admin.programs.archived", { name }));
+          setBlocked(null);
           queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
         },
-        onError: (err: any) => toast.error(err.message || t("admin.programs.deleteFailed")),
+        onError: (err: any) => toast.error(err?.message || t("admin.programs.updateFailed")),
       }
     );
   };
@@ -687,7 +717,7 @@ export default function AdminPrograms() {
                                 size="sm"
                                 className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/20"
                                 aria-label={t("admin.programs.deleteLabel", { name: program.name })}
-                                disabled={deleteProgram.isPending}
+                                disabled={deleting}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
@@ -751,6 +781,29 @@ export default function AdminPrograms() {
           )}
         </DialogContent>
       </Dialog>
+      <AlertDialog open={!!blocked} onOpenChange={(o) => !o && setBlocked(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("admin.programs.blockedTitle", { name: blocked?.name ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {blocked?.code === "program_has_history"
+                ? t("admin.programs.blockedHistory")
+                : t("admin.programs.blockedCourses", { count: blocked?.courses ?? 0 })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            {blocked?.code === "program_has_courses" && (
+              <Button variant="outline" disabled={deleting} onClick={() => blocked && handleDelete(blocked.id, blocked.name, true)}>
+                {t("admin.programs.deleteKeepCourses")}
+              </Button>
+            )}
+            <Button disabled={updateArchive.isPending} onClick={() => blocked && archiveProgram(blocked.id, blocked.name)}>
+              {t("admin.programs.archiveInstead")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AdminLayout>
   );
 }

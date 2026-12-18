@@ -32,6 +32,8 @@ function writeDepth(n: number) {
 /** Parent of a path, never above the role's home ("/dashboard/admin"). */
 export function parentPath(path: string, home: string): string {
   const clean = path.split(/[?#]/)[0].replace(/\/+$/, "");
+  // A procedure opened directly goes up to the SOP hub, not the dashboard.
+  if (clean.startsWith("/sops/")) return "/sops";
   if (!clean.startsWith(home + "/")) return home;
   const parts = clean.split("/");
   parts.pop();

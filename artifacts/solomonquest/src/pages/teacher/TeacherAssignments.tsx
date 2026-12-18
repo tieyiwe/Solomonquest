@@ -73,11 +73,22 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { ExtensionsPanel } from "@/components/assignments/ExtensionsPanel";
+import { GradeBulkActions } from "@/components/bulk/GradeBulkActions";
+import { useBulkSelection } from "@/components/bulk/useBulkSelection";
+import { BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
 import { t } from "@/i18n";
-import { formatDate, formatDateTime } from "@/i18n/format";
+import { formatDate } from "@/i18n/format";
+import {
+  ScheduleFields,
+  ScheduleLine,
+  ScheduledBadge,
+  checkSchedule,
+  isoToLocalInput,
+  localInputToIso,
+  scheduleApiError,
+} from "@/components/assignments/Schedule";
 
 interface RubricCriterionForm {
   id: string;
@@ -90,6 +101,8 @@ interface AssignmentFormData {
   description: string;
   instructions: string;
   file_url: string;
+  /** Local "yyyy-MM-ddTHH:mm"; "" = open as soon as it is published. */
+  available_from: string;
   due_date: string;
   points: string;
   assignment_type: "standard" | "video";
@@ -110,6 +123,7 @@ const emptyForm: AssignmentFormData = {
   description: "",
   instructions: "",
   file_url: "",
+  available_from: "",
   due_date: "",
   points: "100",
   assignment_type: "standard",
@@ -123,13 +137,6 @@ const emptyForm: AssignmentFormData = {
   late_cutoff_at: "",
   is_published: false,
 };
-
-/** ISO -> local "yyyy-MM-ddTHH:mm" for datetime-local inputs. */
-function isoToLocalInput(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return isNaN(d.getTime()) ? "" : format(d, "yyyy-MM-dd'T'HH:mm");
-}
 
 const MAX_VIDEO_SECONDS = 12 * 60 * 60;
 
@@ -206,6 +213,7 @@ function toFormData(a: Assignment & { instructions?: string | null; fileUrl?: st
     // Local time for the datetime-local input (slicing the UTC string
     // shifted the time by the teacher's UTC offset on every edit).
     due_date: isoToLocalInput(a.dueDate),
+    available_from: isoToLocalInput((a as any).availableFrom),
     points: String(a.pointsPossible ?? 100),
     assignment_type: (a as any).assignmentType ?? "standard",
     video_url: (a as any).videoUrl ?? "",
@@ -242,6 +250,7 @@ function SubmissionsPanel({
     query: { enabled: !!assignmentId },
   });
   const gradeSubmission = useGradeSubmission();
+  const selection = useBulkSelection((submissions ?? []).map((sub) => sub.id));
 
   const handleGrade = (submissionId: string, grade: number) => {
     if (!Number.isFinite(grade) || grade < 0 || (pointsPossible != null && grade > pointsPossible)) {
@@ -285,6 +294,7 @@ function SubmissionsPanel({
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-10"><BulkHeaderCheckbox selection={selection} /></TableHead>
                 <TableHead className="text-xs">{t("common.roles.student")}</TableHead>
                 <TableHead className="text-xs">{t("assignment.fileContent")}</TableHead>
                 <TableHead className="text-xs">{t("teacher.attendance.status")}</TableHead>
@@ -293,7 +303,10 @@ function SubmissionsPanel({
             </TableHeader>
             <TableBody>
               {submissions.map((sub) => (
-                <TableRow key={sub.id}>
+                <TableRow key={sub.id} data-state={selection.isSelected(sub.id) ? "selected" : undefined}>
+                  <TableCell className="w-10 py-2">
+                    <BulkRowCheckbox selection={selection} id={sub.id} name={sub.studentName || t("assignment.extensions.studentLower")} />
+                  </TableCell>
                   <TableCell className="text-sm font-medium py-2">
                     {sub.studentName || sub.studentId}
                   </TableCell>
@@ -354,6 +367,8 @@ function SubmissionsPanel({
                   <TableCell className="py-2">
                     <div className="flex items-center gap-1">
                       <Input
+                        // Remount when the saved score changes (a bulk grade) so the box shows it.
+                        key={`${sub.id}:${(sub as any).rawGrade ?? sub.grade ?? ""}`}
                         type="number"
                         aria-label={t("assignment.scoreFor", { name: sub.studentName || t("assignment.extensions.studentLower") })}
                         // The raw (pre-penalty) score — grade has any late
@@ -385,12 +400,20 @@ function SubmissionsPanel({
             </TableBody>
           </Table>
           </div>
-        ) : (
+        ) : null}
+        {submissions && submissions.length > 0 ? (
+          <GradeBulkActions
+            submissions={submissions.map((sub) => ({ id: sub.id, studentName: sub.studentName || sub.studentId }))}
+            pointsPossible={pointsPossible ?? null}
+            selection={selection}
+            onFinished={() => refetch()}
+          />
+        ) : !isLoading ? (
           <div className="text-center py-6">
             <Clock className="h-7 w-7 mx-auto text-muted-foreground/50 mb-2" />
             <p className="text-xs text-muted-foreground">{t("assignment.noSubmissions")}</p>
           </div>
-        )}
+        ) : null}
         <div className="mt-4">
           <ExtensionsPanel assignmentId={assignmentId} dueDate={dueDate} onChanged={() => refetch()} />
         </div>
@@ -436,8 +459,10 @@ function AssignmentFormDialog({
       toast.error(t("assignment.form.errTitle"));
       return;
     }
-    if (form.due_date && isNaN(Date.parse(form.due_date))) {
-      toast.error(t("assignment.form.errDueDate"));
+    // Start / due: due after start (a start in the past only warns).
+    const schedule = checkSchedule(form.available_from, form.due_date, { creating: !isEditing });
+    if (schedule.error) {
+      toast.error(schedule.error);
       return;
     }
 
@@ -491,6 +516,8 @@ function AssignmentFormDialog({
       // datetime-local is the teacher's local time; send an absolute time
       // (the server used to read it as UTC, moving deadlines by hours).
       due_date: form.due_date ? new Date(form.due_date).toISOString() : isEditing ? null : undefined,
+      // Empty = available as soon as it is published (null clears it on edit).
+      available_from: localInputToIso(form.available_from),
       points: points ?? undefined,
       assignment_type: form.assignment_type,
       video_url: isVideo ? form.video_url.trim() : undefined,
@@ -522,7 +549,7 @@ function AssignmentFormDialog({
             onOpenChange(false);
             onSuccess();
           },
-          onError: () => toast.error(t("assignment.form.updateError")),
+          onError: (err: any) => toast.error(scheduleApiError(err?.data) ?? t("assignment.form.updateError")),
         }
       );
     } else {
@@ -541,7 +568,7 @@ function AssignmentFormDialog({
             onOpenChange(false);
             onSuccess();
           },
-          onError: () => toast.error(t("assignment.form.createError")),
+          onError: (err: any) => toast.error(scheduleApiError(err?.data) ?? t("assignment.form.createError")),
         }
       );
     }
@@ -699,16 +726,18 @@ function AssignmentFormDialog({
             </p>
           </div>
 
+          <ScheduleFields
+            idPrefix="assignment"
+            startId="available_from"
+            dueId="due_date"
+            start={form.available_from}
+            due={form.due_date}
+            onStartChange={(v) => setForm((f) => ({ ...f, available_from: v }))}
+            onDueChange={(v) => setForm((f) => ({ ...f, due_date: v }))}
+            creating={!isEditing}
+          />
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="due_date">{t("assignment.form.dueDate")}</Label>
-              <Input
-                id="due_date"
-                type="datetime-local"
-                value={form.due_date}
-                onChange={set("due_date")}
-              />
-            </div>
             <div className="space-y-1.5">
               <Label htmlFor="points">{t("assignment.form.points")}</Label>
               <Input
@@ -944,14 +973,10 @@ function CourseAssignmentsPanel({
                           {t("course.modules.draft")}
                         </Badge>
                       )}
+                      <ScheduledBadge availableFrom={(assignment as any).availableFrom} />
                     </div>
                     <div className="flex gap-3 mt-1 text-xs text-muted-foreground flex-wrap">
-                      {assignment.dueDate && (
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-3 w-3" />
-                          {t("assignment.list.due", { date: formatDateTime(assignment.dueDate) })}
-                        </span>
-                      )}
+                      <ScheduleLine availableFrom={(assignment as any).availableFrom} dueDate={assignment.dueDate} />
                       <span>{t("quiz.pts", { count: assignment.pointsPossible ?? 0 })}</span>
                       {(assignment as any).allowLateSubmissions === false ? (
                         <span>{t("assignment.list.noLateWork")}</span>

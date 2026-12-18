@@ -1,3 +1,4 @@
+import { reportLiveSessionJoin } from "@/lib/attendance";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Switch, Route, useParams, useLocation } from "wouter";
@@ -79,6 +80,7 @@ const QuestionBanksPage = lazy(() => import("@/pages/question-banks/QuestionBank
 const StudentCertificates = lazy(() => import("@/pages/student/StudentCertificates"));
 const CertificatePage = lazy(() => import("@/pages/certificates/CertificatePage"));
 const VerifyCertificatePage = lazy(() => import("@/pages/certificates/VerifyCertificatePage"));
+const SopHubPage = lazy(() => import("@/pages/sops/SopHubPage"));
 
 
 function StudentVideoSession() {
@@ -99,6 +101,8 @@ function StudentVideoSession() {
         });
         const data = res.ok ? await res.json() : null;
         if (!cancelled) setRoom(data?.is_active && data?.room_name ? data.room_name : null);
+        // Opening the class records attendance for an enrolled student.
+        if (!cancelled && data?.is_active && data?.id) void reportLiveSessionJoin(data.id);
       } catch {
         if (!cancelled) setRoom(null);
       }
@@ -141,7 +145,7 @@ const RESERVED_ROOT_SEGMENTS = new Set([
   "schools", "dashboard", "admin", "super_admin", "teacher", "student", "parent",
   "chat", "forum", "invite", "messages", "calendar", "settings", "notifications",
   "profile", "transcript", "transcripts", "help", "assets", "static", "reports",
-  "verify", "certificates", "applications",
+  "verify", "certificates", "applications", "sops",
 ]);
 
 function RootSchoolRoute({ apply = false }: { apply?: boolean }) {
@@ -374,6 +378,9 @@ export function Router() {
         <Route path="/transcript" component={TranscriptVerifyPage} />
 
         {/* At-risk students + per-student progress reports (server enforces who may see which student) */}
+        <Route path="/dashboard/admin/attendance">
+          <ProtectedRoute allowedRoles={["admin", "super_admin"]}><TeacherAttendance /></ProtectedRoute>
+        </Route>
         <Route path="/dashboard/admin/at-risk">
           <ProtectedRoute allowedRoles={["admin", "super_admin"]}><AtRiskStudents /></ProtectedRoute>
         </Route>
@@ -408,6 +415,15 @@ export function Router() {
         {/* Public certificate verification (no login) */}
         <Route path="/verify/:code" component={VerifyCertificatePage} />
         <Route path="/verify" component={VerifyCertificatePage} />
+
+        {/* SOP hub — staff procedures. The API only returns the SOPs the viewer's
+            role may read (admins: all; teachers/staff: theirs + all-staff). */}
+        <Route path="/sops">
+          <ProtectedRoute allowedRoles={["admin", "super_admin", "teacher", "staff"]}><SopHubPage /></ProtectedRoute>
+        </Route>
+        <Route path="/sops/:id">
+          <ProtectedRoute allowedRoles={["admin", "super_admin", "teacher", "staff"]}><SopHubPage /></ProtectedRoute>
+        </Route>
 
         {/* Help Center — public, so signed-out visitors get getting-started guides;
             HelpPage picks guides (and the layout) from the viewer's role. */}

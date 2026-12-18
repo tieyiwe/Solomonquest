@@ -97,7 +97,7 @@
     "errPoints": "Alama lazima ziwe namba kamili kuanzia 0 hadi 10,000.",
     "pointsFromRubric": "Huwekwa na jumla ya rubriki.",
     "publishLabel": "Imechapishwa",
-    "publishHint": "Wanafunzi huona kazi zilizochapishwa na hupewa taarifa kazi inapochapishwa."
+    "publishHint": "Wanafunzi wanaona kazi zilizochapishwa na wanaarifiwa kila moja inapofunguliwa (mara moja kama hakuna tarehe ya kuanza)."
   },
   "list": {
     "video": "Video",
@@ -120,5 +120,25 @@
     "needCourse": "Unahitaji kupewa kozi kabla ya kuunda kazi.",
     "deleteTitle": "Futa kazi",
     "deleteBody": "Una uhakika unataka kufuta \"{{title}}\"? Kitendo hiki hakiwezi kutenduliwa na kitaondoa kazi zote zilizowasilishwa zinazohusiana."
+  },
+  "schedule": {
+    "title": "Ratiba",
+    "startsOptional": "Inaanza (si lazima)",
+    "startsHint": "Acha tarehe ya kuanza wazi ili ifunguke mara tu inapochapishwa.",
+    "timezone": "Saa ziko katika saa za eneo lako ({{tz}}).",
+    "errStart": "Tafadhali weka tarehe sahihi ya kuanza",
+    "errOrder": "Tarehe ya mwisho lazima iwe baada ya tarehe ya kuanza.",
+    "warnPast": "Muda huu wa kuanza umeshapita, kwa hivyo wanafunzi wataweza kuifungua mara moja.",
+    "opens": "Inafunguka {{date}}",
+    "opened": "Ilifunguliwa {{date}}",
+    "dueOn": "Mwisho {{date}}",
+    "scheduled": "Imepangwa",
+    "notOpenYet": "Bado haijafunguliwa",
+    "lockedUntil": "Kazi hii inafunguka {{date}}. Kuanzia hapo utaweza kuona maelekezo na kuwasilisha kazi.",
+    "quizLockedUntil": "Jaribio hili linafunguka {{date}}. Utaweza kulianza kuanzia hapo.",
+    "save": "Hifadhi tarehe",
+    "saved": "Tarehe zimehifadhiwa",
+    "saveError": "Imeshindwa kuhifadhi tarehe",
+    "unavailable": "Tarehe za kuanza bado hazijawashwa. Muombe msimamizi wako aendeshe sasisho la hifadhidata (assignment-start-dates.sql)."
   }
 }

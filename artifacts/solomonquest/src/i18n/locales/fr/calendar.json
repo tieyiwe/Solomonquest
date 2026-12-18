@@ -2,7 +2,10 @@
   "types": {
     "assignment_due": "Devoir à rendre",
     "video_session": "Cours en direct",
-    "reminder": "Rappel"
+    "reminder": "Rappel",
+    "assignment_opens": "Ouverture du devoir",
+    "quiz_opens": "Ouverture du quiz",
+    "quiz_due": "Quiz à rendre"
   },
   "loadFailed": "Impossible de charger le calendrier",
   "backToDashboard": "Retour au tableau de bord",

@@ -1,7 +1,9 @@
 import { supabaseAdmin } from "./supabase";
+import { isNotOpenYet } from "./availability";
 import { percentToLetterGrade } from "./gradingEngine";
 import { mapExtension, type Extension, effectiveDueDate, minutesLate } from "./lateWork";
 import { getCourseProgressForStudents } from "./courseProgress";
+import { addAttendance, absenceStreak, attendancePercentOf, emptyAttendanceCounts, type AttendanceCounts } from "./attendanceStats";
 
 /**
  * Batch student metrics for progress reports and the at-risk view.
@@ -22,6 +24,10 @@ export interface RiskThresholds {
   minAttendancePercent: number;
   maxMissingOrLate: number;
   inactiveDays: number;
+  /** "N absences in a row" in one course (attendance-sessions.sql). */
+  maxConsecutiveAbsences: number;
+  /** Joining a session more than this many minutes after it started marks the student late. */
+  lateGraceMinutes: number;
 }
 
 export const DEFAULT_RISK_THRESHOLDS: RiskThresholds = {
@@ -29,6 +35,8 @@ export const DEFAULT_RISK_THRESHOLDS: RiskThresholds = {
   minAttendancePercent: 80,
   maxMissingOrLate: 2,
   inactiveDays: 14,
+  maxConsecutiveAbsences: 3,
+  lateGraceMinutes: 10,
 };
 
 /** Window for the "missing or late work" rule. */
@@ -43,6 +51,8 @@ export async function getRiskThresholds(schoolId: string | null | undefined): Pr
     minAttendancePercent: Number(data.min_attendance_percent ?? DEFAULT_RISK_THRESHOLDS.minAttendancePercent),
     maxMissingOrLate: Number(data.max_missing_or_late ?? DEFAULT_RISK_THRESHOLDS.maxMissingOrLate),
     inactiveDays: Number(data.inactive_days ?? DEFAULT_RISK_THRESHOLDS.inactiveDays),
+    maxConsecutiveAbsences: Number(data.max_consecutive_absences ?? DEFAULT_RISK_THRESHOLDS.maxConsecutiveAbsences),
+    lateGraceMinutes: Number(data.late_grace_minutes ?? DEFAULT_RISK_THRESHOLDS.lateGraceMinutes),
     stored: true,
   };
 }
@@ -66,7 +76,10 @@ export interface CourseMetrics {
   gradePercent: number | null;
   letterGrade: string | null;
   attendancePercent: number | null;
-  attendance: { present: number; absent: number; late: number; total: number };
+  /** total = sessions that count (present + late + absent); excused and unmarked are left out. */
+  attendance: AttendanceCounts;
+  /** Current run of absences in this course (newest marked sessions). */
+  absenceStreak: number;
   assignmentsPublished: number;
   assignmentsSubmitted: number;
   missingCount: number;
@@ -82,7 +95,9 @@ export interface StudentMetrics {
   studentId: string;
   courses: CourseMetrics[];
   averageGrade: number | null;
-  attendance: { present: number; absent: number; late: number; total: number; percent: number | null };
+  attendance: AttendanceCounts & { percent: number | null };
+  /** Longest current absence streak across the student's courses, and where. */
+  absenceStreak: { count: number; courseId: string | null; courseTitle: string | null };
   missing: WorkItem[];
   late: WorkItem[];
   recentMissingCount: number;
@@ -156,7 +171,7 @@ export async function computeStudentMetrics(opts: {
       supabaseAdmin.from("quizzes").select("id, course_id").in("course_id", part).range(from, to)
     ),
     fetchAllIn<Row>(courseIds, (part, from, to) =>
-      supabaseAdmin.from("attendance").select("course_id, student_id, status").in("course_id", part).range(from, to)
+      supabaseAdmin.from("attendance").select("course_id, student_id, status, session_date").in("course_id", part).range(from, to)
     ),
     fetchAllIn<Row>(studentIds, (part, from, to) =>
       supabaseAdmin
@@ -213,15 +228,16 @@ export async function computeStudentMetrics(opts: {
     const key = `${at.quiz_id}:${at.student_id}`;
     if (!latestAttempt.has(key)) latestAttempt.set(key, at);
   }
-  const attendanceByKey = new Map<string, { present: number; absent: number; late: number; total: number }>();
+  // One definition of attendance everywhere (lib/attendance.ts): present +
+  // late attended, excused left out, unmarked sessions not counted.
+  const attendanceByKey = new Map<string, AttendanceCounts>();
+  const attendanceRowsByKey = new Map<string, Row[]>();
   for (const r of attendance) {
     const key = `${r.course_id}:${r.student_id}`;
-    const agg = attendanceByKey.get(key) ?? { present: 0, absent: 0, late: 0, total: 0 };
-    if (r.status === "present") agg.present += 1;
-    else if (r.status === "absent") agg.absent += 1;
-    else if (r.status === "late") agg.late += 1;
-    agg.total += 1;
-    attendanceByKey.set(key, agg);
+    attendanceByKey.set(key, addAttendance(attendanceByKey.get(key) ?? emptyAttendanceCounts(), r.status));
+    const list = attendanceRowsByKey.get(key) ?? [];
+    list.push(r);
+    attendanceRowsByKey.set(key, list);
   }
 
   const windowStart = now.getTime() - RECENT_WORK_WINDOW_DAYS * 86400000;
@@ -232,7 +248,8 @@ export async function computeStudentMetrics(opts: {
       studentId,
       courses: [],
       averageGrade: null,
-      attendance: { present: 0, absent: 0, late: 0, total: 0, percent: null },
+      attendance: { ...emptyAttendanceCounts(), percent: null },
+      absenceStreak: { count: 0, courseId: null, courseTitle: null },
       missing: [],
       late: [],
       recentMissingCount: 0,
@@ -254,7 +271,9 @@ export async function computeStudentMetrics(opts: {
     let submittedCount = 0;
     let missingCount = 0;
     let lateCount = 0;
-    const courseAssignments = assignmentsByCourse.get(courseId) ?? [];
+    // An assignment whose start date hasn't come yet can't be missing, late
+    // or counted against the student (at-risk, digests, progress reports).
+    const courseAssignments = (assignmentsByCourse.get(courseId) ?? []).filter((a) => !isNotOpenYet(a, now.getTime()));
     for (const a of courseAssignments) {
       const key = `${a.id}:${studentId}`;
       const sub = subByKey.get(key);
@@ -307,8 +326,10 @@ export async function computeStudentMetrics(opts: {
       qPossible += total;
     }
 
-    const att = attendanceByKey.get(`${courseId}:${studentId}`) ?? { present: 0, absent: 0, late: 0, total: 0 };
-    const attendancePercent = att.total > 0 ? ((att.present + att.late) / att.total) * 100 : null;
+    const att = attendanceByKey.get(`${courseId}:${studentId}`) ?? emptyAttendanceCounts();
+    const attendancePercent = attendancePercentOf(att);
+    const streak = absenceStreak(attendanceRowsByKey.get(`${courseId}:${studentId}`) ?? []);
+    if (streak > metrics.absenceStreak.count) metrics.absenceStreak = { count: streak, courseId, courseTitle };
     const academic = aPossible + qPossible > 0 ? ((aEarned + qEarned) / (aPossible + qPossible)) * 100 : null;
     const weight = Number(course?.attendance_weight_percent ?? 0);
     const overall =
@@ -324,6 +345,7 @@ export async function computeStudentMetrics(opts: {
       letterGrade: percentToLetterGrade(overall),
       attendancePercent: attendancePercent !== null ? round1(attendancePercent) : null,
       attendance: att,
+      absenceStreak: streak,
       assignmentsPublished: courseAssignments.length,
       assignmentsSubmitted: submittedCount,
       missingCount,
@@ -334,14 +356,15 @@ export async function computeStudentMetrics(opts: {
     metrics.attendance.present += att.present;
     metrics.attendance.absent += att.absent;
     metrics.attendance.late += att.late;
+    metrics.attendance.excused += att.excused;
     metrics.attendance.total += att.total;
   }
 
   for (const m of result.values()) {
     const graded = m.courses.map((c) => c.gradePercent).filter((g): g is number => g !== null);
     m.averageGrade = graded.length > 0 ? round1(graded.reduce((s, g) => s + g, 0) / graded.length) : null;
-    m.attendance.percent =
-      m.attendance.total > 0 ? round1(((m.attendance.present + m.attendance.late) / m.attendance.total) * 100) : null;
+    const pct = attendancePercentOf(m.attendance);
+    m.attendance.percent = pct !== null ? round1(pct) : null;
     m.courses.sort((a, b) => a.courseTitle.localeCompare(b.courseTitle));
     m.missing.sort((a, b) => (b.dueDate ?? "").localeCompare(a.dueDate ?? ""));
     m.late.sort((a, b) => (b.dueDate ?? "").localeCompare(a.dueDate ?? ""));
@@ -376,13 +399,15 @@ export async function computeStudentMetrics(opts: {
   return result;
 }
 
-export type RiskRule = "grade" | "attendance" | "missing_late" | "inactive";
+export type RiskRule = "grade" | "attendance" | "absences" | "missing_late" | "inactive";
 
 export interface RiskFlag {
   rule: RiskRule;
   label: string;
   /** The numbers behind `label`, so it can be worded in another language. */
   params?: Record<string, number>;
+  /** Course the flag is about, when it is about one (absences). */
+  course?: string;
 }
 
 export function riskFlags(m: StudentMetrics, t: RiskThresholds, now: Date = new Date()): RiskFlag[] {
@@ -392,6 +417,14 @@ export function riskFlags(m: StudentMetrics, t: RiskThresholds, now: Date = new 
   }
   if (m.attendance.percent !== null && m.attendance.percent < t.minAttendancePercent) {
     flags.push({ rule: "attendance", label: `Attendance ${m.attendance.percent}% (below ${t.minAttendancePercent}%)`, params: { percent: m.attendance.percent, target: t.minAttendancePercent } });
+  }
+  if (m.absenceStreak.count >= t.maxConsecutiveAbsences) {
+    flags.push({
+      rule: "absences",
+      label: `${m.absenceStreak.count} absences in a row${m.absenceStreak.courseTitle ? ` (${m.absenceStreak.courseTitle})` : ""}`,
+      params: { count: m.absenceStreak.count, target: t.maxConsecutiveAbsences },
+      course: m.absenceStreak.courseTitle ?? undefined,
+    });
   }
   const recent = m.recentMissingCount + m.recentLateCount;
   if (recent >= t.maxMissingOrLate) {

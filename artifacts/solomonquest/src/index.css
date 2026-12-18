@@ -670,3 +670,15 @@ html:focus-within { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
   .sq-dock, .sq-dock * { transition: none !important; animation: none !important; }
 }
+
+/* SOP hub print: just the procedure. The role layouts' sidebars, top bars,
+   bottom tab bar and floating widgets are hidden, and scroll containers are
+   opened up so long procedures print on every page. */
+@media print {
+  body:has(.sq-sops) :is(aside, header):not(.sq-sops *),
+  body:has(.sq-sops) .fixed:not(.sq-sops *) { display: none !important; }
+  body:has(.sq-sops) :is(main, .h-screen, .min-h-screen) { overflow: visible !important; height: auto !important; min-height: 0 !important; }
+  body:has(.sq-sops) main > div { padding: 0 !important; max-width: none !important; }
+  .sq-sops .sq-card { box-shadow: none !important; border-color: #d4cfc4 !important; }
+  .sq-sops { color: #000; }
+}

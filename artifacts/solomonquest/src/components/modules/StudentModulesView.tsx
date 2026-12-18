@@ -38,6 +38,7 @@ import {
   type ModuleItem,
   type ModulesResponse,
 } from "./api";
+import { formatScheduleDate } from "@/components/assignments/Schedule";
 import { t } from "@/i18n";
 
 const itemIcon = { lesson: BookOpen, assignment: ClipboardList, quiz: FileQuestion } as const;
@@ -120,7 +121,9 @@ export function StudentModulesView({
 
 /** Why something is locked, in the student's language (the API's own
  *  lockReason text is English). */
-function lockText(x: { lockTitle?: string | null; lockReason?: string | null }): string {
+function lockText(x: { lockTitle?: string | null; lockReason?: string | null; opensAt?: string | null }): string {
+  // Not open yet (start date): "Opens Mon, Dec 21, 9:00 AM".
+  if (x.opensAt) return t("assignment.schedule.opens", { date: formatScheduleDate(x.opensAt) });
   return x.lockTitle ? t("course.modules.finishFirst", { title: x.lockTitle }) : t("course.modules.locked");
 }
 
@@ -227,7 +230,7 @@ function ModuleOutline({
                       <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
                         <Icon className="h-3 w-3" /> {t(itemLabelKey[item.itemType])}
                         {item.hasVideo && <><span>·</span><Video className="h-3 w-3" /> {t("course.modules.video")}</>}
-                        {item.locked && (item.lockTitle || item.lockReason) && <span className="basis-full sm:basis-auto">· {lockText(item)}</span>}
+                        {item.locked && (item.lockTitle || item.lockReason || item.opensAt) && <span className="basis-full sm:basis-auto">· {lockText(item)}</span>}
                       </span>
                     </span>
                     {!item.locked && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}

@@ -33,6 +33,7 @@ import {
   MessageSquare,
   AlertTriangle,
   Library,
+  BookOpenCheck,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useGetMySchool, useGetMyCourses } from "@workspace/api-client-react";
@@ -72,6 +73,7 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
     { href: "/dashboard/teacher/reminders", label: t("nav.reminders"), icon: AlarmClock, exact: false },
     { href: "/dashboard/teacher/question-banks", label: t("nav.questionBanks"), icon: Library, exact: false },
     { href: "/chat", label: t("nav.chat"), icon: MessageSquare, exact: false },
+    { href: "/sops", label: t("nav.sops"), icon: BookOpenCheck, exact: false },
     { href: "/help", label: t("nav.helpCenter"), icon: HelpCircle, exact: false },
   ];
 

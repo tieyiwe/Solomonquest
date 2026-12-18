@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
@@ -102,13 +103,10 @@ router.get(
       courseTitle: s.assignments?.courses?.title ?? null,
     }));
 
-    const attendanceRows = attendanceRes.data ?? [];
-    const attendanceSummary = {
-      present: attendanceRows.filter((a) => a.status === "present").length,
-      absent: attendanceRows.filter((a) => a.status === "absent").length,
-      late: attendanceRows.filter((a) => a.status === "late").length,
-      total: attendanceRows.length,
-    };
+    // Same definition as the at-risk list (lib/attendance.ts).
+    const counts = tallyAttendance(attendanceRes.data ?? []);
+    const pct = attendancePercentOf(counts);
+    const attendanceSummary = { ...counts, percent: pct === null ? null : Math.round(pct * 10) / 10 };
 
     const tuition = (tuitionRes.data ?? []).map((t) => ({
       id: t.id,
