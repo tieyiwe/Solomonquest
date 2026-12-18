@@ -13,9 +13,22 @@ import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
  * index.html, the Supabase project (REST, storage, realtime websocket),
  * Google Fonts, Jitsi/YouTube/Vimeo frames, and images or videos from any
  * https address (school logos, avatars and lesson media live anywhere).
- * frame-ancestors can't be set from a meta tag; set it as a header on the
- * host if it ever supports headers.
+ * frame-ancestors can't be set from a meta tag and the static host sends no
+ * headers, so production builds also get FRAME_GUARD: a page framed by
+ * another site (clickjacking: a hidden "Delete" or "Approve" button under
+ * the attacker's own page) hides itself. Same-site framing is unaffected.
+ * Set `frame-ancestors 'self'` as a real header too if the host ever
+ * supports headers.
  */
+const FRAME_GUARD = `(function () {
+        // Clickjacking guard (see vite.config.ts): hide the app inside another site's frame.
+        if (window.self === window.top) return;
+        try {
+          if (window.top.location.origin === window.location.origin) return;
+        } catch (e) {}
+        document.documentElement.style.display = "none";
+      })();`;
+
 function contentSecurityPolicy(): Plugin {
   let env: Record<string, string> = {};
   return {
@@ -26,7 +39,9 @@ function contentSecurityPolicy(): Plugin {
     },
     transformIndexHtml: {
       order: "post",
-      handler(html) {
+      handler(source) {
+        // The guard goes first in <head>, so it runs before anything else.
+        const html = source.replace(/(<meta charset[^>]*>)/i, `$1\n    <script>${FRAME_GUARD}</script>`);
         const inlineHashes = Array.from(html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g))
           .map((m) => m[1])
           .filter((code) => code.trim())
