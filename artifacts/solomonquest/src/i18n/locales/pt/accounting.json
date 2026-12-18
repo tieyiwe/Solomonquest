@@ -385,7 +385,7 @@
     "charge": "Cobrança",
     "chargesHint": "Cada cobrança de mensalidade e matrícula, com o que já foi pago (dinheiro, transferência, Zelle, cartão, descontos). Os mesmos valores da Contabilidade e do extrato do aluno.",
     "chargesTitle": "Cobranças dos alunos",
-    "collected": "Recebido",
+    "collected": "Pago ou com desconto",
     "filter": {
       "all": "Todos",
       "outstanding": "Em aberto",
@@ -403,7 +403,7 @@
     "noPaymentsTitle": "Nenhuma cobrança ainda",
     "openAccounting": "Abrir Contabilidade",
     "outstanding": "Em aberto",
-    "paid": "Pago",
+    "paid": "Pago ou com desconto",
     "recordPayment": "Registrar pagamento",
     "remaining": "Restante",
     "search": "Buscar aluno ou cobrança",

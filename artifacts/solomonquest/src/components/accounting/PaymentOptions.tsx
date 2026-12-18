@@ -104,7 +104,7 @@ function Option({ icon: Icon, label, value, tone }: { icon: typeof CreditCard; l
     <li className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 min-w-0">
       <span className="flex items-center gap-2 min-w-0">
         <Icon className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 break-words">{label}</span>
       </span>
       <Badge variant="secondary" className={`${tone} shrink-0`}>{value}</Badge>
     </li>

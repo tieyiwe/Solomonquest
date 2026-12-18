@@ -385,7 +385,7 @@
     "charge": "Charge",
     "chargesHint": "Every tuition and registration charge, with what has been paid so far (cash, bank transfer, Zelle, card, discounts). The same figures as Accounting and the student's statement.",
     "chargesTitle": "Student charges",
-    "collected": "Collected",
+    "collected": "Paid or discounted",
     "filter": {
       "all": "All",
       "outstanding": "Unpaid",
@@ -403,7 +403,7 @@
     "noPaymentsTitle": "No charges yet",
     "openAccounting": "Open Accounting",
     "outstanding": "Outstanding",
-    "paid": "Paid",
+    "paid": "Paid or discounted",
     "recordPayment": "Record payment",
     "remaining": "Remaining",
     "search": "Search student or charge",

@@ -385,7 +385,7 @@
     "charge": "Deni",
     "chargesHint": "Kila deni la ada ya masomo na usajili, pamoja na kilicholipwa hadi sasa (taslimu, uhamisho wa benki, Zelle, kadi, punguzo). Takwimu zilezile za Uhasibu na taarifa ya mwanafunzi.",
     "chargesTitle": "Madeni ya wanafunzi",
-    "collected": "Kilichokusanywa",
+    "collected": "Imelipwa au punguzo",
     "filter": {
       "all": "Zote",
       "outstanding": "Hazijalipwa",
@@ -403,7 +403,7 @@
     "noPaymentsTitle": "Bado hakuna madeni",
     "openAccounting": "Fungua Uhasibu",
     "outstanding": "Kinachodaiwa",
-    "paid": "Kilicholipwa",
+    "paid": "Imelipwa au punguzo",
     "recordPayment": "Rekodi malipo",
     "remaining": "Kilichobaki",
     "search": "Tafuta mwanafunzi au deni",

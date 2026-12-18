@@ -385,7 +385,7 @@
     "charge": "Montant dû",
     "chargesHint": "Chaque montant dû (scolarité et inscription), avec ce qui a déjà été payé (espèces, virement, Zelle, carte, remises). Les mêmes chiffres que Comptabilité et le relevé de l'élève.",
     "chargesTitle": "Montants dus par élève",
-    "collected": "Encaissé",
+    "collected": "Payé ou remisé",
     "filter": {
       "all": "Tous",
       "outstanding": "Impayés",
@@ -403,7 +403,7 @@
     "noPaymentsTitle": "Aucun montant dû pour l'instant",
     "openAccounting": "Ouvrir Comptabilité",
     "outstanding": "Restant dû",
-    "paid": "Payé",
+    "paid": "Payé ou remisé",
     "recordPayment": "Enregistrer un paiement",
     "remaining": "Reste à payer",
     "search": "Rechercher un élève ou un montant",

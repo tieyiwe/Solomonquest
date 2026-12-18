@@ -385,7 +385,7 @@
     "charge": "Cargo",
     "chargesHint": "Cada cargo de colegiatura e inscripción, con lo pagado hasta ahora (efectivo, transferencia, Zelle, tarjeta, descuentos). Las mismas cifras que Contabilidad y el estado de cuenta del estudiante.",
     "chargesTitle": "Cargos de los estudiantes",
-    "collected": "Cobrado",
+    "collected": "Pagado o descontado",
     "filter": {
       "all": "Todos",
       "outstanding": "Sin pagar",
@@ -403,7 +403,7 @@
     "noPaymentsTitle": "Aún no hay cargos",
     "openAccounting": "Abrir Contabilidad",
     "outstanding": "Pendiente",
-    "paid": "Pagado",
+    "paid": "Pagado o descontado",
     "recordPayment": "Registrar pago",
     "remaining": "Restante",
     "search": "Buscar estudiante o cargo",
