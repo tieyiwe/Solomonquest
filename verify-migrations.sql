@@ -403,7 +403,20 @@ select * from (values
       where table_schema='public' and table_name='quizzes' and column_name='open_notified_at')
     and exists (select 1 from pg_constraint where conname='assignments_available_before_due' and convalidated)
     and exists (select 1 from pg_constraint where conname='quizzes_available_before_due' and convalidated)
-    and exists (select 1 from pg_proc where proname='scheduled_work_due' and prosrc like '%open_notified_at%'))
+    and exists (select 1 from pg_proc where proname='scheduled_work_due' and prosrc like '%open_notified_at%')),
+  ('schema-drift-fixes-2.sql: forum posted_by + resource file_url/external_url/section/category/visible_to + video_sessions.started_by',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='forum_topics' and column_name='posted_by')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='forum_comments' and column_name='posted_by')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='course_resources' and column_name='section')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='school_resources' and column_name='visible_to')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='video_sessions' and column_name='started_by')
+    and exists (select 1 from pg_constraint where conname='school_resources_resource_type_check'
+      and pg_get_constraintdef(oid) like '%image%'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

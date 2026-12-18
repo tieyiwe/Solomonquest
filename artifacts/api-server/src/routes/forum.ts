@@ -22,6 +22,31 @@ const CONTENT_MAX_LENGTH = 10000;
 // never has to guard against a missing key.
 const REACTION_TYPES = ["like", "heart", "celebrate"] as const;
 
+/**
+ * Sets the caller's one reaction on a topic or comment. Not an upsert:
+ * the "one per user" rule is enforced by PARTIAL unique indexes
+ * (forum-reaction-indexes.sql), which ON CONFLICT (PostgREST's on_conflict)
+ * cannot target, so an upsert failed every time. A concurrent first
+ * reaction that loses the insert race (23505) updates the winner's row.
+ */
+async function saveReaction(
+  existingId: string | undefined,
+  row: { topic_id: string | null; comment_id: string | null; user_id: string; reaction: string }
+): Promise<{ message: string } | null> {
+  if (existingId) {
+    const { error } = await supabaseAdmin.from("forum_reactions").update({ reaction: row.reaction }).eq("id", existingId);
+    return error;
+  }
+  const { error } = await supabaseAdmin.from("forum_reactions").insert(row);
+  if (error?.code !== "23505") return error;
+  let retry = supabaseAdmin.from("forum_reactions").update({ reaction: row.reaction }).eq("user_id", row.user_id);
+  retry = row.comment_id
+    ? retry.eq("comment_id", row.comment_id).is("topic_id", null)
+    : retry.eq("topic_id", row.topic_id!).is("comment_id", null);
+  const { error: retryError } = await retry;
+  return retryError;
+}
+
 function emptyReactionCounts(): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const type of REACTION_TYPES) counts[type] = 0;
@@ -773,15 +798,12 @@ router.post(
         return;
       }
     } else {
-      const { error: upsertError } = await supabaseAdmin.from("forum_reactions").upsert(
-        {
-          topic_id: topicId,
-          comment_id: null,
-          user_id: req.userId,
-          reaction,
-        },
-        { onConflict: "topic_id,user_id" }
-      );
+      const upsertError = await saveReaction(existing?.id as string | undefined, {
+        topic_id: topicId as string,
+        comment_id: null,
+        user_id: req.userId!,
+        reaction,
+      });
       if (upsertError) {
         res.status(400).json({ error: upsertError.message });
         return;
@@ -864,15 +886,12 @@ router.post(
         return;
       }
     } else {
-      const { error: upsertError } = await supabaseAdmin.from("forum_reactions").upsert(
-        {
-          topic_id: null,
-          comment_id: commentId,
-          user_id: req.userId,
-          reaction,
-        },
-        { onConflict: "comment_id,user_id" }
-      );
+      const upsertError = await saveReaction(existing?.id as string | undefined, {
+        topic_id: null,
+        comment_id: commentId as string,
+        user_id: req.userId!,
+        reaction,
+      });
       if (upsertError) {
         res.status(400).json({ error: upsertError.message });
         return;

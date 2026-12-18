@@ -278,13 +278,22 @@ router.post("/parent-digest/send-now", requireAuth, async (req: AuthenticatedReq
   // forward within the window, even across server instances.
   const now = new Date();
   const cutoff = new Date(now.getTime() - SEND_NOW_INTERVAL_MS).toISOString();
-  const { data: claimed, error: claimError } = await supabaseAdmin
-    .from("school_digest_settings")
-    .update({ last_manual_send_at: now.toISOString() })
-    .eq("school_id", schoolId)
-    .or(`last_manual_send_at.is.null,last_manual_send_at.lt.${cutoff}`)
-    .select("school_id")
-    .maybeSingle();
+  // Two plain conditional updates rather than one or=() filter: PostgREST
+  // re-applies an or=() filter to the RETURNING rows (the NEW values), which
+  // never match "null or older than the cutoff", so no claim ever succeeded.
+  const claim = (narrow: (q: any) => any) =>
+    narrow(
+      supabaseAdmin
+        .from("school_digest_settings")
+        .update({ last_manual_send_at: now.toISOString() })
+        .eq("school_id", schoolId)
+    )
+      .select("school_id")
+      .maybeSingle();
+  let { data: claimed, error: claimError } = await claim((q) => q.is("last_manual_send_at", null));
+  if (!claimed && !claimError) {
+    ({ data: claimed, error: claimError } = await claim((q) => q.lt("last_manual_send_at", cutoff)));
+  }
   if (claimError) {
     res.status(500).json({ error: claimError.message });
     return;
