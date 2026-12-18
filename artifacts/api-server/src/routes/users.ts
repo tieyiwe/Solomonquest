@@ -117,14 +117,16 @@ router.put("/users/me/join-school", requireAuth, async (req: AuthenticatedReques
     return;
   }
 
-  // Verify the school exists
+  // Verify the school exists and is open: an archived (deleted) or suspended
+  // school is no more joinable than a missing one (the public list hides
+  // both, and joining one left the account stuck in a locked school).
   const { data: school, error: schoolErr } = await supabaseAdmin
     .from("schools")
-    .select("id, name")
+    .select("id, name, is_active, deleted_at")
     .eq("id", schoolId)
     .single();
 
-  if (schoolErr || !school) {
+  if (schoolErr || !school || school.is_active === false || school.deleted_at) {
     res.status(404).json({ error: "School not found" });
     return;
   }
@@ -144,7 +146,7 @@ router.put("/users/me/join-school", requireAuth, async (req: AuthenticatedReques
   // This route makes the caller a student of the school. A school-less
   // super_admin would be silently demoted, and an admin must not be able
   // to self-attach to an arbitrary school, so both are refused.
-  if (profile?.role === "super_admin" || profile?.role === "admin") {
+  if (profile?.role === "super_admin" || profile?.role === "admin" || profile?.role === "platform_supervisor") {
     res.status(403).json({ error: "Admin accounts can't join a school as a student. Ask the platform administrator to assign you to a school." });
     return;
   }
@@ -742,6 +744,15 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
       return;
     }
 
+    // The school owner keeps their admin role: another admin demoting them
+    // would take the school over without the owner's consent (ownership is
+    // only ever handed over by the owner, POST /schools/:id/transfer-ownership).
+    const { data: school } = await supabaseAdmin.from("schools").select("owner_id").eq("id", req.schoolId ?? "").maybeSingle();
+    if (school?.owner_id && school.owner_id === id) {
+      res.status(403).json({ error: "The school owner's role can't be changed. The owner can transfer ownership first.", code: "owner_role" });
+      return;
+    }
+
     if (id === req.userId) {
       res.status(403).json({ error: "You cannot change your own role" });
       return;
@@ -914,6 +925,29 @@ router.post("/users/admin/reset-password", requireAuth, async (req: Authenticate
     // access.
     if (targetProfile.role === "super_admin") {
       res.status(403).json({ error: "Only a super admin can set a super admin's password" });
+      return;
+    }
+
+    // The same takeover, one step removed: the school's owner, another
+    // admin (only the owner may set an admin's password), or someone who
+    // also belongs to another school (their password opens that school too,
+    // where this admin has no say). They can still be sent a reset email
+    // (POST /users/:id/reset-password).
+    const { data: school } = await supabaseAdmin.from("schools").select("owner_id").eq("id", req.schoolId ?? "").maybeSingle();
+    const callerIsOwner = !!school?.owner_id && school.owner_id === req.userId;
+    if (school?.owner_id === user_id || (targetProfile.role === "admin" && !callerIsOwner)) {
+      res.status(403).json({ error: "Only the school owner or a platform administrator can set this person's password. Send them a reset email instead.", code: "password_set_not_allowed" });
+      return;
+    }
+    let memberships: Awaited<ReturnType<typeof listMemberships>>;
+    try {
+      memberships = await listMemberships(String(user_id));
+    } catch {
+      res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+      return;
+    }
+    if (memberships.some((m) => m.schoolId !== req.schoolId)) {
+      res.status(403).json({ error: "This person also belongs to another school. Send them a reset email instead.", code: "password_set_not_allowed" });
       return;
     }
   }

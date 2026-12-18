@@ -653,7 +653,8 @@ function UserTable({
           toast.success(t("admin.users.roleUpdated"));
           queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
         },
-        onError: (err: any) => toast.error(err.message || t("admin.users.roleFailed")),
+        onError: (err: any) =>
+          toast.error(err?.data?.code === "owner_role" ? t("admin.users.ownerRoleLocked") : err.message || t("admin.users.roleFailed")),
       }
     );
   };

@@ -44,6 +44,8 @@
   "failedToApproveDomain": "Failed to approve domain",
   "failedToSend": "Failed to send",
   "failedToStartViewAsSession": "Failed to start view-as session",
+  "viewAsOtherSchoolMember": "This person also belongs to another school, so only a platform administrator can view as them.",
+  "viewAsSchoolOwner": "Only a platform administrator can view as the school owner.",
   "noUsersYet": "no users yet",
   "failedToFetchDashboard": "Failed to fetch dashboard",
   "platformAdminSections": "Platform admin sections",

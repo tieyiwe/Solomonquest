@@ -8,7 +8,7 @@ export const RESERVED_SLUGS = new Set([
   "schools", "dashboard", "admin", "super_admin", "teacher", "student", "parent",
   "chat", "forum", "invite", "messages", "calendar", "settings", "notifications",
   "profile", "transcript", "transcripts", "help", "assets", "static",
-  "verify", "certificates", "reports",
+  "verify", "certificates", "reports", "applications", "sops", "receipts",
 ]);
 
 export function isReservedSlug(slug: string): boolean {

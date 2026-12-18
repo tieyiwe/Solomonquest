@@ -258,7 +258,14 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
   const now = new Date();
   const thresholds = await getRiskThresholds(student.school_id as string | null);
   const metrics = (
-    await computeStudentMetrics({ courseIds, studentIds: [studentId], loginLookbackDays: 90, now })
+    await computeStudentMetrics({
+      courseIds,
+      studentIds: [studentId],
+      loginLookbackDays: 90,
+      now,
+      // The student's / a parent's own report: quiz scores the teacher holds back don't count yet.
+      heldQuizScores: role === "student" || role === "parent" ? "exclude" : "include",
+    })
   ).get(studentId);
 
   // Teacher names for each course.

@@ -413,7 +413,8 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
     // (where a course has set one) an attendance weighting.
     const courses = await Promise.all(
       Object.values(courseMap).map(async (c: any) => {
-        const breakdown = await computeCourseGrade(c.id, student_id as string);
+        // The student's own transcript: quiz scores the teacher holds back don't count yet.
+        const breakdown = await computeCourseGrade(c.id, student_id as string, { heldQuizScores: userId === student_id ? "exclude" : "include" });
         c.courseAverage = breakdown.overallPercent;
         c.academicPercent = breakdown.academicPercent;
         c.attendancePercent = breakdown.attendancePercent;

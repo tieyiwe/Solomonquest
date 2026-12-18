@@ -4,12 +4,14 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import pinoHttp from "pino-http";
 import compression from "compression";
+import { createHash } from "node:crypto";
 import router from "./routes";
 import stripeWebhookRouter from "./routes/stripe-webhook";
 import { logger } from "./lib/logger";
 import { maybeCatchUpScheduledJobs } from "./lib/scheduledJobs";
 import { invalidateSchoolCaches } from "./lib/ttlCache";
 import { deletedProgramGate } from "./lib/deletedPrograms";
+import { verifyAccessToken } from "./lib/verifyToken";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -45,14 +47,21 @@ app.use(
 // this only picks the counter, requireAuth still checks the token), and
 // anonymous ones per IP. A forged `sub` buys nothing but a 401, and
 // apiIpCeiling below still caps any single IP.
+//
+// The counter is the `sub` plus a digest of the token's signature: a token
+// forged with someone else's user id (ids show up in chat, forum and class
+// lists) lands on its own counter, so it can't use up the real person's
+// budget and lock them out. Each real session token has one counter; the
+// per-IP ceiling bounds anyone minting many.
 function bearerSubject(req: Request): string | null {
   const h = req.headers.authorization;
   if (!h || !h.startsWith("Bearer ")) return null;
   const parts = h.slice(7).split(".");
-  if (parts.length !== 3 || parts[1].length > 4096) return null;
+  if (parts.length !== 3 || parts[1].length > 4096 || parts[2].length > 1024) return null;
   try {
     const sub = (JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8")) as { sub?: unknown }).sub;
-    return typeof sub === "string" && sub.length > 0 && sub.length <= 64 ? sub : null;
+    if (typeof sub !== "string" || sub.length === 0 || sub.length > 64) return null;
+    return `${sub}:${createHash("sha256").update(parts[2]).digest("base64url").slice(0, 16)}`;
   } catch {
     return null;
   }
@@ -60,6 +69,19 @@ function bearerSubject(req: Request): string | null {
 const userOrIp = (req: Request): string => {
   const sub = bearerSubject(req);
   return sub ? `user:${sub}` : `ip:${req.ip}`;
+};
+// The small per-account budgets below (accepting invitations, sending
+// email, applications, file conversion, translation) are counted per
+// VERIFIED account across all of its sessions: an unverifiable token counts
+// against its IP instead, so nobody can spend someone else's budget. These
+// paths are rare, so the extra token check costs little.
+const verifiedUserOrIp = async (req: Request): Promise<string> => {
+  const h = req.headers.authorization;
+  if (h && h.startsWith("Bearer ") && bearerSubject(req)) {
+    const verified = await verifyAccessToken(h.slice(7)).catch(() => null);
+    if (verified) return `user:${verified.id}`;
+  }
+  return `ip:${req.ip}`;
 };
 const rateLimitedJson = { error: "Too many requests. Please wait a few minutes and try again." };
 const apiLimiter = rateLimit({ windowMs: 1 * 60 * 1000, max: 300, keyGenerator: userOrIp, message: rateLimitedJson });
@@ -78,7 +100,7 @@ const certificateVerifyLimiter = rateLimit({
 // tight per-account budget costs nobody anything and slows token guessing
 // (per account, not per IP: a class accepting invites together in the
 // school's computer lab shares one IP).
-const accountChangeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, keyGenerator: userOrIp, message: { error: "Too many requests. Please wait a few minutes and try again." } });
+const accountChangeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, keyGenerator: verifiedUserOrIp, message: { error: "Too many requests. Please wait a few minutes and try again." } });
 const ACCOUNT_CHANGE_PATHS = [/^\/invitations\/accept\/[^/]+\/?$/, /^\/users\/me\/join-school\/?$/, /^\/admin\/impersonate\/[^/]+\/?$/];
 // The public transcript-verify endpoint (no auth) takes a transcript share
 // code (8 symbols from 32 = 40 bits, see lib/transcriptShares.ts). This
@@ -103,11 +125,11 @@ function limitWrites(limiter: ReturnType<typeof rateLimit>, paths: RegExp[]) {
   };
 }
 const tooMany = { error: "Too many requests. Please wait a few minutes and try again." };
-const emailSendingLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 60, keyGenerator: userOrIp, message: tooMany });
-const publicSubmissionLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyGenerator: userOrIp, message: tooMany });
-const heavyWorkLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, keyGenerator: userOrIp, message: tooMany });
+const emailSendingLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 60, keyGenerator: verifiedUserOrIp, message: tooMany });
+const publicSubmissionLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyGenerator: verifiedUserOrIp, message: tooMany });
+const heavyWorkLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, keyGenerator: verifiedUserOrIp, message: tooMany });
 // Chat translation: a screenful per request; generous for scrolling, but caps paid model calls.
-const chatTranslateLimiter = rateLimit({ windowMs: 60 * 1000, max: 40, keyGenerator: userOrIp, message: tooMany });
+const chatTranslateLimiter = rateLimit({ windowMs: 60 * 1000, max: 40, keyGenerator: verifiedUserOrIp, message: tooMany });
 const EMAIL_SENDING_PATHS = [
   /^\/invitations(\/bulk)?\/?$/,
   /^\/invitations\/[^/]+\/send\/?$/,

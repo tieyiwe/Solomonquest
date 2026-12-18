@@ -40,6 +40,8 @@ export async function startImpersonation(userId: string): Promise<void> {
 
   if (!impersonateRes.ok) {
     const body = await impersonateRes.json().catch(() => ({}));
+    if (body.code === "other_school_member") throw new Error(t("superAdmin.viewAsOtherSchoolMember"));
+    if (body.code === "school_owner") throw new Error(t("superAdmin.viewAsSchoolOwner"));
     throw new Error(body.error ?? t("superAdmin.failedToStartViewAsSession"));
   }
 

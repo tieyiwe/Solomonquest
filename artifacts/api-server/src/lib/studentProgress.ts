@@ -142,6 +142,8 @@ export async function computeStudentMetrics(opts: {
   studentIds?: string[];
   loginLookbackDays?: number;
   now?: Date;
+  /** "exclude" for a student's / parent's own view: held quiz scores don't count yet (gradingEngine CourseGradeOptions). */
+  heldQuizScores?: "include" | "exclude";
 }): Promise<Map<string, StudentMetrics>> {
   const now = opts.now ?? new Date();
   const result = new Map<string, StudentMetrics>();
@@ -172,8 +174,8 @@ export async function computeStudentMetrics(opts: {
       supabaseAdmin.from("assignments").select("*").in("course_id", part).eq("is_published", true).range(from, to)
     ),
     fetchAllIn<Row>(courseIds, (part, from, to) =>
-      supabaseAdmin.from("quizzes").select("id, course_id").in("course_id", part).range(from, to)
-    ),
+      supabaseAdmin.from("quizzes").select("*").in("course_id", part).range(from, to)
+    ).then((rows) => (opts.heldQuizScores === "exclude" ? rows.filter((q) => q.release_scores_immediately === true) : rows)),
     fetchAllIn<Row>(courseIds, (part, from, to) =>
       supabaseAdmin.from("attendance").select("course_id, student_id, status, session_date").in("course_id", part).range(from, to)
     ),

@@ -1609,6 +1609,7 @@
     "resetSent": "Correo de restablecimiento enviado a {{name}}",
     "resetTitle": "¿Enviar restablecimiento de contraseña?",
     "roleFailed": "No se pudo actualizar el rol",
+    "ownerRoleLocked": "No se puede cambiar el rol del propietario de la escuela. Primero el propietario debe transferir la propiedad (Zona de peligro).",
     "roleUpdated": "Rol actualizado",
     "rowsReady_one": "{{file}}: {{count}} fila lista para importar.",
     "rowsReady_other": "{{file}}: {{count}} filas listas para importar.",

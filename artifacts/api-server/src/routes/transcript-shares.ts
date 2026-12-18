@@ -237,7 +237,15 @@ router.delete("/transcripts/shares/:id", requireAuth, async (req: AuthenticatedR
 
 // ─── Public transcript built for a share ─────────────────────────────────────
 
-async function buildSharedTranscript(studentId: string) {
+/**
+ * `scopeSchoolId` limits the transcript to one school's records. A share the
+ * student made covers all of their schools (their own transcript page shows
+ * them all); one a school admin made covers only the school it was made in,
+ * exactly what that admin sees (GET /transcript/:id) — otherwise an admin
+ * could read a student's grades from another school through a share code.
+ */
+async function buildSharedTranscript(studentId: string, scopeSchoolId: string | null = null) {
+  const inScope = (schoolId: unknown) => scopeSchoolId === null || schoolId === scopeSchoolId;
   const [{ data: profile }, { data: rows }] = await Promise.all([
     supabaseAdmin
       .from("profiles")
@@ -251,8 +259,9 @@ async function buildSharedTranscript(studentId: string) {
   ]);
   if (!profile) return null;
 
-  const { data: school } = profile.school_id
-    ? await supabaseAdmin.from("schools").select("name").eq("id", profile.school_id as string).maybeSingle()
+  const schoolOfRecord = scopeSchoolId ?? (profile.school_id as string | null);
+  const { data: school } = schoolOfRecord
+    ? await supabaseAdmin.from("schools").select("name").eq("id", schoolOfRecord).maybeSingle()
     : { data: null };
 
   const lastGradedByCourse = new Map<string, string | null>();
@@ -264,13 +273,15 @@ async function buildSharedTranscript(studentId: string) {
   const courseIds = Array.from(lastGradedByCourse.keys());
 
   // "*" so an optional credits column is picked up if a school adds one.
-  const { data: courseRows } = courseIds.length
+  const { data: allCourseRows } = courseIds.length
     ? await supabaseAdmin.from("courses").select("*").in("id", courseIds)
     : { data: [] as Record<string, unknown>[] };
+  const courseRows = ((allCourseRows ?? []) as Record<string, unknown>[]).filter((c) => inScope(c.school_id));
 
   const courses = await Promise.all(
     ((courseRows ?? []) as Record<string, unknown>[]).map(async (c) => {
-      const breakdown = await computeCourseGrade(c.id as string, studentId);
+      // Outside the school: quiz scores the teacher holds back don't count yet.
+      const breakdown = await computeCourseGrade(c.id as string, studentId, { heldQuizScores: "exclude" });
       const pct = breakdown.overallPercent;
       const credits = c.credits ?? c.credit_hours ?? null;
       return {
@@ -294,7 +305,7 @@ async function buildSharedTranscript(studentId: string) {
     })
   );
   // Permanently deleted courses keep the grade saved at that moment.
-  for (const a of await loadArchivedCourseGrades(studentId, { excludeCourseIds: (courseRows ?? []).map((c) => c.id as string) })) {
+  for (const a of await loadArchivedCourseGrades(studentId, { schoolId: scopeSchoolId, excludeCourseIds: (allCourseRows ?? []).map((c) => c.id as string) })) {
     courses.push({
       title: a.title,
       code: a.code,
@@ -321,7 +332,7 @@ async function buildSharedTranscript(studentId: string) {
   // Grades from before the school used SolomonQuest (prior-grades.sql):
   // first, oldest term first (loadPriorGrades' order).
   const prior: typeof courses = [];
-  for (const p of await loadPriorGrades(studentId)) {
+  for (const p of await loadPriorGrades(studentId, { schoolId: scopeSchoolId })) {
     prior.push({
       title: p.title,
       code: p.code,
@@ -385,7 +396,7 @@ router.post("/transcripts/verify", async (req, res): Promise<void> => {
 
   const { data: share, error } = await supabaseAdmin
     .from("transcript_shares")
-    .select("id, student_id, label, expires_at, revoked_at, view_count")
+    .select("id, student_id, school_id, created_by, label, expires_at, revoked_at, view_count")
     .eq("code_hash", hashShareCode(normalized))
     .maybeSingle();
 
@@ -400,7 +411,14 @@ router.post("/transcripts/verify", async (req, res): Promise<void> => {
     return;
   }
 
-  const transcript = await buildSharedTranscript(share.student_id as string);
+  // Made by the student: all their schools. Made by anyone else (a school
+  // admin; a creator since deleted): only the school it was made in.
+  const ownShare = !!share.created_by && share.created_by === share.student_id;
+  const transcript = await buildSharedTranscript(
+    share.student_id as string,
+    // No school on record: a school id that matches nothing.
+    ownShare ? null : ((share.school_id as string | null) ?? "00000000-0000-0000-0000-000000000000")
+  );
   if (!transcript) {
     res.status(404).json({ error: NOT_FOUND });
     return;

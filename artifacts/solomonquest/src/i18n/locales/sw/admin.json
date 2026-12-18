@@ -1609,6 +1609,7 @@
     "resetSent": "Barua pepe ya kuweka upya nenosiri imetumwa kwa {{name}}",
     "resetTitle": "Tuma kiungo cha kuweka upya nenosiri?",
     "roleFailed": "Imeshindwa kusasisha jukumu",
+    "ownerRoleLocked": "Jukumu la mmiliki wa shule haliwezi kubadilishwa. Mmiliki anaweza kwanza kukabidhi umiliki (Eneo la hatari).",
     "roleUpdated": "Jukumu limesasishwa",
     "rowsReady_one": "{{file}}: safu {{count}} iko tayari kuingizwa.",
     "rowsReady_other": "{{file}}: safu {{count}} ziko tayari kuingizwa.",

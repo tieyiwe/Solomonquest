@@ -44,6 +44,8 @@
   "failedToApproveDomain": "Imeshindwa kuidhinisha kikoa",
   "failedToSend": "Imeshindwa kutuma",
   "failedToStartViewAsSession": "Imeshindwa kuanzisha kipindi cha \"Tazama kama\"",
+  "viewAsOtherSchoolMember": "Mtu huyu yuko pia katika shule nyingine, kwa hiyo ni msimamizi wa jukwaa pekee anayeweza kutazama kama yeye.",
+  "viewAsSchoolOwner": "Ni msimamizi wa jukwaa pekee anayeweza kutazama kama mmiliki wa shule.",
   "noUsersYet": "bado hakuna watumiaji",
   "failedToFetchDashboard": "Imeshindwa kupata dashibodi",
   "platformAdminSections": "Sehemu za usimamizi wa jukwaa",
