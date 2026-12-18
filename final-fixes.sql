@@ -2,6 +2,10 @@
 -- replaces purge_program() with a version that first keeps each student's
 -- course grades). Run it last; it is safe to run more than once.
 --
+-- Two fixes: (1-4) keep students' course grades when courses are deleted;
+-- (5) one tuition charge per student and price plan (see section 5 if it
+-- prints a NOTICE).
+--
 -- If you ever re-run program-soft-delete.sql, nothing is lost: its
 -- purge_program() makes the same archive_course_grades() call (guarded, so
 -- that file still works on its own).
