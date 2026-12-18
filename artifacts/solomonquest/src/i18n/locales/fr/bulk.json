@@ -7,7 +7,8 @@
     "selectAll_other": "Tout sélectionner ({{count}})",
     "selectAllShown": "Tout sélectionner dans la liste",
     "clear": "Effacer la sélection",
-    "selectRow": "Sélectionner {{name}}"
+    "selectRow": "Sélectionner {{name}}",
+    "more": "Plus"
   },
   "run": {
     "count_one": "{{count}} élément",
@@ -19,7 +20,6 @@
     "progress": "Progression",
     "keepOpen": "Gardez cette fenêtre ouverte jusqu'à la fin. La fermer arrête après le lot en cours ; rien de ce qui est déjà fait n'est annulé.",
     "stop": "Arrêter après ce lot",
-    "stopped": "Arrêté avant celui-ci",
     "summaryTitle": "Terminé",
     "summaryLine": "{{done}} effectués, {{skipped}} ignorés, {{failed}} en échec",
     "done": "Effectués",
@@ -45,8 +45,18 @@
     "applicant_is_staff_elsewhere": "Travaille dans une autre école, la candidature ne peut donc pas être approuvée ici",
     "applicant_missing": "Le compte du candidat n'existe plus",
     "already_approved": "Déjà approuvée et inscrit",
-    "not_attempted": "Non tenté",
-    "error": "Une erreur s'est produite"
+    "not_attempted": "Non envoyé : la demande a été refusée. Réessayez.",
+    "error": "Une erreur s'est produite",
+    "owns_school": "Propriétaire d'une école. Transférez d'abord la propriété.",
+    "setup_missing": "La suppression de personnes n'est pas encore configurée sur cette base de données. Contactez l'administrateur de la plateforme.",
+    "grade_range": "La note doit être comprise entre 0 et {{max}}",
+    "grade_invalid": "La note doit être un nombre supérieur ou égal à 0",
+    "no_rubric": "Ce devoir n'a pas de grille d'évaluation",
+    "not_enrolled": "N'est pas inscrit à ce cours",
+    "changed": "Modifié par quelqu'un d'autre entre-temps. Actualisez et réessayez.",
+    "busy": "Cette action est déjà en cours. Attendez la fin.",
+    "rate_limited": "Trop d'actions groupées. Patientez quelques minutes et réessayez.",
+    "stopped": "Arrêté avant celui-ci"
   },
   "users": {
     "barLabel": "Actions groupées pour les personnes",

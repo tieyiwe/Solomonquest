@@ -56,6 +56,8 @@ interface ItemResult {
   outcome: Outcome;
   code?: string;
   error?: string;
+  /** Values for the client's translated reason (e.g. { max: 10 }). */
+  params?: Record<string, unknown>;
   detail?: Record<string, unknown>;
 }
 
@@ -69,10 +71,41 @@ function safeError(msg: unknown): string | undefined {
   return msg.slice(0, 300);
 }
 
+// The single routes answer most refusals with an English sentence and no
+// code. These give each one a stable code the client translates (with
+// `params` for any number in it); anything unmatched keeps a generic code
+// and the client shows the server's text.
+const REASON_CODES: { rx: RegExp; code: string; params?: (m: RegExpMatchArray) => Record<string, unknown> }[] = [
+  { rx: /owns a school/i, code: "owns_school" },
+  { rx: /purge-tools\.sql/i, code: "setup_missing" },
+  { rx: /Admins can't be deleted here/i, code: "is_admin" },
+  { rx: /can't delete your own account|cannot change your own role/i, code: "self" },
+  { rx: /super admin/i, code: "forbidden" },
+  { rx: /Grade must be a number between 0 and (\d+(?:\.\d+)?)/i, code: "grade_range", params: (m) => ({ max: Number(m[1]) }) },
+  { rx: /Grade must be a number/i, code: "grade_invalid" },
+  { rx: /has no rubric/i, code: "no_rubric" },
+  { rx: /not enrolled in this course/i, code: "not_enrolled" },
+  { rx: /not in this course's school|not found in your school|not found/i, code: "not_found" },
+  { rx: /changed while you were working/i, code: "changed" },
+  { rx: /do not teach this course|You do not own this course/i, code: "forbidden" },
+  { rx: /Could not (delete|remove)|Failed to/i, code: "error" },
+];
+
 /** A single route's answer → one bulk result. */
 function fromInvoke(id: string, r: InvokeResult, detail?: Record<string, unknown>): ItemResult {
   if (r.status < 300) return { id, outcome: "done", ...(detail ? { detail } : {}) };
   const body = r.body ?? {};
+  const msg = typeof body.error === "string" ? body.error : "";
+  const known = typeof body.code === "string" ? null : REASON_CODES.map((x) => ({ x, m: msg.match(x.rx) })).find((y) => y.m);
+  if (known) {
+    return {
+      id,
+      outcome: r.status >= 500 ? "failed" : "skipped",
+      code: known.x.code,
+      error: safeError(msg),
+      ...(known.x.params ? { params: known.x.params(known.m!) } : {}),
+    };
+  }
   const code =
     typeof body.code === "string"
       ? body.code

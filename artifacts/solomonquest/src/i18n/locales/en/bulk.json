@@ -7,7 +7,8 @@
     "selectAll_other": "Select all {{count}}",
     "selectAllShown": "Select all shown",
     "clear": "Clear selection",
-    "selectRow": "Select {{name}}"
+    "selectRow": "Select {{name}}",
+    "more": "More"
   },
   "run": {
     "count_one": "{{count}} item",
@@ -19,7 +20,6 @@
     "progress": "Progress",
     "keepOpen": "Keep this window open until it finishes. Closing it stops after the current batch; nothing already done is undone.",
     "stop": "Stop after this batch",
-    "stopped": "Stopped before this one",
     "summaryTitle": "Finished",
     "summaryLine": "{{done}} done, {{skipped}} skipped, {{failed}} failed",
     "done": "Done",
@@ -45,8 +45,18 @@
     "applicant_is_staff_elsewhere": "Works at another school, so it can't be approved here",
     "applicant_missing": "The applicant's account no longer exists",
     "already_approved": "Already approved and enrolled",
-    "not_attempted": "Not attempted",
-    "error": "Something went wrong"
+    "not_attempted": "Not sent: the request was refused. Try again.",
+    "error": "Something went wrong",
+    "owns_school": "Owns a school. Transfer ownership first.",
+    "setup_missing": "Deleting people isn't set up on this database yet. Ask your platform administrator.",
+    "grade_range": "The score must be between 0 and {{max}}",
+    "grade_invalid": "The score must be a number of at least 0",
+    "no_rubric": "This assignment has no rubric",
+    "not_enrolled": "Not enrolled in this course",
+    "changed": "Changed by someone else meanwhile. Refresh and try again.",
+    "busy": "This action is already running. Wait for it to finish.",
+    "rate_limited": "Too many bulk actions. Wait a few minutes and try again.",
+    "stopped": "Stopped before this one"
   },
   "users": {
     "barLabel": "Bulk actions for people",

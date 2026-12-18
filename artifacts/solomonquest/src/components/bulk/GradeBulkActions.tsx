@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { CheckCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -37,21 +36,25 @@ export function GradeBulkActions({
 
   return (
     <>
-      <BulkActionBar selection={selection} label={t("bulk.grading.barLabel")}>
-        <Button
-          size="sm"
-          className="rounded-full"
-          onClick={() => {
-            setItems(selection.selectedIds.map((id) => ({ id, label: nameById.get(id) ?? id })));
-            setScore(pointsPossible != null ? String(pointsPossible) : "");
-            setFeedback("");
-            setOpenDialog(true);
-          }}
-          data-testid="bulk-grade"
-        >
-          <CheckCheck className="mr-1.5 h-4 w-4" />{t("bulk.grading.gradeSelected")}
-        </Button>
-      </BulkActionBar>
+      <BulkActionBar
+        selection={selection}
+        label={t("bulk.grading.barLabel")}
+        actions={[
+          {
+            key: "grade",
+            label: t("bulk.grading.gradeSelected"),
+            icon: CheckCheck,
+            variant: "default",
+            testId: "bulk-grade",
+            onClick: () => {
+              setItems(selection.selectedIds.map((id) => ({ id, label: nameById.get(id) ?? id })));
+              setScore(pointsPossible != null ? String(pointsPossible) : "");
+              setFeedback("");
+              setOpenDialog(true);
+            },
+          },
+        ]}
+      />
       <BulkRunDialog
         open={openDialog}
         onOpenChange={setOpenDialog}

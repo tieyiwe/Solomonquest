@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { CheckCircle2, ChevronRight, Download, XCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -90,20 +89,16 @@ export function AdmissionsBulkActions({
   };
   return (
     <>
-      <BulkActionBar selection={selection} label={t("bulk.admissions.barLabel")}>
-        <Button size="sm" variant="outline" className="rounded-full" onClick={() => open("move")} data-testid="bulk-admissions-move">
-          <ChevronRight className="mr-1.5 h-4 w-4" />{t("bulk.admissions.moveTo")}
-        </Button>
-        <Button size="sm" className="rounded-full" onClick={() => open("approve")} data-testid="bulk-admissions-approve">
-          <CheckCircle2 className="mr-1.5 h-4 w-4" />{t("bulk.admissions.approve")}
-        </Button>
-        <Button size="sm" variant="outline" className="rounded-full text-destructive hover:text-destructive" onClick={() => open("decline")} data-testid="bulk-admissions-decline">
-          <XCircle className="mr-1.5 h-4 w-4" />{t("bulk.admissions.decline")}
-        </Button>
-        <Button size="sm" variant="outline" className="rounded-full" onClick={exportSelected} data-testid="bulk-admissions-export">
-          <Download className="mr-1.5 h-4 w-4" />{t("bulk.admissions.export")}
-        </Button>
-      </BulkActionBar>
+      <BulkActionBar
+        selection={selection}
+        label={t("bulk.admissions.barLabel")}
+        actions={[
+          { key: "approve", label: t("bulk.admissions.approve"), icon: CheckCircle2, onClick: () => open("approve"), variant: "default", primary: true, testId: "bulk-admissions-approve" },
+          { key: "move", label: t("bulk.admissions.moveTo"), icon: ChevronRight, onClick: () => open("move"), primary: true, testId: "bulk-admissions-move" },
+          { key: "decline", label: t("bulk.admissions.decline"), icon: XCircle, onClick: () => open("decline"), variant: "destructive", testId: "bulk-admissions-decline" },
+          { key: "export", label: t("bulk.admissions.export"), icon: Download, onClick: exportSelected, testId: "bulk-admissions-export" },
+        ]}
+      />
 
       {action === "move" && (
         <BulkRunDialog

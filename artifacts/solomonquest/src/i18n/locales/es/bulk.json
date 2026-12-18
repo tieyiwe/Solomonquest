@@ -7,7 +7,8 @@
     "selectAll_other": "Seleccionar los {{count}}",
     "selectAllShown": "Seleccionar todo lo mostrado",
     "clear": "Borrar selección",
-    "selectRow": "Seleccionar a {{name}}"
+    "selectRow": "Seleccionar a {{name}}",
+    "more": "Más"
   },
   "run": {
     "count_one": "{{count}} elemento",
@@ -19,7 +20,6 @@
     "progress": "Progreso",
     "keepOpen": "Mantén esta ventana abierta hasta que termine. Cerrarla detiene el proceso tras el lote actual; no se deshace nada de lo ya hecho.",
     "stop": "Detener tras este lote",
-    "stopped": "Detenido antes de este",
     "summaryTitle": "Terminado",
     "summaryLine": "{{done}} hechos, {{skipped}} omitidos, {{failed}} con error",
     "done": "Hechos",
@@ -45,8 +45,18 @@
     "applicant_is_staff_elsewhere": "Trabaja en otra escuela, así que no se puede aprobar aquí",
     "applicant_missing": "La cuenta del solicitante ya no existe",
     "already_approved": "Ya aprobada y con matrícula",
-    "not_attempted": "No se intentó",
-    "error": "Algo salió mal"
+    "not_attempted": "No enviado: la solicitud fue rechazada. Vuelve a intentarlo.",
+    "error": "Algo salió mal",
+    "owns_school": "Es propietario de una escuela. Transfiere la propiedad primero.",
+    "setup_missing": "La eliminación de personas aún no está configurada en esta base de datos. Consulta al administrador de la plataforma.",
+    "grade_range": "La nota debe estar entre 0 y {{max}}",
+    "grade_invalid": "La nota debe ser un número mayor o igual a 0",
+    "no_rubric": "Esta tarea no tiene rúbrica",
+    "not_enrolled": "No está inscrito en este curso",
+    "changed": "Otra persona lo cambió mientras tanto. Actualiza y vuelve a intentarlo.",
+    "busy": "Esta acción ya está en curso. Espera a que termine.",
+    "rate_limited": "Demasiadas acciones masivas. Espera unos minutos y vuelve a intentarlo.",
+    "stopped": "Detenido antes de este"
   },
   "users": {
     "barLabel": "Acciones masivas para personas",

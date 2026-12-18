@@ -7,7 +7,8 @@
     "selectAll_other": "Selecionar todos os {{count}}",
     "selectAllShown": "Selecionar todos os exibidos",
     "clear": "Limpar seleção",
-    "selectRow": "Selecionar {{name}}"
+    "selectRow": "Selecionar {{name}}",
+    "more": "Mais"
   },
   "run": {
     "count_one": "{{count}} item",
@@ -19,7 +20,6 @@
     "progress": "Progresso",
     "keepOpen": "Mantenha esta janela aberta até terminar. Fechá-la interrompe após o lote atual; nada do que já foi feito é desfeito.",
     "stop": "Parar após este lote",
-    "stopped": "Interrompido antes deste",
     "summaryTitle": "Concluído",
     "summaryLine": "{{done}} concluídos, {{skipped}} ignorados, {{failed}} com falha",
     "done": "Concluídos",
@@ -45,8 +45,18 @@
     "applicant_is_staff_elsewhere": "Trabalha em outra escola, por isso não pode ser aprovado aqui",
     "applicant_missing": "A conta do candidato não existe mais",
     "already_approved": "Já aprovado e matriculado",
-    "not_attempted": "Não tentado",
-    "error": "Algo deu errado"
+    "not_attempted": "Não enviado: a solicitação foi recusada. Tente novamente.",
+    "error": "Algo deu errado",
+    "owns_school": "É dono de uma escola. Transfira a propriedade primeiro.",
+    "setup_missing": "A exclusão de pessoas ainda não está configurada neste banco de dados. Fale com o administrador da plataforma.",
+    "grade_range": "A nota deve estar entre 0 e {{max}}",
+    "grade_invalid": "A nota deve ser um número maior ou igual a 0",
+    "no_rubric": "Esta tarefa não tem rubrica",
+    "not_enrolled": "Não está matriculado neste curso",
+    "changed": "Alterado por outra pessoa enquanto isso. Atualize e tente novamente.",
+    "busy": "Esta ação já está em andamento. Aguarde terminar.",
+    "rate_limited": "Muitas ações em massa. Aguarde alguns minutos e tente novamente.",
+    "stopped": "Interrompido antes deste"
   },
   "users": {
     "barLabel": "Ações em massa para pessoas",

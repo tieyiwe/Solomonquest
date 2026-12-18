@@ -7,7 +7,8 @@
     "selectAll_other": "Chagua zote {{count}}",
     "selectAllShown": "Chagua zote zinazoonyeshwa",
     "clear": "Futa uteuzi",
-    "selectRow": "Chagua {{name}}"
+    "selectRow": "Chagua {{name}}",
+    "more": "Zaidi"
   },
   "run": {
     "count_one": "Kipengee {{count}}",
@@ -19,7 +20,6 @@
     "progress": "Maendeleo",
     "keepOpen": "Acha dirisha hili wazi hadi likamilike. Ukilifunga, kazi inasimama baada ya kundi la sasa; kilichokwisha fanyika hakitenduliwi.",
     "stop": "Simamisha baada ya kundi hili",
-    "stopped": "Imesimamishwa kabla ya hiki",
     "summaryTitle": "Imekamilika",
     "summaryLine": "{{done}} zimefanyika, {{skipped}} zimerukwa, {{failed}} zimeshindwa",
     "done": "Zimefanyika",
@@ -45,8 +45,18 @@
     "applicant_is_staff_elsewhere": "Anafanya kazi katika shule nyingine, kwa hiyo haliwezi kuidhinishwa hapa",
     "applicant_missing": "Akaunti ya mwombaji haipo tena",
     "already_approved": "Tayari limeidhinishwa na amesajiliwa",
-    "not_attempted": "Haikujaribiwa",
-    "error": "Hitilafu imetokea"
+    "not_attempted": "Haijatumwa: ombi limekataliwa. Jaribu tena.",
+    "error": "Hitilafu imetokea",
+    "owns_school": "Ni mmiliki wa shule. Hamisha umiliki kwanza.",
+    "setup_missing": "Kufuta watu bado hakujawekwa kwenye hifadhidata hii. Muulize msimamizi wa jukwaa.",
+    "grade_range": "Alama lazima iwe kati ya 0 na {{max}}",
+    "grade_invalid": "Alama lazima iwe namba ya 0 au zaidi",
+    "no_rubric": "Kazi hii haina rubriki",
+    "not_enrolled": "Hajasajiliwa katika kozi hii",
+    "changed": "Imebadilishwa na mtu mwingine wakati huo. Onyesha upya na ujaribu tena.",
+    "busy": "Kitendo hiki tayari kinaendelea. Subiri kikamilike.",
+    "rate_limited": "Vitendo vya pamoja ni vingi mno. Subiri dakika chache kisha ujaribu tena.",
+    "stopped": "Imesimamishwa kabla ya hiki"
   },
   "users": {
     "barLabel": "Vitendo vya pamoja kwa watu",

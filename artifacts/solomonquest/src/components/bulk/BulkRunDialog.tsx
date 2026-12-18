@@ -15,6 +15,7 @@ export interface BulkItemResult {
   outcome: BulkOutcome;
   code?: string;
   error?: string;
+  params?: Record<string, string | number>;
   detail?: Record<string, unknown>;
 }
 export interface BulkResponse {
@@ -43,12 +44,23 @@ const KNOWN_REASONS = new Set([
   "applicant_is_staff_elsewhere",
   "applicant_missing",
   "already_approved",
+  "owns_school",
+  "setup_missing",
+  "grade_range",
+  "grade_invalid",
+  "no_rubric",
+  "not_enrolled",
+  "changed",
+  "busy",
+  "rate_limited",
   "not_attempted",
+  "stopped",
   "error",
 ]);
 
+/** The translated reason for a skipped/failed item; the server's text only for a code we don't know. */
 export function bulkReason(r: BulkItemResult): string {
-  if (r.code && KNOWN_REASONS.has(r.code)) return t(`bulk.reason.${r.code}`);
+  if (r.code && KNOWN_REASONS.has(r.code)) return t(`bulk.reason.${r.code}`, r.params);
   return r.error || t("bulk.reason.error");
 }
 
@@ -134,15 +146,17 @@ export function BulkRunDialog({
         const r = await run(chunk);
         all.push(...r.results);
       } catch (err) {
-        const msg = (err as Error)?.message || t("bulk.reason.error");
-        for (const id of ids.slice(i)) all.push({ id, outcome: "failed", code: "not_attempted", error: msg });
+        // The whole request was refused: say why in the person's language.
+        const status = (err as { status?: number })?.status;
+        const code = status === 429 ? "rate_limited" : status === 409 ? "busy" : "not_attempted";
+        for (const id of ids.slice(i)) all.push({ id, outcome: "failed", code, error: (err as Error)?.message });
         setResults([...all]);
         break;
       }
       setProgress(Math.min(ids.length, i + chunk.length));
       setResults([...all]);
       if (cancelled.current) {
-        for (const id of ids.slice(i + chunk.length)) all.push({ id, outcome: "skipped", code: "not_attempted", error: t("bulk.run.stopped") });
+        for (const id of ids.slice(i + chunk.length)) all.push({ id, outcome: "skipped", code: "stopped" });
         break;
       }
     }

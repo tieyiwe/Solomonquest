@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import { CheckSquare, MoreHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -18,19 +20,31 @@ const activeBars = new Map<symbol, () => void>();
  * leaves a spacer of its own height where it is placed so the last rows can
  * still be scrolled into view. Escape inside the bar clears the selection.
  */
+export interface BulkAction {
+  key: string;
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+  onClick: () => void;
+  variant?: "default" | "outline" | "destructive";
+  /** Stays in the bar on phones; the rest go in "More". Default: the first two actions. */
+  primary?: boolean;
+  testId?: string;
+}
+
 export function BulkActionBar({
   selection,
-  children,
+  actions,
   className,
   label,
 }: {
   selection: BulkSelection;
-  children: ReactNode;
+  actions: BulkAction[];
   className?: string;
   /** Accessible name of the bar, e.g. "Bulk actions for students". */
   label?: string;
 }) {
   const barRef = useRef<HTMLDivElement>(null);
+  const isMobile = useIsMobile();
   const [height, setHeight] = useState(0);
   const shown = selection.count > 0;
   const clearRef = useRef(selection.clear);
@@ -53,6 +67,9 @@ export function BulkActionBar({
     return () => ro.disconnect();
   }, [shown]);
   if (!shown) return null;
+  const flagged = actions.some((a) => a.primary);
+  const phonePrimary = flagged ? actions.filter((a) => a.primary).slice(0, 2) : actions.slice(0, 2);
+  const phoneMore = actions.filter((a) => !phonePrimary.includes(a));
   return (
     <>
       <div aria-hidden="true" className={cn("print:hidden", className)} style={{ height: height + 16 }} />
@@ -68,39 +85,120 @@ export function BulkActionBar({
           aria-label={label ?? t("bulk.bar.region")}
           data-testid="bulk-bar"
           onKeyDown={(e) => {
-            if (e.key === "Escape") {
+            // React bubbles keys from the portaled "More" menu up to here; Escape
+            // there only closes the menu.
+            if (e.key === "Escape" && e.currentTarget.contains(e.target as Node)) {
               e.stopPropagation();
               selection.clear();
             }
           }}
-          className="pointer-events-auto mx-auto flex max-w-5xl flex-wrap items-center gap-x-2 gap-y-1.5 rounded-2xl border border-foreground/15 bg-card/95 px-3 py-2 shadow-[0_12px_40px_-12px_hsl(224_32%_12%/0.35)] backdrop-blur supports-[backdrop-filter]:bg-card/90 sm:px-4"
+          className="pointer-events-auto mx-auto flex max-w-5xl flex-nowrap md:flex-wrap items-center gap-x-2 gap-y-1.5 rounded-2xl border border-foreground/15 bg-card/95 px-3 py-2 shadow-[0_12px_40px_-12px_hsl(224_32%_12%/0.35)] backdrop-blur supports-[backdrop-filter]:bg-card/90 sm:px-4"
         >
-          <div className="flex min-w-0 items-center gap-1">
-            <p className="whitespace-nowrap text-sm font-semibold text-foreground" aria-live="polite" data-testid="bulk-count">
-              {t("bulk.bar.selected", { count: selection.count })}
-            </p>
-            {!selection.allSelected && (
-              <Button type="button" variant="link" size="sm" className="h-10 px-1.5 md:h-8" onClick={selection.selectAll} data-testid="bulk-select-all">
-                {t("bulk.bar.selectAll", { count: selection.total })}
+          {isMobile ? (
+            // Phones: one row. The count, the two main actions, and "More"
+            // with the other actions plus select all / clear.
+            <>
+              {/* A compact count pill; the full "N selected" is its accessible text. */}
+              <p
+                className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full bg-primary px-2 text-sm font-semibold tabular-nums text-primary-foreground"
+                aria-live="polite"
+                data-testid="bulk-count"
+              >
+                <span aria-hidden="true">{selection.count}</span>
+                <span className="sr-only">{t("bulk.bar.selected", { count: selection.count })}</span>
+              </p>
+              <div className="ml-auto flex min-w-0 flex-nowrap items-center justify-end gap-1.5">
+                {phonePrimary.map((a) => (
+                  <Button
+                    key={a.key}
+                    size="sm"
+                    variant={a.variant ?? "outline"}
+                    className="h-10 min-w-0 shrink rounded-full px-2.5 text-xs"
+                    onClick={a.onClick}
+                    data-testid={a.testId}
+                  >
+                    <span className="truncate">{a.label}</span>
+                  </Button>
+                ))}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="icon" variant="outline" className="h-10 w-10 shrink-0 rounded-full" aria-label={t("bulk.bar.more")} data-testid="bulk-more">
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" side="top" className="w-60">
+                    {phoneMore.map((a) => (
+                      <DropdownMenuItem
+                        key={a.key}
+                        onSelect={a.onClick}
+                        className={cn("h-11 gap-2", a.variant === "destructive" && "text-destructive focus:text-destructive")}
+                        data-testid={a.testId}
+                      >
+                        <a.icon className="h-4 w-4" /> {a.label}
+                      </DropdownMenuItem>
+                    ))}
+                    {phoneMore.length > 0 && <DropdownMenuSeparator />}
+                    {!selection.allSelected && (
+                      <DropdownMenuItem onSelect={selection.selectAll} className="h-11 gap-2" data-testid="bulk-select-all">
+                        <CheckSquare className="h-4 w-4" /> {t("bulk.bar.selectAll", { count: selection.total })}
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onSelect={selection.clear} className="h-11 gap-2" data-testid="bulk-clear">
+                      <X className="h-4 w-4" /> {t("bulk.bar.clear")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </>
+          ) : (
+            <>
+            <div className="flex min-w-0 items-center gap-1">
+              <p className="whitespace-nowrap text-sm font-semibold text-foreground" aria-live="polite" data-testid="bulk-count">
+                {t("bulk.bar.selected", { count: selection.count })}
+              </p>
+              {!selection.allSelected && (
+                <Button type="button" variant="link" size="sm" className="h-10 px-1.5 md:h-8" onClick={selection.selectAll} data-testid="bulk-select-all">
+                  {t("bulk.bar.selectAll", { count: selection.total })}
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-10 w-10 shrink-0 rounded-full md:h-8 md:w-8"
+                onClick={selection.clear}
+                aria-label={t("bulk.bar.clear")}
+                title={t("bulk.bar.clear")}
+                data-testid="bulk-clear"
+              >
+                <X className="h-4 w-4" />
               </Button>
-            )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-10 w-10 shrink-0 rounded-full md:h-8 md:w-8"
-              onClick={selection.clear}
-              aria-label={t("bulk.bar.clear")}
-              title={t("bulk.bar.clear")}
-              data-testid="bulk-clear"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-          <div className="flex flex-1 flex-wrap items-center justify-start gap-1.5 sm:justify-end [&_button]:h-10 [&_button]:px-3 md:[&_button]:h-8">{children}</div>
+            </div>
+            <div className="flex flex-1 flex-wrap items-center justify-end gap-1.5">
+              {actions.map((a) => (
+                <ActionButton key={a.key} action={a} />
+              ))}
+            </div>
+            </>
+          )}
         </div>
       </div>
     </>
+  );
+}
+
+function ActionButton({ action: a }: { action: BulkAction }) {
+  return (
+    <Button
+      size="sm"
+      variant={a.variant ?? "outline"}
+      className="h-10 rounded-full px-3 md:h-8"
+      onClick={a.onClick}
+      data-testid={a.testId}
+    >
+      <a.icon className="mr-1.5 h-4 w-4" />
+      {a.label}
+    </Button>
   );
 }
 

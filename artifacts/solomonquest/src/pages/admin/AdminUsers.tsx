@@ -528,29 +528,21 @@ function UserBulkActions({ role, users, selection }: { role?: string; users: Use
   const common = { open: action !== null, onOpenChange: (o: boolean) => !o && setAction(null), items, onFinished: finished };
   return (
     <>
-      <BulkActionBar selection={selection} label={t("bulk.users.barLabel")}>
-        {role !== "parent" && (
-          <Button size="sm" variant="outline" className="rounded-full" onClick={() => open("role")} data-testid="bulk-users-role">
-            <Users className="mr-1.5 h-4 w-4" />{t("bulk.users.changeRole")}
-          </Button>
-        )}
-        {isStudents && (
-          <Button size="sm" variant="outline" className="rounded-full" onClick={() => open("program")} data-testid="bulk-users-program">
-            <GraduationCap className="mr-1.5 h-4 w-4" />{t("bulk.users.addToProgram")}
-          </Button>
-        )}
-        {isStudents && (
-          <Button size="sm" variant="outline" className="rounded-full" onClick={() => open("course")} data-testid="bulk-users-course">
-            <BookOpen className="mr-1.5 h-4 w-4" />{t("bulk.users.enrollInCourse")}
-          </Button>
-        )}
-        <Button size="sm" variant="outline" className="rounded-full" onClick={exportSelected} data-testid="bulk-users-export">
-          <Download className="mr-1.5 h-4 w-4" />{t("bulk.users.export")}
-        </Button>
-        <Button size="sm" variant="destructive" className="rounded-full" onClick={() => open("delete")} data-testid="bulk-users-delete">
-          <Trash2 className="mr-1.5 h-4 w-4" />{t("bulk.users.delete")}
-        </Button>
-      </BulkActionBar>
+      <BulkActionBar
+        selection={selection}
+        label={t("bulk.users.barLabel")}
+        actions={[
+          ...(role !== "parent" ? [{ key: "role", label: t("bulk.users.changeRole"), icon: Users, onClick: () => open("role"), testId: "bulk-users-role" }] : []),
+          ...(isStudents
+            ? [
+                { key: "program", label: t("bulk.users.addToProgram"), icon: GraduationCap, onClick: () => open("program"), testId: "bulk-users-program" },
+                { key: "course", label: t("bulk.users.enrollInCourse"), icon: BookOpen, onClick: () => open("course"), testId: "bulk-users-course" },
+              ]
+            : []),
+          { key: "export", label: t("bulk.users.export"), icon: Download, onClick: exportSelected, testId: "bulk-users-export" },
+          { key: "delete", label: t("bulk.users.delete"), icon: Trash2, onClick: () => open("delete"), variant: "destructive" as const, testId: "bulk-users-delete" },
+        ]}
+      />
 
       {action === "role" && (
         <BulkRunDialog
@@ -1576,15 +1568,20 @@ function InvitationsTab({
           </TableBody>
         </Table>
       )}
-      <BulkActionBar selection={selection} label={t("bulk.invitations.barLabel")}>
-        <Button size="sm" variant="outline" className="rounded-full" onClick={() => openBulk("archive")} data-testid="bulk-invitations-archive">
-          {showingArchived ? <ArchiveRestore className="mr-1.5 h-4 w-4" /> : <Archive className="mr-1.5 h-4 w-4" />}
-          {showingArchived ? t("bulk.invitations.unarchive") : t("bulk.invitations.archive")}
-        </Button>
-        <Button size="sm" variant="destructive" className="rounded-full" onClick={() => openBulk("delete")} data-testid="bulk-invitations-delete">
-          <Trash2 className="mr-1.5 h-4 w-4" />{t("bulk.invitations.delete")}
-        </Button>
-      </BulkActionBar>
+      <BulkActionBar
+        selection={selection}
+        label={t("bulk.invitations.barLabel")}
+        actions={[
+          {
+            key: "archive",
+            label: showingArchived ? t("bulk.invitations.unarchive") : t("bulk.invitations.archive"),
+            icon: showingArchived ? ArchiveRestore : Archive,
+            onClick: () => openBulk("archive"),
+            testId: "bulk-invitations-archive",
+          },
+          { key: "delete", label: t("bulk.invitations.delete"), icon: Trash2, onClick: () => openBulk("delete"), variant: "destructive", testId: "bulk-invitations-delete" },
+        ]}
+      />
       {bulkDialog}
     </div>
   );

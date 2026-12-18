@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Eye, EyeOff, UserCog } from "lucide-react";
 import { useListUsers } from "@workspace/api-client-react";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BulkActionBar } from "./BulkActionBar";
@@ -42,17 +41,15 @@ export function CoursesBulkActions({
 
   return (
     <>
-      <BulkActionBar selection={selection} label={t("bulk.courses.barLabel")}>
-        <Button size="sm" variant="outline" className="rounded-full" onClick={() => open("teacher")} data-testid="bulk-courses-teacher">
-          <UserCog className="mr-1.5 h-4 w-4" />{t("bulk.courses.assignTeacher")}
-        </Button>
-        <Button size="sm" variant="outline" className="rounded-full" onClick={() => open("publish")} data-testid="bulk-courses-publish">
-          <Eye className="mr-1.5 h-4 w-4" />{t("bulk.courses.publish")}
-        </Button>
-        <Button size="sm" variant="outline" className="rounded-full" onClick={() => open("unpublish")} data-testid="bulk-courses-unpublish">
-          <EyeOff className="mr-1.5 h-4 w-4" />{t("bulk.courses.unpublish")}
-        </Button>
-      </BulkActionBar>
+      <BulkActionBar
+        selection={selection}
+        label={t("bulk.courses.barLabel")}
+        actions={[
+          { key: "teacher", label: t("bulk.courses.assignTeacher"), icon: UserCog, onClick: () => open("teacher"), testId: "bulk-courses-teacher" },
+          { key: "publish", label: t("bulk.courses.publish"), icon: Eye, onClick: () => open("publish"), testId: "bulk-courses-publish" },
+          { key: "unpublish", label: t("bulk.courses.unpublish"), icon: EyeOff, onClick: () => open("unpublish"), testId: "bulk-courses-unpublish" },
+        ]}
+      />
 
       {action === "teacher" && (
         <BulkRunDialog
