@@ -22,7 +22,7 @@ import {
 import { SafeImage, sizedImageUrl } from "@/components/common/SafeImage";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { BrandSymbol } from "@/components/brand/BrandMark";
-import { HeroIllustration } from "@/components/public/HeroIllustration";
+import { HeroSlideshow } from "@/components/public/HeroSlideshow";
 import {
   Container,
   Eyebrow,
@@ -133,7 +133,24 @@ export default function Home() {
             </p>
           </div>
           <div className="pb-6 lg:pl-4">
-            <HeroIllustration />
+            <HeroSlideshow
+              hsmm={hsmm ? { name: hsmm.name, slug: hsmm.slug, logoUrl: (hsmm as { logoUrl?: string | null }).logoUrl ?? null } : null}
+              schools={(schools ?? [])
+                .filter((s) => s.id !== hsmm?.id && !!s.slug)
+                .map((s) => {
+                  const x = s as unknown as Record<string, unknown>;
+                  return {
+                    id: String(s.id),
+                    name: s.name,
+                    slug: s.slug,
+                    logoUrl: (x.logoUrl ?? x.logo_url ?? null) as string | null,
+                    tagline: (x.tagline ?? null) as string | null,
+                    primaryColor: (x.primaryColor ?? x.primary_color ?? null) as string | null,
+                    bannerUrl: (x.banner_url ?? x.bannerUrl ?? null) as string | null,
+                    createdAt: (x.createdAt ?? x.created_at ?? null) as string | null,
+                  };
+                })}
+            />
           </div>
         </Container>
       </section>

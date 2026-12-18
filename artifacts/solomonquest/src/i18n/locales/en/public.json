@@ -63,10 +63,22 @@
     },
     "glance": {
       "label": "At a glance",
-      "roles": { "title": "Role-based access", "body": "Admins, teachers, students, parents" },
-      "separate": { "title": "Separate by school", "body": "No school sees another's records" },
-      "encrypted": { "title": "Encrypted in transit", "body": "HTTPS on every page" },
-      "verifiable": { "title": "Verifiable certificates", "body": "Checked online by number" }
+      "roles": {
+        "title": "Role-based access",
+        "body": "Admins, teachers, students, parents"
+      },
+      "separate": {
+        "title": "Separate by school",
+        "body": "No school sees another's records"
+      },
+      "encrypted": {
+        "title": "Encrypted in transit",
+        "body": "HTTPS on every page"
+      },
+      "verifiable": {
+        "title": "Verifiable certificates",
+        "body": "Checked online by number"
+      }
     },
     "features": {
       "eyebrow": "What it does",
@@ -231,6 +243,66 @@
       "eyebrow": "Begin",
       "title": "Give your school the home it deserves.",
       "lead": "Send your request today. Once it's approved, you can add your branding, programs and people at your own pace."
+    }
+  },
+  "slides": {
+    "label": "What SolomonQuest looks like",
+    "choose": "Choose a slide",
+    "previous": "Previous slide",
+    "next": "Next slide",
+    "position": "Slide {{n}} of {{total}}: {{name}}",
+    "names": {
+      "dashboard": "Admissions dashboard",
+      "attendance": "Teacher roll call",
+      "phone": "Student on a phone"
+    },
+    "hsmm": {
+      "label": "SolomonQuest by Harvest School of Ministries and Missions",
+      "eyebrow": "Made by a school",
+      "body": "HSMM built SolomonQuest and runs its own admissions, courses, transcripts and tuition on it, every day.",
+      "admissions": "Admissions",
+      "courses": "Courses",
+      "transcripts": "Transcripts",
+      "tuition": "Tuition",
+      "byline": "A platform by HSMM",
+      "visit": "Visit HSMM"
+    },
+    "attendance": {
+      "label": "Illustration of a teacher taking attendance",
+      "eyebrow": "Attendance",
+      "title": "Today's roll call",
+      "live": "Live class",
+      "present": "Present",
+      "late": "Late",
+      "absent": "Absent",
+      "joined": "Joined the call {{time}}",
+      "checkedIn": "Checked in {{time}}",
+      "notMarked": "Not marked yet",
+      "atRisk": "Attendance feeds the at-risk list automatically"
+    },
+    "phone": {
+      "label": "Illustration of the student app on a phone",
+      "eyebrow": "Student",
+      "upNext": "Up next",
+      "dueTomorrow": "Due tomorrow",
+      "dueFriday": "Due Friday",
+      "handIn": "Hand in",
+      "payZelle": "Pay with Zelle",
+      "copy": "Copy"
+    },
+    "school": {
+      "label": "School spotlight: {{name}}",
+      "eyebrow": "On SolomonQuest",
+      "new": "New",
+      "fallback": "Admissions, courses and family communication in one place.",
+      "applyOnline": "Apply and learn online",
+      "visit": "Visit school"
+    },
+    "moreSchools": {
+      "label": "More schools on SolomonQuest",
+      "eyebrow": "Schools",
+      "title": "And {{count}} more schools",
+      "seeAll": "See all schools"
     }
   }
 }

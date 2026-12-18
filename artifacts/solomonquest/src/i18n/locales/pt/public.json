@@ -63,10 +63,22 @@
     },
     "glance": {
       "label": "Em resumo",
-      "roles": { "title": "Acesso por função", "body": "Administradores, professores, alunos, responsáveis" },
-      "separate": { "title": "Separado por escola", "body": "Nenhuma escola vê os registros de outra" },
-      "encrypted": { "title": "Conexão criptografada", "body": "HTTPS em todas as páginas" },
-      "verifiable": { "title": "Certificados verificáveis", "body": "Consultados on-line pelo número" }
+      "roles": {
+        "title": "Acesso por função",
+        "body": "Administradores, professores, alunos, responsáveis"
+      },
+      "separate": {
+        "title": "Separado por escola",
+        "body": "Nenhuma escola vê os registros de outra"
+      },
+      "encrypted": {
+        "title": "Conexão criptografada",
+        "body": "HTTPS em todas as páginas"
+      },
+      "verifiable": {
+        "title": "Certificados verificáveis",
+        "body": "Consultados on-line pelo número"
+      }
     },
     "features": {
       "eyebrow": "O que faz",
@@ -231,6 +243,66 @@
       "eyebrow": "Comece",
       "title": "Dê à sua escola o lar que ela merece.",
       "lead": "Envie sua solicitação hoje. Depois da aprovação, você adiciona sua identidade visual, seus programas e sua equipe no seu ritmo."
+    }
+  },
+  "slides": {
+    "label": "Como é o SolomonQuest",
+    "choose": "Escolher um slide",
+    "previous": "Slide anterior",
+    "next": "Próximo slide",
+    "position": "Slide {{n}} de {{total}}: {{name}}",
+    "names": {
+      "dashboard": "Painel de admissões",
+      "attendance": "Chamada do professor",
+      "phone": "Aluno no celular"
+    },
+    "hsmm": {
+      "label": "SolomonQuest, da Harvest School of Ministries and Missions",
+      "eyebrow": "Feito por uma escola",
+      "body": "A HSMM criou o SolomonQuest e usa a plataforma todos os dias para suas próprias admissões, cursos, históricos e mensalidades.",
+      "admissions": "Admissões",
+      "courses": "Cursos",
+      "transcripts": "Históricos",
+      "tuition": "Mensalidades",
+      "byline": "Uma plataforma da HSMM",
+      "visit": "Visitar a HSMM"
+    },
+    "attendance": {
+      "label": "Ilustração de um professor fazendo a chamada",
+      "eyebrow": "Frequência",
+      "title": "Chamada de hoje",
+      "live": "Aula ao vivo",
+      "present": "Presente",
+      "late": "Atrasado",
+      "absent": "Ausente",
+      "joined": "Entrou na chamada às {{time}}",
+      "checkedIn": "Check-in às {{time}}",
+      "notMarked": "Ainda não marcado",
+      "atRisk": "A frequência alimenta a lista de risco automaticamente"
+    },
+    "phone": {
+      "label": "Ilustração do app do aluno no celular",
+      "eyebrow": "Aluno",
+      "upNext": "A seguir",
+      "dueTomorrow": "Entrega amanhã",
+      "dueFriday": "Entrega sexta",
+      "handIn": "Entregar",
+      "payZelle": "Pagar com Zelle",
+      "copy": "Copiar"
+    },
+    "school": {
+      "label": "Escola em destaque: {{name}}",
+      "eyebrow": "No SolomonQuest",
+      "new": "Nova",
+      "fallback": "Admissões, cursos e comunicação com as famílias em um só lugar.",
+      "applyOnline": "Inscreva-se e estude online",
+      "visit": "Visitar a escola"
+    },
+    "moreSchools": {
+      "label": "Mais escolas no SolomonQuest",
+      "eyebrow": "Escolas",
+      "title": "E mais {{count}} escolas",
+      "seeAll": "Ver todas as escolas"
     }
   }
 }

@@ -244,5 +244,65 @@
       "title": "Ipe shule yako makao inayostahili.",
       "lead": "Tuma ombi lako leo. Likishakubaliwa, unaweza kuongeza utambulisho, programu na watu wako kwa kasi yako mwenyewe."
     }
+  },
+  "slides": {
+    "label": "SolomonQuest inavyoonekana",
+    "choose": "Chagua slaidi",
+    "previous": "Slaidi iliyotangulia",
+    "next": "Slaidi inayofuata",
+    "position": "Slaidi {{n}} kati ya {{total}}: {{name}}",
+    "names": {
+      "dashboard": "Dashibodi ya udahili",
+      "attendance": "Mahudhurio ya mwalimu",
+      "phone": "Mwanafunzi kwenye simu"
+    },
+    "hsmm": {
+      "label": "SolomonQuest kutoka Harvest School of Ministries and Missions",
+      "eyebrow": "Imetengenezwa na shule",
+      "body": "HSMM ilitengeneza SolomonQuest na huitumia kila siku kwa udahili, kozi, nakala za alama na ada zake yenyewe.",
+      "admissions": "Udahili",
+      "courses": "Kozi",
+      "transcripts": "Nakala za alama",
+      "tuition": "Ada ya masomo",
+      "byline": "Jukwaa la HSMM",
+      "visit": "Tembelea HSMM"
+    },
+    "attendance": {
+      "label": "Mchoro wa mwalimu akichukua mahudhurio",
+      "eyebrow": "Mahudhurio",
+      "title": "Mahudhurio ya leo",
+      "live": "Darasa la moja kwa moja",
+      "present": "Yupo",
+      "late": "Amechelewa",
+      "absent": "Hayupo",
+      "joined": "Alijiunga na simu saa {{time}}",
+      "checkedIn": "Aliingia saa {{time}}",
+      "notMarked": "Bado hajawekwa alama",
+      "atRisk": "Mahudhurio yanaingia kwenye orodha ya walio hatarini kiotomatiki"
+    },
+    "phone": {
+      "label": "Mchoro wa programu ya mwanafunzi kwenye simu",
+      "eyebrow": "Mwanafunzi",
+      "upNext": "Inayofuata",
+      "dueTomorrow": "Inatakiwa kesho",
+      "dueFriday": "Inatakiwa Ijumaa",
+      "handIn": "Wasilisha",
+      "payZelle": "Lipa kwa Zelle",
+      "copy": "Nakili"
+    },
+    "school": {
+      "label": "Shule maalum: {{name}}",
+      "eyebrow": "Kwenye SolomonQuest",
+      "new": "Mpya",
+      "fallback": "Udahili, kozi na mawasiliano na familia mahali pamoja.",
+      "applyOnline": "Omba na usome mtandaoni",
+      "visit": "Tembelea shule"
+    },
+    "moreSchools": {
+      "label": "Shule zaidi kwenye SolomonQuest",
+      "eyebrow": "Shule",
+      "title": "Na shule {{count}} zaidi",
+      "seeAll": "Tazama shule zote"
+    }
   }
 }
