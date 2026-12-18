@@ -404,7 +404,9 @@
       "revokeBody": "Quien tenga este código ya no podrá ver su expediente. No se puede deshacer.",
       "revoked": "Código revocado",
       "revokeFailed": "No se pudo revocar el código. Inténtelo de nuevo."
-    }
+    },
+    "archived": "Curso archivado",
+    "archivedProgram": "Archivado · {{program}}"
   },
   "desktopHint": {
     "title": "Más fácil en un portátil",

@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { computeCourseGrade } from "../lib/gradingEngine";
+import { computeCourseGrade, computeCourseGrades } from "../lib/gradingEngine";
 import {
   canIssue,
   getCertificateSettings,
@@ -213,7 +213,8 @@ async function computePendingCertificates(schoolId: string) {
     const candidates = studentIds.filter((sid) => (gradedCount.get(sid)?.size ?? 0) >= assignmentIds.length);
     if (candidates.length === 0) continue;
 
-    const grades = await Promise.all(candidates.map((sid) => computeCourseGrade(courseId, sid).then((g) => [sid, g.overallPercent] as const)));
+    const batch = await computeCourseGrades(courseId, candidates);
+    const grades = candidates.map((sid) => [sid, batch.get(sid)?.overallPercent ?? null] as const);
     const passing = grades.filter(([, pct]) => pct !== null && pct >= settings.passPercent);
     if (passing.length === 0) continue;
 

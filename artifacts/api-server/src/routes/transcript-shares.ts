@@ -17,6 +17,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { computeCourseGrade, percentToLetterGrade, percentToGpaPoints } from "../lib/gradingEngine";
 import { logger } from "../lib/logger";
+import { loadArchivedCourseGrades } from "../lib/archivedGrades";
 import {
   SHARE_LABEL_MAX,
   SHARE_MAX_ACTIVE,
@@ -281,9 +282,27 @@ async function buildSharedTranscript(studentId: string) {
         finalPercent: pct,
         letterGrade: percentToLetterGrade(pct),
         completedAt: lastGradedByCourse.get(c.id as string) ?? null,
+        archived: false,
+        programName: null as string | null,
       };
     })
   );
+  // Permanently deleted courses keep the grade saved at that moment.
+  for (const a of await loadArchivedCourseGrades(studentId, { excludeCourseIds: (courseRows ?? []).map((c) => c.id as string) })) {
+    courses.push({
+      title: a.title,
+      code: a.code,
+      term: a.term,
+      termStartDate: a.termStartDate,
+      termEndDate: a.termEndDate,
+      credits: a.credits,
+      finalPercent: a.finalPercent,
+      letterGrade: a.letterGrade ?? percentToLetterGrade(a.finalPercent),
+      completedAt: a.lastGradedAt ?? a.archivedAt,
+      archived: true,
+      programName: a.programName,
+    });
+  }
   courses.sort((a, b) =>
     String(a.termStartDate ?? a.completedAt ?? "").localeCompare(String(b.termStartDate ?? b.completedAt ?? "")) ||
     a.title.localeCompare(b.title)

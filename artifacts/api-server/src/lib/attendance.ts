@@ -186,6 +186,8 @@ async function activeEnrolled(courseId: string, studentIds: string[]): Promise<S
   return out;
 }
 
+export const MAX_ROLL_ENTRIES = 5000;
+
 export interface MarkEntry {
   studentId: string;
   /** null clears the mark (back to "not marked"). */
@@ -208,7 +210,9 @@ export type SaveResult =
  */
 export async function saveMarks(course: CourseScheduleRow, date: string, entries: MarkEntry[], actorId: string): Promise<SaveResult> {
   if (entries.length === 0) return { ok: true, saved: 0, unchanged: 0, records: [] };
-  if (entries.length > 1000) return { ok: false, status: 400, error: "Too many entries" };
+  // "Mark all present" sends every enrolled student, so the cap must be above
+  // the largest course: at 1,000 a 1,500-student course could not be saved.
+  if (entries.length > MAX_ROLL_ENTRIES) return { ok: false, status: 400, error: "Too many entries" };
   const byStudent = new Map<string, MarkEntry>();
   for (const e of entries) {
     if (!e || typeof e.studentId !== "string" || !e.studentId) return { ok: false, status: 400, error: "Each entry needs a studentId" };

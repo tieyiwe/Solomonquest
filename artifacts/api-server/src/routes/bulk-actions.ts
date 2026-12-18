@@ -49,6 +49,7 @@ router.use("/bulk", bulkLimiter);
 
 const DEFAULT_MAX = 500;
 const ID_RX = /^[A-Za-z0-9_-]{1,64}$/;
+const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Outcome = "done" | "skipped" | "failed";
 interface ItemResult {
@@ -180,7 +181,12 @@ function bulkRoute(path: string, spec: BulkSpec) {
     }
     running.add(lockKey);
     try {
-      const scoped = await spec.scope(req, read.ids);
+      // Database ids are uuids. A malformed id among them makes PostgREST
+      // reject the whole in() list (read as "no rows"), which reported every
+      // item of the batch as not found; such ids are left out of the lookup
+      // (and so come back not_found on their own).
+      const lookupIds = read.ids.some((id) => UUID_RX.test(id)) ? read.ids.filter((id) => UUID_RX.test(id)) : read.ids;
+      const scoped = await spec.scope(req, lookupIds);
       const results: ItemResult[] = [];
       // Sequential on purpose: items can send email or run heavy SQL
       // (purge_user), and order makes the report predictable.

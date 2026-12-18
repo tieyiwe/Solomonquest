@@ -867,7 +867,8 @@
     "updateFailed": "Failed to update course",
     "updateTuition": "Update Tuition",
     "updated": "Course updated",
-    "validTuition": "Enter a valid tuition amount"
+    "validTuition": "Enter a valid tuition amount",
+    "deleteHasRecords": "This course still has students, assignments or attendance, so it can't be deleted. Remove them first, or unpublish the course to hide it."
   },
   "danger": {
     "areYouSure": "Are you absolutely sure?",

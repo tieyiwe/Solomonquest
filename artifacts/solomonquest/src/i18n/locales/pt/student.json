@@ -404,7 +404,9 @@
       "revokeBody": "Quem tiver este código não poderá mais ver seu histórico. Não é possível desfazer.",
       "revoked": "Código revogado",
       "revokeFailed": "Não foi possível revogar o código. Tente novamente."
-    }
+    },
+    "archived": "Curso arquivado",
+    "archivedProgram": "Arquivado · {{program}}"
   },
   "desktopHint": {
     "title": "Mais fácil no notebook",

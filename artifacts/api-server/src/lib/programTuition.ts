@@ -97,12 +97,38 @@ export async function ensureCourseTuitionPayment(
   return ensurePlanTuitionPayment(repo, { schoolId: args.schoolId, studentId: args.studentId, plan, now: args.now });
 }
 
+// One tuition record per student and plan / program / course. Two requests
+// for the same student at once (a double click on Enroll, parallel bulk
+// approvals) both saw "no record yet" and both inserted one: the student was
+// billed twice. Calls for the same student run one after the other here
+// (per instance); final-fixes.sql adds a unique index for the plan case
+// across instances, and a duplicate insert then reads back the winner.
+const tuitionLocks = new Map<string, Promise<unknown>>();
+function withStudentLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const prev = tuitionLocks.get(key) ?? Promise.resolve();
+  const run = prev.catch(() => undefined).then(fn);
+  const tail = run.catch(() => undefined);
+  tuitionLocks.set(key, tail);
+  void tail.then(() => {
+    if (tuitionLocks.get(key) === tail) tuitionLocks.delete(key);
+  });
+  return run;
+}
+
 export async function ensurePlanTuitionPayment(
   repo: TuitionRepo,
   args: { schoolId: string; studentId: string; plan: PlanRow | null; now?: Date }
 ): Promise<EnsureTuitionResult> {
   const plan = args.plan;
   if (!plan || plan.school_id !== args.schoolId || !(plan.amount_cents > 0)) return { outcome: "free" };
+  return withStudentLock(`${args.studentId}`, () => ensurePlanTuitionPaymentLocked(repo, { ...args, plan }));
+}
+
+async function ensurePlanTuitionPaymentLocked(
+  repo: TuitionRepo,
+  args: { schoolId: string; studentId: string; plan: PlanRow; now?: Date }
+): Promise<EnsureTuitionResult> {
+  const plan = args.plan;
 
   const currency = (plan.currency || "usd").toLowerCase();
   const method: "full" | "installments" = plan.allow_full_payment || !plan.allow_installments ? "full" : "installments";
@@ -132,7 +158,14 @@ export async function ensurePlanTuitionPayment(
     status: "pending",
     provider: "manual",
   });
-  if (!payment) return { outcome: "error", message: "Failed to create the tuition record" };
+  if (!payment) {
+    // Another instance won the race (unique index): use its record.
+    const winner = await repo.findPayment(args.studentId, plan.id, { programId: plan.program_id, courseId: plan.course_id });
+    if (winner) {
+      return { outcome: "existing", paymentId: winner.id, amountCents: winner.amount_cents, currency: (winner.currency || currency).toLowerCase(), installmentCount };
+    }
+    return { outcome: "error", message: "Failed to create the tuition record" };
+  }
 
   const ok = await repo.insertInstallments(buildInstallmentRows(payment.id, plan.amount_cents, installmentCount, args.now));
   if (!ok) {

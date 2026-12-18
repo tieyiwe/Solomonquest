@@ -867,7 +867,8 @@
     "updateFailed": "Impossible de mettre à jour le cours",
     "updateTuition": "Mettre à jour les frais",
     "updated": "Cours mis à jour",
-    "validTuition": "Saisissez un montant de frais valide"
+    "validTuition": "Saisissez un montant de frais valide",
+    "deleteHasRecords": "Ce cours a encore des élèves, des devoirs ou des présences : il ne peut pas être supprimé. Retirez-les d'abord, ou dépubliez le cours pour le masquer."
   },
   "danger": {
     "areYouSure": "En êtes-vous vraiment sûr ?",

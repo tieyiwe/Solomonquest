@@ -19,6 +19,8 @@ interface SharedCourse {
   finalPercent: number | null;
   letterGrade: string | null;
   completedAt: string | null;
+  archived?: boolean;
+  programName?: string | null;
 }
 
 interface SharedTranscript {
@@ -196,7 +198,17 @@ export default function TranscriptVerifyPage() {
                 ) : (
                   <ul className="divide-y divide-hairline">
                     {result.courses.map((c, i) => {
-                      const meta = [c.code, c.term, courseDates(c), c.credits != null ? t("verify.transcript.credits", { count: c.credits }) : null]
+                      const meta = [
+                        c.code,
+                        c.term,
+                        courseDates(c),
+                        c.credits != null ? t("verify.transcript.credits", { count: c.credits }) : null,
+                        c.archived
+                          ? c.programName
+                            ? t("verify.transcript.archivedProgram", { program: c.programName })
+                            : t("verify.transcript.archived")
+                          : null,
+                      ]
                         .filter(Boolean)
                         .join(" · ");
                       return (

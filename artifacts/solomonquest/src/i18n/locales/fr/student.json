@@ -404,7 +404,9 @@
       "revokeBody": "Les personnes qui ont ce code ne pourront plus voir votre relevé. Cette action est irréversible.",
       "revoked": "Code de partage révoqué",
       "revokeFailed": "Impossible de révoquer le code. Veuillez réessayer."
-    }
+    },
+    "archived": "Cours archivé",
+    "archivedProgram": "Archivé · {{program}}"
   },
   "desktopHint": {
     "title": "Plus simple sur un ordinateur",

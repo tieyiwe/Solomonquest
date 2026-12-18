@@ -341,10 +341,14 @@ router.patch(
     try {
       const { userRole, schoolId } = req;
       const { id } = req.params;
-      const { archived = true } = req.body as { archived?: boolean };
+      const { archived = true } = (req.body ?? {}) as { archived?: unknown };
 
       if (userRole !== "admin" && userRole !== "super_admin") {
         res.status(403).json({ error: "Forbidden: admin access required" });
+        return;
+      }
+      if (typeof archived !== "boolean") {
+        res.status(400).json({ error: "archived must be true or false" });
         return;
       }
 
@@ -359,7 +363,9 @@ router.patch(
         .eq("id", id)
         .eq("school_id", schoolId)
         .select("id, archived")
-        .single();
+        // An unknown id or another school's invitation matches no row: 404,
+        // not a 500 ("JSON object requested, multiple (or no) rows returned").
+        .maybeSingle();
 
       if (error) {
         console.error("[invitations] archive error:", error);

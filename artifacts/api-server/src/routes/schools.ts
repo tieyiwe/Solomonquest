@@ -15,11 +15,14 @@ import { validateBranding } from "../lib/brandingValidation";
 const router: IRouter = Router();
 
 // List all schools (public)
+// Public directory (home page, "join a school"): only what those pages show.
+// It used to return every column (owner id, custom CSS, custom domain,
+// assignment routing, branding JSON) for every school to anyone.
 router.get("/schools", async (_req, res): Promise<void> => {
   try {
     const { data, error } = await supabaseAdmin
       .from("schools")
-      .select("*")
+      .select("id, name, slug, logo_url, primary_color, tagline, is_active, applications_open, default_locale, created_at")
       .eq("is_active", true)
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
@@ -30,7 +33,22 @@ router.get("/schools", async (_req, res): Promise<void> => {
       return;
     }
 
-    res.json((data ?? []).map(mapSchool));
+    res.json(
+      (data ?? []).map((s: Record<string, unknown>) => ({
+        id: s.id,
+        name: s.name,
+        slug: s.slug,
+        logo_url: s.logo_url ?? null,
+        logoUrl: s.logo_url ?? null,
+        primary_color: s.primary_color ?? null,
+        primaryColor: s.primary_color ?? null,
+        tagline: s.tagline ?? null,
+        isActive: s.is_active,
+        applicationsOpen: s.applications_open ?? false,
+        defaultLocale: s.default_locale ?? null,
+        createdAt: s.created_at,
+      }))
+    );
   } catch (err: any) {
     logger.error({ err }, "Unhandled error listing schools");
     res.status(500).json({ error: "Internal server error" });

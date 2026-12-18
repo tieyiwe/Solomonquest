@@ -453,7 +453,17 @@ select * from (values
     and exists (select 1 from pg_proc where proname='run_retention_cleanup' and prosrc like '%invitations_deleted%')),
   ('school-archive-expiry.sql: purge_expired_school_archives (service role only) called from run_db_maintenance',
     exists (select 1 from pg_proc where proname='purge_expired_school_archives' and prosecdef)
-    and exists (select 1 from pg_proc where proname='run_db_maintenance' and prosrc like '%purge_expired_school_archives%'))
+    and exists (select 1 from pg_proc where proname='run_db_maintenance' and prosrc like '%purge_expired_school_archives%')),
+
+  ('final-fixes.sql: archived_course_grades (server only) + grades kept before any course delete + purge_program keeps them',
+    exists (select 1 from information_schema.tables where table_schema='public' and table_name='archived_course_grades')
+    and not has_table_privilege('authenticated', 'public.archived_course_grades', 'select')
+    and not has_table_privilege('anon', 'public.archived_course_grades', 'select')
+    and exists (select 1 from pg_trigger where tgname='courses_keep_grades' and tgrelid='public.courses'::regclass)
+    and exists (select 1 from pg_proc where proname='purge_program' and prosrc like '%archive_course_grades%')),
+
+  ('final-fixes.sql: one tuition charge per student and plan (if this is false, see the NOTICE the file printed)',
+    exists (select 1 from pg_indexes where schemaname='public' and indexname='tuition_payments_one_per_plan'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

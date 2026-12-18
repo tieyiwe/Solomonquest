@@ -50,6 +50,9 @@ interface TranscriptCourse {
   attendancePercent?: number | null;
   attendanceWeightPercent?: number;
   letterGrade?: string | null;
+  /** Permanently deleted course: the grade kept when it was deleted (read-only). */
+  archived?: boolean;
+  programName?: string | null;
 }
 
 interface TranscriptData {
@@ -145,7 +148,16 @@ function CourseTranscriptCard({ course }: { course: TranscriptCourse }) {
               {course.title}
             </CardTitle>
             <CardDescription className="mt-0.5">
-              {[course.code, course.term, course.teacherName ? t("student.transcript.instructor", { name: course.teacherName }) : null]
+              {[
+                course.code,
+                course.term,
+                course.teacherName ? t("student.transcript.instructor", { name: course.teacherName }) : null,
+                course.archived
+                  ? course.programName
+                    ? t("student.transcript.archivedProgram", { program: course.programName })
+                    : t("student.transcript.archived")
+                  : null,
+              ]
                 .filter(Boolean)
                 .join(" • ")}
             </CardDescription>

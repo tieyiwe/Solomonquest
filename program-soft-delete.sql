@@ -33,6 +33,8 @@
 --   reminders), the program's admission settings, and tuition plans that
 --   never charged anyone.
 -- Kept (money and records):
+--   * each student's final grade in each course (archived_course_grades,
+--     from final-fixes.sql once that file is run), so transcripts keep them.
 --   * tuition_payments (charges), their installments, ledger entries,
 --     receipts and Zelle reports. Their program/course link is cleared, so
 --     statements show the line as "Tuition". A tuition plan that has charges
@@ -97,6 +99,13 @@ begin
   end if;
 
   select coalesce(array_agg(id), '{}') into v_courses from public.courses where program_id = p_program;
+
+  -- Grades: keep each student's final course grades for their transcript
+  -- (final-fixes.sql) before anything they are computed from is deleted.
+  if array_length(v_courses, 1) > 0 and to_regprocedure('public.archive_course_grades(uuid[],text)') is not null then
+    execute 'select public.archive_course_grades($1, $2)' into v_n using v_courses, 'program_purge';
+    v_counts := v_counts || jsonb_build_object('archived_course_grades (kept)', coalesce(v_n, 0));
+  end if;
 
   -- Money: keep every charge, detach it (and its plan) from the program.
   select coalesce(array_agg(distinct pl.id), '{}') into v_plans_with_charges

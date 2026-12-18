@@ -867,7 +867,8 @@
     "updateFailed": "Não foi possível atualizar o curso",
     "updateTuition": "Atualizar mensalidade",
     "updated": "Curso atualizado",
-    "validTuition": "Informe um valor de mensalidade válido"
+    "validTuition": "Informe um valor de mensalidade válido",
+    "deleteHasRecords": "Este curso ainda tem alunos, tarefas ou frequência, então não pode ser excluído. Remova-os primeiro ou despublique o curso para ocultá-lo."
   },
   "danger": {
     "areYouSure": "Tem certeza absoluta?",
