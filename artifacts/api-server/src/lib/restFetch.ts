@@ -40,7 +40,13 @@ async function fetchRest(input: string | URL | Request, init: RequestInit, metho
   // Reads only: a write's 22P02 may come from a bad value in its body, which
   // must still fail loudly.
   if (res.status !== 400 || (method !== "GET" && method !== "HEAD")) return res;
-  const text = await res.text();
+  let text = await res.text();
+  if (method === "HEAD" && !text) {
+    // A HEAD error has no body: ask for the same rows (none) to learn why.
+    const probe = new URL(typeof input === "string" ? input : input instanceof URL ? input : input.url);
+    probe.searchParams.set("limit", "0");
+    text = await (await fetch(probe, { ...init, method: "GET" })).text();
+  }
   let code: string | undefined;
   try {
     code = (JSON.parse(text) as { code?: string }).code;
@@ -48,7 +54,9 @@ async function fetchRest(input: string | URL | Request, init: RequestInit, metho
     /* not JSON */
   }
   // 22P02 invalid text (uuid, number, boolean...), 22007/22008 invalid or out-of-range date/time.
-  if (code !== "22P02" && code !== "22007" && code !== "22008") return new Response(text, { status: res.status, statusText: res.statusText, headers: res.headers });
+  if (code !== "22P02" && code !== "22007" && code !== "22008") {
+    return new Response(method === "HEAD" ? null : text, { status: res.status, statusText: res.statusText, headers: res.headers });
+  }
   logger.warn({ path: new URL(typeof input === "string" ? input : input instanceof URL ? input : input.url).pathname, method }, "[rest] malformed filter value; answering no rows");
   const headers = new Headers(init.headers);
   const accept = headers.get("accept") ?? "";
