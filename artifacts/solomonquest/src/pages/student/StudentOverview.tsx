@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { SidebarSchoolBrand, SchoolHeaderName } from "@/components/brand/SchoolLogo";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { MyCertificatesCard } from "@/components/certificates/MyCertificatesCard";
@@ -52,6 +52,7 @@ import { t, hasKey } from "@/i18n";
 import { formatDateTime, formatDayShort, formatTime, formatDate as fmtDate } from "@/i18n/format";
 import { navIconActive, navIconIdle, navItemClass } from "@/components/layout/navStyles";
 import AttendanceCheckin from "@/components/AttendanceCheckin";
+import { reportLiveSessionJoin } from "@/lib/attendance";
 import { MyCourseProgressBar } from "@/components/modules/MyCourseProgress";
 
 // ─── apiFetch helper ──────────────────────────────────────────────────────────
@@ -110,6 +111,7 @@ interface Grade {
 }
 
 interface VideoSession {
+  id?: string;
   course_id?: string;
   room_name?: string;
   jitsi_room?: string;
@@ -302,6 +304,16 @@ export default function StudentOverview() {
 
   // Active Jitsi sessions keyed by course id
   const [activeSessions, setActiveSessions] = useState<Record<string, string>>({});
+  // Courses that meet today by their weekly schedule or a session started today.
+  const [meetingToday, setMeetingToday] = useState<{ id: string; title: string | null; today: string; startsAt: string | null; status: string | null; checkedInAt: string | null }[]>([]);
+  useEffect(() => {
+    apiFetch<{ courses: typeof meetingToday }>("/api/attendance/my-today")
+      .then((d) => setMeetingToday(d.courses ?? []))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // course id -> live video session id (to record attendance on join)
+  const liveSessionIds = useRef<Record<string, string>>({});
 
   useEffect(() => {
     apiFetch<StudentStats>("/api/dashboard/student/stats")
@@ -336,7 +348,10 @@ export default function StudentOverview() {
           const courseId = session?.course_id;
           const room = session?.room_name || session?.jitsi_room || session?.room;
           const isActive = session?.is_active ?? session?.status === "active";
-          if (courseId && room && isActive) next[courseId] = room;
+          if (courseId && room && isActive) {
+            next[courseId] = room;
+            if (session?.id) liveSessionIds.current[courseId] = String(session.id);
+          }
         }
         if (Object.keys(next).length) setActiveSessions((prev) => ({ ...prev, ...next }));
       } catch {
@@ -631,13 +646,14 @@ export default function StudentOverview() {
                                   <Button
                                     size="sm"
                                     className="h-7 text-xs gap-1 bg-success hover:bg-success/90"
-                                    onClick={() =>
+                                    onClick={() => {
                                       window.open(
                                         `https://meet.jit.si/${activeRoom}`,
                                         "_blank",
                                         "noopener,noreferrer"
-                                      )
-                                    }
+                                      );
+                                      void reportLiveSessionJoin(liveSessionIds.current[course.id]);
+                                    }}
                                   >
                                     <Video className="h-3 w-3" />
                                     {t("student.overview.joinNow")}
@@ -677,11 +693,17 @@ export default function StudentOverview() {
                     The AttendanceCheckin card existed but was never mounted,
                     so students had no way to check in. */}
                 <AttendanceCheckin
-                  courses={upcomingLive
-                    .filter((c) => {
-                      try { return !!c.classDate && isToday(parseISO(c.classDate)); } catch { return false; }
-                    })
-                    .map((c) => ({ id: c.id, name: c.title, class_date: c.classDate as string }))}
+                  courses={[
+                    ...upcomingLive
+                      .filter((c) => {
+                        try { return !!c.classDate && isToday(parseISO(c.classDate)); } catch { return false; }
+                      })
+                      .map((c) => ({ id: c.id, name: c.title, class_date: c.classDate as string })),
+                    // Weekly-schedule days and sessions the teacher started today.
+                    ...meetingToday
+                      .filter((m) => !upcomingLive.some((c) => c.id === m.id && !!c.classDate && (() => { try { return isToday(parseISO(c.classDate as string)); } catch { return false; } })()))
+                      .map((m) => ({ id: m.id, name: m.title ?? "", class_date: m.startsAt ?? m.today, checked_in_at: m.checkedInAt, status: m.status })),
+                  ]}
                 />
 
                 {/* Upcoming Live Classes */}
@@ -720,13 +742,14 @@ export default function StudentOverview() {
                                   <Button
                                     size="sm"
                                     className="bg-success hover:bg-success/90 shrink-0 gap-1"
-                                    onClick={() =>
+                                    onClick={() => {
                                       window.open(
                                         `https://meet.jit.si/${activeRoom}`,
                                         "_blank",
                                         "noopener,noreferrer"
-                                      )
-                                    }
+                                      );
+                                      void reportLiveSessionJoin(liveSessionIds.current[course.id]);
+                                    }}
                                   >
                                     <Video className="h-3.5 w-3.5" />
                                     {t("student.overview.joinNow")}

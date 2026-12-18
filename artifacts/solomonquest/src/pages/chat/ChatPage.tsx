@@ -834,16 +834,25 @@ export default function ChatPage() {
     }
   }
 
+  // Joining goes through POST /video/chat-calls (it returns the channel's
+  // running call): in a course channel that records the student's
+  // attendance for the day. The room opens either way.
+  function reportCallJoin(channelId: string) {
+    apiFetch("/api/video/chat-calls", { method: "POST", body: JSON.stringify({ channel_id: channelId }) }).catch(() => {});
+  }
+
   function joinCall() {
     const ch = activeChannelRef.current;
     if (!ch?.active_call?.jitsi_room) return;
     setActiveCall({ id: "", jitsiRoom: ch.active_call.jitsi_room, channelId: ch.id, channelName: ch.name });
+    reportCallJoin(ch.id);
   }
 
   function acceptIncomingCall() {
     if (!incomingCall) return;
     setActiveCall({ ...incomingCall });
     setIncomingCall(null);
+    reportCallJoin(incomingCall.channelId);
   }
 
   async function endActiveCall() {

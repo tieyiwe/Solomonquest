@@ -36,6 +36,7 @@ import {
   Mail,
   Activity,
   LayoutGrid,
+  CalendarCheck,
 } from "lucide-react";
 import { TourOverlay, useTour } from "@/components/lazyOverlays";
 import { HelpCenter } from "@/components/lazyOverlays";
@@ -73,6 +74,7 @@ function getAdminLinks() {
   { href: "/dashboard/admin/analytics", label: t("nav.analytics"), icon: BarChart2 },
   { href: "/dashboard/admin/activity", label: t("nav.activity"), icon: Activity },
   { href: "/dashboard/admin/at-risk", label: t("nav.atRisk"), icon: AlertTriangle },
+  { href: "/dashboard/admin/attendance", label: t("nav.attendance"), icon: CalendarCheck },
   { href: "/dashboard/admin/audit-log", label: t("nav.auditLog"), icon: History },
   { href: "/chat", label: t("nav.chat"), icon: MessageSquare },
   { href: "/dashboard/admin/parent-digest", label: t("nav.parentDigest"), icon: Mail },
@@ -97,6 +99,7 @@ const NAV_GROUPS: { labelKey: string; hrefs: string[] }[] = [
       "/dashboard/admin/admissions",
       "/dashboard/admin/resources",
       "/dashboard/admin/at-risk",
+      "/dashboard/admin/attendance",
       "/dashboard/admin/certificates",
       "/dashboard/admin/question-banks",
     ],

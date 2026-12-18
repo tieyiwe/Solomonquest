@@ -37,7 +37,35 @@ app.use(
   }),
 );
 
-const apiLimiter = rateLimit({ windowMs: 1 * 60 * 1000, max: 300 });
+// Rate-limit keys. A whole school often shares one public IP (a computer
+// lab, the school Wi-Fi behind NAT), and one page load is ~10 API calls, so
+// a per-IP budget locked a class out within minutes. Signed-in requests are
+// therefore counted per account (the token's `sub`, read without verifying:
+// this only picks the counter, requireAuth still checks the token), and
+// anonymous ones per IP. A forged `sub` buys nothing but a 401, and
+// apiIpCeiling below still caps any single IP.
+function bearerSubject(req: Request): string | null {
+  const h = req.headers.authorization;
+  if (!h || !h.startsWith("Bearer ")) return null;
+  const parts = h.slice(7).split(".");
+  if (parts.length !== 3 || parts[1].length > 4096) return null;
+  try {
+    const sub = (JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8")) as { sub?: unknown }).sub;
+    return typeof sub === "string" && sub.length > 0 && sub.length <= 64 ? sub : null;
+  } catch {
+    return null;
+  }
+}
+const userOrIp = (req: Request): string => {
+  const sub = bearerSubject(req);
+  return sub ? `user:${sub}` : `ip:${req.ip}`;
+};
+const rateLimitedJson = { error: "Too many requests. Please wait a few minutes and try again." };
+const apiLimiter = rateLimit({ windowMs: 1 * 60 * 1000, max: 300, keyGenerator: userOrIp, message: rateLimitedJson });
+// Everything from one IP, whoever is signed in: bounds a single source
+// (and anyone minting fake `sub`s) while leaving room for a busy school
+// network. API_RATE_LIMIT_PER_IP raises it for a very large school.
+const apiIpCeiling = rateLimit({ windowMs: 1 * 60 * 1000, max: Number(process.env.API_RATE_LIMIT_PER_IP) || 3000, message: rateLimitedJson });
 // Public certificate lookups: same reasoning as transcript verification.
 const certificateVerifyLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -46,8 +74,10 @@ const certificateVerifyLimiter = rateLimit({
 });
 // Account-changing self-service writes (accept an invitation, join a school,
 // start a view-as session): a person does these a handful of times, so a
-// tight per-IP budget costs nobody anything and slows token guessing.
-const accountChangeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: { error: "Too many requests. Please wait a few minutes and try again." } });
+// tight per-account budget costs nobody anything and slows token guessing
+// (per account, not per IP: a class accepting invites together in the
+// school's computer lab shares one IP).
+const accountChangeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, keyGenerator: userOrIp, message: { error: "Too many requests. Please wait a few minutes and try again." } });
 const ACCOUNT_CHANGE_PATHS = [/^\/invitations\/accept\/[^/]+\/?$/, /^\/users\/me\/join-school\/?$/, /^\/admin\/impersonate\/[^/]+\/?$/];
 // The public transcript-verify endpoint (no auth) takes a transcript share
 // code (8 symbols from 32 = 40 bits, see lib/transcriptShares.ts). This
@@ -72,11 +102,11 @@ function limitWrites(limiter: ReturnType<typeof rateLimit>, paths: RegExp[]) {
   };
 }
 const tooMany = { error: "Too many requests. Please wait a few minutes and try again." };
-const emailSendingLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 60, message: tooMany });
-const publicSubmissionLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, message: tooMany });
-const heavyWorkLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: tooMany });
+const emailSendingLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 60, keyGenerator: userOrIp, message: tooMany });
+const publicSubmissionLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyGenerator: userOrIp, message: tooMany });
+const heavyWorkLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, keyGenerator: userOrIp, message: tooMany });
 // Chat translation: a screenful per request; generous for scrolling, but caps paid model calls.
-const chatTranslateLimiter = rateLimit({ windowMs: 60 * 1000, max: 40, message: tooMany });
+const chatTranslateLimiter = rateLimit({ windowMs: 60 * 1000, max: 40, keyGenerator: userOrIp, message: tooMany });
 const EMAIL_SENDING_PATHS = [
   /^\/invitations(\/bulk)?\/?$/,
   /^\/bulk-import\/[^/]+\/commit\/?$/,
@@ -193,6 +223,7 @@ app.use("/api", (_req, res, next) => {
 app.use("/api/transcripts/verify", transcriptVerifyLimiter);
 app.use("/api/certificates/verify", certificateVerifyLimiter);
 app.use("/api/chat/translate", chatTranslateLimiter);
+app.use("/api", apiIpCeiling);
 app.use("/api", apiLimiter);
 app.use("/api", limitWrites(emailSendingLimiter, EMAIL_SENDING_PATHS));
 app.use("/api", limitWrites(publicSubmissionLimiter, PUBLIC_SUBMISSION_PATHS));
@@ -205,13 +236,24 @@ app.use("/api", limitWrites(accountChangeLimiter, ACCOUNT_CHANGE_PATHS));
 // the routes' own human-written messages are left alone.
 const RAW_DB_ERROR =
   /relation "|column "|violates (unique|foreign key|check|not-null)|duplicate key value|syntax error at or near|invalid input (syntax|value) for|PGRST\d|schema cache|permission denied for|could not find the .* (column|table|relation)|JSON object requested|Results contain \d+ rows/i;
+// Server faults the many `catch (err) { res.status(500).json({ error:
+// err.message }) }` blocks pass through: JavaScript runtime errors (they
+// name internal variables) and network failures (they can carry the
+// database host or an internal URL). Only checked on 5xx, so validation
+// messages are never touched.
+const RAW_RUNTIME_ERROR =
+  /Cannot (read|set) propert|is not a function|is not defined|is not iterable|is not a constructor|undefined|Unexpected token|Maximum call stack|fetch failed|socket hang up|ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EPIPE|https?:\/\/|\.supabase\.co|\bat .+:\d+:\d+/i;
 app.use("/api", (req, res, next) => {
   if (!isProduction) return next();
   const json = res.json.bind(res);
   res.json = (body: unknown) => {
     const err = (body as { error?: unknown } | null)?.error;
-    if (res.statusCode >= 400 && typeof err === "string" && RAW_DB_ERROR.test(err)) {
-      logger.error({ path: req.path, status: res.statusCode, dbError: err }, "Database error withheld from response");
+    if (
+      res.statusCode >= 400 &&
+      typeof err === "string" &&
+      (RAW_DB_ERROR.test(err) || (res.statusCode >= 500 && RAW_RUNTIME_ERROR.test(err)))
+    ) {
+      logger.error({ path: req.path, status: res.statusCode, dbError: err }, "Internal error withheld from response");
       return json({ ...(body as object), error: res.statusCode >= 500 ? "Something went wrong. Please try again." : "That request could not be completed." });
     }
     return json(body);

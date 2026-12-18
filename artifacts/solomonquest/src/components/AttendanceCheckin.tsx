@@ -10,6 +10,9 @@ interface LiveCourse {
   id: string;
   name: string;
   class_date: string; // "YYYY-MM-DD" (courses.class_date) or an ISO datetime
+  /** Already recorded today (teacher's mark, an earlier check-in or joining the class call). */
+  status?: string | null;
+  checked_in_at?: string | null;
 }
 
 interface AttendanceCheckinProps {
@@ -85,7 +88,8 @@ export default function AttendanceCheckin({ courses }: AttendanceCheckinProps) {
     <div className="space-y-3">
       {courses.map((course) => {
         const state = states[course.id];
-        const checkedIn = !!state?.checked_in_at || !!state?.recorded;
+        const checkedIn = !!state?.checked_in_at || !!state?.recorded || !!course.status;
+        const checkedInAt = state?.checked_in_at ?? course.checked_in_at ?? null;
         const loading = !!state?.loading;
         const error = state?.error;
 
@@ -111,8 +115,8 @@ export default function AttendanceCheckin({ courses }: AttendanceCheckinProps) {
                     <svg className="w-5 h-5 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                     </svg>
-                    {state?.checked_in_at
-                      ? t("course.checkin.checkedInAt", { time: formatTime(state.checked_in_at) })
+                    {checkedInAt
+                      ? t("course.checkin.checkedInAt", { time: formatTime(checkedInAt) })
                       : t("course.checkin.alreadyRecorded")}
                   </span>
                 ) : (

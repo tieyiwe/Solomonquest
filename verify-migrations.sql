@@ -371,7 +371,25 @@ select * from (values
     and exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='student_applications' and column_name='fee_payment_method')
     and exists (select 1 from pg_constraint where conname='tuition_ledger_entries_method_check'
-      and pg_get_constraintdef(oid) like '%zelle%'))
+      and pg_get_constraintdef(oid) like '%zelle%')),
+
+  ('attendance-sessions.sql: attendance excused/marked_by/note + attendance_sessions/_audit/_alerts (RLS on) + course schedule + absence setting',
+    exists (select 1 from pg_constraint where conname='attendance_status_check'
+      and pg_get_constraintdef(oid) like '%excused%')
+    and exists (select 1 from pg_constraint where conname='attendance_checkin_method_check'
+      and pg_get_constraintdef(oid) like '%call%')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='attendance' and column_name='marked_by')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='attendance' and column_name='join_count')
+    and (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relrowsecurity
+        and c.relname in ('attendance_sessions', 'attendance_audit', 'attendance_alerts')) = 3
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='attendance_alerts_open_key')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='courses' and column_name='meeting_days')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='school_risk_settings' and column_name='max_consecutive_absences'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

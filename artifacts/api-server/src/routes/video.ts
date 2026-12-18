@@ -6,8 +6,49 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { assertChannelMember } from "./chat";
 import { logUsageEvent } from "../lib/usageTracking";
+import { logger } from "../lib/logger";
+import {
+  COURSE_SCHEDULE_COLUMNS,
+  courseTimezone,
+  ensureSession,
+  isEnrolledStudent,
+  localDate,
+  recordArrival,
+  type ArrivalMethod,
+  type CourseScheduleRow,
+} from "../lib/attendance";
 
 const router: IRouter = Router();
+
+/**
+ * Automatic attendance from calls: an enrolled student of the course who
+ * opens its live video session (POST /video/sessions/:id/join) or joins a
+ * group call in the course's chat channel (POST /video/chat-calls) is marked
+ * present for that day (late after the session start + grace window). First
+ * join wins, rejoins only update the last-join time, and a teacher's mark
+ * is never changed. Teachers, admins and anyone not actively enrolled are
+ * not recorded; calls in channels with no course (school-wide, DMs, private
+ * groups) record nothing. Never fails the call itself.
+ */
+async function captureCallAttendance(
+  req: AuthenticatedRequest,
+  courseId: string | null | undefined,
+  method: ArrivalMethod,
+  startsAt: string | null | undefined
+): Promise<unknown> {
+  if (!courseId || req.userRole !== "student" || !req.userId) return null;
+  try {
+    const { data } = await supabaseAdmin.from("courses").select(COURSE_SCHEDULE_COLUMNS).eq("id", courseId).maybeSingle();
+    const course = data as unknown as CourseScheduleRow | null;
+    if (!course || course.school_id !== req.schoolId) return null;
+    if (!(await isEnrolledStudent(course, req.userId, req.userRole))) return null;
+    const r = await recordArrival(course, req.userId, method, { startsAt: startsAt ?? null });
+    return { status: r.status, recorded: r.recorded, alreadyRecorded: r.alreadyRecorded, checkedInAt: r.checkedInAt, sessionDate: r.sessionDate };
+  } catch (err) {
+    logger.warn({ err }, "attendance capture from call failed");
+    return null;
+  }
+}
 
 // POST /video/sessions - start a session (teacher only)
 router.post("/video/sessions", requireAuth, requireSchoolFeature("video_calls"), async (req: AuthenticatedRequest, res) => {
@@ -61,6 +102,16 @@ router.post("/video/sessions", requireAuth, requireSchoolFeature("video_calls"),
     }
 
     logUsageEvent({ schoolId: req.schoolId!, userId, eventType: "video_call" });
+
+    // The live class is today's attendance session; its start is when
+    // "late" is measured from (unless the course has a scheduled time).
+    try {
+      const { data: full } = await supabaseAdmin.from("courses").select(COURSE_SCHEDULE_COLUMNS).eq("id", course_id).maybeSingle();
+      const c = full as unknown as CourseScheduleRow | null;
+      if (c) await ensureSession(c, localDate(courseTimezone(c)), { source: "video", startedBy: userId, startsAt: session.started_at as string });
+    } catch (err) {
+      logger.warn({ err }, "could not open attendance session for live class");
+    }
 
     const { data: enrollments, error: enrollError } = await supabaseAdmin
       .from("course_enrollments")
@@ -185,6 +236,40 @@ router.get("/video/sessions", requireAuth, requireSchoolFeature("video_calls"), 
   }
 });
 
+// POST /video/sessions/:id/join - open the room of a course's live session.
+// Enrolled students are recorded as attending (see captureCallAttendance);
+// the course's teacher may open it too (not recorded).
+router.post("/video/sessions/:id/join", requireAuth, requireSchoolFeature("video_calls"), async (req: AuthenticatedRequest, res) => {
+  try {
+    const id = String(req.params.id);
+    const userId = req.userId!;
+    const { data: session } = await supabaseAdmin
+      .from("video_sessions")
+      .select("id, room_name, course_id, is_active, started_at")
+      .eq("id", id)
+      .maybeSingle();
+    if (!session) return res.status(404).json({ error: "Session not found" });
+    const { data: course } = await supabaseAdmin.from("courses").select("id, school_id, teacher_id").eq("id", session.course_id as string).maybeSingle();
+    if (!course || (req.userRole !== "super_admin" && course.school_id !== req.schoolId)) return res.status(404).json({ error: "Session not found" });
+    const isTeacher = course.teacher_id === userId;
+    if (!isTeacher) {
+      const { data: enrollment } = await supabaseAdmin
+        .from("course_enrollments")
+        .select("student_id")
+        .eq("course_id", course.id as string)
+        .eq("student_id", userId)
+        .eq("status", "active")
+        .maybeSingle();
+      if (!enrollment) return res.status(403).json({ error: "Access denied: not enrolled in this course" });
+    }
+    if (!session.is_active) return res.status(409).json({ error: "This live class has ended" });
+    const attendance = await captureCallAttendance(req, course.id as string, "video", session.started_at as string | null);
+    return res.status(200).json({ ...session, attendance });
+  } catch (error: any) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
 // PUT /video/sessions/:id/end - end session (teacher only)
 router.put("/video/sessions/:id/end", requireAuth, requireSchoolFeature("video_calls"), async (req: AuthenticatedRequest, res) => {
   try {
@@ -253,8 +338,13 @@ router.post("/video/chat-calls", requireAuth, requireSchoolFeature("video_calls"
       .limit(1)
       .maybeSingle();
 
+    // Course channels: joining (or starting) the call is attendance.
+    const { data: channel } = await supabaseAdmin.from("chat_channels").select("id, course_id").eq("id", channel_id).maybeSingle();
+    const channelCourseId = (channel?.course_id as string | null) ?? null;
+
     if (existingCall) {
-      return res.status(200).json(existingCall);
+      const attendance = await captureCallAttendance(req, channelCourseId, "call", existingCall.started_at as string | null);
+      return res.status(200).json({ ...existingCall, attendance });
     }
 
     // Stable, deterministic room name per channel (no timestamp) so it's
@@ -280,7 +370,8 @@ router.post("/video/chat-calls", requireAuth, requireSchoolFeature("video_calls"
       return res.status(500).json({ error: callError.message });
     }
 
-    return res.status(201).json(call);
+    const attendance = await captureCallAttendance(req, channelCourseId, "call", call.started_at as string | null);
+    return res.status(201).json({ ...call, attendance });
   } catch (error: any) {
     return res.status(500).json({ error: error.message });
   }

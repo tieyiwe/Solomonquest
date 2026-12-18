@@ -69,11 +69,16 @@ router.put("/at-risk/settings", requireAuth, async (req: AuthenticatedRequest, r
     ["minAttendancePercent", "min_attendance_percent", 0, 100, false],
     ["maxMissingOrLate", "max_missing_or_late", 1, 100, true],
     ["inactiveDays", "inactive_days", 1, 365, true],
+    ["maxConsecutiveAbsences", "max_consecutive_absences", 1, 60, true],
+    ["lateGraceMinutes", "late_grace_minutes", 0, 240, true],
   ];
+  // A field left out keeps its current value (an older client that doesn't
+  // know the attendance settings must not reset them to the defaults).
+  const current = await getRiskThresholds(schoolId);
   const row: Record<string, unknown> = { school_id: schoolId, updated_by: req.userId ?? null, updated_at: new Date().toISOString() };
   for (const [key, column, min, max, integer] of fields) {
     const raw = body[key];
-    const n = raw === undefined ? DEFAULT_RISK_THRESHOLDS[key] : Number(raw);
+    const n = raw === undefined ? current[key] : Number(raw);
     if (!Number.isFinite(n) || n < min || n > max || (integer && !Number.isInteger(n))) {
       res.status(400).json({ error: `${key} must be ${integer ? "a whole number " : ""}between ${min} and ${max}` });
       return;
@@ -180,6 +185,7 @@ async function computeAtRisk(schoolId: string, courseIds: string[], courses: Rec
       flags,
       averageGrade: m.averageGrade,
       attendancePercent: m.attendance.percent,
+      absenceStreak: m.absenceStreak.count,
       recentMissingCount: m.recentMissingCount,
       recentLateCount: m.recentLateCount,
       lastLoginAt: m.lastLoginAt,
@@ -320,7 +326,7 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
     summary: {
       averageGrade: metrics?.averageGrade ?? null,
       attendancePercent: metrics?.attendance.percent ?? null,
-      attendance: metrics?.attendance ?? { present: 0, absent: 0, late: 0, total: 0, percent: null },
+      attendance: metrics?.attendance ?? { present: 0, absent: 0, late: 0, excused: 0, total: 0, percent: null },
       missingCount: metrics?.missing.length ?? 0,
       lateCount: metrics?.late.length ?? 0,
       lastLoginAt: metrics?.lastLoginAt ?? null,
@@ -333,6 +339,8 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
       gradePercent: c.gradePercent,
       letterGrade: c.letterGrade,
       attendancePercent: c.attendancePercent,
+      attendance: c.attendance,
+      absenceStreak: c.absenceStreak,
       assignmentsPublished: c.assignmentsPublished,
       assignmentsSubmitted: c.assignmentsSubmitted,
       missingCount: c.missingCount,

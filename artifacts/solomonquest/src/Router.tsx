@@ -1,3 +1,4 @@
+import { reportLiveSessionJoin } from "@/lib/attendance";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Switch, Route, useParams, useLocation } from "wouter";
@@ -99,6 +100,8 @@ function StudentVideoSession() {
         });
         const data = res.ok ? await res.json() : null;
         if (!cancelled) setRoom(data?.is_active && data?.room_name ? data.room_name : null);
+        // Opening the class records attendance for an enrolled student.
+        if (!cancelled && data?.is_active && data?.id) void reportLiveSessionJoin(data.id);
       } catch {
         if (!cancelled) setRoom(null);
       }
@@ -374,6 +377,9 @@ export function Router() {
         <Route path="/transcript" component={TranscriptVerifyPage} />
 
         {/* At-risk students + per-student progress reports (server enforces who may see which student) */}
+        <Route path="/dashboard/admin/attendance">
+          <ProtectedRoute allowedRoles={["admin", "super_admin"]}><TeacherAttendance /></ProtectedRoute>
+        </Route>
         <Route path="/dashboard/admin/at-risk">
           <ProtectedRoute allowedRoles={["admin", "super_admin"]}><AtRiskStudents /></ProtectedRoute>
         </Route>
