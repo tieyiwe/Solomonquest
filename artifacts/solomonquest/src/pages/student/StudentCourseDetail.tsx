@@ -462,7 +462,7 @@ export default function StudentCourseDetail() {
           variant="ghost"
           size="sm"
           asChild
-          className="-ml-2 text-muted-foreground hover:text-foreground"
+          className="max-md:hidden -ml-2 text-muted-foreground hover:text-foreground"
         >
           <Link href="/dashboard/student">
             <ArrowLeft className="mr-2 h-4 w-4" />

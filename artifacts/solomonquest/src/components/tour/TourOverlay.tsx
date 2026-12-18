@@ -16,6 +16,9 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
   const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [animating, setAnimating] = useState(false);
   const [visible, setVisible] = useState(false);
+  // Closing: the overlay fades for 300ms; meanwhile it takes no taps and is
+  // hidden from assistive tech (and from a second "Get Started" tap).
+  const [closing, setClosing] = useState(false);
 
   // Fade in on mount
   useEffect(() => {
@@ -46,6 +49,7 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
   };
 
   const handleClose = useCallback(() => {
+    setClosing(true);
     setVisible(false);
     setTimeout(() => {
       localStorage.setItem(getTourKey(role), "true");
@@ -64,8 +68,10 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      aria-hidden={closing || undefined}
       style={{
+        pointerEvents: closing ? "none" : undefined,
         background: "rgba(0,0,0,0.75)",
         backdropFilter: "blur(4px)",
         opacity: visible ? 1 : 0,

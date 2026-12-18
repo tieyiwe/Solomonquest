@@ -64,7 +64,7 @@ export default function ParentTuition() {
   return (
     <ParentLayout>
       <div className="space-y-5">
-        <Link href="/dashboard/parent" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <Link href="/dashboard/parent" className="max-md:hidden inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> {t("parent.tuition.back")}
         </Link>
         <div>

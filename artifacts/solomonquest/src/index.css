@@ -466,7 +466,9 @@ html, body {
   /* Thumb-sized targets everywhere (≥40px), and 16px text in fields so iOS
      never zooms in on focus. .sq-no-min opts a dense control out. */
   button:not([role]):not(.sq-no-min), [role="button"]:not(.sq-no-min), [role="tab"]:not(.sq-no-min),
-  a.inline-flex:not(.sq-no-min), a.flex:not(.sq-no-min) { min-height: 2.5rem; }
+  a.inline-flex:not(.sq-no-min), a.flex:not(.sq-no-min),
+  button[role="combobox"]:not(.sq-no-min), [role="radiogroup"] > button[role="radio"]:not(.sq-no-min),
+  input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="number"], [type="password"], [type="url"], [type="date"], [type="time"], :not([type])):not(.sq-no-min) { min-height: 2.5rem; }
   button:not([role]):not(.sq-no-min):has(> svg:only-child),
   a:not(.sq-no-min):has(> svg:only-child) { min-width: 2.5rem; }
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
