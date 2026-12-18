@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "./supabase";
+import { attendancePercentOf, tallyAttendance } from "./attendanceStats";
 import {
   hasLateColumns,
   getExtension,
@@ -291,11 +292,9 @@ export async function computeCourseGrade(courseId: string, studentId: string): P
   const academicPointsPossible = assignmentPointsPossible + quizPointsPossible;
   const academicPercent = academicPointsPossible > 0 ? (academicPointsEarned / academicPointsPossible) * 100 : null;
 
-  const attendanceRows = attendanceRes.data ?? [];
-  const attendancePercent =
-    attendanceRows.length > 0
-      ? (attendanceRows.filter((r) => r.status === "present" || r.status === "late").length / attendanceRows.length) * 100
-      : null;
+  // Shared definition (lib/attendance.ts): present + late attended, excused
+  // and unmarked sessions not counted.
+  const attendancePercent = attendancePercentOf(tallyAttendance(attendanceRes.data ?? []));
 
   const attendanceWeightPercent = (courseRes.data?.attendance_weight_percent as number | null) ?? 0;
 

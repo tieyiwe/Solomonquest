@@ -315,13 +315,20 @@
       "missing_late_one": "{{missing}} sin entregar, {{late}} con retraso en el último día",
       "missing_late_other": "{{missing}} sin entregar, {{late}} con retraso en los últimos {{count}} días",
       "inactive_one": "Sin iniciar sesión en más de {{count}} día",
-      "inactive_other": "Sin iniciar sesión en más de {{count}} días"
+      "inactive_other": "Sin iniciar sesión en más de {{count}} días",
+      "absences_one": "{{count}} falta seguida",
+      "absences_many": "{{count}} faltas seguidas",
+      "absences_other": "{{count}} faltas seguidas",
+      "absences_course_one": "{{count}} falta seguida ({{course}})",
+      "absences_course_many": "{{count}} faltas seguidas ({{course}})",
+      "absences_course_other": "{{count}} faltas seguidas ({{course}})"
     },
     "reason": {
       "grade": "El promedio de {{name}} está por debajo de la meta de la escuela. {{label}}.",
       "attendance": "{{name}} faltó a algunas clases. {{label}}.",
       "missing_late": "{{name}} tiene trabajos sin entregar o entregados con retraso. {{label}}.",
-      "inactive": "{{name}} no ha iniciado sesión desde hace un tiempo. {{label}}."
+      "inactive": "{{name}} no ha iniciado sesión desde hace un tiempo. {{label}}.",
+      "absences": "{{name}} ha faltado a varias clases seguidas. {{label}}."
     },
     "inapp": {
       "average_grade": "promedio {{percent}}",
@@ -506,6 +513,16 @@
       "score_points": "Calificación: {{score}} / {{points}}",
       "penalty": "(incluye una penalización de {{percent}} % por retraso)",
       "feedback": "Su docente dejó comentarios."
+    },
+    "attendance_alert": {
+      "below_threshold": {
+        "title": "Alerta de asistencia: {{name}}",
+        "body": "La asistencia de {{name}} en {{course}} es del {{value}} %, por debajo del objetivo del {{target}} % de la escuela."
+      },
+      "consecutive_absences": {
+        "title": "Alerta de asistencia: {{name}}",
+        "body": "{{name}} ha faltado a {{value}} sesiones seguidas en {{course}}."
+      }
     }
   },
   "zelle": {

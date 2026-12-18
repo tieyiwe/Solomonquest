@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
@@ -410,20 +411,14 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
         }
 
         // Attendance rate
+        // Same definition as the at-risk list and progress reports
+        // (lib/attendance.ts): present + late attended, excused and
+        // unmarked sessions not counted.
         let attendance_rate: number | null = null;
         const attendRecords = attendByCourse[c.id] ?? [];
         if (attendRecords.length > 0 && enrolledCount > 0) {
-          // Group by session_date to get distinct live class days
-          const byDate: Record<string, { present: number; total: number }> = {};
-          for (const r of attendRecords) {
-            const day = (r as any).session_date ?? "unknown";
-            if (!byDate[day]) byDate[day] = { present: 0, total: 0 };
-            byDate[day].total++;
-            if ((r as any).status === "present") byDate[day].present++;
-          }
-          const rates = Object.values(byDate).map((d) => d.total > 0 ? d.present / d.total : 0);
-          const avg = rates.reduce((a, b) => a + b, 0) / rates.length;
-          attendance_rate = Math.round(avg * 1000) / 10;
+          const pct = attendancePercentOf(tallyAttendance(attendRecords));
+          attendance_rate = pct === null ? null : Math.round(pct * 10) / 10;
         }
 
         // Quiz avg score
