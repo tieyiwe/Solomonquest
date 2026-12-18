@@ -197,6 +197,21 @@ app.use("/api", (_req, res, next) => {
   next();
 });
 
+// Id filters in the query string (courseId, school_id, ...) are uuids; any
+// other value made Postgres fail the query (22P02) and the route answer 500.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+app.use("/api", (req, res, next) => {
+  for (const [key, value] of Object.entries(req.query)) {
+    if (!/(Id|_id)$/.test(key)) continue;
+    const values = Array.isArray(value) ? value : [value];
+    if (values.some((v) => typeof v === "string" && v !== "" && !UUID_RE.test(v))) {
+      res.status(400).json({ error: `Invalid ${key}` });
+      return;
+    }
+  }
+  next();
+});
+
 app.use("/api/transcripts/verify", transcriptVerifyLimiter);
 app.use("/api/certificates/verify", certificateVerifyLimiter);
 app.use("/api/chat/translate", chatTranslateLimiter);
