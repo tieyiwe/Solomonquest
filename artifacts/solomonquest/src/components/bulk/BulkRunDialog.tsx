@@ -46,6 +46,7 @@ const KNOWN_REASONS = new Set([
   "already_approved",
   "program_deleted",
   "owns_school",
+  "has_payment_records",
   "setup_missing",
   "grade_range",
   "grade_invalid",

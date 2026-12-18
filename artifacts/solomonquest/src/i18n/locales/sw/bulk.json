@@ -57,7 +57,8 @@
     "busy": "Kitendo hiki tayari kinaendelea. Subiri kikamilike.",
     "rate_limited": "Vitendo vya pamoja ni vingi mno. Subiri dakika chache kisha ujaribu tena.",
     "stopped": "Imesimamishwa kabla ya hiki",
-    "program_deleted": "Programu hii iko kwenye Programu zilizofutwa. Irejeshe kwanza."
+    "program_deleted": "Programu hii iko kwenye Programu zilizofutwa. Irejeshe kwanza.",
+    "has_payment_records": "Ana malipo yaliyorekodiwa katika Uhasibu. Mfute mwanafunzi huyu peke yake ili kuthibitisha."
   },
   "users": {
     "barLabel": "Vitendo vya pamoja kwa watu",

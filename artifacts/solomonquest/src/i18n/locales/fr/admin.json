@@ -1668,7 +1668,10 @@
     "deleteTypeName": "Saisissez {{name}} pour confirmer :",
     "deleteConfirm": "Supprimer définitivement",
     "deleteDone": "{{name}} a été supprimé(e).",
-    "deleteFailed": "Impossible de supprimer cet utilisateur. Rien n'a été modifié."
+    "deleteFailed": "Impossible de supprimer cet utilisateur. Rien n'a été modifié.",
+    "deleteHasPayments_one": "{{count}} paiement est enregistré pour cet élève dans la Comptabilité. Supprimer l'élève le supprime aussi de vos comptes (recettes, reçus et exports). Pour le garder, retirez plutôt l'élève de ses cours.",
+    "deleteHasPayments_other": "{{count}} paiements sont enregistrés pour cet élève dans la Comptabilité. Supprimer l'élève les supprime aussi de vos comptes (recettes, reçus et exports). Pour les garder, retirez plutôt l'élève de ses cours.",
+    "deleteWithPayments": "Supprimer l'élève et les paiements"
   },
   "dash": {
     "goodMorning": "Bonjour, {{name}}",

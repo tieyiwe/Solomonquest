@@ -1668,7 +1668,10 @@
     "deleteTypeName": "Escriba {{name}} para confirmar:",
     "deleteConfirm": "Eliminar definitivamente",
     "deleteDone": "Se eliminó a {{name}}.",
-    "deleteFailed": "No se pudo eliminar este usuario. No se cambió nada."
+    "deleteFailed": "No se pudo eliminar este usuario. No se cambió nada.",
+    "deleteHasPayments_one": "Hay {{count}} pago registrado para este estudiante en Contabilidad. Eliminar al estudiante también lo elimina de tus cuentas (ingresos, recibos y exportaciones). Para conservarlo, quita al estudiante de sus cursos.",
+    "deleteHasPayments_other": "Hay {{count}} pagos registrados para este estudiante en Contabilidad. Eliminar al estudiante también los elimina de tus cuentas (ingresos, recibos y exportaciones). Para conservarlos, quita al estudiante de sus cursos.",
+    "deleteWithPayments": "Eliminar estudiante y pagos"
   },
   "dash": {
     "goodMorning": "Buenos días, {{name}}",

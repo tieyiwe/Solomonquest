@@ -1668,7 +1668,10 @@
     "deleteTypeName": "Digite {{name}} para confirmar:",
     "deleteConfirm": "Excluir definitivamente",
     "deleteDone": "{{name}} foi excluído(a).",
-    "deleteFailed": "Não foi possível excluir este usuário. Nada foi alterado."
+    "deleteFailed": "Não foi possível excluir este usuário. Nada foi alterado.",
+    "deleteHasPayments_one": "Há {{count}} pagamento registrado para este aluno na Contabilidade. Excluir o aluno também o exclui dos seus registros (receita, recibos e exportações). Para mantê-lo, remova o aluno dos cursos em vez disso.",
+    "deleteHasPayments_other": "Há {{count}} pagamentos registrados para este aluno na Contabilidade. Excluir o aluno também os exclui dos seus registros (receita, recibos e exportações). Para mantê-los, remova o aluno dos cursos em vez disso.",
+    "deleteWithPayments": "Excluir aluno e pagamentos"
   },
   "dash": {
     "goodMorning": "Bom dia, {{name}}",

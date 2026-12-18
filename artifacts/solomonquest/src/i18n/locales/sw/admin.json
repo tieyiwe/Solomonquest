@@ -1668,7 +1668,10 @@
     "deleteTypeName": "Andika {{name}} ili kuthibitisha:",
     "deleteConfirm": "Futa kabisa",
     "deleteDone": "{{name}} amefutwa.",
-    "deleteFailed": "Imeshindwa kumfuta mtumiaji huyu. Hakuna kilichobadilishwa."
+    "deleteFailed": "Imeshindwa kumfuta mtumiaji huyu. Hakuna kilichobadilishwa.",
+    "deleteHasPayments_one": "Malipo {{count}} yamerekodiwa kwa mwanafunzi huyu katika Uhasibu. Kumfuta mwanafunzi kunayafuta pia kwenye hesabu zako (mapato, risiti na uhamishaji). Ili kuyabakiza, mwondoe mwanafunzi kwenye kozi zake badala yake.",
+    "deleteHasPayments_other": "Malipo {{count}} yamerekodiwa kwa mwanafunzi huyu katika Uhasibu. Kumfuta mwanafunzi kunayafuta pia kwenye hesabu zako (mapato, risiti na uhamishaji). Ili kuyabakiza, mwondoe mwanafunzi kwenye kozi zake badala yake.",
+    "deleteWithPayments": "Futa mwanafunzi na malipo"
   },
   "dash": {
     "goodMorning": "Habari za asubuhi, {{name}}",

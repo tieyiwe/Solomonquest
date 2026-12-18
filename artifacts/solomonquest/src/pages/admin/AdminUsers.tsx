@@ -88,7 +88,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { EmptyState } from "@/components/common/States";
 import { Rich } from "@/components/accounting/Rich";
 import { t } from "@/i18n";
-import { apiJson } from "@/lib/apiClient";
+import { apiJson, ApiError } from "@/lib/apiClient";
 import { formatDate } from "@/i18n/format";
 import { isEnglish, roleText } from "./i18nHelpers";
 import { BackLink } from "@/components/layout/BackLink";
@@ -390,22 +390,31 @@ function DeleteUserDialog({ userId, userName, open, onOpenChange }: { userId: st
   const queryClient = useQueryClient();
   const [typed, setTyped] = useState("");
   const [loading, setLoading] = useState(false);
+  // A student with payments recorded in Accounting: the server asks before
+  // deleting them with the student (their count), and the admin confirms.
+  const [payments, setPayments] = useState<number | null>(null);
   const matches = typed.trim().toLowerCase() === userName.trim().toLowerCase();
   const handleDelete = async () => {
     setLoading(true);
     try {
-      await apiJson(`/api/users/${encodeURIComponent(userId)}`, { method: "DELETE" });
+      await apiJson(`/api/users/${encodeURIComponent(userId)}`, {
+        method: "DELETE",
+        ...(payments !== null ? { json: { confirmPayments: true } } : {}),
+      });
       toast.success(t("admin.users.deleteDone", { name: userName }));
       queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
+      setPayments(null);
       onOpenChange?.(false);
     } catch (err: any) {
-      toast.error(err.message || t("admin.users.deleteFailed"));
+      const body = err instanceof ApiError ? (err.body as { code?: string; count?: number } | undefined) : undefined;
+      if (body?.code === "has_payment_records") setPayments(Number(body.count) || 1);
+      else toast.error(err.message || t("admin.users.deleteFailed"));
     } finally {
       setLoading(false);
     }
   };
   return (
-    <AlertDialog open={open} onOpenChange={(o) => { if (!loading) { setTyped(""); onOpenChange?.(o); } }}>
+    <AlertDialog open={open} onOpenChange={(o) => { if (!loading) { setTyped(""); setPayments(null); onOpenChange?.(o); } }}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("admin.users.deleteTitle", { name: userName })}</AlertDialogTitle>
@@ -416,11 +425,16 @@ function DeleteUserDialog({ userId, userName, open, onOpenChange }: { userId: st
           <Label htmlFor={`del-${userId}`}>{t("admin.users.deleteTypeName", { name: userName })}</Label>
           <Input id={`del-${userId}`} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" data-testid="delete-user-confirm" />
         </div>
+        {payments !== null && (
+          <p className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert" data-testid="delete-user-payments">
+            {t("admin.users.deleteHasPayments", { count: payments })}
+          </p>
+        )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={loading}>{t("common.cancel")}</AlertDialogCancel>
           <Button variant="destructive" onClick={handleDelete} disabled={!matches || loading} data-testid="delete-user-button">
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {t("admin.users.deleteConfirm")}
+            {payments !== null ? t("admin.users.deleteWithPayments") : t("admin.users.deleteConfirm")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
