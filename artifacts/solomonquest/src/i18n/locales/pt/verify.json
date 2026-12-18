@@ -56,6 +56,8 @@
     "overall": "Média geral",
     "credits_one": "{{count}} crédito",
     "credits_other": "{{count}} créditos",
-    "inProgress": "Em andamento"
+    "inProgress": "Em andamento",
+    "archived": "Curso arquivado",
+    "archivedProgram": "Arquivado · {{program}}"
   }
 }

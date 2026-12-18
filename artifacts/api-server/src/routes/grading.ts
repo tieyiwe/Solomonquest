@@ -3,6 +3,8 @@ import { supabaseAdmin } from "../lib/supabase";
 import { recipientLocales, t } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { gradeSubmission, computeCourseGrade, percentToLetterGrade, percentToGpaPoints } from "../lib/gradingEngine";
+import { loadArchivedCourseGrades } from "../lib/archivedGrades";
+import { getMembership } from "../lib/memberships";
 
 const router: IRouter = Router();
 
@@ -220,8 +222,15 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
           return res.status(403).json({ error: "Access denied" });
         }
 
+        // A student of several schools may have another one active: a
+        // membership in the caller's school counts too.
         if (studentProfile.school_id !== callerProfile.school_id) {
-          return res.status(403).json({ error: "Access denied: different school" });
+          const membership = callerProfile.school_id
+            ? await getMembership(String(student_id), callerProfile.school_id as string)
+            : null;
+          if (membership?.role !== "student") {
+            return res.status(403).json({ error: "Access denied: different school" });
+          }
         }
       } else if (userRole === "teacher") {
         // Teacher must be the teacher of at least one course the student is enrolled in
@@ -259,7 +268,7 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
       [studentProfile?.first_name, studentProfile?.last_name].filter(Boolean).join(" ") ||
       "Student";
 
-    const { data: transcripts, error } = await supabaseAdmin
+    const { data: transcriptRows, error } = await supabaseAdmin
       .from("transcripts")
       .select(`
         id,
@@ -281,13 +290,22 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
           title,
           code,
           term,
-          teacher_id
+          teacher_id,
+          school_id
         )
       `)
       .eq("student_id", student_id)
       .order("graded_at", { ascending: false });
 
     if (error) throw error;
+
+    // Someone else's transcript (admin, teacher) shows only the caller's
+    // school: a student of several schools has records in each, and one
+    // school's staff must not read another school's grades. The student
+    // sees all of their own; a super admin sees everything.
+    const scopeSchoolId = userId !== student_id && userRole !== "super_admin" ? req.schoolId ?? "" : null;
+    const inScope = (schoolId: unknown) => scopeSchoolId === null || schoolId === scopeSchoolId;
+    const transcripts = (transcriptRows ?? []).filter((t: any) => inScope(t.courses?.school_id ?? t.school_id));
 
     // transcripts.submission_id has no foreign key (it is only UNIQUE), so
     // PostgREST cannot embed submissions from it: the embed made this whole
@@ -367,7 +385,7 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
     if (extraIds.length > 0) {
       const { data: extraCourses } = await supabaseAdmin
         .from("courses")
-        .select("id, title, code, term, teacher_id")
+        .select("id, title, code, term, teacher_id, school_id")
         .in("id", extraIds);
       const missingTeachers = (extraCourses ?? []).map((c: any) => c.teacher_id as string).filter((id) => id && !teacherMap.has(id));
       if (missingTeachers.length > 0) {
@@ -375,6 +393,7 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
         for (const p of tp ?? []) teacherMap.set(p.id, [p.first_name, p.last_name].filter(Boolean).join(" ") || "Teacher");
       }
       for (const c of extraCourses ?? []) {
+        if (!inScope(c.school_id)) continue;
         courseMap[c.id as string] = {
           id: c.id,
           title: c.title ?? "Unknown Course",
@@ -405,6 +424,34 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
 
     const listed = courses.filter((c: any) => !c.quizOnly || c.courseAverage !== null);
     for (const c of listed) delete (c as any).quizOnly;
+
+    // Courses that were permanently deleted (e.g. their program was purged
+    // from Deleted programs): the grade kept at that moment, read-only.
+    const archived = await loadArchivedCourseGrades(student_id as string, {
+      schoolId: scopeSchoolId,
+      excludeCourseIds: Object.keys(courseMap),
+    });
+    for (const a of archived) {
+      listed.push({
+        // Not the old course id: that id may still be in the deleted-programs
+        // index for a few seconds after a purge, and the list scrub would
+        // drop the entry.
+        id: `archived-${a.id}`,
+        title: a.title,
+        code: a.code,
+        term: a.term,
+        teacherName: a.teacherName,
+        assignments: a.assignments,
+        courseAverage: a.finalPercent,
+        academicPercent: a.academicPercent,
+        attendancePercent: a.attendancePercent,
+        attendanceWeightPercent: a.attendanceWeightPercent,
+        letterGrade: a.letterGrade ?? percentToLetterGrade(a.finalPercent),
+        archived: true,
+        programName: a.programName,
+        archivedAt: a.archivedAt,
+      });
+    }
     const gradedCourses = listed.filter((c: any) => c.courseAverage !== null);
     const overallPercent =
       gradedCourses.length > 0

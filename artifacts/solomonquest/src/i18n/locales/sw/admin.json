@@ -867,7 +867,8 @@
     "updateFailed": "Imeshindwa kusasisha kozi",
     "updateTuition": "Sasisha ada",
     "updated": "Kozi imesasishwa",
-    "validTuition": "Weka kiasi sahihi cha ada"
+    "validTuition": "Weka kiasi sahihi cha ada",
+    "deleteHasRecords": "Kozi hii bado ina wanafunzi, kazi au mahudhurio, kwa hiyo haiwezi kufutwa. Viondoe kwanza, au acha kuichapisha ili kuificha."
   },
   "danger": {
     "areYouSure": "Una uhakika kabisa?",

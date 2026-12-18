@@ -867,7 +867,8 @@
     "updateFailed": "No se pudo actualizar el curso",
     "updateTuition": "Actualizar colegiatura",
     "updated": "Curso actualizado",
-    "validTuition": "Ingrese un monto de colegiatura válido"
+    "validTuition": "Ingrese un monto de colegiatura válido",
+    "deleteHasRecords": "Este curso todavía tiene estudiantes, tareas o asistencia, así que no se puede eliminar. Quítalos primero o despublica el curso para ocultarlo."
   },
   "danger": {
     "areYouSure": "¿Está completamente seguro?",

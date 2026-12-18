@@ -404,7 +404,9 @@
       "revokeBody": "Yeyote mwenye msimbo huu hataweza tena kuona ripoti yako. Hatua hii haiwezi kutenduliwa.",
       "revoked": "Msimbo umefutwa",
       "revokeFailed": "Imeshindikana kufuta msimbo. Tafadhali jaribu tena."
-    }
+    },
+    "archived": "Kozi iliyohifadhiwa",
+    "archivedProgram": "Imehifadhiwa · {{program}}"
   },
   "desktopHint": {
     "title": "Rahisi zaidi kwenye kompyuta",

@@ -259,7 +259,9 @@
       "revokeBody": "Anyone who has this code will no longer be able to see your transcript. This can't be undone.",
       "revoked": "Share code revoked",
       "revokeFailed": "Couldn't revoke the share code. Please try again."
-    }
+    },
+    "archived": "Archived course",
+    "archivedProgram": "Archived · {{program}}"
   },
   "assignments": {
     "closedCutoff": "Submissions closed — the cutoff has passed.",

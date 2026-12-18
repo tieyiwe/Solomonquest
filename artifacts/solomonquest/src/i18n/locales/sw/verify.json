@@ -56,6 +56,8 @@
     "overall": "Wastani wa jumla wa alama",
     "credits_one": "Krediti {{count}}",
     "credits_other": "Krediti {{count}}",
-    "inProgress": "Inaendelea"
+    "inProgress": "Inaendelea",
+    "archived": "Kozi iliyohifadhiwa",
+    "archivedProgram": "Imehifadhiwa · {{program}}"
   }
 }

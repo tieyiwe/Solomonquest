@@ -898,7 +898,7 @@ export default function AdminCourses() {
           toast.success(t("admin.courses.deleted", { title }));
           queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
         },
-        onError: (err: any) => toast.error(err.message || t("admin.courses.deleteFailed")),
+        onError: (err: any) => toast.error(err?.data?.code === "course_has_records" ? t("admin.courses.deleteHasRecords") : err.message || t("admin.courses.deleteFailed")),
       }
     );
   };

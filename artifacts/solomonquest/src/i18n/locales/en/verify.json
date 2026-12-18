@@ -56,6 +56,8 @@
     "overall": "Overall average",
     "credits_one": "{{count}} credit",
     "credits_other": "{{count}} credits",
-    "inProgress": "In progress"
+    "inProgress": "In progress",
+    "archived": "Archived course",
+    "archivedProgram": "Archived · {{program}}"
   }
 }

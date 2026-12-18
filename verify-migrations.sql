@@ -450,7 +450,14 @@ select * from (values
     exists (select 1 from pg_proc where proname='find_orphan_storage' and prosecdef)
     and not has_function_privilege('authenticated', 'public.find_orphan_storage(boolean, integer, integer)', 'execute')
     and not has_function_privilege('anon', 'public.find_orphan_storage(boolean, integer, integer)', 'execute')
-    and exists (select 1 from pg_proc where proname='run_retention_cleanup' and prosrc like '%invitations_deleted%'))
+    and exists (select 1 from pg_proc where proname='run_retention_cleanup' and prosrc like '%invitations_deleted%')),
+
+  ('final-fixes.sql: archived_course_grades (server only) + grades kept before any course delete + purge_program keeps them',
+    exists (select 1 from information_schema.tables where table_schema='public' and table_name='archived_course_grades')
+    and not has_table_privilege('authenticated', 'public.archived_course_grades', 'select')
+    and not has_table_privilege('anon', 'public.archived_course_grades', 'select')
+    and exists (select 1 from pg_trigger where tgname='courses_keep_grades' and tgrelid='public.courses'::regclass)
+    and exists (select 1 from pg_proc where proname='purge_program' and prosrc like '%archive_course_grades%'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

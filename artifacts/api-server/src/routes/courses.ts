@@ -435,9 +435,20 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
     return;
   }
 
+  // Grades are kept for transcripts by the database itself (final-fixes.sql:
+  // a trigger copies them to archived_course_grades before the row goes).
   const { error } = await supabaseAdmin.from("courses").delete().eq("id", id);
 
   if (error) {
+    // Enrollments, assignments or attendance still point at it: the course
+    // is not deleted. This used to answer "Course not found".
+    if (error.code === "23503") {
+      res.status(409).json({
+        code: "course_has_records",
+        error: "This course still has students, assignments or attendance. Remove them first, or unpublish the course to hide it.",
+      });
+      return;
+    }
     res.status(404).json({ error: "Course not found" });
     return;
   }
