@@ -142,6 +142,18 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
       .eq("id", req.userId)
       .single();
 
+    // requester_email is required: fall back to the sign-in email for an
+    // account whose profile has none yet.
+    let requesterEmail = (requesterProfile?.email as string | null | undefined) ?? null;
+    if (!requesterEmail) {
+      const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(req.userId!);
+      requesterEmail = authUser?.user?.email ?? null;
+    }
+    if (!requesterEmail) {
+      res.status(400).json({ error: "Your account has no email address. Add one to your profile first." });
+      return;
+    }
+
     // Anyone may ask for a school, including someone who already belongs to
     // one (an owner opening a second school, a teacher starting their own):
     // approval ADDS a membership, it never takes their current school away.
@@ -177,7 +189,7 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
       .insert({
         requester_id: req.userId,
         requester_name: name,
-        requester_email: requesterProfile?.email ?? null,
+        requester_email: requesterEmail,
         requester_phone: phone || null,
         suggested_school_name: suggestedSchoolName,
         reason: reason || null,
@@ -194,7 +206,7 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
         .insert({
           requester_id: req.userId,
           requester_name: name,
-          requester_email: requesterProfile?.email ?? null,
+          requester_email: requesterEmail,
           requester_phone: phone || null,
           suggested_school_name: suggestedSchoolName,
           reason: reason || null,
@@ -217,8 +229,8 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
         type: "school_request_created",
         category: "platform",
         title: msg("notifications.school_request.title"),
-        body: requesterProfile?.email
-          ? msg("notifications.school_request.body", { name, email: requesterProfile.email, school: suggestedSchoolName })
+        body: requesterEmail
+          ? msg("notifications.school_request.body", { name, email: requesterEmail, school: suggestedSchoolName })
           : msg("notifications.school_request.body_no_email", { name, school: suggestedSchoolName }),
         link: "/super_admin",
       }).catch((err) => logger.error({ err }, "Failed to notify super admins of new school request"));

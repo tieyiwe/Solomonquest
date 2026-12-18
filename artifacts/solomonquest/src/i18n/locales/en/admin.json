@@ -1663,7 +1663,10 @@
     "activityTitle": "Recent activity",
     "activityEmpty": "Nothing yet. Invites, role changes and new applications will show here.",
     "activityApplied": "{{name}} applied",
-    "fullLog": "See the full activity log"
+    "fullLog": "See the full activity log",
+    "setupFirst": "A few steps to get your school ready, below.",
+    "coursesEmptyTitle": "No courses yet",
+    "coursesEmpty": "Create your first course, or import several from a CSV file under Bulk import."
   },
   "activity": {
     "title": "Activity",

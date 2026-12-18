@@ -1663,7 +1663,10 @@
     "activityTitle": "Atividade recente",
     "activityEmpty": "Nada ainda. Convites, mudanças de função e novas inscrições aparecerão aqui.",
     "activityApplied": "{{name}} se inscreveu",
-    "fullLog": "Ver o registro completo"
+    "fullLog": "Ver o registro completo",
+    "setupFirst": "Faltam alguns passos para deixar sua escola pronta. Veja abaixo.",
+    "coursesEmptyTitle": "Ainda não há cursos",
+    "coursesEmpty": "Crie seu primeiro curso ou importe vários de um arquivo CSV em Importação em massa."
   },
   "activity": {
     "title": "Atividade",

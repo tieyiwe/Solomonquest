@@ -1663,7 +1663,10 @@
     "activityTitle": "Activité récente",
     "activityEmpty": "Rien pour l'instant. Invitations, changements de rôle et nouvelles candidatures s'afficheront ici.",
     "activityApplied": "{{name}} a postulé",
-    "fullLog": "Voir tout le journal d'activité"
+    "fullLog": "Voir tout le journal d'activité",
+    "setupFirst": "Encore quelques étapes pour préparer votre école, ci-dessous.",
+    "coursesEmptyTitle": "Aucun cours pour l'instant",
+    "coursesEmpty": "Créez votre premier cours, ou importez-en plusieurs depuis un fichier CSV dans Import en masse."
   },
   "activity": {
     "title": "Activité",

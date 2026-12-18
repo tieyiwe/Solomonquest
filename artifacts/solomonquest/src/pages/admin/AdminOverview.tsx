@@ -299,6 +299,7 @@ export default function AdminOverview() {
     [courses.data],
   );
 
+  const noCourses = courses.isSuccess && (courses.data?.length ?? 0) === 0;
   const schoolRec = school as Record<string, unknown> | undefined;
   const setup = [
     { key: "branding", done: !!schoolLogoUrl(schoolRec), href: "/dashboard/admin/branding", loading: !school },
@@ -368,7 +369,13 @@ export default function AdminOverview() {
               {firstName ? t(greetingKey(), { name: firstName }) : t("admin.overview.welcome")}
             </h1>
             <p className="mt-2 text-[0.98rem] text-muted-foreground">
-              {loadingNeeds ? t("admin.dash.checking") : needsCount > 0 ? t("admin.dash.needsYou") : t("admin.dash.allClear")}
+              {loadingNeeds
+                ? t("admin.dash.checking")
+                : needsCount > 0
+                  ? t("admin.dash.needsYou")
+                  : showSetup
+                    ? t("admin.dash.setupFirst")
+                    : t("admin.dash.allClear")}
             </p>
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
@@ -579,13 +586,21 @@ export default function AdminOverview() {
                 testId="dash-courses"
                 icon={BookOpen}
                 eyebrow={t("admin.dash.coursesEyebrow")}
-                title={courseIssues.length > 0 ? t("admin.dash.coursesTitle", { count: courseIssues.length }) : t("admin.dash.coursesNoneTitle")}
+                title={
+                  courseIssues.length > 0
+                    ? t("admin.dash.coursesTitle", { count: courseIssues.length })
+                    : noCourses
+                      ? t("admin.dash.coursesEmptyTitle")
+                      : t("admin.dash.coursesNoneTitle")
+                }
                 count={courses.isLoading ? undefined : formatNumber(courseIssues.length)}
                 tone={courseIssues.length > 0 ? "default" : "calm"}
                 footer={<FooterLink href="/dashboard/admin/courses">{t("admin.dash.openCourses")}</FooterLink>}
               >
                 {courses.isLoading ? (
                   <RowsSkeleton rows={2} />
+                ) : noCourses ? (
+                  <p className="rounded-xl bg-muted/50 px-3.5 py-3 text-sm text-muted-foreground">{t("admin.dash.coursesEmpty")}</p>
                 ) : courseIssues.length === 0 ? (
                   <Calm>{t("admin.dash.coursesNone")}</Calm>
                 ) : (

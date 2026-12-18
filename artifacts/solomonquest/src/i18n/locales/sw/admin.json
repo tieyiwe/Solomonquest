@@ -1663,7 +1663,10 @@
     "activityTitle": "Shughuli za hivi karibuni",
     "activityEmpty": "Bado hakuna. Mialiko, mabadiliko ya majukumu na maombi mapya yataonekana hapa.",
     "activityApplied": "{{name}} ametuma ombi",
-    "fullLog": "Angalia kumbukumbu kamili"
+    "fullLog": "Angalia kumbukumbu kamili",
+    "setupFirst": "Hatua chache zimebaki kuandaa shule yako, hapa chini.",
+    "coursesEmptyTitle": "Bado hakuna kozi",
+    "coursesEmpty": "Unda kozi yako ya kwanza, au ingiza kadhaa kutoka faili la CSV kwenye Uingizaji kwa wingi."
   },
   "activity": {
     "title": "Shughuli",
