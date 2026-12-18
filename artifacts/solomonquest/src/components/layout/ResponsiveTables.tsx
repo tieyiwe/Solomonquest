@@ -17,6 +17,9 @@ function headerLabels(table: HTMLTableElement): string[] {
 
 function enhance(table: HTMLTableElement) {
   if (table.dataset.sqKeepTable !== undefined || table.closest("[role=dialog],[data-sq-keep-table]")) return;
+  // Screen-reader-only data tables (behind charts): the card styles' 100%
+  // width undid sr-only, and the hidden table pushed the page sideways.
+  if (table.closest(".sr-only")) return;
   const labels = headerLabels(table);
   if (!labels.length || labels.length > MAX_CARD_COLUMNS) return;
   table.classList.add("sq-rtable");
