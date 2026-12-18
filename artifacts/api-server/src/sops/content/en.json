@@ -141,7 +141,7 @@
         { "action": "In the program's row, tap its price (Free by default)." },
         { "action": "Choose Paid, type the amount and pick the currency. Add a short note if you like; applicants see it next to the price." },
         { "action": "Allow full payment, installments or both, and choose how many installments." },
-        { "action": "Tap Save price.", "warning": "The price is billed when you approve an applicant to this program. Changing it later doesn't change what was already billed." }
+        { "action": "Tap Save price.", "warning": "The price is billed when a student is approved into, or enrolled in, this program. Changing it later doesn't change what was already billed. You can also set prices for all programs and stand-alone courses on the Tuition page." }
       ],
       "done": [
         "The program shows its price (or Free) in the Programs list.",
@@ -297,7 +297,7 @@
         { "q": "I can't switch on the application fee.", "a": "Stripe isn't connected or can't take card payments yet. Finish connecting Stripe, or turn on Zelle in Accounting > Payment settings." },
         { "q": "How do I stop taking applications?", "a": "On Admissions, tap Close Applications. Existing applications stay." }
       ],
-      "related": ["admin-review-applications", "admin-programs-pricing", "admin-zelle-setup"]
+      "related": ["admin-review-applications", "admin-programs-pricing", "admin-tuition-fees", "admin-zelle-setup"]
     },
     {
       "id": "admin-review-applications",
@@ -328,6 +328,35 @@
         { "q": "I approved the wrong person.", "a": "Contact the student, then remove the enrolment or account from Users. A tuition record created by mistake can be voided in Accounting." }
       ],
       "related": ["admin-admissions-setup", "admin-record-payment"]
+    },
+    {
+      "id": "admin-tuition-fees",
+      "category": "finance",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-18",
+      "title": "Set tuition and the registration fee",
+      "summary": "Decide what each program and stand-alone course costs and whether new students pay a one-time registration fee. Charges are then created automatically.",
+      "before": [
+        "Your programs and stand-alone courses exist.",
+        "Know each price, the currency and whether you allow installments."
+      ],
+      "steps": [
+        { "action": "Open Tuition. Under Prices you see the registration fee and one list of your programs and stand-alone courses.", "where": "Tuition > Prices", "link": "/dashboard/admin/tuition" },
+        { "action": "Under Registration fee (one-time), enter the amount and currency and tap Save. Leave it empty or 0 for none.", "tip": "This is not the application fee. Applicants pay the application fee to apply (Admissions > Admission settings); the registration fee is charged once, when a student is admitted or first enrolled." },
+        { "action": "On a program or course row, tap Set price (or Edit). Choose Paid, enter the amount and currency, and allow full payment, installments or both." },
+        { "action": "If this program or course needs a different registration fee, choose A different amount (0 = none here). Tap Save." },
+        { "action": "Check the Student charges list below: new students get their charges as soon as they are admitted or enrolled.", "warning": "Students already enrolled are not billed when you set or change a price. Add or adjust their charges from Accounting if needed." }
+      ],
+      "done": [
+        "Each program and stand-alone course shows its tuition (or Free).",
+        "A newly enrolled student sees the charges on their Tuition page and in Accounting > Student Balances."
+      ],
+      "problems": [
+        { "q": "A course inside a program has its own price.", "a": "Students in a program pay the program's tuition only, never its courses' prices. The Tuition page lists such course prices so you can clear them." },
+        { "q": "The registration fee section says it isn't switched on.", "a": "Ask your platform administrator to run fees-and-tuition.sql. Tuition prices already work." }
+      ],
+      "related": ["admin-programs-pricing", "admin-record-payment", "admin-admissions-setup"]
     },
     {
       "id": "admin-record-payment",
@@ -420,7 +449,7 @@
       "audience": "admin",
       "minutes": 10,
       "updated": "2026-12-18",
-      "title": "Tell families how to pay: instructions and Stripe",
+      "title": "Tell families how to pay: instructions, Zelle and card",
       "summary": "Write clear payment instructions and, if you want card payments, connect your school's own Stripe account.",
       "before": [
         "Your bank details, mobile money numbers and where cash is accepted.",
@@ -429,13 +458,13 @@
       "steps": [
         { "action": "Open the Payment settings tab.", "where": "Accounting > Payment settings", "link": "/dashboard/admin/accounting?tab=settings" },
         { "action": "Under Payment instructions, write how to pay, and ask families to use the student's name as the reference. Save.", "tip": "Students see this on their Tuition page and every balance reminder includes it." },
-        { "action": "For card payments, open Tuition and tap Connect Stripe Account.", "where": "Tuition > Connect Stripe Account", "link": "/dashboard/admin/tuition" },
+        { "action": "For card payments (optional), find Card payments (Stripe) on the same tab and tap Connect Stripe. If it says Coming soon, card payments aren't available on the platform yet: families pay by Zelle or your instructions.", "where": "Accounting > Payment settings > Card payments", "link": "/dashboard/admin/accounting?tab=settings" },
         { "action": "Complete Stripe's form. If you stop halfway, the button becomes Finish Connecting Stripe." },
         { "action": "When it says Connected, families can pay by card. Open Stripe Dashboard shows your payouts.", "tip": "Money goes straight to your school's Stripe account; the platform never holds it." }
       ],
       "done": [
         "A student's Tuition page shows your instructions.",
-        "Tuition shows Stripe as Connected (if you use it)."
+        "Payment settings shows Card payments as Connected (if you use them)."
       ],
       "problems": [
         { "q": "Families outside the US ask about Zelle.", "a": "Zelle only works between US bank accounts. Payers elsewhere follow your payment instructions." }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearch } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { ParentLayout } from "@/components/layout/ParentLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -35,8 +36,6 @@ export default function ParentTuition() {
   const search = useSearch();
   const [children, setChildren] = useState<Child[] | null>(null);
   const [childId, setChildId] = useState<string | null>(new URLSearchParams(search).get("student"));
-  const [data, setData] = useState<StatementPayload | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     apiJson<Child[]>("/api/parents/my-children")
@@ -47,14 +46,17 @@ export default function ParentTuition() {
       .catch(() => setChildren([]));
   }, []);
 
-  useEffect(() => {
-    if (!childId) return;
-    setData(null);
-    setError(null);
-    apiJson<StatementPayload>(`/api/tuition/students/${childId}/statement`)
-      .then(setData)
-      .catch((e) => setError(e.message));
-  }, [childId]);
+  // Always fresh (staleTime 0): a payment the school records or a Zelle
+  // report it confirms shows as soon as the parent comes back to the page.
+  const statementQuery = useQuery<StatementPayload>({
+    queryKey: ["tuition-statement", childId],
+    queryFn: () => apiJson<StatementPayload>(`/api/tuition/students/${childId}/statement`),
+    enabled: !!childId,
+    staleTime: 0,
+    retry: false,
+  });
+  const data = statementQuery.data ?? null;
+  const error = statementQuery.error ? (statementQuery.error as Error).message : null;
 
   const child = children?.find((c) => c.id === childId);
   const name = child ? `${child.firstName ?? ""} ${child.lastName ?? ""}`.trim() : "";
@@ -90,7 +92,7 @@ export default function ParentTuition() {
           <>
             <BalanceSummary data={data} />
             <PaymentInstructions data={data} />
-            {childId && <ZellePayPanel key={childId} purpose="tuition" studentId={childId} />}
+            {childId && <ZellePayPanel key={childId} purpose="tuition" studentId={childId} onChanged={() => statementQuery.refetch()} />}
             <Card>
               <CardHeader className="pb-2"><CardTitle className="text-base">{t("parent.tuition.schedule")}</CardTitle></CardHeader>
               <CardContent>

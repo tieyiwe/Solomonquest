@@ -112,7 +112,7 @@
         { "action": "Na linha do programa, toque no preço (Gratuito por padrão)." },
         { "action": "Escolha Pago, digite o valor e selecione a moeda. Se quiser, acrescente uma observação curta; os candidatos a veem ao lado do preço." },
         { "action": "Permita pagamento à vista, parcelado ou ambos, e escolha o número de parcelas." },
-        { "action": "Toque em Salvar preço.", "warning": "O preço é cobrado quando você aprova um candidato a este programa. Mudá-lo depois não altera o que já foi cobrado." }
+        { "action": "Toque em Salvar preço.", "warning": "O preço é cobrado quando um aluno é aprovado ou matriculado neste programa. Mudá-lo depois não altera o que já foi cobrado. Você também pode definir os preços de todos os programas e cursos avulsos na página Mensalidades." }
       ],
       "done": [
         "O programa mostra o preço (ou Gratuito) na lista de Programas.",
@@ -263,6 +263,29 @@
         { "q": "Aprovei a pessoa errada.", "a": "Fale com o aluno e depois remova a matrícula ou a conta em Usuários. Uma cobrança criada por engano pode ser anulada na Contabilidade." }
       ]
     },
+    "admin-tuition-fees": {
+      "title": "Defina a mensalidade e a taxa de matrícula",
+      "summary": "Decida quanto custa cada programa e curso avulso e se os novos alunos pagam uma taxa de matrícula única. As cobranças passam a ser criadas automaticamente.",
+      "before": [
+        "Os seus programas e cursos avulsos já existem.",
+        "Saiba cada preço, a moeda e se você aceita parcelamento."
+      ],
+      "steps": [
+        { "action": "Abra Mensalidades. Em Preços você vê a taxa de matrícula e uma lista única dos seus programas e cursos avulsos.", "where": "Mensalidades > Preços" },
+        { "action": "Em Taxa de matrícula (única), informe o valor e a moeda e toque em Salvar. Deixe vazio ou 0 para não cobrar.", "tip": "Não é a taxa do processo seletivo. Os candidatos pagam essa taxa para se candidatar (Admissões > Configurações de admissão); a taxa de matrícula é cobrada uma vez, quando o aluno é admitido ou se matricula pela primeira vez." },
+        { "action": "Na linha de um programa ou curso, toque em Definir preço (ou Editar). Escolha Pago, informe o valor e a moeda e permita pagamento integral, parcelado ou ambos." },
+        { "action": "Se esse programa ou curso precisar de outra taxa de matrícula, escolha Um valor diferente (0 = nenhuma aqui). Toque em Salvar." },
+        { "action": "Confira a lista Cobranças dos alunos logo abaixo: os novos alunos recebem as cobranças assim que são admitidos ou matriculados.", "warning": "Alunos já matriculados não são cobrados quando você define ou muda um preço. Adicione ou ajuste as cobranças deles em Contabilidade, se precisar." }
+      ],
+      "done": [
+        "Cada programa e curso avulso mostra a sua mensalidade (ou Gratuito).",
+        "Um aluno recém-matriculado vê as cobranças na página Mensalidades e em Contabilidade > Saldos dos alunos."
+      ],
+      "problems": [
+        { "q": "Um curso dentro de um programa tem preço próprio.", "a": "Os alunos de um programa pagam só a mensalidade do programa, nunca os preços dos cursos. A página Mensalidades lista esses preços para que você possa removê-los." },
+        { "q": "A seção da taxa de matrícula diz que ainda não está ativada.", "a": "Peça ao administrador da plataforma para executar fees-and-tuition.sql. Os preços de mensalidade já funcionam." }
+      ]
+    },
     "admin-record-payment": {
       "title": "Registre um pagamento e emita o recibo",
       "summary": "Registre dinheiro recebido fora do app (dinheiro, transferência, cheque, carteira móvel) para manter saldos e recibos corretos.",
@@ -331,7 +354,7 @@
       ]
     },
     "admin-payment-instructions": {
-      "title": "Diga às famílias como pagar: instruções e Stripe",
+      "title": "Diga às famílias como pagar: instruções, Zelle e cartão",
       "summary": "Escreva instruções de pagamento claras e, se quiser receber por cartão, conecte a conta Stripe da própria escola.",
       "before": [
         "Dados bancários, números de carteira móvel e onde se paga em dinheiro.",
@@ -340,13 +363,13 @@
       "steps": [
         { "action": "Abra a aba Configurações de pagamento.", "where": "Contabilidade > Configurações de pagamento" },
         { "action": "Em Instruções de pagamento, explique como pagar e peça às famílias que usem o nome do aluno como referência. Salve.", "tip": "Os alunos veem isso na página de Mensalidades, e todo lembrete de saldo inclui essas instruções." },
-        { "action": "Para pagamentos com cartão, abra Mensalidades e toque em Conectar conta Stripe.", "where": "Mensalidades > Conectar conta Stripe" },
+        { "action": "Para pagamentos com cartão (opcional), encontre Pagamentos com cartão (Stripe) na mesma aba e toque em Conectar Stripe. Se aparecer Em breve, o cartão ainda não está disponível na plataforma: as famílias pagam por Zelle ou pelas suas instruções.", "where": "Contabilidade > Configurações de pagamento > Pagamentos com cartão" },
         { "action": "Preencha o formulário do Stripe. Se parar no meio, o botão vira Concluir conexão com o Stripe." },
         { "action": "Quando aparecer Conectado, as famílias podem pagar com cartão. Abrir painel do Stripe mostra os repasses.", "tip": "O dinheiro vai direto para a conta Stripe da escola; a plataforma nunca fica com ele." }
       ],
       "done": [
         "A página de Mensalidades de um aluno mostra suas instruções.",
-        "Mensalidades mostra o Stripe como Conectado (se você usa)."
+        "Configurações de pagamento mostra Pagamentos com cartão como Conectado (se você usa)."
       ],
       "problems": [
         { "q": "Famílias fora dos EUA perguntam sobre o Zelle.", "a": "O Zelle só funciona entre contas bancárias dos EUA. Quem está em outro país segue as suas instruções de pagamento." }

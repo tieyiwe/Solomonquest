@@ -1,177 +1,125 @@
-import { useEffect, useState, useCallback } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "wouter";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { supabase } from "@/lib/supabase";
-import { toast } from "sonner";
-import { CheckCircle2, DollarSign, CreditCard, ExternalLink, Loader2, Receipt } from "lucide-react";
+import { ArrowRight, DollarSign, FileText, Receipt, Search, Wallet } from "lucide-react";
 import { EmptyState } from "@/components/common/States";
 import PageHeader from "@/components/layout/PageHeader";
 import { HelpLink } from "@/help/components/HelpLink";
 import { RecordPaymentDialog } from "@/components/accounting/RecordPaymentDialog";
-import { Rich } from "@/components/accounting/Rich";
-import { getLocale, t } from "@/i18n";
-import { formatDate, formatMoneyCents } from "@/i18n/format";
+import { FeesSetup, pricingKey } from "@/components/accounting/FeesSetup";
+import { PaymentOptionsSummary } from "@/components/accounting/PaymentOptions";
+import { apiJson, day, money } from "@/components/accounting/shared";
+import { t } from "@/i18n";
 
-async function apiFetch(path: string, options: RequestInit = {}) {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  return fetch(path, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${session?.access_token}`,
-      ...(options.headers ?? {}),
-    },
-  });
-}
+/**
+ * Admin > Tuition: set up what students owe (program / stand-alone course
+ * tuition, the registration fee) and see every student's charges. Money in
+ * and out (balances, recording payments, receipts, Zelle, expenses, payment
+ * settings) lives in Accounting; the figures here come from the same tuition
+ * ledger, so a charge's status always matches Accounting and the student's
+ * own statement.
+ */
 
-interface TuitionPlan {
-  id: string;
-  courseId: string | null;
-  programId: string | null;
-  amountCents: number;
-  allowFullPayment: boolean;
-  allowInstallments: boolean;
-  installmentCount: number;
-}
-
-interface TuitionPayment {
+/** GET /tuition-payments (routes/tuition.ts): one charge, with ledger figures. */
+interface Charge {
   id: string;
   studentId: string;
   studentName: string;
   courseId: string | null;
   programId: string | null;
   amountCents: number;
+  currency?: string;
   paymentMethod: "full" | "installments";
   installmentCount: number;
-  status: "pending" | "partial" | "paid";
+  status: "pending" | "partial" | "paid" | "failed";
   createdAt: string;
+  chargeKind?: "tuition" | "registration";
+  planLabel?: string | null;
+  billedCents?: number;
+  paidCents?: number;
+  remainingCents?: number;
+  overdue?: boolean;
+  nextDueDate?: string | null;
 }
 
-const STATUS_STYLES: Record<string, string> = {
-  paid: "bg-success/10 text-success hover:bg-success/20",
-  partial: "bg-warning/10 text-warning hover:bg-warning/20",
-  pending: "bg-muted text-muted-foreground hover:bg-muted",
+const STATUS_STYLE: Record<string, string> = {
+  paid: "bg-success/10 text-success",
+  partial: "bg-warning/10 text-warning",
+  pending: "bg-muted text-foreground",
+  overdue: "bg-destructive/10 text-destructive",
+  failed: "bg-muted text-muted-foreground",
 };
 
-function formatCents(cents: number) {
-  if (getLocale() !== "en") return formatMoneyCents(cents, "usd");
-  return `$${(cents / 100).toFixed(2)}`;
+function statusOf(c: Charge): string {
+  if (c.status !== "paid" && c.status !== "failed" && c.overdue) return "overdue";
+  return c.status;
 }
 
-type ConnectStatus = "not_connected" | "pending" | "connected" | "restricted";
-
-function connectStatusLabel(s: ConnectStatus): string {
-  if (s === "pending") return t("accounting.tuition.pending");
-  if (s === "connected") return t("accounting.tuition.connected");
-  if (s === "restricted") return t("accounting.tuition.restricted");
-  return t("accounting.tuition.notConnected");
+function chargeName(c: Charge): string {
+  if (c.chargeKind === "registration") return t("accounting.registrationFee");
+  if (!c.planLabel || c.planLabel === "Tuition") return t("accounting.tuitionCharge");
+  return c.planLabel;
 }
 
-function paymentStatusLabel(s: string): string {
-  if (s === "pending") return t("accounting.tuition.statusPending");
-  if (s === "partial") return t("accounting.tuition.statusPartial");
-  if (s === "paid") return t("accounting.tuition.statusPaid");
-  return s;
-}
-
-const CONNECT_STATUS_STYLE: Record<ConnectStatus, string> = {
-  not_connected: "bg-muted text-muted-foreground",
-  pending: "bg-warning/10 text-warning",
-  connected: "bg-success/10 text-success",
-  restricted: "bg-destructive/10 text-destructive",
-};
+const STATUSES = ["all", "outstanding", "overdue", "paid"] as const;
 
 export default function AdminTuition() {
   const { user } = useAuth();
   const schoolId = (user?.schoolId ?? (user as any)?.school_id) || "";
-  const [plans, setPlans] = useState<TuitionPlan[] | null>(null);
-  const [payments, setPayments] = useState<TuitionPayment[] | null>(null);
-  const [recordFor, setRecordFor] = useState<TuitionPayment | null>(null);
-  const [connectStatus, setConnectStatus] = useState<ConnectStatus | null>(null);
-  const [connectLoading, setConnectLoading] = useState(false);
+  const queryClient = useQueryClient();
+  const [recordFor, setRecordFor] = useState<Charge | null>(null);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<(typeof STATUSES)[number]>("all");
 
-  const fetchAll = useCallback(async () => {
-    try {
-      const [plansRes, paymentsRes] = await Promise.all([
-        apiFetch("/api/tuition-plans"),
-        apiFetch("/api/tuition-payments"),
-      ]);
-      if (plansRes.ok) setPlans(await plansRes.json());
-      if (paymentsRes.ok) setPayments(await paymentsRes.json());
-      if (!plansRes.ok || !paymentsRes.ok) toast.error(t("accounting.tuition.loadFailed"));
-    } catch {
-      toast.error(t("accounting.tuition.loadFailed"));
+  const chargesKey = ["tuition-charges", schoolId];
+  const { data: charges, isError } = useQuery<Charge[]>({
+    queryKey: chargesKey,
+    queryFn: () => apiJson<Charge[]>("/api/tuition-payments"),
+    enabled: !!schoolId,
+    staleTime: 0,
+  });
+
+  const list = (charges ?? []).filter((c) => c.status !== "failed");
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return list.filter((c) => {
+      if (needle && !`${c.studentName} ${chargeName(c)}`.toLowerCase().includes(needle)) return false;
+      const s = statusOf(c);
+      if (filter === "outstanding") return s !== "paid";
+      if (filter === "overdue") return s === "overdue";
+      if (filter === "paid") return s === "paid";
+      return true;
+    });
+  }, [list, q, filter]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Totals per currency, from the ledger figures.
+  const totals = useMemo(() => {
+    const m = new Map<string, { billed: number; paid: number; remaining: number }>();
+    for (const c of list) {
+      const cur = (c.currency || "usd").toLowerCase();
+      const v = m.get(cur) ?? { billed: 0, paid: 0, remaining: 0 };
+      v.billed += c.billedCents ?? c.amountCents;
+      v.paid += c.paidCents ?? 0;
+      v.remaining += c.remainingCents ?? 0;
+      m.set(cur, v);
     }
-  }, []);
+    return Array.from(m.entries());
+  }, [charges]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fetchConnectStatus = useCallback(async () => {
-    if (!schoolId) return;
-    try {
-      const res = await apiFetch(`/api/schools/${schoolId}/stripe/status`);
-      if (res.ok) {
-        const data = await res.json();
-        setConnectStatus(data.status);
-      }
-    } catch {
-      // Non-fatal — the connect card just shows "Not connected" until this succeeds
-    }
-  }, [schoolId]);
-
-  useEffect(() => {
-    fetchAll();
-    fetchConnectStatus();
-  }, [fetchAll, fetchConnectStatus]);
-
-  const handleConnectStripe = async () => {
-    if (!schoolId) return;
-    setConnectLoading(true);
-    try {
-      const res = await apiFetch(`/api/schools/${schoolId}/stripe/connect`, { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || t("accounting.tuition.stripeSetupFailed"));
-      window.location.href = data.url;
-    } catch (err: any) {
-      toast.error(err.message || t("accounting.tuition.stripeSetupFailed"));
-      setConnectLoading(false);
-    }
+  const afterRecord = () => {
+    queryClient.invalidateQueries({ queryKey: chargesKey });
+    queryClient.invalidateQueries({ queryKey: pricingKey(schoolId) });
   };
 
-  const handleOpenDashboard = async () => {
-    if (!schoolId) return;
-    setConnectLoading(true);
-    try {
-      const res = await apiFetch(`/api/schools/${schoolId}/stripe/dashboard-link`, { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || t("accounting.tuition.stripeDashboardFailed"));
-      window.open(data.url, "_blank");
-    } catch (err: any) {
-      toast.error(err.message || t("accounting.tuition.stripeDashboardFailed"));
-    } finally {
-      setConnectLoading(false);
-    }
-  };
-
-  const totalCollected = (payments ?? [])
-    .filter((p) => p.status === "paid")
-    .reduce((sum, p) => sum + p.amountCents, 0);
-  const totalOutstanding = (payments ?? [])
-    .filter((p) => p.status !== "paid")
-    .reduce((sum, p) => sum + p.amountCents, 0);
+  const statementHref = (studentId: string) => `/dashboard/admin/accounting?tab=students&student=${encodeURIComponent(studentId)}`;
 
   return (
     <AdminLayout>
@@ -179,187 +127,153 @@ export default function AdminTuition() {
         <PageHeader
           icon={DollarSign}
           title={t("accounting.tuition.title")}
-          actions={<HelpLink slug="admin-stripe-connect" label={t("accounting.tuition.help")} />}
-          description={
-            <>
-              {t("accounting.tuition.intro")}{" "}
-              {connectStatus === "connected"
-                ? t("accounting.tuition.introConnected")
-                : t("accounting.tuition.introNotConnected")}
-            </>
+          description={t("accounting.tuition.intro")}
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <HelpLink slug="admin-tuition-plans" label={t("accounting.tuition.help")} />
+              <Button size="sm" variant="outline" asChild>
+                <Link href="/dashboard/admin/accounting">
+                  <Wallet className="h-4 w-4 mr-1.5" />
+                  {t("accounting.tuition.openAccounting")}
+                </Link>
+              </Button>
+            </div>
           }
         />
 
-        <Card>
-          <CardContent className="p-4 flex flex-wrap items-center gap-4">
-            <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-              <CreditCard className="h-5 w-5 text-primary" />
-            </div>
-            <div className="flex-1 min-w-[200px]">
-              <div className="flex items-center gap-2">
-                <p className="text-sm font-semibold">{t("accounting.tuition.onlinePayments")}</p>
-                {connectStatus && (
-                  <Badge className={CONNECT_STATUS_STYLE[connectStatus]} variant="secondary">
-                    {connectStatusLabel(connectStatus)}
-                  </Badge>
-                )}
-              </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {t("accounting.tuition.stripeExplain")}
-              </p>
-            </div>
-            {connectStatus === "connected" ? (
-              <Button size="sm" variant="outline" onClick={handleOpenDashboard} disabled={connectLoading}>
-                {connectLoading ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5 mr-1.5" />}
-                {t("accounting.tuition.openDashboard")}
-              </Button>
-            ) : (
-              <Button size="sm" onClick={handleConnectStripe} disabled={connectLoading || !schoolId}>
-                {connectLoading ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5 mr-1.5" />}
-                {connectStatus === "pending" ? t("accounting.tuition.finishConnecting") : t("accounting.tuition.connectStripe")}
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+        <PaymentOptionsSummary schoolId={schoolId} />
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Card>
-            <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground">{t("accounting.tuition.plansSet")}</p>
-              <p className="sq-numeral text-[2.2rem] mt-1">{plans === null ? <Skeleton className="h-8 w-12" /> : plans.length}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground">{t("accounting.tuition.collected")}</p>
-              <p className="sq-numeral text-[2.2rem] mt-1 text-success">
-                {payments === null ? <Skeleton className="h-8 w-20" /> : formatCents(totalCollected)}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground">{t("accounting.tuition.outstanding")}</p>
-              <p className="sq-numeral text-[2.2rem] mt-1 text-warning">
-                {payments === null ? <Skeleton className="h-8 w-20" /> : formatCents(totalOutstanding)}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+        <section className="space-y-3" aria-labelledby="fees-heading">
+          <div>
+            <h2 id="fees-heading" className="text-base font-semibold">{t("accounting.tuition.setupTitle")}</h2>
+            <p className="text-sm text-muted-foreground">{t("accounting.tuition.setupHint")}</p>
+          </div>
+          {schoolId && <FeesSetup schoolId={schoolId} />}
+        </section>
 
-        <Card>
-          <CardContent className="p-0">
-            <div className="px-4 py-3 border-b">
-              <h2 className="font-semibold text-sm">{t("accounting.tuition.plans")}</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                <Rich
-                  text={t("accounting.tuition.plansHint")}
-                  tags={{ link: (s) => <Link href="/dashboard/admin/courses"><a className="text-primary hover:underline">{s}</a></Link> }}
-                />
-              </p>
-            </div>
-            {plans === null ? (
-              <div className="p-4 space-y-2">
-                <Skeleton className="h-8 w-full" />
-                <Skeleton className="h-8 w-full" />
+        <section className="space-y-3" aria-labelledby="charges-heading">
+          <div>
+            <h2 id="charges-heading" className="text-base font-semibold">{t("accounting.tuition.chargesTitle")}</h2>
+            <p className="text-sm text-muted-foreground">{t("accounting.tuition.chargesHint")}</p>
+          </div>
+
+          {charges === undefined && !isError ? (
+            <Skeleton className="h-24 w-full" />
+          ) : (
+            totals.length > 0 && (
+              <div className="space-y-2" data-testid="charge-totals">
+                {totals.map(([cur, v]) => (
+                  <div key={cur} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <Tile label={t("accounting.tuition.billed")} value={money(v.billed, cur)} />
+                    <Tile label={t("accounting.tuition.collected")} value={money(v.paid, cur)} tone="text-success" />
+                    <Tile label={t("accounting.tuition.outstanding")} value={money(v.remaining, cur)} tone={v.remaining > 0 ? "text-warning" : undefined} />
+                  </div>
+                ))}
               </div>
-            ) : plans.length === 0 ? (
-              <EmptyState compact icon={DollarSign} title={t("accounting.tuition.noPlansTitle")} description={t("accounting.tuition.noPlansDesc")} className="m-4" />
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t("accounting.tuition.scope")}</TableHead>
-                    <TableHead className="text-right">{t("accounting.tuition.amount")}</TableHead>
-                    <TableHead>{t("accounting.tuition.paymentOptions")}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {plans.map((plan) => (
-                    <TableRow key={plan.id}>
-                      <TableCell className="text-xs font-mono text-muted-foreground">
-                        {plan.courseId
-                          ? t("accounting.tuition.coursePrefix", { id: plan.courseId.slice(0, 8) })
-                          : t("accounting.tuition.programPrefix", { id: plan.programId?.slice(0, 8) })}
-                      </TableCell>
-                      <TableCell className="font-medium text-right tabular-nums">{formatCents(plan.amountCents)}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {[
-                          plan.allowFullPayment && t("accounting.tuition.fullPayment"),
-                          plan.allowInstallments && t("accounting.tuition.installments", { count: plan.installmentCount }),
-                        ]
-                          .filter(Boolean)
-                          .join(", ")}
-                      </TableCell>
-                    </TableRow>
+            )
+          )}
+
+          <Card>
+            <CardContent className="p-0">
+              <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b">
+                <div className="relative flex-1 min-w-[180px]">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("accounting.tuition.search")} aria-label={t("accounting.tuition.search")} className="pl-8 h-9" />
+                </div>
+                <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("accounting.tuition.status")}>
+                  {STATUSES.map((s) => (
+                    <Button key={s} size="sm" variant={filter === s ? "default" : "outline"} className="h-8" role="tab" aria-selected={filter === s} onClick={() => setFilter(s)}>
+                      {t(`accounting.tuition.filter.${s}`)}
+                    </Button>
                   ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-0">
-            <div className="px-4 py-3 border-b">
-              <h2 className="font-semibold text-sm">{t("accounting.tuition.payments")}</h2>
-            </div>
-            {payments === null ? (
-              <div className="p-4 space-y-2">
-                <Skeleton className="h-8 w-full" />
-                <Skeleton className="h-8 w-full" />
+                </div>
               </div>
-            ) : payments.length === 0 ? (
-              <EmptyState compact icon={Receipt} title={t("accounting.tuition.noPaymentsTitle")} description={t("accounting.tuition.noPaymentsDesc")} className="m-4" />
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t("accounting.tuition.student")}</TableHead>
-                    <TableHead className="text-right">{t("accounting.tuition.amount")}</TableHead>
-                    <TableHead>{t("accounting.tuition.method")}</TableHead>
-                    <TableHead>{t("accounting.tuition.status")}</TableHead>
-                    <TableHead>{t("accounting.tuition.started")}</TableHead>
-                    <TableHead>{t("accounting.tuition.actions")}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {payments.map((payment) => (
-                    <TableRow key={payment.id}>
-                      <TableCell className="font-medium">{payment.studentName}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatCents(payment.amountCents)}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground capitalize">
-                        {payment.paymentMethod === "installments"
-                          ? t("accounting.tuition.installments", { count: payment.installmentCount })
-                          : t("accounting.tuition.fullPayment")}
-                      </TableCell>
-                      <TableCell>
-                        <Badge className={STATUS_STYLES[payment.status] ?? ""} variant="secondary">
-                          {paymentStatusLabel(payment.status)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {formatDate(payment.createdAt)}
-                      </TableCell>
-                      <TableCell>
-                        {payment.status !== "paid" ? (
-                          <Button size="sm" variant="outline" onClick={() => setRecordFor(payment)}>
-                            <DollarSign className="h-3.5 w-3.5 mr-1" />
-                            {t("accounting.tuition.recordPayment")}
-                          </Button>
-                        ) : (
-                          <span className="text-xs text-success flex items-center gap-1">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> {t("accounting.tuition.paid")}
-                          </span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
+
+              {isError ? (
+                <p className="p-6 text-center text-sm text-muted-foreground">{t("accounting.tuition.loadFailed")}</p>
+              ) : charges === undefined ? (
+                <div className="p-4 space-y-2">
+                  <Skeleton className="h-8 w-full" />
+                  <Skeleton className="h-8 w-full" />
+                </div>
+              ) : list.length === 0 ? (
+                <EmptyState compact icon={Receipt} title={t("accounting.tuition.noPaymentsTitle")} description={t("accounting.tuition.noPaymentsDesc")} className="m-4" />
+              ) : shown.length === 0 ? (
+                <p className="p-6 text-center text-sm text-muted-foreground">{t("accounting.tuition.noMatches")}</p>
+              ) : (
+                <>
+                  <div className="hidden md:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>{t("accounting.tuition.student")}</TableHead>
+                          <TableHead>{t("accounting.tuition.charge")}</TableHead>
+                          <TableHead className="text-right">{t("accounting.tuition.billed")}</TableHead>
+                          <TableHead className="text-right">{t("accounting.tuition.paid")}</TableHead>
+                          <TableHead className="text-right">{t("accounting.tuition.remaining")}</TableHead>
+                          <TableHead>{t("accounting.tuition.status")}</TableHead>
+                          <TableHead>{t("accounting.tuition.nextDue")}</TableHead>
+                          <TableHead>{t("accounting.tuition.actions")}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {shown.map((c) => {
+                          const s = statusOf(c);
+                          const cur = c.currency || "usd";
+                          return (
+                            <TableRow key={c.id} data-testid="charge-row" data-status={s}>
+                              <TableCell className="font-medium">{c.studentName}</TableCell>
+                              <TableCell className="text-sm">
+                                {chargeName(c)}
+                                {c.paymentMethod === "installments" && c.installmentCount > 1 && (
+                                  <span className="block text-xs text-muted-foreground">{t("accounting.tuition.installments", { count: c.installmentCount })}</span>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-right tabular-nums">{money(c.billedCents ?? c.amountCents, cur)}</TableCell>
+                              <TableCell className="text-right tabular-nums">{money(c.paidCents ?? 0, cur)}</TableCell>
+                              <TableCell className="text-right tabular-nums font-medium">{money(c.remainingCents ?? 0, cur)}</TableCell>
+                              <TableCell><Badge variant="secondary" className={STATUS_STYLE[s]}>{t(`accounting.tuition.st.${s}`)}</Badge></TableCell>
+                              <TableCell className="text-sm text-muted-foreground">{c.nextDueDate ? day(c.nextDueDate) : "—"}</TableCell>
+                              <TableCell>
+                                <ChargeActions c={c} onRecord={() => setRecordFor(c)} statementHref={statementHref(c.studentId)} />
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  <ul className="md:hidden divide-y" data-testid="charge-cards">
+                    {shown.map((c) => {
+                      const s = statusOf(c);
+                      const cur = c.currency || "usd";
+                      return (
+                        <li key={c.id} className="p-4 space-y-2" data-testid="charge-card">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-medium break-words">{c.studentName}</p>
+                              <p className="text-xs text-muted-foreground break-words">{chargeName(c)}</p>
+                            </div>
+                            <Badge variant="secondary" className={`${STATUS_STYLE[s]} shrink-0`}>{t(`accounting.tuition.st.${s}`)}</Badge>
+                          </div>
+                          <dl className="grid grid-cols-3 gap-2 text-xs">
+                            <div><dt className="text-muted-foreground">{t("accounting.tuition.billed")}</dt><dd className="tabular-nums">{money(c.billedCents ?? c.amountCents, cur)}</dd></div>
+                            <div><dt className="text-muted-foreground">{t("accounting.tuition.paid")}</dt><dd className="tabular-nums">{money(c.paidCents ?? 0, cur)}</dd></div>
+                            <div><dt className="text-muted-foreground">{t("accounting.tuition.remaining")}</dt><dd className="tabular-nums font-medium">{money(c.remainingCents ?? 0, cur)}</dd></div>
+                          </dl>
+                          {c.nextDueDate && s !== "paid" && (
+                            <p className={`text-xs ${s === "overdue" ? "text-destructive" : "text-muted-foreground"}`}>{t("accounting.tuition.nextDueOn", { date: day(c.nextDueDate) })}</p>
+                          )}
+                          <ChargeActions c={c} onRecord={() => setRecordFor(c)} statementHref={statementHref(c.studentId)} />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </section>
       </div>
       <RecordPaymentDialog
         open={!!recordFor}
@@ -367,8 +281,39 @@ export default function AdminTuition() {
         studentId={recordFor?.studentId ?? null}
         studentName={recordFor?.studentName}
         initialPaymentId={recordFor?.id ?? null}
-        onRecorded={() => fetchAll()}
+        onRecorded={afterRecord}
       />
     </AdminLayout>
+  );
+}
+
+function ChargeActions({ c, onRecord, statementHref }: { c: Charge; onRecord: () => void; statementHref: string }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {(c.remainingCents ?? (c.status === "paid" ? 0 : 1)) > 0 && (
+        <Button size="sm" variant="outline" className="h-8" onClick={onRecord} data-testid="charge-record">
+          <DollarSign className="h-3.5 w-3.5 mr-1" />
+          {t("accounting.tuition.recordPayment")}
+        </Button>
+      )}
+      <Button size="sm" variant="ghost" className="h-8" asChild>
+        <Link href={statementHref}>
+          <FileText className="h-3.5 w-3.5 mr-1" />
+          {t("accounting.tuition.statement")}
+          <ArrowRight className="h-3 w-3 ml-1" />
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
+function Tile({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <Card>
+      <CardContent className="p-4">
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className={`sq-numeral text-[1.8rem] mt-1 tabular-nums ${tone ?? ""}`}>{value}</p>
+      </CardContent>
+    </Card>
   );
 }

@@ -92,7 +92,7 @@ export const admissionsGuides: Guide[] = [
       { title: "Approve", text: "Approve once the fee is paid or waived.", target: "waive", set: { w: { open: false }, done: { open: true } }, tip: "Paid application fees show in Accounting as their own revenue category." },
     ],
     troubleshoot: [
-      { problem: "The switch is greyed out", fix: "Connect Stripe on the Tuition page and finish Stripe's setup until it can take card payments." },
+      { problem: "The switch is greyed out", fix: "Turn on Zelle, or connect Stripe, in Accounting → Payment settings and finish Stripe's setup until it can take card payments." },
       { problem: "An applicant wants a refund", fix: "Refund the payment from your Stripe dashboard. SolomonQuest doesn't issue refunds." },
     ],
     related: ["admin-stripe-connect", "admin-admission-email", "applicant-pay-application-fee", "admin-accounting"],
