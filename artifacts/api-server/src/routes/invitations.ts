@@ -7,7 +7,7 @@ import { enrollStudentInCourse } from "../lib/enrollment";
 import { notifyUsers } from "../lib/notifications";
 import { localeForEmail, msg, recipientLocale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { getMembership, upsertMembership } from "../lib/memberships";
+import { ensureMembership, getMembership, isMembershipRole, upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile } from "../lib/profileCache";
 
 const router: IRouter = Router();
@@ -539,7 +539,20 @@ router.post(
         res.status(409).json({ error: "You're already an admin of this school, so this invitation isn't needed." });
         return;
       }
-      await upsertMembership(userId!, invitation.school_id, invitation.role);
+      // Make sure the school they're in now is kept as a membership too.
+      if (callerRole?.school_id && callerRole.school_id !== invitation.school_id && isMembershipRole(callerRole.role)) {
+        await ensureMembership(userId!, callerRole.school_id as string, callerRole.role);
+      }
+      const membershipSaved = await upsertMembership(userId!, invitation.school_id, invitation.role);
+      // Without the memberships table (school-memberships.sql not run yet)
+      // the person's current school can't be kept, so moving them would
+      // silently take them out of it (e.g. another school's admin). Refuse.
+      if (!membershipSaved && callerRole?.school_id && callerRole.school_id !== invitation.school_id) {
+        res.status(409).json({
+          error: "This account already belongs to another school. Ask the school to invite a different email address.",
+        });
+        return;
+      }
       const { error: profileError } = await supabaseAdmin
         .from("profiles")
         .update({
