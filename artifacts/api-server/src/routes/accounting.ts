@@ -18,6 +18,12 @@ function requireAccountingAccess(req: AuthenticatedRequest, res: import("express
     res.status(403).json({ error: "Forbidden" });
     return false;
   }
+  // A platform admin with no school would otherwise query school_id = ''
+  // (not a uuid: Postgres 22P02 -> 500).
+  if (!req.schoolId) {
+    res.status(400).json({ error: "Your account isn't linked to a school." });
+    return false;
+  }
   return true;
 }
 
