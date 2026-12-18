@@ -22,7 +22,7 @@ router.get("/schools", async (_req, res): Promise<void> => {
   try {
     const { data, error } = await supabaseAdmin
       .from("schools")
-      .select("id, name, slug, logo_url, primary_color, tagline, is_active, applications_open, default_locale, created_at")
+      .select("id, name, slug, logo_url, primary_color, tagline, is_active, applications_open, default_locale, created_at, banner_url")
       .eq("is_active", true)
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
