@@ -223,9 +223,14 @@ async function publishProblem(quizId: string): Promise<{ code: string; error: st
   return null;
 }
 
-/** Whether students may see their scores on this quiz yet. */
+/**
+ * Whether students may see their scores on this quiz yet. Only
+ * release_scores_immediately counts: the legacy show_results_immediately
+ * column (supabase-schema-extended.sql, default true, never written by the
+ * app) is missing on most databases and would otherwise release held scores.
+ */
 function scoresReleased(quiz: Record<string, unknown> | null | undefined): boolean {
-  return quiz?.release_scores_immediately === true || quiz?.show_results_immediately === true;
+  return quiz?.release_scores_immediately === true;
 }
 
 /** A student's view of their own attempt: scores and per-question marks only once released. */
@@ -1168,7 +1173,7 @@ router.put(
         percentage: releaseNow ? Math.round(scorePercent) : null,
         passing_score: quizSettings?.passing_score ?? null,
         release_scores_immediately: quizSettings?.release_scores_immediately === true,
-        show_results_immediately: quizSettings?.show_results_immediately === true,
+        show_results_immediately: quizSettings?.release_scores_immediately === true,
         question_results: releaseNow
           ? ((updatedAttempt.graded_answers as Record<string, unknown>[]) ?? []).map((g) => ({
               question_id: g.question_id,
@@ -1384,7 +1389,7 @@ router.patch(
       return;
     }
 
-    const { data: quiz } = await supabaseAdmin.from("quizzes").select("title, release_scores_immediately, show_results_immediately").eq("id", id).maybeSingle();
+    const { data: quiz } = await supabaseAdmin.from("quizzes").select("title, release_scores_immediately").eq("id", id).maybeSingle();
     if (pendingManual === 0 && attempt.status !== "graded" && scoresReleased(quiz)) {
       const studentId = attempt.student_id as string;
       studentAndParentRecipients([studentId], () => `/dashboard/student/quiz/${id}`)
