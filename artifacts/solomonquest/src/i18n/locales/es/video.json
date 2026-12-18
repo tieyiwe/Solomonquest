@@ -8,5 +8,6 @@
   "mute": "Silenciar",
   "unmute": "Activar sonido",
   "remaining": "Quedan {{time}}",
-  "watched": "Visto"
+  "watched": "Visto",
+  "resumed": "Reanudado en {{time}}"
 }

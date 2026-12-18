@@ -8,5 +8,6 @@
   "mute": "Silenciar",
   "unmute": "Ativar som",
   "remaining": "faltam {{time}}",
-  "watched": "Assistido"
+  "watched": "Assistido",
+  "resumed": "Retomado em {{time}}"
 }

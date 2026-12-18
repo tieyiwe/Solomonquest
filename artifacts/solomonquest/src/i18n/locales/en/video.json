@@ -8,5 +8,6 @@
   "mute": "Mute",
   "unmute": "Unmute",
   "remaining": "{{time}} remaining",
-  "watched": "Watched"
+  "watched": "Watched",
+  "resumed": "Resumed at {{time}}"
 }

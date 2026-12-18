@@ -9,5 +9,6 @@
   "title": "Kalenda",
   "description": "Tarehe za mwisho za kazi, vipindi vya mubashara na vikumbusho mahali pamoja.",
   "empty_one": "Hakuna kinachokuja katika siku {{count}} ijayo.",
-  "empty_other": "Hakuna kinachokuja katika siku {{count}} zijazo."
+  "empty_other": "Hakuna kinachokuja katika siku {{count}} zijazo.",
+  "earlier": "Awali"
 }

@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Send, Inbox, ArrowLeft, Search, Edit, Reply } from "lucide-react";
+import { Send, Inbox, ArrowLeft, Search, Edit, Reply, Home } from "lucide-react";
+import { Link } from "wouter";
+import { dashboardPathForRole } from "@/lib/roleHome";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { t } from "@/i18n";
 import { formatDate as formatDateI18n, formatDateTime } from "@/i18n/format";
@@ -436,6 +438,19 @@ export default function MessagesPage() {
           flexShrink: 0,
         }}
       >
+        {/* Way back to the dashboard: this page has no app header, so on a
+            phone there was no way out except the browser's back button. */}
+        <Link
+          href={dashboardPathForRole(user?.role)}
+          aria-label={t("chat.chrome.goToDashboard")}
+          title={t("chat.chrome.goToDashboard")}
+          className={isMobile
+            ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            : "mb-2 flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"}
+        >
+          <Home size={16} aria-hidden="true" />
+          {!isMobile && <span>{t("chat.chrome.goToDashboard")}</span>}
+        </Link>
         <Button
           onClick={() => openCompose()}
           aria-label={t("messages.composeAria")}

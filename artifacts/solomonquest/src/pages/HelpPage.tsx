@@ -180,7 +180,7 @@ function HelpHome({ viewer, audience, firstName, onAudience }: {
                 aria-pressed={audience === a}
                 onClick={() => onAudience(a)}
                 className={cn(
-                  "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
+                  "rounded-full border px-3 py-1.5 min-h-10 sm:min-h-0 text-sm font-medium transition-colors",
                   audience === a ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground/80 hover:border-gold/60",
                 )}
               >
@@ -278,7 +278,7 @@ function TopicChip({ active, onClick, children }: { active: boolean; onClick: ()
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "rounded-full border px-3 py-1 text-sm transition-colors",
+        "rounded-full border px-3 py-1 min-h-10 sm:min-h-0 text-sm transition-colors",
         active ? "border-gold bg-gold/20 font-medium text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground",
       )}
     >

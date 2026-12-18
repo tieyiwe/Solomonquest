@@ -59,7 +59,14 @@
     "assignment": "Assignment",
     "noGrades": "No grades yet.",
     "viewTranscript": "View Full Transcript",
-    "quickLinks": "Quick Links"
+    "quickLinks": "Quick Links",
+    "upNext": "Up next",
+    "allAssignments": "All assignments",
+    "upNextError": "We couldn't load what's due.",
+    "openAssignments": "Open assignments",
+    "upNextEmpty": "Nothing is waiting for you to hand in.",
+    "moreDue_one": "{{count}} more to do",
+    "moreDue_other": "{{count}} more to do"
   },
   "backToDashboard": "Back to Dashboard",
   "minutes_one": "{{count}} min",
@@ -160,7 +167,29 @@
     "resume": "Resume quiz",
     "saving": "Saving…",
     "saved": "Answers saved",
-    "saveFailed": "Not saved — check your connection"
+    "saveFailed": "Not saved — check your connection",
+    "timeLeft": "Time left:",
+    "laptopLong_one": "This quiz is {{count}} minute long — a laptop makes it easier to read and type.",
+    "laptopLong_other": "This quiz is {{count}} minutes long — a laptop makes it easier to read and type.",
+    "laptopMany_one": "This quiz has {{count}} question — a bigger screen makes it easier to move between them.",
+    "laptopMany_other": "This quiz has {{count}} questions — a bigger screen makes it easier to move between them.",
+    "laptopEssay": "This quiz has written answers — they're easier to type on a laptop keyboard.",
+    "submitOffline": "You're offline, so the quiz wasn't submitted. Your answers are kept — submit again once you're connected.",
+    "oneMinuteLeft": "1 minute left. Your answers will be submitted when time runs out.",
+    "fiveMinutesLeft": "5 minutes left.",
+    "backToQuizzes": "Back to quizzes",
+    "autosaveNote": "Your answers save automatically as you go. If you lose your connection, open the quiz again to pick up where you left off.",
+    "offlineSaved": "Offline — answers kept on this device",
+    "goToAnswered": "Question {{n}}, answered",
+    "goToUnanswered": "Question {{n}}, not answered",
+    "unansweredNote_one": "{{count}} question has no answer yet. Tap a number above to go back to it.",
+    "unansweredNote_other": "{{count}} questions have no answer yet. Tap a number above to go back to them.",
+    "finishEarly": "Finish and submit now",
+    "confirmTitle": "Submit your quiz?",
+    "confirmUnanswered_one": "{{count}} unanswered",
+    "confirmUnanswered_other": "{{count}} unanswered",
+    "confirmBody": "You can't change your answers after you submit.",
+    "keepWorking": "Keep working"
   },
   "transcript": {
     "loadFailedStatus": "Failed to load transcript ({{status}})",
@@ -310,7 +339,17 @@
     "fileRejected": "This file type can't be uploaded. Use a document or an image.",
     "openHandout": "Open the attached material",
     "resubmit": "Resubmit",
-    "teacherFeedback": "Teacher feedback"
+    "teacherFeedback": "Teacher feedback",
+    "chooseFile": "Choose a file",
+    "chooseFileHint": "Photo, PDF or document · up to {{max}}",
+    "takePhoto": "Take a photo",
+    "takePhotoHint": "Use your camera",
+    "uploadingPct": "Uploading… {{pct}}%",
+    "uploadOffline": "You're offline. Connect to the internet, then try again.",
+    "submitOffline": "You're offline, so nothing was sent. Your work is still here — submit again once you're connected.",
+    "submittedFile": "File sent: {{name}}",
+    "draftKept": "Your note is kept on this device until you submit.",
+    "longAnswerHint": "Long answers are easier to type on a laptop keyboard. You can also write it in a document and attach the file here."
   },
   "course": {
     "noResources": "No Resources Yet",
@@ -362,5 +401,9 @@
     "liveClass": "Live Class",
     "liveCard": "Join video session",
     "announcements": "Course announcements"
+  },
+  "desktopHint": {
+    "title": "Easier on a laptop",
+    "continueOnPhone": "Continue on phone"
   }
 }

@@ -223,7 +223,7 @@ function ModuleOutline({
                       )}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{item.title}</span>
+                      <span className="block text-sm font-medium break-words line-clamp-2">{item.title}</span>
                       <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
                         <Icon className="h-3 w-3" /> {t(itemLabelKey[item.itemType])}
                         {item.hasVideo && <><span>·</span><Video className="h-3 w-3" /> {t("course.modules.video")}</>}

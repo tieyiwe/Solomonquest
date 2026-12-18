@@ -9,5 +9,6 @@
   "title": "Calendar",
   "description": "Assignment due dates, live sessions, and reminders in one place.",
   "empty_one": "Nothing coming up in the next {{count}} day.",
-  "empty_other": "Nothing coming up in the next {{count}} days."
+  "empty_other": "Nothing coming up in the next {{count}} days.",
+  "earlier": "Earlier"
 }

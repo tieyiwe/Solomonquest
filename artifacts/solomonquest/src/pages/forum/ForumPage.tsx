@@ -557,7 +557,7 @@ function FilterPill({
     <button
       onClick={onClick}
       className={cn(
-        "shrink-0 px-3 py-2 sm:py-1 rounded-full text-sm font-medium transition-all whitespace-nowrap max-w-[16rem] truncate",
+        "shrink-0 px-3 py-2 min-h-10 sm:min-h-0 sm:py-1 rounded-full text-sm font-medium transition-all whitespace-nowrap max-w-[16rem] truncate",
         active
           ? "bg-primary text-primary-foreground shadow-sm"
           : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -706,7 +706,7 @@ export default function ForumPage() {
             placeholder={t("forum.searchPlaceholder")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border bg-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-0"
+            className="w-full pl-9 pr-4 py-2 min-h-10 text-base sm:text-sm rounded-lg border bg-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-0"
           />
         </div>
 

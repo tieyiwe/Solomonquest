@@ -8,5 +8,6 @@
   "mute": "Zima sauti",
   "unmute": "Washa sauti",
   "remaining": "Imebaki {{time}}",
-  "watched": "Imetazamwa"
+  "watched": "Imetazamwa",
+  "resumed": "Imeendelea kutoka {{time}}"
 }

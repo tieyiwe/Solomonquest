@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useParams, Link } from "wouter";
 import { StudentLayout } from "@/components/layout/StudentLayout";
@@ -18,7 +18,21 @@ import {
   FileQuestion,
   Award,
   ArrowLeft,
+  RotateCcw,
+  Save,
+  WifiOff,
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { DesktopSuggestion } from "@/components/common/DesktopSuggestion";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 
@@ -125,16 +139,18 @@ function TimerDisplay({ seconds }: { seconds: number }) {
 
   return (
     <div
+      role="timer"
+      aria-label={`${t("student.quiz.timeLeft")} ${mins}:${secs.toString().padStart(2, "0")}`}
       className={cn(
         "flex items-center gap-1.5 font-mono text-sm font-semibold px-3 py-1.5 rounded-full transition-colors",
         isDanger
-          ? "bg-destructive/20 text-destructive animate-pulse"
+          ? "bg-destructive/20 text-destructive animate-pulse motion-reduce:animate-none"
           : isWarning
           ? "bg-warning/10 text-warning  "
           : "bg-muted text-muted-foreground"
       )}
     >
-      <Clock className="h-3.5 w-3.5" />
+      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
       {mins}:{secs.toString().padStart(2, "0")}
     </div>
   );
@@ -172,7 +188,7 @@ function MultipleChoiceInput({
           <label
             key={opt.id}
             className={cn(
-              "flex items-center gap-3 cursor-pointer p-3.5 rounded-xl border-2 transition-all",
+              "flex items-center gap-3 cursor-pointer min-h-14 p-3.5 sm:min-h-0 rounded-xl border-2 transition-all motion-reduce:transition-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background",
               optStyle,
               showResults && "cursor-default"
             )}
@@ -183,10 +199,10 @@ function MultipleChoiceInput({
               value={opt.id}
               checked={isSelected}
               onChange={() => !showResults && onChange(opt.id)}
-              className="accent-primary"
+              className="accent-primary h-5 w-5 shrink-0"
               disabled={showResults}
             />
-            <span className="text-sm flex-1">{opt.text}</span>
+            <span className="text-base sm:text-sm flex-1 break-words">{opt.text}</span>
             {showResults && result && isCorrect && (
               <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
             )}
@@ -214,7 +230,7 @@ function TrueFalseInput({
   showResults: boolean;
 }) {
   return (
-    <div className="flex gap-4">
+    <div className="flex gap-3 sm:gap-4">
       {["True", "False"].map((opt) => {
         const isSelected = value === opt;
         const isCorrect = showResults && result && result.correct_answer === opt;
@@ -226,8 +242,9 @@ function TrueFalseInput({
             type="button"
             disabled={showResults}
             onClick={() => !showResults && onChange(opt)}
+            aria-pressed={!showResults ? isSelected : undefined}
             className={cn(
-              "flex-1 py-4 rounded-xl border-2 text-sm font-semibold transition-all",
+              "flex-1 min-h-14 py-4 rounded-xl border-2 text-base sm:text-sm font-semibold transition-all motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
               showResults
                 ? isCorrect
                   ? "border-success bg-success/10 text-success  "
@@ -247,6 +264,43 @@ function TrueFalseInput({
   );
 }
 
+/** When a quiz is worth suggesting a laptop for (only ever a suggestion). */
+const LONG_QUIZ_MINUTES = 30;
+const MANY_QUESTIONS = 20;
+
+function laptopReason(quiz: Quiz): string | null {
+  const count = (quiz.questions?.length ?? 0) + (quiz.random_question_count ?? 0);
+  if (quiz.time_limit_minutes && quiz.time_limit_minutes >= LONG_QUIZ_MINUTES) {
+    return t("student.quiz.laptopLong", { count: quiz.time_limit_minutes });
+  }
+  if (count >= MANY_QUESTIONS) return t("student.quiz.laptopMany", { count });
+  if ((quiz.questions ?? []).some((q) => q.question_type === "essay")) return t("student.quiz.laptopEssay");
+  return null;
+}
+
+const LOCAL_ANSWERS = "sq_quiz_answers:";
+function readLocalAnswers(attemptId: string): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(LOCAL_ANSWERS + attemptId);
+    const v = raw ? JSON.parse(raw) : null;
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+}
+function writeLocalAnswers(attemptId: string, answers: Record<string, string> | null) {
+  try {
+    if (answers) localStorage.setItem(LOCAL_ANSWERS + attemptId, JSON.stringify(answers));
+    else localStorage.removeItem(LOCAL_ANSWERS + attemptId);
+  } catch {
+    /* storage unavailable: the server copy is the only one */
+  }
+}
+
+function isAnswered(v: string | undefined) {
+  return v != null && v.trim() !== "";
+}
+
 export default function StudentQuizTake() {
   // Rendered for both /dashboard/student/quiz/:id and
   // /dashboard/student/quizzes/:id — useRoute() on just the first pattern
@@ -258,6 +312,8 @@ export default function StudentQuizTake() {
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [attemptInfo, setAttemptInfo] = useState<AttemptInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [started, setStarted] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -268,10 +324,16 @@ export default function StudentQuizTake() {
   const [result, setResult] = useState<SubmissionResult | null>(null);
   const [startingQuiz, setStartingQuiz] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine !== false));
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const questionTop = useRef<HTMLDivElement>(null);
+  const warned = useRef<{ five: boolean; one: boolean }>({ five: false, one: false });
 
   useEffect(() => {
     if (!quizId || !session) return;
     const fetchData = async () => {
+      setLoading(true);
+      setLoadFailed(false);
       try {
         const [quizRes, attemptsRes] = await Promise.all([
           fetch(`/api/quizzes/${quizId}`, {
@@ -289,17 +351,44 @@ export default function StudentQuizTake() {
           setAttemptInfo(attemptsData);
         }
       } catch {
+        setLoadFailed(true);
         toast.error(t("student.quiz.loadFailed"));
       } finally {
         setLoading(false);
       }
     };
     fetchData();
-  }, [quizId, session]);
+  }, [quizId, session, reloadKey]);
+
+  // Connection state: shown while answering, and a dropped connection
+  // re-saves as soon as it comes back.
+  useEffect(() => {
+    const up = () => setOnline(true);
+    const down = () => setOnline(false);
+    window.addEventListener("online", up);
+    window.addEventListener("offline", down);
+    return () => {
+      window.removeEventListener("online", up);
+      window.removeEventListener("offline", down);
+    };
+  }, []);
+
+  // Leaving the page mid-quiz (closing the tab, reloading) asks first. The
+  // answers are saved either way, but the timer keeps running.
+  useEffect(() => {
+    if (!started || submitted) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [started, submitted]);
 
   const submitQuiz = useCallback(
     async (currentAnswers: Record<string, string>) => {
       if (!quizId || !attemptId || !session) return;
+      setConfirmOpen(false);
       setSubmitting(true);
       try {
         const res = await fetch(`/api/quizzes/${quizId}/attempts/${attemptId}`, {
@@ -315,6 +404,7 @@ export default function StudentQuizTake() {
           // server submitted the saved answers).
           setResult({ release_scores_immediately: false, show_results_immediately: false, question_results: [] });
           setSubmitted(true);
+          writeLocalAnswers(attemptId, null);
           toast.info(t("student.quiz.alreadySubmitted"));
           return;
         }
@@ -322,9 +412,11 @@ export default function StudentQuizTake() {
         const data = await res.json();
         setResult(normalizeResult(data));
         setSubmitted(true);
+        writeLocalAnswers(attemptId, null);
         toast.success(t("student.quiz.submittedToast"));
       } catch {
-        toast.error(t("student.quiz.submitFailed"));
+        // Nothing is lost: the answers stay here and on the server.
+        toast.error(navigator.onLine === false ? t("student.quiz.submitOffline") : t("student.quiz.submitFailed"));
       } finally {
         setSubmitting(false);
       }
@@ -335,8 +427,14 @@ export default function StudentQuizTake() {
   // Autosave: answers are saved on the server a moment after each change,
   // so a reload, a closed tab or a dropped connection resumes the attempt
   // with them (and a timed attempt is graded from them when time runs out).
+  // A copy is also kept on this device in case the connection is down.
   useEffect(() => {
     if (!started || submitted || !attemptId || !quizId || !session) return;
+    writeLocalAnswers(attemptId, answers);
+    if (!online) {
+      setSaveState("error");
+      return;
+    }
     const timer = setTimeout(async () => {
       setSaveState("saving");
       try {
@@ -351,7 +449,7 @@ export default function StudentQuizTake() {
       }
     }, 1200);
     return () => clearTimeout(timer);
-  }, [answers, started, submitted, attemptId, quizId, session]);
+  }, [answers, started, submitted, attemptId, quizId, session, online]);
 
   useEffect(() => {
     if (!started || submitted || submitting || timeLeft === null) return;
@@ -359,6 +457,13 @@ export default function StudentQuizTake() {
       toast.warning(t("student.quiz.timeUp"));
       submitQuiz(answers);
       return;
+    }
+    if (timeLeft <= 60 && !warned.current.one) {
+      warned.current.one = true;
+      toast.warning(t("student.quiz.oneMinuteLeft"));
+    } else if (timeLeft <= 300 && timeLeft > 60 && !warned.current.five) {
+      warned.current.five = true;
+      toast.warning(t("student.quiz.fiveMinutesLeft"));
     }
     const timer = setTimeout(() => setTimeLeft((t) => (t !== null ? t - 1 : null)), 1000);
     return () => clearTimeout(timer);
@@ -383,11 +488,18 @@ export default function StudentQuizTake() {
         );
       }
       const data = await res.json();
-      setAttemptId(data.id || data.attempt_id);
-      // Resuming: the answers saved so far come back with the attempt.
-      if (data.answers && typeof data.answers === "object") {
-        setAnswers(Object.fromEntries(Object.entries(data.answers).map(([k, v]) => [k, String(v)])));
-      }
+      const id: string = data.id || data.attempt_id;
+      setAttemptId(id);
+      // Resuming: the answers saved so far come back with the attempt. Any
+      // answered on this device while offline (never reached the server)
+      // are put back on top.
+      const server =
+        data.answers && typeof data.answers === "object"
+          ? Object.fromEntries(Object.entries(data.answers).map(([k, v]) => [k, String(v)]))
+          : {};
+      const local = id ? readLocalAnswers(id) : {};
+      const merged = { ...server, ...Object.fromEntries(Object.entries(local).filter(([, v]) => isAnswered(v))) };
+      if (Object.keys(merged).length) setAnswers(merged);
       // The attempt carries its own question set (fixed questions plus any
       // drawn at random from a question bank for this attempt only).
       if (Array.isArray(data.questions)) {
@@ -412,18 +524,26 @@ export default function StudentQuizTake() {
     setAnswers((prev) => ({ ...prev, [questionId]: value }));
   };
 
+  const goTo = (idx: number) => {
+    setCurrentIndex(idx);
+    // Keep the new question's text in view on a phone.
+    requestAnimationFrame(() => questionTop.current?.scrollIntoView({ block: "nearest" }));
+  };
+
+  const backLink = (
+    <div className="pb-2">
+      <Link href="/dashboard/student/quizzes" className="inline-flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        {t("student.quiz.backToQuizzes")}
+      </Link>
+    </div>
+  );
+
   if (loading) {
     return (
       <StudentLayout>
-        <div className="px-6 pt-4 pb-0">
-          <Link href="/dashboard/student">
-            <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-              <ArrowLeft className="h-4 w-4" />
-              {t("student.backToDashboard")}
-            </button>
-          </Link>
-        </div>
-        <div className="max-w-3xl mx-auto space-y-6">
+        {backLink}
+        <div className="max-w-3xl mx-auto space-y-6" aria-busy="true">
           <Skeleton className="h-10 w-2/3" />
           <Skeleton className="h-48 w-full rounded-xl" />
         </div>
@@ -434,20 +554,20 @@ export default function StudentQuizTake() {
   if (!quiz) {
     return (
       <StudentLayout>
-        <div className="px-6 pt-4 pb-0">
-          <Link href="/dashboard/student">
-            <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-              <ArrowLeft className="h-4 w-4" />
-              {t("student.backToDashboard")}
-            </button>
-          </Link>
-        </div>
-        <div className="max-w-3xl mx-auto py-20 text-center">
-          <FileQuestion className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-          <h2 className="text-xl font-semibold">{t("student.quiz.notFound")}</h2>
-          <Button variant="outline" asChild className="mt-4">
-            <Link href="/dashboard/student">{t("student.backToDashboard")}</Link>
-          </Button>
+        {backLink}
+        <div className="max-w-3xl mx-auto py-16 text-center">
+          <FileQuestion className="h-12 w-12 text-muted-foreground mx-auto mb-4" aria-hidden="true" />
+          <h1 className="text-xl font-semibold">{loadFailed ? t("student.quiz.loadFailed") : t("student.quiz.notFound")}</h1>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {loadFailed && (
+              <Button onClick={() => setReloadKey((k) => k + 1)}>
+                <RotateCcw className="h-4 w-4" aria-hidden="true" /> {t("common.retry")}
+              </Button>
+            )}
+            <Button variant="outline" asChild>
+              <Link href="/dashboard/student/quizzes">{t("student.quiz.backToQuizzes")}</Link>
+            </Button>
+          </div>
         </div>
       </StudentLayout>
     );
@@ -475,16 +595,9 @@ export default function StudentQuizTake() {
 
     return (
       <StudentLayout>
-        <div className="px-6 pt-4 pb-0">
-          <Link href="/dashboard/student">
-            <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-              <ArrowLeft className="h-4 w-4" />
-              {t("student.backToDashboard")}
-            </button>
-          </Link>
-        </div>
+        {backLink}
         <div className="max-w-3xl mx-auto space-y-6">
-          <div className="text-center py-8">
+          <div className="text-center py-6 sm:py-8" role="status" aria-live="polite">
             <div
               className={cn(
                 "h-20 w-20 rounded-full flex items-center justify-center mx-auto mb-4",
@@ -494,6 +607,7 @@ export default function StudentQuizTake() {
                     : "bg-warning/10 "
                   : "bg-primary/10"
               )}
+              aria-hidden="true"
             >
               {showScore ? (
                 passed ? (
@@ -505,12 +619,12 @@ export default function StudentQuizTake() {
                 <CheckCircle2 className="h-10 w-10 text-primary" />
               )}
             </div>
-            <h1 className="text-3xl font-bold text-foreground">{t("student.quiz.submittedTitle")}</h1>
-            <p className="text-muted-foreground mt-2">{quiz.title}</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{t("student.quiz.submittedTitle")}</h1>
+            <p className="text-muted-foreground mt-2 break-words">{quiz.title}</p>
 
             {showScore && result.score != null ? (
               <div className="mt-6 space-y-3">
-                <div className="text-5xl font-black text-foreground">{percentage}%</div>
+                <div className="text-5xl font-black text-foreground tabular-nums">{percentage}%</div>
                 <p className="text-lg text-muted-foreground">
                   {t("student.quiz.points", { score: result.score, max: result.max_score })}
                 </p>
@@ -559,32 +673,32 @@ export default function StudentQuizTake() {
                         : "border-l-muted"
                     )}
                   >
-                    <CardHeader className="pb-2">
+                    <CardHeader className="pb-2 p-4 sm:p-6 sm:pb-2">
                       <div className="flex items-start gap-3">
                         <span className="text-xs font-bold text-muted-foreground mt-0.5 shrink-0">
                           {t("student.quiz.qn", { n: idx + 1 })}
                         </span>
-                        <div className="flex-1">
-                          <p className="text-sm font-medium text-foreground">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-foreground break-words">
                             {q.question_text}
                           </p>
-                          <div className="flex items-center gap-2 mt-1">
+                          <div className="flex flex-wrap items-center gap-2 mt-1">
                             <span className="text-xs text-muted-foreground">{t("student.assignments.pts", { count: q.points })}</span>
                             {qResult?.is_correct === true && (
                               <span className="text-xs text-success font-medium flex items-center gap-0.5">
-                                <CheckCircle2 className="h-3 w-3" /> {t("student.quiz.correct")}
+                                <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> {t("student.quiz.correct")}
                               </span>
                             )}
                             {qResult?.is_correct === false && (
                               <span className="text-xs text-destructive font-medium flex items-center gap-0.5">
-                                <XCircle className="h-3 w-3" /> {t("student.quiz.incorrect")}
+                                <XCircle className="h-3 w-3" aria-hidden="true" /> {t("student.quiz.incorrect")}
                               </span>
                             )}
                           </div>
                         </div>
                       </div>
                     </CardHeader>
-                    <CardContent className="pt-0 space-y-2">
+                    <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0 space-y-2">
                       {q.question_type === "multiple_choice" && (
                         <MultipleChoiceInput
                           question={q}
@@ -609,14 +723,14 @@ export default function StudentQuizTake() {
                         <div className="space-y-2">
                           <div className="bg-muted/40 rounded-lg p-3">
                             <p className="text-xs text-muted-foreground mb-1">{t("student.quiz.yourAnswer")}</p>
-                            <p className="text-sm">{userAnswer || t("student.quiz.noAnswer")}</p>
+                            <p className="text-sm whitespace-pre-wrap break-words">{userAnswer || t("student.quiz.noAnswer")}</p>
                           </div>
                           {qResult?.correct_answer && (
                             <div className="bg-success/10 rounded-lg p-3">
                               <p className="text-xs text-success mb-1 font-medium">
                                 {t("student.quiz.correctAnswer")}
                               </p>
-                              <p className="text-sm text-success ">
+                              <p className="text-sm text-success break-words">
                                 {qResult.correct_answer}
                               </p>
                             </div>
@@ -628,7 +742,7 @@ export default function StudentQuizTake() {
                           <p className="text-xs text-primary font-medium mb-1">
                             {t("student.quiz.explanation")}
                           </p>
-                          <p className="text-sm text-primary ">
+                          <p className="text-sm text-primary break-words">
                             {qResult?.explanation || q.explanation}
                           </p>
                         </div>
@@ -640,9 +754,12 @@ export default function StudentQuizTake() {
             </div>
           )}
 
-          <div className="flex justify-center">
+          <div className="flex flex-wrap justify-center gap-2">
             <Button asChild>
               <Link href="/dashboard/student">{t("student.backToDashboard")}</Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link href="/dashboard/student/quizzes">{t("student.quiz.backToQuizzes")}</Link>
             </Button>
           </div>
         </div>
@@ -651,82 +768,80 @@ export default function StudentQuizTake() {
   }
 
   if (!started) {
+    const reason = laptopReason(quiz);
     return (
       <StudentLayout>
-        <div className="px-6 pt-4 pb-0">
-          <Link href="/dashboard/student">
-            <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-              <ArrowLeft className="h-4 w-4" />
-              {t("student.backToDashboard")}
-            </button>
-          </Link>
-        </div>
-        <div className="max-w-2xl mx-auto space-y-6 py-8">
-          <Button variant="ghost" size="sm" asChild className="-ml-2 text-muted-foreground">
-            <Link href="/dashboard/student">
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              {t("common.back")}
-            </Link>
-          </Button>
+        {backLink}
+        <div className="max-w-2xl mx-auto space-y-4 sm:py-4">
+          {reason && hasRemainingAttempts && <DesktopSuggestion id={`quiz:${quiz.id}`} reason={reason} />}
 
           <Card>
-            <CardContent className="p-8 space-y-6">
-              <div className="flex items-center gap-4">
-                <div className="h-14 w-14 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-                  <FileQuestion className="h-7 w-7 text-primary" />
+            <CardContent className="p-5 sm:p-8 space-y-5 sm:space-y-6">
+              <div className="flex items-start gap-3 sm:gap-4">
+                <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-xl bg-primary/10 flex items-center justify-center shrink-0" aria-hidden="true">
+                  <FileQuestion className="h-6 w-6 sm:h-7 sm:w-7 text-primary" />
                 </div>
-                <div>
-                  <h1 className="text-2xl font-bold text-foreground">{quiz.title}</h1>
+                <div className="min-w-0">
+                  <h1 className="text-xl sm:text-2xl font-bold text-foreground break-words">{quiz.title}</h1>
                   {quiz.description && (
-                    <p className="text-muted-foreground mt-1">{quiz.description}</p>
+                    <p className="text-muted-foreground mt-1 break-words">{quiz.description}</p>
                   )}
                 </div>
               </div>
 
-              <div className="grid sm:grid-cols-3 gap-4">
-                <div className="bg-muted/40 rounded-xl p-4 text-center">
-                  <p className="text-2xl font-bold text-foreground">
+              <dl className="grid grid-cols-3 gap-2 sm:gap-4">
+                <div className="bg-muted/40 rounded-xl p-3 sm:p-4 text-center">
+                  <dd className="text-xl sm:text-2xl font-bold text-foreground tabular-nums">
                     {(quiz.questions?.length ?? 0) + (quiz.random_question_count ?? 0)}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{t("student.quiz.questions")}</p>
+                  </dd>
+                  <dt className="text-xs text-muted-foreground mt-0.5">{t("student.quiz.questions")}</dt>
                 </div>
-                <div className="bg-muted/40 rounded-xl p-4 text-center">
-                  <p className="text-2xl font-bold text-foreground">
+                <div className="bg-muted/40 rounded-xl p-3 sm:p-4 text-center">
+                  <dd className="text-xl sm:text-2xl font-bold text-foreground tabular-nums">
                     {quiz.time_limit_minutes ? t("student.quiz.minutesShort", { n: quiz.time_limit_minutes }) : t("common.none")}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{t("student.quiz.timeLimit")}</p>
+                  </dd>
+                  <dt className="text-xs text-muted-foreground mt-0.5">{t("student.quiz.timeLimit")}</dt>
                 </div>
-                <div className="bg-muted/40 rounded-xl p-4 text-center">
-                  <p className="text-2xl font-bold text-foreground">
+                <div className="bg-muted/40 rounded-xl p-3 sm:p-4 text-center">
+                  <dd className="text-xl sm:text-2xl font-bold text-foreground tabular-nums">
                     {quiz.attempt_limit ?? t("student.quiz.unlimited")}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{t("student.quiz.attemptsAllowed")}</p>
+                  </dd>
+                  <dt className="text-xs text-muted-foreground mt-0.5">{t("student.quiz.attemptsAllowed")}</dt>
                 </div>
-              </div>
+              </dl>
 
               {attemptInfo && attemptInfo.attempts_used > 0 && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted/40 rounded-lg px-4 py-3">
-                  <AlertTriangle className="h-4 w-4 text-warning shrink-0" />
-                  {t("student.quiz.usedAttempts", { count: attemptInfo.attempts_used })}
-                  {attemptInfo.remaining_attempts != null &&
-                    ` ${t("student.quiz.remaining", { count: attemptInfo.remaining_attempts })}`}
+                <div className="flex items-start gap-2 text-sm text-muted-foreground bg-muted/40 rounded-lg px-4 py-3">
+                  <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" aria-hidden="true" />
+                  <p>
+                    {t("student.quiz.usedAttempts", { count: attemptInfo.attempts_used })}
+                    {attemptInfo.remaining_attempts != null &&
+                      ` ${t("student.quiz.remaining", { count: attemptInfo.remaining_attempts })}`}
+                  </p>
                 </div>
               )}
 
               {lastScored && (
                 <div className="flex items-center gap-2 text-sm bg-muted/40 rounded-lg px-4 py-3" data-testid="quiz-last-score">
-                  <Award className="h-4 w-4 text-primary shrink-0" />
+                  <Award className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
                   {t("student.quiz.lastScore", { score: lastScored.earned_points, max: lastScored.total_points })}
                 </div>
               )}
 
               {quiz.time_limit_minutes && (
                 <div className="flex items-start gap-2 text-sm text-warning bg-warning/10 rounded-lg px-4 py-3">
-                  <Clock className="h-4 w-4 shrink-0 mt-0.5" />
+                  <Clock className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <p>
                     {t("student.quiz.timerWarning", { count: quiz.time_limit_minutes })}
                   </p>
                 </div>
+              )}
+
+              {hasRemainingAttempts && (
+                <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                  <Save className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  {t("student.quiz.autosaveNote")}
+                </p>
               )}
 
               {!hasRemainingAttempts ? (
@@ -742,7 +857,7 @@ export default function StudentQuizTake() {
                 <Button
                   onClick={startQuiz}
                   size="lg"
-                  className="w-full"
+                  className="w-full min-h-12 text-base"
                   disabled={startingQuiz}
                 >
                   {startingQuiz ? t("student.quiz.starting") : resumable ? t("student.quiz.resume") : t("student.quiz.start")}
@@ -757,42 +872,93 @@ export default function StudentQuizTake() {
 
   const questions = quiz.questions ?? [];
   const currentQuestion = questions[currentIndex];
-  const answeredCount = Object.keys(answers).length;
+  const answeredCount = questions.filter((q) => isAnswered(answers[q.id])).length;
+  const unanswered = questions.length - answeredCount;
   const progress = questions.length > 0 ? (answeredCount / questions.length) * 100 : 0;
+  const isLast = currentIndex >= questions.length - 1;
+
+  const saveLabel = !online
+    ? t("student.quiz.offlineSaved")
+    : saveState === "saving"
+    ? t("student.quiz.saving")
+    : saveState === "saved"
+    ? t("student.quiz.saved")
+    : saveState === "error"
+    ? t("student.quiz.saveFailed")
+    : "";
+
+  const navButton = (idx: number, size: "sm" | "lg") => {
+    const q = questions[idx];
+    const answered = isAnswered(answers[q.id]);
+    return (
+      <button
+        key={q.id}
+        type="button"
+        onClick={() => goTo(idx)}
+        aria-current={idx === currentIndex ? "step" : undefined}
+        aria-label={t(answered ? "student.quiz.goToAnswered" : "student.quiz.goToUnanswered", { n: idx + 1 })}
+        className={cn(
+          "rounded-md text-xs font-medium transition-colors border shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+          size === "lg" ? "h-10 w-10 text-sm" : "h-8 w-8",
+          idx === currentIndex
+            ? "bg-primary text-primary-foreground border-primary"
+            : answered
+            ? "bg-success/10 text-success border-success/30"
+            : "bg-background border-border hover:bg-muted/50"
+        )}
+      >
+        {idx + 1}
+      </button>
+    );
+  };
 
   return (
-    <StudentLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/student">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            {t("student.backToDashboard")}
-          </button>
-        </Link>
-      </div>
-      <div className="max-w-3xl mx-auto space-y-4">
-        <div className="flex items-center justify-between gap-4 py-2">
-          <div className="flex-1 min-w-0">
-            <h1 className="font-semibold text-foreground truncate">{quiz.title}</h1>
-            <div className="flex items-center gap-2 mt-1">
-              <span className="text-xs text-muted-foreground">
-                {t("student.quiz.answered", { done: answeredCount, total: questions.length })}
+    <StudentLayout focus>
+      <div className="max-w-3xl mx-auto space-y-4 pb-24 sm:pb-0">
+        {/* Status bar: stays under the top bar while scrolling a long question. */}
+        <div className="sticky top-16 z-10 -mx-4 px-4 py-2 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 border-b sm:static sm:mx-0 sm:px-0 sm:border-0 sm:bg-transparent sm:backdrop-blur-none">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex-1 min-w-0">
+              <h1 className="font-semibold text-foreground truncate">{quiz.title}</h1>
+              <div className="flex items-center gap-2 mt-1">
+                <span className="text-xs text-muted-foreground whitespace-nowrap">
+                  {t("student.quiz.answered", { done: answeredCount, total: questions.length })}
+                </span>
+                <Progress value={progress} className="h-1.5 w-20 sm:w-24" aria-label={t("student.quiz.answered", { done: answeredCount, total: questions.length })} />
+              </div>
+            </div>
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <span
+                className={cn("hidden sm:inline text-xs", saveState === "error" || !online ? "text-destructive" : "text-muted-foreground")}
+                aria-live="polite"
+                data-testid="quiz-save-state"
+              >
+                {saveLabel}
               </span>
-              <Progress value={progress} className="h-1.5 w-24" />
+              {timeLeft !== null && <TimerDisplay seconds={timeLeft} />}
+              <Button
+                onClick={() => setConfirmOpen(true)}
+                disabled={submitting}
+                size="sm"
+                className="hidden sm:inline-flex"
+              >
+                {submitting ? t("student.quiz.submitting") : t("student.quiz.submit")}
+              </Button>
             </div>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <span className="hidden sm:inline text-xs text-muted-foreground" aria-live="polite" data-testid="quiz-save-state">
-              {saveState === "saving" ? t("student.quiz.saving") : saveState === "saved" ? t("student.quiz.saved") : saveState === "error" ? t("student.quiz.saveFailed") : ""}
-            </span>
-            {timeLeft !== null && <TimerDisplay seconds={timeLeft} />}
-            <Button
-              onClick={() => submitQuiz(answers)}
-              disabled={submitting}
-              size="sm"
-            >
-              {submitting ? t("student.quiz.submitting") : t("student.quiz.submit")}
-            </Button>
+          {/* Phones: save state + jump to any question */}
+          <div className="sm:hidden">
+            {(saveState === "error" || !online) && (
+              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-destructive" role="status">
+                {online ? <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> : <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />}
+                {saveLabel}
+              </p>
+            )}
+            {questions.length > 1 && (
+              <nav aria-label={t("student.quiz.questions")} className="mt-2 -mx-4 px-4 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+                {questions.map((_, idx) => navButton(idx, "lg"))}
+              </nav>
+            )}
           </div>
         </div>
 
@@ -801,44 +967,30 @@ export default function StudentQuizTake() {
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide px-1">
               {t("student.quiz.questions")}
             </p>
-            <div className="grid grid-cols-4 gap-1.5">
-              {questions.map((q, idx) => (
-                <button
-                  key={q.id}
-                  onClick={() => setCurrentIndex(idx)}
-                  className={cn(
-                    "h-8 w-8 rounded-md text-xs font-medium transition-colors border",
-                    idx === currentIndex
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : answers[q.id]
-                      ? "bg-success/10 text-success border-success/30   "
-                      : "bg-background border-border hover:bg-muted/50"
-                  )}
-                >
-                  {idx + 1}
-                </button>
-              ))}
-            </div>
+            <nav aria-label={t("student.quiz.questions")} className="grid grid-cols-4 gap-1.5">
+              {questions.map((_, idx) => navButton(idx, "sm"))}
+            </nav>
           </aside>
 
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0" ref={questionTop}>
             {currentQuestion ? (
               <Card>
-                <CardContent className="p-6 space-y-6">
+                <CardContent className="p-4 sm:p-6 space-y-5 sm:space-y-6">
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                         {t("student.quiz.questionOf", { n: currentIndex + 1, total: questions.length })}
                       </span>
-                      <Badge variant="secondary" className="text-xs">
+                      <Badge variant="secondary" className="text-xs shrink-0">
                         {t("student.assignments.pts", { count: currentQuestion.points })}
                       </Badge>
                     </div>
-                    <h2 className="text-lg font-medium text-foreground leading-relaxed">
+                    <h2 id={`q-${currentQuestion.id}-text`} className="text-lg font-medium text-foreground leading-relaxed break-words whitespace-pre-wrap">
                       {currentQuestion.question_text}
                     </h2>
                   </div>
 
+                  <div role="group" aria-labelledby={`q-${currentQuestion.id}-text`}>
                   {currentQuestion.question_type === "multiple_choice" && (
                     <MultipleChoiceInput
                       question={currentQuestion}
@@ -859,7 +1011,8 @@ export default function StudentQuizTake() {
 
                   {currentQuestion.question_type === "essay" && (
                     <textarea
-                      className="w-full min-h-[160px] p-4 rounded-xl border-2 border-border bg-background resize-y focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm"
+                      aria-labelledby={`q-${currentQuestion.id}-text`}
+                      className="w-full min-h-[200px] sm:min-h-[160px] p-4 rounded-xl border-2 border-border bg-background resize-y focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-base sm:text-sm"
                       placeholder={t("student.quiz.essayPlaceholder")}
                       value={answers[currentQuestion.id] ?? ""}
                       onChange={(e) => handleAnswer(currentQuestion.id, e.target.value)}
@@ -868,7 +1021,8 @@ export default function StudentQuizTake() {
 
                   {currentQuestion.question_type === "short_answer" && (
                     <textarea
-                      className="w-full min-h-[80px] p-4 rounded-xl border-2 border-border bg-background resize-y focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm"
+                      aria-labelledby={`q-${currentQuestion.id}-text`}
+                      className="w-full min-h-[96px] sm:min-h-[80px] p-4 rounded-xl border-2 border-border bg-background resize-y focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-base sm:text-sm"
                       placeholder={t("student.quiz.answerPlaceholder")}
                       value={answers[currentQuestion.id] ?? ""}
                       onChange={(e) => handleAnswer(currentQuestion.id, e.target.value)}
@@ -878,34 +1032,39 @@ export default function StudentQuizTake() {
                   {currentQuestion.question_type === "fill_blank" && (
                     <input
                       type="text"
-                      className="w-full p-4 rounded-xl border-2 border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm"
+                      aria-labelledby={`q-${currentQuestion.id}-text`}
+                      className="w-full p-4 rounded-xl border-2 border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-base sm:text-sm"
                       placeholder={t("student.quiz.blankPlaceholder")}
                       value={answers[currentQuestion.id] ?? ""}
                       onChange={(e) => handleAnswer(currentQuestion.id, e.target.value)}
                     />
                   )}
+                  </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-border">
+                  {isLast && unanswered > 0 && (
+                    <p className="flex items-start gap-2 rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning" role="status" data-testid="quiz-unanswered-note">
+                      <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      {t("student.quiz.unansweredNote", { count: unanswered })}
+                    </p>
+                  )}
+
+                  {/* Tablets / computers: actions under the question */}
+                  <div className="hidden sm:flex items-center justify-between pt-2 border-t border-border">
                     <Button
                       variant="outline"
-                      onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+                      onClick={() => goTo(Math.max(0, currentIndex - 1))}
                       disabled={currentIndex === 0}
                     >
-                      <ChevronLeft className="mr-1 h-4 w-4" />
+                      <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />
                       {t("common.previous")}
                     </Button>
-                    <span className="text-xs text-muted-foreground sm:hidden">
-                      {currentIndex + 1} / {questions.length}
-                    </span>
-                    {currentIndex < questions.length - 1 ? (
+                    {!isLast ? (
                       <Button
                         variant="outline"
-                        onClick={() =>
-                          setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))
-                        }
+                        onClick={() => goTo(Math.min(questions.length - 1, currentIndex + 1))}
                       >
                         {t("common.next")}
-                        <ChevronRight className="ml-1 h-4 w-4" />
+                        <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
                       </Button>
                     ) : (
                       <Button
@@ -928,6 +1087,61 @@ export default function StudentQuizTake() {
           </div>
         </div>
       </div>
+
+      {/* Phones: Previous / Next (or Submit) always within thumb reach. */}
+      {currentQuestion && (
+        <div className="sm:hidden fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" data-testid="quiz-action-bar">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              className="min-h-12 flex-1"
+              onClick={() => goTo(Math.max(0, currentIndex - 1))}
+              disabled={currentIndex === 0}
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              {t("common.previous")}
+            </Button>
+            {!isLast ? (
+              <Button className="min-h-12 flex-1" onClick={() => goTo(Math.min(questions.length - 1, currentIndex + 1))}>
+                {t("common.next")}
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            ) : (
+              <Button className="min-h-12 flex-1" onClick={() => submitQuiz(answers)} disabled={submitting}>
+                {submitting ? t("student.quiz.submitting") : t("student.quiz.submit")}
+              </Button>
+            )}
+          </div>
+          {!isLast && (
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(true)}
+              className="mt-1 w-full min-h-10 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline"
+            >
+              {t("student.quiz.finishEarly")}
+            </button>
+          )}
+        </div>
+      )}
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("student.quiz.confirmTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("student.quiz.answered", { done: answeredCount, total: questions.length })}
+              {unanswered > 0 && <> · <strong className="text-warning">{t("student.quiz.confirmUnanswered", { count: unanswered })}</strong></>}
+              {" "}{t("student.quiz.confirmBody")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("student.quiz.keepWorking")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => submitQuiz(answers)} disabled={submitting}>
+              {t("student.quiz.submit")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </StudentLayout>
   );
 }
