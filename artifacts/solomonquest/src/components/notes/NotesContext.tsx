@@ -38,6 +38,13 @@ export function NotesProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     if (!user) return;
+    // Notes belong to a school: an account without one (super admin,
+    // platform supervisor) has none, and asking only got a 400.
+    if (!user.schoolId) {
+      setNotes([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await authedFetch("/api/notes");
@@ -56,9 +63,9 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-    // Keyed on the id, not the profile object: a profile refetch (e.g. after
-    // an avatar change) must not reload every note.
-  }, [user?.id]);
+    // Keyed on the id and school, not the profile object: a profile refetch
+    // (e.g. after an avatar change) must not reload every note.
+  }, [user?.id, user?.schoolId]);
 
   useEffect(() => {
     refresh();
