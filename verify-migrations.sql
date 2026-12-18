@@ -430,7 +430,7 @@ select * from (values
     and not exists (select 1 from pg_constraint where conname='tuition_plans_check')
     and exists (select 1 from pg_proc where proname='purge_program')
     and exists (select 1 from pg_proc where proname='run_db_maintenance' and prosrc like '%purge_deleted_programs%')
-    and not has_function_privilege('authenticated', 'public.purge_deleted_programs()', 'execute')),
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.purge_deleted_programs()'), 'execute'), true)),
 
   ('schema-drift-fixes-2.sql: forum posted_by + resource file_url/external_url/section/category/visible_to + video_sessions.started_by',
     exists (select 1 from information_schema.columns
@@ -448,8 +448,8 @@ select * from (values
 
   ('storage-cleanup.sql: find_orphan_storage (service role only) + run_retention_cleanup prunes expired invitations/shares/reminders/calls/digest runs',
     exists (select 1 from pg_proc where proname='find_orphan_storage' and prosecdef)
-    and not has_function_privilege('authenticated', 'public.find_orphan_storage(boolean, integer, integer)', 'execute')
-    and not has_function_privilege('anon', 'public.find_orphan_storage(boolean, integer, integer)', 'execute')
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.find_orphan_storage(boolean, integer, integer)'), 'execute'), true)
+    and not coalesce(has_function_privilege('anon', to_regprocedure('public.find_orphan_storage(boolean, integer, integer)'), 'execute'), true)
     and exists (select 1 from pg_proc where proname='run_retention_cleanup' and prosrc like '%invitations_deleted%')),
   ('school-archive-expiry.sql: purge_expired_school_archives (service role only) called from run_db_maintenance',
     exists (select 1 from pg_proc where proname='purge_expired_school_archives' and prosecdef)
@@ -459,7 +459,7 @@ select * from (values
     exists (select 1 from information_schema.tables where table_schema='public' and table_name='archived_course_grades')
     and not has_table_privilege('authenticated', 'public.archived_course_grades', 'select')
     and not has_table_privilege('anon', 'public.archived_course_grades', 'select')
-    and exists (select 1 from pg_trigger where tgname='courses_keep_grades' and tgrelid='public.courses'::regclass)
+    and exists (select 1 from pg_trigger where tgname='courses_keep_grades' and tgrelid=to_regclass('public.courses'))
     and exists (select 1 from pg_proc where proname='purge_program' and prosrc like '%archive_course_grades%')),
 
   ('final-fixes.sql: one tuition charge per student and plan (if this is false, see the NOTICE the file printed)',
@@ -479,7 +479,7 @@ select * from (values
     and not has_table_privilege('authenticated', 'public.prior_course_grades', 'select')
     and not has_table_privilege('anon', 'public.prior_course_grades', 'select')
     and exists (select 1 from pg_constraint where conname='prior_course_grades_one_per_term')
-    and exists (select 1 from pg_trigger where tgname='prior_course_grades_keys' and tgrelid='public.prior_course_grades'::regclass)
+    and exists (select 1 from pg_trigger where tgname='prior_course_grades_keys' and tgrelid=to_regclass('public.prior_course_grades'))
     and exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='invitations' and column_name='email_status')
     and exists (select 1 from information_schema.columns
