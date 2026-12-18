@@ -273,8 +273,16 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   // one (their account, and their other schools' records, stay). A school
   // admin can never delete an account another school relies on.
   if (role !== "super_admin" && req.schoolId) {
-    const memberships = await listMemberships(id).catch(() => [] as Awaited<ReturnType<typeof listMemberships>>);
-    if (memberships.some((m) => m.schoolId !== req.schoolId)) {
+    // Never purge an account on a failed lookup: it may belong to other schools.
+    let memberships: Awaited<ReturnType<typeof listMemberships>>;
+    try {
+      memberships = await listMemberships(id);
+    } catch {
+      res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+      return;
+    }
+    // Active in another school right now: always this school only.
+    if (target.school_id !== req.schoolId || memberships.some((m) => m.schoolId !== req.schoolId)) {
       try {
         await removeMembership(id, req.schoolId);
       } catch (err) {

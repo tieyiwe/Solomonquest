@@ -175,7 +175,7 @@ export async function computeStudentMetrics(opts: {
     ),
     fetchAllIn<Row>(courseIds, (part, from, to) =>
       supabaseAdmin.from("quizzes").select("*").in("course_id", part).range(from, to)
-    ).then((rows) => (opts.heldQuizScores === "exclude" ? rows.filter((q) => q.release_scores_immediately === true) : rows)),
+    ),
     fetchAllIn<Row>(courseIds, (part, from, to) =>
       supabaseAdmin.from("attendance").select("course_id, student_id, status, session_date").in("course_id", part).range(from, to)
     ),
@@ -219,6 +219,11 @@ export async function computeStudentMetrics(opts: {
   const extByKey = new Map<string, Extension>();
   for (const r of extensionRows) extByKey.set(`${r.assignment_id}:${r.student_id}`, mapExtension(r));
   const quizCourse = new Map(quizzes.map((q) => [q.id as string, q.course_id as string]));
+  // Quizzes whose scores the teacher holds back: still "taken", but their
+  // points stay out of the grade in a student's / parent's own view.
+  const heldQuiz = new Set(
+    opts.heldQuizScores === "exclude" ? quizzes.filter((q) => q.release_scores_immediately !== true).map((q) => q.id as string) : []
+  );
   const lastLogin = new Map<string, string>();
   for (const l of logins) if (!lastLogin.has(l.performed_by)) lastLogin.set(l.performed_by, l.created_at);
 
@@ -326,6 +331,7 @@ export async function computeStudentMetrics(opts: {
       const at = latestAttempt.get(`${quizId}:${studentId}`);
       if (!at) continue;
       quizzesTaken += 1;
+      if (heldQuiz.has(quizId)) continue;
       const total = Number(at.total_points ?? 0);
       if (total <= 0) continue;
       qEarned += Number(at.earned_points ?? 0);
