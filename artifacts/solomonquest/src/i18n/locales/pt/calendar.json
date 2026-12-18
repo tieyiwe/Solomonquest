@@ -2,7 +2,10 @@
   "types": {
     "assignment_due": "Prazo de tarefa",
     "video_session": "Aula ao vivo",
-    "reminder": "Lembrete"
+    "reminder": "Lembrete",
+    "assignment_opens": "Tarefa abre",
+    "quiz_opens": "Questionário abre",
+    "quiz_due": "Entrega do questionário"
   },
   "loadFailed": "Não foi possível carregar o calendário",
   "backToDashboard": "Voltar ao painel",

@@ -54,6 +54,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/common/States";
 import PageHeader from "@/components/layout/PageHeader";
+import { formatScheduleDate } from "@/components/assignments/Schedule";
 
 type DuePriority = "overdue" | "today" | "soon" | "future" | "none";
 
@@ -106,7 +107,7 @@ function latePolicyText(info: LateInfo): string | null {
   return t("student.assignments.latePolicy", { pct: info.latePenaltyPerDay });
 }
 
-const SUBMIT_ERROR_CODES = ["empty", "watch_video", "not_enrolled", "locked", "already_graded", "deadline_passed", "late_not_accepted", "not_published"];
+const SUBMIT_ERROR_CODES = ["empty", "watch_video", "not_enrolled", "locked", "already_graded", "deadline_passed", "late_not_accepted", "not_published", "not_open_yet"];
 
 /** The server's reason for refusing a hand-in, in the student's language. */
 export function submitErrorMessage(err: unknown): string {
@@ -515,6 +516,9 @@ interface EnrichedAssignment extends Assignment, LateInfo {
   feedback?: string | null;
   rubricScores?: Record<string, { score: number }> | null;
   rubric?: { id: string; name: string; maxPoints: number }[] | null;
+  /** Start date still ahead: title and dates only, nothing to hand in yet. */
+  notOpenYet?: boolean;
+  opensAt?: string | null;
 }
 
 function AssignmentRow({
@@ -629,6 +633,11 @@ function AssignmentRow({
                   </Button>
                 )}
               </div>
+            ) : assignment.notOpenYet ? (
+              <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1" data-testid="opens-label">
+                <Lock className="h-3 w-3 shrink-0" />
+                {t("assignment.schedule.opens", { date: formatScheduleDate(assignment.opensAt) })}
+              </span>
             ) : closedReason ? (
               <span className="text-xs font-medium text-destructive">{closedReason}</span>
             ) : (

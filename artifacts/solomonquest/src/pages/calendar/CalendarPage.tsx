@@ -9,14 +9,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ClipboardList, Video, Bell, CalendarDays } from "lucide-react";
+import { ArrowLeft, ClipboardList, Video, Bell, CalendarDays, CalendarClock, ListChecks } from "lucide-react";
 import PageHeader from "@/components/layout/PageHeader";
 import { t } from "@/i18n";
 import { formatDate, formatTime } from "@/i18n/format";
 
 interface CalendarEvent {
   id: string;
-  type: "assignment_due" | "video_session" | "reminder";
+  type: "assignment_due" | "assignment_opens" | "quiz_due" | "quiz_opens" | "video_session" | "reminder";
   title: string;
   date: string;
   courseId: string | null;
@@ -26,6 +26,9 @@ interface CalendarEvent {
 
 const EVENT_META: Record<CalendarEvent["type"], { label: string; icon: typeof ClipboardList; color: string }> = {
   assignment_due: { label: "calendar.types.assignment_due", icon: ClipboardList, color: "bg-warning/10 text-warning border-warning/30" },
+  assignment_opens: { label: "calendar.types.assignment_opens", icon: CalendarClock, color: "bg-success/10 text-success border-success/30" },
+  quiz_due: { label: "calendar.types.quiz_due", icon: ListChecks, color: "bg-warning/10 text-warning border-warning/30" },
+  quiz_opens: { label: "calendar.types.quiz_opens", icon: CalendarClock, color: "bg-success/10 text-success border-success/30" },
   video_session: { label: "calendar.types.video_session", icon: Video, color: "bg-primary/10 text-primary border-primary/30" },
   reminder: { label: "calendar.types.reminder", icon: Bell, color: "bg-chart-5/10 text-chart-5 border-chart-5/30" },
 };
@@ -134,11 +137,11 @@ function CalendarContent() {
                       </Card>
                     );
                     return event.link ? (
-                      <Link key={event.id} href={event.link}>
+                      <Link key={`${event.type}:${event.id}`} href={event.link}>
                         <a>{body}</a>
                       </Link>
                     ) : (
-                      <div key={event.id}>{body}</div>
+                      <div key={`${event.type}:${event.id}`}>{body}</div>
                     );
                   })}
                 </div>

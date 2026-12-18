@@ -36,6 +36,8 @@ export interface ModuleItem {
   lockReason?: string | null;
   /** What to finish first; the page words the reason in the student's language. */
   lockTitle?: string | null;
+  /** Locked only because its start date hasn't come yet. */
+  opensAt?: string | null;
 }
 
 export interface CourseModule {

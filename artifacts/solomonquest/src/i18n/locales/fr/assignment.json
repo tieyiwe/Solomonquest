@@ -120,5 +120,25 @@
     "needCourse": "Vous devez être affecté à un cours avant de créer des devoirs.",
     "deleteTitle": "Supprimer le devoir",
     "deleteBody": "Voulez-vous vraiment supprimer « {{title}} » ? Cette action est irréversible et supprimera tous les rendus associés."
+  },
+  "schedule": {
+    "title": "Calendrier",
+    "startsOptional": "Début (facultatif)",
+    "startsHint": "Laissez le début vide pour l’ouvrir dès sa publication.",
+    "timezone": "Les heures sont dans votre fuseau horaire ({{tz}}).",
+    "errStart": "Veuillez saisir une date de début valide",
+    "errOrder": "La date limite doit être postérieure à la date de début.",
+    "warnPast": "Cette heure de début est déjà passée : les élèves pourront l’ouvrir tout de suite.",
+    "opens": "Ouvre le {{date}}",
+    "opened": "Ouvert le {{date}}",
+    "dueOn": "À rendre le {{date}}",
+    "scheduled": "Programmé",
+    "notOpenYet": "Pas encore ouvert",
+    "lockedUntil": "Ce devoir ouvre le {{date}}. Vous pourrez alors voir les consignes et rendre votre travail.",
+    "quizLockedUntil": "Ce quiz ouvre le {{date}}. Vous pourrez le commencer à partir de ce moment.",
+    "save": "Enregistrer les dates",
+    "saved": "Dates enregistrées",
+    "saveError": "Impossible d’enregistrer les dates",
+    "unavailable": "Les dates de début ne sont pas encore activées. Demandez à votre administrateur d’exécuter la mise à jour de la base de données (assignment-start-dates.sql)."
   }
 }
