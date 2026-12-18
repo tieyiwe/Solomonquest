@@ -435,6 +435,33 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
     return;
   }
 
+  const hasRecordsBody = {
+    code: "course_has_records",
+    error: "This course still has students, assignments or attendance. Remove them first, or unpublish the course to hide it.",
+  };
+  // Only students, assignments and attendance keep a course. Its
+  // announcements and reminders are course content like its modules (which
+  // the database removes with it), but their foreign keys have no ON DELETE
+  // CASCADE: a course whose only "record" was a welcome announcement could
+  // never be deleted, and the 409 sent the teacher looking for students and
+  // assignments that weren't there.
+  const blockers = await Promise.all(
+    (["course_enrollments", "assignments", "attendance"] as const).map((table) =>
+      supabaseAdmin.from(table).select("course_id", { count: "exact", head: true }).eq("course_id", id)
+    )
+  );
+  if (blockers.some((r) => (r.count ?? 0) > 0)) {
+    res.status(409).json(hasRecordsBody);
+    return;
+  }
+  for (const table of ["announcements", "reminders"] as const) {
+    const { error: contentError } = await supabaseAdmin.from(table).delete().eq("course_id", id);
+    if (contentError) {
+      res.status(500).json({ error: contentError.message });
+      return;
+    }
+  }
+
   // Grades are kept for transcripts by the database itself (final-fixes.sql:
   // a trigger copies them to archived_course_grades before the row goes).
   const { error } = await supabaseAdmin.from("courses").delete().eq("id", id);
@@ -443,10 +470,7 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
     // Enrollments, assignments or attendance still point at it: the course
     // is not deleted. This used to answer "Course not found".
     if (error.code === "23503") {
-      res.status(409).json({
-        code: "course_has_records",
-        error: "This course still has students, assignments or attendance. Remove them first, or unpublish the course to hide it.",
-      });
+      res.status(409).json(hasRecordsBody);
       return;
     }
     res.status(404).json({ error: "Course not found" });
