@@ -6,6 +6,7 @@ import { maybeIssueCertificate } from "../lib/certificates";
 import { dispatchNotifications, studentAndParentRecipients, parentsOfStudents, parentLinkForChild } from "../lib/notifyAudience";
 import { formatNumberL, formatPercentL, msg, t } from "../i18n";
 import { logger } from "../lib/logger";
+import { logPlatformAction } from "../lib/auditLog";
 
 /**
  * Scores on a quiz that held them back (release_scores_immediately=false)
@@ -728,6 +729,10 @@ router.delete("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res
   }
 
   try {
+    const [{ data: quizRow }, { count: attempts }] = await Promise.all([
+      supabaseAdmin.from("quizzes").select("title, course_id").eq("id", id).maybeSingle(),
+      supabaseAdmin.from("quiz_attempts").select("id", { count: "exact", head: true }).eq("quiz_id", id),
+    ]);
     const { error } = await supabaseAdmin.from("quizzes").delete().eq("id", id);
 
     if (error) {
@@ -735,6 +740,15 @@ router.delete("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res
       return;
     }
 
+    // Admin > Audit log: deleting a quiz deletes every attempt and score on it.
+    void logPlatformAction({
+      action: "quiz.deleted",
+      performedBy: req.userId,
+      targetType: "quiz",
+      targetId: String(id),
+      targetName: (quizRow?.title as string | undefined) ?? undefined,
+      metadata: { courseId: quizRow?.course_id ?? null, attemptsDeleted: attempts ?? 0 },
+    });
     res.sendStatus(204);
   } catch (err: any) {
     res.status(500).json({ error: err.message });

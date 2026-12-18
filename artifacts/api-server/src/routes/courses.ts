@@ -3,6 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { recipientLocales, t } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { enrollStudentInCourse } from "../lib/enrollment";
+import { logPlatformAction } from "../lib/auditLog";
 
 function canManageCourses(role: string | undefined): boolean {
   return role === "admin" || role === "super_admin" || role === "teacher";
@@ -454,6 +455,7 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
     res.status(409).json(hasRecordsBody);
     return;
   }
+  const { data: courseRow } = await supabaseAdmin.from("courses").select("title, school_id").eq("id", id).maybeSingle();
   for (const table of ["announcements", "reminders"] as const) {
     const { error: contentError } = await supabaseAdmin.from(table).delete().eq("course_id", id);
     if (contentError) {
@@ -477,6 +479,15 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
     return;
   }
 
+  // Admin > Audit log: who deleted which course (nothing recorded it).
+  void logPlatformAction({
+    action: "course.deleted",
+    performedBy: req.userId,
+    targetType: "course",
+    targetId: id,
+    targetName: (courseRow?.title as string | undefined) ?? undefined,
+    metadata: { schoolId: courseRow?.school_id ?? access.schoolId },
+  });
   res.sendStatus(204);
 });
 

@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { checkNewVideoLink } from "../lib/videoLinks";
+import { logPlatformAction } from "../lib/auditLog";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { gradeSubmission } from "../lib/gradingEngine";
 import {
@@ -665,6 +666,15 @@ router.delete("/assignments/:id", requireAuth, async (req: AuthenticatedRequest,
     return;
   }
 
+  // Admin > Audit log: deleting an assignment deletes its submissions and grades.
+  void logPlatformAction({
+    action: "assignment.deleted",
+    performedBy: userId,
+    targetType: "assignment",
+    targetId: id,
+    targetName: (existing.title as string | undefined) ?? undefined,
+    metadata: { courseId: existing.course_id, submissionsDeleted: subIds.length },
+  });
   res.sendStatus(204);
 });
 
