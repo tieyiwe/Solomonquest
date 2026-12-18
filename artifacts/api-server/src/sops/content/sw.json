@@ -13,7 +13,7 @@
         { "action": "Pakia nembo yako na uchague rangi, kisha gusa Hifadhi utambulisho.", "where": "Mipangilio > Utambulisho" },
         { "action": "Chini ya Lugha ya shule, chagua Lugha ya chaguo-msingi na uhifadhi. Akaunti mpya na barua pepe zitaitumia.", "where": "Mipangilio > Mipangilio ya shule" },
         { "action": "Unda muhula wako wa kwanza (kwa mfano Muhula wa 1 2026) wenye tarehe ya kuanza na ya kumalizika.", "where": "Mihula na ratiba > Muhula mpya" },
-        { "action": "Unda programu zako, kisha kozi. Ipe kila kozi mwalimu, programu na Muhula wa ratiba.", "where": "Programu > Unda programu, kisha Kozi > Unda kozi", "tip": "Unda programu kwanza: kozi inaweza kuunganishwa tu na programu iliyopo na iliyowekwa Inatumika." },
+        { "action": "Unda programu zako, kisha kozi. Ipe kila kozi mwalimu, programu na Muhula wa ratiba.", "where": "Programu > Unda programu", "tip": "Unda programu kwanza: kozi inaweza kuunganishwa tu na programu iliyopo na iliyowekwa Inatumika." },
         { "action": "Eleza familia jinsi ya kulipa: andika maelekezo ya malipo, na unganisha Stripe au washa Zelle ukiyatumia.", "where": "Uhasibu > Mipangilio ya malipo" },
         { "action": "Fungua udahili ili familia ziweze kuomba kupitia ukurasa wa shule.", "where": "Udahili > Chapisha sasa" },
         { "action": "Alika walimu na wafanyakazi kwanza, kisha wanafunzi na wazazi, mmoja mmoja au kwa faili ya CSV.", "where": "Watumiaji, au Uingizaji wa wingi", "warning": "Alika walimu kabla ya wanafunzi, ili kila kozi iwe tayari na mwalimu wanafunzi wanapofika." }

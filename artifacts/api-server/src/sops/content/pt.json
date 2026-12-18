@@ -13,7 +13,7 @@
         { "action": "Envie o logotipo e escolha as cores; depois toque em Salvar identidade visual.", "where": "Configurações > Identidade visual" },
         { "action": "Em Idioma da escola, escolha o Idioma padrão e salve. Novas contas e e-mails passam a usá-lo.", "where": "Configurações > Configurações da escola" },
         { "action": "Crie o primeiro período letivo (por exemplo, 1º semestre 2026) com data de início e de término.", "where": "Períodos e horários > Novo período letivo" },
-        { "action": "Crie os programas e depois os cursos. Dê a cada curso um professor, um programa e o Período de programação.", "where": "Programas > Criar programa, depois Cursos > Criar curso", "tip": "Crie os programas primeiro: um curso só pode ser vinculado a um programa que já existe e está Ativo." },
+        { "action": "Crie os programas e depois os cursos. Dê a cada curso um professor, um programa e o Período de programação.", "where": "Programas > Criar programa", "tip": "Crie os programas primeiro: um curso só pode ser vinculado a um programa que já existe e está Ativo." },
         { "action": "Explique como as famílias pagam: escreva as instruções de pagamento e conecte o Stripe ou ative o Zelle, se usar.", "where": "Contabilidade > Configurações de pagamento" },
         { "action": "Abra as admissões para que as famílias se candidatem pela página da escola.", "where": "Admissões > Publicar agora" },
         { "action": "Convide primeiro professores e funcionários, depois alunos e responsáveis, um a um ou com um arquivo CSV.", "where": "Usuários, ou Importação em massa", "warning": "Convide os professores antes dos alunos, para que cada curso já tenha professor quando os alunos chegarem." }

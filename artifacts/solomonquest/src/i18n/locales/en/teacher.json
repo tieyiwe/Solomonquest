@@ -74,7 +74,8 @@
     "chat": "Chat",
     "analytics": "Analytics",
     "helpCenter": "Help Center",
-    "messages": "Messages"
+    "messages": "Messages",
+    "sops": "SOP hub"
   },
   "analytics": {
     "loadError": "Failed to load analytics",

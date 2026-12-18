@@ -13,7 +13,7 @@
         { "action": "Sube el logotipo y elige tus colores; después toca Guardar imagen.", "where": "Configuración > Identidad visual" },
         { "action": "En Idioma de la escuela, elige el Idioma predeterminado y guarda. Las cuentas nuevas y los correos lo usan.", "where": "Configuración > Configuración de la escuela" },
         { "action": "Crea tu primer periodo (por ejemplo, Otoño 2026) con fecha de inicio y de fin.", "where": "Periodos y horarios > Nuevo periodo" },
-        { "action": "Crea los programas y luego los cursos. Asigna a cada curso un docente, un programa y su Periodo de programación.", "where": "Programas > Crear programa, luego Cursos > Crear curso", "tip": "Crea primero los programas: un curso solo puede vincularse a un programa que ya existe y está Activo." },
+        { "action": "Crea los programas y luego los cursos. Asigna a cada curso un docente, un programa y su Periodo de programación.", "where": "Programas > Crear programa", "tip": "Crea primero los programas: un curso solo puede vincularse a un programa que ya existe y está Activo." },
         { "action": "Explica a las familias cómo pagar: escribe las instrucciones de pago y conecta Stripe o activa Zelle si los usas.", "where": "Contabilidad > Configuración de pagos" },
         { "action": "Abre las admisiones para que las familias puedan postularse desde la página de la escuela.", "where": "Admisiones > Publicar ahora" },
         { "action": "Invita primero a docentes y personal, y después a estudiantes y padres, uno por uno o con un archivo CSV.", "where": "Usuarios, o Importación masiva", "warning": "Invita a los docentes antes que a los estudiantes, para que cada curso ya tenga su docente cuando lleguen los estudiantes." }

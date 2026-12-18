@@ -206,15 +206,19 @@ function Hub() {
         eyebrow={t("sops.hub.eyebrow")}
         title={t("sops.hub.title")}
         icon={BookOpenCheck}
-        description={t("sops.hub.description")}
+        description={
+          <>
+            {t("sops.hub.description")}
+            {isAdmin && (
+              <span className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
+                <span aria-hidden="true" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+                {t("sops.hub.adminNote")}
+              </span>
+            )}
+          </>
+        }
         className="mb-0"
       />
-      {isAdmin && (
-        <p className="-mt-4 flex items-start gap-2 text-xs text-muted-foreground">
-          <span aria-hidden="true" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
-          {t("sops.hub.adminNote")}
-        </p>
-      )}
 
       {/* Filters */}
       <div className="sq-card space-y-4 p-4 sm:p-5 print:hidden">

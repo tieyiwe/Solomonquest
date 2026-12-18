@@ -23,6 +23,7 @@ import {
   Video,
   CheckCircle2,
   Clock,
+  BookOpenCheck,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -129,6 +130,7 @@ const NAV_LINKS = [
   { href: "/forum", label: "forum", icon: MessageSquare },
   { href: "/chat", label: "chat", icon: MessageCircle },
   { href: "/dashboard/teacher/analytics", label: "analytics", icon: BarChart2 },
+  { href: "/sops", label: "sops", icon: BookOpenCheck },
 ];
 
 function Sidebar({ onClose }: { onClose?: () => void }) {

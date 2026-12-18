@@ -31,6 +31,7 @@ import {
   CheckCircle2,
   ArrowRight,
   Loader2,
+  BookOpenCheck,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -122,6 +123,7 @@ const NAV_LINKS = [
   { href: "/forum", label: "forum", icon: MessageSquare },
   { href: "/chat", label: "chat", icon: MessageCircle },
   { href: "/messages", label: "messages", icon: MessageSquare },
+  { href: "/sops", label: "sops", icon: BookOpenCheck },
 ];
 
 function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: () => void }) {
