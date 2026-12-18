@@ -62,6 +62,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/common/States";
 import { HelpLink } from "@/help/components/HelpLink";
+import { isScheduled, formatScheduleDate } from "@/components/assignments/Schedule";
 import { t } from "@/i18n";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -624,10 +625,19 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
                     {t("common.roles.student")}
                   </TableHead>
                   {assignmentList.map((a) => (
-                    <TableHead key={a.id} className="min-w-[130px] text-center text-xs">
+                    <TableHead
+                      key={a.id}
+                      className={cn("min-w-[130px] text-center text-xs", isScheduled((a as any).availableFrom) && "bg-muted/60")}
+                    >
                       <div className="font-medium line-clamp-2">{a.title}</div>
                       {a.pointsPossible != null && (
                         <div className="text-muted-foreground font-normal">{t("quiz.pts", { count: a.pointsPossible })}</div>
+                      )}
+                      {/* Not open yet: nothing can be missing or late here. */}
+                      {isScheduled((a as any).availableFrom) && (
+                        <div className="text-primary font-normal" data-testid="gradebook-not-open">
+                          {t("assignment.schedule.opens", { date: formatScheduleDate((a as any).availableFrom) })}
+                        </div>
                       )}
                     </TableHead>
                   ))}
@@ -703,6 +713,10 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
                                 <Clock className="h-2.5 w-2.5 mr-1" />
                                 {t("teacher.reminders.pending")}
                               </Badge>
+                            ) : isScheduled((a as any).availableFrom) ? (
+                              <span className="text-xs text-muted-foreground" title={t("assignment.schedule.notOpenYet")}>
+                                {t("assignment.schedule.notOpenYet")}
+                              </span>
                             ) : (
                               <span className="text-xs text-muted-foreground">—</span>
                             )}

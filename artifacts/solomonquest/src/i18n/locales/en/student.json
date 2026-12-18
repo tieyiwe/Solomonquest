@@ -305,7 +305,8 @@
       "already_graded": "This work has already been graded and can't be changed.",
       "deadline_passed": "The deadline has passed and submissions are closed.",
       "late_not_accepted": "This assignment does not accept late work.",
-      "not_published": "This assignment is not available yet."
+      "not_published": "This assignment is not available yet.",
+      "not_open_yet": "This hasn't opened yet. Check the start date."
     },
     "fileRejected": "This file type can't be uploaded. Use a document or an image.",
     "openHandout": "Open the attached material",

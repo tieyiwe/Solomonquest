@@ -2,7 +2,10 @@
   "types": {
     "assignment_due": "Mwisho wa kazi",
     "video_session": "Kipindi mubashara",
-    "reminder": "Kikumbusho"
+    "reminder": "Kikumbusho",
+    "assignment_opens": "Kazi inafunguka",
+    "quiz_opens": "Jaribio linafunguka",
+    "quiz_due": "Mwisho wa jaribio"
   },
   "loadFailed": "Imeshindwa kupakia kalenda",
   "backToDashboard": "Rudi kwenye dashibodi",

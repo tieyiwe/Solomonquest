@@ -3,6 +3,7 @@ import { useState } from "react";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { useParams, Link } from "wouter";
 import { CourseAssignmentsList } from "@/pages/student/StudentAssignments";
+import { formatScheduleDate } from "@/components/assignments/Schedule";
 import { StudentLayout } from "@/components/layout/StudentLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -45,6 +46,7 @@ import {
   FileQuestion,
   AlertCircle,
   CheckCircle2,
+  Lock,
 } from "lucide-react";
 import { isValid } from "date-fns";
 import { t } from "@/i18n";
@@ -85,6 +87,9 @@ interface Quiz {
   questions_count?: number;
   is_published: boolean;
   due_date?: string;
+  /** Set by the API before the quiz's start date (title and dates only). */
+  not_open_yet?: boolean;
+  opens_at?: string | null;
 }
 
 interface VideoSession {
@@ -293,12 +298,19 @@ function QuizzesTab({ courseId }: { courseId: string }) {
                 )}
               </div>
             </div>
-            <Button size="sm" asChild className="shrink-0">
-              <Link href={`/dashboard/student/quiz/${quiz.id}`}>
-                {t("student.course.takeQuiz")}
-                <ArrowLeft className="ml-1.5 h-3 w-3 rotate-180" />
-              </Link>
-            </Button>
+            {quiz.not_open_yet ? (
+              <span className="shrink-0 text-xs font-medium text-muted-foreground inline-flex items-center gap-1" data-testid="opens-label">
+                <Lock className="h-3 w-3 shrink-0" />
+                {t("assignment.schedule.opens", { date: formatScheduleDate(quiz.opens_at) })}
+              </span>
+            ) : (
+              <Button size="sm" asChild className="shrink-0">
+                <Link href={`/dashboard/student/quiz/${quiz.id}`}>
+                  {t("student.course.takeQuiz")}
+                  <ArrowLeft className="ml-1.5 h-3 w-3 rotate-180" />
+                </Link>
+              </Button>
+            )}
           </CardContent>
         </Card>
       ))}

@@ -2,7 +2,10 @@
   "types": {
     "assignment_due": "Entrega de tarea",
     "video_session": "Clase en vivo",
-    "reminder": "Recordatorio"
+    "reminder": "Recordatorio",
+    "assignment_opens": "Se abre la tarea",
+    "quiz_opens": "Se abre el cuestionario",
+    "quiz_due": "Entrega del cuestionario"
   },
   "loadFailed": "No se pudo cargar el calendario",
   "backToDashboard": "Volver al panel",

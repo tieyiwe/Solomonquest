@@ -120,5 +120,25 @@
     "needCourse": "Você precisa estar atribuído a um curso antes de criar tarefas.",
     "deleteTitle": "Excluir tarefa",
     "deleteBody": "Tem certeza de que deseja excluir \"{{title}}\"? Esta ação não pode ser desfeita e removerá todas as entregas associadas."
+  },
+  "schedule": {
+    "title": "Agendamento",
+    "startsOptional": "Início (opcional)",
+    "startsHint": "Deixe o início em branco para abrir assim que for publicado.",
+    "timezone": "Os horários estão no seu fuso horário ({{tz}}).",
+    "errStart": "Insira uma data de início válida",
+    "errOrder": "A data de entrega deve ser posterior à data de início.",
+    "warnPast": "Este horário de início já passou, então os alunos poderão abrir imediatamente.",
+    "opens": "Abre em {{date}}",
+    "opened": "Aberto em {{date}}",
+    "dueOn": "Entrega {{date}}",
+    "scheduled": "Agendado",
+    "notOpenYet": "Ainda não abriu",
+    "lockedUntil": "Esta tarefa abre em {{date}}. A partir daí você poderá ver as instruções e entregar o trabalho.",
+    "quizLockedUntil": "Este questionário abre em {{date}}. Você poderá começá-lo a partir daí.",
+    "save": "Salvar datas",
+    "saved": "Datas salvas",
+    "saveError": "Não foi possível salvar as datas",
+    "unavailable": "As datas de início ainda não estão ativadas. Peça ao administrador para executar a atualização do banco de dados (assignment-start-dates.sql)."
   }
 }

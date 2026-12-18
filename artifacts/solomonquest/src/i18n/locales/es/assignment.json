@@ -120,5 +120,25 @@
     "needCourse": "Necesitas estar asignado a un curso antes de crear tareas.",
     "deleteTitle": "Eliminar tarea",
     "deleteBody": "¿Seguro que quieres eliminar \"{{title}}\"? Esta acción no se puede deshacer y eliminará todas las entregas asociadas."
+  },
+  "schedule": {
+    "title": "Programación",
+    "startsOptional": "Inicio (opcional)",
+    "startsHint": "Deja el inicio vacío para abrirla en cuanto se publique.",
+    "timezone": "Las horas están en tu zona horaria ({{tz}}).",
+    "errStart": "Introduce una fecha de inicio válida",
+    "errOrder": "La fecha de entrega debe ser posterior a la fecha de inicio.",
+    "warnPast": "Esta hora de inicio ya pasó, así que los estudiantes podrán abrirla de inmediato.",
+    "opens": "Se abre el {{date}}",
+    "opened": "Abierta el {{date}}",
+    "dueOn": "Entrega {{date}}",
+    "scheduled": "Programada",
+    "notOpenYet": "Aún no abierta",
+    "lockedUntil": "Esta tarea se abre el {{date}}. Desde entonces podrás ver las instrucciones y entregar tu trabajo.",
+    "quizLockedUntil": "Este cuestionario se abre el {{date}}. Podrás empezarlo desde entonces.",
+    "save": "Guardar fechas",
+    "saved": "Fechas guardadas",
+    "saveError": "No se pudieron guardar las fechas",
+    "unavailable": "Las fechas de inicio aún no están activadas. Pide a tu administrador que ejecute la actualización de la base de datos (assignment-start-dates.sql)."
   }
 }

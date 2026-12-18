@@ -138,7 +138,8 @@
       "already_graded": "Ce travail a déjà été noté et ne peut plus être modifié.",
       "deadline_passed": "La date limite est passée et les remises sont closes.",
       "late_not_accepted": "Ce devoir n'accepte pas les remises en retard.",
-      "not_published": "Ce devoir n'est pas encore disponible."
+      "not_published": "Ce devoir n'est pas encore disponible.",
+      "not_open_yet": "Ce n’est pas encore ouvert. Vérifiez la date de début."
     },
     "fileRejected": "Ce type de fichier ne peut pas être envoyé. Utilisez un document ou une image.",
     "openHandout": "Ouvrir le document joint",

@@ -475,6 +475,10 @@
       "title": "Nouveau devoir",
       "body": "Un nouveau devoir, « {{title}} », a été publié."
     },
+    "quiz_published": {
+      "title": "Nouveau quiz",
+      "body": "Le quiz « {{title}} » est maintenant ouvert."
+    },
     "live_class_started": {
       "title": "Cours en direct commencé",
       "body": "Le cours en direct de {{course}} a commencé. Cliquez pour rejoindre."

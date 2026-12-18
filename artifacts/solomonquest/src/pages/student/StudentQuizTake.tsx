@@ -20,6 +20,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { NotOpenYetNotice, formatScheduleDate } from "@/components/assignments/Schedule";
 import { t } from "@/i18n";
 
 interface QuizOption {
@@ -268,6 +269,8 @@ export default function StudentQuizTake() {
   const [result, setResult] = useState<SubmissionResult | null>(null);
   const [startingQuiz, setStartingQuiz] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  // Before the quiz's start date the API answers 403 not_open_yet.
+  const [notOpen, setNotOpen] = useState<{ title: string; opensAt: string | null } | null>(null);
 
   useEffect(() => {
     if (!quizId || !session) return;
@@ -281,6 +284,13 @@ export default function StudentQuizTake() {
             headers: { Authorization: `Bearer ${session.access_token}` },
           }),
         ]);
+        if (quizRes.status === 403) {
+          const body = await quizRes.json().catch(() => ({}));
+          if (body?.code === "not_open_yet") {
+            setNotOpen({ title: String(body.title ?? ""), opensAt: body.opensAt ?? null });
+            return;
+          }
+        }
         if (!quizRes.ok) throw new Error(t("student.quiz.loadFailed"));
         const quizData = await quizRes.json();
         setQuiz({ ...quizData, questions: (quizData.questions ?? []).map(normalizeQuestion) });
@@ -377,6 +387,8 @@ export default function StudentQuizTake() {
         throw new Error(
           res.status === 400 && /limit/i.test(String(body.error ?? ""))
             ? t("student.quiz.noAttemptsLeft")
+            : body?.code === "not_open_yet"
+            ? t("assignment.schedule.quizLockedUntil", { date: formatScheduleDate(body.opensAt) })
             : res.status === 403
             ? t("student.quiz.locked")
             : t("student.quiz.startFailed")
@@ -426,6 +438,25 @@ export default function StudentQuizTake() {
         <div className="max-w-3xl mx-auto space-y-6">
           <Skeleton className="h-10 w-2/3" />
           <Skeleton className="h-48 w-full rounded-xl" />
+        </div>
+      </StudentLayout>
+    );
+  }
+
+  if (notOpen) {
+    return (
+      <StudentLayout>
+        <div className="px-6 pt-4 pb-0">
+          <Link href="/dashboard/student/quizzes">
+            <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
+              <ArrowLeft className="h-4 w-4" />
+              {t("student.quizzes.title")}
+            </button>
+          </Link>
+        </div>
+        <div className="max-w-3xl mx-auto py-12 space-y-4" data-testid="quiz-not-open">
+          {notOpen.title && <h1 className="text-2xl font-bold text-foreground break-words">{notOpen.title}</h1>}
+          <NotOpenYetNotice opensAt={notOpen.opensAt} kind="quiz" />
         </div>
       </StudentLayout>
     );

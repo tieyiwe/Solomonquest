@@ -138,7 +138,8 @@
       "already_graded": "Kazi hii tayari imepewa alama na haiwezi kubadilishwa.",
       "deadline_passed": "Muda umepita na uwasilishaji umefungwa.",
       "late_not_accepted": "Kazi hii haikubali kazi iliyochelewa.",
-      "not_published": "Kazi hii bado haipatikani."
+      "not_published": "Kazi hii bado haipatikani.",
+      "not_open_yet": "Hii bado haijafunguliwa. Angalia tarehe ya kuanza."
     },
     "fileRejected": "Aina hii ya faili haiwezi kupakiwa. Tumia hati au picha.",
     "openHandout": "Fungua nyenzo iliyoambatishwa",

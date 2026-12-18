@@ -389,7 +389,21 @@ select * from (values
     and exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='courses' and column_name='meeting_days')
     and exists (select 1 from information_schema.columns
-      where table_schema='public' and table_name='school_risk_settings' and column_name='max_consecutive_absences'))
+      where table_schema='public' and table_name='school_risk_settings' and column_name='max_consecutive_absences')),
+  ('assignment-start-dates.sql: assignments/quizzes.available_from + quizzes.due_date + start-before-due checks + scheduled_work_due counts openings',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='assignments' and column_name='available_from')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='assignments' and column_name='open_notified_at')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quizzes' and column_name='available_from')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quizzes' and column_name='due_date')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quizzes' and column_name='open_notified_at')
+    and exists (select 1 from pg_constraint where conname='assignments_available_before_due' and convalidated)
+    and exists (select 1 from pg_constraint where conname='quizzes_available_before_due' and convalidated)
+    and exists (select 1 from pg_proc where proname='scheduled_work_due' and prosrc like '%open_notified_at%'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;
