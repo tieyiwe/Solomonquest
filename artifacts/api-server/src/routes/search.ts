@@ -313,10 +313,14 @@ async function searchSubmissions(req: AuthenticatedRequest, q: string): Promise<
   if (req.userRole === "student") {
     studentIdFilter = req.userId ?? "";
   } else if (req.userRole === "teacher") {
+    // Their courses in the ACTIVE school only: a teacher of two schools
+    // doesn't see the other school's work while working in this one.
+    if (!req.schoolId) return [];
     const { data: courses } = await supabaseAdmin
       .from("courses")
       .select("id")
-      .eq("teacher_id", req.userId ?? "");
+      .eq("teacher_id", req.userId ?? "")
+      .eq("school_id", req.schoolId);
     const courseIds = (courses ?? []).map((c) => c.id as string);
     if (courseIds.length === 0) return [];
     const { data: assignments } = await supabaseAdmin
@@ -348,7 +352,7 @@ async function searchSubmissions(req: AuthenticatedRequest, q: string): Promise<
 
   let submissionsQuery = supabaseAdmin
     .from("submissions")
-    .select("id, assignment_id, student_id, grade, status, assignments(id, title, course_id, courses(id, title))")
+    .select("id, assignment_id, student_id, grade, status, assignments(id, title, course_id, courses(id, title, school_id))")
     .limit(SUBMISSION_CANDIDATE_LIMIT);
 
   if (studentIdFilter !== null) {
@@ -372,11 +376,14 @@ async function searchSubmissions(req: AuthenticatedRequest, q: string): Promise<
 
   const matches: SubmissionResult[] = [];
   for (const row of rows) {
-    const assignment = row.assignments as unknown as { id: string; title: string; course_id: string; courses: { id: string; title: string } | { id: string; title: string }[] | null } | null;
+    type CourseRel = { id: string; title: string; school_id?: string | null };
+    const assignment = row.assignments as unknown as { id: string; title: string; course_id: string; courses: CourseRel | CourseRel[] | null } | null;
     const assignmentTitle = assignment?.title ?? "";
     const studentName = row.student_id ? nameById.get(row.student_id as string) ?? "" : "";
     const courseRel = Array.isArray(assignment?.courses) ? assignment?.courses[0] : assignment?.courses;
     const courseTitle = courseRel?.title ?? "";
+    // A student of two schools sees only the active school's submissions.
+    if (req.userRole !== "super_admin" && (courseRel?.school_id ?? null) !== (req.schoolId ?? null)) continue;
 
     if (
       !assignmentTitle.toLowerCase().includes(needle) &&

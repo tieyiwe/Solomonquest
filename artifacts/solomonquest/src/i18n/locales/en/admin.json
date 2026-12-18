@@ -1609,6 +1609,7 @@
     "resetSent": "Password reset email sent to {{name}}",
     "resetTitle": "Send Password Reset?",
     "roleFailed": "Failed to update role",
+    "ownerRoleLocked": "The school owner's role can't be changed. The owner can hand over ownership first (Danger zone).",
     "roleUpdated": "Role updated",
     "rowsReady_one": "{{file}}: {{count}} row ready to import.",
     "rowsReady_other": "{{file}}: {{count}} rows ready to import.",

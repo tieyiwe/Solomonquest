@@ -73,23 +73,40 @@ router.get(
 
     const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
 
+    // Only the parent's active school: a child who also studies at another
+    // school has records there that this school (which linked the parent)
+    // has no say over. A parent of the child at that school switches to it.
+    const schoolId = req.schoolId ?? "00000000-0000-0000-0000-000000000000";
+    const { data: schoolCourses } = await supabaseAdmin
+      .from("course_enrollments")
+      .select("course_id, courses!inner(school_id)")
+      .eq("student_id", studentId)
+      .eq("courses.school_id", schoolId);
+    const courseIds = Array.from(new Set((schoolCourses ?? []).map((c) => c.course_id as string)));
+    const none = Promise.resolve({ data: [] as Record<string, unknown>[] });
+
     const [gradesRes, attendanceRes, tuitionRes] = await Promise.all([
       supabaseAdmin
         .from("submissions")
-        .select("id, grade, feedback, graded_at, status, assignment_id, assignments:assignment_id (title, points_possible, course_id, courses:course_id (title))")
+        .select("id, grade, feedback, graded_at, status, assignment_id, assignments:assignment_id!inner (title, points_possible, course_id, courses:course_id!inner (title, school_id))")
         .eq("student_id", studentId)
+        .eq("assignments.courses.school_id", schoolId)
         .not("grade", "is", null)
         .order("graded_at", { ascending: false })
         .limit(10),
-      supabaseAdmin
-        .from("attendance")
-        .select("status, session_date")
-        .eq("student_id", studentId)
-        .gte("session_date", thirtyDaysAgo),
+      courseIds.length
+        ? supabaseAdmin
+            .from("attendance")
+            .select("status, session_date")
+            .eq("student_id", studentId)
+            .in("course_id", courseIds)
+            .gte("session_date", thirtyDaysAgo)
+        : none,
       supabaseAdmin
         .from("tuition_payments")
         .select("id, amount_cents, currency, status, payment_method, created_at")
         .eq("student_id", studentId)
+        .eq("school_id", schoolId)
         .order("created_at", { ascending: false }),
     ]);
 

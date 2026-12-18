@@ -208,7 +208,8 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
     // The mean of the courses' grades from the shared engine — the same
     // overall figure as the transcript. This used to average raw scores
     // (9/10 and 20/30 showed as "14.5%").
-    const perCourse = await Promise.all(courseIds.map((cid) => computeCourseGrade(cid, userId)));
+    // Held quiz scores don't count until the teacher releases them.
+    const perCourse = await Promise.all(courseIds.map((cid) => computeCourseGrade(cid, userId, { heldQuizScores: "exclude" })));
     const pcts = perCourse.map((g) => g.overallPercent).filter((p): p is number => p !== null);
     if (pcts.length > 0) {
       averageGrade = Math.round((pcts.reduce((sum, p) => sum + p, 0) / pcts.length) * 10) / 10;

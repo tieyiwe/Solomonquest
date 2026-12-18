@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
+import { listMemberships } from "../lib/memberships";
 
 const router: IRouter = Router();
 
@@ -53,6 +54,21 @@ router.post(
         res.status(403).json({ error: "Forbidden" });
         return;
       }
+      // Test Mode is granted by ONE school's admin but sits on the account.
+      // Someone who belongs to several schools could otherwise switch to
+      // another school and open real sessions of its people there, where
+      // nobody granted it. Test Mode works only for a one-school account.
+      let callerMemberships: Awaited<ReturnType<typeof listMemberships>>;
+      try {
+        callerMemberships = await listMemberships(req.userId ?? "");
+      } catch {
+        res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+        return;
+      }
+      if (callerMemberships.some((m) => m.schoolId !== req.schoolId)) {
+        res.status(403).json({ error: "Test Mode only works for an account that belongs to one school.", code: "test_mode_multi_school" });
+        return;
+      }
       callerHasAdminTestAccess = caller.test_mode_admin_access === true;
     }
 
@@ -93,6 +109,37 @@ router.post(
     if (target.school_id !== req.schoolId && req.userRole !== "super_admin") {
       res.status(403).json({ error: "Forbidden" });
       return;
+    }
+
+    // View-as hands out a REAL session as the target. Someone who also
+    // belongs to another school can switch to it (POST /me/active-school)
+    // with that session, so this school's admin would act in a school they
+    // have no say in, possibly with the target's admin role there. Only a
+    // super admin may view as them.
+    if (req.userRole !== "super_admin") {
+      let memberships: Awaited<ReturnType<typeof listMemberships>>;
+      try {
+        memberships = await listMemberships(userId);
+      } catch {
+        res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+        return;
+      }
+      if (memberships.some((m) => m.schoolId !== req.schoolId)) {
+        res.status(403).json({
+          error: "This person also belongs to another school, so only a platform administrator can view as them.",
+          code: "other_school_member",
+        });
+        return;
+      }
+      // Nor the school's owner: a tester with admin test access (a student
+      // account any admin can set up) would otherwise get the owner's real
+      // session, with the powers only the owner has (handing over or
+      // deleting the school).
+      const { data: school } = await supabaseAdmin.from("schools").select("owner_id").eq("id", req.schoolId ?? "").maybeSingle();
+      if (school?.owner_id && school.owner_id === userId) {
+        res.status(403).json({ error: "Only a platform administrator can view as the school owner.", code: "school_owner" });
+        return;
+      }
     }
 
     // email is denormalized onto profiles (kept in sync by a DB trigger —

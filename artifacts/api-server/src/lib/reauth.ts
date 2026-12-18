@@ -54,12 +54,26 @@ export async function accountHasPassword(userId: string): Promise<{ email: strin
 }
 
 export async function verifyCurrentPassword(userId: string, password: unknown): Promise<ReauthResult> {
-  if (recentFailures(userId).length >= MAX_FAILURES) return "rate_limited";
+  // Every attempt takes its slot BEFORE the (slow) password check and gives
+  // it back only when the check didn't count. Counting after the check let
+  // 20 guesses sent at once all pass the "fewer than 5 failures" test
+  // first, so the limit didn't hold against parallel requests.
+  const list = recentFailures(userId);
+  if (list.length >= MAX_FAILURES) return "rate_limited";
+  const slot = Date.now();
+  list.push(slot);
+  failures.set(userId, list);
+  const release = () => {
+    const now = recentFailures(userId);
+    const i = now.indexOf(slot);
+    if (i >= 0) now.splice(i, 1);
+    if (now.length) failures.set(userId, now);
+    else failures.delete(userId);
+  };
   const { email, hasPassword } = await accountHasPassword(userId);
-  if (!hasPassword) return "no_password";
-  if (!email) return "unavailable";
+  if (!hasPassword) { release(); return "no_password"; }
+  if (!email) { release(); return "unavailable"; }
   if (typeof password !== "string" || password.length === 0 || password.length > 1024) {
-    failures.set(userId, [...recentFailures(userId), Date.now()]);
     return "incorrect";
   }
   try {
@@ -71,9 +85,9 @@ export async function verifyCurrentPassword(userId: string, password: unknown): 
       // rate limit) isn't the person's fault and doesn't count.
       if (status !== undefined && status !== 400) {
         logger.warn({ status }, "[reauth] password check unavailable");
+        release();
         return "unavailable";
       }
-      failures.set(userId, [...recentFailures(userId), Date.now()]);
       return "incorrect";
     }
     failures.delete(userId);
@@ -84,6 +98,7 @@ export async function verifyCurrentPassword(userId: string, password: unknown): 
     return "ok";
   } catch (err) {
     logger.warn({ err: (err as { message?: string })?.message ?? String(err) }, "[reauth] password check failed");
+    release();
     return "unavailable";
   }
 }

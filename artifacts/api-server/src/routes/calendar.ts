@@ -87,7 +87,10 @@ router.get("/calendar", requireAuth, async (req: AuthenticatedRequest, res): Pro
   // Resolve which courses are in scope for this caller.
   let courseIds: string[] = [];
   if (role === "teacher") {
-    const { data } = await supabaseAdmin.from("courses").select("id").eq("teacher_id", userId ?? "");
+    // Their courses in the active school (a teacher of two schools sees one at a time).
+    let query = supabaseAdmin.from("courses").select("id").eq("teacher_id", userId ?? "");
+    if (schoolId) query = query.eq("school_id", schoolId);
+    const { data } = await query;
     courseIds = (data ?? []).map((c) => c.id as string);
   } else if (role === "admin" || role === "super_admin") {
     if (!schoolId && role !== "super_admin") {
@@ -240,14 +243,20 @@ router.get("/calendar", requireAuth, async (req: AuthenticatedRequest, res): Pro
   } else {
     if (schoolId) reminderQuery = reminderQuery.eq("school_id", schoolId);
     const clauses = [`created_by.eq.${userId ?? ""}`, `target_user_id.eq.${userId ?? ""}`];
-    if (courseIds.length > 0) {
-      clauses.push(`and(target_role.eq.${role ?? ""},course_id.in.(${courseIds.join(",")}))`);
+    // Role-wide reminders belong to a school: an account with no school
+    // (e.g. one left behind when its school was deleted, which keeps its
+    // old role) gets only its own. Without a school filter these clauses
+    // matched every school's "all teachers / all students" reminders.
+    if (schoolId) {
+      if (courseIds.length > 0) {
+        clauses.push(`and(target_role.eq.${role ?? ""},course_id.in.(${courseIds.join(",")}))`);
+      }
+      // A role-targeted reminder with no course (the main admin -> "all
+      // teachers" path in POST /reminders and the agent's create_reminder
+      // tool both write target_role='teacher', course_id=null) never matched
+      // the course-scoped clause above, so it reached no teacher's calendar.
+      clauses.push(`and(target_role.eq.${role ?? ""},course_id.is.null)`);
     }
-    // A role-targeted reminder with no course (the main admin -> "all
-    // teachers" path in POST /reminders and the agent's create_reminder
-    // tool both write target_role='teacher', course_id=null) never matched
-    // the course-scoped clause above, so it reached no teacher's calendar.
-    clauses.push(`and(target_role.eq.${role ?? ""},course_id.is.null)`);
     reminderQuery = reminderQuery.or(clauses.join(","));
   }
 

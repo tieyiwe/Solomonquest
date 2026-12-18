@@ -1677,14 +1677,23 @@ router.post(
         return;
       }
 
-      // Restore school: set is_active=true, clear deleted_at
-      const { error: restoreErr } = await supabaseAdmin
+      // Restore school: set is_active=true, clear deleted_at. Only a school
+      // that is still archived: when the expiry purge (or a permanent
+      // delete) got there first, the row is gone and this must not answer
+      // "restored".
+      const { data: restoredRows, error: restoreErr } = await supabaseAdmin
         .from("schools")
         .update({ is_active: true, deleted_at: null })
-        .eq("id", archiveEntry.school_id);
+        .eq("id", archiveEntry.school_id)
+        .not("deleted_at", "is", null)
+        .select("id");
 
       if (restoreErr) {
         res.status(500).json({ error: restoreErr.message });
+        return;
+      }
+      if (!restoredRows || restoredRows.length === 0) {
+        res.status(409).json({ error: "This school can no longer be restored: it has already been deleted or restored.", code: "not_restorable" });
         return;
       }
 
@@ -1692,7 +1701,8 @@ router.post(
       await supabaseAdmin
         .from("school_archive")
         .update({ restored_at: new Date().toISOString() })
-        .eq("id", id);
+        .eq("id", id)
+        .is("restored_at", null);
 
       // Mark any completed deletion request back if needed
       await supabaseAdmin

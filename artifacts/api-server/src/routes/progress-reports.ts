@@ -255,10 +255,29 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
     return;
   }
 
+  // Someone else's view (an admin, a parent, a teacher) covers only the
+  // caller's school: a student of several schools has courses in each, and
+  // one school must not read another's grades and attendance. The student
+  // sees all of their own; a super admin everything.
+  if (role !== "super_admin" && studentId !== req.userId && courseIds.length > 0) {
+    if (!req.schoolId) courseIds = [];
+    else {
+      const { data: inSchool } = await supabaseAdmin.from("courses").select("id").eq("school_id", req.schoolId).in("id", courseIds);
+      courseIds = (inSchool ?? []).map((c) => c.id as string);
+    }
+  }
+
   const now = new Date();
   const thresholds = await getRiskThresholds(student.school_id as string | null);
   const metrics = (
-    await computeStudentMetrics({ courseIds, studentIds: [studentId], loginLookbackDays: 90, now })
+    await computeStudentMetrics({
+      courseIds,
+      studentIds: [studentId],
+      loginLookbackDays: 90,
+      now,
+      // The student's / a parent's own report: quiz scores the teacher holds back don't count yet.
+      heldQuizScores: role === "student" || role === "parent" ? "exclude" : "include",
+    })
   ).get(studentId);
 
   // Teacher names for each course.

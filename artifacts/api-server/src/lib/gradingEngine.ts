@@ -236,7 +236,26 @@ export interface CourseGradeBreakdown {
   quizPointsPossible: number;
 }
 
-export async function computeCourseGrade(courseId: string, studentId: string): Promise<CourseGradeBreakdown> {
+/**
+ * `heldQuizScores: "exclude"` leaves out quizzes whose scores the teacher is
+ * holding back (release_scores_immediately is not true, the same rule the
+ * quiz pages use). Pass it wherever the grade is shown to the STUDENT, a
+ * parent or anyone outside the school: otherwise the course grade moves the
+ * moment a held quiz is submitted and gives its score away. Teachers and
+ * admins (gradebook) see every quiz.
+ */
+export interface CourseGradeOptions {
+  heldQuizScores?: "include" | "exclude";
+}
+
+/** Quiz ids of a course that count, given the options (quizzes rows: select "*"). */
+function countedQuizIds(rows: Record<string, unknown>[] | null | undefined, opts: CourseGradeOptions): string[] {
+  return (rows ?? [])
+    .filter((q) => opts.heldQuizScores !== "exclude" || q.release_scores_immediately === true)
+    .map((q) => q.id as string);
+}
+
+export async function computeCourseGrade(courseId: string, studentId: string, opts: CourseGradeOptions = {}): Promise<CourseGradeBreakdown> {
   const [courseRes, assignmentsRes, quizzesRes, attendanceRes] = await Promise.all([
     supabaseAdmin.from("courses").select("attendance_weight_percent").eq("id", courseId).maybeSingle(),
     supabaseAdmin
@@ -244,7 +263,8 @@ export async function computeCourseGrade(courseId: string, studentId: string): P
       .select("id, points_possible, submissions:submissions(grade, student_id)")
       .eq("course_id", courseId)
       .eq("is_published", true),
-    supabaseAdmin.from("quizzes").select("id").eq("course_id", courseId),
+    // "*": tolerates a database without release_scores_immediately.
+    supabaseAdmin.from("quizzes").select("*").eq("course_id", courseId),
     supabaseAdmin.from("attendance").select("status").eq("course_id", courseId).eq("student_id", studentId),
   ]);
 
@@ -253,7 +273,7 @@ export async function computeCourseGrade(courseId: string, studentId: string): P
     return { points_possible: a.points_possible, grade: mine ? mine.grade : null };
   });
 
-  const quizIds = (quizzesRes.data ?? []).map((q) => q.id as string);
+  const quizIds = countedQuizIds(quizzesRes.data as Record<string, unknown>[] | null, opts);
   let attempts: AttemptRow[] = [];
   if (quizIds.length > 0) {
     const { data } = await supabaseAdmin
@@ -350,18 +370,18 @@ function breakdownOf(
  * each call re-read every submission of every student in the course, so a
  * 1,500-student course meant ~6,000 requests and ~8 s per page load.
  */
-export async function computeCourseGrades(courseId: string, studentIds: string[]): Promise<Map<string, CourseGradeBreakdown>> {
+export async function computeCourseGrades(courseId: string, studentIds: string[], opts: CourseGradeOptions = {}): Promise<Map<string, CourseGradeBreakdown>> {
   const out = new Map<string, CourseGradeBreakdown>();
   const ids = Array.from(new Set(studentIds));
   if (ids.length === 0) return out;
   const [courseRes, assignmentsRes, quizzesRes] = await Promise.all([
     supabaseAdmin.from("courses").select("attendance_weight_percent").eq("id", courseId).maybeSingle(),
     supabaseAdmin.from("assignments").select("id, points_possible").eq("course_id", courseId).eq("is_published", true),
-    supabaseAdmin.from("quizzes").select("id").eq("course_id", courseId),
+    supabaseAdmin.from("quizzes").select("*").eq("course_id", courseId),
   ]);
   const assignments = (assignmentsRes.data ?? []) as { id: string; points_possible: number | null }[];
   const assignmentIds = assignments.map((a) => a.id);
-  const quizIds = (quizzesRes.data ?? []).map((q) => q.id as string);
+  const quizIds = countedQuizIds(quizzesRes.data as Record<string, unknown>[] | null, opts);
   const wanted = new Set(ids);
 
   const [subsRes, attemptsRes, attendanceRes] = await Promise.all([

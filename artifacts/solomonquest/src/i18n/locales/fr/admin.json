@@ -1609,6 +1609,7 @@
     "resetSent": "E-mail de réinitialisation envoyé à {{name}}",
     "resetTitle": "Envoyer une réinitialisation ?",
     "roleFailed": "Impossible de mettre à jour le rôle",
+    "ownerRoleLocked": "Le rôle du propriétaire de l'école ne peut pas être modifié. Le propriétaire doit d'abord transférer la propriété (Zone sensible).",
     "roleUpdated": "Rôle mis à jour",
     "rowsReady_one": "{{file}} : {{count}} ligne prête à importer.",
     "rowsReady_other": "{{file}} : {{count}} lignes prêtes à importer.",

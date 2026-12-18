@@ -38,6 +38,15 @@ begin
     order by a.restore_deadline
     limit 20
   loop
+    -- Lock and re-check: a restore that committed after the list above was
+    -- read (or is committing now: this waits for it) wins
+    -- (rc-security-fixes.sql has the same function).
+    perform 1 from public.schools s where s.id = e.school_id and s.deleted_at is not null for update;
+    if not found then continue; end if;
+    perform 1 from public.school_archive a
+      where a.id = e.id and a.restored_at is null and a.permanently_deleted_at is null and a.restore_deadline < now()
+      for update;
+    if not found then continue; end if;
     perform public.purge_school(e.school_id);
     update public.school_archive set permanently_deleted_at = now() where id = e.id;
     v_done := v_done || jsonb_build_array(e.school_id);
