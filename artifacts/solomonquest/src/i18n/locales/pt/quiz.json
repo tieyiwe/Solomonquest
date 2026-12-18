@@ -110,7 +110,14 @@
       "blank_question": "Todas as perguntas precisam de texto antes de publicar.",
       "missing_answer": "Marque a resposta correta em todas as perguntas de múltipla escolha, verdadeiro/falso e lacuna.",
       "missing_options": "Perguntas de múltipla escolha precisam de pelo menos duas opções."
-    }
+    },
+    "orderError": "Não foi possível salvar a nova ordem das perguntas. Tente de novo.",
+    "deleteQuestionError": "Não foi possível excluir a pergunta. Tente de novo.",
+    "deleteQuiz": "Excluir questionário",
+    "deleteQuizTitle": "Excluir \"{{title}}\"?",
+    "deleteQuizBody": "O questionário, suas perguntas e todas as tentativas e notas dos alunos nele serão excluídos. Isso não pode ser desfeito.",
+    "deleteQuizDone": "\"{{title}}\" excluído",
+    "deleteQuizError": "Não foi possível excluir o questionário. Tente de novo."
   },
   "attempts": {
     "tab": "Tentativas e correção",

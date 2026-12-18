@@ -385,7 +385,7 @@ router.post("/question-banks/:id/import-quiz", requireAuth, async (req: Authenti
   const { data: course } = await supabaseAdmin.from("courses").select("school_id").eq("id", quizAccess.courseId).maybeSingle();
   if (course?.school_id !== a.bank.school_id) { res.status(400).json({ error: "That quiz belongs to a different school" }); return; }
 
-  let q = supabaseAdmin.from("quiz_questions").select("*").eq("quiz_id", quizId).order("order_index", { ascending: true });
+  let q = supabaseAdmin.from("quiz_questions").select("*").eq("quiz_id", quizId).order("order_index", { ascending: true }).order("created_at", { ascending: true }).order("id", { ascending: true });
   if (Array.isArray(questionIds) && questionIds.length > 0) q = q.in("id", questionIds.slice(0, 500));
   const { data: src, error } = await q;
   if (error) { res.status(500).json({ error: error.message }); return; }

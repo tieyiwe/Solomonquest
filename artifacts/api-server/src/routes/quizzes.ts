@@ -233,8 +233,9 @@ function parseQuestionInput(body: Record<string, unknown>, mode: "create" | "upd
     if (!Number.isInteger(n) || n < 0 || n > 1000) return { row, error: "points must be a whole number between 0 and 1000" };
     row.points = n;
   }
-  if (order_index !== undefined || mode === "create") {
-    const n = order_index === undefined || order_index === null ? 0 : Number(order_index);
+  // No order_index on create: the route puts the question last.
+  if (order_index !== undefined && order_index !== null) {
+    const n = Number(order_index);
     if (!Number.isInteger(n)) return { row, error: "order_index must be a whole number" };
     row.order_index = n;
   }
@@ -294,7 +295,9 @@ async function attemptQuestions(quizId: string, attempt: Record<string, unknown>
     .from("quiz_questions")
     .select("*")
     .eq("quiz_id", quizId)
-    .order("order_index", { ascending: true });
+    .order("order_index", { ascending: true })
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
   return [...(fixed ?? []), ...(await loadBankQuestionsAsQuizRows(drawnIdsOf(attempt), quizId))];
 }
 
@@ -567,7 +570,9 @@ router.get("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
       .from("quiz_questions")
       .select("*")
       .eq("quiz_id", id)
-      .order("order_index", { ascending: true });
+      .order("order_index", { ascending: true })
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true });
 
     if (qError) {
       res.status(500).json({ error: qError.message });
@@ -763,6 +768,19 @@ router.post(
     }
 
     try {
+      // A new question goes last. Every question used to be saved at
+      // order_index 0, so one added after questions copied from a bank
+      // (numbered 1, 2, ...) jumped above them.
+      if (parsed.row.order_index === undefined) {
+        const { data: last } = await supabaseAdmin
+          .from("quiz_questions")
+          .select("order_index")
+          .eq("quiz_id", id)
+          .order("order_index", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        parsed.row.order_index = last ? Number(last.order_index ?? 0) + 1 : 0;
+      }
       const { data, error } = await supabaseAdmin
         .from("quiz_questions")
         .insert({
@@ -783,6 +801,54 @@ router.post(
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
+  }
+);
+
+// ---------------------------------------------------------------------------
+// PUT /quizzes/:id/questions/order - save the builder's up/down arrows
+// body: { questionIds: [...] }, every question of the quiz exactly once.
+// (Registered before /questions/:qid, which would take "order" as an id.)
+// ---------------------------------------------------------------------------
+router.put(
+  "/quizzes/:id/questions/order",
+  requireAuth,
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    if (!isTeacherOrAdmin(req.userRole)) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+    const { id } = req.params;
+    const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+    const ids = (req.body ?? {}).questionIds;
+    if (!Array.isArray(ids) || ids.some((x) => typeof x !== "string")) {
+      res.status(400).json({ error: "questionIds must be a list of question ids" });
+      return;
+    }
+    const { data: rows, error: loadErr } = await supabaseAdmin.from("quiz_questions").select("id").eq("quiz_id", id);
+    if (loadErr) {
+      res.status(500).json({ error: loadErr.message });
+      return;
+    }
+    const own = new Set((rows ?? []).map((r) => r.id as string));
+    if (ids.length !== own.size || new Set(ids).size !== ids.length || ids.some((qid: string) => !own.has(qid))) {
+      res.status(400).json({ error: "questionIds must list every question of this quiz exactly once" });
+      return;
+    }
+    const results = await Promise.all(
+      (ids as string[]).map((qid, idx) =>
+        supabaseAdmin.from("quiz_questions").update({ order_index: idx }).eq("id", qid).eq("quiz_id", id)
+      )
+    );
+    const failed = results.find((r) => r.error);
+    if (failed?.error) {
+      res.status(500).json({ error: failed.error.message });
+      return;
+    }
+    res.json({ ok: true, questionIds: ids });
   }
 );
 
@@ -1552,7 +1618,9 @@ router.get(
         .from("quiz_questions")
         .select("*")
         .eq("quiz_id", id)
-        .order("order_index", { ascending: true });
+        .order("order_index", { ascending: true })
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true });
 
       if (qError) {
         res.status(500).json({ error: qError.message });
