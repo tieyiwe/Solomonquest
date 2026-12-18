@@ -15,6 +15,9 @@ import {
   type CongratsEmailResult,
 } from "@/components/admissions/AdmissionConfirmedDialog";
 import { StudentDetailDialog } from "@/components/StudentDetailDialog";
+import { AdmissionsBulkActions } from "@/components/admissions/AdmissionsBulkActions";
+import { useBulkSelection } from "@/components/bulk/useBulkSelection";
+import { BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -680,6 +683,7 @@ export default function AdminAdmissions() {
 
   const allApps = (applications ?? []) as Application[];
   const apps = statusFilter === "all" ? allApps : allApps.filter((a) => stageOf(a.status) === statusFilter);
+  const selection = useBulkSelection(apps.map((a) => a.id));
 
   // Deep link from the dashboard: /dashboard/admin/admissions?review=<id>
   const [reviewHandled, setReviewHandled] = useState(false);
@@ -817,13 +821,18 @@ export default function AdminAdmissions() {
               </div>
             ) : (
               <>
+              <label className="sm:hidden flex items-center gap-3 border-b px-4 py-2.5 text-sm text-muted-foreground">
+                <BulkHeaderCheckbox selection={selection} />
+                {t("bulk.bar.selectAllShown")}
+              </label>
               <ul className="sm:hidden divide-y divide-border/70" data-testid="admissions-cards">
                 {apps.map((app) => (
-                  <li key={app.id}>
+                  <li key={app.id} className="flex items-center pl-4">
+                    <BulkRowCheckbox selection={selection} id={app.id} name={app.applicantName || t("admin.admissions.unknown")} />
                     <button
                       type="button"
                       onClick={() => setSelectedApp(app)}
-                      className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-muted/40"
+                      className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3.5 text-left hover:bg-muted/40"
                     >
                       <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-foreground/80">
                         {(app.applicantName || "?")[0].toUpperCase()}
@@ -845,6 +854,7 @@ export default function AdminAdmissions() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30">
+                    <TableHead className="w-10"><BulkHeaderCheckbox selection={selection} /></TableHead>
                     <TableHead className="font-semibold">{t("admin.admissions.applicant")}</TableHead>
                     <TableHead className="font-semibold">{t("admin.admissions.program")}</TableHead>
                     <TableHead className="font-semibold">{t("admin.admissions.statusCol")}</TableHead>
@@ -861,7 +871,11 @@ export default function AdminAdmissions() {
                         key={app.id}
                         className="hover:bg-muted/30 cursor-pointer"
                         onClick={() => setSelectedApp(app)}
+                        data-state={selection.isSelected(app.id) ? "selected" : undefined}
                       >
+                        <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>
+                          <BulkRowCheckbox selection={selection} id={app.id} name={app.applicantName || t("admin.admissions.unknown")} />
+                        </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-3">
                             <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-xs shrink-0">
@@ -934,6 +948,11 @@ export default function AdminAdmissions() {
             )}
           </CardContent>
         </Card>
+        <AdmissionsBulkActions
+          apps={apps}
+          selection={selection}
+          onFinished={() => queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() })}
+        />
       </div>
 
       {/* Detail Panel */}

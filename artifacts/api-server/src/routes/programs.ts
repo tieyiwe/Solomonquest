@@ -179,20 +179,80 @@ router.delete("/programs/:id", requireAuth, async (req: AuthenticatedRequest, re
   }
 
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const detachCourses = req.query.detachCourses === "1" || req.query.detachCourses === "true";
 
-  let query = supabaseAdmin.from("programs").delete().eq("id", id);
-  if (req.userRole !== "super_admin") {
-    query = query.eq("school_id", req.schoolId ?? "");
+  try {
+    let lookup = supabaseAdmin.from("programs").select("id, school_id, name").eq("id", id);
+    if (req.userRole !== "super_admin") lookup = lookup.eq("school_id", req.schoolId ?? "");
+    const { data: program, error: lookupErr } = await lookup.maybeSingle();
+    if (lookupErr && !/invalid input syntax/i.test(lookupErr.message ?? "")) throw lookupErr;
+    if (!program) {
+      res.status(404).json({ error: "Program not found" });
+      return;
+    }
+    const schoolId = program.school_id as string;
+
+    // Deleting a program cascades to its tuition plans and their student
+    // charges/payments, and its chat channel. Never destroy that history:
+    // a program with applications, tuition records or chat messages is
+    // archived instead. Courses can be kept (detached) on request.
+    const count = async (q: PromiseLike<{ count: number | null; error: { message?: string } | null }>) => {
+      const { count: n, error } = await q;
+      if (error) throw error;
+      return n ?? 0;
+    };
+    const { data: plans, error: plansErr } = await supabaseAdmin.from("tuition_plans").select("id").eq("program_id", id);
+    if (plansErr) throw plansErr;
+    const planIds = (plans ?? []).map((p) => p.id as string);
+    const { data: channels, error: chErr } = await supabaseAdmin.from("chat_channels").select("id").eq("program_id", id);
+    if (chErr) throw chErr;
+    const channelIds = (channels ?? []).map((c) => c.id as string);
+
+    const [courses, applications, paymentsByProgram, paymentsByPlan, chatMessages] = await Promise.all([
+      count(supabaseAdmin.from("courses").select("id", { count: "exact", head: true }).eq("program_id", id)),
+      count(supabaseAdmin.from("student_applications").select("id", { count: "exact", head: true }).eq("program_id", id)),
+      count(supabaseAdmin.from("tuition_payments").select("id", { count: "exact", head: true }).eq("program_id", id)),
+      planIds.length
+        ? count(supabaseAdmin.from("tuition_payments").select("id", { count: "exact", head: true }).in("tuition_plan_id", planIds))
+        : Promise.resolve(0),
+      channelIds.length
+        ? count(supabaseAdmin.from("chat_messages").select("id", { count: "exact", head: true }).in("channel_id", channelIds))
+        : Promise.resolve(0),
+    ]);
+    const tuitionRecords = Math.max(paymentsByProgram, paymentsByPlan);
+
+    if (applications > 0 || tuitionRecords > 0 || chatMessages > 0) {
+      res.status(409).json({
+        code: "program_has_history",
+        error: "This program has applications, tuition records or chat history, so it can't be deleted. Archive it instead to hide it.",
+        counts: { courses, applications, tuitionRecords, chatMessages },
+      });
+      return;
+    }
+    if (courses > 0 && !detachCourses) {
+      res.status(409).json({
+        code: "program_has_courses",
+        error: `This program still has ${courses} course(s).`,
+        counts: { courses, applications, tuitionRecords, chatMessages },
+      });
+      return;
+    }
+    if (courses > 0) {
+      const { error: detachErr } = await supabaseAdmin
+        .from("courses")
+        .update({ program_id: null })
+        .eq("program_id", id)
+        .eq("school_id", schoolId);
+      if (detachErr) throw detachErr;
+    }
+
+    const { error } = await supabaseAdmin.from("programs").delete().eq("id", id).eq("school_id", schoolId);
+    if (error) throw error;
+    res.sendStatus(204);
+  } catch (err) {
+    logger.error({ err: (err as { message?: string })?.message ?? String(err), programId: id }, "[programs] delete failed");
+    res.status(500).json({ error: "Couldn't delete the program. Try again, or archive it instead." });
   }
-
-  const { error } = await query;
-
-  if (error) {
-    res.status(404).json({ error: "Program not found" });
-    return;
-  }
-
-  res.sendStatus(204);
 });
 
 // ─── POST /programs/:id/enroll-student ────────────────────────────────────────

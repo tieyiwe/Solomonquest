@@ -74,7 +74,8 @@
     "chat": "Gumzo",
     "analytics": "Takwimu",
     "helpCenter": "Kituo cha msaada",
-    "messages": "Ujumbe"
+    "messages": "Ujumbe",
+    "sops": "Taratibu (SOP)"
   },
   "analytics": {
     "loadError": "Imeshindwa kupakia takwimu",

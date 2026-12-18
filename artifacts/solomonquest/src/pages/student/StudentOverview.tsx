@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { SidebarSchoolBrand, SchoolHeaderName } from "@/components/brand/SchoolLogo";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { MyCertificatesCard } from "@/components/certificates/MyCertificatesCard";
-import { Award } from "lucide-react";
+import { Award, BookOpenCheck, CalendarDays } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -182,9 +182,16 @@ const NAV_LINKS = [
   { href: "/dashboard/student/certificates", label: "student.nav.certificates", icon: Award },
 ];
 
+// Staff share the student dashboard; these links are theirs only (as in StudentLayout).
+const STAFF_LINKS = [
+  { href: "/dashboard/admin/terms", label: "nav.termsScheduling", icon: CalendarDays, exact: false },
+  { href: "/sops", label: "nav.sops", icon: BookOpenCheck, exact: false },
+];
+
 function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: () => void }) {
   const [location] = useLocation();
-  const { signOut } = useAuth();
+  const { user, signOut } = useAuth();
+  const links = user?.role === "staff" ? [...NAV_LINKS, ...STAFF_LINKS] : NAV_LINKS;
 
   return (
     <div className="flex flex-col h-full bg-sidebar text-sidebar-foreground">
@@ -202,7 +209,7 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
 
       {/* Nav */}
       <nav aria-label={t("student.nav.mainNavigation")} className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
-        {NAV_LINKS.map(({ href, label, icon: Icon, exact }, idx) => {
+        {links.map(({ href, label, icon: Icon, exact }, idx) => {
           const active = exact ? location === href : location.startsWith(href);
           return (
             <Link key={`${href}-${idx}`} href={href}>

@@ -80,6 +80,7 @@ const QuestionBanksPage = lazy(() => import("@/pages/question-banks/QuestionBank
 const StudentCertificates = lazy(() => import("@/pages/student/StudentCertificates"));
 const CertificatePage = lazy(() => import("@/pages/certificates/CertificatePage"));
 const VerifyCertificatePage = lazy(() => import("@/pages/certificates/VerifyCertificatePage"));
+const SopHubPage = lazy(() => import("@/pages/sops/SopHubPage"));
 
 
 function StudentVideoSession() {
@@ -144,7 +145,7 @@ const RESERVED_ROOT_SEGMENTS = new Set([
   "schools", "dashboard", "admin", "super_admin", "teacher", "student", "parent",
   "chat", "forum", "invite", "messages", "calendar", "settings", "notifications",
   "profile", "transcript", "transcripts", "help", "assets", "static", "reports",
-  "verify", "certificates", "applications",
+  "verify", "certificates", "applications", "sops",
 ]);
 
 function RootSchoolRoute({ apply = false }: { apply?: boolean }) {
@@ -414,6 +415,15 @@ export function Router() {
         {/* Public certificate verification (no login) */}
         <Route path="/verify/:code" component={VerifyCertificatePage} />
         <Route path="/verify" component={VerifyCertificatePage} />
+
+        {/* SOP hub — staff procedures. The API only returns the SOPs the viewer's
+            role may read (admins: all; teachers/staff: theirs + all-staff). */}
+        <Route path="/sops">
+          <ProtectedRoute allowedRoles={["admin", "super_admin", "teacher", "staff"]}><SopHubPage /></ProtectedRoute>
+        </Route>
+        <Route path="/sops/:id">
+          <ProtectedRoute allowedRoles={["admin", "super_admin", "teacher", "staff"]}><SopHubPage /></ProtectedRoute>
+        </Route>
 
         {/* Help Center — public, so signed-out visitors get getting-started guides;
             HelpPage picks guides (and the layout) from the viewer's role. */}

@@ -74,7 +74,8 @@
     "chat": "Discussion",
     "analytics": "Statistiques",
     "helpCenter": "Centre d'aide",
-    "messages": "Messages"
+    "messages": "Messages",
+    "sops": "Procédures (SOP)"
   },
   "analytics": {
     "loadError": "Impossible de charger les statistiques",
