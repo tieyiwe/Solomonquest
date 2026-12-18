@@ -118,6 +118,8 @@ export interface StatementItem {
   installmentNumber: number;
   installmentCount: number;
   planLabel: string;
+  /** 'registration' = the one-time registration fee (newer servers). */
+  chargeKind?: "tuition" | "registration";
   amountCents: number;
   currency: string;
   dueDate: string | null;
@@ -186,10 +188,18 @@ export interface StatementPayload {
   legacy: boolean;
 }
 
-export function itemLabel(i: Pick<StatementItem, "planLabel" | "installmentNumber" | "installmentCount">): string {
+/** The charge's name in the reader's language (the server sends English fallbacks). */
+export function planName(i: Pick<StatementItem, "planLabel"> & { chargeKind?: string }): string {
+  if (i.chargeKind === "registration" || i.planLabel === "Registration fee") return t("accounting.registrationFee");
+  if (!i.planLabel || i.planLabel === "Tuition") return t("accounting.tuitionCharge");
+  return i.planLabel;
+}
+
+export function itemLabel(i: Pick<StatementItem, "planLabel" | "installmentNumber" | "installmentCount" | "chargeKind">): string {
+  const plan = planName(i);
   return i.installmentCount > 1
-    ? t("accounting.itemInstallment", { plan: i.planLabel, n: i.installmentNumber, total: i.installmentCount })
-    : i.planLabel;
+    ? t("accounting.itemInstallment", { plan, n: i.installmentNumber, total: i.installmentCount })
+    : plan;
 }
 
 export function entryTitle(e: LedgerEntry): string {

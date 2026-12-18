@@ -6,6 +6,8 @@ import { requireSchoolFeature } from "../lib/featureFlags";
 import { buildInstallmentRows } from "../lib/programTuition";
 import { isSupportedCurrency } from "../lib/admissions";
 import { recordInstallmentPayment, remainingForInstallment } from "../lib/tuitionLedgerHooks";
+import { hasChargeKind, loadStudentLedgers } from "../lib/tuitionLedger";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
@@ -155,6 +157,20 @@ router.delete("/tuition-plans/:id", requireAuth, async (req: AuthenticatedReques
     return;
   }
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+  // Before fees-and-tuition.sql, deleting a plan cascaded to every student's
+  // tuition record (their charges). Refuse while students are billed on it.
+  if (!(await hasChargeKind())) {
+    const { count: billed } = await supabaseAdmin
+      .from("tuition_payments")
+      .select("id", { count: "exact", head: true })
+      .eq("tuition_plan_id", id)
+      .eq("school_id", req.schoolId ?? "");
+    if (billed) {
+      res.status(409).json({ error: "Students are already billed on this plan. Set the price to Free instead, or run fees-and-tuition.sql first." });
+      return;
+    }
+  }
 
   const { error, count } = await supabaseAdmin
     .from("tuition_plans")
@@ -622,19 +638,54 @@ router.get("/tuition-payments", requireAuth, async (req: AuthenticatedRequest, r
     : { data: [] as Record<string, unknown>[] };
   const studentNameById = new Map((students ?? []).map((s) => [s.id, `${s.first_name ?? ""} ${s.last_name ?? ""}`.trim()]));
 
+  // Each charge's figures from the tuition ledger (payments, Zelle, discounts,
+  // voids...), so the status here always matches Accounting and the
+  // student's statement. Older fields are kept; `status` is the ledger's.
+  type Figures = { planLabel: string; chargeKind: string; billedCents: number; paidCents: number; remainingCents: number; status: string; overdue: boolean; nextDueDate: string | null };
+  const figures = new Map<string, Figures>();
+  try {
+    const ledgers = await loadStudentLedgers(req.schoolId ?? "");
+    for (const l of ledgers.values()) {
+      for (const a of l.statement.items) {
+        const f = figures.get(a.item.paymentId) ?? { planLabel: a.item.planLabel, chargeKind: a.item.chargeKind ?? "tuition", billedCents: 0, paidCents: 0, remainingCents: 0, status: "pending", overdue: false, nextDueDate: null };
+        f.billedCents += a.item.amountCents;
+        f.paidCents += a.appliedCents;
+        f.remainingCents += a.remainingCents;
+        if (a.overdue) f.overdue = true;
+        if (a.remainingCents > 0 && a.item.dueDate && (!f.nextDueDate || a.item.dueDate < f.nextDueDate)) f.nextDueDate = a.item.dueDate;
+        figures.set(a.item.paymentId, f);
+      }
+    }
+    for (const f of figures.values()) f.status = f.remainingCents <= 0 ? "paid" : f.paidCents > 0 ? "partial" : "pending";
+  } catch (err) {
+    logger.warn({ err }, "tuition-payments: ledger figures unavailable, using stored statuses");
+  }
+
   res.json(
-    (payments ?? []).map((p) => ({
-      id: p.id,
-      studentId: p.student_id,
-      studentName: studentNameById.get(p.student_id as string) ?? "Unknown",
-      courseId: p.course_id,
-      programId: p.program_id,
-      amountCents: p.amount_cents,
-      paymentMethod: p.payment_method,
-      installmentCount: p.installment_count,
-      status: p.status,
-      createdAt: p.created_at,
-    }))
+    (payments ?? []).map((p) => {
+      const f = figures.get(p.id as string);
+      return {
+        id: p.id,
+        studentId: p.student_id,
+        studentName: studentNameById.get(p.student_id as string) ?? "Unknown",
+        courseId: p.course_id,
+        programId: p.program_id,
+        amountCents: p.amount_cents,
+        currency: p.currency ?? "usd",
+        paymentMethod: p.payment_method,
+        installmentCount: p.installment_count,
+        status: p.status === "failed" ? "failed" : f?.status ?? p.status,
+        storedStatus: p.status,
+        createdAt: p.created_at,
+        chargeKind: f?.chargeKind ?? ((p as { charge_kind?: string }).charge_kind ?? "tuition"),
+        planLabel: f?.planLabel ?? null,
+        billedCents: f?.billedCents ?? p.amount_cents,
+        paidCents: f?.paidCents ?? (p.status === "paid" ? p.amount_cents : 0),
+        remainingCents: f?.remainingCents ?? (p.status === "paid" ? 0 : p.amount_cents),
+        overdue: f?.overdue ?? false,
+        nextDueDate: f?.nextDueDate ?? null,
+      };
+    })
   );
 });
 

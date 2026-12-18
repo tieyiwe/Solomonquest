@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import { Bell, Download, Plus, Search, SlidersHorizontal, AlertTriangle } from "lucide-react";
-import { apiFetch, apiJson, day, money, statusLabel, STATUS_STYLE, type BalanceStatus, type CurrencyTotals } from "./shared";
+import { apiFetch, apiJson, day, money, planName, statusLabel, STATUS_STYLE, type BalanceStatus, type CurrencyTotals } from "./shared";
 import { t } from "@/i18n";
 import { RecordPaymentDialog } from "./RecordPaymentDialog";
 import { StudentLedgerSheet } from "./StudentLedgerSheet";
@@ -69,7 +69,14 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
   const [sort, setSort] = useState("balance_desc");
   const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [openStudent, setOpenStudent] = useState<string | null>(null);
+  // ?student=<id> (links from the Tuition page) opens that student's statement.
+  const [openStudent, setOpenStudent] = useState<string | null>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get("student");
+    } catch {
+      return null;
+    }
+  });
   const [recordFor, setRecordFor] = useState<BalanceRow | null>(null);
   const [remind, setRemind] = useState<{ ids: string[]; title: string } | null>(null);
 
@@ -283,7 +290,7 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
                       <TableCell>
                         <button className="text-left font-medium hover:underline" onClick={() => setOpenStudent(r.studentId)}>{r.studentName}</button>
                         <div className="text-xs text-muted-foreground truncate max-w-[180px]">{r.studentEmail}</div>
-                        <div className="text-xs text-muted-foreground truncate max-w-[180px]">{r.plans.map((p) => p.label).join(", ")}</div>
+                        <div className="text-xs text-muted-foreground truncate max-w-[180px]">{r.plans.map((p) => planName({ planLabel: p.label })).join(", ")}</div>
                       </TableCell>
                       <TableCell><Badge variant="outline" className={STATUS_STYLE[r.status]}>{statusLabel(r.status)}</Badge></TableCell>
                       <TableCell className="text-right tabular-nums">{money(r.totalBilledCents, r.currency)}</TableCell>

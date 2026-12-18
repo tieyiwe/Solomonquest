@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import { apiJson, itemLabel, paymentMethods, money, toCents, todayLocal, type LedgerEntry, type Statement, type StatementPayload } from "./shared";
+import { apiJson, itemLabel, paymentMethods, planName, money, toCents, todayLocal, type LedgerEntry, type Statement, type StatementPayload } from "./shared";
 import { t } from "@/i18n";
 
 export type EntryMode = "payment" | "discount" | "waiver" | "refund";
@@ -237,7 +237,7 @@ export function RecordPaymentDialog({
                   <SelectContent>
                     <SelectItem value="auto">{t("accounting.record.oldestFirst")}</SelectItem>
                     {(data?.plans ?? []).map((p) => (
-                      <SelectItem key={p.paymentId} value={`plan:${p.paymentId}`}>{t("accounting.record.plan", { label: p.label })}</SelectItem>
+                      <SelectItem key={p.paymentId} value={`plan:${p.paymentId}`}>{t("accounting.record.plan", { label: planName({ planLabel: p.label }) })}</SelectItem>
                     ))}
                     {openItems.filter((i) => i.installmentId).map((i) => (
                       <SelectItem key={i.id} value={`inst:${i.id}`}>

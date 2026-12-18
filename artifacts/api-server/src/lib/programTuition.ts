@@ -55,7 +55,14 @@ export interface PlanRow {
 
 export interface TuitionRepo {
   findProgramPlan(schoolId: string, programId: string): Promise<PlanRow | null>;
-  findPayment(studentId: string, planId: string): Promise<{ id: string; amount_cents: number; currency: string | null } | null>;
+  /** A stand-alone course's plan (optional: older callers only bill programs). */
+  findCoursePlan?(schoolId: string, courseId: string): Promise<PlanRow | null>;
+  /**
+   * The student's existing tuition record for this plan -- or for the same
+   * program/course under an earlier plan, so replacing a price plan never
+   * bills an enrolled student a second time.
+   */
+  findPayment(studentId: string, planId: string, scope?: { programId?: string | null; courseId?: string | null }): Promise<{ id: string; amount_cents: number; currency: string | null } | null>;
   insertPayment(row: Record<string, unknown>): Promise<{ id: string } | null>;
   insertInstallments(rows: InstallmentRow[]): Promise<boolean>;
   deletePayment(id: string): Promise<void>;
@@ -77,13 +84,31 @@ export async function ensureProgramTuitionPayment(
 ): Promise<EnsureTuitionResult> {
   if (!args.programId) return { outcome: "free" };
   const plan = await repo.findProgramPlan(args.schoolId, args.programId);
+  return ensurePlanTuitionPayment(repo, { schoolId: args.schoolId, studentId: args.studentId, plan, now: args.now });
+}
+
+/** The same for a stand-alone course (a course with no program). */
+export async function ensureCourseTuitionPayment(
+  repo: TuitionRepo,
+  args: { schoolId: string; studentId: string; courseId: string | null | undefined; now?: Date }
+): Promise<EnsureTuitionResult> {
+  if (!args.courseId || !repo.findCoursePlan) return { outcome: "free" };
+  const plan = await repo.findCoursePlan(args.schoolId, args.courseId);
+  return ensurePlanTuitionPayment(repo, { schoolId: args.schoolId, studentId: args.studentId, plan, now: args.now });
+}
+
+export async function ensurePlanTuitionPayment(
+  repo: TuitionRepo,
+  args: { schoolId: string; studentId: string; plan: PlanRow | null; now?: Date }
+): Promise<EnsureTuitionResult> {
+  const plan = args.plan;
   if (!plan || plan.school_id !== args.schoolId || !(plan.amount_cents > 0)) return { outcome: "free" };
 
   const currency = (plan.currency || "usd").toLowerCase();
   const method: "full" | "installments" = plan.allow_full_payment || !plan.allow_installments ? "full" : "installments";
   const installmentCount = method === "installments" ? Math.max(2, plan.installment_count || 2) : 1;
 
-  const existing = await repo.findPayment(args.studentId, plan.id);
+  const existing = await repo.findPayment(args.studentId, plan.id, { programId: plan.program_id, courseId: plan.course_id });
   if (existing) {
     return {
       outcome: "existing",

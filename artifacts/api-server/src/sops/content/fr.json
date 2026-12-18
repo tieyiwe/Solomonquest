@@ -112,7 +112,7 @@
         { "action": "Dans la ligne du programme, touchez son prix (Gratuit par défaut)." },
         { "action": "Choisissez Payant, saisissez le montant et la devise. Ajoutez une courte note si vous le souhaitez ; les candidats la voient à côté du prix." },
         { "action": "Autorisez le paiement en une fois, en plusieurs fois ou les deux, et choisissez le nombre d'échéances." },
-        { "action": "Touchez Enregistrer le prix.", "warning": "Le prix est facturé quand vous acceptez un candidat dans ce programme. Le modifier ensuite ne change pas ce qui a déjà été facturé." }
+        { "action": "Touchez Enregistrer le prix.", "warning": "Le prix est facturé quand un élève est accepté ou inscrit dans ce programme. Le modifier ensuite ne change pas ce qui a déjà été facturé. Vous pouvez aussi fixer les tarifs de tous les programmes et cours indépendants sur la page Frais de scolarité." }
       ],
       "done": [
         "Le programme affiche son prix (ou Gratuit) dans la liste des Programmes.",
@@ -265,6 +265,29 @@
         { "q": "J'ai accepté la mauvaise personne.", "a": "Prévenez l'élève, puis retirez l'inscription ou le compte depuis Utilisateurs. Des frais créés par erreur peuvent être annulés dans la Comptabilité." }
       ]
     },
+    "admin-tuition-fees": {
+      "title": "Fixer les frais de scolarité et les frais d'inscription",
+      "summary": "Décidez du prix de chaque programme et cours indépendant, et si les nouveaux élèves paient des frais d'inscription uniques. Les montants dus sont ensuite créés automatiquement.",
+      "before": [
+        "Vos programmes et cours indépendants existent.",
+        "Connaissez chaque tarif, la devise et si vous acceptez le paiement en plusieurs fois."
+      ],
+      "steps": [
+        { "action": "Ouvrez Frais de scolarité. Sous Tarifs, vous voyez les frais d'inscription et une seule liste de vos programmes et cours indépendants.", "where": "Frais de scolarité > Tarifs" },
+        { "action": "Sous Frais d'inscription (une seule fois), saisissez le montant et la devise, puis touchez Enregistrer. Laissez vide ou 0 pour ne rien facturer.", "tip": "Ce ne sont pas les frais de candidature. Les candidats les paient pour postuler (Admissions > Paramètres d'admission) ; les frais d'inscription sont facturés une fois, à l'admission ou à la première inscription de l'élève." },
+        { "action": "Sur la ligne d'un programme ou d'un cours, touchez Fixer le tarif (ou Modifier). Choisissez Payant, saisissez le montant et la devise, et autorisez le paiement intégral, échelonné ou les deux." },
+        { "action": "Si ce programme ou ce cours a besoin d'autres frais d'inscription, choisissez Un autre montant (0 = aucuns ici). Touchez Enregistrer." },
+        { "action": "Vérifiez la liste Montants dus par élève en dessous : les nouveaux élèves reçoivent leurs montants dus dès leur admission ou inscription.", "warning": "Les élèves déjà inscrits ne sont pas facturés quand vous fixez ou modifiez un tarif. Ajoutez ou ajustez leurs montants dans Comptabilité si besoin." }
+      ],
+      "done": [
+        "Chaque programme et cours indépendant affiche ses frais (ou Gratuit).",
+        "Un élève nouvellement inscrit voit ses montants dus sur sa page Scolarité et dans Comptabilité > Soldes des élèves."
+      ],
+      "problems": [
+        { "q": "Un cours d'un programme a son propre tarif.", "a": "Les élèves d'un programme paient seulement les frais du programme, jamais ceux de ses cours. La page Frais de scolarité liste ces tarifs pour que vous puissiez les retirer." },
+        { "q": "La section des frais d'inscription indique qu'ils ne sont pas activés.", "a": "Demandez à l'administrateur de la plateforme d'exécuter fees-and-tuition.sql. Les tarifs de scolarité fonctionnent déjà." }
+      ]
+    },
     "admin-record-payment": {
       "title": "Enregistrer un paiement et remettre un reçu",
       "summary": "Enregistrez l'argent reçu hors de l'application (espèces, virement, chèque, mobile money) pour que soldes et reçus restent justes.",
@@ -333,7 +356,7 @@
       ]
     },
     "admin-payment-instructions": {
-      "title": "Indiquer aux familles comment payer : instructions et Stripe",
+      "title": "Dire aux familles comment payer : instructions, Zelle et carte",
       "summary": "Rédigez des instructions de paiement claires et, si vous voulez accepter les cartes, connectez le compte Stripe de votre école.",
       "before": [
         "Vos coordonnées bancaires, numéros de mobile money et lieux où payer en espèces.",
@@ -342,13 +365,13 @@
       "steps": [
         { "action": "Ouvrez l'onglet Paramètres de paiement.", "where": "Comptabilité > Paramètres de paiement" },
         { "action": "Sous Instructions de paiement, expliquez comment payer et demandez aux familles d'indiquer le nom de l'élève en référence. Enregistrez.", "tip": "Les élèves le voient sur leur page Frais de scolarité, et chaque rappel de solde l'inclut." },
-        { "action": "Pour les paiements par carte, ouvrez Frais de scolarité et touchez Connecter un compte Stripe.", "where": "Frais de scolarité > Connecter un compte Stripe" },
+        { "action": "Pour les paiements par carte (facultatif), trouvez Paiements par carte (Stripe) dans le même onglet et touchez Connecter Stripe. Si Bientôt disponible s'affiche, la carte n'est pas encore proposée sur la plateforme : les familles paient par Zelle ou selon vos instructions.", "where": "Comptabilité > Paramètres de paiement > Paiements par carte" },
         { "action": "Remplissez le formulaire Stripe. Si vous vous arrêtez en cours de route, le bouton devient Terminer la connexion à Stripe." },
         { "action": "Quand Connecté s'affiche, les familles peuvent payer par carte. Ouvrir le tableau de bord Stripe montre vos versements.", "tip": "L'argent va directement sur le compte Stripe de l'école ; la plateforme ne le détient jamais." }
       ],
       "done": [
         "La page Frais de scolarité d'un élève affiche vos instructions.",
-        "Frais de scolarité indique Stripe comme Connecté (si vous l'utilisez)."
+        "Paramètres de paiement indique Paiements par carte comme Connecté (si vous l'utilisez)."
       ],
       "problems": [
         { "q": "Des familles hors des États-Unis demandent Zelle.", "a": "Zelle ne fonctionne qu'entre comptes bancaires américains. Les autres suivent vos instructions de paiement." }

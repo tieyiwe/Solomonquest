@@ -38,13 +38,16 @@ router.get("/schools/:id/stripe/status", requireAuth, async (req: AuthenticatedR
     return;
   }
 
+  // platformReady: whether card payments exist on this platform at all (the
+  // platform's Stripe key). Until then the school's card option is "coming soon".
   if (!school.stripe_connect_account_id) {
-    res.json({ status: "not_connected", detailsSubmitted: false, chargesEnabled: false });
+    res.json({ status: "not_connected", detailsSubmitted: false, chargesEnabled: false, platformReady: isStripeConfigured() });
     return;
   }
 
   if (!isStripeConfigured()) {
     res.json({
+      platformReady: false,
       status: school.stripe_connect_status,
       detailsSubmitted: school.stripe_connect_details_submitted,
       chargesEnabled: school.stripe_connect_charges_enabled,
@@ -62,10 +65,11 @@ router.get("/schools/:id/stripe/status", requireAuth, async (req: AuthenticatedR
         stripe_connect_charges_enabled: live.chargesEnabled,
       })
       .eq("id", id);
-    res.json(live);
+    res.json({ ...live, platformReady: true });
   } catch (err) {
     logger.warn({ err }, "[stripe-connect] Failed to refresh live account status, returning cached");
     res.json({
+      platformReady: true,
       status: school.stripe_connect_status,
       detailsSubmitted: school.stripe_connect_details_submitted,
       chargesEnabled: school.stripe_connect_charges_enabled,
@@ -112,8 +116,9 @@ router.post("/schools/:id/stripe/connect", requireAuth, async (req: Authenticate
     }
 
     const appUrl = process.env.APP_URL ?? "";
-    const returnUrl = `${appUrl}/dashboard/admin/tuition?stripe_connect=return`;
-    const refreshUrl = `${appUrl}/dashboard/admin/tuition?stripe_connect=refresh`;
+    // Card payments are set up with the other payment options (Accounting > Settings).
+    const returnUrl = `${appUrl}/dashboard/admin/accounting?tab=settings&stripe_connect=return`;
+    const refreshUrl = `${appUrl}/dashboard/admin/accounting?tab=settings&stripe_connect=refresh`;
     const url = await createConnectOnboardingLink(accountId, refreshUrl, returnUrl);
 
     res.json({ url });

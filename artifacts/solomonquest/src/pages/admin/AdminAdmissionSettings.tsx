@@ -155,7 +155,7 @@ function FeeSettings({ data, onSaved }: { data: SettingsResponse; onSaved: () =>
                   : t("admin.admissionSettings.notReady")}
               </p>
               {stripe.platformConfigured && (
-                <Link href="/dashboard/admin/tuition" className="inline-flex items-center gap-1 mt-1.5 text-primary font-medium hover:underline">
+                <Link href="/dashboard/admin/accounting?tab=settings" className="inline-flex items-center gap-1 mt-1.5 text-primary font-medium hover:underline">
                   {stripe.connected ? t("admin.admissionSettings.finishConnecting") : t("admin.admissionSettings.connectStripe")} <ExternalLink className="h-3 w-3" />
                 </Link>
               )}

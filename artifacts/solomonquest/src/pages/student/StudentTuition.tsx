@@ -13,7 +13,7 @@ import { CreditCard, Loader2, Wallet } from "lucide-react";
 import { t, hasKey, getLocale } from "@/i18n";
 import { formatDate, formatMoneyCents } from "@/i18n/format";
 import { BalanceSummary, PaymentHistory, PaymentInstructions } from "@/components/accounting/TuitionStatementView";
-import type { StatementPayload } from "@/components/accounting/shared";
+import { planName, type StatementPayload } from "@/components/accounting/shared";
 import { ZellePayPanel } from "@/components/payments/zelle/ZellePayPanel";
 
 // Shape of GET /tuition-payments/me (mapPayment in routes/tuition.ts).
@@ -65,6 +65,9 @@ export default function StudentTuition() {
 
   const { data: payments, isLoading, isError } = useQuery<TuitionPayment[]>({
     queryKey: ["tuition-payments-me"],
+    // Always fresh: a payment recorded or a Zelle report confirmed by the
+    // school must show up as soon as the student comes back to the page.
+    staleTime: 0,
     queryFn: async () => {
       const res = await fetch("/api/tuition-payments/me", { headers: await authHeaders() });
       if (!res.ok) throw new Error(t("student.tuition.loadFailed"));
@@ -83,10 +86,12 @@ export default function StudentTuition() {
       return res.json();
     },
     retry: false,
+    staleTime: 0,
   });
+  // Ledger allocation per installment: what's applied / left, partial, overdue.
   const remainingById = new Map((statement?.statement.items ?? []).map((i) => [i.id, i]));
-  // Hide "Pay" only when we know online payment isn't available.
-  const canPayOnline = statement ? statement.onlinePayments : true;
+  // Card payments only when the school has them (Stripe is optional).
+  const canPayOnline = statement?.onlinePayments === true;
 
   useEffect(() => {
     const checkout = new URLSearchParams(search).get("checkout");
@@ -142,7 +147,7 @@ export default function StudentTuition() {
           <Card>
             <CardContent className="py-10 text-center text-muted-foreground">{t("student.tuition.loadError")}</CardContent>
           </Card>
-        ) : all.length === 0 ? (
+        ) : all.length === 0 && !(statement && (statement.statement.items.length > 0 || statement.entries.length > 0)) ? (
           <Card>
             <CardContent className="py-12 text-center space-y-2">
               <Wallet className="h-8 w-8 mx-auto text-muted-foreground" aria-hidden="true" />
@@ -173,15 +178,20 @@ export default function StudentTuition() {
             )}
 
             {all.map((p) => {
-              const nextUnpaid = p.installments.find((i) => i.status !== "paid");
+              // Ledger status wins over the stored one (Zelle, discounts, voids...).
+              const statusOf = (i: Installment) => remainingById.get(i.id)?.status ?? i.status;
+              const nextUnpaid = p.installments.find((i) => statusOf(i) !== "paid");
               const fullyPaid = p.installments.length ? !nextUnpaid : p.status === "paid";
+              const item = p.installments.length ? remainingById.get(p.installments[0].id) : remainingById.get(`payment:${p.id}`);
+              const name = item ? planName(item) : t("student.tuition.title");
               return (
                 <Card key={p.id}>
                   <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0 p-4 sm:p-6">
                     <div className="min-w-0">
-                      <CardTitle className="text-base">
-                        {p.paymentMethod === "installments" ? t("student.tuition.installmentPlan", { count: p.installmentCount ?? p.installments.length }) : t("student.tuition.title")}
-                      </CardTitle>
+                      <CardTitle className="text-base break-words">{name}</CardTitle>
+                      {p.paymentMethod === "installments" && (
+                        <p className="text-xs text-muted-foreground">{t("student.tuition.installmentPlan", { count: p.installmentCount ?? p.installments.length })}</p>
+                      )}
                       <p className="text-sm text-muted-foreground">{t("student.tuition.amountStarted", { amount: money(p.amountCents, p.currency), date: safeDate(p.createdAt) })}</p>
                     </div>
                     {fullyPaid ? (
@@ -204,15 +214,15 @@ export default function StudentTuition() {
                             <span className="text-muted-foreground">{t("student.tuition.due", { date: safeDate(i.dueDate) })}</span>
                             <span>{money(i.amountCents, p.currency)}</span>
                             {/* Title-casing every word is an English convention; other languages only capitalize the first letter. */}
-                            <Badge variant={i.status === "paid" ? "default" : "outline"} className={getLocale() === "en" ? "capitalize" : undefined}>
+                            <Badge variant={statusOf(i) === "paid" ? "default" : "outline"} className={getLocale() === "en" ? "capitalize" : undefined}>
                               {capFirst(
-                                i.status === "paid" && i.paidAt
-                                ? t("student.tuition.paidOn", { date: safeDate(i.paidAt) })
-                                : i.status === "partial"
+                                statusOf(i) === "paid"
+                                ? i.paidAt ? t("student.tuition.paidOn", { date: safeDate(i.paidAt) }) : t("student.tuition.status.paid")
+                                : statusOf(i) === "partial"
                                 ? t("student.tuition.partPaid", { amount: money(remainingById.get(i.id)?.remainingCents ?? 0, p.currency) })
                                 : remainingById.get(i.id)?.overdue
                                 ? t("student.tuition.overdue")
-                                : hasKey(`student.tuition.status.${i.status}`) ? t(`student.tuition.status.${i.status}`) : i.status)}
+                                : hasKey(`student.tuition.status.${statusOf(i)}`) ? t(`student.tuition.status.${statusOf(i)}`) : statusOf(i))}
                             </Badge>
                           </div>
                         ))}

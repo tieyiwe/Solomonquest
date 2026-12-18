@@ -112,7 +112,7 @@
         { "action": "Kwenye safu ya programu, gusa bei yake (Bure kwa chaguo-msingi)." },
         { "action": "Chagua Ya kulipia, andika kiasi na uchague sarafu. Ukipenda, ongeza maelezo mafupi; waombaji huyaona karibu na bei." },
         { "action": "Ruhusu malipo kamili, kwa awamu au yote mawili, na uchague idadi ya awamu." },
-        { "action": "Gusa Hifadhi bei.", "warning": "Bei hutozwa unapomwidhinisha mwombaji kwenye programu hii. Kuibadilisha baadaye hakubadilishi kilichokwisha tozwa." }
+        { "action": "Gusa Hifadhi bei.", "warning": "Bei hutozwa mwanafunzi anapoidhinishwa au kusajiliwa kwenye programu hii. Kuibadilisha baadaye hakubadilishi kilichokwisha tozwa. Unaweza pia kuweka bei za programu zote na kozi zinazojitegemea kwenye ukurasa wa Ada." }
       ],
       "done": [
         "Programu inaonyesha bei yake (au Bure) kwenye orodha ya Programu.",
@@ -265,6 +265,29 @@
         { "q": "Nimemwidhinisha mtu asiye sahihi.", "a": "Wasiliana na mwanafunzi, kisha ondoa usajili au akaunti kwenye Watumiaji. Ada iliyoundwa kimakosa inaweza kubatilishwa kwenye Uhasibu." }
       ]
     },
+    "admin-tuition-fees": {
+      "title": "Weka ada ya masomo na ada ya usajili",
+      "summary": "Amua gharama ya kila programu na kozi inayojitegemea, na kama wanafunzi wapya walipe ada ya usajili ya mara moja. Kisha madeni huundwa yenyewe.",
+      "before": [
+        "Programu zako na kozi zinazojitegemea zipo.",
+        "Jua kila bei, sarafu na kama unaruhusu malipo kwa awamu."
+      ],
+      "steps": [
+        { "action": "Fungua Ada. Chini ya Bei utaona ada ya usajili na orodha moja ya programu zako na kozi zinazojitegemea.", "where": "Ada > Bei" },
+        { "action": "Chini ya Ada ya usajili (mara moja), weka kiasi na sarafu kisha gusa Hifadhi. Acha tupu au 0 kama hakuna.", "tip": "Hii si ada ya maombi. Waombaji hulipa ada ya maombi ili kuomba (Udahili > Mipangilio ya udahili); ada ya usajili hutozwa mara moja, mwanafunzi anapokubaliwa au kusajiliwa kwa mara ya kwanza." },
+        { "action": "Kwenye safu ya programu au kozi, gusa Weka bei (au Hariri). Chagua Ya kulipia, weka kiasi na sarafu, na uruhusu malipo kamili, kwa awamu au yote mawili." },
+        { "action": "Kama programu au kozi hii inahitaji ada ya usajili tofauti, chagua Kiasi tofauti (0 = hakuna hapa). Gusa Hifadhi." },
+        { "action": "Angalia orodha ya Madeni ya wanafunzi hapa chini: wanafunzi wapya hupata madeni yao mara tu wanapokubaliwa au kusajiliwa.", "warning": "Wanafunzi waliokwisha sajiliwa hawatozwi unapoweka au kubadilisha bei. Ongeza au rekebisha madeni yao kwenye Uhasibu ikihitajika." }
+      ],
+      "done": [
+        "Kila programu na kozi inayojitegemea inaonyesha ada yake ya masomo (au Bure).",
+        "Mwanafunzi aliyesajiliwa karibuni anaona madeni kwenye ukurasa wake wa Ada na kwenye Uhasibu > Salio la wanafunzi."
+      ],
+      "problems": [
+        { "q": "Kozi iliyo ndani ya programu ina bei yake.", "a": "Wanafunzi wa programu hulipa ada ya programu tu, kamwe si bei za kozi zake. Ukurasa wa Ada unaorodhesha bei hizo ili uweze kuziondoa." },
+        { "q": "Sehemu ya ada ya usajili inasema haijawashwa.", "a": "Mwombe msimamizi wa jukwaa aendeshe fees-and-tuition.sql. Bei za ada ya masomo tayari zinafanya kazi." }
+      ]
+    },
     "admin-record-payment": {
       "title": "Andika malipo na utoe risiti",
       "summary": "Andika pesa zilizopokelewa nje ya programu (taslimu, uhamisho wa benki, hundi, pesa za simu) ili salio na risiti ziwe sahihi.",
@@ -333,7 +356,7 @@
       ]
     },
     "admin-payment-instructions": {
-      "title": "Eleza familia jinsi ya kulipa: maelekezo na Stripe",
+      "title": "Waambie familia jinsi ya kulipa: maelekezo, Zelle na kadi",
       "summary": "Andika maelekezo ya malipo yaliyo wazi na, ukitaka malipo ya kadi, unganisha akaunti ya Stripe ya shule yako.",
       "before": [
         "Maelezo ya benki, namba za pesa za simu na mahali pa kulipa taslimu.",
@@ -342,13 +365,13 @@
       "steps": [
         { "action": "Fungua kichupo cha Mipangilio ya malipo.", "where": "Uhasibu > Mipangilio ya malipo" },
         { "action": "Chini ya Maelekezo ya malipo, eleza jinsi ya kulipa na uombe familia zitumie jina la mwanafunzi kama kumbukumbu. Hifadhi.", "tip": "Wanafunzi huyaona kwenye ukurasa wao wa Ada, na kila kikumbusho cha salio huyajumuisha." },
-        { "action": "Kwa malipo ya kadi, fungua Ada na ugusa Unganisha akaunti ya Stripe.", "where": "Ada > Unganisha akaunti ya Stripe" },
+        { "action": "Kwa malipo ya kadi (si lazima), tafuta Malipo kwa kadi (Stripe) kwenye kichupo hichohicho na ugusa Unganisha Stripe. Ikisema Inakuja hivi karibuni, kadi bado haipatikani kwenye jukwaa: familia hulipa kwa Zelle au kwa maelekezo yako.", "where": "Uhasibu > Mipangilio ya malipo > Malipo kwa kadi" },
         { "action": "Jaza fomu ya Stripe. Ukisimama katikati, kitufe kinakuwa Maliza kuunganisha Stripe." },
         { "action": "Ikisema Imeunganishwa, familia zinaweza kulipa kwa kadi. Fungua dashibodi ya Stripe inaonyesha malipo yako.", "tip": "Pesa huenda moja kwa moja kwenye akaunti ya Stripe ya shule; jukwaa halizishiki kamwe." }
       ],
       "done": [
         "Ukurasa wa Ada wa mwanafunzi unaonyesha maelekezo yako.",
-        "Ada inaonyesha Stripe kama Imeunganishwa (ukiitumia)."
+        "Mipangilio ya malipo inaonyesha Malipo kwa kadi kama Imeunganishwa (ukiitumia)."
       ],
       "problems": [
         { "q": "Familia zilizo nje ya Marekani zinauliza kuhusu Zelle.", "a": "Zelle hufanya kazi kati ya akaunti za benki za Marekani pekee. Walio nchi nyingine hufuata maelekezo yako ya malipo." }

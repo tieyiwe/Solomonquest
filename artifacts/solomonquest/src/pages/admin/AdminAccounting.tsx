@@ -49,6 +49,8 @@ import { PaymentInstructionsCard } from "@/components/accounting/PaymentInstruct
 import { ZelleSetupCard } from "@/components/payments/zelle/ZelleSetupCard";
 import { ZelleQueue, useZellePending } from "@/components/payments/zelle/ZelleQueue";
 import { methodLabel } from "@/components/accounting/shared";
+import { CardPaymentsCard } from "@/components/accounting/PaymentOptions";
+import { useAuth } from "@/contexts/AuthContext";
 import { getLocale, t } from "@/i18n";
 import { formatMoneyCents } from "@/i18n/format";
 
@@ -144,6 +146,8 @@ function revenueCategoryLabel(c: string): string {
 }
 
 export default function AdminAccounting() {
+  const { user } = useAuth();
+  const schoolId = (user?.schoolId ?? (user as any)?.school_id) || "";
   // ?tab=students|expenses|zelle|settings opens that tab (links from the dashboard).
   const [tab, setTab] = useState(() => {
     const q = new URLSearchParams(window.location.search).get("tab");
@@ -486,10 +490,19 @@ export default function AdminAccounting() {
           </TabsContent>
 
           <TabsContent value="settings" className="mt-4 space-y-6">
+            <div>
+              <h2 className="text-base font-semibold">{t("accounting.payOptions.settingsTitle")}</h2>
+              <p className="text-sm text-muted-foreground">{t("accounting.payOptions.settingsHint")}</p>
+            </div>
+            <ZelleSetupCard />
             <div className="max-w-2xl">
               <PaymentInstructionsCard />
             </div>
-            <ZelleSetupCard />
+            {schoolId && (
+              <div className="max-w-2xl">
+                <CardPaymentsCard schoolId={schoolId} />
+              </div>
+            )}
           </TabsContent>
         </Tabs>
       </div>

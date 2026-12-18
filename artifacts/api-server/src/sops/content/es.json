@@ -112,7 +112,7 @@
         { "action": "En la fila del programa, toca su precio (Gratis por defecto)." },
         { "action": "Elige De pago, escribe el monto y elige la moneda. Si quieres, agrega una nota breve; los solicitantes la ven junto al precio." },
         { "action": "Permite el pago completo, a plazos o ambos, y elige cuántos plazos." },
-        { "action": "Toca Guardar precio.", "warning": "El precio se cobra cuando apruebas a un solicitante en este programa. Cambiarlo después no modifica lo ya cobrado." }
+        { "action": "Toca Guardar precio.", "warning": "El precio se cobra cuando un estudiante es aprobado o inscrito en este programa. Cambiarlo después no modifica lo ya cobrado. También puedes fijar los precios de todos los programas y cursos independientes en la página Colegiaturas." }
       ],
       "done": [
         "El programa muestra su precio (o Gratis) en la lista de Programas.",
@@ -265,6 +265,29 @@
         { "q": "Aprobé a la persona equivocada.", "a": "Habla con el estudiante y luego quita la inscripción o la cuenta desde Usuarios. Un cobro creado por error se puede anular en Contabilidad." }
       ]
     },
+    "admin-tuition-fees": {
+      "title": "Fija la colegiatura y la cuota de inscripción",
+      "summary": "Decide cuánto cuesta cada programa y curso independiente y si los estudiantes nuevos pagan una cuota de inscripción única. Los cargos se crean luego automáticamente.",
+      "before": [
+        "Tus programas y cursos independientes ya existen.",
+        "Conoce cada precio, la moneda y si permites pagar en cuotas."
+      ],
+      "steps": [
+        { "action": "Abre Colegiaturas. En Precios ves la cuota de inscripción y una sola lista de tus programas y cursos independientes.", "where": "Colegiaturas > Precios" },
+        { "action": "En Cuota de inscripción (única), escribe el importe y la moneda y toca Guardar. Déjalo vacío o en 0 si no cobras.", "tip": "No es la tarifa de solicitud. Los aspirantes la pagan para postular (Admisiones > Configuración de admisión); la cuota de inscripción se cobra una vez, cuando el estudiante es admitido o se inscribe por primera vez." },
+        { "action": "En la fila de un programa o curso, toca Fijar precio (o Editar). Elige De pago, escribe el importe y la moneda y permite pago completo, en cuotas o ambos." },
+        { "action": "Si ese programa o curso necesita otra cuota de inscripción, elige Un importe distinto (0 = ninguna aquí). Toca Guardar." },
+        { "action": "Revisa la lista Cargos de los estudiantes más abajo: los estudiantes nuevos reciben sus cargos en cuanto son admitidos o inscritos.", "warning": "A los estudiantes ya inscritos no se les cobra cuando fijas o cambias un precio. Agrega o ajusta sus cargos desde Contabilidad si hace falta." }
+      ],
+      "done": [
+        "Cada programa y curso independiente muestra su colegiatura (o Gratis).",
+        "Un estudiante recién inscrito ve los cargos en su página de Colegiatura y en Contabilidad > Saldos de estudiantes."
+      ],
+      "problems": [
+        { "q": "Un curso dentro de un programa tiene su propio precio.", "a": "Los estudiantes de un programa pagan solo la colegiatura del programa, nunca los precios de sus cursos. La página Colegiaturas lista esos precios para que puedas quitarlos." },
+        { "q": "La sección de la cuota de inscripción dice que no está activada.", "a": "Pide al administrador de la plataforma que ejecute fees-and-tuition.sql. Los precios de colegiatura ya funcionan." }
+      ]
+    },
     "admin-record-payment": {
       "title": "Registra un pago y entrega un recibo",
       "summary": "Registra el dinero recibido fuera de la app (efectivo, transferencia, cheque, dinero móvil) para que los saldos y recibos sean correctos.",
@@ -333,7 +356,7 @@
       ]
     },
     "admin-payment-instructions": {
-      "title": "Explica a las familias cómo pagar: instrucciones y Stripe",
+      "title": "Indica a las familias cómo pagar: instrucciones, Zelle y tarjeta",
       "summary": "Escribe instrucciones de pago claras y, si quieres cobrar con tarjeta, conecta la cuenta de Stripe de tu escuela.",
       "before": [
         "Tus datos bancarios, números de dinero móvil y dónde se acepta efectivo.",
@@ -342,13 +365,13 @@
       "steps": [
         { "action": "Abre la pestaña Configuración de pagos.", "where": "Contabilidad > Configuración de pagos" },
         { "action": "En Instrucciones de pago, explica cómo pagar y pide a las familias que usen el nombre del estudiante como referencia. Guarda.", "tip": "Los estudiantes lo ven en su página de Colegiaturas y cada recordatorio de saldo lo incluye." },
-        { "action": "Para pagos con tarjeta, abre Colegiaturas y toca Conectar cuenta de Stripe.", "where": "Colegiaturas > Conectar cuenta de Stripe" },
+        { "action": "Para pagos con tarjeta (opcional), busca Pagos con tarjeta (Stripe) en la misma pestaña y toca Conectar Stripe. Si dice Próximamente, la tarjeta aún no está disponible en la plataforma: las familias pagan por Zelle o con tus instrucciones.", "where": "Contabilidad > Configuración de pagos > Pagos con tarjeta" },
         { "action": "Completa el formulario de Stripe. Si lo dejas a medias, el botón cambia a Terminar de conectar Stripe." },
         { "action": "Cuando diga Conectado, las familias pueden pagar con tarjeta. Abrir panel de Stripe muestra tus depósitos.", "tip": "El dinero va directo a la cuenta de Stripe de la escuela; la plataforma nunca lo retiene." }
       ],
       "done": [
         "La página de Colegiaturas de un estudiante muestra tus instrucciones.",
-        "Colegiaturas muestra Stripe como Conectado (si lo usas)."
+        "Configuración de pagos muestra Pagos con tarjeta como Conectado (si lo usas)."
       ],
       "problems": [
         { "q": "Familias fuera de EE. UU. preguntan por Zelle.", "a": "Zelle solo funciona entre cuentas bancarias de EE. UU. Quienes están en otros países siguen tus instrucciones de pago." }
