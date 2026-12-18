@@ -371,5 +371,8 @@
   "ownsSchoolArchived": "archivada",
   "ownsSchoolWarning": "Si es una escuela real, cancela y transfiere la propiedad primero. Para continuar, las escuelas de arriba y TODOS sus datos (cursos, membresías de usuarios, notas, pagos, chat) se eliminarán permanentemente junto con esta cuenta. No se puede deshacer.",
   "ownsSchoolTypeDelete": "Escribe DELETE para confirmar",
-  "ownsSchoolDeleteBoth": "Eliminar cuenta y escuelas"
+  "ownsSchoolDeleteBoth": "Eliminar cuenta y escuelas",
+  "actionsFor": "Acciones para {{name}}",
+  "identityCounts": "{{users}} usuarios · {{courses}} cursos",
+  "typeSchoolNameToConfirm": "Escribe el nombre de la escuela para confirmar"
 }

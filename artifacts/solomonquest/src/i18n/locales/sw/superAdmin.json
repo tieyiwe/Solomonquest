@@ -371,5 +371,8 @@
   "ownsSchoolArchived": "imehifadhiwa",
   "ownsSchoolWarning": "Kwa shule halisi, ghairi na uhamishe umiliki kwanza. Ukiendelea, shule zilizo juu na data YAKE YOTE (kozi, uanachama wa watumiaji, alama, malipo, gumzo) zitafutwa kabisa pamoja na akaunti hii. Haiwezi kurudishwa.",
   "ownsSchoolTypeDelete": "Andika DELETE kuthibitisha",
-  "ownsSchoolDeleteBoth": "Futa akaunti na shule"
+  "ownsSchoolDeleteBoth": "Futa akaunti na shule",
+  "actionsFor": "Vitendo vya {{name}}",
+  "identityCounts": "Watumiaji {{users}} · kozi {{courses}}",
+  "typeSchoolNameToConfirm": "Andika jina la shule kuthibitisha"
 }

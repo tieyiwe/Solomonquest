@@ -450,7 +450,10 @@ select * from (values
     exists (select 1 from pg_proc where proname='find_orphan_storage' and prosecdef)
     and not has_function_privilege('authenticated', 'public.find_orphan_storage(boolean, integer, integer)', 'execute')
     and not has_function_privilege('anon', 'public.find_orphan_storage(boolean, integer, integer)', 'execute')
-    and exists (select 1 from pg_proc where proname='run_retention_cleanup' and prosrc like '%invitations_deleted%'))
+    and exists (select 1 from pg_proc where proname='run_retention_cleanup' and prosrc like '%invitations_deleted%')),
+  ('school-archive-expiry.sql: purge_expired_school_archives (service role only) called from run_db_maintenance',
+    exists (select 1 from pg_proc where proname='purge_expired_school_archives' and prosecdef)
+    and exists (select 1 from pg_proc where proname='run_db_maintenance' and prosrc like '%purge_expired_school_archives%'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

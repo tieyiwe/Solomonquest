@@ -371,5 +371,8 @@
   "ownsSchoolArchived": "archived",
   "ownsSchoolWarning": "For a real school, cancel and transfer ownership first. To continue, the schools above and ALL their data (courses, users' memberships, grades, payments, chat) will be permanently deleted along with this account. This can't be undone.",
   "ownsSchoolTypeDelete": "Type DELETE to confirm",
-  "ownsSchoolDeleteBoth": "Delete account and schools"
+  "ownsSchoolDeleteBoth": "Delete account and schools",
+  "actionsFor": "Actions for {{name}}",
+  "identityCounts": "{{users}} users · {{courses}} courses",
+  "typeSchoolNameToConfirm": "Type the school's name to confirm"
 }

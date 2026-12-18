@@ -52,10 +52,15 @@ import {
   Lock,
   UploadCloud,
   Bot,
+  ChevronDown,
+  Eye,
+  Power,
+  Trash2,
 } from "lucide-react";
 import { getLocale, hasKey, t } from "@/i18n";
 import { formatDate, formatDateTime, formatMoneyCents, formatNumber, formatTime } from "@/i18n/format";
 import { tRich } from "@/components/common/RichText";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 async function apiFetch(url: string, options: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
@@ -470,6 +475,9 @@ export default function SuperAdminDashboard() {
 
   // Quick delete (empty schools)
   const [quickDeleteDialog, setQuickDeleteDialog] = useState<{ id: string; name: string } | null>(null);
+  // Typed school name for delete confirmations (reset whenever a dialog opens).
+  const [schoolConfirmText, setSchoolConfirmText] = useState("");
+  const nameMatches = (typed: string, name: string | undefined) => !!name && typed.trim().toLowerCase() === name.trim().toLowerCase();
   const [quickDeleting, setQuickDeleting] = useState(false);
 
   const handleQuickDelete = async () => {
@@ -1357,7 +1365,7 @@ export default function SuperAdminDashboard() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-muted-foreground border-b border-border bg-background/50">
-                      <th className="text-left px-4 py-3">{t("superAdmin.schoolName")}</th>
+                      <th className="text-left px-4 py-3 sticky left-0 z-10 bg-card min-w-[15rem]">{t("superAdmin.schoolName")}</th>
                       <th className="text-left px-4 py-3">{t("superAdmin.createdBy")}</th>
                       <th className="text-left px-4 py-3">{t("superAdmin.creatorEmail")}</th>
                       <th className="text-left px-4 py-3">{t("superAdmin.users")}</th>
@@ -1365,14 +1373,58 @@ export default function SuperAdminDashboard() {
                       <th className="text-left px-4 py-3">{t("superAdmin.payments")}</th>
                       <th className="text-left px-4 py-3">{t("superAdmin.status")}</th>
                       <th className="text-left px-4 py-3">{t("superAdmin.created")}</th>
-                      <th className="text-left px-4 py-3">{t("superAdmin.actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredSchools.map((school) => (
                       <Fragment key={school.id}>
                         <tr className="border-b border-border/60 hover:bg-muted/30">
-                          <td className="px-4 py-3 text-foreground font-medium">{school.name}</td>
+                          <td className="px-4 py-3 sticky left-0 z-10 bg-card min-w-[15rem]">
+                            <div className="flex items-center justify-between gap-3">
+                              <span className="text-foreground font-medium break-words">{school.name}</span>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 shrink-0 gap-1 border-input text-xs"
+                                    aria-label={t("superAdmin.actionsFor", { name: school.name })}
+                                    data-testid={`school-actions-${school.id}`}
+                                  >
+                                    {t("superAdmin.actions")} <ChevronDown size={12} />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-60">
+                                  <DropdownMenuLabel className="truncate">{school.name}</DropdownMenuLabel>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem onSelect={() => setExpandedSchool(expandedSchool === school.id ? null : school.id)}>
+                                    <Eye size={14} className="mr-2" />
+                                    {expandedSchool === school.id ? t("superAdmin.hide") : t("superAdmin.view")}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onSelect={() => openFeatureFlags(school.id, school.name)}>
+                                    <ToggleLeft size={14} className="mr-2" />
+                                    {t("superAdmin.features")}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onSelect={() => setToggleSchoolDialog(school)}>
+                                    <Power size={14} className="mr-2" />
+                                    {school.status === "active" ? t("superAdmin.deactivate") : t("superAdmin.activate")}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  {school.students === 0 && school.teachers === 0 && school.courses === 0 ? (
+                                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => { setSchoolConfirmText(""); setQuickDeleteDialog({ id: school.id, name: school.name }); }}>
+                                      <Trash2 size={14} className="mr-2" />
+                                      {t("superAdmin.delete")}
+                                    </DropdownMenuItem>
+                                  ) : (
+                                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => { setSchoolConfirmText(""); setDirectDeleteDialog({ id: school.id, name: school.name }); }}>
+                                      <Archive size={14} className="mr-2" />
+                                      {t("superAdmin.deleteArchive")}
+                                    </DropdownMenuItem>
+                                  )}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                          </td>
                           <td className="px-4 py-3 text-foreground/80">{school.owner}</td>
                           <td className="px-4 py-3 text-foreground/80">
                             {school.ownerEmail ? (
@@ -1420,58 +1472,10 @@ export default function SuperAdminDashboard() {
                             {formatDate(school.created)}{" "}
                             <span className="text-muted-foreground">{formatTime(school.created)}</span>
                           </td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-2">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="border-input text-foreground/80 hover:bg-muted h-7 text-xs"
-                                onClick={() => setExpandedSchool(expandedSchool === school.id ? null : school.id)}
-                              >
-                                {expandedSchool === school.id ? t("superAdmin.hide") : t("superAdmin.view")}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-7 text-xs border-input text-primary hover:bg-primary/20"
-                                onClick={() => openFeatureFlags(school.id, school.name)}
-                              >
-                                <ToggleLeft size={12} className="mr-1" />
-                                {t("superAdmin.features")}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className={`h-7 text-xs border-input ${school.status === "active" ? "text-warning hover:bg-warning/20" : "text-success hover:bg-success/20"}`}
-                                onClick={() => setToggleSchoolDialog(school)}
-                              >
-                                {school.status === "active" ? t("superAdmin.deactivate") : t("superAdmin.activate")}
-                              </Button>
-                              {school.students === 0 && school.teachers === 0 && school.courses === 0 ? (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-7 text-xs border-destructive text-destructive hover:bg-destructive/20"
-                                  onClick={() => setQuickDeleteDialog({ id: school.id, name: school.name })}
-                                >
-                                  {t("superAdmin.delete")}
-                                </Button>
-                              ) : (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-7 text-xs border-destructive text-destructive hover:bg-destructive/20"
-                                  onClick={() => setDirectDeleteDialog({ id: school.id, name: school.name })}
-                                >
-                                  Delete &amp; Archive
-                                </Button>
-                              )}
-                            </div>
-                          </td>
                         </tr>
                         {expandedSchool === school.id && (
                           <tr className="bg-background/60">
-                            <td colSpan={9} className="px-6 py-4">
+                            <td colSpan={8} className="px-6 py-4">
                               <div className="grid grid-cols-2 gap-4 text-sm">
                                 <div>
                                   <p className="text-muted-foreground text-xs mb-1">{t("superAdmin.schoolId")}</p>
@@ -2425,6 +2429,7 @@ export default function SuperAdminDashboard() {
           <p className="text-foreground/80 text-sm">
             {tRich(toggleSchoolDialog?.status === "active" ? "superAdmin.d.confirmDeactivate" : "superAdmin.d.confirmActivate", { name: <strong>{toggleSchoolDialog?.name}</strong> })}
           </p>
+          <SchoolIdentity school={toggleSchoolDialog ?? undefined} />
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setToggleSchoolDialog(null)}>
               {t("superAdmin.cancel")}
@@ -2568,11 +2573,16 @@ export default function SuperAdminDashboard() {
           <p className="text-foreground/80 text-sm">
             {tRich("superAdmin.d.quickDelete", { name: <strong>{quickDeleteDialog?.name}</strong> })}
           </p>
+          <SchoolIdentity school={schools.find((x) => x.id === quickDeleteDialog?.id)} />
+          <div className="space-y-1.5">
+            <Label htmlFor="sa-school-confirm-quick">{t("superAdmin.typeSchoolNameToConfirm")}</Label>
+            <Input id="sa-school-confirm-quick" value={schoolConfirmText} onChange={(e) => setSchoolConfirmText(e.target.value)} autoComplete="off" placeholder={quickDeleteDialog?.name} />
+          </div>
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setQuickDeleteDialog(null)}>
               {t("superAdmin.cancel")}
             </Button>
-            <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleQuickDelete} disabled={quickDeleting}>
+            <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleQuickDelete} disabled={quickDeleting || !nameMatches(schoolConfirmText, quickDeleteDialog?.name)}>
               {quickDeleting ? t("superAdmin.deleting") : t("superAdmin.deleteSchool")}
             </Button>
           </DialogFooter>
@@ -2592,6 +2602,11 @@ export default function SuperAdminDashboard() {
             {tRich("superAdmin.d.directDelete", { name: <strong>{directDeleteDialog?.name}</strong> })}
             {t("superAdmin.thisIsNotPermanentRightAway")}
           </p>
+          <SchoolIdentity school={schools.find((x) => x.id === directDeleteDialog?.id)} />
+          <div className="space-y-1.5">
+            <Label htmlFor="sa-school-confirm-direct">{t("superAdmin.typeSchoolNameToConfirm")}</Label>
+            <Input id="sa-school-confirm-direct" value={schoolConfirmText} onChange={(e) => setSchoolConfirmText(e.target.value)} autoComplete="off" placeholder={directDeleteDialog?.name} />
+          </div>
           <textarea
             value={directDeleteReason}
             onChange={(e) => setDirectDeleteReason(e.target.value)}
@@ -2607,7 +2622,7 @@ export default function SuperAdminDashboard() {
             >
               {t("superAdmin.cancel")}
             </Button>
-            <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleDirectDelete} disabled={directDeleting}>
+            <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleDirectDelete} disabled={directDeleting || !nameMatches(schoolConfirmText, directDeleteDialog?.name)}>
               {directDeleting ? t("superAdmin.deleting") : t("superAdmin.deleteArchive")}
             </Button>
           </DialogFooter>
@@ -2924,6 +2939,26 @@ function codeLabel(value: string | null | undefined): string {
   if (!value) return "";
   const key = `superAdmin.codes.${value}`;
   return hasKey(key) ? t(key) : value;
+}
+
+/** Who exactly is about to be changed: shown in every school confirmation. */
+function SchoolIdentity({ school }: { school: School | undefined }) {
+  if (!school) return null;
+  return (
+    <div className="rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-sm" data-testid="school-identity">
+      <p className="font-semibold text-foreground break-words">{school.name}</p>
+      <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs">
+        <dt className="text-muted-foreground">{t("superAdmin.createdBy")}</dt>
+        <dd className="min-w-0 break-words text-foreground">{school.owner || "—"}{school.ownerEmail ? ` · ${school.ownerEmail}` : ""}</dd>
+        <dt className="text-muted-foreground">{t("superAdmin.created")}</dt>
+        <dd className="text-foreground">{formatDate(school.created)}</dd>
+        <dt className="text-muted-foreground">{t("superAdmin.users")}</dt>
+        <dd className="text-foreground">{t("superAdmin.identityCounts", { users: school.totalUsers ?? 0, courses: school.courses ?? 0 })}</dd>
+        <dt className="text-muted-foreground">ID</dt>
+        <dd className="font-mono text-[11px] text-muted-foreground break-all">{school.id}</dd>
+      </dl>
+    </div>
+  );
 }
 
 function StatusBadge({ status }: { status: string }) {

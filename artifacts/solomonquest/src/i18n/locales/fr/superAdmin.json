@@ -371,5 +371,8 @@
   "ownsSchoolArchived": "archivée",
   "ownsSchoolWarning": "Pour une vraie école, annulez et transférez d'abord la propriété. Pour continuer, les écoles ci-dessus et TOUTES leurs données (cours, rattachements des utilisateurs, notes, paiements, discussions) seront supprimées définitivement avec ce compte. C'est irréversible.",
   "ownsSchoolTypeDelete": "Tapez DELETE pour confirmer",
-  "ownsSchoolDeleteBoth": "Supprimer le compte et les écoles"
+  "ownsSchoolDeleteBoth": "Supprimer le compte et les écoles",
+  "actionsFor": "Actions pour {{name}}",
+  "identityCounts": "{{users}} utilisateurs · {{courses}} cours",
+  "typeSchoolNameToConfirm": "Tapez le nom de l'école pour confirmer"
 }

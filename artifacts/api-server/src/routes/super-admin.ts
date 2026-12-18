@@ -188,6 +188,10 @@ router.get(
       if (status === "active") query = query.eq("is_active", true).is("deleted_at", null);
       else if (status === "inactive") query = query.eq("is_active", false).is("deleted_at", null);
       else if (status === "archived") query = query.not("deleted_at", "is", null);
+      // Archived (deleted) schools live in the Archive tab, not the main list —
+      // before, they showed up here as "inactive", so a delete looked like it
+      // did nothing.
+      else query = query.is("deleted_at", null);
 
       if (search) query = query.ilike("name", `%${search}%`);
 
@@ -329,15 +333,18 @@ router.delete(
         return;
       }
 
-      const { error: updateErr } = await supabaseAdmin
-        .from("schools")
-        .update({ is_active: false, deleted_at: new Date().toISOString() })
-        .eq("id", id);
-
-      if (updateErr) {
-        res.status(500).json({ error: "Failed to delete school: " + updateErr.message });
+      // An empty school has nothing to restore: delete it for good (before,
+      // it was only marked deleted and kept showing in the list).
+      const { error: purgeErr } = await supabaseAdmin.rpc("purge_school", { p_school: id });
+      if (purgeErr) {
+        logger.error({ err: purgeErr.message, schoolId: id }, "[super-admin] quick delete purge_school failed");
+        const missing = /function .*purge_school|does not exist/i.test(purgeErr.message);
+        res.status(missing ? 503 : 500).json({
+          error: missing ? "Run purge-tools.sql in the Supabase SQL editor first." : "Could not delete the school. Nothing was changed.",
+        });
         return;
       }
+      invalidateCachedProfilesForSchool(id);
 
       await auditLog({
         actorId: req.userId,
@@ -345,14 +352,14 @@ router.delete(
         targetType: "school",
         targetId: id,
         targetName: school.name,
-        details: { reason: "empty_school_quick_delete" },
+        details: { reason: "empty_school_quick_delete", permanent: true },
         ipAddress: req.ip,
       });
 
       res.json({ success: true });
     } catch (err) {
-      console.error("Quick delete error:", err);
-      res.status(500).json({ error: "Internal server error" });
+      logger.error({ err: (err as { message?: string })?.message ?? String(err) }, "[super-admin] quick delete failed");
+      res.status(500).json({ error: "Could not delete the school. Nothing was changed." });
     }
   }
 );

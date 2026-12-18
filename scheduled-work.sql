@@ -62,21 +62,26 @@ declare
   result jsonb;
   activity_deleted bigint := 0;
   programs_purged jsonb := null;
+  schools_purged jsonb := null;
 begin
   -- Every run (hourly), not only the daily retention slot: a program is
-  -- purged within the hour its 10 days end.
+  -- purged within the hour its 10 days end; an archived school within the
+  -- hour its 30-day restore window ends.
   if to_regprocedure('public.purge_deleted_programs()') is not null then
     programs_purged := public.purge_deleted_programs();
   end if;
+  if to_regprocedure('public.purge_expired_school_archives()') is not null then
+    schools_purged := public.purge_expired_school_archives();
+  end if;
   if not public.claim_scheduled_job('retention', interval '23 hours') then
-    return jsonb_build_object('retention', 'not_due', 'programs', programs_purged);
+    return jsonb_build_object('retention', 'not_due', 'programs', programs_purged, 'schools', schools_purged);
   end if;
   result := public.run_retention_cleanup();
   if to_regclass('public.user_activity_days') is not null then
     execute 'delete from public.user_activity_days where day < (current_date - interval ''13 months'')';
     get diagnostics activity_deleted = row_count;
   end if;
-  return jsonb_build_object('retention', result, 'user_activity_deleted', activity_deleted, 'programs', programs_purged);
+  return jsonb_build_object('retention', result, 'user_activity_deleted', activity_deleted, 'programs', programs_purged, 'schools', schools_purged);
 end;
 $$;
 
