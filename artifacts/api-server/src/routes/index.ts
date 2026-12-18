@@ -54,6 +54,7 @@ import bulkImportRouter from "./bulk-import";
 import parentDigestRouter from "./parent-digest";
 import admissionsRouter from "./admissions";
 import meSchoolsRouter from "./me-schools";
+import bulkActionsRouter from "./bulk-actions";
 
 const router: IRouter = Router();
 
@@ -112,5 +113,6 @@ router.use(bulkImportRouter);
 router.use(parentDigestRouter);
 router.use(admissionsRouter);
 router.use(meSchoolsRouter);
+router.use(bulkActionsRouter);
 
 export default router;
