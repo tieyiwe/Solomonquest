@@ -7,6 +7,7 @@ import {
   useListUsers,
   useUpdateUserRole,
   useListPrograms,
+  useListCourses,
   getListUsersQueryKey,
 } from "@workspace/api-client-react";
 import { supabase } from "@/lib/supabase";
@@ -73,6 +74,7 @@ import {
   MoreHorizontal,
   UserRound,
   FileText,
+  BookOpen,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -90,6 +92,10 @@ import { apiJson } from "@/lib/apiClient";
 import { formatDate } from "@/i18n/format";
 import { isEnglish, roleText } from "./i18nHelpers";
 import { BackLink } from "@/components/layout/BackLink";
+import { useBulkSelection, type BulkSelection } from "@/components/bulk/useBulkSelection";
+import { BulkActionBar, BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
+import { BulkRunDialog, postBulk, type BulkItem } from "@/components/bulk/BulkRunDialog";
+import { downloadCsv } from "@/lib/authedApi";
 
 function getInitials(firstName?: string | null, lastName?: string | null) {
   return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase() || "U";
@@ -482,6 +488,149 @@ function RowActions({ user, onViewDetails }: { user: UserLike; onViewDetails?: (
   );
 }
 
+type UserRow = UserLike & { uniqueStudentId?: string | null };
+type UserBulk = "role" | "program" | "course" | "delete";
+
+/** Bulk bar + dialogs for the people tables (role change, program, course, export, delete). */
+function UserBulkActions({ role, users, selection }: { role?: string; users: UserRow[]; selection: BulkSelection }) {
+  const queryClient = useQueryClient();
+  const [action, setAction] = useState<UserBulk | null>(null);
+  const [items, setItems] = useState<BulkItem[]>([]);
+  const [newRole, setNewRole] = useState("");
+  const [programId, setProgramId] = useState("");
+  const [courseId, setCourseId] = useState("");
+  const isStudents = role === "student";
+  // Loaded only when the dialog that needs them opens (the generated option
+  // types insist on a queryKey the hook fills in itself).
+  const { data: programs } = useListPrograms({ query: { enabled: action === "program" } as never });
+  const { data: courses } = useListCourses(undefined, { query: { enabled: action === "course" } as never });
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const label = (u: UserRow) => `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() || u.email || t("admin.users.user");
+
+  const open = (a: UserBulk) => {
+    setItems(selection.selectedIds.map((id) => ({ id, label: byId.get(id) ? label(byId.get(id)!) : id })));
+    setNewRole("");
+    setProgramId("");
+    setCourseId("");
+    setAction(a);
+  };
+  const finished = () => {
+    queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
+    selection.clear();
+  };
+  const exportSelected = () => {
+    downloadCsv(`${role ?? "users"}-selected.csv`, [
+      [t("admin.users.csvFirstName"), t("admin.users.csvLastName"), t("admin.users.csvEmail"), t("admin.users.csvRole"), t("admin.users.csvStudentId")],
+      ...selection.selectedIds.map((id) => byId.get(id)).filter((u): u is UserRow => !!u).map((u) => [u.firstName ?? "", u.lastName ?? "", u.email ?? "", u.role ?? "", u.uniqueStudentId ?? ""]),
+    ]);
+  };
+
+  const common = { open: action !== null, onOpenChange: (o: boolean) => !o && setAction(null), items, onFinished: finished };
+  return (
+    <>
+      <BulkActionBar selection={selection} label={t("bulk.users.barLabel")}>
+        {role !== "parent" && (
+          <Button size="sm" variant="outline" className="rounded-full" onClick={() => open("role")} data-testid="bulk-users-role">
+            <Users className="mr-1.5 h-4 w-4" />{t("bulk.users.changeRole")}
+          </Button>
+        )}
+        {isStudents && (
+          <Button size="sm" variant="outline" className="rounded-full" onClick={() => open("program")} data-testid="bulk-users-program">
+            <GraduationCap className="mr-1.5 h-4 w-4" />{t("bulk.users.addToProgram")}
+          </Button>
+        )}
+        {isStudents && (
+          <Button size="sm" variant="outline" className="rounded-full" onClick={() => open("course")} data-testid="bulk-users-course">
+            <BookOpen className="mr-1.5 h-4 w-4" />{t("bulk.users.enrollInCourse")}
+          </Button>
+        )}
+        <Button size="sm" variant="outline" className="rounded-full" onClick={exportSelected} data-testid="bulk-users-export">
+          <Download className="mr-1.5 h-4 w-4" />{t("bulk.users.export")}
+        </Button>
+        <Button size="sm" variant="destructive" className="rounded-full" onClick={() => open("delete")} data-testid="bulk-users-delete">
+          <Trash2 className="mr-1.5 h-4 w-4" />{t("bulk.users.delete")}
+        </Button>
+      </BulkActionBar>
+
+      {action === "role" && (
+        <BulkRunDialog
+          {...common}
+          title={t("bulk.users.roleTitle", { count: items.length })}
+          description={t("bulk.users.roleDesc")}
+          confirmLabel={t("bulk.users.roleConfirm", { count: items.length })}
+          canRun={!!newRole}
+          run={postBulk("/bulk/users/role", { role: newRole })}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="bulk-role">{t("bulk.users.newRole")}</Label>
+            <Select value={newRole} onValueChange={setNewRole}>
+              <SelectTrigger id="bulk-role" data-testid="bulk-role-select"><SelectValue placeholder={t("admin.users.selectRole")} /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="student">{t("admin.users.student")}</SelectItem>
+                <SelectItem value="teacher">{t("admin.users.teacher")}</SelectItem>
+                <SelectItem value="staff">{t("admin.users.staff")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">{t("bulk.users.roleAdminNote")}</p>
+          </div>
+        </BulkRunDialog>
+      )}
+      {action === "program" && (
+        <BulkRunDialog
+          {...common}
+          title={t("bulk.users.programTitle", { count: items.length })}
+          description={t("admin.users.addToProgramDesc")}
+          confirmLabel={t("bulk.users.programConfirm", { count: items.length })}
+          canRun={!!programId}
+          run={postBulk("/bulk/users/program", { programId })}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="bulk-program">{t("bulk.users.program")}</Label>
+            <Select value={programId} onValueChange={setProgramId}>
+              <SelectTrigger id="bulk-program"><SelectValue placeholder={t("admin.users.selectProgram")} /></SelectTrigger>
+              <SelectContent>
+                {(programs ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </BulkRunDialog>
+      )}
+      {action === "course" && (
+        <BulkRunDialog
+          {...common}
+          title={t("bulk.users.courseTitle", { count: items.length })}
+          description={t("bulk.users.courseDesc")}
+          confirmLabel={t("bulk.users.courseConfirm", { count: items.length })}
+          canRun={!!courseId}
+          run={postBulk("/bulk/users/course", { courseId })}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="bulk-course">{t("bulk.users.course")}</Label>
+            <Select value={courseId} onValueChange={setCourseId}>
+              <SelectTrigger id="bulk-course"><SelectValue placeholder={t("bulk.users.chooseCourse")} /></SelectTrigger>
+              <SelectContent>
+                {(courses ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.code ? `${c.title} (${c.code})` : c.title}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </BulkRunDialog>
+      )}
+      {action === "delete" && (
+        <BulkRunDialog
+          {...common}
+          destructive
+          typeToConfirm
+          title={t("bulk.users.deleteTitle", { count: items.length })}
+          description={t("bulk.users.deleteDesc")}
+          confirmLabel={t("bulk.users.deleteConfirm", { count: items.length })}
+          doneLabel={t("bulk.users.deleted")}
+          run={(ids) => postBulk("/bulk/users/delete", { confirmCount: ids.length })(ids)}
+        />
+      )}
+    </>
+  );
+}
+
 function UserTable({
   role,
   search,
@@ -502,6 +651,7 @@ function UserTable({
     const name = `${u.firstName ?? ""} ${u.lastName ?? ""} ${u.email ?? ""}`.toLowerCase();
     return name.includes(search.toLowerCase());
   });
+  const selection = useBulkSelection(filtered.map((u) => u.id));
 
   const handleRoleChange = (userId: string, newRole: string) => {
     updateUserRole.mutate(
@@ -535,13 +685,19 @@ function UserTable({
   }
 
   if (filtered.length === 0) {
+    // The bulk dialog keeps its key here too, so its result stays on screen
+    // when the action (e.g. deleting everyone listed) empties the list.
     return (
-      <EmptyState
-        icon={Users}
-        title={search ? t("admin.users.noMatchTitle") : t("admin.users.noUsersTitle")}
-        description={search ? t("admin.users.noMatchDesc") : t("admin.users.noUsersDesc")}
-        className="m-4"
-      />
+      <>
+        <EmptyState
+          key="empty"
+          icon={Users}
+          title={search ? t("admin.users.noMatchTitle") : t("admin.users.noUsersTitle")}
+          description={search ? t("admin.users.noMatchDesc") : t("admin.users.noUsersDesc")}
+          className="m-4"
+        />
+        <UserBulkActions key="bulk" role={role} users={filtered as UserRow[]} selection={selection} />
+      </>
     );
   }
 
@@ -617,6 +773,10 @@ function UserTable({
     </div>
 
     {/* Phones: one card per person instead of a sideways-scrolling table */}
+    <label className="sm:hidden mt-2 flex items-center gap-3 px-4 py-2 text-sm text-muted-foreground">
+      <BulkHeaderCheckbox selection={selection} />
+      {t("bulk.bar.selectAllShown")}
+    </label>
     <ul className="sm:hidden divide-y divide-border/70 mt-2" data-testid="users-cards">
       {filtered.map((user) => {
         const name = `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.user");
@@ -624,6 +784,7 @@ function UserTable({
         return (
           <li key={user.id} className="px-4 py-3.5 space-y-3">
             <div className="flex items-center gap-3">
+              <BulkRowCheckbox selection={selection} id={user.id} name={name} />
               <Avatar className="h-10 w-10 border shrink-0">
                 <AvatarImage src={user.avatarUrl || ""} />
                 <AvatarFallback className="text-xs bg-muted text-foreground/80 font-semibold">
@@ -642,7 +803,7 @@ function UserTable({
               </div>
               <RowActions user={user} onViewDetails={open} />
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 pl-[3.25rem]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pl-[5rem]">
               {roleSelect(user, "h-9 w-36 text-xs")}
               <TestModeToggle
                 userId={user.id}
@@ -663,6 +824,7 @@ function UserTable({
     <Table className="sq-sticky-head">
       <TableHeader>
         <TableRow className="bg-muted/30">
+          <TableHead className="w-10"><BulkHeaderCheckbox selection={selection} /></TableHead>
           <TableHead className="font-semibold">{t("admin.users.colName")}</TableHead>
           <TableHead className="font-semibold">{t("admin.users.colEmail")}</TableHead>
           <TableHead className="font-semibold">{t("admin.users.colRole")}</TableHead>
@@ -673,7 +835,10 @@ function UserTable({
       </TableHeader>
       <TableBody>
         {filtered.map((user) => (
-          <TableRow key={user.id} className="hover:bg-muted/30">
+          <TableRow key={user.id} className="hover:bg-muted/30" data-state={selection.isSelected(user.id) ? "selected" : undefined}>
+            <TableCell className="w-10">
+              <BulkRowCheckbox selection={selection} id={user.id} name={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.user")} />
+            </TableCell>
             <TableCell>
               {user.role === "student" || user.role === "teacher" ? (
                 <button
@@ -728,6 +893,7 @@ function UserTable({
       </TableBody>
     </Table>
     </div>
+    <UserBulkActions key="bulk" role={role} users={filtered as UserRow[]} selection={selection} />
     <StudentDetailDialog
       studentId={viewStudentId}
       open={!!viewStudentId}
@@ -1150,9 +1316,11 @@ function InvitationsTab({
   const [showArchived, setShowArchived] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const load = () => {
+  // `quiet`: refresh in place (after a bulk action) without the loading
+  // skeleton, which would unmount the open result dialog.
+  const load = (quiet = false) => {
     let cancelled = false;
-    setLoading(true);
+    if (!quiet) setLoading(true);
     setFetchError("");
     supabase.auth.getSession().then(({ data: { session } }) => {
       fetch("/api/invitations", {
@@ -1218,6 +1386,19 @@ function InvitationsTab({
   const visible = invitations
     .filter((inv) => !roleFilter || inv.role === roleFilter)
     .filter((inv) => !hideAccepted || inv.status !== "accepted");
+  // Archived invitations only show in the main Invitations tab's "View
+  // Archived" mode; the role-filtered lists embedded in the Teachers /
+  // Students / Staff tabs always show active ones.
+  const showingArchived = !roleFilter && showArchived;
+  const shown = visible.filter((inv) => !!inv.archived === showingArchived);
+  const selection = useBulkSelection(shown.map((inv) => inv.id));
+  const [bulk, setBulk] = useState<null | "archive" | "delete">(null);
+  const [bulkItems, setBulkItems] = useState<BulkItem[]>([]);
+  const openBulk = (a: "archive" | "delete") => {
+    const emailById = new Map(shown.map((inv) => [inv.id, inv.email]));
+    setBulkItems(selection.selectedIds.map((id) => ({ id, label: emailById.get(id) ?? id })));
+    setBulk(a);
+  };
 
   if (loading) {
     return (
@@ -1235,13 +1416,38 @@ function InvitationsTab({
     );
   }
 
-  // Archived invitations only show in the main Invitations tab's "View
-  // Archived" mode; the role-filtered lists embedded in the Teachers /
-  // Students / Staff tabs always show active ones.
-  const showingArchived = !roleFilter && showArchived;
-  const shown = visible.filter((inv) => !!inv.archived === showingArchived);
+  const bulkDialog = (
+    <BulkRunDialog
+      key="bulk-dialog"
+      open={bulk !== null}
+      onOpenChange={(o) => !o && setBulk(null)}
+      items={bulkItems}
+      destructive={bulk === "delete"}
+      title={
+        bulk === "delete"
+          ? t("bulk.invitations.deleteTitle", { count: bulkItems.length })
+          : showingArchived
+            ? t("bulk.invitations.unarchiveTitle", { count: bulkItems.length })
+            : t("bulk.invitations.archiveTitle", { count: bulkItems.length })
+      }
+      description={bulk === "delete" ? t("bulk.invitations.deleteDesc") : showingArchived ? t("bulk.invitations.unarchiveDesc") : t("bulk.invitations.archiveDesc")}
+      confirmLabel={
+        bulk === "delete"
+          ? t("bulk.invitations.deleteConfirm", { count: bulkItems.length })
+          : showingArchived
+            ? t("bulk.invitations.unarchiveConfirm", { count: bulkItems.length })
+            : t("bulk.invitations.archiveConfirm", { count: bulkItems.length })
+      }
+      run={bulk === "delete" ? postBulk("/bulk/invitations/delete", {}) : postBulk("/bulk/invitations/archive", { archived: !showingArchived })}
+      onFinished={() => {
+        selection.clear();
+        load(true);
+      }}
+    />
+  );
 
-  if (shown.length === 0 && roleFilter) return null;
+  // Kept mounted (same key) when an action empties this list, so its result stays on screen.
+  if (shown.length === 0 && roleFilter) return <div>{bulkDialog}</div>;
 
   return (
     <div>
@@ -1271,6 +1477,7 @@ function InvitationsTab({
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/30">
+              <TableHead className="w-10"><BulkHeaderCheckbox selection={selection} label={t("bulk.invitations.selectAll")} /></TableHead>
               <TableHead className="font-semibold">{t("admin.users.colEmail")}</TableHead>
               <TableHead className="font-semibold">{t("admin.users.colRole")}</TableHead>
               <TableHead className="font-semibold hidden sm:table-cell">{t("admin.users.colStatus")}</TableHead>
@@ -1281,8 +1488,11 @@ function InvitationsTab({
           </TableHeader>
           <TableBody>
             {shown.map((inv) => (
-              <TableRow key={inv.id}>
-                <TableCell className="font-medium text-sm max-w-[11rem] sm:max-w-none">
+              <TableRow key={inv.id} data-state={selection.isSelected(inv.id) ? "selected" : undefined}>
+                <TableCell className="w-10 pr-0">
+                  <BulkRowCheckbox selection={selection} id={inv.id} name={inv.email} />
+                </TableCell>
+                <TableCell className="font-medium text-sm max-w-[9rem] sm:max-w-none">
                   <span className="block truncate">{inv.email}</span>
                   <span className="mt-1 block sm:hidden">{statusBadge(inv.status)}</span>
                 </TableCell>
@@ -1366,6 +1576,16 @@ function InvitationsTab({
           </TableBody>
         </Table>
       )}
+      <BulkActionBar selection={selection} label={t("bulk.invitations.barLabel")}>
+        <Button size="sm" variant="outline" className="rounded-full" onClick={() => openBulk("archive")} data-testid="bulk-invitations-archive">
+          {showingArchived ? <ArchiveRestore className="mr-1.5 h-4 w-4" /> : <Archive className="mr-1.5 h-4 w-4" />}
+          {showingArchived ? t("bulk.invitations.unarchive") : t("bulk.invitations.archive")}
+        </Button>
+        <Button size="sm" variant="destructive" className="rounded-full" onClick={() => openBulk("delete")} data-testid="bulk-invitations-delete">
+          <Trash2 className="mr-1.5 h-4 w-4" />{t("bulk.invitations.delete")}
+        </Button>
+      </BulkActionBar>
+      {bulkDialog}
     </div>
   );
 }

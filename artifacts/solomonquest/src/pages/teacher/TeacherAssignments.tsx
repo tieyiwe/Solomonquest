@@ -76,6 +76,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { ExtensionsPanel } from "@/components/assignments/ExtensionsPanel";
+import { GradeBulkActions } from "@/components/bulk/GradeBulkActions";
+import { useBulkSelection } from "@/components/bulk/useBulkSelection";
+import { BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
 import { t } from "@/i18n";
 import { formatDate, formatDateTime } from "@/i18n/format";
 
@@ -242,6 +245,7 @@ function SubmissionsPanel({
     query: { enabled: !!assignmentId },
   });
   const gradeSubmission = useGradeSubmission();
+  const selection = useBulkSelection((submissions ?? []).map((sub) => sub.id));
 
   const handleGrade = (submissionId: string, grade: number) => {
     if (!Number.isFinite(grade) || grade < 0 || (pointsPossible != null && grade > pointsPossible)) {
@@ -285,6 +289,7 @@ function SubmissionsPanel({
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-10"><BulkHeaderCheckbox selection={selection} /></TableHead>
                 <TableHead className="text-xs">{t("common.roles.student")}</TableHead>
                 <TableHead className="text-xs">{t("assignment.fileContent")}</TableHead>
                 <TableHead className="text-xs">{t("teacher.attendance.status")}</TableHead>
@@ -293,7 +298,10 @@ function SubmissionsPanel({
             </TableHeader>
             <TableBody>
               {submissions.map((sub) => (
-                <TableRow key={sub.id}>
+                <TableRow key={sub.id} data-state={selection.isSelected(sub.id) ? "selected" : undefined}>
+                  <TableCell className="w-10 py-2">
+                    <BulkRowCheckbox selection={selection} id={sub.id} name={sub.studentName || t("assignment.extensions.studentLower")} />
+                  </TableCell>
                   <TableCell className="text-sm font-medium py-2">
                     {sub.studentName || sub.studentId}
                   </TableCell>
@@ -354,6 +362,8 @@ function SubmissionsPanel({
                   <TableCell className="py-2">
                     <div className="flex items-center gap-1">
                       <Input
+                        // Remount when the saved score changes (a bulk grade) so the box shows it.
+                        key={`${sub.id}:${(sub as any).rawGrade ?? sub.grade ?? ""}`}
                         type="number"
                         aria-label={t("assignment.scoreFor", { name: sub.studentName || t("assignment.extensions.studentLower") })}
                         // The raw (pre-penalty) score — grade has any late
@@ -385,12 +395,20 @@ function SubmissionsPanel({
             </TableBody>
           </Table>
           </div>
-        ) : (
+        ) : null}
+        {submissions && submissions.length > 0 ? (
+          <GradeBulkActions
+            submissions={submissions.map((sub) => ({ id: sub.id, studentName: sub.studentName || sub.studentId }))}
+            pointsPossible={pointsPossible ?? null}
+            selection={selection}
+            onFinished={() => refetch()}
+          />
+        ) : !isLoading ? (
           <div className="text-center py-6">
             <Clock className="h-7 w-7 mx-auto text-muted-foreground/50 mb-2" />
             <p className="text-xs text-muted-foreground">{t("assignment.noSubmissions")}</p>
           </div>
-        )}
+        ) : null}
         <div className="mt-4">
           <ExtensionsPanel assignmentId={assignmentId} dueDate={dueDate} onChanged={() => refetch()} />
         </div>
