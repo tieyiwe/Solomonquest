@@ -293,8 +293,8 @@ router.patch(
         return;
       }
 
-      const { name } = req.body as { name?: string };
-      const trimmed = (name ?? "").trim();
+      const { name } = (req.body ?? {}) as { name?: unknown };
+      const trimmed = typeof name === "string" ? name.trim() : "";
       if (!trimmed || trimmed.length > 40) {
         res.status(400).json({ error: "Name must be 1-40 characters" });
         return;
