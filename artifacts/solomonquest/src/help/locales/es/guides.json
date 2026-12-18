@@ -2089,7 +2089,6 @@
 "Write": "Escribir",
 "Lesson content": "Contenido de la lección",
 "Video URL (optional)": "URL del video (opcional)",
-"YouTube, Vimeo or a direct .mp4 link": "YouTube, Vimeo o un enlace .mp4 directo",
 "Lesson published": "Lección publicada",
 "Factoring": "Factorización",
 "Today we factor x² + bx + c…": "Hoy factorizamos x² + bx + c…",
@@ -2188,9 +2187,7 @@
 "Assignments → New Assignment → Assignment Type": "Tareas → Nueva tarea → Tipo de tarea",
 "Go to Assignments and tap New Assignment.": "Ve a Tareas y toca Nueva tarea.",
 "Choose the video type": "Elige el tipo video",
-"Under Assignment Type, choose the video option and paste the Video URL (a direct .mp4 link or hosted video).": "En Tipo de tarea, elige la opción de video y pega la URL del video (enlace .mp4 directo o video alojado).",
 "Require full watch": "Exige verlo completo",
-"Turn on Require full watch. Students can't skip ahead, and Submit stays locked until the video ends.": "Activa Exigir ver completo. Los estudiantes no pueden adelantar y Enviar queda bloqueado hasta que termine el video.",
 "Finish as usual": "Termina como siempre",
 "Add the title, due date and points, then tap Create Assignment.": "Agrega el título, la fecha y los puntos, y toca Crear tarea.",
 "Keep videos short. Students on phones will thank you.": "Haz videos cortos. Los estudiantes con teléfono te lo agradecerán.",
@@ -2598,5 +2595,12 @@
 "Not marked": "Sin marcar",
 "Checked in 9:31 AM": "Se registró a las 9:31",
 "Absent": "Ausente",
-"Marked by you 9:40 AM": "Marcado por ti a las 9:40"
+"Marked by you 9:40 AM": "Marcado por ti a las 9:40",
+"Paste a YouTube or Google Drive link": "Pega un enlace de YouTube o Google Drive",
+"youtube": "youtube",
+"unlisted": "no listado",
+"google drive": "google drive",
+"Under Assignment Type, choose the video option and paste the video link: YouTube (Unlisted) or Google Drive (Anyone with the link). A preview shows what students will see.": "En Tipo de tarea, elige la opción de video y pega el enlace: YouTube (No listado) o Google Drive (Cualquier persona con el enlace). Una vista previa muestra lo que verán los estudiantes.",
+"On YouTube: Upload, set Visibility to Unlisted, then Share and copy the link.": "En YouTube: sube el video, pon la Visibilidad en No listado y luego Compartir y copia el enlace.",
+"Turn on Require full watch. With YouTube, students can't skip ahead and Submit stays locked until they have watched it. Google Drive can't report watching, so students confirm they watched once the video's length has passed: use YouTube for required videos.": "Activa Exigir ver completo. Con YouTube, los estudiantes no pueden adelantar y Entregar queda bloqueado hasta que lo hayan visto. Google Drive no informa lo visto, así que los estudiantes confirman que lo vieron cuando pasa la duración del video: usa YouTube para videos obligatorios."
 }

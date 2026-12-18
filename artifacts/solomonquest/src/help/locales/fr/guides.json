@@ -2089,7 +2089,6 @@
 "Write": "Écrire",
 "Lesson content": "Contenu de la leçon",
 "Video URL (optional)": "URL de la vidéo (facultatif)",
-"YouTube, Vimeo or a direct .mp4 link": "YouTube, Vimeo ou un lien .mp4 direct",
 "Lesson published": "Leçon publiée",
 "Factoring": "Factorisation",
 "Today we factor x² + bx + c…": "Aujourd'hui, on factorise x² + bx + c…",
@@ -2188,9 +2187,7 @@
 "Assignments → New Assignment → Assignment Type": "Devoirs → Nouveau devoir → Type de devoir",
 "Go to Assignments and tap New Assignment.": "Allez dans Devoirs et touchez Nouveau devoir.",
 "Choose the video type": "Choisissez le type vidéo",
-"Under Assignment Type, choose the video option and paste the Video URL (a direct .mp4 link or hosted video).": "Sous Type de devoir, choisissez l'option vidéo et collez l'URL de la vidéo (lien .mp4 direct ou vidéo hébergée).",
 "Require full watch": "Exigez le visionnage complet",
-"Turn on Require full watch. Students can't skip ahead, and Submit stays locked until the video ends.": "Activez Visionnage complet obligatoire. Les élèves ne peuvent pas avancer, et Envoyer reste bloqué jusqu'à la fin de la vidéo.",
 "Finish as usual": "Terminez comme d'habitude",
 "Add the title, due date and points, then tap Create Assignment.": "Ajoutez le titre, la date et les points, puis touchez Créer le devoir.",
 "Keep videos short. Students on phones will thank you.": "Gardez des vidéos courtes. Les élèves sur téléphone vous remercieront.",
@@ -2598,5 +2595,12 @@
 "Not marked": "Non noté",
 "Checked in 9:31 AM": "Pointé à 9 h 31",
 "Absent": "Absent",
-"Marked by you 9:40 AM": "Noté par vous à 9 h 40"
+"Marked by you 9:40 AM": "Noté par vous à 9 h 40",
+"Paste a YouTube or Google Drive link": "Collez un lien YouTube ou Google Drive",
+"youtube": "youtube",
+"unlisted": "non répertoriée",
+"google drive": "google drive",
+"Under Assignment Type, choose the video option and paste the video link: YouTube (Unlisted) or Google Drive (Anyone with the link). A preview shows what students will see.": "Sous Type de devoir, choisissez l'option vidéo et collez le lien de la vidéo : YouTube (Non répertoriée) ou Google Drive (Tous les utilisateurs disposant du lien). Un aperçu montre ce que verront les élèves.",
+"On YouTube: Upload, set Visibility to Unlisted, then Share and copy the link.": "Sur YouTube : mettez la vidéo en ligne, réglez la Visibilité sur Non répertoriée, puis Partager et copiez le lien.",
+"Turn on Require full watch. With YouTube, students can't skip ahead and Submit stays locked until they have watched it. Google Drive can't report watching, so students confirm they watched once the video's length has passed: use YouTube for required videos.": "Activez Exiger le visionnage complet. Avec YouTube, les élèves ne peuvent pas avancer et Envoyer reste verrouillé tant qu'ils n'ont pas regardé la vidéo. Google Drive ne transmet pas le visionnage : les élèves confirment l'avoir regardée une fois la durée de la vidéo écoulée. Utilisez YouTube pour les vidéos obligatoires."
 }

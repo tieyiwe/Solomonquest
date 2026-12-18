@@ -61,13 +61,11 @@
     "typeStandard": "Kawaida",
     "typeVideo": "Kutazama video",
     "videoUrl": "URL ya video *",
-    "videoUrlPlaceholder": "https://... (kiungo cha moja kwa moja cha .mp4, au URL ya video iliyopangishwa)",
-    "videoUrlHint": "Tumia URL ya moja kwa moja ya faili la video (mf. kutoka Supabase Storage). Kuzuia kuruka mbele hufanya kazi vizuri zaidi kwa viungo vya .mp4 vya moja kwa moja.",
     "videoLength": "Urefu wa video",
     "readingLength": "Inasoma urefu wa video",
     "lengthRead": "Umesomwa kutoka faili la video. Maendeleo ya wanafunzi hukaguliwa dhidi ya urefu huu.",
-    "lengthError": "Imeshindwa kusoma urefu kutoka kiungo hiki (kurasa zilizopangishwa na baadhi ya faili huzuia). Uandike, mf. 12:30.",
-    "lengthAuto": "Hujazwa kiotomatiki kutoka faili la video. Maendeleo ya wanafunzi hukaguliwa dhidi ya urefu huu.",
+    "lengthError": "Imeshindwa kusoma urefu kutoka kiungo hiki. Uandike, mf. 12:30.",
+    "lengthAuto": "Hujazwa kiotomatiki kutoka kwenye video inapowezekana. Maendeleo ya wanafunzi hukaguliwa dhidi ya urefu huu.",
     "requireFullWatch": "Lazimisha kutazama yote",
     "requireFullWatchHint": "Wanafunzi hawawezi kuruka mbele wala kuendelea hadi video iishe",
     "titleLabel": "Kichwa *",
@@ -97,7 +95,10 @@
     "errPoints": "Alama lazima ziwe namba kamili kuanzia 0 hadi 10,000.",
     "pointsFromRubric": "Huwekwa na jumla ya rubriki.",
     "publishLabel": "Imechapishwa",
-    "publishHint": "Wanafunzi wanaona kazi zilizochapishwa na wanaarifiwa kila moja inapofunguliwa (mara moja kama hakuna tarehe ya kuanza)."
+    "publishHint": "Wanafunzi wanaona kazi zilizochapishwa na wanaarifiwa kila moja inapofunguliwa (mara moja kama hakuna tarehe ya kuanza).",
+    "errDriveLength": "Andika urefu wa video: Google Drive haiwezi kuuripoti, na wanafunzi huthibitisha kutazama baada ya muda huo kupita.",
+    "lengthFromPlayer": "Imesomwa kutoka kicheza video cha YouTube. Maendeleo ya wanafunzi hukaguliwa dhidi ya urefu huu.",
+    "lengthDrive": "Google Drive haiwezi kuripoti urefu. Uandike, mf. 12:30: wanafunzi wanaweza kuthibitisha kutazama baada ya muda huo kupita."
   },
   "list": {
     "video": "Video",

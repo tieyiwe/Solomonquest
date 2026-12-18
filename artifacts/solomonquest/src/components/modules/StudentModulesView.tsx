@@ -347,7 +347,8 @@ function LessonReader({
   };
 
   const video = lesson?.videoUrl ? parseVideoUrl(lesson.videoUrl) : null;
-  const mustWatch = !!lesson?.requireVideoWatch && video?.kind === "file";
+  // YouTube and direct files are followed; Drive asks the student to confirm.
+  const mustWatch = !!lesson?.requireVideoWatch && !!video && video.kind !== "unsupported";
   const canComplete = !mustWatch || watched;
 
   return (
@@ -380,6 +381,7 @@ function LessonReader({
           {lesson.videoUrl && (
             <LessonVideo
               url={lesson.videoUrl}
+              title={lesson.title}
               requireWatch={mustWatch}
               onWatched={
                 mustWatch

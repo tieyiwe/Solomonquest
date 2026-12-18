@@ -61,13 +61,11 @@
     "typeStandard": "Padrão",
     "typeVideo": "Assistir a vídeo",
     "videoUrl": "URL do vídeo *",
-    "videoUrlPlaceholder": "https://... (link direto .mp4 ou URL de vídeo hospedado)",
-    "videoUrlHint": "Use a URL direta de um arquivo de vídeo (ex.: do Supabase Storage). O bloqueio de avanço funciona melhor com links .mp4 diretos.",
     "videoLength": "Duração do vídeo",
     "readingLength": "Lendo a duração do vídeo",
     "lengthRead": "Lida do arquivo de vídeo. O progresso dos alunos é verificado com base nessa duração.",
-    "lengthError": "Não foi possível ler a duração deste link (páginas hospedadas e alguns arquivos bloqueiam). Digite-a, ex.: 12:30.",
-    "lengthAuto": "Preenchida automaticamente a partir do arquivo de vídeo. O progresso dos alunos é verificado com base nessa duração.",
+    "lengthError": "Não foi possível ler a duração deste link. Digite-a, ex.: 12:30.",
+    "lengthAuto": "Preenchida automaticamente a partir do vídeo quando possível. O progresso dos alunos é verificado com base nessa duração.",
     "requireFullWatch": "Exigir que assista ao vídeo inteiro",
     "requireFullWatchHint": "Os alunos não podem avançar nem continuar até o vídeo terminar",
     "titleLabel": "Título *",
@@ -97,7 +95,10 @@
     "errPoints": "Os pontos devem ser um número inteiro de 0 a 10.000.",
     "pointsFromRubric": "Definido pelo total da rubrica.",
     "publishLabel": "Publicada",
-    "publishHint": "Os alunos veem as tarefas publicadas e são avisados quando cada uma abre (na hora, se não houver data de início)."
+    "publishHint": "Os alunos veem as tarefas publicadas e são avisados quando cada uma abre (na hora, se não houver data de início).",
+    "errDriveLength": "Informe a duração do vídeo: o Google Drive não a informa, e os alunos confirmam que assistiram depois que esse tempo passar.",
+    "lengthFromPlayer": "Lida do player do YouTube. O progresso dos alunos é verificado com base nessa duração.",
+    "lengthDrive": "O Google Drive não informa a duração. Digite-a, ex.: 12:30: os alunos podem confirmar que assistiram depois que esse tempo passar."
   },
   "list": {
     "video": "Vídeo",
