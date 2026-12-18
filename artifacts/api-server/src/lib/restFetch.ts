@@ -14,16 +14,53 @@
  *     into several requests over chunks of its largest in.() list, and the
  *     results are merged (re-sorted when the query has an order).
  *
+ *  3. Malformed filter values. A filter whose value Postgres can't read for
+ *     the column's type (a non-uuid id in ?courseId=, '' for a user with no
+ *     school) failed the whole query with 22P02 and the route answered 500.
+ *     No row can match such a value, so reads/updates/deletes answer "no
+ *     rows" instead (and .single() its usual "0 rows" error).
+ *
  * Only plain table reads/writes are touched: single-object reads
  * (.single()), explicit .limit()/.range(), HEAD counts, CSV and RPC calls
  * go straight through.
  */
+
+import { logger } from "./logger";
 
 const MAX_ROWS = Number(process.env.SUPABASE_MAX_ROWS ?? 1000) || 1000;
 const MAX_URL = 6000;
 const MAX_PAGES = 200;
 
 type Json = Record<string, unknown>;
+
+/** fetch(), answering "no rows" when Postgres rejects a filter value as malformed (22P02). */
+async function fetchRest(input: string | URL | Request, init: RequestInit, method: string): Promise<Response> {
+  const res = await fetch(input, init);
+  if (res.status !== 400) return res;
+  const text = await res.text();
+  let code: string | undefined;
+  try {
+    code = (JSON.parse(text) as { code?: string }).code;
+  } catch {
+    /* not JSON */
+  }
+  if (code !== "22P02") return new Response(text, { status: res.status, statusText: res.statusText, headers: res.headers });
+  logger.warn({ path: new URL(typeof input === "string" ? input : input instanceof URL ? input : input.url).pathname, method }, "[rest] malformed filter value; answering no rows");
+  const headers = new Headers(init.headers);
+  const accept = headers.get("accept") ?? "";
+  const out = new Headers({ "content-type": "application/json; charset=utf-8", "content-range": "*/0" });
+  if (method === "GET" && accept.includes("vnd.pgrst.object")) {
+    return new Response(
+      JSON.stringify({ code: "PGRST116", details: "The result contains 0 rows", hint: null, message: "JSON object requested, multiple (or no) rows returned" }),
+      { status: 406, statusText: "Not Acceptable", headers: out }
+    );
+  }
+  if (method === "HEAD") return new Response(null, { status: 200, statusText: "OK", headers: out });
+  if (method === "GET" || (headers.get("prefer") ?? "").includes("return=representation")) {
+    return new Response("[]", { status: 200, statusText: "OK", headers: out });
+  }
+  return new Response(null, { status: 204, statusText: "No Content", headers: out });
+}
 
 function parseInList(value: string): { prefix: string; items: string[] } | null {
   const m = /^(in)\.\((.*)\)$/s.exec(value);
@@ -126,7 +163,7 @@ function jsonResponse(first: Response, rows: unknown[], total: number | null): R
 
 /** A GET read, paged past the max-rows cap. */
 async function fetchAllPages(url: URL, init: RequestInit): Promise<{ res: Response; rows?: unknown[]; total: number | null }> {
-  const first = await fetch(url, init);
+  const first = await fetchRest(url, init, "GET");
   if (!first.ok) return { res: first, total: null };
   const body = await first.text();
   let rows: unknown;
@@ -142,7 +179,7 @@ async function fetchAllPages(url: URL, init: RequestInit): Promise<{ res: Respon
     const next = new URL(url.toString());
     next.searchParams.set("limit", String(MAX_ROWS));
     next.searchParams.set("offset", String(n * MAX_ROWS));
-    const r = await fetch(next, init);
+    const r = await fetchRest(next, init, "GET");
     if (!r.ok) return { res: r, total: null };
     page = (await r.json()) as unknown[];
     all.push(...page);
@@ -167,14 +204,14 @@ export async function restFetch(input: string | URL | Request, init: RequestInit
     !accept.includes("vnd.pgrst") &&
     !accept.includes("text/csv");
   const parts = splitUrl(url);
-  if (!parts && !pageable) return fetch(input, init);
+  if (!parts && !pageable) return fetchRest(input, init, method);
 
   if (method === "HEAD") {
     // A count over a long id list: add up the chunks' counts.
     let total: number | null = 0;
     let last: Response | null = null;
     for (const part of parts!) {
-      const r = await fetch(part, init);
+      const r = await fetchRest(part, init, method);
       if (!r.ok) return r;
       const t = totalFrom(r);
       total = total !== null && t !== null ? total + t : null;
@@ -190,7 +227,7 @@ export async function restFetch(input: string | URL | Request, init: RequestInit
     let last: Response | null = null;
     const rows: unknown[] = [];
     for (const part of parts!) {
-      const r = await fetch(part, init);
+      const r = await fetchRest(part, init, method);
       if (!r.ok) return r;
       const text = await r.text();
       if (text) {
@@ -211,7 +248,7 @@ export async function restFetch(input: string | URL | Request, init: RequestInit
   const all: unknown[] = [];
   let total: number | null = 0;
   for (const u of urls) {
-    const got = pageable ? await fetchAllPages(u, init) : { res: await fetch(u, init), total: null as number | null };
+    const got = pageable ? await fetchAllPages(u, init) : { res: await fetchRest(u, init, method), total: null as number | null };
     if (!got.res.ok) return got.res;
     let rows = got.rows;
     if (!rows) {
