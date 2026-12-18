@@ -79,7 +79,7 @@ export function FloatingDock({ bottomNav = true }: { bottomNav?: boolean } = {})
         data-testid="dock-tab"
         className={cn(
           "relative flex h-14 w-3 items-center justify-center rounded-l-lg bg-gold text-gold-foreground shadow-md transition-opacity duration-200 motion-reduce:transition-none",
-          "after:absolute after:-left-5 after:-inset-y-2 after:right-0 after:content-['']",
+          "after:absolute after:-left-7 after:-inset-y-2 after:right-0 after:content-['']",
           open && "opacity-0 pointer-events-none",
         )}
       >

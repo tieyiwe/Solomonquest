@@ -59,7 +59,14 @@
     "assignment": "Devoir",
     "noGrades": "Aucune note pour l'instant.",
     "viewTranscript": "Voir le relevé complet",
-    "quickLinks": "Accès rapides"
+    "quickLinks": "Accès rapides",
+    "upNext": "À faire ensuite",
+    "allAssignments": "Tous les devoirs",
+    "upNextError": "Impossible de charger ce qui est à rendre.",
+    "openAssignments": "Ouvrir les devoirs",
+    "upNextEmpty": "Rien n'attend d'être rendu.",
+    "moreDue_one": "Encore {{count}} à faire",
+    "moreDue_other": "Encore {{count}} à faire"
   },
   "backToDashboard": "Retour au tableau de bord",
   "assignments": {
@@ -144,7 +151,17 @@
     "fileRejected": "Ce type de fichier ne peut pas être envoyé. Utilisez un document ou une image.",
     "openHandout": "Ouvrir le document joint",
     "resubmit": "Renvoyer",
-    "teacherFeedback": "Commentaire de l'enseignant"
+    "teacherFeedback": "Commentaire de l'enseignant",
+    "chooseFile": "Choisir un fichier",
+    "chooseFileHint": "Photo, PDF ou document · {{max}} max.",
+    "takePhoto": "Prendre une photo",
+    "takePhotoHint": "Utiliser l'appareil photo",
+    "uploadingPct": "Envoi… {{pct}} %",
+    "uploadOffline": "Vous êtes hors ligne. Connectez-vous à Internet, puis réessayez.",
+    "submitOffline": "Vous êtes hors ligne : rien n'a été envoyé. Votre travail est toujours là — renvoyez-le une fois connecté.",
+    "submittedFile": "Fichier envoyé : {{name}}",
+    "draftKept": "Votre note est conservée sur cet appareil jusqu'à l'envoi.",
+    "longAnswerHint": "Les longues réponses sont plus faciles à taper sur le clavier d'un ordinateur. Vous pouvez aussi l'écrire dans un document et joindre le fichier ici."
   },
   "course": {
     "noResources": "Aucune ressource pour l'instant",
@@ -295,7 +312,32 @@
     "resume": "Reprendre le quiz",
     "saving": "Enregistrement…",
     "saved": "Réponses enregistrées",
-    "saveFailed": "Non enregistré — vérifiez votre connexion"
+    "saveFailed": "Non enregistré — vérifiez votre connexion",
+    "timeLeft": "Temps restant :",
+    "laptopLong_one": "Ce quiz dure {{count}} minute — un ordinateur rend la lecture et la saisie plus faciles.",
+    "laptopLong_other": "Ce quiz dure {{count}} minutes — un ordinateur rend la lecture et la saisie plus faciles.",
+    "laptopMany_one": "Ce quiz compte {{count}} question — un plus grand écran facilite la navigation entre elles.",
+    "laptopMany_other": "Ce quiz compte {{count}} questions — un plus grand écran facilite la navigation entre elles.",
+    "laptopEssay": "Ce quiz comporte des réponses rédigées — elles sont plus faciles à taper sur le clavier d'un ordinateur.",
+    "submitOffline": "Vous êtes hors ligne : le quiz n'a pas été envoyé. Vos réponses sont conservées — renvoyez-le une fois connecté.",
+    "oneMinuteLeft": "Plus qu'une minute. Vos réponses seront envoyées à la fin du temps.",
+    "fiveMinutesLeft": "Plus que 5 minutes.",
+    "backToQuizzes": "Retour aux quiz",
+    "autosaveNote": "Vos réponses sont enregistrées automatiquement. Si la connexion est coupée, rouvrez le quiz pour reprendre là où vous en étiez.",
+    "offlineSaved": "Hors ligne — réponses conservées sur cet appareil",
+    "goToAnswered": "Question {{n}}, répondue",
+    "goToUnanswered": "Question {{n}}, sans réponse",
+    "unansweredNote_one": "{{count}} question est encore sans réponse. Touchez un numéro ci-dessus pour y revenir.",
+    "unansweredNote_other": "{{count}} questions sont encore sans réponse. Touchez un numéro ci-dessus pour y revenir.",
+    "finishEarly": "Terminer et envoyer maintenant",
+    "confirmTitle": "Envoyer votre quiz ?",
+    "confirmUnanswered_one": "{{count}} sans réponse",
+    "confirmUnanswered_other": "{{count}} sans réponse",
+    "confirmBody": "Vous ne pourrez plus modifier vos réponses après l'envoi.",
+    "keepWorking": "Continuer",
+    "leaveTitle": "Quitter le quiz ?",
+    "leaveBody": "Vos réponses sont enregistrées et vous pourrez revenir terminer, mais le chronomètre continue de tourner.",
+    "leave": "Quitter le quiz"
   },
   "transcript": {
     "loadFailedStatus": "Impossible de charger le relevé ({{status}})",
@@ -363,5 +405,9 @@
       "revoked": "Code de partage révoqué",
       "revokeFailed": "Impossible de révoquer le code. Veuillez réessayer."
     }
+  },
+  "desktopHint": {
+    "title": "Plus simple sur un ordinateur",
+    "continueOnPhone": "Continuer sur le téléphone"
   }
 }

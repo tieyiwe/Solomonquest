@@ -177,26 +177,26 @@ export default function StudentTuition() {
               const fullyPaid = p.installments.length ? !nextUnpaid : p.status === "paid";
               return (
                 <Card key={p.id}>
-                  <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
-                    <div>
+                  <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0 p-4 sm:p-6">
+                    <div className="min-w-0">
                       <CardTitle className="text-base">
                         {p.paymentMethod === "installments" ? t("student.tuition.installmentPlan", { count: p.installmentCount ?? p.installments.length }) : t("student.tuition.title")}
                       </CardTitle>
                       <p className="text-sm text-muted-foreground">{t("student.tuition.amountStarted", { amount: money(p.amountCents, p.currency), date: safeDate(p.createdAt) })}</p>
                     </div>
                     {fullyPaid ? (
-                      <Badge className="bg-success/10 text-success">{t("student.tuition.paidInFull")}</Badge>
+                      <Badge className="bg-success/10 text-success self-start sm:self-auto">{t("student.tuition.paidInFull")}</Badge>
                     ) : !canPayOnline ? (
-                      <Badge variant="outline" className="shrink-0">{t("student.tuition.payDirectly")}</Badge>
+                      <Badge variant="outline" className="shrink-0 self-start sm:self-auto">{t("student.tuition.payDirectly")}</Badge>
                     ) : (
-                      <Button onClick={() => payNext(p.id)} disabled={payingId !== null} className="gap-2 shrink-0">
+                      <Button onClick={() => payNext(p.id)} disabled={payingId !== null} className="gap-2 shrink-0 w-full sm:w-auto min-h-11 sm:min-h-9">
                         {payingId === p.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
                         {nextUnpaid ? t("student.tuition.payAmount", { amount: money(remainingById.get(nextUnpaid.id)?.remainingCents ?? nextUnpaid.amountCents, p.currency) }) : t("student.tuition.payNow")}
                       </Button>
                     )}
                   </CardHeader>
                   {p.installments.length > 0 && (
-                    <CardContent>
+                    <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
                       <div className="divide-y rounded-md border">
                         {p.installments.map((i) => (
                           <div key={i.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-sm">

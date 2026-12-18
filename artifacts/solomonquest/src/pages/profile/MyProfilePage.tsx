@@ -259,7 +259,7 @@ function LanguageCard() {
               disabled={saving}
               onChange={(e) => void change(e.target.value as Locale)}
               translate="no"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
             >
               {languages.map((l) => (
                 <option key={l.code} value={l.code} lang={l.bcp47}>
@@ -404,7 +404,7 @@ function ProfileForm() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
-              className="absolute -bottom-1 -right-1 h-9 w-9 sm:h-7 sm:w-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md hover:opacity-90 disabled:opacity-60"
+              className="absolute -bottom-1 -right-1 h-10 w-10 sm:h-7 sm:w-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md hover:opacity-90 disabled:opacity-60"
               title={t("profile.picture.change")}
               aria-label={t("profile.picture.change")}
             >

@@ -59,7 +59,14 @@
     "assignment": "Tarefa",
     "noGrades": "Nenhuma nota ainda.",
     "viewTranscript": "Ver histórico completo",
-    "quickLinks": "Atalhos"
+    "quickLinks": "Atalhos",
+    "upNext": "A seguir",
+    "allAssignments": "Todas as tarefas",
+    "upNextError": "Não foi possível carregar o que está para entregar.",
+    "openAssignments": "Abrir tarefas",
+    "upNextEmpty": "Nada esperando para ser entregue.",
+    "moreDue_one": "Mais {{count}} para fazer",
+    "moreDue_other": "Mais {{count}} para fazer"
   },
   "backToDashboard": "Voltar ao painel",
   "assignments": {
@@ -144,7 +151,17 @@
     "fileRejected": "Este tipo de arquivo não pode ser enviado. Use um documento ou uma imagem.",
     "openHandout": "Abrir o material anexado",
     "resubmit": "Reenviar",
-    "teacherFeedback": "Comentário do professor"
+    "teacherFeedback": "Comentário do professor",
+    "chooseFile": "Escolher um arquivo",
+    "chooseFileHint": "Foto, PDF ou documento · até {{max}}",
+    "takePhoto": "Tirar uma foto",
+    "takePhotoHint": "Usar a câmera",
+    "uploadingPct": "Enviando… {{pct}}%",
+    "uploadOffline": "Você está sem internet. Conecte-se e tente novamente.",
+    "submitOffline": "Você está sem internet, então nada foi enviado. Seu trabalho continua aqui — envie de novo quando estiver conectado.",
+    "submittedFile": "Arquivo enviado: {{name}}",
+    "draftKept": "Sua nota fica guardada neste aparelho até você enviar.",
+    "longAnswerHint": "Respostas longas são mais fáceis de digitar no teclado de um notebook. Você também pode escrever em um documento e anexar o arquivo aqui."
   },
   "course": {
     "noResources": "Nenhum material ainda",
@@ -295,7 +312,32 @@
     "resume": "Retomar quiz",
     "saving": "Salvando…",
     "saved": "Respostas salvas",
-    "saveFailed": "Não salvo — verifique sua conexão"
+    "saveFailed": "Não salvo — verifique sua conexão",
+    "timeLeft": "Tempo restante:",
+    "laptopLong_one": "Este questionário dura {{count}} minuto — no notebook é mais fácil ler e digitar.",
+    "laptopLong_other": "Este questionário dura {{count}} minutos — no notebook é mais fácil ler e digitar.",
+    "laptopMany_one": "Este questionário tem {{count}} pergunta — numa tela maior é mais fácil navegar entre elas.",
+    "laptopMany_other": "Este questionário tem {{count}} perguntas — numa tela maior é mais fácil navegar entre elas.",
+    "laptopEssay": "Este questionário tem respostas escritas — é mais fácil digitá-las no teclado de um notebook.",
+    "submitOffline": "Você está sem internet, então o questionário não foi enviado. Suas respostas estão guardadas — envie de novo quando estiver conectado.",
+    "oneMinuteLeft": "Falta 1 minuto. Suas respostas serão enviadas quando o tempo acabar.",
+    "fiveMinutesLeft": "Faltam 5 minutos.",
+    "backToQuizzes": "Voltar aos questionários",
+    "autosaveNote": "Suas respostas são salvas automaticamente. Se a conexão cair, abra o questionário de novo para continuar de onde parou.",
+    "offlineSaved": "Sem internet — respostas guardadas neste aparelho",
+    "goToAnswered": "Pergunta {{n}}, respondida",
+    "goToUnanswered": "Pergunta {{n}}, sem resposta",
+    "unansweredNote_one": "{{count}} pergunta ainda está sem resposta. Toque em um número acima para voltar a ela.",
+    "unansweredNote_other": "{{count}} perguntas ainda estão sem resposta. Toque em um número acima para voltar a elas.",
+    "finishEarly": "Terminar e enviar agora",
+    "confirmTitle": "Enviar o questionário?",
+    "confirmUnanswered_one": "{{count}} sem resposta",
+    "confirmUnanswered_other": "{{count}} sem resposta",
+    "confirmBody": "Depois de enviar, não é possível alterar as respostas.",
+    "keepWorking": "Continuar respondendo",
+    "leaveTitle": "Sair do questionário?",
+    "leaveBody": "Suas respostas estão salvas e você pode voltar para terminar, mas o cronômetro continua correndo.",
+    "leave": "Sair do questionário"
   },
   "transcript": {
     "loadFailedStatus": "Não foi possível carregar o histórico ({{status}})",
@@ -363,5 +405,9 @@
       "revoked": "Código revogado",
       "revokeFailed": "Não foi possível revogar o código. Tente novamente."
     }
+  },
+  "desktopHint": {
+    "title": "Mais fácil no notebook",
+    "continueOnPhone": "Continuar no celular"
   }
 }

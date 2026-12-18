@@ -67,5 +67,6 @@
     "driveStep3": "Nakili kiungo na ukibandike hapa",
     "preview": "Onyesho la awali",
     "savedLegacy": "Kiungo hiki kilihifadhiwa awali na bado kinafanya kazi kwa wanafunzi. Ili kukibadilisha, bandika kiungo cha YouTube (haijaorodheshwa) au Google Drive."
-  }
+  },
+  "resumed": "Imeendelea kutoka {{time}}"
 }

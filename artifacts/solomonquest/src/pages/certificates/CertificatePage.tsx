@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Copy, Download, ShieldCheck, ShieldOff } from "lucide-react";
+import { ArrowLeft, Copy, Download, Share2, ShieldCheck, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -63,6 +63,16 @@ export default function CertificatePage() {
     );
   };
 
+  // Phones (and some computers) have a native share sheet: send the
+  // verification link straight to a messaging app or email.
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const shareLink = () => {
+    if (!cert) return;
+    navigator.share({ title: awardName(cert), url: verifyUrlFor(cert.verificationCode) }).catch(() => {
+      /* dismissed */
+    });
+  };
+
   return (
     <div className="min-h-screen bg-muted/40">
       <style>{PRINT_CSS}</style>
@@ -72,6 +82,11 @@ export default function CertificatePage() {
             <Link href={back}><ArrowLeft className="mr-1.5 h-4 w-4" /> {t("common.back")}</Link>
           </Button>
           <div className="ml-auto flex flex-wrap gap-2">
+            {canShare && (
+              <Button variant="outline" size="sm" onClick={shareLink} disabled={!cert} data-testid="share-certificate">
+                <Share2 className="mr-1.5 h-4 w-4" aria-hidden="true" /> {t("common.share")}
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={copyLink} disabled={!cert}>
               <Copy className="mr-1.5 h-4 w-4" /> {t("verify.certPage.copyLink")}
             </Button>

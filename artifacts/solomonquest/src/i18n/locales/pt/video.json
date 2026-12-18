@@ -67,5 +67,6 @@
     "driveStep3": "Copiar link e cole aqui",
     "preview": "Pré-visualização",
     "savedLegacy": "Este link foi salvo antes e ainda funciona para os alunos. Para trocá-lo, cole um link do YouTube (não listado) ou do Google Drive."
-  }
+  },
+  "resumed": "Retomado em {{time}}"
 }

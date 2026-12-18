@@ -324,7 +324,7 @@ const ConversationRow = memo(function ConversationRow({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 md:h-8 md:w-8 inline-flex items-center justify-center rounded-lg text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              className="absolute right-1 top-1/2 -translate-y-1/2 h-10 w-10 md:h-8 md:w-8 inline-flex items-center justify-center rounded-lg text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
               aria-label={t("chat.list.optionsFor", { name: ch.name })}
             >
               <MoreHorizontal className="w-4 h-4" />
@@ -386,13 +386,13 @@ function Section({
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
   return (
     <section className="mb-2" aria-labelledby={`sec-${id}`}>
-      <div className="flex items-center justify-between px-2 h-9">
+      <div className="flex items-center justify-between px-2 h-10 md:h-9">
         <button
           type="button"
           id={`sec-${id}`}
           onClick={() => setCollapsed((v) => !v)}
           aria-expanded={!collapsed}
-          className="flex items-center gap-1 h-8 px-1 rounded-md text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/60 hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="flex items-center gap-1 h-10 md:h-8 px-1 rounded-md text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/60 hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           {collapsed ? <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />}
           {label}
@@ -483,7 +483,7 @@ export function ConversationList({
 
   const rowProps = { currentUserId, onSelect };
   const newBtn =
-    "h-8 w-8 inline-flex items-center justify-center rounded-md text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring";
+    "h-10 w-10 md:h-8 md:w-8 inline-flex items-center justify-center rounded-md text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring";
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-sidebar text-sidebar-foreground">
@@ -520,7 +520,7 @@ export function ConversationList({
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-sidebar-foreground/55" aria-hidden="true" />
           <input
             type="search"
-            className="w-full h-10 pl-9 pr-9 text-[15px] md:text-sm rounded-xl bg-sidebar-accent border border-sidebar-border text-sidebar-accent-foreground placeholder:text-sidebar-foreground/55 focus:outline-none focus:ring-2 focus:ring-sidebar-ring/60 [&::-webkit-search-cancel-button]:hidden"
+            className="w-full h-10 pl-9 pr-9 text-base md:text-sm rounded-xl bg-sidebar-accent border border-sidebar-border text-sidebar-accent-foreground placeholder:text-sidebar-foreground/55 focus:outline-none focus:ring-2 focus:ring-sidebar-ring/60 [&::-webkit-search-cancel-button]:hidden"
             placeholder={t("chat.list.searchPlaceholder")}
             aria-label={t("chat.list.searchPlaceholder")}
             value={query}
@@ -536,7 +536,7 @@ export function ConversationList({
           {query && (
             <button
               type="button"
-              className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 inline-flex items-center justify-center rounded-lg text-sidebar-foreground/60 hover:text-sidebar-accent-foreground"
+              className="absolute right-0 top-1/2 -translate-y-1/2 h-10 w-10 md:right-1 md:h-8 md:w-8 inline-flex items-center justify-center rounded-lg text-sidebar-foreground/60 hover:text-sidebar-accent-foreground"
               onClick={() => setQuery("")}
               aria-label={t("chat.list.clearSearch")}
             >

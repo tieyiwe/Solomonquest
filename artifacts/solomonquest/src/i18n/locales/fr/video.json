@@ -67,5 +67,6 @@
     "driveStep3": "Copier le lien et collez-le ici",
     "preview": "Aperçu",
     "savedLegacy": "Ce lien a été enregistré plus tôt et fonctionne toujours pour les élèves. Pour le changer, collez un lien YouTube (non répertoriée) ou Google Drive."
-  }
+  },
+  "resumed": "Reprise à {{time}}"
 }

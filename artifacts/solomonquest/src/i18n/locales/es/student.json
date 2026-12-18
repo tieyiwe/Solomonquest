@@ -59,7 +59,14 @@
     "assignment": "Tarea",
     "noGrades": "Aún no hay calificaciones.",
     "viewTranscript": "Ver certificado completo",
-    "quickLinks": "Accesos rápidos"
+    "quickLinks": "Accesos rápidos",
+    "upNext": "Lo siguiente",
+    "allAssignments": "Todas las tareas",
+    "upNextError": "No pudimos cargar lo que tienes pendiente.",
+    "openAssignments": "Abrir tareas",
+    "upNextEmpty": "No tienes nada pendiente de entregar.",
+    "moreDue_one": "{{count}} más por hacer",
+    "moreDue_other": "{{count}} más por hacer"
   },
   "backToDashboard": "Volver al panel",
   "assignments": {
@@ -144,7 +151,17 @@
     "fileRejected": "Este tipo de archivo no se puede subir. Usa un documento o una imagen.",
     "openHandout": "Abrir el material adjunto",
     "resubmit": "Reenviar",
-    "teacherFeedback": "Comentarios del profesor"
+    "teacherFeedback": "Comentarios del profesor",
+    "chooseFile": "Elegir un archivo",
+    "chooseFileHint": "Foto, PDF o documento · hasta {{max}}",
+    "takePhoto": "Tomar una foto",
+    "takePhotoHint": "Usar la cámara",
+    "uploadingPct": "Subiendo… {{pct}} %",
+    "uploadOffline": "No tienes conexión. Conéctate a internet y vuelve a intentarlo.",
+    "submitOffline": "No tienes conexión, así que no se envió nada. Tu trabajo sigue aquí: vuelve a enviarlo cuando estés conectado.",
+    "submittedFile": "Archivo enviado: {{name}}",
+    "draftKept": "Tu nota se guarda en este dispositivo hasta que la envíes.",
+    "longAnswerHint": "Las respuestas largas son más fáciles de escribir con el teclado de un portátil. También puedes escribirla en un documento y adjuntar el archivo aquí."
   },
   "course": {
     "noResources": "Aún no hay recursos",
@@ -295,7 +312,32 @@
     "resume": "Reanudar cuestionario",
     "saving": "Guardando…",
     "saved": "Respuestas guardadas",
-    "saveFailed": "No guardado: revisa tu conexión"
+    "saveFailed": "No guardado: revisa tu conexión",
+    "timeLeft": "Tiempo restante:",
+    "laptopLong_one": "Este cuestionario dura {{count}} minuto: en un portátil es más fácil leer y escribir.",
+    "laptopLong_other": "Este cuestionario dura {{count}} minutos: en un portátil es más fácil leer y escribir.",
+    "laptopMany_one": "Este cuestionario tiene {{count}} pregunta: en una pantalla más grande es más fácil moverse entre ellas.",
+    "laptopMany_other": "Este cuestionario tiene {{count}} preguntas: en una pantalla más grande es más fácil moverse entre ellas.",
+    "laptopEssay": "Este cuestionario tiene respuestas escritas: es más fácil escribirlas con el teclado de un portátil.",
+    "submitOffline": "No tienes conexión, así que el cuestionario no se envió. Tus respuestas están guardadas: vuelve a enviarlo cuando estés conectado.",
+    "oneMinuteLeft": "Queda 1 minuto. Tus respuestas se enviarán cuando se acabe el tiempo.",
+    "fiveMinutesLeft": "Quedan 5 minutos.",
+    "backToQuizzes": "Volver a los cuestionarios",
+    "autosaveNote": "Tus respuestas se guardan automáticamente. Si pierdes la conexión, abre el cuestionario de nuevo para seguir donde lo dejaste.",
+    "offlineSaved": "Sin conexión: respuestas guardadas en este dispositivo",
+    "goToAnswered": "Pregunta {{n}}, respondida",
+    "goToUnanswered": "Pregunta {{n}}, sin responder",
+    "unansweredNote_one": "{{count}} pregunta sigue sin respuesta. Toca un número arriba para volver a ella.",
+    "unansweredNote_other": "{{count}} preguntas siguen sin respuesta. Toca un número arriba para volver a ellas.",
+    "finishEarly": "Terminar y enviar ahora",
+    "confirmTitle": "¿Enviar el cuestionario?",
+    "confirmUnanswered_one": "{{count}} sin responder",
+    "confirmUnanswered_other": "{{count}} sin responder",
+    "confirmBody": "No podrás cambiar tus respuestas después de enviarlo.",
+    "keepWorking": "Seguir respondiendo",
+    "leaveTitle": "¿Salir del cuestionario?",
+    "leaveBody": "Tus respuestas están guardadas y puedes volver a terminarlo, pero el cronómetro sigue corriendo.",
+    "leave": "Salir del cuestionario"
   },
   "transcript": {
     "loadFailedStatus": "No se pudo cargar el certificado de notas ({{status}})",
@@ -363,5 +405,9 @@
       "revoked": "Código revocado",
       "revokeFailed": "No se pudo revocar el código. Inténtelo de nuevo."
     }
+  },
+  "desktopHint": {
+    "title": "Más fácil en un portátil",
+    "continueOnPhone": "Seguir en el teléfono"
   }
 }

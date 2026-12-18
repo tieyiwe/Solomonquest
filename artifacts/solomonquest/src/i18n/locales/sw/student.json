@@ -59,7 +59,14 @@
     "assignment": "Kazi",
     "noGrades": "Bado hakuna alama.",
     "viewTranscript": "Tazama ripoti kamili ya alama",
-    "quickLinks": "Viungo vya haraka"
+    "quickLinks": "Viungo vya haraka",
+    "upNext": "Kinachofuata",
+    "allAssignments": "Kazi zote",
+    "upNextError": "Hatukuweza kupakia kazi zinazotakiwa.",
+    "openAssignments": "Fungua kazi",
+    "upNextEmpty": "Hakuna kazi inayosubiri kuwasilishwa.",
+    "moreDue_one": "Kazi {{count}} zaidi ya kufanya",
+    "moreDue_other": "Kazi {{count}} zaidi za kufanya"
   },
   "backToDashboard": "Rudi kwenye dashibodi",
   "assignments": {
@@ -144,7 +151,17 @@
     "fileRejected": "Aina hii ya faili haiwezi kupakiwa. Tumia hati au picha.",
     "openHandout": "Fungua nyenzo iliyoambatishwa",
     "resubmit": "Wasilisha tena",
-    "teacherFeedback": "Maoni ya mwalimu"
+    "teacherFeedback": "Maoni ya mwalimu",
+    "chooseFile": "Chagua faili",
+    "chooseFileHint": "Picha, PDF au hati · hadi {{max}}",
+    "takePhoto": "Piga picha",
+    "takePhotoHint": "Tumia kamera",
+    "uploadingPct": "Inapakia… {{pct}}%",
+    "uploadOffline": "Huna mtandao. Unganisha intaneti, kisha jaribu tena.",
+    "submitOffline": "Huna mtandao, kwa hiyo hakuna kilichotumwa. Kazi yako bado iko hapa — iwasilishe tena ukiunganishwa.",
+    "submittedFile": "Faili imetumwa: {{name}}",
+    "draftKept": "Ujumbe wako unahifadhiwa kwenye kifaa hiki hadi utakapowasilisha.",
+    "longAnswerHint": "Majibu marefu ni rahisi kuandika kwa kibodi ya kompyuta. Unaweza pia kuandika kwenye hati na kuambatisha faili hapa."
   },
   "course": {
     "noResources": "Bado hakuna nyenzo",
@@ -295,7 +312,32 @@
     "resume": "Endelea na jaribio",
     "saving": "Inahifadhi…",
     "saved": "Majibu yamehifadhiwa",
-    "saveFailed": "Haijahifadhiwa — angalia muunganisho wako"
+    "saveFailed": "Haijahifadhiwa — angalia muunganisho wako",
+    "timeLeft": "Muda uliobaki:",
+    "laptopLong_one": "Jaribio hili ni la dakika {{count}} — kompyuta inarahisisha kusoma na kuandika.",
+    "laptopLong_other": "Jaribio hili ni la dakika {{count}} — kompyuta inarahisisha kusoma na kuandika.",
+    "laptopMany_one": "Jaribio hili lina swali {{count}} — skrini kubwa inarahisisha kuhama kati ya maswali.",
+    "laptopMany_other": "Jaribio hili lina maswali {{count}} — skrini kubwa inarahisisha kuhama kati ya maswali.",
+    "laptopEssay": "Jaribio hili lina majibu ya kuandika — ni rahisi kuyaandika kwa kibodi ya kompyuta.",
+    "submitOffline": "Huna mtandao, kwa hiyo jaribio halikuwasilishwa. Majibu yako yamehifadhiwa — liwasilishe tena ukiunganishwa.",
+    "oneMinuteLeft": "Imebaki dakika 1. Majibu yako yatawasilishwa muda ukiisha.",
+    "fiveMinutesLeft": "Zimebaki dakika 5.",
+    "backToQuizzes": "Rudi kwenye majaribio",
+    "autosaveNote": "Majibu yako yanahifadhiwa yenyewe unapoendelea. Mtandao ukikatika, fungua jaribio tena uendelee ulipoishia.",
+    "offlineSaved": "Huna mtandao — majibu yamehifadhiwa kwenye kifaa hiki",
+    "goToAnswered": "Swali {{n}}, limejibiwa",
+    "goToUnanswered": "Swali {{n}}, halijajibiwa",
+    "unansweredNote_one": "Swali {{count}} bado halijajibiwa. Gusa namba hapo juu kulirudia.",
+    "unansweredNote_other": "Maswali {{count}} bado hayajajibiwa. Gusa namba hapo juu kuyarudia.",
+    "finishEarly": "Maliza na uwasilishe sasa",
+    "confirmTitle": "Uwasilishe jaribio lako?",
+    "confirmUnanswered_one": "{{count}} halijajibiwa",
+    "confirmUnanswered_other": "{{count}} hayajajibiwa",
+    "confirmBody": "Hutaweza kubadilisha majibu yako baada ya kuwasilisha.",
+    "keepWorking": "Endelea kujibu",
+    "leaveTitle": "Utoke kwenye jaribio?",
+    "leaveBody": "Majibu yako yamehifadhiwa na unaweza kurudi kumaliza, lakini saa inaendelea kuhesabu.",
+    "leave": "Toka kwenye jaribio"
   },
   "transcript": {
     "loadFailedStatus": "Imeshindwa kupakia ripoti ya alama ({{status}})",
@@ -363,5 +405,9 @@
       "revoked": "Msimbo umefutwa",
       "revokeFailed": "Imeshindikana kufuta msimbo. Tafadhali jaribu tena."
     }
+  },
+  "desktopHint": {
+    "title": "Rahisi zaidi kwenye kompyuta",
+    "continueOnPhone": "Endelea kwenye simu"
   }
 }

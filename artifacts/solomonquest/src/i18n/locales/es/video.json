@@ -67,5 +67,6 @@
     "driveStep3": "Copiar enlace y pégalo aquí",
     "preview": "Vista previa",
     "savedLegacy": "Este enlace se guardó antes y sigue funcionando para los estudiantes. Para cambiarlo, pega un enlace de YouTube (no listado) o de Google Drive."
-  }
+  },
+  "resumed": "Reanudado en {{time}}"
 }

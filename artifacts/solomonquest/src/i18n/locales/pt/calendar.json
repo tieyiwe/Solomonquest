@@ -12,5 +12,6 @@
   "title": "Calendário",
   "description": "Prazos de tarefas, aulas ao vivo e lembretes num só lugar.",
   "empty_one": "Nada previsto para o próximo {{count}} dia.",
-  "empty_other": "Nada previsto para os próximos {{count}} dias."
+  "empty_other": "Nada previsto para os próximos {{count}} dias.",
+  "earlier": "Anteriores"
 }

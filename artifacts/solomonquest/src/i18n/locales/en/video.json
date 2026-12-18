@@ -67,5 +67,6 @@
     "driveStep3": "Copy link and paste it here",
     "preview": "Preview",
     "savedLegacy": "This link was saved earlier and still works for students. To change it, paste a YouTube (unlisted) or Google Drive link."
-  }
+  },
+  "resumed": "Resumed at {{time}}"
 }

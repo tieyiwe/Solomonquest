@@ -48,7 +48,7 @@ export function ProfileMenu() {
   return (
     <>
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label={t("layout.openAccountMenu")} className="rounded-full outline-none hover:opacity-90 transition-opacity focus-visible:ring-2 focus-visible:ring-primary">
+      <DropdownMenuTrigger aria-label={t("layout.openAccountMenu")} className="inline-flex h-10 w-10 items-center justify-center rounded-full outline-none hover:opacity-90 transition-opacity focus-visible:ring-2 focus-visible:ring-primary">
         <Avatar className="h-8 w-8 border-2 border-primary/20 shadow-sm cursor-pointer">
           <AvatarImage src={user?.avatarUrl || ""} alt={fullName} />
           <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
