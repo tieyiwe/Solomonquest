@@ -463,7 +463,18 @@ select * from (values
     and exists (select 1 from pg_proc where proname='purge_program' and prosrc like '%archive_course_grades%')),
 
   ('final-fixes.sql: one tuition charge per student and plan (if this is false, see the NOTICE the file printed)',
-    exists (select 1 from pg_indexes where schemaname='public' and indexname='tuition_payments_one_per_plan'))
+    exists (select 1 from pg_indexes where schemaname='public' and indexname='tuition_payments_one_per_plan')),
+
+  ('prior-grades.sql: prior_course_grades (server only, one row per student+course+term) + invitations.email_status / parent_emails',
+    exists (select 1 from information_schema.tables where table_schema='public' and table_name='prior_course_grades')
+    and not has_table_privilege('authenticated', 'public.prior_course_grades', 'select')
+    and not has_table_privilege('anon', 'public.prior_course_grades', 'select')
+    and exists (select 1 from pg_constraint where conname='prior_course_grades_one_per_term')
+    and exists (select 1 from pg_trigger where tgname='prior_course_grades_keys' and tgrelid='public.prior_course_grades'::regclass)
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='invitations' and column_name='email_status')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='invitations' and column_name='parent_emails'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

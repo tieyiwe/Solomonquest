@@ -171,6 +171,35 @@
         { "q": "Ninaweza kualika wazazi kwa wingi?", "a": "Ndiyo, kwa chaguo la kualika kwa wingi kwenye Watumiaji: ongeza safu wima ya role (parent) na ya student yenye kitambulisho au jina kamili la mwanafunzi." }
       ]
     },
+    "admin-onboard-existing-students": {
+      "title": "Kuingiza wanafunzi waliopo na alama zao za awali",
+      "summary": "Hamishia SolomonQuest shule ambayo tayari ina wanafunzi: ingiza wanafunzi, alama zao za awali, kagua nakala za alama, kisha tuma mialiko.",
+      "before": [
+        "Umeingia kama msimamizi wa shule na programu na kozi zako tayari zipo.",
+        "Hamisha lahajedwali mbili kutoka mfumo wako wa zamani kama CSV: wanafunzi (jina, barua pepe, programu, kozi, barua pepe za wazazi) na alama za awali (barua pepe ya mwanafunzi, kozi, muhula, mwaka wa masomo, asilimia au herufi, krediti)."
+      ],
+      "steps": [
+        { "action": "Fungua Uingizaji wa wingi, baki kwenye Wanafunzi na pakua kiolezo cha wanafunzi. Kijaze, barua pepe za wazazi zikitenganishwa kwa ;.", "where": "Uingizaji wa wingi > Wanafunzi" },
+        { "action": "Chagua faili ya wanafunzi. Kagua onyesho: safu za Mpya zinaalikwa, safu za Sasisha zinalingana na mwanafunzi au mwaliko uliopo tayari.", "where": "Uingizaji wa wingi > Wanafunzi", "tip": "Kuingiza faili ileile tena hakumwaliki mtu mara mbili: huongeza kilichobadilika tu." },
+        { "action": "Zima \"Tuma mialiko kwa barua pepe sasa\" kisha ingiza. Wanafunzi wanaundwa kama mialiko ambayo bado haijatumwa.", "where": "Uingizaji wa wingi > Wanafunzi", "warning": "Shikilia mialiko hadi alama za awali ziingizwe, ili wanafunzi waone nakala kamili ya alama mara ya kwanza wanapoingia." },
+        { "action": "Fungua kichupo cha Alama za awali na pakua kiolezo chake. Safu moja kwa kila mwanafunzi, kozi na muhula; weka asilimia, herufi (A hadi F, + na - zinaruhusiwa) au zote mbili.", "where": "Uingizaji wa wingi > Alama za awali" },
+        { "action": "Chagua faili ya alama, rekebisha kwenye lahajedwali safu zilizowekwa alama nyekundu (au ingiza safu sahihi sasa), kisha gusa Ingiza.", "where": "Uingizaji wa wingi > Alama za awali", "tip": "Hadi safu 10,000 kwa kila faili. Safu ya mwanafunzi, kozi na muhula uleule husasisha alama badala ya kuongeza nyingine." },
+        { "action": "Kwa mwanafunzi anayefika katikati ya mwaka, fungua nakala yake ya alama na tumia Ongeza alama ya awali kuandika alama za shule yake ya awali.", "where": "Watumiaji > Wanafunzi > mwanafunzi > Nakala ya alama" },
+        { "action": "Kagua nakala moja au mbili: alama za awali zinaonekana kwanza kama \"Rekodi ya awali\" na zinahesabiwa kwenye wastani.", "where": "Watumiaji > Wanafunzi > mwanafunzi > Nakala ya alama" },
+        { "action": "Tuma mialiko: gusa \"Tuma mialiko iliyosimamishwa\" (au chagua baadhi na uchague Tuma).", "where": "Watumiaji > Mialiko" }
+      ],
+      "done": [
+        "Kila mwanafunzi anaonekana kwenye Mialiko (au Wanafunzi akishajiunga), hakuna aliyerudiwa.",
+        "Uingizaji wa alama za awali umekamilika bila safu zilizoshindwa unazohitaji bado.",
+        "Nakala ya mfano inaonyesha alama za awali na wastani unaotarajia.",
+        "Mialiko iliyosimamishwa imetumwa."
+      ],
+      "problems": [
+        { "q": "Safu ya alama inasema hakuna mwanafunzi mwenye barua pepe hiyo.", "a": "Ingiza mwanafunzi kwanza (kichupo cha Wanafunzi), au hakikisha barua pepe ni ileile ya akaunti au mwaliko wake." },
+        { "q": "Alama za awali za mwanafunzi bado hazionekani kwenye nakala yake.", "a": "Alama za mwanafunzi aliyealikwa huunganishwa akikubali mwaliko. Tuma mwaliko kama bado umesimamishwa." },
+        { "q": "Alama ya herufi pekee inahesabiwaje kwenye wastani?", "a": "Kwa herufi yake kwenye kipimo cha pointi 4: A 4, B 3, C 2, D 1, F 0. + au - huhesabiwa kama herufi ya kawaida. Kozi zisizokamilika hazihesabiwi." }
+      ]
+    },
     "admin-parent-links": {
       "title": "Alika mzazi na umuunganishe na mtoto wake",
       "summary": "Wazazi huona tu wanafunzi uliowaunganisha nao, kwa hiyo kila mwaliko wa mzazi hutaja mwanafunzi.",

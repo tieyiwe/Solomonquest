@@ -1,7 +1,18 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { createInvitation } from "./invitations";
+import { createInvitation, linkOrInviteParents } from "./invitations";
+import { logPlatformAction } from "../lib/auditLog";
+import { enrollStudentInCourse } from "../lib/enrollment";
+import {
+  checkPriorFields,
+  courseKey,
+  isMissingPriorTable,
+  priorRowValues,
+  studentKey,
+  termKey,
+  type Issue,
+} from "../lib/priorGrades";
 
 // ---------------------------------------------------------------------------
 // CSV bulk import (Admin → Bulk import). The browser parses the CSV and
@@ -11,12 +22,24 @@ import { createInvitation } from "./invitations";
 //
 //   students → one invitation per row through the existing invitation flow
 //              (createInvitation: invitation row + emailed link). No auth
-//              users or passwords are created here.
+//              users or passwords are created here. `sendInvitations: false`
+//              creates them without emailing ("held", prior-grades.sql);
+//              POST /bulk/invitations/send emails them later. Re-importing
+//              is safe: a row matching a pending invitation (by email) or a
+//              student of the school (by email or student ID) updates it
+//              instead of adding a second one.
 //   courses  → course rows, like POST /courses.
+//   prior-grades → past grades (prior-grades.sql) for students of the
+//              school or people with a pending invitation; same student +
+//              course + term again = update. Up to 10,000 rows.
+//
+// Row problems come back both as English text (errors / warnings) and as
+// codes with values (errorCodes / warningCodes) the page translates.
 // ---------------------------------------------------------------------------
 
 const router: IRouter = Router();
 const MAX_ROWS = 500;
+const MAX_PRIOR_ROWS = 10000;
 const EMAIL_RX = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 
 const one = (v: string | string[] | undefined): string => (Array.isArray(v) ? v[0] ?? "" : v ?? "");
@@ -41,11 +64,24 @@ function rowsOf(req: AuthenticatedRequest, res: Response): Record<string, unknow
     res.status(400).json({ error: "rows (a non-empty array) is required" });
     return null;
   }
-  if (rows.length > MAX_ROWS) {
-    res.status(400).json({ error: `A single import is capped at ${MAX_ROWS} rows. Split the file into smaller batches.` });
+  const max = one(req.params.kind) === "prior-grades" ? MAX_PRIOR_ROWS : MAX_ROWS;
+  if (rows.length > max) {
+    res.status(400).json({ error: `A single import is capped at ${max} rows. Split the file into smaller batches.`, code: "too_many_rows", max });
     return null;
   }
   return rows.map((r) => (r && typeof r === "object" ? (r as Record<string, unknown>) : {}));
+}
+
+/** Collects a row problem as English text plus a code the page translates. */
+class RowIssues {
+  errors: string[] = [];
+  warnings: string[] = [];
+  errorCodes: Issue[] = [];
+  warningCodes: Issue[] = [];
+  error(code: string, message: string, params?: Issue["params"]) { this.errors.push(message); this.errorCodes.push({ code, message, params }); }
+  warn(code: string, message: string, params?: Issue["params"]) { this.warnings.push(message); this.warningCodes.push({ code, message, params }); }
+  add(list: Issue[], kind: "error" | "warn") { for (const i of list) this[kind](i.code, i.message, i.params); }
+  out() { return { errors: this.errors, warnings: this.warnings, errorCodes: this.errorCodes, warningCodes: this.warningCodes }; }
 }
 
 /** "a; b | c" → ["a","b","c"] */
@@ -66,20 +102,80 @@ async function programLookup(schoolId: string) {
 
 // ─── Students ───────────────────────────────────────────────────────────────
 
+type StudentAction = "invite" | "update_invitation" | "update_member";
+
 interface StudentRowResult {
   row: number;
   name: string;
   firstName: string;
   lastName: string;
   email: string;
+  studentId: string;
   program: string;
   courses: string;
+  parentEmails: string;
   programId: string | null;
   programName: string | null;
   courseIds: string[];
   courseTitles: string[];
+  parents: string[];
+  /** What the commit will do: a new invitation, update the pending one, or update the existing student. */
+  action: StudentAction | null;
+  invitationId: string | null;
+  profileId: string | null;
   errors: string[];
   warnings: string[];
+  errorCodes: Issue[];
+  warningCodes: Issue[];
+}
+
+interface PendingInvite { id: string; role: string; email: string; email_status?: string | null; parent_emails?: unknown; course_ids?: unknown; program_id?: string | null }
+interface FoundProfile { id: string; email: string | null; school_id: string | null; role: string | null; unique_student_id: string | null }
+
+/** Students of this school among the given profiles (active school or a student membership). */
+async function studentsOfSchool(schoolId: string, profiles: FoundProfile[]): Promise<Set<string>> {
+  const out = new Set(profiles.filter((p) => p.school_id === schoolId && p.role === "student").map((p) => p.id));
+  const others = profiles.filter((p) => !out.has(p.id)).map((p) => p.id);
+  for (let i = 0; i < others.length; i += 200) {
+    const { data, error } = await supabaseAdmin
+      .from("school_memberships")
+      .select("user_id, role")
+      .eq("school_id", schoolId)
+      .eq("role", "student")
+      .in("user_id", others.slice(i, i + 200));
+    if (error) break; // school-memberships.sql not run: profile school only
+    for (const m of data ?? []) out.add(m.user_id as string);
+  }
+  return out;
+}
+
+async function profilesBy(column: "email" | "unique_student_id", values: string[]): Promise<FoundProfile[]> {
+  const out: FoundProfile[] = [];
+  for (let i = 0; i < values.length; i += 200) {
+    const { data } = await supabaseAdmin
+      .from("profiles")
+      .select("id, email, school_id, role, unique_student_id")
+      .in(column, values.slice(i, i + 200));
+    out.push(...((data ?? []) as FoundProfile[]));
+  }
+  return out;
+}
+
+async function pendingInvitesBy(schoolId: string, emails: string[], withExtra: boolean): Promise<Map<string, PendingInvite>> {
+  const out = new Map<string, PendingInvite>();
+  const now = Date.now();
+  for (let i = 0; i < emails.length; i += 200) {
+    const chunk = emails.slice(i, i + 200);
+    const q = (cols: string) =>
+      supabaseAdmin.from("invitations").select(cols).eq("school_id", schoolId).eq("status", "pending").in("email", chunk);
+    let { data, error } = await q(withExtra ? "id, email, role, expires_at, email_status, parent_emails, course_ids, program_id" : "id, email, role, expires_at");
+    // prior-grades.sql not run yet: no held invitations or parent emails.
+    if (error && withExtra) ({ data, error } = await q("id, email, role, expires_at, course_ids, program_id"));
+    for (const inv of (data ?? []) as unknown as (PendingInvite & { expires_at: string | null })[]) {
+      if (inv.email && (!inv.expires_at || Date.parse(inv.expires_at) > now)) out.set(key(inv.email), inv);
+    }
+  }
+  return out;
 }
 
 async function validateStudents(schoolId: string, rows: Record<string, unknown>[]): Promise<StudentRowResult[]> {
@@ -96,30 +192,22 @@ async function validateStudents(schoolId: string, rows: Record<string, unknown>[
   }
 
   const emails = Array.from(new Set(rows.map((r) => key(s(r.email, 320))).filter((e) => EMAIL_RX.test(e))));
-  const existingProfiles = new Map<string, { school_id: string | null }>();
-  const pendingInvites = new Set<string>();
-  for (let i = 0; i < emails.length; i += 200) {
-    const chunk = emails.slice(i, i + 200);
-    const [pRes, iRes] = await Promise.all([
-      supabaseAdmin.from("profiles").select("email, school_id").in("email", chunk),
-      supabaseAdmin
-        .from("invitations")
-        .select("email, expires_at")
-        .eq("school_id", schoolId)
-        .eq("status", "pending")
-        .in("email", chunk),
-    ]);
-    for (const p of pRes.data ?? []) if (p.email) existingProfiles.set(key(p.email as string), { school_id: (p.school_id as string | null) ?? null });
-    const now = Date.now();
-    for (const inv of iRes.data ?? []) {
-      if (inv.email && (!inv.expires_at || Date.parse(inv.expires_at as string) > now)) pendingInvites.add(key(inv.email as string));
-    }
-  }
+  const sids = Array.from(new Set(rows.map((r) => s(r.studentId ?? r.student_id, 64)).filter(Boolean)));
+  const [byEmailList, bySidList, pendingInvites] = await Promise.all([
+    profilesBy("email", emails),
+    profilesBy("unique_student_id", sids),
+    pendingInvitesBy(schoolId, emails, true),
+  ]);
+  const byEmail = new Map(byEmailList.filter((p) => p.email).map((p) => [key(p.email as string), p]));
+  const bySid = new Map(bySidList.filter((p) => p.unique_student_id).map((p) => [String(p.unique_student_id).toLowerCase(), p]));
+  const students = await studentsOfSchool(schoolId, [...byEmailList, ...bySidList]);
+  const memberRoleByEmail = new Map(
+    byEmailList.filter((m) => m.email && m.school_id === schoolId).map((m) => [key(m.email as string), String(m.role ?? "member")])
+  );
 
   const seen = new Map<string, number>();
   return rows.map((r, i) => {
-    const errors: string[] = [];
-    const warnings: string[] = [];
+    const iss = new RowIssues();
     let firstName = s(r.firstName ?? r.first_name, 100);
     let lastName = s(r.lastName ?? r.last_name, 100);
     const name = s(r.name, 200) || `${firstName} ${lastName}`.trim();
@@ -128,27 +216,55 @@ async function validateStudents(schoolId: string, rows: Record<string, unknown>[
       firstName = parts[0] ?? "";
       lastName = parts.slice(1).join(" ");
     }
-    const email = key(s(r.email, 320));
+    let email = key(s(r.email, 320));
+    const studentId = s(r.studentId ?? r.student_id, 64);
     const program = s(r.program, 200);
     const courses = s(r.courses, 2000);
+    const parentEmails = s(r.parentEmails ?? r.parent_emails, 2000);
 
-    if (!name) errors.push("Name is required");
-    if (!email) errors.push("Email is required");
-    else if (!EMAIL_RX.test(email)) errors.push(`"${email}" is not a valid email`);
-    else {
-      if (seen.has(email)) errors.push(`Duplicate of row ${seen.get(email)} in this file`);
-      else seen.set(email, i + 2);
-      const existing = existingProfiles.get(email);
-      if (existing && existing.school_id === schoolId) errors.push("Already a member of your school");
-      else if (existing) warnings.push("Has a SolomonQuest account at another school; accepting moves them to yours");
-      if (pendingInvites.has(email)) errors.push("Already has a pending invitation");
+    let action: StudentAction | null = null;
+    let invitationId: string | null = null;
+    let profileId: string | null = null;
+
+    // An existing student, found by their student ID and/or email.
+    const sidProfile = studentId ? bySid.get(studentId.toLowerCase()) : undefined;
+    if (studentId && (!sidProfile || !students.has(sidProfile.id))) {
+      iss.error("unknown_student_id", `No student with ID ${studentId} in your school`, { id: studentId });
     }
+    const sidMember = sidProfile && students.has(sidProfile.id) ? sidProfile : undefined;
+    if (sidMember && !email) email = key(sidMember.email ?? "");
+
+    if (!email && !studentId) iss.error("email_required", "Email is required");
+    else if (email && !EMAIL_RX.test(email)) iss.error("bad_email", `"${email}" is not a valid email`, { email });
+    else if (email) {
+      const dupKey = sidMember ? `id:${sidMember.id}` : email;
+      if (seen.has(dupKey) || seen.has(email)) iss.error("duplicate_row", `Duplicate of row ${seen.get(dupKey) ?? seen.get(email)} in this file`, { row: seen.get(dupKey) ?? seen.get(email) ?? 0 });
+      else { seen.set(dupKey, i + 2); seen.set(email, i + 2); }
+
+      const existing = byEmail.get(email);
+      if (sidMember && existing && existing.id !== sidMember.id) {
+        iss.error("id_email_mismatch", `Student ID ${studentId} belongs to a different email`, { id: studentId });
+      } else if (sidMember || (existing && students.has(existing.id))) {
+        action = "update_member";
+        profileId = (sidMember ?? existing)!.id;
+      } else if (memberRoleByEmail.has(email)) {
+        iss.error("other_role", `Already in your school as ${memberRoleByEmail.get(email)}`, { role: memberRoleByEmail.get(email) ?? "" });
+      } else if (pendingInvites.has(email)) {
+        const inv = pendingInvites.get(email)!;
+        if (inv.role !== "student") iss.error("pending_other_role", `Has a pending ${inv.role} invitation`, { role: inv.role });
+        else { action = "update_invitation"; invitationId = inv.id; }
+      } else {
+        action = "invite";
+        if (existing) iss.warn("other_school", "Has a SolomonQuest account at another school; accepting moves them to yours");
+      }
+    }
+    if (!name && action === "invite") iss.error("name_required", "Name is required");
 
     let programId: string | null = null;
     let programName: string | null = null;
     if (program) {
       const p = programs.get(key(program));
-      if (!p) errors.push(`Unknown program "${program}"`);
+      if (!p) iss.error("unknown_program", `Unknown program "${program}"`, { value: program });
       else { programId = p.id; programName = p.name; }
     }
 
@@ -156,16 +272,293 @@ async function validateStudents(schoolId: string, rows: Record<string, unknown>[
     const courseTitles: string[] = [];
     for (const c of splitList(courses)) {
       const matches = courseByKey.get(key(c)) ?? [];
-      if (matches.length === 0) errors.push(`Unknown course "${c}"`);
-      else if (matches.length > 1) errors.push(`"${c}" matches ${matches.length} courses; use the course code`);
+      if (matches.length === 0) iss.error("unknown_course", `Unknown course "${c}"`, { value: c });
+      else if (matches.length > 1) iss.error("ambiguous_course", `"${c}" matches ${matches.length} courses; use the course code`, { value: c, count: matches.length });
       else if (!courseIds.includes(matches[0].id)) { courseIds.push(matches[0].id); courseTitles.push(matches[0].title); }
     }
-    if (!programId && courseIds.length === 0 && errors.length === 0) {
-      warnings.push("No program or course: they will join the school without any enrolments");
+
+    const parents: string[] = [];
+    for (const pe of splitList(parentEmails.replace(/,/g, ";"))) {
+      const e = key(pe);
+      if (!EMAIL_RX.test(e)) iss.error("bad_parent_email", `"${pe}" is not a valid parent email`, { email: pe });
+      else if (e === email) iss.error("parent_is_student", "A parent email can't be the student's own email");
+      else if (!parents.includes(e)) parents.push(e);
+    }
+    if (parents.length > 4) iss.error("too_many_parents", "At most 4 parent emails per student", { max: 4 });
+
+    if (action === "invite" && !programId && courseIds.length === 0 && iss.errors.length === 0) {
+      iss.warn("no_enrolment", "No program or course: they will join the school without any enrolments");
+    }
+    if (action === "update_invitation") iss.warn("updates_invitation", "Already invited: the pending invitation is updated, not sent twice");
+    if (action === "update_member") iss.warn("updates_member", "Already a student of your school: only new enrolments and parent links are added");
+    if (iss.errors.length) action = null;
+
+    return {
+      row: i + 2, name, firstName, lastName, email, studentId, program, courses, parentEmails,
+      programId, programName, courseIds, courseTitles, parents, action, invitationId, profileId, ...iss.out(),
+    };
+  });
+}
+
+type CommitRow = { row: number; label: string; success: boolean; skipped?: boolean; error?: string; id?: string; action?: string; invitationId?: string; held?: boolean };
+
+async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows: Record<string, unknown>[], sendEmail: boolean): Promise<CommitRow[]> {
+  const validated = await validateStudents(schoolId, rows);
+  const results: CommitRow[] = [];
+  const invitedBy = req.userId ?? "";
+  // Sequential on purpose: each row can send an email (see /invitations/bulk).
+  for (const v of validated) {
+    const label = v.email || v.studentId || v.name;
+    if (v.errors.length > 0 || !v.action) { results.push({ row: v.row, label, success: false, skipped: true, error: v.errors.join("; ") }); continue; }
+
+    if (v.action === "invite") {
+      const r = await createInvitation({
+        email: v.email,
+        role: "student",
+        programId: v.programId,
+        schoolId,
+        invitedBy,
+        firstName: v.firstName || null,
+        lastName: v.lastName || null,
+        courseIds: v.courseIds,
+        programOptional: true,
+        sendEmail,
+        parentEmails: v.parents,
+      });
+      results.push(r.ok
+        ? { row: v.row, label, success: true, id: r.invitation.id as string, invitationId: r.invitation.id as string, action: "invited", held: !sendEmail }
+        : { row: v.row, label, success: false, error: r.error });
+      continue;
     }
 
-    return { row: i + 2, name, firstName, lastName, email, program, courses, programId, programName, courseIds, courseTitles, errors, warnings };
+    if (v.action === "update_invitation" && v.invitationId) {
+      const { data: inv } = await supabaseAdmin.from("invitations").select("*").eq("id", v.invitationId).eq("school_id", schoolId).maybeSingle();
+      if (!inv) { results.push({ row: v.row, label, success: false, error: "Invitation not found" }); continue; }
+      const rec = inv as Record<string, unknown>;
+      const prevCourses = Array.isArray(rec.course_ids) ? (rec.course_ids as unknown[]).map(String) : [];
+      const prevParents = Array.isArray(rec.parent_emails) ? (rec.parent_emails as unknown[]).map(String) : [];
+      const patch: Record<string, unknown> = {};
+      if (v.firstName) patch.first_name = v.firstName;
+      if (v.lastName) patch.last_name = v.lastName;
+      if (v.programId) patch.program_id = v.programId;
+      const mergedCourses = Array.from(new Set([...prevCourses, ...v.courseIds]));
+      if (mergedCourses.length !== prevCourses.length) patch.course_ids = mergedCourses;
+      const mergedParents = Array.from(new Set([...prevParents, ...v.parents])).slice(0, 4);
+      if (mergedParents.length !== prevParents.length) patch.parent_emails = mergedParents;
+      if (Object.keys(patch).length) {
+        const { error } = await supabaseAdmin.from("invitations").update(patch).eq("id", v.invitationId).eq("school_id", schoolId);
+        if (error) { results.push({ row: v.row, label, success: false, error: "Failed to update the invitation" }); continue; }
+      }
+      const held = rec.email_status === "held";
+      results.push({ row: v.row, label, success: true, id: v.invitationId, invitationId: v.invitationId, action: Object.keys(patch).length ? "invitation_updated" : "unchanged", held });
+      continue;
+    }
+
+    if (v.action === "update_member" && v.profileId) {
+      // New enrolments only: the program's courses and the listed courses the
+      // student isn't in yet (enrollStudentInCourse is what a manual enrol does).
+      let added = 0;
+      const programCourses: string[] = [];
+      if (v.programId) {
+        const { data: pc } = await supabaseAdmin.from("courses").select("id").eq("program_id", v.programId).eq("school_id", schoolId);
+        for (const c of pc ?? []) programCourses.push(c.id as string);
+      }
+      const wanted = Array.from(new Set([...v.courseIds, ...programCourses]));
+      if (wanted.length) {
+        const { data: current } = await supabaseAdmin.from("course_enrollments").select("course_id, status").eq("student_id", v.profileId).in("course_id", wanted);
+        const active = new Set((current ?? []).filter((e) => e.status === "active").map((e) => e.course_id as string));
+        // One course of the program is enough: enrolment cascades to the rest.
+        const firstProgramCourse = programCourses.find((c) => !active.has(c));
+        const todo = Array.from(new Set([...(firstProgramCourse ? [firstProgramCourse] : []), ...v.courseIds.filter((c) => !active.has(c))]));
+        for (const cid of todo) {
+          try { await enrollStudentInCourse(cid, v.profileId); added++; } catch { /* left as it was */ }
+        }
+      }
+      const parents = v.parents.length
+        ? await linkOrInviteParents({ studentId: v.profileId, schoolId, emails: v.parents, invitedBy, sendEmail })
+        : [];
+      const changed = added > 0 || parents.some((p) => p.outcome === "linked" || p.outcome === "invited");
+      results.push({ row: v.row, label, success: true, id: v.profileId, action: changed ? "student_updated" : "unchanged" });
+    }
+  }
+  return results;
+}
+
+// ─── Prior grades ───────────────────────────────────────────────────────────
+
+interface PriorRowResult {
+  row: number;
+  student: string;
+  course: string;
+  courseCode: string;
+  term: string;
+  schoolYear: string;
+  percent: string;
+  letter: string;
+  credits: string;
+  completed: string;
+  sourceInstitution: string;
+  note: string;
+  studentName: string | null;
+  /** The student's account, or null while they only have a pending invitation. */
+  studentProfileId: string | null;
+  pendingEmail: string | null;
+  action: "create" | "update" | null;
+  values: ReturnType<typeof priorRowValues> | null;
+  errors: string[];
+  warnings: string[];
+  errorCodes: Issue[];
+  warningCodes: Issue[];
+}
+
+async function validatePriorGrades(schoolId: string, rows: Record<string, unknown>[]): Promise<PriorRowResult[]> {
+  // Who each row is for: an email or a SolomonQuest student ID, in either
+  // the student / student_email / student_id column.
+  const ref = (r: Record<string, unknown>) => {
+    const email = key(s(r.studentEmail, 320));
+    const sid = s(r.studentId, 64);
+    const any = s(r.student, 320);
+    if (email || sid) return { email, sid };
+    return any.includes("@") ? { email: key(any), sid: "" } : { email: "", sid: any };
+  };
+  const refs = rows.map(ref);
+  const emails = Array.from(new Set(refs.map((x) => x.email).filter((e) => EMAIL_RX.test(e))));
+  const sids = Array.from(new Set(refs.map((x) => x.sid).filter(Boolean)));
+  const [byEmailList, bySidList, pending] = await Promise.all([
+    profilesBy("email", emails),
+    profilesBy("unique_student_id", sids),
+    pendingInvitesBy(schoolId, emails, false),
+  ]);
+  const students = await studentsOfSchool(schoolId, [...byEmailList, ...bySidList]);
+  const byEmail = new Map(byEmailList.filter((p) => p.email && students.has(p.id)).map((p) => [key(p.email as string), p]));
+  const bySid = new Map(bySidList.filter((p) => p.unique_student_id && students.has(p.id)).map((p) => [String(p.unique_student_id).toLowerCase(), p]));
+  const names = new Map<string, string>();
+  const ids = Array.from(new Set([...byEmail.values(), ...bySid.values()].map((p) => p.id)));
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", ids.slice(i, i + 200));
+    for (const p of data ?? []) names.set(p.id as string, [p.first_name, p.last_name].filter(Boolean).join(" "));
+  }
+
+  // Rows already saved for these students: same course + term = update.
+  const keys = Array.from(new Set([...ids, ...Array.from(pending.keys()).map((e) => studentKey(null, e))]));
+  const existing = new Set<string>();
+  let tableMissing = false;
+  for (let i = 0; i < keys.length && !tableMissing; i += 100) {
+    const { data, error } = await supabaseAdmin
+      .from("prior_course_grades")
+      .select("student_key, course_key, term_key")
+      .eq("school_id", schoolId)
+      .in("student_key", keys.slice(i, i + 100))
+      .limit(20000);
+    if (error) { tableMissing = isMissingPriorTable(error); if (!tableMissing) throw new Error(error.message); break; }
+    for (const r of data ?? []) existing.add(`${r.student_key}\u0001${r.course_key}\u0001${r.term_key}`);
+  }
+
+  const seen = new Map<string, number>();
+  return rows.map((r, i) => {
+    const iss = new RowIssues();
+    const who = refs[i];
+    let studentProfileId: string | null = null;
+    let pendingEmail: string | null = null;
+    let studentName: string | null = null;
+    const label = who.email || who.sid;
+
+    if (!who.email && !who.sid) iss.error("student_required", "Student email or student ID is required");
+    else if (who.email && !EMAIL_RX.test(who.email)) iss.error("bad_email", `"${who.email}" is not a valid email`, { email: who.email });
+    else {
+      const bySidHit = who.sid ? bySid.get(who.sid.toLowerCase()) : undefined;
+      const byEmailHit = who.email ? byEmail.get(who.email) : undefined;
+      if (bySidHit && byEmailHit && bySidHit.id !== byEmailHit.id) iss.error("id_email_mismatch", `Student ID ${who.sid} belongs to a different email`, { id: who.sid });
+      else if (bySidHit || byEmailHit) {
+        studentProfileId = (bySidHit ?? byEmailHit)!.id;
+        studentName = names.get(studentProfileId) || null;
+      } else if (who.email && pending.get(who.email)?.role === "student") {
+        pendingEmail = who.email;
+        iss.warn("pending_student", "Invited, not joined yet: the grade is attached when they accept");
+      } else if (who.sid && !who.email) iss.error("unknown_student_id", `No student with ID ${who.sid} in your school`, { id: who.sid });
+      else iss.error("unknown_student", `No student or pending student invitation for ${label} in your school`, { student: label });
+    }
+
+    const { fields, errors, warnings } = checkPriorFields(r);
+    iss.add(errors, "error");
+    iss.add(warnings, "warn");
+
+    let action: "create" | "update" | null = null;
+    let values: ReturnType<typeof priorRowValues> | null = null;
+    if ((studentProfileId || pendingEmail) && iss.errors.length === 0) {
+      values = priorRowValues(fields, { studentId: studentProfileId, pendingEmail });
+      const k = `${values.student_key}\u0001${values.course_key}\u0001${values.term_key}`;
+      if (seen.has(k)) iss.error("duplicate_row", `Same student, course and term as row ${seen.get(k)}`, { row: seen.get(k) ?? 0 });
+      else {
+        seen.set(k, i + 2);
+        action = existing.has(k) ? "update" : "create";
+        if (action === "update") iss.warn("updates_grade", "Already imported: this row updates that grade");
+      }
+    }
+    if (iss.errors.length) { action = null; values = null; }
+
+    return {
+      row: i + 2,
+      student: label,
+      course: s(r.course, 200),
+      courseCode: s(r.courseCode, 50),
+      term: s(r.term, 120),
+      schoolYear: s(r.schoolYear, 40),
+      percent: s(r.percent, 20),
+      letter: s(r.letter, 5),
+      credits: s(r.credits, 20),
+      completed: s(r.completed, 20),
+      sourceInstitution: s(r.sourceInstitution, 200),
+      note: s(r.note, 500),
+      studentName,
+      studentProfileId,
+      pendingEmail,
+      action,
+      values,
+      ...iss.out(),
+    };
   });
+}
+
+async function commitPriorGrades(req: AuthenticatedRequest, schoolId: string, rows: Record<string, unknown>[]): Promise<CommitRow[]> {
+  const validated = await validatePriorGrades(schoolId, rows);
+  const results: CommitRow[] = [];
+  const good = validated.filter((v) => v.values && v.action);
+  for (const v of validated) {
+    if (!v.values || !v.action) results.push({ row: v.row, label: v.student, success: false, skipped: true, error: v.errors.join("; ") });
+  }
+  const userId = req.userId ?? null;
+  // New rows and updates go separately so an update never overwrites who
+  // first created the row. Upsert on the unique key either way: a row that
+  // appeared since the check is updated rather than duplicated.
+  for (const group of [good.filter((v) => v.action === "create"), good.filter((v) => v.action === "update")]) {
+    for (let i = 0; i < group.length; i += 500) {
+      const batch = group.slice(i, i + 500);
+      const payload = batch.map((v) => ({
+        school_id: schoolId,
+        ...v.values!,
+        source: "import",
+        updated_by: userId,
+        updated_at: new Date().toISOString(),
+        ...(v.action === "create" ? { created_by: userId } : {}),
+      }));
+      const { data, error } = await supabaseAdmin
+        .from("prior_course_grades")
+        .upsert(payload, { onConflict: "school_id,student_key,course_key,term_key" })
+        .select("id, student_key, course_key, term_key");
+      if (error) {
+        if (isMissingPriorTable(error)) throw Object.assign(new Error("Past grades aren't set up yet (run prior-grades.sql)"), { status: 503 });
+        for (const v of batch) results.push({ row: v.row, label: v.student, success: false, error: "Could not be saved" });
+        continue;
+      }
+      const idByKey = new Map((data ?? []).map((d) => [`${d.student_key}\u0001${d.course_key}\u0001${d.term_key}`, d.id as string]));
+      for (const v of batch) {
+        const id = idByKey.get(`${v.values!.student_key}\u0001${v.values!.course_key}\u0001${v.values!.term_key}`);
+        results.push({ row: v.row, label: v.student, success: true, id, action: v.action === "create" ? "created" : "updated" });
+      }
+    }
+  }
+  return results.sort((a, b) => a.row - b.row);
 }
 
 router.post("/bulk-import/:kind/validate", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -177,6 +570,11 @@ router.post("/bulk-import/:kind/validate", requireAuth, async (req: Authenticate
     const kind = one(req.params.kind);
     if (kind === "students") { res.json({ rows: await validateStudents(schoolId, rows) }); return; }
     if (kind === "courses") { res.json({ rows: await validateCourses(schoolId, rows) }); return; }
+    if (kind === "prior-grades") {
+      // `values` is internal (what the commit writes).
+      res.json({ rows: (await validatePriorGrades(schoolId, rows)).map(({ values: _v, ...r }) => r) });
+      return;
+    }
     res.status(404).json({ error: "Unknown import type" });
   } catch (err: any) {
     res.status(500).json({ error: err?.message ?? "Validation failed" });
@@ -190,28 +588,39 @@ router.post("/bulk-import/:kind/commit", requireAuth, async (req: AuthenticatedR
   if (!rows) return;
   const kind = one(req.params.kind);
   try {
-    const results: { row: number; label: string; success: boolean; skipped?: boolean; error?: string; id?: string }[] = [];
+    let results: CommitRow[] = [];
 
     if (kind === "students") {
-      const validated = await validateStudents(schoolId, rows);
-      // Sequential on purpose: each row sends an email (see /invitations/bulk).
-      for (const v of validated) {
-        if (v.errors.length > 0) { results.push({ row: v.row, label: v.email || v.name, success: false, skipped: true, error: v.errors.join("; ") }); continue; }
-        const r = await createInvitation({
-          email: v.email,
-          role: "student",
-          programId: v.programId,
-          schoolId,
-          invitedBy: req.userId ?? "",
-          firstName: v.firstName || null,
-          lastName: v.lastName || null,
-          courseIds: v.courseIds,
-          programOptional: true,
-        });
-        results.push(r.ok
-          ? { row: v.row, label: v.email, success: true, id: r.invitation.id as string }
-          : { row: v.row, label: v.email, success: false, error: r.error });
-      }
+      const sendEmail = (req.body ?? {}).sendInvitations !== false;
+      results = await commitStudents(req, schoolId, rows, sendEmail);
+      logPlatformAction({
+        action: "bulk_import.students",
+        performedBy: req.userId,
+        targetType: "school",
+        targetId: schoolId,
+        metadata: {
+          rows: results.length,
+          invited: results.filter((r) => r.action === "invited").length,
+          updated: results.filter((r) => r.action === "invitation_updated" || r.action === "student_updated").length,
+          skipped: results.filter((r) => r.skipped).length,
+          held: !sendEmail,
+        },
+      });
+    } else if (kind === "prior-grades") {
+      results = await commitPriorGrades(req, schoolId, rows);
+      logPlatformAction({
+        action: "bulk_import.prior_grades",
+        performedBy: req.userId,
+        targetType: "school",
+        targetId: schoolId,
+        metadata: {
+          rows: results.length,
+          created: results.filter((r) => r.action === "created").length,
+          updated: results.filter((r) => r.action === "updated").length,
+          skipped: results.filter((r) => r.skipped).length,
+          failed: results.filter((r) => !r.success && !r.skipped).length,
+        },
+      });
     } else if (kind === "courses") {
       const validated = await validateCourses(schoolId, rows);
       for (const v of validated) {
@@ -250,7 +659,7 @@ router.post("/bulk-import/:kind/commit", requireAuth, async (req: AuthenticatedR
     const skipped = results.filter((r) => r.skipped).length;
     res.json({ total: results.length, succeeded, failed: results.length - succeeded - skipped, skipped, results });
   } catch (err: any) {
-    res.status(500).json({ error: err?.message ?? "Import failed" });
+    res.status(err?.status === 503 ? 503 : 500).json({ error: err?.message ?? "Import failed" });
   }
 });
 

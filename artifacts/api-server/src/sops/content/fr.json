@@ -171,6 +171,35 @@
         { "q": "Puis-je inviter des parents en masse ?", "a": "Oui, avec l'option d'import groupé d'Utilisateurs : ajoutez une colonne role (parent) et une colonne student avec l'identifiant ou le nom complet de l'élève." }
       ]
     },
+    "admin-onboard-existing-students": {
+      "title": "Intégrer les élèves existants et leurs notes antérieures",
+      "summary": "Passer sur SolomonQuest une école qui a déjà des élèves : importer les élèves, leurs notes antérieures, vérifier les relevés, puis envoyer les invitations.",
+      "before": [
+        "Vous êtes connecté en tant qu'administrateur de l'école et vos programmes et cours existent.",
+        "Exportez deux tableaux de votre ancien système en CSV : les élèves (nom, e-mail, programme, cours, e-mails des parents) et les notes antérieures (e-mail de l'élève, cours, période, année scolaire, pourcentage ou lettre, crédits)."
+      ],
+      "steps": [
+        { "action": "Ouvrez Import en masse, restez sur Élèves et téléchargez le modèle des élèves. Remplissez-le, avec les e-mails des parents séparés par ;.", "where": "Import en masse > Élèves" },
+        { "action": "Choisissez le fichier des élèves. Vérifiez l'aperçu : les lignes Nouveau sont invitées, les lignes de mise à jour correspondent à un élève ou une invitation existants.", "where": "Import en masse > Élèves", "tip": "Réimporter le même fichier n'invite jamais personne deux fois : seul ce qui a changé est ajouté." },
+        { "action": "Désactivez « Envoyer les invitations par e-mail maintenant » et importez. Les élèves sont créés comme invitations pas encore envoyées.", "where": "Import en masse > Élèves", "warning": "Gardez les invitations en attente jusqu'à ce que les notes antérieures soient importées, pour que les élèves voient un relevé complet dès leur première connexion." },
+        { "action": "Ouvrez l'onglet Notes antérieures et téléchargez son modèle. Une ligne par élève, cours et période ; indiquez un pourcentage, une lettre (A à F, + et - acceptés) ou les deux.", "where": "Import en masse > Notes antérieures" },
+        { "action": "Choisissez le fichier des notes, corrigez dans votre tableau les lignes en rouge (ou importez déjà les bonnes lignes), puis touchez Importer.", "where": "Import en masse > Notes antérieures", "tip": "Jusqu'à 10 000 lignes par fichier. Une ligne pour le même élève, cours et période met la note à jour au lieu d'en ajouter une seconde." },
+        { "action": "Pour un élève arrivé en cours d'année, ouvrez son relevé et utilisez Ajouter une note antérieure pour saisir les notes de son ancienne école.", "where": "Utilisateurs > Élèves > l'élève > Relevé" },
+        { "action": "Vérifiez un ou deux relevés : les notes antérieures apparaissent en premier comme « Dossier antérieur » et comptent dans la moyenne.", "where": "Utilisateurs > Élèves > l'élève > Relevé" },
+        { "action": "Envoyez les invitations : touchez « Envoyer les invitations en attente » (ou sélectionnez-en et choisissez Envoyer).", "where": "Utilisateurs > Invitations" }
+      ],
+      "done": [
+        "Chaque élève figure dans Invitations (ou Élèves une fois inscrit), aucun en double.",
+        "L'import des notes antérieures s'est terminé sans ligne en échec dont vous avez encore besoin.",
+        "Un relevé témoin montre les notes antérieures et la moyenne attendue.",
+        "Les invitations en attente ont été envoyées."
+      ],
+      "problems": [
+        { "q": "Une ligne de notes indique qu'aucun élève n'a cet e-mail.", "a": "Importez d'abord l'élève (onglet Élèves), ou vérifiez que l'e-mail est celui de son compte ou de son invitation." },
+        { "q": "Les notes antérieures d'un élève ne sont pas encore sur son relevé.", "a": "Les notes d'un élève invité sont rattachées quand il accepte l'invitation. Envoyez l'invitation si elle est encore en attente." },
+        { "q": "Comment une note en lettre seule compte-t-elle dans la moyenne ?", "a": "Selon sa lettre sur l'échelle de 4 points : A 4, B 3, C 2, D 1, F 0. Un + ou un - compte comme la lettre simple. Les cours marqués non terminés ne comptent pas." }
+      ]
+    },
     "admin-parent-links": {
       "title": "Inviter un parent et le lier à son enfant",
       "summary": "Un parent ne voit que les enfants auxquels vous le liez : chaque invitation de parent désigne donc un élève.",

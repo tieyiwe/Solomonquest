@@ -599,7 +599,6 @@
   "family": "familia",
   "parent account": "cuenta de familia",
   "Import students or courses from a CSV": "Importa estudiantes o cursos desde un CSV",
-  "Upload a spreadsheet, check every row, then import in one go.": "Sube una hoja de cálculo, revisa cada fila e importa todo de una vez.",
   "Sidebar → Bulk Import": "Barra lateral → Importación masiva",
   "Open Bulk Import": "Abre Importación masiva",
   "Tap Bulk Import in the sidebar.": "Toca Importación masiva en la barra lateral.",
@@ -2612,5 +2611,15 @@
   "Charge": "Cargo",
   "Remaining": "Restante",
   "Partly paid": "Pagado en parte",
-  "Statement": "Estado de cuenta"
+  "Statement": "Estado de cuenta",
+  "Upload a spreadsheet, check every row, then import in one go. Also brings in past grades for students you already had.": "Suba una hoja de cálculo, revise cada fila e importe todo de una vez. También trae las calificaciones anteriores de los estudiantes que ya tenía.",
+  "Past grades": "Calificaciones anteriores",
+  "Students you already have": "Los estudiantes que ya tiene",
+  "Turn off \"Email the invitations now\" to import students without emailing them. Send the invitations later from Users → Invitations. Importing the same file again updates students instead of inviting them twice.": "Desactive \"Enviar las invitaciones por correo ahora\" para importar estudiantes sin enviarles correos. Envíe las invitaciones más tarde desde Usuarios → Invitaciones. Importar el mismo archivo otra vez actualiza a los estudiantes en lugar de invitarlos dos veces.",
+  "The Past grades tab adds grades from before your school used SolomonQuest: one row per student, course and term, with a percent or a letter grade. They show on transcripts as Prior record and count in the GPA.": "La pestaña Calificaciones anteriores añade calificaciones de antes de que su escuela usara SolomonQuest: una fila por estudiante, curso y periodo, con un porcentaje o una letra. Aparecen en los expedientes como Registro anterior y cuentan en el promedio.",
+  "For one transfer student, open their transcript and use Add past grade.": "Para un solo estudiante trasladado, abra su expediente y use Añadir calificación anterior.",
+  "past grades": "calificaciones anteriores",
+  "prior grades": "notas previas",
+  "transfer": "traslado",
+  "existing students": "estudiantes existentes"
 }

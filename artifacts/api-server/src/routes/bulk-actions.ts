@@ -21,6 +21,7 @@ import lateWorkRouter from "./late-work";
  *   POST /bulk/users/course            { ids, courseId }                   admin
  *   POST /bulk/invitations/archive     { ids, archived }                   admin
  *   POST /bulk/invitations/delete      { ids }                             admin
+ *   POST /bulk/invitations/send        { ids }                             admin   (max 200: emails held / resends pending invitations)
  *   POST /bulk/applications/status     { ids, status, rejectionReason? }   admin   (approve: max 100)
  *   POST /bulk/courses/update          { ids, teacherId? | isPublished? }  admin
  *   POST /bulk/submissions/grade       { ids, grade, feedback? }           teacher (own courses) / admin
@@ -396,6 +397,21 @@ bulkRoute("/bulk/invitations/delete", {
     return new Map(Array.from(rows.keys(), (id) => [id, null]));
   },
   run: async (req, id) => fromInvoke(id, await invokeRoute(deleteInviteHandlers(), req, { params: { id } })),
+});
+
+// Held invitations from a students import ("send later"), or a resend.
+const sendInviteHandlers = lazyRoute(() => invitationsRouter, "post", "/invitations/:id/send");
+bulkRoute("/bulk/invitations/send", {
+  action: "invitations.send",
+  max: 200,
+  allow: isAdmin,
+  async scope(req, ids) {
+    const rows = await inSchool<{ id: string; status: string | null }>("invitations", "id, status", ids, req.schoolId!);
+    const out = new Map<string, ItemResult | null>();
+    for (const [id, inv] of rows) out.set(id, inv.status !== "pending" ? skip(id, "already_accepted", "Already accepted") : null);
+    return out;
+  },
+  run: async (req, id) => fromInvoke(id, await invokeRoute(sendInviteHandlers(), req, { params: { id } })),
 });
 
 // ─── Admissions ──────────────────────────────────────────────────────────────
