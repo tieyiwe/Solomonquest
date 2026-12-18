@@ -797,15 +797,28 @@ router.delete(
         .eq("id", id)
         .single();
 
-      // Delete from auth (cascades to profiles via DB trigger if set, or delete manually)
-      const { error: authErr } = await supabaseAdmin.auth.admin.deleteUser(id);
-      if (authErr) {
-        res.status(500).json({ error: authErr.message });
+      // Remove the account and everything that belongs to it. A plain auth
+      // delete fails as soon as the person has any activity (submissions,
+      // messages, enrolments still point at them).
+      const { error: purgeErr } = await supabaseAdmin.rpc("purge_user", { p_user: id });
+      if (purgeErr) {
+        const missing = /function .*purge_user|does not exist/i.test(purgeErr.message);
+        const blocked = /owns a school|platform admins/i.test(purgeErr.message);
+        res.status(missing ? 503 : blocked ? 409 : 500).json({
+          error: missing
+            ? "Run purge-tools.sql in the Supabase SQL editor first."
+            : blocked
+              ? /owns a school/i.test(purgeErr.message)
+                ? "This person owns a school. Transfer ownership first."
+                : "Platform admins can't be deleted here."
+              : "Could not delete this user. Nothing was changed.",
+        });
         return;
       }
-
-      // Delete profile (in case no cascade)
-      await supabaseAdmin.from("profiles").delete().eq("id", id);
+      // The SQL removed the auth row; this only cleans up if it didn't.
+      await Promise.resolve()
+    .then(() => supabaseAdmin.auth.admin.deleteUser(id))
+    .catch(() => {});
 
       await auditLog({
         actorId: req.userId,

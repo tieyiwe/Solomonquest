@@ -1583,7 +1583,15 @@
     "viewDetails": "Ver detalles",
     "openTranscript": "Abrir expediente",
     "showingCount_one": "{{count}} persona",
-    "showingCount_other": "{{count}} personas"
+    "showingCount_other": "{{count}} personas",
+    "deleteUser": "Eliminar usuario",
+    "deleteTitle": "¿Eliminar a {{name}}?",
+    "deleteBody": "Esto elimina definitivamente la cuenta y todo lo que le pertenece: entregas, calificaciones, mensajes, publicaciones del foro, inscripciones y notificaciones. Los cursos y otros registros compartidos se conservan.",
+    "deleteWarning": "Esta acción no se puede deshacer.",
+    "deleteTypeName": "Escriba {{name}} para confirmar:",
+    "deleteConfirm": "Eliminar definitivamente",
+    "deleteDone": "Se eliminó a {{name}}.",
+    "deleteFailed": "No se pudo eliminar este usuario. No se cambió nada."
   },
   "dash": {
     "goodMorning": "Buenos días, {{name}}",

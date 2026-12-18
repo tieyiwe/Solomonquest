@@ -1583,7 +1583,15 @@
     "viewDetails": "Ver detalhes",
     "openTranscript": "Abrir histórico",
     "showingCount_one": "{{count}} pessoa",
-    "showingCount_other": "{{count}} pessoas"
+    "showingCount_other": "{{count}} pessoas",
+    "deleteUser": "Excluir usuário",
+    "deleteTitle": "Excluir {{name}}?",
+    "deleteBody": "Isto remove definitivamente a conta e tudo o que pertence a ela: entregas, notas, mensagens, publicações no fórum, matrículas e notificações. Cursos e outros registros compartilhados permanecem.",
+    "deleteWarning": "Esta ação não pode ser desfeita.",
+    "deleteTypeName": "Digite {{name}} para confirmar:",
+    "deleteConfirm": "Excluir definitivamente",
+    "deleteDone": "{{name}} foi excluído(a).",
+    "deleteFailed": "Não foi possível excluir este usuário. Nada foi alterado."
   },
   "dash": {
     "goodMorning": "Bom dia, {{name}}",

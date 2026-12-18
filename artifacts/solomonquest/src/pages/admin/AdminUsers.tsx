@@ -86,6 +86,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { EmptyState } from "@/components/common/States";
 import { Rich } from "@/components/accounting/Rich";
 import { t } from "@/i18n";
+import { apiJson } from "@/lib/apiClient";
 import { formatDate } from "@/i18n/format";
 import { isEnglish, roleText } from "./i18nHelpers";
 import { BackLink } from "@/components/layout/BackLink";
@@ -378,11 +379,55 @@ function AddToProgramButton({
 
 type UserLike = { id: string; role?: string | null; firstName?: string | null; lastName?: string | null; email?: string | null };
 
+/** Permanently deletes a student, teacher, parent or staff member (type their name to confirm). */
+function DeleteUserDialog({ userId, userName, open, onOpenChange }: { userId: string; userName: string } & ControlledProps) {
+  const queryClient = useQueryClient();
+  const [typed, setTyped] = useState("");
+  const [loading, setLoading] = useState(false);
+  const matches = typed.trim().toLowerCase() === userName.trim().toLowerCase();
+  const handleDelete = async () => {
+    setLoading(true);
+    try {
+      await apiJson(`/api/users/${encodeURIComponent(userId)}`, { method: "DELETE" });
+      toast.success(t("admin.users.deleteDone", { name: userName }));
+      queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
+      onOpenChange?.(false);
+    } catch (err: any) {
+      toast.error(err.message || t("admin.users.deleteFailed"));
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <AlertDialog open={open} onOpenChange={(o) => { if (!loading) { setTyped(""); onOpenChange?.(o); } }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("admin.users.deleteTitle", { name: userName })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("admin.users.deleteBody")}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <p className="text-sm font-medium text-destructive">{t("admin.users.deleteWarning")}</p>
+        <div className="space-y-1.5">
+          <Label htmlFor={`del-${userId}`}>{t("admin.users.deleteTypeName", { name: userName })}</Label>
+          <Input id={`del-${userId}`} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" data-testid="delete-user-confirm" />
+        </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={loading}>{t("common.cancel")}</AlertDialogCancel>
+          <Button variant="destructive" onClick={handleDelete} disabled={!matches || loading} data-testid="delete-user-button">
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {t("admin.users.deleteConfirm")}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 /** "⋯" menu with a row's actions; the dialogs live beside the menu so they stay open after it closes. */
 function RowActions({ user, onViewDetails }: { user: UserLike; onViewDetails?: () => void }) {
-  const [dialog, setDialog] = useState<null | "reset" | "viewAs" | "program">(null);
+  const [dialog, setDialog] = useState<null | "reset" | "viewAs" | "program" | "delete">(null);
   const name = `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.user");
   const canViewAs = user.role === "student" || user.role === "teacher" || user.role === "staff";
+  const canDelete = ["student", "teacher", "parent", "staff"].includes(String(user.role ?? ""));
   const close = (o: boolean) => { if (!o) setDialog(null); };
   return (
     <>
@@ -419,11 +464,20 @@ function RowActions({ user, onViewDetails }: { user: UserLike; onViewDetails?: (
               <Eye className="h-4 w-4 text-muted-foreground" /> {t("admin.users.viewAs")}
             </DropdownMenuItem>
           )}
+          {canDelete && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setDialog("delete")} className="gap-2 text-destructive focus:text-destructive" data-testid="row-delete-user">
+                <Trash2 className="h-4 w-4" /> {t("admin.users.deleteUser")}
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <PasswordResetButton userId={user.id} userName={name} open={dialog === "reset"} onOpenChange={close} />
       {canViewAs && <ViewAsButton userId={user.id} userName={name} role={user.role!} open={dialog === "viewAs"} onOpenChange={close} />}
       {user.role === "student" && <AddToProgramButton studentId={user.id} studentName={name} open={dialog === "program"} onOpenChange={close} />}
+      {canDelete && <DeleteUserDialog userId={user.id} userName={name} open={dialog === "delete"} onOpenChange={close} />}
     </>
   );
 }

@@ -1583,7 +1583,15 @@
     "viewDetails": "Voir le détail",
     "openTranscript": "Ouvrir le relevé de notes",
     "showingCount_one": "{{count}} personne",
-    "showingCount_other": "{{count}} personnes"
+    "showingCount_other": "{{count}} personnes",
+    "deleteUser": "Supprimer l'utilisateur",
+    "deleteTitle": "Supprimer {{name}} ?",
+    "deleteBody": "Cette action supprime définitivement le compte et tout ce qui lui appartient : rendus, notes, messages, publications du forum, inscriptions et notifications. Les cours et autres éléments partagés sont conservés.",
+    "deleteWarning": "Cette action est irréversible.",
+    "deleteTypeName": "Saisissez {{name}} pour confirmer :",
+    "deleteConfirm": "Supprimer définitivement",
+    "deleteDone": "{{name}} a été supprimé(e).",
+    "deleteFailed": "Impossible de supprimer cet utilisateur. Rien n'a été modifié."
   },
   "dash": {
     "goodMorning": "Bonjour, {{name}}",

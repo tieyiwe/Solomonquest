@@ -1583,7 +1583,15 @@
     "viewDetails": "View details",
     "openTranscript": "Open transcript",
     "showingCount_one": "{{count}} person",
-    "showingCount_other": "{{count}} people"
+    "showingCount_other": "{{count}} people",
+    "deleteUser": "Delete user",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteBody": "This permanently removes their account and everything that belongs to them: submissions, grades, messages, forum posts, enrolments and notifications. Courses and other shared records stay.",
+    "deleteWarning": "This can't be undone.",
+    "deleteTypeName": "Type {{name}} to confirm:",
+    "deleteConfirm": "Delete permanently",
+    "deleteDone": "{{name}} was deleted.",
+    "deleteFailed": "Couldn't delete this user. Nothing was changed."
   },
   "dash": {
     "goodMorning": "Good morning, {{name}}",

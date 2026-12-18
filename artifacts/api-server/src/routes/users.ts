@@ -199,6 +199,71 @@ router.put("/users/me/locale", requireAuth, async (req: AuthenticatedRequest, re
   res.json({ saved: true });
 });
 
+// DELETE /users/:id - a school admin deletes a student, teacher, parent or
+// staff member of their own school, with everything that belongs to them
+// (purge_user in purge-tools.sql). Not admins, not the caller, not a school owner.
+const DELETABLE_ROLES = new Set(["student", "teacher", "parent", "staff"]);
+router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const role = req.userRole;
+  if (role !== "admin" && role !== "super_admin") {
+    res.status(403).json({ error: "Only school admins can delete users" });
+    return;
+  }
+  const id = String(req.params.id ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    res.status(400).json({ error: "Invalid user" });
+    return;
+  }
+  if (id === req.userId) {
+    res.status(400).json({ error: "You can't delete your own account here" });
+    return;
+  }
+  const { data: target } = await supabaseAdmin
+    .from("profiles")
+    .select("id, school_id, role, first_name, last_name, email")
+    .eq("id", id)
+    .maybeSingle();
+  // Another school's user looks the same as a missing one.
+  if (!target || (role !== "super_admin" && target.school_id !== req.schoolId)) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+  if (!DELETABLE_ROLES.has(String(target.role ?? ""))) {
+    res.status(403).json({ error: "Admins can't be deleted here. Change their role first." });
+    return;
+  }
+
+  const { data, error } = await supabaseAdmin.rpc("purge_user", { p_user: id });
+  if (error) {
+    const missing = /function .*purge_user|does not exist/i.test(error.message);
+    const owner = /owns a school/i.test(error.message);
+    req.log?.warn?.({ err: error.message }, "purge_user failed");
+    res.status(missing ? 503 : owner ? 409 : 500).json({
+      error: missing
+        ? "Run purge-tools.sql in the Supabase SQL editor first."
+        : owner
+          ? "This person owns a school. Transfer ownership first."
+          : "Could not delete this user. Nothing was changed.",
+    });
+    return;
+  }
+  // The SQL removed the auth row; this only cleans up if it didn't.
+  await Promise.resolve()
+    .then(() => supabaseAdmin.auth.admin.deleteUser(id))
+    .catch(() => {});
+  invalidateCachedProfile(id);
+
+  logPlatformAction({
+    action: "user.deleted",
+    performedBy: req.userId,
+    targetType: "user",
+    targetId: id,
+    targetName: [target.first_name, target.last_name].filter(Boolean).join(" ") || String(target.email ?? id),
+    metadata: { role: target.role, schoolId: target.school_id, rows: (data as { rows?: unknown } | null)?.rows ?? null },
+  });
+  res.json({ success: true });
+});
+
 // GET /users/search - search users by name, email, or student ID
 // Scoped to requester's school; all authenticated users can search within their school
 router.get("/users/search", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {

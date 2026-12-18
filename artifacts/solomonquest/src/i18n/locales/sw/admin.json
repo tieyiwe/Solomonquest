@@ -1583,7 +1583,15 @@
     "viewDetails": "Angalia maelezo",
     "openTranscript": "Fungua nakala ya alama",
     "showingCount_one": "Mtu {{count}}",
-    "showingCount_other": "Watu {{count}}"
+    "showingCount_other": "Watu {{count}}",
+    "deleteUser": "Futa mtumiaji",
+    "deleteTitle": "Futa {{name}}?",
+    "deleteBody": "Hii inaondoa kabisa akaunti na kila kitu chake: mawasilisho, alama, ujumbe, machapisho ya jukwaa, usajili na arifa. Kozi na kumbukumbu nyingine za pamoja zinabaki.",
+    "deleteWarning": "Hatua hii haiwezi kutenduliwa.",
+    "deleteTypeName": "Andika {{name}} ili kuthibitisha:",
+    "deleteConfirm": "Futa kabisa",
+    "deleteDone": "{{name}} amefutwa.",
+    "deleteFailed": "Imeshindwa kumfuta mtumiaji huyu. Hakuna kilichobadilishwa."
   },
   "dash": {
     "goodMorning": "Habari za asubuhi, {{name}}",

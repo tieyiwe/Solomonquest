@@ -190,9 +190,36 @@ begin
 end;
 $$;
 
+-- ---------------------------------------------------------------------------
+-- Delete one account and everything that belongs to it (used by "Delete user"
+-- in the app). Shared records keep existing with the link cleared. Refuses
+-- super admins and anyone who owns a school (transfer the school first).
+create or replace function public.purge_user(p_user uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_counts jsonb;
+begin
+  if exists (select 1 from public.profiles where id = p_user and role = 'super_admin') then
+    raise exception 'purge_user: platform admins cannot be deleted here';
+  end if;
+  if exists (select 1 from public.schools where owner_id = p_user) then
+    raise exception 'purge_user: this person owns a school; transfer ownership first';
+  end if;
+  v_counts := public.sq_purge_rows('public.profiles'::regclass, format('id = %L::uuid', p_user), 0, 'user');
+  v_counts := v_counts || public.sq_purge_rows('auth.users'::regclass, format('id = %L::uuid', p_user), 0, 'user');
+  return jsonb_build_object('user_id', p_user, 'rows', v_counts);
+end;
+$$;
+
 -- Only the server (service role) may run these.
 drop function if exists public.sq_purge_rows(regclass, text, int);
 revoke all on function public.sq_purge_rows(regclass, text, int, text) from public, anon, authenticated;
 revoke all on function public.purge_test_users(text[], boolean) from public, anon, authenticated;
 revoke all on function public.purge_school(uuid) from public, anon, authenticated;
+revoke all on function public.purge_user(uuid) from public, anon, authenticated;
+grant execute on function public.purge_user(uuid) to service_role;
 grant execute on function public.purge_school(uuid) to service_role;
