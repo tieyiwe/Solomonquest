@@ -43,7 +43,11 @@ export function NotesProvider({ children }: { children: ReactNode }) {
       const res = await authedFetch("/api/notes");
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setNotes(data.notes ?? []);
+        const fresh: Note[] = data.notes ?? [];
+        setNotes(fresh.map((n) => {
+          const unsaved = pendingRef.current.get(n.id);
+          return unsaved ? { ...n, ...unsaved } : n;
+        }));
       } else {
         console.error("[notes] Failed to load notes:", data?.error);
       }
@@ -90,20 +94,86 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const updateNote = useCallback(async (id: string, patch: Partial<Note>) => {
-    // Optimistic update
-    setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch } : n)));
-    const res = await authedFetch(`/api/notes/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(patch),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...data } : n)));
+  // Saving: the screen updates on every keystroke, but the network save is
+  // debounced per note (text) and a server reply never overwrites fields the
+  // person has edited since. Before, each keystroke sent a PATCH and each
+  // reply replaced the text with what it was when that request left — late
+  // or out-of-order replies made letters vanish and the cursor jump.
+  const pendingRef = useRef(new Map<string, Partial<Note>>());
+  const timersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const failedToastRef = useRef(0);
+
+  const flush = useCallback(async (id: string) => {
+    const timer = timersRef.current.get(id);
+    if (timer) clearTimeout(timer);
+    timersRef.current.delete(id);
+    const patch = pendingRef.current.get(id);
+    if (!patch || Object.keys(patch).length === 0) return;
+    pendingRef.current.delete(id);
+    try {
+      const res = await authedFetch(`/api/notes/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+        keepalive: true,
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const data = (await res.json().catch(() => ({}))) as Partial<Note>;
+      // Only take server fields the person hasn't touched (sent or since).
+      const newer = pendingRef.current.get(id) ?? {};
+      const fromServer: Partial<Note> = {};
+      for (const [k, v] of Object.entries(data)) {
+        if (k in patch || k in newer) continue;
+        (fromServer as Record<string, unknown>)[k] = v;
+      }
+      if (Object.keys(fromServer).length) setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...fromServer } : n)));
+    } catch {
+      // Keep the edit queued so the next change (or leaving the page) retries it.
+      pendingRef.current.set(id, { ...patch, ...(pendingRef.current.get(id) ?? {}) });
+      if (Date.now() - failedToastRef.current > 10_000) {
+        failedToastRef.current = Date.now();
+        toast.error(t("notes.saveFailed"));
+      }
     }
   }, []);
 
+  const updateNote = useCallback(
+    async (id: string, patch: Partial<Note>) => {
+      setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch } : n)));
+      pendingRef.current.set(id, { ...(pendingRef.current.get(id) ?? {}), ...patch });
+      const textOnly = Object.keys(patch).every((k) => k === "content" || k === "title");
+      const existing = timersRef.current.get(id);
+      if (existing) clearTimeout(existing);
+      if (textOnly) {
+        timersRef.current.set(id, setTimeout(() => void flush(id), 600));
+        return;
+      }
+      await flush(id);
+    },
+    [flush],
+  );
+
+  // Save anything still waiting when the tab is hidden or closed.
+  useEffect(() => {
+    const flushAll = () => {
+      for (const id of Array.from(pendingRef.current.keys())) void flush(id);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushAll();
+    };
+    window.addEventListener("pagehide", flushAll);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flushAll);
+      document.removeEventListener("visibilitychange", onVisibility);
+      flushAll();
+    };
+  }, [flush]);
+
   const deleteNote = useCallback(async (id: string) => {
+    const timer = timersRef.current.get(id);
+    if (timer) clearTimeout(timer);
+    timersRef.current.delete(id);
+    pendingRef.current.delete(id);
     setNotes((prev) => prev.filter((n) => n.id !== id));
     await authedFetch(`/api/notes/${id}`, { method: "DELETE" });
   }, []);

@@ -25,5 +25,6 @@
   "shared": "Nota compartilhada",
   "shareFailed": "Não foi possível compartilhar a nota",
   "createFailed": "Não foi possível criar a nota — verifique sua conexão e tente novamente.",
-  "createFailedStatus": "Não foi possível criar a nota ({{status}})"
+  "createFailedStatus": "Não foi possível criar a nota ({{status}})",
+  "saveFailed": "Não foi possível salvar sua nota. Tentaremos de novo quando você continuar digitando."
 }
