@@ -1029,6 +1029,11 @@ components:
           type: ["string", "null"]
         email:
           type: ["string", "null"]
+        platformPermissions:
+          type: array
+          description: Platform console permissions (all for super_admin, granted for platform_supervisor, empty otherwise).
+          items:
+            type: string
 
     ProfileUpdate:
       type: object

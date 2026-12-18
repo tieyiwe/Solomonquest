@@ -80,7 +80,7 @@ export function useMySchools() {
   return useQuery<MySchoolsResponse>({
     queryKey: [...MY_SCHOOLS_KEY, user?.id ?? "", user?.schoolId ?? ""],
     queryFn: () => apiJson<MySchoolsResponse>("/api/me/schools"),
-    enabled: !!user && user.role !== "super_admin",
+    enabled: !!user && user.role !== "super_admin" && user.role !== "platform_supervisor",
     staleTime: 60_000,
     retry: false,
   });

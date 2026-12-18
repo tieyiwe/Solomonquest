@@ -1,20 +1,16 @@
-import { Router, type IRouter, type Response, type NextFunction } from "express";
+import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { isSmtpConfigured, sendTestEmail } from "../lib/email";
 import { recipientLocale } from "../i18n";
 import { isStripeConfigured } from "../lib/stripe";
 import type { FeatureKey } from "../lib/featureFlags";
+import { requireSuperAdmin } from "../lib/platformPermissions";
 
 const router: IRouter = Router();
 
-const requireSuperAdmin = (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
-  if (req.userRole !== "super_admin") {
-    res.status(403).json({ error: "Super admin access required" });
-    return;
-  }
-  next();
-};
+// Advanced settings are never grantable to platform supervisors (see
+// lib/platformPermissions.ts): requireSuperAdmin.
 
 async function auditLog(params: {
   actorId?: string;

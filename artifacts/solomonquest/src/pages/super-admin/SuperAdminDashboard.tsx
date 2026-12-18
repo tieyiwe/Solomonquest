@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, Fragment } from "react";
+import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -56,16 +56,21 @@ import {
   Eye,
   Power,
   Trash2,
+  UserCog,
 } from "lucide-react";
 import { getLocale, hasKey, t } from "@/i18n";
 import { formatDate, formatDateTime, formatMoneyCents, formatNumber, formatTime } from "@/i18n/format";
 import { tRich } from "@/components/common/RichText";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { getGetMeQueryKey } from "@workspace/api-client-react";
+import { queryClient } from "@/App";
+import { PLATFORM_PERMISSIONS } from "@/lib/platformPermissions";
+import PlatformTeam, { RiskBadge } from "./PlatformTeam";
 
 async function apiFetch(url: string, options: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token ?? "";
-  return fetch(url, {
+  const res = await fetch(url, {
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -73,6 +78,10 @@ async function apiFetch(url: string, options: RequestInit = {}) {
       ...(options.headers ?? {}),
     },
   });
+  // A super admin may have just changed a supervisor's permissions: re-read
+  // them so the console shows only what still works.
+  if (res.status === 403) queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+  return res;
 }
 
 type Section =
@@ -89,7 +98,34 @@ type Section =
   | "audit-log"
   | "platform-settings"
   | "advanced-settings"
+  | "platform-team"
   | "profile";
+
+/**
+ * The permission each console section needs (lib/platformPermissions.ts).
+ * "super" = super admin only (never grantable); null = everyone on the console.
+ */
+const SECTION_PERMISSION: Record<Section, string | "super" | null> = {
+  dashboard: "dashboard.view",
+  analytics: "analytics.view",
+  schools: "schools.view",
+  "school-requests": "school_requests.review",
+  users: "users.view",
+  "deletion-requests": "deletion_requests.review",
+  "domain-requests": "domains.manage",
+  subscriptions: "subscriptions.view",
+  usage: "usage.view",
+  archive: "archive.restore",
+  "audit-log": "audit_log.view",
+  "platform-settings": "platform_settings.manage",
+  "advanced-settings": "super",
+  "platform-team": "super",
+  profile: null,
+};
+const SECTION_ORDER: Section[] = [
+  "dashboard", "analytics", "schools", "school-requests", "users", "deletion-requests", "domain-requests",
+  "subscriptions", "usage", "archive", "audit-log", "platform-team", "platform-settings", "advanced-settings", "profile",
+];
 
 interface DashboardData {
   totalSchools: number;
@@ -287,6 +323,7 @@ const ADVANCED_FEATURE_LABELS: Record<string, string> = {
 
 const ROLE_COLORS: Record<string, string> = {
   super_admin: "bg-destructive/10 text-destructive",
+  platform_supervisor: "bg-warning/15 text-warning",
   admin: "bg-primary/10 text-primary",
   teacher: "bg-success/10 text-success",
   student: "bg-gold/15 text-foreground",
@@ -303,8 +340,31 @@ const ACTION_COLORS: Record<string, string> = {
 };
 
 export default function SuperAdminDashboard() {
-  const { signOut } = useAuth();
-  const [activeSection, setActiveSection] = useState<Section>("dashboard");
+  const { signOut, user } = useAuth();
+  // Super admins can do everything; a platform supervisor only what a super
+  // admin granted (the server enforces it; this hides what wouldn't work).
+  const isSuper = user?.role === "super_admin";
+  const granted = useMemo(
+    () => new Set<string>(isSuper ? PLATFORM_PERMISSIONS.map((p) => p.id) : user?.platformPermissions ?? []),
+    [isSuper, user?.platformPermissions],
+  );
+  const can = useCallback((perm: string) => isSuper || granted.has(perm), [isSuper, granted]);
+  const canSee = useCallback(
+    (section: Section) => {
+      const need = SECTION_PERMISSION[section];
+      if (need === null) return true;
+      if (need === "super") return isSuper;
+      return can(need);
+    },
+    [can, isSuper],
+  );
+  const firstSection = SECTION_ORDER.find((s) => canSee(s)) ?? "profile";
+  const [activeSection, setActiveSection] = useState<Section>(firstSection);
+  const [teamRefresh, setTeamRefresh] = useState(0);
+  // Permissions changed (or this section was never allowed): move to one that is.
+  useEffect(() => {
+    if (!canSee(activeSection)) setActiveSection(firstSection);
+  }, [activeSection, canSee, firstSection]);
 
   // Dashboard
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
@@ -833,6 +893,7 @@ export default function SuperAdminDashboard() {
   };
 
   useEffect(() => {
+    if (!canSee(activeSection)) return;
     if (activeSection === "dashboard") fetchDashboard();
     if (activeSection === "analytics") fetchAnalytics();
     if (activeSection === "schools") fetchSchools();
@@ -894,7 +955,10 @@ export default function SuperAdminDashboard() {
 
   const handleSuspendUser = async (user: UserRecord) => {
     try {
-      const res = await apiFetch(`/api/super-admin/users/${user.id}/suspend`, { method: "PATCH" });
+      const res = await apiFetch(`/api/super-admin/users/${user.id}/suspend`, {
+        method: "PATCH",
+        body: JSON.stringify({ suspended: !user.suspended }),
+      });
       if (!res.ok) throw new Error();
       toast.success(user.suspended ? t("superAdmin.t.userUnsuspended") : t("superAdmin.t.userSuspended"));
       fetchUsers();
@@ -1032,7 +1096,7 @@ export default function SuperAdminDashboard() {
   };
 
   // Nav items
-  const navItems: Array<{ section: Section; label: string; icon: React.ReactNode; group: string }> = [
+  const allNavItems: Array<{ section: Section; label: string; icon: React.ReactNode; group: string }> = [
     { section: "dashboard", label: t("superAdmin.dashboard"), icon: <LayoutDashboard size={16} />, group: "OVERVIEW" },
     { section: "analytics", label: t("superAdmin.analytics"), icon: <TrendingUp size={16} />, group: "OVERVIEW" },
     { section: "schools", label: t("superAdmin.schools"), icon: <Building2 size={16} />, group: "MANAGEMENT" },
@@ -1044,10 +1108,12 @@ export default function SuperAdminDashboard() {
     { section: "usage", label: t("superAdmin.usageCosts"), icon: <Activity size={16} />, group: "MANAGEMENT" },
     { section: "archive", label: t("superAdmin.archive"), icon: <Archive size={16} />, group: "MANAGEMENT" },
     { section: "audit-log", label: t("superAdmin.auditLog"), icon: <FileText size={16} />, group: "SYSTEM" },
+    { section: "platform-team", label: t("superAdmin.team.nav"), icon: <UserCog size={16} />, group: "SYSTEM" },
     { section: "platform-settings", label: t("superAdmin.platformSettings"), icon: <Settings size={16} />, group: "SYSTEM" },
     { section: "advanced-settings", label: t("superAdmin.advancedSettings"), icon: <SlidersHorizontal size={16} />, group: "SYSTEM" },
     { section: "profile", label: t("superAdmin.myProfile"), icon: <Shield size={16} />, group: "ACCOUNT" },
   ];
+  const navItems = allNavItems.filter((n) => canSee(n.section));
 
   const groups = ["OVERVIEW", "MANAGEMENT", "SYSTEM", "ACCOUNT"];
 
@@ -1085,7 +1151,9 @@ export default function SuperAdminDashboard() {
             <span className="h-7 w-7 rounded-lg bg-sidebar-primary text-sidebar-primary-foreground flex items-center justify-center shrink-0"><Shield size={16} aria-hidden="true" /></span>
             <span className="font-bold text-sm text-sidebar-accent-foreground leading-tight">{t("superAdmin.solomonquestPlatform")}</span>
           </div>
-          <p className="hidden md:block text-xs text-sidebar-foreground/60 mt-1">{t("superAdmin.superAdminConsole")}</p>
+          <p className="hidden md:block text-xs text-sidebar-foreground/60 mt-1" data-testid="console-role">
+            {isSuper ? t("superAdmin.superAdminConsole") : t("superAdmin.team.roleName")}
+          </p>
         </div>
         <nav aria-label={t("superAdmin.platformAdminSections")} className="flex md:block md:flex-1 overflow-x-auto md:overflow-y-auto py-2 px-2 md:px-0 gap-1">
           {groups.map((group) => {
@@ -1129,12 +1197,14 @@ export default function SuperAdminDashboard() {
           })}
         </nav>
         <div className="hidden md:block p-4 border-t border-sidebar-border space-y-1">
-          <Link href="/dashboard/admin">
-            <a className="flex items-center gap-2 py-1.5 text-sidebar-foreground/70 hover:text-sidebar-accent-foreground text-sm transition-colors w-full">
-              <ArrowLeftRight size={16} />
-              {t("superAdmin.backToRegularDashboard")}
-            </a>
-          </Link>
+          {isSuper && (
+            <Link href="/dashboard/admin">
+              <a className="flex items-center gap-2 py-1.5 text-sidebar-foreground/70 hover:text-sidebar-accent-foreground text-sm transition-colors w-full">
+                <ArrowLeftRight size={16} />
+                {t("superAdmin.backToRegularDashboard")}
+              </a>
+            </Link>
+          )}
           <button
             onClick={() => signOut?.()}
             className="flex items-center gap-2 py-1.5 text-sidebar-foreground/70 hover:text-destructive text-sm transition-colors w-full"
@@ -1150,9 +1220,12 @@ export default function SuperAdminDashboard() {
         {/* Header */}
         <header className="bg-card border-b border-border px-4 md:px-6 py-3 flex items-center justify-between flex-shrink-0">
           {/* English shows the section id title-cased by CSS; other languages get a written title. */}
-          <h1 className={`text-lg font-semibold text-foreground tracking-tight ${getLocale() === "en" ? "capitalize" : ""}`}>
-            {t(`superAdmin.sectionTitles.${activeSection}`)}
-          </h1>
+          <div className="min-w-0">
+            <h1 className={`text-lg font-semibold text-foreground tracking-tight ${getLocale() === "en" ? "capitalize" : ""}`}>
+              {t(`superAdmin.sectionTitles.${activeSection}`)}
+            </h1>
+            {!isSuper && <p className="text-xs text-muted-foreground md:hidden">{t("superAdmin.team.roleName")}</p>}
+          </div>
           <button
             onClick={() => {
               if (activeSection === "dashboard") fetchDashboard();
@@ -1167,6 +1240,7 @@ export default function SuperAdminDashboard() {
               if (activeSection === "archive") fetchArchive();
               if (activeSection === "audit-log") fetchAuditLogs();
               if (activeSection === "platform-settings") fetchSettings();
+              if (activeSection === "platform-team") setTeamRefresh((n) => n + 1);
             }}
             aria-label={t("superAdmin.refresh")}
             title={t("superAdmin.refresh")}
@@ -1241,6 +1315,7 @@ export default function SuperAdminDashboard() {
 
                   {/* Quick actions */}
                   <div className="flex flex-wrap gap-3">
+                    {canSee("deletion-requests") && (
                     <Button
                       onClick={() => setActiveSection("deletion-requests")}
                       className="bg-warning hover:bg-warning/90 text-warning-foreground relative"
@@ -1250,12 +1325,17 @@ export default function SuperAdminDashboard() {
                         <span className="ml-2 bg-warning text-warning-foreground text-xs rounded-full px-1.5 py-0.5">{dashboardData.pendingDeletions}</span>
                       )}
                     </Button>
+                    )}
+                    {canSee("archive") && (
                     <Button onClick={() => setActiveSection("archive")} variant="outline" className="border-input text-foreground/80 hover:bg-muted">
                       {t("superAdmin.viewArchivedSchools")}
                     </Button>
+                    )}
+                    {canSee("platform-settings") && (
                     <Button onClick={() => setActiveSection("platform-settings")} variant="outline" className="border-input text-foreground/80 hover:bg-muted">
                       {t("superAdmin.platformSettings")}
                     </Button>
+                    )}
                   </div>
                 </>
               )}
@@ -1401,16 +1481,21 @@ export default function SuperAdminDashboard() {
                                     <Eye size={14} className="mr-2" />
                                     {expandedSchool === school.id ? t("superAdmin.hide") : t("superAdmin.view")}
                                   </DropdownMenuItem>
+                                  {can("schools.features") && (
                                   <DropdownMenuItem onSelect={() => openFeatureFlags(school.id, school.name)}>
                                     <ToggleLeft size={14} className="mr-2" />
                                     {t("superAdmin.features")}
                                   </DropdownMenuItem>
-                                  <DropdownMenuItem onSelect={() => setToggleSchoolDialog(school)}>
+                                  )}
+                                  {can("schools.toggle_active") && (
+                                  <DropdownMenuItem onSelect={() => setToggleSchoolDialog(school)} data-testid={`school-toggle-${school.id}`}>
                                     <Power size={14} className="mr-2" />
                                     {school.status === "active" ? t("superAdmin.deactivate") : t("superAdmin.activate")}
                                   </DropdownMenuItem>
-                                  <DropdownMenuSeparator />
-                                  {school.students === 0 && school.teachers === 0 && school.courses === 0 ? (
+                                  )}
+                                  {(isSuper || can("schools.archive")) && <DropdownMenuSeparator />}
+                                  {/* Permanent delete is super admin only; archiving can be granted. */}
+                                  {!isSuper && !can("schools.archive") ? null : school.students === 0 && school.teachers === 0 && school.courses === 0 && isSuper ? (
                                     <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => { setSchoolConfirmText(""); setQuickDeleteDialog({ id: school.id, name: school.name }); }}>
                                       <Trash2 size={14} className="mr-2" />
                                       {t("superAdmin.delete")}
@@ -1661,6 +1746,7 @@ export default function SuperAdminDashboard() {
                 >
                   <option value="all">{t("superAdmin.allRoles")}</option>
                   <option value="super_admin">{t("superAdmin.superAdmin")}</option>
+                  <option value="platform_supervisor">{t("superAdmin.team.roleName")}</option>
                   <option value="admin">{t("superAdmin.admin")}</option>
                   <option value="teacher">{t("superAdmin.teacher")}</option>
                   <option value="staff">{t("superAdmin.staff")}</option>
@@ -1701,17 +1787,22 @@ export default function SuperAdminDashboard() {
                         <td className="px-4 py-3 text-muted-foreground">{formatDate(user.joined)}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2 flex-wrap">
+                            {/* Platform staff (super admins, supervisors) are managed by super admins only;
+                                supervisors are managed from Platform team. */}
+                            {can("users.change_role") && user.role !== "platform_supervisor" && (isSuper || user.role !== "super_admin") && (
                             <select
                               defaultValue={user.role}
+                              aria-label={t("superAdmin.role")}
                               className="bg-muted border border-input text-foreground rounded px-2 py-1 text-xs"
                               onChange={(e) => setChangeRoleUser({ user, role: e.target.value })}
                             >
-                              <option value="super_admin">{t("superAdmin.codes.super_admin")}</option>
+                              {isSuper && <option value="super_admin">{t("superAdmin.codes.super_admin")}</option>}
                               <option value="admin">{t("superAdmin.codes.admin")}</option>
                               <option value="teacher">{t("superAdmin.codes.teacher")}</option>
                               <option value="student">{t("superAdmin.codes.student")}</option>
                             </select>
-                            {(user.role === "teacher" || user.role === "staff" || user.role === "student" || user.role === "admin") && (
+                            )}
+                            {isSuper && (user.role === "teacher" || user.role === "staff" || user.role === "student" || user.role === "admin") && (
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -1722,6 +1813,7 @@ export default function SuperAdminDashboard() {
                                 {viewingAsId === user.id ? t("superAdmin.switching") : t("superAdmin.viewAs")}
                               </Button>
                             )}
+                            {can("users.suspend") && (isSuper || (user.role !== "super_admin" && user.role !== "platform_supervisor")) && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -1730,6 +1822,8 @@ export default function SuperAdminDashboard() {
                             >
                               {user.suspended ? t("superAdmin.unsuspend") : t("superAdmin.suspend")}
                             </Button>
+                            )}
+                            {isSuper && (
                             <Button
                               size="sm"
                               className="h-7 text-xs bg-destructive/10 hover:bg-destructive/90 text-destructive border border-destructive"
@@ -1737,6 +1831,7 @@ export default function SuperAdminDashboard() {
                             >
                               {t("superAdmin.delete")}
                             </Button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1788,7 +1883,7 @@ export default function SuperAdminDashboard() {
                                 </Button>
                               </>
                             )}
-                            {req.status === "approved" && (
+                            {req.status === "approved" && can("schools.archive") && (
                               <Button size="sm" className="h-7 text-xs bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={() => setExecuteDeletionDialog(req)}>
                                 {t("superAdmin.executeDeletion")}
                               </Button>
@@ -1851,9 +1946,11 @@ export default function SuperAdminDashboard() {
                         <td className="px-4 py-3 text-foreground/80">{t("superAdmin.perMonth", { amount: formatMoneyCents(s.billing_amount_cents) })}</td>
                         <td className="px-4 py-3 text-muted-foreground">{s.trial_ends_at ? formatDate(s.trial_ends_at) : "—"}</td>
                         <td className="px-4 py-3">
+                          {can("subscriptions.manage") && (
                           <Button size="sm" variant="outline" className="h-7 text-xs border-input text-foreground/80 hover:bg-muted" onClick={() => openEditSubscription(s)}>
                             {t("superAdmin.edit")}
                           </Button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -2030,6 +2127,7 @@ export default function SuperAdminDashboard() {
                                 {t("superAdmin.restore")}
                               </Button>
                             )}
+                            {isSuper && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -2042,6 +2140,7 @@ export default function SuperAdminDashboard() {
                             >
                               {t("superAdmin.purge.button")}
                             </Button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -2220,7 +2319,10 @@ export default function SuperAdminDashboard() {
           )}
 
           {/* ADVANCED SETTINGS */}
-          {activeSection === "advanced-settings" && (
+          {/* PLATFORM TEAM (super admin only) */}
+          {activeSection === "platform-team" && isSuper && <PlatformTeam refreshKey={teamRefresh} />}
+
+          {activeSection === "advanced-settings" && isSuper && (
             <div>
               {advSettingsLoading && <LoadingRows />}
               {advSettings && (
@@ -2406,11 +2508,36 @@ export default function SuperAdminDashboard() {
                     <Shield size={28} className="text-primary-foreground" aria-hidden="true" />
                   </div>
                   <div>
-                    <p className="text-foreground font-semibold text-lg">{t("superAdmin.superAdmin")}</p>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-destructive text-destructive-foreground">{t("superAdmin.codes.super_admin")}</span>
+                    <p className="text-foreground font-semibold text-lg">{isSuper ? t("superAdmin.superAdmin") : t("superAdmin.team.roleName")}</p>
+                    <span className={`text-xs px-2 py-0.5 rounded-full ${isSuper ? "bg-destructive text-destructive-foreground" : "bg-warning/15 text-warning"}`}>
+                      {isSuper ? t("superAdmin.codes.super_admin") : t("superAdmin.codes.platform_supervisor")}
+                    </span>
                   </div>
                 </div>
-                <p className="text-muted-foreground text-sm">{t("superAdmin.youHaveFullPlatformManagementAccess")}</p>
+                {isSuper ? (
+                  <p className="text-muted-foreground text-sm">{t("superAdmin.youHaveFullPlatformManagementAccess")}</p>
+                ) : (
+                  <div className="space-y-3" data-testid="supervisor-access">
+                    <p className="text-muted-foreground text-sm">{t("superAdmin.team.selfDescription")}</p>
+                    {granted.size === 0 ? (
+                      <EmptyState compact icon={Lock} title={t("superAdmin.team.noAccessTitle")} description={t("superAdmin.team.noAccessBody")} />
+                    ) : (
+                      <>
+                        <p className="text-sm font-medium text-foreground">{t("superAdmin.team.yourPermissions")}</p>
+                        <ul className="space-y-1.5">
+                          {PLATFORM_PERMISSIONS.filter((p) => granted.has(p.id)).map((p) => (
+                            <li key={p.id} className="flex flex-wrap items-center gap-2 text-sm text-foreground">
+                              <CheckCircle size={14} className="text-success shrink-0" aria-hidden="true" />
+                              <span>{t(`superAdmin.team.perm.${p.id}.label`)}</span>
+                              <RiskBadge risk={p.risk} />
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="text-xs text-muted-foreground">{t("superAdmin.team.askSuperAdmin")}</p>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}

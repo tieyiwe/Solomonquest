@@ -5,7 +5,8 @@
       "teacher": "Docente",
       "student": "Estudiante",
       "parent": "Padre/madre o tutor",
-      "admin": "Administrador"
+      "admin": "Administrador",
+      "platform_supervisor": "Supervisor de la plataforma"
     }
   },
   "email": {
@@ -153,6 +154,18 @@
     },
     "notification": {
       "button": "Ver en SolomonQuest"
+    },
+    "platform_invite": {
+      "subject": "Te han invitado a ayudar a gestionar SolomonQuest",
+      "heading": "Eres supervisor de la plataforma",
+      "intro": "{{inviter}} te invitó al equipo de la plataforma SolomonQuest como {{role}}: un administrador de la plataforma con los permisos que un superadministrador te conceda.",
+      "set_up_intro": "Elige tu contraseña para abrir la consola de la plataforma:",
+      "set_up_button": "Elegir tu contraseña",
+      "sign_in_intro": "Inicia sesión con tu cuenta actual para abrir la consola de la plataforma:",
+      "sign_in_button": "Abrir la consola de la plataforma",
+      "expires": "Por seguridad, este enlace funciona una sola vez y caduca en {{hours}} horas. Si ha caducado, usa \"¿Olvidaste tu contraseña?\" en la página de inicio de sesión.",
+      "ignore": "Si no esperabas este correo, puedes ignorarlo.",
+      "role": "Supervisor de la plataforma"
     }
   },
   "tuition": {

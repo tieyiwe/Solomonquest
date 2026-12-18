@@ -133,7 +133,8 @@
     "trialing": "majaribio",
     "active": "hai",
     "past_due": "imechelewa",
-    "canceled": "imesitishwa"
+    "canceled": "imesitishwa",
+    "platform_supervisor": "Msimamizi wa jukwaa"
   },
   "reason": "Sababu",
   "noDeletionRequests": "Hakuna maombi ya kufuta.",
@@ -349,7 +350,8 @@
     "audit-log": "Kumbukumbu za ukaguzi",
     "platform-settings": "Mipangilio ya jukwaa",
     "advanced-settings": "Mipangilio ya kina",
-    "profile": "Wasifu"
+    "profile": "Wasifu",
+    "platform-team": "Timu ya jukwaa"
   },
   "purge": {
     "button": "Futa kabisa",
@@ -374,5 +376,168 @@
   "ownsSchoolDeleteBoth": "Futa akaunti na shule",
   "actionsFor": "Vitendo vya {{name}}",
   "identityCounts": "Watumiaji {{users}} · kozi {{courses}}",
-  "typeSchoolNameToConfirm": "Andika jina la shule kuthibitisha"
+  "typeSchoolNameToConfirm": "Andika jina la shule kuthibitisha",
+  "team": {
+    "nav": "Timu ya jukwaa",
+    "roleName": "Msimamizi wa jukwaa",
+    "roleDescription": "Msimamizi wa jukwaa mwenye ruhusa unazompa",
+    "intro": "Wasimamizi wa jukwaa ni wasimamizi wa jukwaa wenye ruhusa unazowapa. Si sehemu ya shule yoyote na wanaona tu sehemu za dashibodi hii unazoruhusu. Unaweza kubadilisha au kuondoa ruhusa yoyote wakati wowote, na kutengua chochote wanachofanya.",
+    "invite": "Alika msimamizi",
+    "inviteTitle": "Alika msimamizi wa jukwaa",
+    "email": "Barua pepe",
+    "firstName": "Jina la kwanza",
+    "lastName": "Jina la mwisho",
+    "permissions": "Ruhusa",
+    "sendInvite": "Tuma mwaliko",
+    "invited": "Mwaliko umetumwa kwa {{email}}",
+    "inviteSent": "Barua pepe ya mwaliko imetumwa. Unaweza pia kunakili kiungo na kukituma mwenyewe.",
+    "inviteNotSent": "Barua pepe haikuweza kutumwa ({{error}}). Nakili kiungo na ukitume mwenyewe.",
+    "copyLink": "Nakili kiungo",
+    "linkCopied": "Kiungo kimenakiliwa",
+    "dismiss": "Funga",
+    "linkSetUp": "Kiungo cha mara moja cha kuchagua nenosiri; kinafungua dashibodi ya jukwaa.",
+    "linkSignIn": "Kiungo cha kuingia kwenye dashibodi ya jukwaa (mtu huyu tayari ana nenosiri).",
+    "setupRequired": "Endesha platform-supervisor.sql kwenye kihariri cha SQL cha Supabase ili kuwasha wasimamizi wa jukwaa.",
+    "emptyTitle": "Bado hakuna wasimamizi wa jukwaa",
+    "emptyBody": "Alika mtu akusaidie kuendesha jukwaa. Anaanza na ruhusa ya kuwasha na kuzima shule.",
+    "lastActive": "Alionekana mara ya mwisho {{when}}",
+    "neverActive": "Bado hajaingia",
+    "active": "Hai",
+    "suspended": "Amesimamishwa",
+    "noPermissions": "Hakuna ruhusa",
+    "editPermissions": "Ruhusa",
+    "editTitle": "Ruhusa za {{name}}",
+    "editHint": "Mabadiliko yanaanza kufanya kazi mara moja. Ruhusa ya kusoma ambayo kitendo kinahitaji inakuja pamoja nacho.",
+    "effectiveCount_one": "Ruhusa {{count}} inatumika",
+    "effectiveCount_other": "Ruhusa {{count}} zinatumika",
+    "permissionsSaved": "Ruhusa zimehifadhiwa",
+    "suspend": "Simamisha",
+    "reinstate": "Rejesha",
+    "suspendedToast": "{{name}} amesimamishwa. Ruhusa zake zimehifadhiwa hadi utakapomrejesha.",
+    "reinstatedToast": "{{name}} amerejeshwa akiwa na ruhusa zake za awali",
+    "resend": "Tuma mwaliko tena",
+    "remove": "Ondoa",
+    "removeTitle": "Ungependa kumwondoa {{name}} kwenye timu ya jukwaa?",
+    "removeBody": "Anapoteza jukumu la msimamizi na ruhusa zote. Akaunti yake inabaki bila jukumu; ili kuifuta kabisa, tumia Watumiaji wote.",
+    "removedToast": "{{name}} ameondolewa kwenye timu ya jukwaa",
+    "failed": "Kuna hitilafu. Tafadhali jaribu tena.",
+    "includedWith": "Imejumuishwa na: {{names}}",
+    "neverGrantable": "Wasimamizi wakuu pekee ndio wanaoweza kusimamia timu ya jukwaa, kuteua wasimamizi wakuu, kufuta watumiaji au shule kabisa, kubadilisha mipangilio ya hali ya juu au kutumia Tazama kama.",
+    "noAccessTitle": "Bado hujapewa ruhusa yoyote ya jukwaa",
+    "noAccessBody": "Msimamizi mkuu anaamua unachoweza kufanya hapa. Akikupa ruhusa, itaonekana kwenye dashibodi hii.",
+    "yourPermissions": "Unachoweza kufanya",
+    "askSuperAdmin": "Unahitaji kitu kingine? Muombe msimamizi mkuu akupe.",
+    "area": {
+      "overview": "Muhtasari",
+      "schools": "Shule",
+      "billing": "Malipo na matumizi",
+      "users": "Watumiaji",
+      "system": "Mfumo"
+    },
+    "risk": {
+      "low": "Hatari ndogo",
+      "medium": "Hatari ya wastani",
+      "high": "Hatari kubwa",
+      "critical": "Hatari kubwa sana"
+    },
+    "perm": {
+      "dashboard": {
+        "view": {
+          "label": "Tazama dashibodi",
+          "desc": "Jumla za jukwaa na usajili wa hivi karibuni."
+        }
+      },
+      "analytics": {
+        "view": {
+          "label": "Tazama takwimu",
+          "desc": "Chati za ukuaji, shule zinazoongoza na takwimu za maombi."
+        }
+      },
+      "schools": {
+        "view": {
+          "label": "Tazama shule",
+          "desc": "Orodha ya shule pamoja na wamiliki, idadi na maelezo."
+        },
+        "toggle_active": {
+          "label": "Washa na zima shule",
+          "desc": "Watu wa shule iliyozimwa hawawezi kuingia hadi iwashwe tena."
+        },
+        "features": {
+          "label": "Washa au zima vipengele vya shule",
+          "desc": "Gumzo, simu za video, jukwaa la majadiliano, msaidizi wa AI, madokezo, ada na vikoa maalum kwa kila shule."
+        },
+        "archive": {
+          "label": "Futa shule kwenda kwenye kumbukumbu",
+          "desc": "Huhifadhi shule kwenye kumbukumbu (inarejesheka kwa siku 30, kisha inafutwa kabisa) na hutekeleza maombi ya kufuta yaliyoidhinishwa."
+        }
+      },
+      "school_requests": {
+        "review": {
+          "label": "Kagua maombi ya shule",
+          "desc": "Idhinisha (huunda shule) au kataa maombi ya shule mpya."
+        }
+      },
+      "deletion_requests": {
+        "review": {
+          "label": "Kagua maombi ya kufuta",
+          "desc": "Idhinisha au kataa ombi la msimamizi wa shule la kufuta shule yake."
+        }
+      },
+      "domains": {
+        "manage": {
+          "label": "Idhinisha vikoa maalum",
+          "desc": "Tazama maombi ya vikoa na uyaidhinishe baada ya kuongeza kikoa kwa mwenyeji."
+        }
+      },
+      "archive": {
+        "restore": {
+          "label": "Rejesha shule zilizohifadhiwa",
+          "desc": "Tazama kumbukumbu na urudishe shule ndani ya siku zake 30."
+        }
+      },
+      "subscriptions": {
+        "view": {
+          "label": "Tazama usajili wa malipo",
+          "desc": "Mipango, hali, bei na mapato ya kila mwezi."
+        },
+        "manage": {
+          "label": "Badilisha usajili wa malipo",
+          "desc": "Hariri mpango, hali, bei na mwisho wa majaribio ya shule."
+        }
+      },
+      "usage": {
+        "view": {
+          "label": "Tazama matumizi na gharama",
+          "desc": "Matumizi ya AI, gumzo, majadiliano na video pamoja na makadirio ya gharama, kwa shule na kwa mtu."
+        }
+      },
+      "users": {
+        "view": {
+          "label": "Tazama watumiaji wote",
+          "desc": "Kila mtu kwenye jukwaa pamoja na barua pepe, jukumu na shule."
+        },
+        "suspend": {
+          "label": "Simamisha watumiaji",
+          "desc": "Mzuie mtumiaji wa shule kwenye kila ukurasa, na umruhusu tena. Kamwe si wasimamizi wakuu wala wasimamizi wa jukwaa."
+        },
+        "change_role": {
+          "label": "Badilisha majukumu ya watumiaji",
+          "desc": "Badilisha jukumu la mtumiaji wa shule. Kamwe kwenda au kutoka kwa msimamizi mkuu au msimamizi wa jukwaa."
+        }
+      },
+      "audit_log": {
+        "view": {
+          "label": "Tazama kumbukumbu ya ukaguzi",
+          "desc": "Kila kitendo kilichorekodiwa kwenye jukwaa, pamoja na chako."
+        }
+      },
+      "platform_settings": {
+        "manage": {
+          "label": "Badilisha mipangilio ya jukwaa",
+          "desc": "Mipaka ya shule, usajili wa shule mpya na hali ya matengenezo."
+        }
+      }
+    },
+    "selfDescription": "Msimamizi wa jukwaa mwenye ruhusa ambazo msimamizi mkuu anakupa"
+  }
 }

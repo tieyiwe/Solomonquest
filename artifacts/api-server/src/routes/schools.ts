@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { randomBytes } from "crypto";
 import { resolveTxt } from "dns/promises";
 import { supabaseAdmin } from "../lib/supabase";
+import { platformStaffWith } from "../lib/platformPermissions";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
 import { invalidateCachedProfile } from "../lib/profileCache";
@@ -458,8 +459,8 @@ router.post(
       return;
     }
 
-    const { data: superAdmins } = await supabaseAdmin.from("profiles").select("id").eq("role", "super_admin");
-    const superAdminIds = (superAdmins ?? []).map((p) => p.id as string);
+    // Super admins, and supervisors allowed to handle domain requests.
+    const superAdminIds = await platformStaffWith("domains.manage").catch(() => [] as string[]);
     if (superAdminIds.length > 0) {
       await notifyUsers({
         userIds: superAdminIds,
@@ -904,12 +905,10 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
   });
 
   // Notify super_admins
-  const { data: superAdmins } = await supabaseAdmin
-    .from("profiles")
-    .select("id")
-    .eq("role", "super_admin");
+  // (and supervisors allowed to review deletion requests)
+  const superAdmins = (await platformStaffWith("deletion_requests.review").catch(() => [] as string[])).map((id) => ({ id }));
 
-  if (superAdmins && superAdmins.length > 0) {
+  if (superAdmins.length > 0) {
     const saLocales = await recipientLocales(superAdmins.map((sa: { id: string }) => sa.id));
     const notifications = superAdmins.map((sa: { id: string }) => ({
       user_id: sa.id,

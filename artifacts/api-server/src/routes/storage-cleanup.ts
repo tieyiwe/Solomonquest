@@ -2,6 +2,7 @@ import { Router, type IRouter, type Response } from "express";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { supabaseAdmin } from "../lib/supabase";
 import { logger } from "../lib/logger";
+import { requireSuperAdmin } from "../lib/platformPermissions";
 import {
   PREVIEW_ITEMS,
   findOrphanFiles,
@@ -33,11 +34,9 @@ let running = false;
 router.post(
   "/super-admin/storage/orphans",
   requireAuth,
+  // Permanent file deletes: never grantable to platform supervisors.
+  requireSuperAdmin,
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
-    if (req.userRole !== "super_admin") {
-      res.status(403).json({ error: "Super admin access required" });
-      return;
-    }
     const body = (req.body ?? {}) as { dryRun?: unknown; confirm?: unknown; graceDays?: unknown };
     const graceDays = parseGraceDays(body.graceDays);
     if (graceDays === null) {

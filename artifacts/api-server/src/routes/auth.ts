@@ -3,6 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { upsertMembership } from "../lib/memberships";
+import { platformPermissionsFor } from "../lib/platformPermissions";
 
 const router: IRouter = Router();
 
@@ -109,6 +110,9 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
     locale: profile.locale ?? null,
     schoolDefaultLocale,
     chatAutoTranslate: profile.chat_auto_translate ?? true,
+    // Platform console permissions: every id for a super admin, the granted
+    // (+implied) ids for a platform supervisor, [] for everyone else.
+    platformPermissions: await platformPermissionsFor(req.userId, profile.role),
   });
 });
 

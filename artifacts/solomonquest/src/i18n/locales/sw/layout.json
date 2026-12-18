@@ -42,7 +42,8 @@
     "teacher": "Mwalimu",
     "student": "Mwanafunzi",
     "parent": "Mzazi",
-    "staff": "Mfanyakazi"
+    "staff": "Mfanyakazi",
+    "platform_supervisor": "Msimamizi wa jukwaa"
   },
   "impersonation": {
     "viewingAs": "Unaona kama {{name}} ({{role}})",

@@ -5,7 +5,8 @@
       "teacher": "Mwalimu",
       "student": "Mwanafunzi",
       "parent": "Mzazi",
-      "admin": "Msimamizi"
+      "admin": "Msimamizi",
+      "platform_supervisor": "Msimamizi wa jukwaa"
     }
   },
   "email": {
@@ -153,6 +154,18 @@
     },
     "notification": {
       "button": "Tazama kwenye SolomonQuest"
+    },
+    "platform_invite": {
+      "subject": "Umealikwa kusaidia kuendesha SolomonQuest",
+      "heading": "Wewe ni msimamizi wa jukwaa",
+      "intro": "{{inviter}} amekualika kwenye timu ya jukwaa la SolomonQuest kama {{role}}: msimamizi wa jukwaa mwenye ruhusa ambazo msimamizi mkuu anakupa.",
+      "set_up_intro": "Chagua nenosiri lako ili kufungua dashibodi ya jukwaa:",
+      "set_up_button": "Weka nenosiri lako",
+      "sign_in_intro": "Ingia kwa akaunti yako iliyopo ili kufungua dashibodi ya jukwaa:",
+      "sign_in_button": "Fungua dashibodi ya jukwaa",
+      "expires": "Kwa usalama wako kiungo hiki kinafanya kazi mara moja tu na kinaisha baada ya saa {{hours}}. Kikiisha, tumia \"Umesahau nenosiri?\" kwenye ukurasa wa kuingia.",
+      "ignore": "Kama hukutarajia barua pepe hii, unaweza kuipuuza.",
+      "role": "Msimamizi wa jukwaa"
     }
   },
   "tuition": {

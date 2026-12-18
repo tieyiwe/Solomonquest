@@ -463,7 +463,16 @@ select * from (values
     and exists (select 1 from pg_proc where proname='purge_program' and prosrc like '%archive_course_grades%')),
 
   ('final-fixes.sql: one tuition charge per student and plan (if this is false, see the NOTICE the file printed)',
-    exists (select 1 from pg_indexes where schemaname='public' and indexname='tuition_payments_one_per_plan'))
+    exists (select 1 from pg_indexes where schemaname='public' and indexname='tuition_payments_one_per_plan')),
+  ('platform-supervisor.sql: platform_supervisor role + platform_supervisor_permissions (server only) + purge/membership functions keep supervisors',
+    exists (select 1 from pg_constraint where conname='profiles_role_check'
+      and pg_get_constraintdef(oid) like '%platform_supervisor%')
+    and exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='platform_supervisor_permissions' and c.relrowsecurity)
+    and not has_table_privilege('authenticated', 'public.platform_supervisor_permissions', 'select')
+    and not has_table_privilege('anon', 'public.platform_supervisor_permissions', 'select')
+    and exists (select 1 from pg_proc where proname='purge_test_users' and prosrc like '%platform_supervisor%')
+    and exists (select 1 from pg_proc where proname='sq_membership_removed' and prosrc like '%platform_supervisor%'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

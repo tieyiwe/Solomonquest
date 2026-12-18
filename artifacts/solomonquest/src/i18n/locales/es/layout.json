@@ -42,7 +42,8 @@
     "teacher": "Docente",
     "student": "Estudiante",
     "parent": "Padre/Madre",
-    "staff": "Personal"
+    "staff": "Personal",
+    "platform_supervisor": "Supervisor de la plataforma"
   },
   "impersonation": {
     "viewingAs": "Viendo como {{name}} ({{role}})",

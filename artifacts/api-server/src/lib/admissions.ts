@@ -121,7 +121,7 @@ export type AdmissionProfilePlan =
   | { action: "keep_role"; role: string }
   | { action: "block"; code: "applicant_missing" | "applicant_in_other_school" | "applicant_is_staff_elsewhere"; reason: string };
 
-const STAFF_ROLES = new Set(["admin", "super_admin", "teacher", "staff", "parent"]);
+const STAFF_ROLES = new Set(["admin", "super_admin", "platform_supervisor", "teacher", "staff", "parent"]);
 
 export function planAdmissionProfile(
   profile: { role?: string | null; school_id?: string | null } | null | undefined,

@@ -1,4 +1,4 @@
-import { Router, type IRouter, type Response, type NextFunction } from "express";
+import { Router, type IRouter, type Response } from "express";
 import { TtlCache } from "../lib/ttlCache";
 import { randomBytes } from "crypto";
 import { supabaseAdmin } from "../lib/supabase";
@@ -10,6 +10,7 @@ import { upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { estimateCostCents } from "../lib/usageTracking";
+import { requirePlatformPermission, requireSuperAdmin, invalidateSupervisorPermissions } from "../lib/platformPermissions";
 
 const router: IRouter = Router();
 
@@ -17,22 +18,14 @@ const router: IRouter = Router();
 // event on each load: cached 60s. Super-admin only, keyed by window/school.
 const superAdminCache = new TtlCache<unknown>(60_000, 100);
 
-// ─── Super Admin Guard ────────────────────────────────────────────────────────
-const requireSuperAdmin = (
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): void => {
-  if (req.userRole !== "super_admin") {
-    res.status(403).json({ error: "Super admin access required" });
-    return;
-  }
-  next();
-};
+// Route guards (requireSuperAdmin / requirePlatformPermission) and the
+// permission catalogue live in lib/platformPermissions.ts.
 
 // Helper: write to platform_audit_log
 async function auditLog(params: {
   actorId?: string;
+  /** The actor's role, recorded in details.actor_role (super_admin / platform_supervisor). */
+  actorRole?: string;
   actorEmail?: string;
   action: string;
   targetType?: string;
@@ -48,7 +41,7 @@ async function auditLog(params: {
     target_type: params.targetType ?? null,
     target_id: params.targetId ?? null,
     target_name: params.targetName ?? null,
-    details: params.details ?? null,
+    details: params.actorRole ? { ...(params.details ?? {}), actor_role: params.actorRole } : params.details ?? null,
     ip_address: params.ipAddress ?? null,
   });
 }
@@ -57,7 +50,7 @@ async function auditLog(params: {
 router.get(
   "/super-admin/dashboard",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("dashboard.view"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const now = new Date();
@@ -174,7 +167,7 @@ router.get(
 router.get(
   "/super-admin/schools",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("schools.view"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { status, search } = req.query as Record<string, string>;
@@ -348,6 +341,7 @@ router.delete(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "school_quick_deleted",
         targetType: "school",
         targetId: id,
@@ -368,7 +362,7 @@ router.delete(
 router.get(
   "/super-admin/schools/:id",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("schools.view"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -407,7 +401,7 @@ router.get(
 router.patch(
   "/super-admin/schools/:id/toggle-active",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("schools.toggle_active"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -436,6 +430,7 @@ router.patch(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: newActive ? "school_activated" : "school_deactivated",
         targetType: "school",
         targetId: id,
@@ -463,7 +458,7 @@ router.patch(
 router.get(
   "/super-admin/subscriptions",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("subscriptions.view"),
   async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { data, error } = await supabaseAdmin
@@ -515,7 +510,7 @@ router.get(
 router.patch(
   "/super-admin/schools/:id/subscription",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("subscriptions.manage"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { id } = req.params;
@@ -546,6 +541,7 @@ router.patch(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "subscription_updated",
         targetType: "school",
         targetId: id,
@@ -566,7 +562,7 @@ router.patch(
 router.patch(
   "/super-admin/schools/:id/features",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("schools.features"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { id } = req.params;
@@ -590,6 +586,7 @@ router.patch(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "feature_flags_updated",
         targetType: "school",
         targetId: id,
@@ -610,7 +607,7 @@ router.patch(
 router.get(
   "/super-admin/users",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("users.view"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { role, school_id, search } = req.query as Record<string, string>;
@@ -674,15 +671,25 @@ router.get(
 router.patch(
   "/super-admin/users/:id/role",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("users.change_role"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
       const { role } = req.body as { role: string };
 
       const VALID_ROLES = ["super_admin", "admin", "teacher", "staff", "student"];
+      if (role === "platform_supervisor") {
+        res.status(400).json({ error: "Invite platform supervisors from Platform team." });
+        return;
+      }
       if (!role || !VALID_ROLES.includes(role)) {
         res.status(400).json({ error: `role must be one of: ${VALID_ROLES.join(", ")}` });
+        return;
+      }
+      const bySupervisor = req.userRole === "platform_supervisor";
+      // A supervisor can never make anyone a super admin.
+      if (bySupervisor && role === "super_admin") {
+        res.status(403).json({ error: "Only a super admin can make someone a super admin." });
         return;
       }
 
@@ -704,6 +711,11 @@ router.patch(
         res.status(404).json({ error: "User not found" });
         return;
       }
+      // ...nor change the role of a super admin or another supervisor.
+      if (bySupervisor && (profile.role === "super_admin" || profile.role === "platform_supervisor")) {
+        res.status(403).json({ error: "Only a super admin can change this person's role." });
+        return;
+      }
 
       const { error: updateErr } = await supabaseAdmin
         .from("profiles")
@@ -717,11 +729,17 @@ router.patch(
 
       // Keep the active school's membership in step with the new role.
       if (profile.school_id && role !== "super_admin") await upsertMembership(id, profile.school_id as string, role);
+      // A supervisor moved to another role loses their platform permissions.
+      if (profile.role === "platform_supervisor") {
+        await supabaseAdmin.from("platform_supervisor_permissions").delete().eq("user_id", id);
+        invalidateSupervisorPermissions(id);
+      }
 
       invalidateCachedProfile(id);
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "user_role_changed",
         targetType: "user",
         targetId: id,
@@ -742,7 +760,7 @@ router.patch(
 router.patch(
   "/super-admin/users/:id/suspend",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("users.suspend"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -752,14 +770,25 @@ router.patch(
         return;
       }
 
+      if (id === req.userId) {
+        res.status(400).json({ error: "You cannot suspend your own account" });
+        return;
+      }
+
       const { data: profile, error: fetchErr } = await supabaseAdmin
         .from("profiles")
-        .select("id, first_name, last_name")
+        .select("id, first_name, last_name, role")
         .eq("id", id)
         .single();
 
       if (fetchErr || !profile) {
         res.status(404).json({ error: "User not found" });
+        return;
+      }
+      // Supervisors are suspended from Platform team, by a super admin only;
+      // a supervisor can never suspend a super admin or another supervisor.
+      if (req.userRole === "platform_supervisor" && (profile.role === "super_admin" || profile.role === "platform_supervisor")) {
+        res.status(403).json({ error: "Only a super admin can suspend this person." });
         return;
       }
 
@@ -779,6 +808,7 @@ router.patch(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: suspended ? "user_suspended" : "user_unsuspended",
         targetType: "user",
         targetId: id,
@@ -837,6 +867,7 @@ router.delete(
           }
           await auditLog({
             actorId: req.userId,
+            actorRole: req.userRole,
             action: "school_permanently_deleted",
             targetType: "school",
             targetId: s.id as string,
@@ -872,6 +903,7 @@ router.delete(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "user_permanently_deleted",
         targetType: "user",
         targetId: id,
@@ -893,7 +925,7 @@ router.delete(
 router.get(
   "/super-admin/analytics",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("analytics.view"),
   async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       // Build last 12 months array
@@ -1004,7 +1036,7 @@ router.get(
 router.get(
   "/super-admin/audit-log",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("audit_log.view"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { actor_id, action, target_type, from, to, page = "1", limit = "50" } = req.query as Record<string, string>;
@@ -1084,7 +1116,7 @@ router.get(
 router.get(
   "/super-admin/deletion-requests",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("deletion_requests.review"),
   async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { data, error } = await supabaseAdmin
@@ -1125,7 +1157,7 @@ router.get(
 router.post(
   "/super-admin/deletion-requests/:id/approve",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("deletion_requests.review"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -1218,6 +1250,7 @@ router.post(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "deletion_request_approved",
         targetType: "school",
         targetId: request.school_id,
@@ -1236,7 +1269,7 @@ router.post(
 router.post(
   "/super-admin/deletion-requests/:id/reject",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("deletion_requests.review"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -1275,6 +1308,7 @@ router.post(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "deletion_request_rejected",
         targetType: "school",
         targetId: request.school_id,
@@ -1295,7 +1329,7 @@ router.post(
 router.post(
   "/super-admin/schools/:id/execute-deletion",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("schools.archive"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -1340,6 +1374,7 @@ router.post(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "school_soft_deleted",
         targetType: "school",
         targetId: id,
@@ -1367,7 +1402,7 @@ router.post(
 router.post(
   "/super-admin/schools/:id/delete",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("schools.archive"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -1442,6 +1477,7 @@ router.post(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "school_deleted_directly",
         targetType: "school",
         targetId: id,
@@ -1462,7 +1498,7 @@ router.post(
 router.get(
   "/super-admin/domain-requests",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("domains.manage"),
   async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { data, error } = await supabaseAdmin
@@ -1506,7 +1542,7 @@ router.get(
 router.post(
   "/super-admin/schools/:id/custom-domain/approve",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("domains.manage"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { id } = req.params;
@@ -1552,6 +1588,7 @@ router.post(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "custom_domain_approved",
         targetType: "school",
         targetId: id,
@@ -1572,7 +1609,7 @@ router.post(
 router.get(
   "/super-admin/archive",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("archive.restore"),
   async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { data, error } = await supabaseAdmin
@@ -1613,7 +1650,7 @@ router.get(
 router.post(
   "/super-admin/archive/:id/restore",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("archive.restore"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -1666,6 +1703,7 @@ router.post(
       const schoolData = archiveEntry.school_data as Record<string, unknown>;
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "school_restored",
         targetType: "school",
         targetId: String(archiveEntry.school_id),
@@ -1757,6 +1795,7 @@ router.post(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "school_permanently_deleted",
         targetType: "school",
         targetId: String(entry.school_id),
@@ -1774,10 +1813,13 @@ router.post(
 );
 
 // ─── Platform Settings ────────────────────────────────────────────────────────
+/** The keys the console's Platform settings section reads and writes. */
+const CONSOLE_SETTING_KEYS = ["maxSchoolsPerAdmin", "maxStudentsPerSchool", "maxCoursesPerSchool", "allowSchoolRegistration", "maintenanceMode"];
+
 router.get(
   "/super-admin/platform-settings",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("platform_settings.manage"),
   async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { data, error } = await supabaseAdmin
@@ -1815,13 +1857,19 @@ router.get(
 router.put(
   "/super-admin/platform-settings",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("platform_settings.manage"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { key, value } = req.body as { key: string; value: unknown };
 
       if (!key) {
         res.status(400).json({ error: "key is required" });
+        return;
+      }
+      // This table also holds the advanced settings (super admin only): a
+      // supervisor may only write the keys this console section shows.
+      if (req.userRole === "platform_supervisor" && !CONSOLE_SETTING_KEYS.includes(key)) {
+        res.status(403).json({ error: "Only a super admin can change this setting.", code: "platform_permission_required" });
         return;
       }
 
@@ -1842,6 +1890,7 @@ router.put(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "platform_setting_updated",
         targetType: "platform",
         targetId: key,
@@ -1867,7 +1916,7 @@ router.put(
 router.get(
   "/super-admin/usage",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("usage.view"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const days = Math.min(365, Math.max(1, parseInt((req.query.days as string) ?? "30", 10) || 30));
@@ -1998,7 +2047,7 @@ router.get(
 router.get(
   "/super-admin/usage/schools/:id/users",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("usage.view"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const schoolId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;

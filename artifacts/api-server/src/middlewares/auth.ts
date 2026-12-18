@@ -14,6 +14,8 @@ export interface AuthenticatedRequest extends Request {
 
 type CachedProfile = NonNullable<ReturnType<typeof getCachedProfile>>;
 
+const isPlatformStaff = (role: string | null | undefined) => role === "super_admin" || role === "platform_supervisor";
+
 /**
  * The caller's role, school, school-active flag and suspension flag, from the
  * short-lived cache or the database. requireAuth and optionalAuth share this
@@ -113,9 +115,10 @@ async function authenticate(
       return;
     }
 
-    // A suspended school locks out everyone in it except super_admin (who
-    // isn't scoped to any school and needs access to lift the suspension).
-    if (!allowSuspendedSchool && cached?.role !== "super_admin" && cached?.schoolActive === false) {
+    // A suspended school locks out everyone in it except platform staff
+    // (super_admin / platform_supervisor), who aren't scoped to any school
+    // and need access to lift the suspension.
+    if (!allowSuspendedSchool && !isPlatformStaff(cached?.role) && cached?.schoolActive === false) {
       res.status(403).json({ error: "This school has been suspended. Contact the platform administrator." });
       return;
     }
@@ -155,7 +158,7 @@ export async function optionalAuth(
         req.userId = verified.id;
         const cached = await loadAuthProfile(verified.id);
         // A suspended account or school is treated as anonymous here.
-        const locked = cached?.suspended || (cached?.role !== "super_admin" && cached?.schoolActive === false);
+        const locked = cached?.suspended || (!isPlatformStaff(cached?.role) && cached?.schoolActive === false);
         if (cached && !locked) {
           req.userRole = cached.role ?? undefined;
           req.schoolId = cached.schoolId ?? undefined;

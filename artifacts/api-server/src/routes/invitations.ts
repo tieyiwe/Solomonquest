@@ -537,7 +537,7 @@ router.post(
         .select("role, school_id")
         .eq("id", userId!)
         .maybeSingle();
-      if (callerRole?.role === "super_admin") {
+      if (callerRole?.role === "super_admin" || callerRole?.role === "platform_supervisor") {
         res.status(409).json({
           error: "A platform admin account can't join a school. Sign up with a different email address.",
         });

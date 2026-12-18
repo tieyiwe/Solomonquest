@@ -5,7 +5,8 @@
       "teacher": "Teacher",
       "student": "Student",
       "parent": "Parent",
-      "admin": "Admin"
+      "admin": "Admin",
+      "platform_supervisor": "Platform supervisor"
     }
   },
   "email": {
@@ -153,6 +154,18 @@
     },
     "notification": {
       "button": "View in SolomonQuest"
+    },
+    "platform_invite": {
+      "subject": "You've been invited to help run SolomonQuest",
+      "heading": "You're a platform supervisor",
+      "intro": "{{inviter}} invited you to the SolomonQuest platform team as a {{role}}: a platform admin with the permissions a super admin grants you.",
+      "set_up_intro": "Choose your password to open the platform console:",
+      "set_up_button": "Set your password",
+      "sign_in_intro": "Sign in with your existing account to open the platform console:",
+      "sign_in_button": "Open the platform console",
+      "expires": "For your security this link works once and expires in {{hours}} hours. If it has expired, use \"Forgot password?\" on the sign-in page.",
+      "ignore": "If you weren't expecting this, you can ignore this email.",
+      "role": "Platform supervisor"
     }
   },
   "tuition": {

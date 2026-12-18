@@ -344,7 +344,7 @@ export function Router() {
 
         {/* Super Admin Routes */}
         <Route path="/super_admin">
-          <ProtectedRoute allowedRoles={["super_admin"]}><SuperAdminDashboard /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["super_admin", "platform_supervisor"]}><SuperAdminDashboard /></ProtectedRoute>
         </Route>
         <Route path="/dashboard/admin/danger-zone">
           <ProtectedRoute allowedRoles={["admin","super_admin"]}><AdminDangerZone /></ProtectedRoute>

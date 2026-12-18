@@ -133,7 +133,8 @@
     "trialing": "trialing",
     "active": "active",
     "past_due": "past_due",
-    "canceled": "canceled"
+    "canceled": "canceled",
+    "platform_supervisor": "Platform supervisor"
   },
   "reason": "Reason",
   "noDeletionRequests": "No deletion requests.",
@@ -349,7 +350,8 @@
     "audit-log": "audit log",
     "platform-settings": "platform settings",
     "advanced-settings": "advanced settings",
-    "profile": "profile"
+    "profile": "profile",
+    "platform-team": "platform team"
   },
   "purge": {
     "button": "Delete permanently",
@@ -374,5 +376,168 @@
   "ownsSchoolDeleteBoth": "Delete account and schools",
   "actionsFor": "Actions for {{name}}",
   "identityCounts": "{{users}} users · {{courses}} courses",
-  "typeSchoolNameToConfirm": "Type the school's name to confirm"
+  "typeSchoolNameToConfirm": "Type the school's name to confirm",
+  "team": {
+    "nav": "Platform team",
+    "roleName": "Platform supervisor",
+    "roleDescription": "Platform admin with the permissions you grant",
+    "intro": "Platform supervisors are platform admins with the permissions you grant. They belong to no school and only see the parts of this console you allow. You can change or revoke any permission at any time, and undo anything they do.",
+    "invite": "Invite supervisor",
+    "inviteTitle": "Invite a platform supervisor",
+    "email": "Email",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "permissions": "Permissions",
+    "sendInvite": "Send invitation",
+    "invited": "Invitation sent to {{email}}",
+    "inviteSent": "The invitation email was sent. You can also copy the link and pass it on yourself.",
+    "inviteNotSent": "The email could not be sent ({{error}}). Copy the link and pass it on yourself.",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "dismiss": "Dismiss",
+    "linkSetUp": "A one-time link to choose a password; it opens the platform console.",
+    "linkSignIn": "A sign-in link to the platform console (this person already has a password).",
+    "setupRequired": "Run platform-supervisor.sql in the Supabase SQL editor to turn on platform supervisors.",
+    "emptyTitle": "No platform supervisors yet",
+    "emptyBody": "Invite someone to help run the platform. They start with permission to activate and deactivate schools.",
+    "lastActive": "Last active {{when}}",
+    "neverActive": "Not signed in yet",
+    "active": "Active",
+    "suspended": "Suspended",
+    "noPermissions": "No permissions",
+    "editPermissions": "Permissions",
+    "editTitle": "Permissions for {{name}}",
+    "editHint": "Changes apply straight away. Read access that an action needs is included with it.",
+    "effectiveCount_one": "{{count}} permission in effect",
+    "effectiveCount_other": "{{count}} permissions in effect",
+    "permissionsSaved": "Permissions saved",
+    "suspend": "Suspend",
+    "reinstate": "Reinstate",
+    "suspendedToast": "{{name}} is suspended. Their permissions are kept for when you reinstate them.",
+    "reinstatedToast": "{{name}} is reinstated with their previous permissions",
+    "resend": "Resend invitation",
+    "remove": "Remove",
+    "removeTitle": "Remove {{name}} from the platform team?",
+    "removeBody": "They lose the supervisor role and all permissions. Their account is kept without a role; to delete it completely, use All users.",
+    "removedToast": "{{name}} was removed from the platform team",
+    "failed": "Something went wrong. Please try again.",
+    "includedWith": "Included with: {{names}}",
+    "neverGrantable": "Only super admins can ever manage the platform team, make super admins, delete users or schools permanently, change advanced settings or use View as.",
+    "noAccessTitle": "No platform access has been granted yet",
+    "noAccessBody": "A super admin decides what you can do here. Once they grant you a permission, it appears in this console.",
+    "yourPermissions": "What you can do",
+    "askSuperAdmin": "Need something else? Ask a super admin to grant it.",
+    "area": {
+      "overview": "Overview",
+      "schools": "Schools",
+      "billing": "Billing & usage",
+      "users": "Users",
+      "system": "System"
+    },
+    "risk": {
+      "low": "Low risk",
+      "medium": "Medium risk",
+      "high": "High risk",
+      "critical": "Critical"
+    },
+    "perm": {
+      "dashboard": {
+        "view": {
+          "label": "View the dashboard",
+          "desc": "Platform totals and recent sign-ups."
+        }
+      },
+      "analytics": {
+        "view": {
+          "label": "View analytics",
+          "desc": "Growth charts, top schools and application figures."
+        }
+      },
+      "schools": {
+        "view": {
+          "label": "View schools",
+          "desc": "The schools list with owners, counts and details."
+        },
+        "toggle_active": {
+          "label": "Activate and deactivate schools",
+          "desc": "A deactivated school's people can't sign in until it is activated again."
+        },
+        "features": {
+          "label": "Turn school features on or off",
+          "desc": "Chat, video calls, forum, AI assistant, notes, tuition and custom domains per school."
+        },
+        "archive": {
+          "label": "Delete schools to the archive",
+          "desc": "Archives a school (restorable for 30 days, then deleted for good) and carries out approved deletion requests."
+        }
+      },
+      "school_requests": {
+        "review": {
+          "label": "Review school requests",
+          "desc": "Approve (creates the school) or reject requests for a new school."
+        }
+      },
+      "deletion_requests": {
+        "review": {
+          "label": "Review deletion requests",
+          "desc": "Approve or reject a school admin's request to delete their school."
+        }
+      },
+      "domains": {
+        "manage": {
+          "label": "Approve custom domains",
+          "desc": "See domain requests and approve them after adding the domain at the host."
+        }
+      },
+      "archive": {
+        "restore": {
+          "label": "Restore archived schools",
+          "desc": "See the archive and bring a school back within its 30 days."
+        }
+      },
+      "subscriptions": {
+        "view": {
+          "label": "View subscriptions",
+          "desc": "Plans, statuses, prices and monthly revenue."
+        },
+        "manage": {
+          "label": "Change subscriptions",
+          "desc": "Edit a school's plan, status, price and trial end."
+        }
+      },
+      "usage": {
+        "view": {
+          "label": "View usage and costs",
+          "desc": "AI, chat, forum and video usage with estimated costs, per school and per person."
+        }
+      },
+      "users": {
+        "view": {
+          "label": "View all users",
+          "desc": "Everyone on the platform with their email, role and school."
+        },
+        "suspend": {
+          "label": "Suspend users",
+          "desc": "Lock a school user out of every page, and lift it. Never super admins or supervisors."
+        },
+        "change_role": {
+          "label": "Change user roles",
+          "desc": "Change a school user's role. Never to or from super admin or supervisor."
+        }
+      },
+      "audit_log": {
+        "view": {
+          "label": "View the audit log",
+          "desc": "Every recorded platform action, including your own."
+        }
+      },
+      "platform_settings": {
+        "manage": {
+          "label": "Change platform settings",
+          "desc": "School limits, new-school sign-ups and maintenance mode."
+        }
+      }
+    },
+    "selfDescription": "Platform admin with the permissions a super admin grants you"
+  }
 }
