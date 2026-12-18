@@ -27,7 +27,7 @@ async function loadAuthProfile(userId: string): Promise<CachedProfile | null> {
 
   let { data: profile, error } = await supabaseAdmin
     .from("profiles")
-    .select("role, school_id, is_suspended, schools(is_active)")
+    .select("role, school_id, is_suspended")
     .eq("id", userId)
     .maybeSingle();
   // profile-suspension.sql not applied yet: read without the column rather
@@ -35,7 +35,7 @@ async function loadAuthProfile(userId: string): Promise<CachedProfile | null> {
   if (error && /is_suspended/.test(error.message ?? "")) {
     ({ data: profile, error } = await supabaseAdmin
       .from("profiles")
-      .select("role, school_id, schools(is_active)")
+      .select("role, school_id")
       .eq("id", userId)
       .maybeSingle());
   }
@@ -44,7 +44,14 @@ async function loadAuthProfile(userId: string): Promise<CachedProfile | null> {
   const row = profile as
     | { role?: string | null; school_id?: string | null; is_suspended?: boolean | null; schools?: unknown }
     | null;
-  const school = row?.schools as { is_active: boolean } | { is_active: boolean }[] | null | undefined;
+  // Read the school separately: since school-memberships.sql there are two
+  // links between profiles and schools, so an embedded schools(...) select is
+  // ambiguous and PostgREST rejects it (which locked everyone out).
+  let school: { is_active: boolean } | null = null;
+  if (row?.school_id) {
+    const { data: s } = await supabaseAdmin.from("schools").select("is_active").eq("id", row.school_id).maybeSingle();
+    school = (s as { is_active: boolean } | null) ?? null;
+  }
   const schoolActive = row?.school_id
     ? ((Array.isArray(school) ? school[0]?.is_active : school?.is_active) ?? true)
     : null;

@@ -204,7 +204,7 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
 
   const { data: student } = await supabaseAdmin
     .from("profiles")
-    .select("id, first_name, last_name, email, avatar_url, unique_student_id, role, school_id, schools(name)")
+    .select("id, first_name, last_name, email, avatar_url, unique_student_id, role, school_id")
     .eq("id", studentId)
     .maybeSingle();
   if (!student || student.role !== "student") {
@@ -301,7 +301,11 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
   }
   activity.sort((a, b) => b.at.localeCompare(a.at));
 
-  const school = student.schools as { name?: string } | { name?: string }[] | null;
+  // Separate lookup: an embedded schools(...) is ambiguous since school_memberships.
+  const { data: schoolRow } = student.school_id
+    ? await supabaseAdmin.from("schools").select("name").eq("id", student.school_id as string).maybeSingle()
+    : { data: null };
+  const school = schoolRow as { name?: string } | { name?: string }[] | null;
   res.json({
     generatedAt: now.toISOString(),
     scope,
