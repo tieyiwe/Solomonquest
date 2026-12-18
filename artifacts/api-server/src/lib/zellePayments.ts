@@ -96,13 +96,21 @@ export function validQrUrl(raw: unknown, schoolId: string, base: string = supaba
   return u.toString();
 }
 
-/** Secret that binds an issued memo code to its payer (see memoToken). */
+/**
+ * Secret that binds an issued memo code to its payer (see memoToken).
+ * ZELLE_MEMO_SECRET when set (recommended: its own random value, so rotating
+ * the database key doesn't touch it), else derived from the service-role key
+ * under either of the names lib/supabase.ts reads, so every autoscale
+ * instance agrees. Only with neither is it random per process, and a code
+ * issued by one instance would then fail on another.
+ */
 let memoSecretCache: string | null = null;
 export function memoSecret(): string {
   if (!memoSecretCache) {
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SVC_KEY;
     memoSecretCache =
       process.env.ZELLE_MEMO_SECRET ||
-      (process.env.SUPABASE_SERVICE_ROLE_KEY ? `zelle-memo:${process.env.SUPABASE_SERVICE_ROLE_KEY}` : "") ||
+      (serviceKey ? `zelle-memo:${serviceKey}` : "") ||
       randomBytes(32).toString("hex");
   }
   return memoSecretCache;
