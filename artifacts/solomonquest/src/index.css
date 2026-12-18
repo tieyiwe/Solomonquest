@@ -437,11 +437,173 @@ html, body {
 /* Bottom nav safe area */
 .bottom-nav {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
 /* Content area offset when bottom nav is shown */
 .has-bottom-nav {
   padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Tab bar: a quick press-in on tap, like a native tab bar. */
+.sq-tab:active > span:first-child { transform: scale(0.92); }
+
+/* Phones: native touch behaviour app-wide.
+   - momentum scrolling in scroll containers, no rubber-band leaking out of sheets
+   - no 300ms delay / double-tap zoom on controls
+   - pressed state on buttons and row links (hover doesn't exist on touch)
+   - nothing that only appears on hover: hover-revealed actions are always shown */
+@media (max-width: 767px) {
+  .overflow-y-auto, .overflow-auto { -webkit-overflow-scrolling: touch; }
+  button, a, [role="button"], [role="tab"], [role="menuitem"], label { touch-action: manipulation; }
+  button:not(:disabled):active, [role="button"]:active, [role="tab"]:active { opacity: 0.82; }
+  .sq-tab:active, .sq-sheet button:active, .sq-sheet a:active { opacity: 1; }
+  .group .opacity-0[class*="group-hover:opacity-100"] { opacity: 1; }
+  .group .invisible[class*="group-hover:visible"] { visibility: visible; }
+  /* Long names wrap instead of pushing the page sideways. */
+  .sq-page h1 { overflow-wrap: anywhere; }
+  /* Thumb-sized targets everywhere (≥40px), and 16px text in fields so iOS
+     never zooms in on focus. .sq-no-min opts a dense control out. */
+  button:not([role]):not(.sq-no-min), [role="button"]:not(.sq-no-min), [role="tab"]:not(.sq-no-min),
+  a.inline-flex:not(.sq-no-min), a.flex:not(.sq-no-min) { min-height: 2.5rem; }
+  button:not([role]):not(.sq-no-min):has(> svg:only-child),
+  a:not(.sq-no-min):has(> svg:only-child) { min-width: 2.5rem; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  select, textarea { font-size: max(16px, 1em); }
+}
+
+/* ─── Phones: list tables become stacked cards (components/layout/ResponsiveTables) ── */
+@media (max-width: 767px) {
+  table.sq-rtable { min-width: 0 !important; width: 100% !important; border-collapse: separate; border-spacing: 0; }
+  table.sq-rtable > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  table.sq-rtable > tbody, table.sq-rtable > tbody > tr, table.sq-rtable > tbody > tr > td { display: block; }
+  table.sq-rtable > tbody > tr {
+    position: relative;
+    margin: 0.625rem 0.625rem 0;
+    padding: 0.5rem 0.875rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: 1rem;
+    background-color: hsl(var(--card));
+  }
+  table.sq-rtable > tbody > tr:last-child { margin-bottom: 0.625rem; }
+  table.sq-rtable > tbody > tr > td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 2.25rem;
+    width: auto !important;
+    max-width: none !important;
+    padding: 0.3rem 0 !important;
+    border: 0 !important;
+    text-align: right;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  table.sq-rtable > tbody > tr > td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    max-width: 45%;
+    text-align: left;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: hsl(var(--muted-foreground));
+  }
+  table.sq-rtable > tbody > tr > td:is([data-label=""], [data-primary], [data-span]) { justify-content: flex-start; text-align: left; }
+  table.sq-rtable > tbody > tr > td:is([data-label=""], [data-primary], [data-span])::before { display: none; }
+  table.sq-rtable > tbody > tr > td[data-primary] { font-weight: 600; font-size: 0.975rem; padding-top: 0.5rem !important; }
+  table.sq-rtable > tbody > tr:has(> td[data-check]) > td[data-primary] { padding-right: 2.75rem !important; }
+  table.sq-rtable > tbody > tr > td[data-check] { position: absolute; top: 0.375rem; right: 0.375rem; min-height: 0; }
+  table.sq-rtable > tbody > tr > td:empty { display: none; }
+  table.sq-rtable > tbody > tr > td[data-span] { justify-content: center; text-align: center; }
+  table.sq-rtable > tbody > tr:has(> td[data-span]:only-child) { border-style: dashed; }
+}
+
+/* ─── Phones: dialogs become bottom sheets ───────────────────────────────────
+   Every Dialog / AlertDialog (components/ui) carries .sq-dialog. Below 768px
+   it is anchored to the bottom edge, full width, with a rounded top and a grab
+   handle, and slides up; above the home indicator; capped below the status
+   bar. Unlayered, so it wins over the page's own size classes (max-w-*, top,
+   translate). data-presentation="center" opts out (image lightboxes). */
+.sq-sheet-handle { display: none; }
+@media (max-width: 767px) {
+  .sq-dialog[data-presentation="auto"] {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - 2.5rem - env(safe-area-inset-top, 0px));
+    /* (both: the build drops a lone `translate: none`) */
+    --tw-translate-x: 0;
+    --tw-translate-y: 0;
+    translate: 0 0;
+    transform: none;
+    border-radius: 1.35rem 1.35rem 0 0;
+    border-width: 1px 0 0 0;
+    padding-top: 1.75rem;
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -12px 40px -12px rgba(0, 0, 0, 0.35);
+  }
+  .sq-dialog[data-presentation="auto"][data-flush] {
+    padding-top: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .sq-dialog[data-presentation="auto"][data-state="open"] {
+    animation: sq-sheet-in 300ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  .sq-dialog[data-presentation="auto"][data-state="closed"] {
+    animation: sq-sheet-out 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+  .sq-dialog[data-presentation="auto"] > .sq-sheet-handle {
+    display: block;
+    position: absolute;
+    top: 0.5rem;
+    left: 50%;
+    width: 2.5rem;
+    height: 0.3125rem;
+    margin-left: -1.25rem;
+    border-radius: 9999px;
+    background-color: hsl(var(--muted-foreground) / 0.3);
+    pointer-events: none;
+    z-index: 2;
+  }
+  /* Footer buttons: full width, thumb-sized, primary at the bottom. */
+  .sq-dialog[data-presentation="auto"] :is(button, a)[class*="min-h-10"] { min-height: 2.75rem; }
+}
+@keyframes sq-sheet-in {
+  from { transform: translate3d(0, 100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+@keyframes sq-sheet-out {
+  from { transform: translate3d(0, 0, 0); opacity: 1; }
+  to { transform: translate3d(0, 100%, 0); opacity: 1; }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  .sq-dialog[data-presentation="auto"][data-state="open"] { animation: sq-fade 150ms ease-out both; }
+  .sq-dialog[data-presentation="auto"][data-state="closed"] { animation: none; }
+}
+
+/* Installed app (home-screen icon): no browser chrome, so no text selection
+   on chrome, no pull-to-refresh bounce and no callouts on long-press. */
+@media (display-mode: standalone) {
+  .sq-app-bar, .bottom-nav, .sq-sheet-handle { -webkit-user-select: none; user-select: none; }
+  a, img { -webkit-touch-callout: none; }
+}
+
+/* Page enter: a subtle fade so route changes don't flash (off for reduced motion). */
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .sq-page > * { animation: sq-page-in 180ms ease-out backwards; }
+}
+/* Opacity only: a transform would make fixed bars inside the page (bulk
+   action bars, sticky footers) position against the page instead. */
+@keyframes sq-page-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* ─── Public pages ("quiet luxury") ───────────────────────────────────────────

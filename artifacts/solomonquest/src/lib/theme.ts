@@ -25,7 +25,8 @@ export function applyTheme(pref: ThemePreference = getThemePreference()) {
   const dark = pref === "dark" || (pref === "system" && systemPrefersDark());
   document.documentElement.classList.toggle("dark", !!dark);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", dark ? "#0e121b" : "#141d33");
+  // ThemeColorSync then matches it to the app bar exactly.
+  if (meta) meta.setAttribute("content", dark ? "#0e121b" : "#faf7f0");
 }
 
 export function setThemePreference(pref: ThemePreference) {

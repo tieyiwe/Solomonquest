@@ -1,12 +1,24 @@
 {
+  "id": "/",
   "name": "SolomonQuest LMS",
   "short_name": "SolomonQuest",
   "description": "The school platform for admissions, courses, grades, tuition and family communication. A platform by Harvest School of Ministries and Missions (HSMM).",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
   "background_color": "#141d33",
   "theme_color": "#141d33",
+  "categories": [
+    "education",
+    "productivity"
+  ],
+  "lang": "en",
+  "dir": "ltr",
   "icons": [
     {
       "src": "/favicon.svg",
@@ -38,5 +50,12 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://solomonquest.com/manifest.json"
+    }
+  ],
+  "prefer_related_applications": false
 }

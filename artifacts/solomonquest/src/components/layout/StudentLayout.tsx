@@ -13,7 +13,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   HelpCircle,
   Bell,
-  Menu,
   LogOut,
   LayoutDashboard,
   FileText,
@@ -22,7 +21,6 @@ import {
   ChevronDown,
   ChevronRight,
   MessageSquare,
-  X,
   Scroll,
   ClipboardList,
   CalendarDays,
@@ -32,8 +30,10 @@ import {
   Mail,
   BookOpenCheck,
 } from "lucide-react";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { BottomNav } from "@/components/layout/BottomNav";
+import { MoreSheetAccount, type MoreSection } from "@/components/layout/MoreSheet";
+import { getStudentLinks, pickTabs, STUDENT_TAB_HREFS } from "@/components/layout/navConfig";
+import { APP_BAR_CLASS, MobileAppBarTitle, usePageTitle } from "@/components/layout/MobileAppBar";
 import {
   useGetMySchool,
   useGetMyCourses,
@@ -54,7 +54,6 @@ interface StudentLayoutProps {
 export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
   const { user, signOut } = useAuth();
   const [location] = useLocation();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [coursesExpanded, setCoursesExpanded] = useState(true);
 
   const { data: school } = useGetMySchool({ query: { enabled: !!user?.schoolId } });
@@ -67,36 +66,15 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
     return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase() || "S";
   };
 
-  const navLinks = [
-    { href: "/dashboard/student", label: t("nav.overview"), icon: LayoutDashboard, exact: true },
-    { href: "/calendar", label: t("nav.calendar"), icon: CalendarDays, exact: false },
-    { href: "/dashboard/student/assignments", label: t("nav.assignments"), icon: FileText, exact: false },
-    { href: "/dashboard/student/quizzes", label: t("nav.quizzes"), icon: ClipboardList, exact: false },
-    { href: "/forum", label: t("nav.forum"), icon: MessageSquare, exact: false },
-    { href: "/dashboard/student/transcript", label: t("nav.transcript"), shortLabel: t("nav.short.transcript"), icon: Scroll, exact: false },
-    ...(user?.role !== "staff"
-      ? [{ href: "/reports/students/me", label: t("nav.progressReport"), icon: FileBarChart, exact: false }]
-      : []),
-    { href: "/chat", label: t("nav.chat"), icon: MessageSquare, exact: false },
-    { href: "/messages", label: t("nav.messages"), icon: Mail, exact: false },
-    { href: "/dashboard/student/tuition", label: t("nav.tuition"), icon: Wallet, exact: false },
-    { href: "/dashboard/student/certificates", label: t("nav.certificates"), icon: Award, exact: false },
-    { href: "/help", label: t("nav.helpCenter"), icon: HelpCircle, exact: false },
-    ...(user?.role === "staff"
-      ? [
-          { href: "/dashboard/admin/terms", label: t("nav.termsScheduling"), icon: CalendarDays, exact: false },
-          { href: "/sops", label: t("nav.sops"), icon: BookOpenCheck, exact: false },
-        ]
-      : []),
-  ];
+  const navLinks = getStudentLinks(user?.role);
 
   // Only the 4 most-used destinations get their own bottom-nav tab — the
-  // rest live behind "More", which opens the same drawer as the hamburger.
-  const bottomNavPrimaryLinks = [navLinks[0], navLinks[1], navLinks[2], navLinks[5]];
+  // rest live behind "More", a bottom sheet (with the student's courses).
+  const bottomNavPrimaryLinks = pickTabs(navLinks, STUDENT_TAB_HREFS);
   const bottomNavPrimaryHrefs = new Set(bottomNavPrimaryLinks.map((l) => l.href));
   const bottomNavOverflowLinks = navLinks.filter((l) => !bottomNavPrimaryHrefs.has(l.href));
 
-  const isActive = (href: string, exact: boolean) => {
+  const isActive = (href: string, exact?: boolean) => {
     if (exact) return location === href;
     return location === href || location.startsWith(href + "/");
   };
@@ -125,7 +103,6 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
               variant="ghost"
               className={cn(navItemBase, "justify-start h-auto", active ? navItemActive : navItemIdle)}
               asChild
-              onClick={() => setIsMobileMenuOpen(false)}
             >
               <Link href={link.href} aria-current={active ? "page" : undefined}>
                 <Icon className={active ? navIconActive : navIconIdle} aria-hidden="true" />
@@ -166,8 +143,7 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
                       variant="ghost"
                       className={cn(navItemBase, "justify-start h-auto py-1.5", active ? navItemActive : navItemIdle)}
                       asChild
-                      onClick={() => setIsMobileMenuOpen(false)}
-                    >
+                            >
                       <Link href={`/dashboard/student/courses/${course.id}`}>
                         <div className="flex items-center gap-2 w-full min-w-0">
                           <div className="h-6 w-6 rounded-md bg-sidebar-primary/15 flex items-center justify-center shrink-0" aria-hidden="true">
@@ -228,6 +204,30 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
     </div>
   );
 
+  const roleName = user?.role === "staff" ? t("layout.roles.staff") : t("common.roles.student");
+  const pageTitle = usePageTitle([
+    ...navLinks,
+    ...(courses ?? []).map((c: { id: string; title: string }) => ({ href: `/dashboard/student/courses/${c.id}`, label: c.title })),
+  ]);
+  const moreSections: MoreSection[] = [
+    { items: bottomNavOverflowLinks.filter((l) => l.href !== "/help").map((l) => ({ href: l.href, label: l.label, icon: l.icon, exact: l.exact })) },
+    {
+      label: t("nav.myCourses"),
+      items: (courses ?? []).map((c: { id: string; title: string; code?: string | null }) => ({
+        href: `/dashboard/student/courses/${c.id}`,
+        label: c.title,
+        hint: c.code ?? undefined,
+        icon: BookOpen,
+      })),
+    },
+    {
+      items: [
+        { href: "/help", label: t("nav.helpCenter"), icon: HelpCircle },
+        { onSelect: signOut, label: t("layout.signOut"), icon: LogOut, tone: "destructive" as const, testId: "more-sign-out" },
+      ],
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-background flex">
       <a
@@ -241,28 +241,12 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 flex items-center justify-between gap-3 px-4 md:px-6 sticky top-0 z-20">
-          <div className="flex items-center gap-3 min-w-0">
-            <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="md:hidden shrink-0" aria-label={t("layout.openNavigation")}>
-                  <Menu className="h-5 w-5" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="w-[min(18rem,85vw)] p-0 gap-0 bg-sidebar text-sidebar-foreground border-sidebar-border [&>button]:text-sidebar-foreground">
-                <SheetTitle className="sr-only">{t("layout.navigation")}</SheetTitle>
-                <SidebarContent />
-              </SheetContent>
-            </Sheet>
-            <HeaderBack home="/dashboard/student" className="-ml-1" />
-            <span className="font-semibold text-foreground hidden md:block">{t("layout.studentDashboard")}</span>
-            <span className="md:hidden flex items-center gap-2 min-w-0 font-semibold text-foreground">
-              <SchoolLogoTile school={school} className="h-7 w-7" />
-              <span className="truncate">{school?.name || "SolomonQuest"}</span>
-            </span>
-          </div>
+        <header className={`${APP_BAR_CLASS} h-[calc(3.5rem+env(safe-area-inset-top,0px))] md:h-16 md:px-6 md:gap-3`}>
+          <HeaderBack home="/dashboard/student" className="md:-ml-1" />
+          <span className="font-semibold text-foreground hidden md:block">{t("layout.studentDashboard")}</span>
+          <MobileAppBarTitle home="/dashboard/student" title={pageTitle} school={school} />
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-0.5 md:gap-2 ml-auto shrink-0">
             <HeaderDock />
             <GlobalSearch />
             <Button variant="ghost" size="icon" className="rounded-full relative" asChild>
@@ -279,20 +263,33 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
           </div>
         </header>
 
-        <main id="main-content" tabIndex={-1} className={cn("flex-1 min-w-0 px-4 py-5 md:p-6 lg:p-8 bg-background focus:outline-none", focus ? "pb-8" : "has-bottom-nav md:pb-8 sq-dock-pad")}>
+        <main id="main-content" tabIndex={-1} className={cn("sq-page flex-1 min-w-0 px-4 py-5 md:p-6 lg:p-8 bg-background focus:outline-none", focus ? "pb-8" : "has-bottom-nav md:pb-8 sq-dock-pad")}>
           {children}
         </main>
       </div>
 
-      {/* Mobile Bottom Nav */}
-      {!focus && (
-        <BottomNav
-          links={bottomNavPrimaryLinks}
-          moreCount={bottomNavOverflowLinks.length}
-          onMoreClick={() => setIsMobileMenuOpen(true)}
-          moreActive={bottomNavOverflowLinks.some((l) => isActive(l.href, l.exact))}
-        />
-      )}
+      {/* Phone tab bar + "More" sheet */}
+      <BottomNav
+        hidden={focus}
+        links={bottomNavPrimaryLinks}
+        more={{
+          header: (
+            <MoreSheetAccount
+              avatar={
+                <Avatar className="h-10 w-10 border border-border shrink-0">
+                  <AvatarImage src={user?.avatarUrl || ""} />
+                  <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
+                    {getInitials(user?.firstName, user?.lastName)}
+                  </AvatarFallback>
+                </Avatar>
+              }
+              name={[user?.firstName, user?.lastName].filter(Boolean).join(" ") || roleName}
+              detail={`${roleName} · ${school?.name || "SolomonQuest"}`}
+            />
+          ),
+          sections: moreSections,
+        }}
+      />
       {!focus && <FloatingDock />}
       <StickyNotesLayer />
     </div>

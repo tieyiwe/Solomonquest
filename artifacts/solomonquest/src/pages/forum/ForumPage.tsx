@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { RoleLayout } from "@/components/layout/RoleLayout";
 import { SafeImage } from "@/components/common/SafeImage";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -570,7 +571,16 @@ function FilterPill({
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
+/** Inside the viewer's role layout (sidebar, app bar, phone tab bar). */
 export default function ForumPage() {
+  return (
+    <RoleLayout>
+      <ForumPageContent />
+    </RoleLayout>
+  );
+}
+
+function ForumPageContent() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
 
@@ -680,7 +690,7 @@ export default function ForumPage() {
   const pinnedCount = displayedTopics.filter((tp) => tp.is_pinned).length;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
+    <div className="max-w-4xl mx-auto md:py-2 space-y-6">
       {/* ── Header ── */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>

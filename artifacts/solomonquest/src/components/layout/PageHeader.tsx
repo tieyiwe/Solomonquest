@@ -33,7 +33,7 @@ export default function PageHeader({ title, description, icon: Icon, backHref, a
           <Link
             href={backHref}
             aria-label={t("common.back")}
-            className="mt-0.5 p-2 -ml-2 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="max-md:hidden mt-0.5 p-2 -ml-2 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           >
             <ArrowLeft className="h-5 w-5" />
           </Link>
