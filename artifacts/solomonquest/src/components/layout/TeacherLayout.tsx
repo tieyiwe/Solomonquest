@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { HeaderBack } from "@/components/layout/HeaderBack";
 import { useAuth } from "@/contexts/AuthContext";
 import { TourOverlay, useTour } from "@/components/lazyOverlays";
 import { HelpCenter, HelpButton } from "@/components/lazyOverlays";
@@ -238,6 +239,7 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
                 <SidebarContent />
               </SheetContent>
             </Sheet>
+            <HeaderBack home="/dashboard/teacher" className="-ml-1" />
 
             <span className="font-semibold text-foreground hidden md:block">
               {t("layout.teacherDashboard")}

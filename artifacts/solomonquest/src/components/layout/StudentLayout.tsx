@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { HeaderBack } from "@/components/layout/HeaderBack";
 import { useAuth } from "@/contexts/AuthContext";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
@@ -238,6 +239,7 @@ export function StudentLayout({ children }: StudentLayoutProps) {
                 <SidebarContent />
               </SheetContent>
             </Sheet>
+            <HeaderBack home="/dashboard/student" className="-ml-1" />
             <span className="font-semibold text-foreground hidden md:block">{t("layout.studentDashboard")}</span>
             <span className="md:hidden flex items-center gap-2 min-w-0 font-semibold text-foreground">
               <SchoolLogoTile school={school} className="h-7 w-7" />

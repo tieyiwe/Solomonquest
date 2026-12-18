@@ -41,6 +41,7 @@ import { TourOverlay, useTour } from "@/components/lazyOverlays";
 import { HelpCenter } from "@/components/lazyOverlays";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
+import { HeaderBack } from "@/components/layout/HeaderBack";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { FloatingDock, HeaderDock } from "@/components/layout/FloatingDock";
 import { NotificationBell } from "@/components/NotificationBell";
@@ -369,6 +370,8 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
               />
             </SheetContent>
           </Sheet>
+
+          <HeaderBack home="/dashboard/admin" className="-ml-1 md:-ml-3" />
 
           {hasSeveralSchools ? (
             <SchoolSwitcher compact className="md:hidden" />
