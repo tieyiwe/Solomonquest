@@ -6,7 +6,7 @@ import { sendPasswordResetEmail } from "../lib/email";
 import { notifyUsers } from "../lib/notifications";
 import { msg, recipientLocale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { listMemberships, removeMembership, upsertMembership } from "../lib/memberships";
+import { getMembership, listMemberships, removeMembership, upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { isWebUrl } from "../lib/safeUrl";
 
@@ -45,6 +45,24 @@ router.get("/users", requireAuth, async (req: AuthenticatedRequest, res): Promis
   // supabase-perf-denormalize-email.sql) specifically so a list of users
   // doesn't cost one Auth Admin API call per row.
   const profiles = (data ?? []).map((p) => mapProfile(p, p.email as string | null));
+
+  // Members of this school whose active school is another one right now
+  // (school-memberships.sql), with their role here. They used to be missing
+  // from this list, so the school couldn't see, demote or remove them.
+  const listed = new Set(profiles.map((p) => p.id as string));
+  let memberQuery = supabaseAdmin.from("school_memberships").select("user_id, role").eq("school_id", req.schoolId);
+  if (role) memberQuery = memberQuery.eq("role", role);
+  const { data: members, error: membersError } = await memberQuery;
+  const elsewhere = membersError ? [] : (members ?? []).filter((m) => !listed.has(m.user_id as string));
+  const roleOf = new Map(elsewhere.map((m) => [m.user_id as string, m.role as string]));
+  const ids = Array.from(roleOf.keys());
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data: more } = await supabaseAdmin.from("profiles").select("*").in("id", ids.slice(i, i + 200));
+    for (const p of more ?? []) {
+      if (p.role === "super_admin" || p.role === "platform_supervisor") continue;
+      profiles.push({ ...mapProfile(p, p.email as string | null), schoolId: req.schoolId, role: roleOf.get(p.id as string) ?? null, activeElsewhere: true } as ReturnType<typeof mapProfile>);
+    }
+  }
 
   res.json(profiles);
 });
@@ -228,12 +246,25 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
     .select("id, school_id, role, first_name, last_name, email")
     .eq("id", id)
     .maybeSingle();
-  // Another school's user looks the same as a missing one.
-  if (!target || (role !== "super_admin" && target.school_id !== req.schoolId)) {
+  if (!target) {
     res.status(404).json({ error: "User not found" });
     return;
   }
-  if (!DELETABLE_ROLES.has(String(target.role ?? ""))) {
+  // A member of this school who is working in another of their schools right
+  // now (their active school is elsewhere) is still this school's to remove:
+  // their role HERE is the membership's. Before, they couldn't be removed at
+  // all and kept their access to come back to. Anyone else from another
+  // school looks the same as a missing user.
+  let roleHere = target.role as string | null;
+  if (role !== "super_admin" && target.school_id !== req.schoolId) {
+    const here = req.schoolId ? await getMembership(id, req.schoolId).catch(() => null) : null;
+    if (!here) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    roleHere = here.role;
+  }
+  if (!DELETABLE_ROLES.has(String(roleHere ?? ""))) {
     res.status(403).json({ error: "Admins can't be deleted here. Change their role first." });
     return;
   }
@@ -257,7 +288,7 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
         targetType: "user",
         targetId: id,
         targetName: [target.first_name, target.last_name].filter(Boolean).join(" ") || String(target.email ?? id),
-        metadata: { role: target.role, schoolId: req.schoolId },
+        metadata: { role: roleHere, schoolId: req.schoolId },
       });
       res.json({ success: true, removedFromSchoolOnly: true });
       return;
@@ -728,11 +759,18 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
 
     const { data: targetProfile } = await supabaseAdmin
       .from("profiles")
-      .select("school_id, role")
+      .select("*")
       .eq("id", id)
       .single();
 
-    if (!targetProfile || targetProfile.school_id !== req.schoolId) {
+    // A member of this school whose active school is another one: their
+    // role HERE is the membership's, and this school's admin can change it
+    // (e.g. take an admin role away) without touching their other school.
+    let membershipHere: Awaited<ReturnType<typeof getMembership>> = null;
+    if (targetProfile && targetProfile.school_id !== req.schoolId && req.schoolId) {
+      membershipHere = await getMembership(id, req.schoolId).catch(() => null);
+    }
+    if (!targetProfile || (targetProfile.school_id !== req.schoolId && !membershipHere)) {
       res.status(403).json({ error: "Forbidden" });
       return;
     }
@@ -755,6 +793,27 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
 
     if (id === req.userId) {
       res.status(403).json({ error: "You cannot change your own role" });
+      return;
+    }
+
+    if (membershipHere) {
+      if (membershipHere.role === "parent") {
+        res.status(400).json({ error: "A parent account can't be given a staff or student role" });
+        return;
+      }
+      if (!(await upsertMembership(id, req.schoolId!, role))) {
+        res.status(500).json({ error: "Could not change the role. Nothing was changed." });
+        return;
+      }
+      logPlatformAction({
+        action: "user.role_changed",
+        performedBy: req.userId,
+        targetType: "user",
+        targetId: id,
+        targetName: [targetProfile.first_name, targetProfile.last_name].filter(Boolean).join(" ") || id,
+        metadata: { newRole: role, oldRole: membershipHere.role, schoolId: req.schoolId, activeElsewhere: true },
+      });
+      res.json({ ...mapProfile(targetProfile, targetProfile.email as string | null), schoolId: req.schoolId, role });
       return;
     }
   }

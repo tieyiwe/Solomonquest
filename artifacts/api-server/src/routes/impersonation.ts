@@ -54,6 +54,21 @@ router.post(
         res.status(403).json({ error: "Forbidden" });
         return;
       }
+      // Test Mode is granted by ONE school's admin but sits on the account.
+      // Someone who belongs to several schools could otherwise switch to
+      // another school and open real sessions of its people there, where
+      // nobody granted it. Test Mode works only for a one-school account.
+      let callerMemberships: Awaited<ReturnType<typeof listMemberships>>;
+      try {
+        callerMemberships = await listMemberships(req.userId ?? "");
+      } catch {
+        res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+        return;
+      }
+      if (callerMemberships.some((m) => m.schoolId !== req.schoolId)) {
+        res.status(403).json({ error: "Test Mode only works for an account that belongs to one school.", code: "test_mode_multi_school" });
+        return;
+      }
       callerHasAdminTestAccess = caller.test_mode_admin_access === true;
     }
 
