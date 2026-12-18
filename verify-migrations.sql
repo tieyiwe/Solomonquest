@@ -472,7 +472,18 @@ select * from (values
     and not has_table_privilege('authenticated', 'public.platform_supervisor_permissions', 'select')
     and not has_table_privilege('anon', 'public.platform_supervisor_permissions', 'select')
     and exists (select 1 from pg_proc where proname='purge_test_users' and prosrc like '%platform_supervisor%')
-    and exists (select 1 from pg_proc where proname='sq_membership_removed' and prosrc like '%platform_supervisor%'))
+    and exists (select 1 from pg_proc where proname='sq_membership_removed' and prosrc like '%platform_supervisor%')),
+
+  ('prior-grades.sql: prior_course_grades (server only, one row per student+course+term) + invitations.email_status / parent_emails',
+    exists (select 1 from information_schema.tables where table_schema='public' and table_name='prior_course_grades')
+    and not has_table_privilege('authenticated', 'public.prior_course_grades', 'select')
+    and not has_table_privilege('anon', 'public.prior_course_grades', 'select')
+    and exists (select 1 from pg_constraint where conname='prior_course_grades_one_per_term')
+    and exists (select 1 from pg_trigger where tgname='prior_course_grades_keys' and tgrelid='public.prior_course_grades'::regclass)
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='invitations' and column_name='email_status')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='invitations' and column_name='parent_emails'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

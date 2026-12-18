@@ -214,6 +214,41 @@
       "related": ["admin-invite-users", "admin-parent-links"]
     },
     {
+      "id": "admin-onboard-existing-students",
+      "category": "people",
+      "audience": "admin",
+      "minutes": 30,
+      "updated": "2026-12-18",
+      "title": "Onboard existing students and their past grades",
+      "summary": "Move a school that already has students onto SolomonQuest: import the students, bring in their past grades, check the transcripts, then send the invitations.",
+      "before": [
+        "You are signed in as the school's admin and your programs and courses exist.",
+        "Export two spreadsheets from your old system as CSV: students (name, email, program, courses, parent emails) and past grades (student email, course, term, school year, percent or letter, credits)."
+      ],
+      "steps": [
+        { "action": "Open Bulk Import, stay on Students and download the students template. Fill it in, with parent emails separated by ;.", "where": "Bulk Import > Students", "link": "/dashboard/admin/bulk-import" },
+        { "action": "Choose your students file. Check the preview: New rows are invited, Update rows match a student or invitation you already have.", "where": "Bulk Import > Students", "link": "/dashboard/admin/bulk-import", "tip": "Importing the same file again never invites anyone twice: it only adds what changed." },
+        { "action": "Turn off \"Email the invitations now\" and import. The students are created as invitations that are not emailed yet.", "where": "Bulk Import > Students", "link": "/dashboard/admin/bulk-import", "warning": "Keep the invitations held until the past grades are in, so students see a complete transcript the first time they sign in." },
+        { "action": "Open the Past grades tab and download its template. One row per student, course and term; give a percent, a letter grade (A to F, + and - allowed) or both.", "where": "Bulk Import > Past grades", "link": "/dashboard/admin/bulk-import" },
+        { "action": "Choose your past grades file, fix the rows marked in red in your spreadsheet (or import the good rows now), then tap Import.", "where": "Bulk Import > Past grades", "link": "/dashboard/admin/bulk-import", "tip": "Up to 10,000 rows per file. A row for the same student, course and term updates the grade instead of adding a second one." },
+        { "action": "For a student who arrives mid-year, open their transcript and use Add past grade to type in the grades from their previous school.", "where": "Users > Students > the student > Transcript", "link": "/dashboard/admin/users?tab=students" },
+        { "action": "Check one or two transcripts: past grades are listed first as \"Prior record\" and count in the GPA.", "where": "Users > Students > the student > Transcript", "link": "/dashboard/admin/users?tab=students" },
+        { "action": "Send the invitations: tap \"Send held invitations\" (or select some and choose Send).", "where": "Users > Invitations", "link": "/dashboard/admin/users?tab=invitations" }
+      ],
+      "done": [
+        "Every student appears under Invitations (or Students once they join), none twice.",
+        "The past grades import finished with no failed rows you still need.",
+        "A sample transcript shows the past grades and the GPA you expect.",
+        "The held invitations have been sent."
+      ],
+      "problems": [
+        { "q": "A past grades row says there is no student with that email.", "a": "Import the student first (Students tab), or check the email matches the one on their account or invitation." },
+        { "q": "A student's past grades are not on their transcript yet.", "a": "Grades for an invited student are attached when they accept the invitation. Send the invitation if it is still held." },
+        { "q": "How does a letter-only grade count in the GPA?", "a": "By its letter on the 4-point scale: A 4, B 3, C 2, D 1, F 0. A + or - counts as the plain letter. Courses marked not completed don't count." }
+      ],
+      "related": ["admin-bulk-import", "admin-parent-links", "admin-certificates-transcripts"]
+    },
+    {
       "id": "admin-parent-links",
       "category": "people",
       "audience": "admin",

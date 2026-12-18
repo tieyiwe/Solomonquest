@@ -2,8 +2,9 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { recipientLocales, t } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { gradeSubmission, computeCourseGrade, computeCourseGrades, percentToLetterGrade, percentToGpaPoints } from "../lib/gradingEngine";
+import { gradeSubmission, computeCourseGrade, computeCourseGrades, percentToLetterGrade } from "../lib/gradingEngine";
 import { loadArchivedCourseGrades } from "../lib/archivedGrades";
+import { loadPriorGrades, priorTranscriptEntry, summarizeTranscript } from "../lib/priorGrades";
 import { getMembership } from "../lib/memberships";
 
 const router: IRouter = Router();
@@ -452,28 +453,19 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
         archivedAt: a.archivedAt,
       });
     }
-    const gradedCourses = listed.filter((c: any) => c.courseAverage !== null);
-    const overallPercent =
-      gradedCourses.length > 0
-        ? Math.round(
-            (gradedCourses.reduce((sum: number, c: any) => sum + c.courseAverage, 0) / gradedCourses.length) * 10
-          ) / 10
-        : null;
-    const gpa =
-      gradedCourses.length > 0
-        ? Math.round(
-            (gradedCourses.reduce((sum: number, c: any) => sum + (percentToGpaPoints(c.courseAverage) ?? 0), 0) /
-              gradedCourses.length) *
-              100
-          ) / 100
-        : null;
+    // Grades from before the school used SolomonQuest (prior-grades.sql):
+    // listed first, oldest term first, and counted by the same rules.
+    const prior = (await loadPriorGrades(student_id as string, { schoolId: scopeSchoolId })).map(priorTranscriptEntry);
+    const all: any[] = [...prior, ...listed];
+    const { overallPercent, gpa, creditsEarned } = summarizeTranscript(all);
 
     res.json({
       studentName,
       studentId: student_id,
-      courses: listed,
+      courses: all,
       overallPercent,
       gpa,
+      creditsEarned,
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message });

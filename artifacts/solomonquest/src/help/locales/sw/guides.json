@@ -599,7 +599,6 @@
   "family": "familia",
   "parent account": "akaunti ya mzazi",
   "Import students or courses from a CSV": "Ingiza wanafunzi au kozi kutoka CSV",
-  "Upload a spreadsheet, check every row, then import in one go.": "Pakia jedwali, angalia kila mstari, kisha uingize vyote kwa mara moja.",
   "Sidebar → Bulk Import": "Upau wa pembeni → Uingizaji kwa wingi",
   "Open Bulk Import": "Fungua Uingizaji kwa wingi",
   "Tap Bulk Import in the sidebar.": "Gusa Uingizaji kwa wingi kwenye upau wa pembeni.",
@@ -2612,5 +2611,15 @@
   "Charge": "Deni",
   "Remaining": "Kilichobaki",
   "Partly paid": "Imelipwa sehemu",
-  "Statement": "Taarifa"
+  "Statement": "Taarifa",
+  "Upload a spreadsheet, check every row, then import in one go. Also brings in past grades for students you already had.": "Pakia lahajedwali, kagua kila safu, kisha ingiza vyote kwa mara moja. Pia huleta alama za awali za wanafunzi uliokuwa nao tayari.",
+  "Past grades": "Alama za awali",
+  "Students you already have": "Wanafunzi ulio nao tayari",
+  "Turn off \"Email the invitations now\" to import students without emailing them. Send the invitations later from Users → Invitations. Importing the same file again updates students instead of inviting them twice.": "Zima \"Tuma mialiko kwa barua pepe sasa\" ili kuingiza wanafunzi bila kuwatumia barua pepe. Tuma mialiko baadaye kutoka Watumiaji → Mialiko. Kuingiza faili ileile tena husasisha wanafunzi badala ya kuwaalika mara mbili.",
+  "The Past grades tab adds grades from before your school used SolomonQuest: one row per student, course and term, with a percent or a letter grade. They show on transcripts as Prior record and count in the GPA.": "Kichupo cha Alama za awali huongeza alama za kabla shule yako haijaanza kutumia SolomonQuest: safu moja kwa kila mwanafunzi, kozi na muhula, yenye asilimia au herufi. Zinaonekana kwenye nakala za alama kama Rekodi ya awali na zinahesabiwa kwenye wastani.",
+  "For one transfer student, open their transcript and use Add past grade.": "Kwa mwanafunzi mmoja aliyehamia, fungua nakala yake ya alama na utumie Ongeza alama ya awali.",
+  "past grades": "alama za awali",
+  "prior grades": "alama za zamani",
+  "transfer": "uhamisho",
+  "existing students": "wanafunzi waliopo"
 }

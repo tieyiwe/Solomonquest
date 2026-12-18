@@ -15,9 +15,10 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { computeCourseGrade, percentToLetterGrade, percentToGpaPoints } from "../lib/gradingEngine";
+import { computeCourseGrade, percentToLetterGrade } from "../lib/gradingEngine";
 import { logger } from "../lib/logger";
 import { loadArchivedCourseGrades } from "../lib/archivedGrades";
+import { loadPriorGrades, priorGpaPoints, summarizeTranscript } from "../lib/priorGrades";
 import {
   SHARE_LABEL_MAX,
   SHARE_MAX_ACTIVE,
@@ -284,6 +285,11 @@ async function buildSharedTranscript(studentId: string) {
         completedAt: lastGradedByCourse.get(c.id as string) ?? null,
         archived: false,
         programName: null as string | null,
+        priorRecord: false,
+        sourceInstitution: null as string | null,
+        note: null as string | null,
+        completed: true,
+        gpaPoints: undefined as number | null | undefined,
       };
     })
   );
@@ -301,20 +307,44 @@ async function buildSharedTranscript(studentId: string) {
       completedAt: a.lastGradedAt ?? a.archivedAt,
       archived: true,
       programName: a.programName,
+      priorRecord: false,
+      sourceInstitution: null,
+      note: null,
+      completed: true,
+      gpaPoints: undefined,
     });
   }
   courses.sort((a, b) =>
     String(a.termStartDate ?? a.completedAt ?? "").localeCompare(String(b.termStartDate ?? b.completedAt ?? "")) ||
     a.title.localeCompare(b.title)
   );
-
-  const graded = courses.filter((c) => c.finalPercent !== null) as (typeof courses[number] & { finalPercent: number })[];
-  const overallPercent = graded.length
-    ? Math.round((graded.reduce((s, c) => s + c.finalPercent, 0) / graded.length) * 10) / 10
-    : null;
-  const gpa = graded.length
-    ? Math.round((graded.reduce((s, c) => s + (percentToGpaPoints(c.finalPercent) ?? 0), 0) / graded.length) * 100) / 100
-    : null;
+  // Grades from before the school used SolomonQuest (prior-grades.sql):
+  // first, oldest term first (loadPriorGrades' order).
+  const prior: typeof courses = [];
+  for (const p of await loadPriorGrades(studentId)) {
+    prior.push({
+      title: p.title,
+      code: p.code,
+      term: p.schoolYear ? `${p.term} (${p.schoolYear})` : p.term,
+      termStartDate: p.termStartDate,
+      termEndDate: null,
+      credits: p.credits,
+      finalPercent: p.finalPercent,
+      letterGrade: p.letterGrade ?? percentToLetterGrade(p.finalPercent),
+      completedAt: null,
+      archived: false,
+      programName: null,
+      priorRecord: true,
+      sourceInstitution: p.sourceInstitution,
+      note: p.note,
+      completed: p.completed,
+      gpaPoints: priorGpaPoints(p),
+    });
+  }
+  courses.unshift(...prior);
+  const { overallPercent, gpa, creditsEarned } = summarizeTranscript(
+    courses.map((c) => ({ courseAverage: c.finalPercent, gpaPoints: c.gpaPoints, credits: c.credits, priorRecord: c.priorRecord, completed: c.completed }))
+  );
 
   return {
     student: {
@@ -322,9 +352,10 @@ async function buildSharedTranscript(studentId: string) {
       studentId: (profile.unique_student_id as string | null) ?? null,
     },
     school: { name: (school?.name as string | null) ?? null },
-    courses,
+    courses: courses.map(({ gpaPoints, ...c }) => (gpaPoints === undefined ? c : { ...c, gpaPoints })),
     overallPercent,
     gpa,
+    creditsEarned,
     issuedAt: new Date().toISOString(),
   };
 }

@@ -599,7 +599,6 @@
   "family": "famille",
   "parent account": "compte parent",
   "Import students or courses from a CSV": "Importer des élèves ou des cours depuis un CSV",
-  "Upload a spreadsheet, check every row, then import in one go.": "Téléversez un tableur, vérifiez chaque ligne, puis importez tout d'un coup.",
   "Sidebar → Bulk Import": "Barre latérale → Import groupé",
   "Open Bulk Import": "Ouvrez Import groupé",
   "Tap Bulk Import in the sidebar.": "Touchez Import groupé dans la barre latérale.",
@@ -2612,5 +2611,15 @@
   "Charge": "Montant dû",
   "Remaining": "Reste à payer",
   "Partly paid": "Payé en partie",
-  "Statement": "Relevé"
+  "Statement": "Relevé",
+  "Upload a spreadsheet, check every row, then import in one go. Also brings in past grades for students you already had.": "Envoyez un tableau, vérifiez chaque ligne, puis importez tout d'un coup. Importe aussi les notes antérieures des élèves que vous aviez déjà.",
+  "Past grades": "Notes antérieures",
+  "Students you already have": "Les élèves que vous avez déjà",
+  "Turn off \"Email the invitations now\" to import students without emailing them. Send the invitations later from Users → Invitations. Importing the same file again updates students instead of inviting them twice.": "Désactivez « Envoyer les invitations par e-mail maintenant » pour importer des élèves sans leur écrire. Envoyez les invitations plus tard depuis Utilisateurs → Invitations. Réimporter le même fichier met les élèves à jour au lieu de les inviter deux fois.",
+  "The Past grades tab adds grades from before your school used SolomonQuest: one row per student, course and term, with a percent or a letter grade. They show on transcripts as Prior record and count in the GPA.": "L'onglet Notes antérieures ajoute les notes d'avant l'arrivée de SolomonQuest dans votre école : une ligne par élève, cours et période, avec un pourcentage ou une lettre. Elles figurent sur les relevés comme Dossier antérieur et comptent dans la moyenne.",
+  "For one transfer student, open their transcript and use Add past grade.": "Pour un seul élève transféré, ouvrez son relevé et utilisez Ajouter une note antérieure.",
+  "past grades": "notes antérieures",
+  "prior grades": "notes précédentes",
+  "transfer": "transfert",
+  "existing students": "élèves existants"
 }

@@ -171,6 +171,35 @@
         { "q": "¿Puedo invitar a padres de forma masiva?", "a": "Sí, con la opción de carga masiva de Usuarios: agrega una columna role (parent) y una columna student con el ID o el nombre completo del estudiante." }
       ]
     },
+    "admin-onboard-existing-students": {
+      "title": "Incorporar estudiantes existentes y sus calificaciones anteriores",
+      "summary": "Lleve a SolomonQuest una escuela que ya tiene estudiantes: importe a los estudiantes, sus calificaciones anteriores, revise los expedientes y luego envíe las invitaciones.",
+      "before": [
+        "Ha iniciado sesión como administrador de la escuela y sus programas y cursos ya existen.",
+        "Exporte dos hojas de cálculo de su sistema anterior en CSV: estudiantes (nombre, correo, programa, cursos, correos de los padres) y calificaciones anteriores (correo del estudiante, curso, periodo, año escolar, porcentaje o letra, créditos)."
+      ],
+      "steps": [
+        { "action": "Abra Importación masiva, quédese en Estudiantes y descargue la plantilla de estudiantes. Rellénela, con los correos de los padres separados por ;.", "where": "Importación masiva > Estudiantes" },
+        { "action": "Elija el archivo de estudiantes. Revise la vista previa: las filas Nuevo se invitan, las filas Actualizar coinciden con un estudiante o invitación que ya tiene.", "where": "Importación masiva > Estudiantes", "tip": "Importar el mismo archivo otra vez nunca invita a nadie dos veces: solo añade lo que cambió." },
+        { "action": "Desactive \"Enviar las invitaciones por correo ahora\" e importe. Los estudiantes se crean como invitaciones aún no enviadas.", "where": "Importación masiva > Estudiantes", "warning": "Mantenga las invitaciones retenidas hasta que estén las calificaciones anteriores, para que los estudiantes vean un expediente completo la primera vez que entren." },
+        { "action": "Abra la pestaña Calificaciones anteriores y descargue su plantilla. Una fila por estudiante, curso y periodo; indique un porcentaje, una letra (A a F, se permiten + y -) o ambos.", "where": "Importación masiva > Calificaciones anteriores" },
+        { "action": "Elija el archivo de calificaciones, corrija en su hoja las filas marcadas en rojo (o importe ya las filas correctas) y toque Importar.", "where": "Importación masiva > Calificaciones anteriores", "tip": "Hasta 10.000 filas por archivo. Una fila del mismo estudiante, curso y periodo actualiza la calificación en lugar de añadir otra." },
+        { "action": "Para un estudiante que llega a mitad de año, abra su expediente y use Añadir calificación anterior para escribir las notas de su escuela anterior.", "where": "Usuarios > Estudiantes > el estudiante > Expediente" },
+        { "action": "Revise uno o dos expedientes: las calificaciones anteriores aparecen primero como \"Registro anterior\" y cuentan en el promedio.", "where": "Usuarios > Estudiantes > el estudiante > Expediente" },
+        { "action": "Envíe las invitaciones: toque \"Enviar invitaciones retenidas\" (o seleccione algunas y elija Enviar).", "where": "Usuarios > Invitaciones" }
+      ],
+      "done": [
+        "Cada estudiante aparece en Invitaciones (o en Estudiantes cuando se une), ninguno repetido.",
+        "La importación de calificaciones anteriores terminó sin filas fallidas que aún necesite.",
+        "Un expediente de muestra enseña las calificaciones anteriores y el promedio esperado.",
+        "Las invitaciones retenidas se han enviado."
+      ],
+      "problems": [
+        { "q": "Una fila de calificaciones dice que no hay estudiante con ese correo.", "a": "Importe primero al estudiante (pestaña Estudiantes) o compruebe que el correo coincide con el de su cuenta o invitación." },
+        { "q": "Las calificaciones anteriores de un estudiante aún no están en su expediente.", "a": "Las calificaciones de un estudiante invitado se vinculan cuando acepta la invitación. Envíe la invitación si sigue retenida." },
+        { "q": "¿Cómo cuenta en el promedio una calificación solo en letra?", "a": "Por su letra en la escala de 4 puntos: A 4, B 3, C 2, D 1, F 0. Un + o - cuenta como la letra simple. Los cursos marcados como no completados no cuentan." }
+      ]
+    },
     "admin-parent-links": {
       "title": "Invita a un padre o tutor y vincúlalo con su hijo",
       "summary": "Los padres solo ven a los estudiantes con quienes los vinculas, por eso cada invitación de padre indica un estudiante.",

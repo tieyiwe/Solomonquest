@@ -2,6 +2,7 @@ import { useParams } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { TranscriptDocument } from "@/pages/student/StudentTranscript";
 import { TranscriptSharePanel } from "@/components/transcript/TranscriptSharePanel";
+import { PriorGradesEditor } from "@/components/transcript/PriorGradesEditor";
 import { BackLink } from "@/components/layout/BackLink";
 import { t } from "@/i18n";
 
@@ -21,6 +22,8 @@ export default function AdminStudentTranscript() {
             description={t("admin.transcript.shareDescription")}
           />
         </div>
+        {/* Grades from before the school used SolomonQuest (admins only). */}
+        <PriorGradesEditor studentId={studentId} />
         <TranscriptDocument studentId={studentId} bare />
       </div>
     </AdminLayout>

@@ -599,7 +599,6 @@
   "family": "família",
   "parent account": "conta de responsável",
   "Import students or courses from a CSV": "Importe alunos ou cursos de um CSV",
-  "Upload a spreadsheet, check every row, then import in one go.": "Envie uma planilha, confira cada linha e importe tudo de uma vez.",
   "Sidebar → Bulk Import": "Barra lateral → Importação em massa",
   "Open Bulk Import": "Abra Importação em massa",
   "Tap Bulk Import in the sidebar.": "Toque em Importação em massa na barra lateral.",
@@ -2612,5 +2611,15 @@
   "Charge": "Cobrança",
   "Remaining": "Restante",
   "Partly paid": "Pago em parte",
-  "Statement": "Extrato"
+  "Statement": "Extrato",
+  "Upload a spreadsheet, check every row, then import in one go. Also brings in past grades for students you already had.": "Envie uma planilha, confira cada linha e importe tudo de uma vez. Também traz as notas anteriores dos alunos que você já tinha.",
+  "Past grades": "Notas anteriores",
+  "Students you already have": "Alunos que você já tem",
+  "Turn off \"Email the invitations now\" to import students without emailing them. Send the invitations later from Users → Invitations. Importing the same file again updates students instead of inviting them twice.": "Desative \"Enviar os convites por e-mail agora\" para importar alunos sem enviar e-mails. Envie os convites depois em Usuários → Convites. Importar o mesmo arquivo de novo atualiza os alunos em vez de convidá-los duas vezes.",
+  "The Past grades tab adds grades from before your school used SolomonQuest: one row per student, course and term, with a percent or a letter grade. They show on transcripts as Prior record and count in the GPA.": "A aba Notas anteriores adiciona notas de antes de a escola usar o SolomonQuest: uma linha por aluno, curso e período, com um percentual ou um conceito. Elas aparecem nos históricos como Registro anterior e contam na média.",
+  "For one transfer student, open their transcript and use Add past grade.": "Para um único aluno transferido, abra o histórico dele e use Adicionar nota anterior.",
+  "past grades": "notas anteriores",
+  "prior grades": "notas de outra escola",
+  "transfer": "transferência",
+  "existing students": "alunos existentes"
 }

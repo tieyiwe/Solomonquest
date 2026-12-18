@@ -171,6 +171,35 @@
         { "q": "Posso convidar responsáveis em massa?", "a": "Sim, pela opção de envio em massa em Usuários: inclua a coluna role (parent) e a coluna student com o ID ou o nome completo do aluno." }
       ]
     },
+    "admin-onboard-existing-students": {
+      "title": "Integrar alunos existentes e suas notas anteriores",
+      "summary": "Traga para o SolomonQuest uma escola que já tem alunos: importe os alunos, traga as notas anteriores, confira os históricos e depois envie os convites.",
+      "before": [
+        "Você entrou como administrador da escola e seus programas e cursos já existem.",
+        "Exporte duas planilhas do sistema antigo em CSV: alunos (nome, e-mail, programa, cursos, e-mails dos responsáveis) e notas anteriores (e-mail do aluno, curso, período, ano letivo, percentual ou conceito, créditos)."
+      ],
+      "steps": [
+        { "action": "Abra Importação em massa, fique em Alunos e baixe o modelo de alunos. Preencha-o, com os e-mails dos responsáveis separados por ;.", "where": "Importação em massa > Alunos" },
+        { "action": "Escolha o arquivo de alunos. Confira a prévia: linhas Novo são convidadas, linhas Atualizar correspondem a um aluno ou convite que você já tem.", "where": "Importação em massa > Alunos", "tip": "Importar o mesmo arquivo de novo nunca convida ninguém duas vezes: só acrescenta o que mudou." },
+        { "action": "Desative \"Enviar os convites por e-mail agora\" e importe. Os alunos são criados como convites ainda não enviados.", "where": "Importação em massa > Alunos", "warning": "Mantenha os convites retidos até as notas anteriores estarem lá, para que os alunos vejam um histórico completo no primeiro acesso." },
+        { "action": "Abra a aba Notas anteriores e baixe o modelo. Uma linha por aluno, curso e período; informe um percentual, um conceito (A a F, + e - permitidos) ou os dois.", "where": "Importação em massa > Notas anteriores" },
+        { "action": "Escolha o arquivo de notas, corrija na planilha as linhas marcadas em vermelho (ou importe já as linhas corretas) e toque em Importar.", "where": "Importação em massa > Notas anteriores", "tip": "Até 10.000 linhas por arquivo. Uma linha do mesmo aluno, curso e período atualiza a nota em vez de criar outra." },
+        { "action": "Para um aluno que chega no meio do ano, abra o histórico dele e use Adicionar nota anterior para digitar as notas da escola anterior.", "where": "Usuários > Alunos > o aluno > Histórico" },
+        { "action": "Confira um ou dois históricos: as notas anteriores aparecem primeiro como \"Registro anterior\" e contam na média.", "where": "Usuários > Alunos > o aluno > Histórico" },
+        { "action": "Envie os convites: toque em \"Enviar convites retidos\" (ou selecione alguns e escolha Enviar).", "where": "Usuários > Convites" }
+      ],
+      "done": [
+        "Cada aluno aparece em Convites (ou em Alunos depois de entrar), nenhum em duplicidade.",
+        "A importação de notas anteriores terminou sem linhas com falha de que você ainda precise.",
+        "Um histórico de exemplo mostra as notas anteriores e a média esperada.",
+        "Os convites retidos foram enviados."
+      ],
+      "problems": [
+        { "q": "Uma linha de notas diz que não há aluno com esse e-mail.", "a": "Importe o aluno primeiro (aba Alunos) ou confira se o e-mail é o mesmo da conta ou do convite." },
+        { "q": "As notas anteriores de um aluno ainda não aparecem no histórico.", "a": "Notas de um aluno convidado são vinculadas quando ele aceita o convite. Envie o convite se ainda estiver retido." },
+        { "q": "Como uma nota só com conceito conta na média?", "a": "Pelo conceito na escala de 4 pontos: A 4, B 3, C 2, D 1, F 0. Um + ou - conta como o conceito simples. Cursos marcados como não concluídos não contam." }
+      ]
+    },
     "admin-parent-links": {
       "title": "Convide um responsável e vincule-o ao filho",
       "summary": "Responsáveis só veem os alunos aos quais você os vincula, por isso todo convite de responsável indica um aluno.",

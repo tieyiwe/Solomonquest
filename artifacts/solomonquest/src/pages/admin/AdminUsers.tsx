@@ -1281,9 +1281,14 @@ interface Invitation {
   accepted_at?: string | null;
   programName?: string | null;
   archived?: boolean;
+  /** prior-grades.sql: "held" = imported without emailing it yet. */
+  email_status?: string | null;
 }
 
-function statusBadge(status: string) {
+function statusBadge(status: string, emailStatus?: string | null) {
+  if (status === "pending" && emailStatus === "held") {
+    return <Badge variant="outline" className="border-primary/40 text-primary" data-testid="invite-held">{t("onboard.invites.notSent")}</Badge>;
+  }
   switch (status) {
     case "accepted":
       return <Badge className="bg-success/10 text-success border-success/30 border">{t("admin.users.accepted")}</Badge>;
@@ -1385,13 +1390,14 @@ function InvitationsTab({
   const showingArchived = !roleFilter && showArchived;
   const shown = visible.filter((inv) => !!inv.archived === showingArchived);
   const selection = useBulkSelection(shown.map((inv) => inv.id));
-  const [bulk, setBulk] = useState<null | "archive" | "delete">(null);
+  const [bulk, setBulk] = useState<null | "archive" | "delete" | "send">(null);
   const [bulkItems, setBulkItems] = useState<BulkItem[]>([]);
-  const openBulk = (a: "archive" | "delete") => {
+  const openBulk = (a: "archive" | "delete" | "send", ids: string[] = selection.selectedIds) => {
     const emailById = new Map(shown.map((inv) => [inv.id, inv.email]));
-    setBulkItems(selection.selectedIds.map((id) => ({ id, label: emailById.get(id) ?? id })));
+    setBulkItems(ids.map((id) => ({ id, label: emailById.get(id) ?? id })));
     setBulk(a);
   };
+  const held = shown.filter((inv) => inv.status === "pending" && inv.email_status === "held");
 
   if (loading) {
     return (
@@ -1417,21 +1423,25 @@ function InvitationsTab({
       items={bulkItems}
       destructive={bulk === "delete"}
       title={
-        bulk === "delete"
+        bulk === "send"
+          ? t("onboard.invites.sendTitle", { count: bulkItems.length })
+          : bulk === "delete"
           ? t("bulk.invitations.deleteTitle", { count: bulkItems.length })
           : showingArchived
             ? t("bulk.invitations.unarchiveTitle", { count: bulkItems.length })
             : t("bulk.invitations.archiveTitle", { count: bulkItems.length })
       }
-      description={bulk === "delete" ? t("bulk.invitations.deleteDesc") : showingArchived ? t("bulk.invitations.unarchiveDesc") : t("bulk.invitations.archiveDesc")}
+      description={bulk === "send" ? t("onboard.invites.sendDesc") : bulk === "delete" ? t("bulk.invitations.deleteDesc") : showingArchived ? t("bulk.invitations.unarchiveDesc") : t("bulk.invitations.archiveDesc")}
       confirmLabel={
-        bulk === "delete"
+        bulk === "send"
+          ? t("onboard.invites.sendConfirm", { count: bulkItems.length })
+          : bulk === "delete"
           ? t("bulk.invitations.deleteConfirm", { count: bulkItems.length })
           : showingArchived
             ? t("bulk.invitations.unarchiveConfirm", { count: bulkItems.length })
             : t("bulk.invitations.archiveConfirm", { count: bulkItems.length })
       }
-      run={bulk === "delete" ? postBulk("/bulk/invitations/delete", {}) : postBulk("/bulk/invitations/archive", { archived: !showingArchived })}
+      run={bulk === "send" ? postBulk("/bulk/invitations/send", {}) : bulk === "delete" ? postBulk("/bulk/invitations/delete", {}) : postBulk("/bulk/invitations/archive", { archived: !showingArchived })}
       onFinished={() => {
         selection.clear();
         load(true);
@@ -1449,6 +1459,12 @@ function InvitationsTab({
           <p className="text-sm text-muted-foreground">
             {showArchived ? t("admin.users.archivedInvitations") : t("admin.users.sentInvitations")}
           </p>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+          {!showArchived && held.length > 0 && (
+            <Button size="sm" onClick={() => openBulk("send", held.map((inv) => inv.id))} data-testid="send-held-invitations">
+              <Send className="mr-2 h-3.5 w-3.5" />{t("onboard.invites.sendAllHeld", { count: held.length })}
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => setShowArchived((v) => !v)}>
             {showArchived ? (
               <><ArchiveRestore className="mr-2 h-3.5 w-3.5" />{t("admin.users.viewActive")}</>
@@ -1456,6 +1472,7 @@ function InvitationsTab({
               <><Archive className="mr-2 h-3.5 w-3.5" />{t("admin.users.viewArchived")}</>
             )}
           </Button>
+          </div>
         </div>
       )}
 
@@ -1487,7 +1504,7 @@ function InvitationsTab({
                 </TableCell>
                 <TableCell className="font-medium text-sm max-w-[9rem] sm:max-w-none">
                   <span className="block truncate">{inv.email}</span>
-                  <span className="mt-1 block sm:hidden">{statusBadge(inv.status)}</span>
+                  <span className="mt-1 block sm:hidden">{statusBadge(inv.status, inv.email_status)}</span>
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -1507,7 +1524,7 @@ function InvitationsTab({
                     )}
                   </div>
                 </TableCell>
-                <TableCell className="hidden sm:table-cell">{statusBadge(inv.status)}</TableCell>
+                <TableCell className="hidden sm:table-cell">{statusBadge(inv.status, inv.email_status)}</TableCell>
                 <TableCell className="text-sm text-muted-foreground hidden md:table-cell">
                   {formatDate(inv.created_at)}
                 </TableCell>
@@ -1516,6 +1533,8 @@ function InvitationsTab({
                     ? formatDate(inv.accepted_at)
                     : inv.status === "expired"
                     ? "—"
+                    : inv.email_status === "held"
+                    ? t("onboard.invites.waiting")
                     : t("admin.users.expires", { date: formatDate(inv.expires_at, { month: "short", day: "numeric" }) })}
                 </TableCell>
                 <TableCell className="text-right">
@@ -1573,6 +1592,7 @@ function InvitationsTab({
         selection={selection}
         label={t("bulk.invitations.barLabel")}
         actions={[
+          { key: "send", label: t("onboard.invites.send"), icon: Send, onClick: () => openBulk("send"), testId: "bulk-invitations-send" },
           {
             key: "archive",
             label: showingArchived ? t("bulk.invitations.unarchive") : t("bulk.invitations.archive"),

@@ -21,6 +21,11 @@ interface SharedCourse {
   completedAt: string | null;
   archived?: boolean;
   programName?: string | null;
+  /** Grade from before the school used SolomonQuest. */
+  priorRecord?: boolean;
+  sourceInstitution?: string | null;
+  note?: string | null;
+  completed?: boolean;
 }
 
 interface SharedTranscript {
@@ -29,6 +34,7 @@ interface SharedTranscript {
   courses: SharedCourse[];
   overallPercent: number | null;
   gpa: number | null;
+  creditsEarned?: number;
   issuedAt: string;
   share: { label: string | null; expiresAt: string | null };
 }
@@ -192,6 +198,9 @@ export default function TranscriptVerifyPage() {
                     </div>
                   </dl>
                 )}
+                {!!result.creditsEarned && (
+                  <p className="text-sm text-ink-soft" data-testid="verify-credits">{t("onboard.transcript.creditsEarnedPlain", { count: result.creditsEarned })}</p>
+                )}
 
                 {result.courses.length === 0 ? (
                   <p className="py-6 text-center text-ink-soft">{t("verify.transcript.empty")}</p>
@@ -208,6 +217,12 @@ export default function TranscriptVerifyPage() {
                             ? t("verify.transcript.archivedProgram", { program: c.programName })
                             : t("verify.transcript.archived")
                           : null,
+                        c.priorRecord
+                          ? c.sourceInstitution
+                            ? t("onboard.transcript.priorFrom", { school: c.sourceInstitution })
+                            : t("onboard.transcript.prior")
+                          : null,
+                        c.priorRecord && c.completed === false ? t("onboard.transcript.notCompleted") : null,
                       ]
                         .filter(Boolean)
                         .join(" · ");
@@ -225,6 +240,7 @@ export default function TranscriptVerifyPage() {
                             </span>
                           </div>
                           {meta && <p className="mt-0.5 text-xs text-ink-soft">{meta}</p>}
+                          {c.priorRecord && c.note && <p className="mt-0.5 text-xs italic text-ink-soft">{c.note}</p>}
                         </li>
                       );
                     })}

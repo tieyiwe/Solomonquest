@@ -110,6 +110,8 @@ const heavyWorkLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, keyGener
 const chatTranslateLimiter = rateLimit({ windowMs: 60 * 1000, max: 40, keyGenerator: userOrIp, message: tooMany });
 const EMAIL_SENDING_PATHS = [
   /^\/invitations(\/bulk)?\/?$/,
+  /^\/invitations\/[^/]+\/send\/?$/,
+  /^\/bulk\/invitations\/send\/?$/,
   /^\/bulk-import\/[^/]+\/commit\/?$/,
   /^\/users\/[^/]+\/reset-password\/?$/,
   /^\/accounting\/reminders\/send\/?$/,
@@ -212,6 +214,16 @@ app.use("/api", stripeWebhookRouter);
 
 // NUL can't be stored in a Postgres text/jsonb value (22P05 "unsupported
 // Unicode escape sequence" -> 500), so it is dropped from every string.
+// The past-grades CSV import sends up to 10,000 rows in one request (checked
+// as a whole so duplicates across the file are caught): a larger limit for
+// that path only. Every other route keeps 2 MB below.
+app.use(
+  "/api/bulk-import/prior-grades",
+  express.json({
+    limit: "8mb",
+    reviver: (_key, value) => (typeof value === "string" && value.includes("\u0000") ? value.replace(/\u0000/g, "") : value),
+  })
+);
 app.use(
   express.json({
     limit: "2mb",

@@ -53,6 +53,14 @@ interface TranscriptCourse {
   /** Permanently deleted course: the grade kept when it was deleted (read-only). */
   archived?: boolean;
   programName?: string | null;
+  /** A grade from before the school used SolomonQuest (imported or added by an admin). */
+  priorRecord?: boolean;
+  sourceInstitution?: string | null;
+  note?: string | null;
+  credits?: number | null;
+  completed?: boolean;
+  /** GPA points the API counted for this course (prior records: from the percent, else the letter). */
+  gpaPoints?: number | null;
 }
 
 interface TranscriptData {
@@ -61,6 +69,7 @@ interface TranscriptData {
   courses: TranscriptCourse[];
   overallPercent?: number | null;
   gpa?: number | null;
+  creditsEarned?: number;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -132,10 +141,18 @@ function boldCount(key: string, count: number) {
 
 // ── Course Card ───────────────────────────────────────────────────────────────
 
+/** Colour for a letter-only prior record, from its base letter. */
+function letterColor(letter: string | null | undefined) {
+  const pct = { A: 95, B: 85, C: 75, D: 65, F: 0 }[(letter ?? "").charAt(0) as "A"] ?? null;
+  return gradeColor(pct);
+}
+
 function CourseTranscriptCard({ course }: { course: TranscriptCourse }) {
   const average = course.courseAverage ?? calcCourseAverage(course.assignments);
-  const gpa = average != null ? percentToGpa(average) : null;
-  const letter = letterGrade(average);
+  const gpa = course.gpaPoints !== undefined ? course.gpaPoints : average != null ? percentToGpa(average) : null;
+  // A prior record keeps the letter it was given (B+ stays B+).
+  const letter = course.priorRecord && course.letterGrade ? course.letterGrade : letterGrade(average);
+  const letterOnly = average == null && !!course.priorRecord && !!course.letterGrade;
   const gradedCount = course.assignments.filter((a) => a.grade != null).length;
 
   return (
@@ -157,14 +174,35 @@ function CourseTranscriptCard({ course }: { course: TranscriptCourse }) {
                     ? t("student.transcript.archivedProgram", { program: course.programName })
                     : t("student.transcript.archived")
                   : null,
+                course.priorRecord
+                  ? course.sourceInstitution
+                    ? t("onboard.transcript.priorFrom", { school: course.sourceInstitution })
+                    : t("onboard.transcript.prior")
+                  : null,
+                course.priorRecord && course.credits != null
+                  ? t("onboard.transcript.credits", { count: course.credits })
+                  : null,
               ]
                 .filter(Boolean)
                 .join(" • ")}
             </CardDescription>
+            {course.priorRecord && course.note && (
+              <p className="mt-1 text-xs text-muted-foreground italic">{course.note}</p>
+            )}
+            {course.priorRecord && course.completed === false && (
+              <Badge variant="outline" className="mt-1.5 text-xs text-muted-foreground">{t("onboard.transcript.notCompleted")}</Badge>
+            )}
           </div>
 
           <div className="text-right shrink-0">
-            {average != null ? (
+            {letterOnly ? (
+              <>
+                <div className={cn("text-2xl font-bold", letterColor(course.letterGrade))}>{course.letterGrade}</div>
+                {gpa != null && (
+                  <div className="text-xs text-muted-foreground">{t("student.transcript.gpa", { gpa: formatNumber(gpa, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</div>
+                )}
+              </>
+            ) : average != null ? (
               <>
                 <div className={cn("text-2xl font-bold", gradeColor(average))}>
                   {letter}
@@ -280,8 +318,9 @@ export function TranscriptDocument({ studentId: studentIdProp, bare }: StudentTr
   // older API response somehow doesn't include them.
   const gpaData = (() => {
     if (!transcript) return null;
-    if (transcript.overallPercent != null && transcript.gpa != null) {
-      return { overallPct: transcript.overallPercent, gpa: transcript.gpa };
+    if (transcript.gpa != null) {
+      // Letter-only prior records count in the GPA but have no percent.
+      return { overallPct: transcript.overallPercent ?? null, gpa: transcript.gpa };
     }
     const averages = transcript.courses
       .map((c) => c.courseAverage ?? calcCourseAverage(c.assignments))
@@ -398,9 +437,11 @@ export function TranscriptDocument({ studentId: studentIdProp, bare }: StudentTr
                         <div className={cn("text-4xl font-bold", gpaColor(gpaData.gpa))}>
                           {formatNumber(gpaData.gpa, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
-                        <div className="text-sm text-muted-foreground mt-0.5">
-                          {t("student.transcript.overall", { pct: gpaData.overallPct })}
-                        </div>
+                        {gpaData.overallPct != null && (
+                          <div className="text-sm text-muted-foreground mt-0.5">
+                            {t("student.transcript.overall", { pct: gpaData.overallPct })}
+                          </div>
+                        )}
                       </>
                     ) : (
                       <div className="text-lg text-muted-foreground">{t("student.transcript.noGrades")}</div>
@@ -411,6 +452,11 @@ export function TranscriptDocument({ studentId: studentIdProp, bare }: StudentTr
                     <div>
                       {boldCount("student.transcript.coursesLabel", transcript.courses.length)}
                     </div>
+                    {!!transcript.creditsEarned && (
+                      <div data-testid="credits-earned">
+                        {boldCount("onboard.transcript.creditsEarned", transcript.creditsEarned)}
+                      </div>
+                    )}
                     <div>
                       {boldCount("student.transcript.totalAssignments", transcript.courses.reduce((s, c) => s + c.assignments.length, 0))}
                     </div>
