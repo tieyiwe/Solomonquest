@@ -361,6 +361,17 @@ export async function recordLedgerEntry(input: RecordLedgerInput): Promise<Ledge
 }
 
 /**
+ * Removes an entry recorded moments ago that lost a race with another one
+ * for the same student (see POST /accounting/students/:id/ledger), and puts
+ * the installment statuses back.
+ */
+export async function withdrawLedgerEntry(schoolId: string, studentId: string, entryId: string): Promise<void> {
+  const { error } = await supabaseAdmin.from("tuition_ledger_entries").delete().eq("id", entryId).eq("school_id", schoolId);
+  if (error) logger.error({ err: error, entryId }, "[ledger] could not withdraw a conflicting entry");
+  await syncStudentStatuses(schoolId, studentId, { downgradeFor: { entryId, removed: true } });
+}
+
+/**
  * Recompute a student's allocation and write installment/payment statuses
  * that changed. Downgrades (paid → partial/pending) are only written for the
  * installments the given entry change affected.
