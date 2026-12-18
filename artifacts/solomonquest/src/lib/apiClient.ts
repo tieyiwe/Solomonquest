@@ -4,9 +4,12 @@ import { t } from "@/i18n";
 /** Thrown by apiJson for non-2xx responses; `message` is the API's `error`. */
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** The parsed JSON error body (e.g. `{ error, code, counts }`). */
+  body: unknown;
+  constructor(status: number, message: string, body?: unknown) {
     super(message);
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -29,6 +32,6 @@ export async function apiJson<T = unknown>(url: string, options: RequestInit & {
   });
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, (body as { error?: string })?.error ?? t("ui.lib.requestFailed", { status: res.status }));
+  if (!res.ok) throw new ApiError(res.status, (body as { error?: string })?.error ?? t("ui.lib.requestFailed", { status: res.status }), body);
   return body as T;
 }

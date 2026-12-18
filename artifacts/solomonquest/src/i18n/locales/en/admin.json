@@ -1178,7 +1178,13 @@
     "tryDifferent": "Try a different search.",
     "updateFailed": "Failed to update program",
     "updatePriceFailed": "Failed to update price",
-    "updated": "Program updated"
+    "updated": "Program updated",
+    "blockedTitle": "“{{name}}” can't be deleted yet",
+    "blockedCourses": "It still has {{count}} course(s). You can delete the program and keep the courses (they stay available, just not grouped in a program), or archive the program to hide it.",
+    "blockedHistory": "It has applications, tuition records or chat history that must be kept. Archive it instead: it's hidden from new applicants and lists, and all records stay intact.",
+    "deleteKeepCourses": "Delete, keep courses",
+    "archiveInstead": "Archive program",
+    "archived": "“{{name}}” archived"
   },
   "reminders": {
     "allTeachers": "All Teachers",
