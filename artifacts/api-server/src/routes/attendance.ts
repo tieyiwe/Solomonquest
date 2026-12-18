@@ -385,6 +385,51 @@ router.get("/attendance/today", requireAuth, async (req: AuthenticatedRequest, r
   res.json({ courses: out });
 });
 
+// GET /attendance/my-today - a student's courses that meet today (check-in prompt)
+router.get("/attendance/my-today", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  if (req.userRole !== "student") {
+    res.json({ courses: [] });
+    return;
+  }
+  const { data: enr } = await supabaseAdmin.from("course_enrollments").select("course_id").eq("student_id", req.userId ?? "").eq("status", "active");
+  const ids = (enr ?? []).map((e) => e.course_id as string);
+  if (!ids.length) {
+    res.json({ courses: [] });
+    return;
+  }
+  const { data: rows } = await supabaseAdmin.from("courses").select(COURSE_SCHEDULE_COLUMNS).in("id", ids).eq("school_id", req.schoolId ?? "");
+  const courses = (rows ?? []) as unknown as CourseScheduleRow[];
+  if (!courses.length) {
+    res.json({ courses: [] });
+    return;
+  }
+  const todayOf = new Map(courses.map((c) => [c.id, localDate(courseTimezone(c))]));
+  const dates = Array.from(new Set(todayOf.values()));
+  const cids = courses.map((c) => c.id);
+  const [{ data: sessions }, { data: video }, { data: mine }] = await Promise.all([
+    supabaseAdmin.from("attendance_sessions").select("course_id, session_date, starts_at").in("course_id", cids).in("session_date", dates),
+    supabaseAdmin.from("video_sessions").select("course_id").in("course_id", cids).eq("is_active", true),
+    supabaseAdmin.from("attendance").select("course_id, session_date, status, checked_in_at").eq("student_id", req.userId ?? "").in("course_id", cids).in("session_date", dates),
+  ]);
+  const sessionOf = new Map<string, Row>();
+  for (const s of sessions ?? []) if (todayOf.get(s.course_id as string) === s.session_date) sessionOf.set(s.course_id as string, s);
+  const live = new Set((video ?? []).map((v) => v.course_id as string));
+  const recordOf = new Map<string, Row>();
+  for (const r of mine ?? []) if (todayOf.get(r.course_id as string) === r.session_date) recordOf.set(r.course_id as string, r);
+  res.json({
+    courses: courses
+      .filter((c) => live.has(c.id) || sessionOf.has(c.id) || scheduledOn(c, todayOf.get(c.id)!))
+      .map((c) => ({
+        id: c.id,
+        title: c.title ?? null,
+        today: todayOf.get(c.id),
+        startsAt: (sessionOf.get(c.id)?.starts_at as string | null) ?? scheduledStart(c, todayOf.get(c.id)!),
+        status: (recordOf.get(c.id)?.status as string | null) ?? null,
+        checkedInAt: (recordOf.get(c.id)?.checked_in_at as string | null) ?? null,
+      })),
+  });
+});
+
 // ─── Summary, audit, export ───────────────────────────────────────────────────
 
 async function allRecords(courseId: string): Promise<Row[]> {

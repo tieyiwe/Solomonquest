@@ -3,6 +3,7 @@ import { useParams } from "wouter";
 import { getLocale, t } from "@/i18n";
 import { formatDate, formatDateLong, formatDateTime, formatDistance, formatPattern } from "@/i18n/format";
 import { riskFlagLabel } from "./riskFlags";
+import { AttendanceHistory } from "@/components/attendance/AttendanceHistory";
 import {
   FileBarChart,
   Printer,
@@ -380,6 +381,10 @@ export default function StudentProgressReport() {
                 </Card>
               </section>
             </div>
+
+            <section>
+              <AttendanceHistory studentId={report.student.id} />
+            </section>
 
             <section>
               <Card>
