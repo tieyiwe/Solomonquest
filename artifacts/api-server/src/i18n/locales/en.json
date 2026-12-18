@@ -468,6 +468,10 @@
       "title": "New Assignment",
       "body": "A new assignment \"{{title}}\" has been posted."
     },
+    "quiz_published": {
+      "title": "New Quiz",
+      "body": "A new quiz \"{{title}}\" is now open."
+    },
     "live_class_started": {
       "title": "Live class started",
       "body": "Live class started for {{course}}. Click to join."

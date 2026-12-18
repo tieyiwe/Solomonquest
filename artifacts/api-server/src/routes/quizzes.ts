@@ -32,6 +32,52 @@ async function notifyQuizScoresReleased(quizId: string, quizTitle: string, actor
   });
 }
 import { drawQuestionsForQuiz, drawnIdsOf, loadBankQuestionsAsQuizRows } from "../lib/questionBanks";
+import {
+  isNotOpenYet,
+  notOpenRefusal,
+  parseAvailableFromInput,
+  parseDueDateInput,
+  scheduleError,
+  resetOpenNoticeIfNeeded,
+  announceIfOpen,
+  lockQuizRow,
+} from "../lib/availability";
+
+/** Columns added by assignment-start-dates.sql (quizzes had no due date). */
+const QUIZ_SCHEDULE_COLUMNS = ["available_from", "due_date", "open_notified_at"];
+
+/**
+ * Writes a quiz row. Before assignment-start-dates.sql the schedule columns
+ * don't exist: the write is retried without them when they are empty, and
+ * refused (instead of silently dropping a start or due date) when not.
+ */
+async function writeQuiz(
+  op: (row: Record<string, unknown>) => PromiseLike<{ data: any; error: { message: string } | null }>,
+  row: Record<string, unknown>
+): Promise<{ data: any; error: { message: string } | null; code?: string }> {
+  const result = await op(row);
+  if (result.error && /available_from|open_notified_at|due_date/.test(result.error.message)) {
+    if (row.available_from || row.due_date) {
+      return { data: null, error: { message: "Start and due dates need the assignment-start-dates.sql migration; ask your administrator to run it" }, code: "start_dates_unavailable" };
+    }
+    const rest = Object.fromEntries(Object.entries(row).filter(([k]) => !QUIZ_SCHEDULE_COLUMNS.includes(k)));
+    if (Object.keys(rest).length === 0) return { data: null, error: null };
+    return op(rest);
+  }
+  return result;
+}
+
+/** Start / due dates from a quiz create or update body. */
+function parseQuizSchedule(body: Record<string, unknown>): { row: Record<string, unknown>; error?: string } {
+  const row: Record<string, unknown> = {};
+  const start = parseAvailableFromInput(body);
+  if (start.error) return { row, error: start.error };
+  if (start.value !== undefined) row.available_from = start.value;
+  const due = parseDueDateInput(body);
+  if (due.error) return { row, error: due.error };
+  if (due.value !== undefined) row.due_date = due.value;
+  return { row };
+}
 
 const router: IRouter = Router();
 
@@ -386,7 +432,8 @@ router.get("/quizzes", requireAuth, async (req: AuthenticatedRequest, res): Prom
       return;
     }
 
-    res.json(data ?? []);
+    // Students see a quiz that hasn't opened yet by title and dates only.
+    res.json(access.isManager ? data ?? [] : (data ?? []).map((q) => (isNotOpenYet(q) ? lockQuizRow(q) : q)));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -420,6 +467,16 @@ router.post("/quizzes", requireAuth, async (req: AuthenticatedRequest, res): Pro
     res.status(400).json({ error: "Time limit (minutes, up to 600) and attempts (up to 100) must be whole numbers" });
     return;
   }
+  const schedule = parseQuizSchedule(req.body ?? {});
+  if (schedule.error) {
+    res.status(400).json({ error: schedule.error });
+    return;
+  }
+  const badSchedule = scheduleError(schedule.row, null);
+  if (badSchedule) {
+    res.status(400).json(badSchedule);
+    return;
+  }
 
   // Every other write route here checks the caller manages the quiz's
   // course; creation only checked the caller's role, so a teacher/admin
@@ -435,9 +492,11 @@ router.post("/quizzes", requireAuth, async (req: AuthenticatedRequest, res): Pro
   }
 
   try {
-    const { data, error } = await supabaseAdmin
+    const { data, error, code } = await writeQuiz((row) => supabaseAdmin
       .from("quizzes")
-      .insert({
+      .insert(row)
+      .select()
+      .single(), {
         course_id,
         title: title.trim(),
         description: description ?? null,
@@ -446,12 +505,11 @@ router.post("/quizzes", requireAuth, async (req: AuthenticatedRequest, res): Pro
         release_scores_immediately: release_scores_immediately !== false,
         is_published: false,
         created_by: req.userId,
-      })
-      .select()
-      .single();
+        ...schedule.row,
+      });
 
     if (error) {
-      res.status(500).json({ error: error.message });
+      res.status(code ? 409 : 500).json({ error: error.message, ...(code ? { code } : {}) });
       return;
     }
 
@@ -490,6 +548,13 @@ router.get("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
     // its questions.
     if (!access.isManager && quiz.is_published !== true) {
       res.status(404).json({ error: "Quiz not found" });
+      return;
+    }
+
+    // Before its start date a student gets the opening time, not the questions.
+    if (!access.isManager && isNotOpenYet(quiz)) {
+      const refusal = notOpenRefusal(quiz);
+      res.status(refusal.status).json({ error: refusal.error, code: refusal.code, opensAt: refusal.opensAt, title: quiz.title, due_date: quiz.due_date ?? null });
       return;
     }
 
@@ -553,12 +618,22 @@ router.put("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
 
   const { data: before } = await supabaseAdmin
     .from("quizzes")
-    .select("release_scores_immediately")
+    .select("*")
     .eq("id", id)
     .maybeSingle();
 
-  // (quizzes has no due_date column: accepting one here was a 500.)
-  const updates: Record<string, unknown> = {};
+  // Start / due dates (assignment-start-dates.sql added quizzes.due_date).
+  const schedule = parseQuizSchedule(req.body ?? {});
+  if (schedule.error) {
+    res.status(400).json({ error: schedule.error });
+    return;
+  }
+  const updates: Record<string, unknown> = { ...schedule.row };
+  const badSchedule = scheduleError(updates, before ?? null);
+  if (badSchedule) {
+    res.status(400).json(badSchedule);
+    return;
+  }
   if (title !== undefined) {
     if (typeof title !== "string" || !title.trim()) {
       res.status(400).json({ error: "title is required" });
@@ -589,17 +664,18 @@ router.put("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
     res.status(400).json({ error: "Nothing to update" });
     return;
   }
+  if (before) resetOpenNoticeIfNeeded(updates, before);
 
   try {
-    const { data, error } = await supabaseAdmin
+    const { data, error, code } = await writeQuiz((row) => supabaseAdmin
       .from("quizzes")
-      .update(updates)
+      .update(row)
       .eq("id", id)
       .select()
-      .single();
+      .single(), updates);
 
     if (error) {
-      res.status(500).json({ error: error.message });
+      res.status(code ? 409 : 500).json({ error: error.message, ...(code ? { code } : {}) });
       return;
     }
 
@@ -607,6 +683,10 @@ router.put("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
       res.status(404).json({ error: "Quiz not found" });
       return;
     }
+
+    // Students hear about it once it is published and open (now, or when
+    // its start date passes — the scheduled job sends that one).
+    await announceIfOpen("quiz", data, { justPublished: data.is_published === true && before?.is_published !== true });
 
     if (release_scores_immediately === true && before && before.release_scores_immediately !== true) {
       notifyQuizScoresReleased(String(id), String(data.title ?? "Quiz"), req.userId).catch((err) =>
@@ -820,9 +900,12 @@ router.post(
     }
 
     try {
+      const { data: before } = await supabaseAdmin.from("quizzes").select("*").eq("id", id).maybeSingle();
+      const updates: Record<string, unknown> = { is_published: true };
+      if (before) resetOpenNoticeIfNeeded(updates, before);
       const { data, error } = await supabaseAdmin
         .from("quizzes")
-        .update({ is_published: true })
+        .update(updates)
         .eq("id", id)
         .select()
         .single();
@@ -837,6 +920,7 @@ router.post(
         return;
       }
 
+      await announceIfOpen("quiz", data, { justPublished: before?.is_published !== true });
       res.json(data);
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -895,6 +979,13 @@ router.post(
 
       if (!enrollment) {
         res.status(403).json({ error: "You are not enrolled in this course" });
+        return;
+      }
+
+      // Start date (assignment-start-dates.sql): no attempt before it opens.
+      if (isNotOpenYet(quiz)) {
+        const refusal = notOpenRefusal(quiz);
+        res.status(refusal.status).json({ error: refusal.error, code: refusal.code, opensAt: refusal.opensAt });
         return;
       }
 

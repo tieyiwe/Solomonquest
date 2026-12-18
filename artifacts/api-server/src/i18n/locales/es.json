@@ -468,6 +468,10 @@
       "title": "Nueva tarea",
       "body": "Se publicó una nueva tarea: \"{{title}}\"."
     },
+    "quiz_published": {
+      "title": "Nuevo cuestionario",
+      "body": "El cuestionario \"{{title}}\" ya está abierto."
+    },
     "live_class_started": {
       "title": "Comenzó la clase en vivo",
       "body": "Comenzó la clase en vivo de {{course}}. Haga clic para unirse."

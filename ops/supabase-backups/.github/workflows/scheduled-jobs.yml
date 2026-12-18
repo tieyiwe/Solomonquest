@@ -7,7 +7,8 @@ name: Scheduled jobs
 # Waking it every hour just to find nothing to do kept it running (and
 # billing) for several minutes, 24 times a day. So this job now:
 #   1. does the database-only work itself (the daily cleanup), and
-#   2. asks the database whether any reminder or digest is due, and wakes
+#   2. asks the database whether any reminder, digest or "now open" notice
+#      (assignment/quiz start date passed) is due, and wakes
 #      the API (POST <APP_API_URL>/api/internal/run-scheduled) only then.
 # If the database check fails for any reason, it falls back to calling the
 # API as before, so nothing is ever skipped.

@@ -1,7 +1,5 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
-import { msg } from "../i18n";
-import { dispatchNotifications } from "../lib/notifyAudience";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { gradeSubmission } from "../lib/gradingEngine";
 import {
@@ -11,6 +9,17 @@ import {
   effectiveDueDate,
   submissionLateFields,
 } from "../lib/lateWork";
+import {
+  START_DATE_COLUMNS,
+  isMissingStartDateColumn,
+  isNotOpenYet,
+  notOpenRefusal,
+  parseAvailableFromInput,
+  scheduleError,
+  resetOpenNoticeIfNeeded,
+  announceIfOpen,
+  lockAssignmentView,
+} from "../lib/availability";
 
 const router: IRouter = Router();
 
@@ -97,6 +106,16 @@ async function writeAssignment(
   row: Record<string, unknown>
 ): Promise<{ data: any; error: { message: string } | null }> {
   let result = await op(row);
+  // assignment-start-dates.sql not applied yet: save without the start-date
+  // columns — but never drop a real start date silently (students would see
+  // the assignment straight away), so that is refused instead.
+  if (result.error && isMissingStartDateColumn(result.error.message)) {
+    if (row.available_from) {
+      return { data: null, error: { message: "Start dates need the assignment-start-dates.sql migration; ask your administrator to run it" } };
+    }
+    row = Object.fromEntries(Object.entries(row).filter(([k]) => !START_DATE_COLUMNS.includes(k)));
+    result = await op(row);
+  }
   // video-duration.sql not applied yet: save without the duration.
   if (result.error && /video_duration_seconds/.test(result.error.message) && "video_duration_seconds" in row) {
     row = Object.fromEntries(Object.entries(row).filter(([k]) => k !== "video_duration_seconds"));
@@ -179,6 +198,12 @@ function parseAssignmentInput(
     else row.due_date = new Date(due).toISOString();
   } else if (mode === "create") row.due_date = null;
 
+  // Start date ("available from"): null = open as soon as it is published.
+  const start = parseAvailableFromInput(body);
+  if (start.error) return fail(start.error);
+  if (start.value !== undefined) row.available_from = start.value;
+  else if (mode === "create") row.available_from = null;
+
   const points = pick("points", "pointsPossible", "points_possible");
   if (points !== undefined) {
     if (points === null || points === "") row.points_possible = null;
@@ -248,8 +273,12 @@ async function withStudentView<T extends { id: unknown; dueDate: unknown }>(
     const ext = extensions.get(a.id as string) ?? null;
     const sub = subByAssignment.get(a.id as string);
     const handedIn = !!sub && (sub.status === "submitted" || sub.status === "graded");
+    // Before its start date a student sees the title and dates only.
+    const shown = isNotOpenYet({ available_from: (a as Record<string, unknown>).availableFrom })
+      ? lockAssignmentView(a as Record<string, unknown>)
+      : { ...a, notOpenYet: false, opensAt: null };
     return {
-      ...a,
+      ...(shown as T),
       dueDate: effectiveDueDate(a.dueDate as string | null, ext),
       originalDueDate: a.dueDate ?? null,
       extendedDueDate: ext?.extendedDueAt ?? null,
@@ -475,7 +504,7 @@ router.post("/assignments", requireAuth, async (req: AuthenticatedRequest, res):
 
   const created = await createAssignmentRow(course_id, input.row, req.body ?? {});
   if ("error" in created) {
-    res.status(created.status).json({ error: created.error });
+    res.status(created.status).json({ error: created.error, ...(created.code ? { code: created.code } : {}) });
     return;
   }
   res.status(201).json(created.assignment);
@@ -486,9 +515,11 @@ async function createAssignmentRow(
   courseId: string,
   row: Record<string, unknown>,
   body: Record<string, unknown>
-): Promise<{ assignment: Record<string, unknown> } | { status: number; error: string }> {
+): Promise<{ assignment: Record<string, unknown> } | { status: number; error: string; code?: string }> {
   const duration = parseVideoDurationInput(body);
   if (duration.error) return { status: 400, error: duration.error };
+  const badSchedule = scheduleError(row, null);
+  if (badSchedule) return { status: 400, error: badSchedule.error, code: badSchedule.code };
 
   const { data: assignment, error } = await writeAssignment((r) => supabaseAdmin
     .from("assignments")
@@ -502,9 +533,9 @@ async function createAssignmentRow(
 
   if (error || !assignment) return { status: 400, error: error?.message ?? "Failed to create assignment" };
 
-  if (assignment.is_published === true) {
-    await notifyStudentsOfPublish(courseId, assignment.id as string, assignment.title as string, "assignment");
-  }
+  // Students hear about it once it is published AND open: now, or from the
+  // scheduled job when its start date passes.
+  await announceIfOpen("assignment", assignment, { justPublished: assignment.is_published === true });
   return { assignment: await enrichAssignment(assignment) };
 }
 
@@ -534,7 +565,7 @@ router.put("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, re
 
   const result = await updateAssignmentRow(id, existing, req.body ?? {});
   if ("error" in result) {
-    res.status(result.status).json({ error: result.error });
+    res.status(result.status).json({ error: result.error, ...(result.code ? { code: result.code } : {}) });
     return;
   }
   res.json(result.assignment);
@@ -545,16 +576,19 @@ async function updateAssignmentRow(
   id: string,
   existing: Record<string, unknown>,
   body: Record<string, unknown>
-): Promise<{ assignment: Record<string, unknown> } | { status: number; error: string }> {
+): Promise<{ assignment: Record<string, unknown> } | { status: number; error: string; code?: string }> {
   const input = parseAssignmentInput(body, "update");
   if (input.error) return { status: 400, error: input.error };
   const updates = input.row;
+  const badSchedule = scheduleError(updates, existing);
+  if (badSchedule) return { status: 400, error: badSchedule.error, code: badSchedule.code };
   const duration = parseVideoDurationInput(body);
   if (duration.error) return { status: 400, error: duration.error };
   applyVideoDuration(updates, existing, updates.video_url, duration.value);
   if (Object.keys(updates).length === 0) return { assignment: await enrichAssignment(existing) };
 
   const wasPublished = existing.is_published === true;
+  resetOpenNoticeIfNeeded(updates, existing);
 
   const { data, error } = await writeAssignment((row) => supabaseAdmin
     .from("assignments")
@@ -565,9 +599,7 @@ async function updateAssignmentRow(
 
   if (error || !data) return { status: 400, error: error?.message ?? "Failed to update assignment" };
 
-  if (data.is_published === true && !wasPublished) {
-    await notifyStudentsOfPublish(data.course_id as string, data.id as string, data.title as string, "assignment");
-  }
+  await announceIfOpen("assignment", data, { justPublished: data.is_published === true && !wasPublished });
   return { assignment: await enrichAssignment(data) };
 }
 
@@ -694,7 +726,7 @@ router.post(
     }
     const created = await createAssignmentRow(courseId, input.row, body);
     if ("error" in created) {
-      res.status(created.status).json({ error: created.error });
+      res.status(created.status).json({ error: created.error, ...(created.code ? { code: created.code } : {}) });
       return;
     }
     res.status(201).json(created.assignment);
@@ -725,6 +757,14 @@ router.get("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, re
     return;
   }
 
+  // Before the start date a student gets the title and opening time only
+  // (403 not_open_yet), never the instructions, attachment or video.
+  if (isStudentViewer(req.userRole) && isNotOpenYet(data)) {
+    const refusal = notOpenRefusal(data);
+    res.status(refusal.status).json({ error: refusal.error, code: refusal.code, opensAt: refusal.opensAt, title: data.title, dueDate: data.due_date ?? null });
+    return;
+  }
+
   const one = await enrichAssignment(data);
   res.json(isStudentViewer(req.userRole) && req.userId ? (await withStudentView([one], req.userId))[0] : one);
 });
@@ -736,18 +776,16 @@ interface WatchAssignmentRow {
   require_full_watch: boolean | null;
   points_possible: number | null;
   video_duration_seconds?: number | string | null;
+  available_from?: string | null;
 }
 
 /** The assignment fields watch-progress needs. Retries without
  *  video_duration_seconds if video-duration.sql hasn't been applied yet. */
 async function loadWatchAssignment(id: string): Promise<WatchAssignmentRow | null> {
-  const base = "id, course_id, assignment_type, require_full_watch, points_possible";
-  const first = await supabaseAdmin.from("assignments").select(`${base}, video_duration_seconds`).eq("id", id).maybeSingle();
-  if (first.error && /video_duration_seconds/.test(first.error.message)) {
-    const retry = await supabaseAdmin.from("assignments").select(base).eq("id", id).maybeSingle();
-    return (retry.data as WatchAssignmentRow | null) ?? null;
-  }
-  return (first.data as WatchAssignmentRow | null) ?? null;
+  // "*" so optional columns (video_duration_seconds, available_from) come
+  // along once their migrations are applied and are simply absent before.
+  const { data } = await supabaseAdmin.from("assignments").select("*").eq("id", id).maybeSingle();
+  return (data as WatchAssignmentRow | null) ?? null;
 }
 
 /** The teacher-saved video length, or null when none is stored. */
@@ -834,6 +872,13 @@ router.post("/assignments/:id/watch-progress", requireAuth, async (req: Authenti
 
   if (assignment.assignment_type !== "video") {
     res.status(400).json({ error: "This assignment is not a video assignment" });
+    return;
+  }
+
+  // The video is part of the assignment's content: not before its start.
+  if (isNotOpenYet(assignment as unknown as Record<string, unknown>)) {
+    const refusal = notOpenRefusal(assignment as unknown as Record<string, unknown>);
+    res.status(refusal.status).json({ error: refusal.error, code: refusal.code, opensAt: refusal.opensAt });
     return;
   }
 
@@ -980,7 +1025,7 @@ router.patch("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, 
 
   const result = await updateAssignmentRow(id, existing, req.body ?? {});
   if ("error" in result) {
-    res.status(result.status).json({ error: result.error });
+    res.status(result.status).json({ error: result.error, ...(result.code ? { code: result.code } : {}) });
     return;
   }
   res.json(result.assignment);
@@ -1006,31 +1051,6 @@ function applyVideoDuration(
   if (urlChanged && existing.video_duration_seconds != null) updates.video_duration_seconds = null;
 }
 
-async function notifyStudentsOfPublish(courseId: string, referenceId: string, title: string, type: string) {
-  const { data: enrollments } = await supabaseAdmin
-    .from("course_enrollments")
-    .select("student_id")
-    .eq("course_id", courseId)
-    .eq("status", "active");
-
-  if (!enrollments || enrollments.length === 0) return;
-
-  // Through the shared fan-out so the student's notification preferences
-  // ("assignments"), language and email delivery apply like every other
-  // notification; this used to insert in-app rows directly, ignoring all three.
-  dispatchNotifications({
-    recipients: enrollments.map((e: Record<string, unknown>) => ({
-      userId: e.student_id as string,
-      link: `/dashboard/student/courses/${courseId}`,
-    })),
-    type: "assignment_published",
-    category: "assignments",
-    title: msg("notifications.assignment_published.title"),
-    body: msg("notifications.assignment_published.body", { title }),
-    metadata: { courseId, referenceId, kind: type },
-  });
-}
-
 function enrichAssignmentFields(a: Record<string, unknown>, courseTitle: string | null) {
   return {
     id: a.id,
@@ -1040,6 +1060,8 @@ function enrichAssignmentFields(a: Record<string, unknown>, courseTitle: string 
     instructions: a.instructions,
     fileUrl: a.file_url,
     dueDate: a.due_date,
+    // Start date: null = open as soon as it is published.
+    availableFrom: (a.available_from as string | null | undefined) ?? null,
     pointsPossible: a.points_possible,
     isPublished: a.is_published,
     courseTitle,

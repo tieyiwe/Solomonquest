@@ -46,6 +46,8 @@ export interface StructureItem {
   /** Whether the target itself is published (lesson / assignment / quiz). */
   isPublished: boolean;
   dueDate: string | null;
+  /** Start date of an assignment / quiz (assignment-start-dates.sql); null = open. */
+  availableFrom: string | null;
   /** lesson only */
   hasVideo: boolean;
   requireVideoWatch: boolean;
@@ -70,6 +72,8 @@ export interface ItemState extends StructureItem {
   lockReason: string | null;
   /** The title the student must finish first (for a translated reason). */
   lockTitle: string | null;
+  /** Set when the item is locked only because its start date hasn't come. */
+  opensAt: string | null;
 }
 
 export interface ModuleState extends Omit<StructureModule, "items"> {
@@ -131,10 +135,11 @@ export async function loadCourseStructure(
       ? supabaseAdmin.from("course_lessons").select("id, title, is_published, video_url, require_video_watch").in("id", lessonIds)
       : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
     assignmentIds.length
-      ? supabaseAdmin.from("assignments").select("id, title, is_published, due_date").in("id", assignmentIds)
+      // "*": available_from only exists once assignment-start-dates.sql ran.
+      ? supabaseAdmin.from("assignments").select("*").in("id", assignmentIds)
       : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
     quizIds.length
-      ? supabaseAdmin.from("quizzes").select("id, title, is_published").in("id", quizIds)
+      ? supabaseAdmin.from("quizzes").select("*").in("id", quizIds)
       : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
   ]);
 
@@ -165,6 +170,7 @@ export async function loadCourseStructure(
       title: (target.title as string) ?? "Untitled",
       isPublished,
       dueDate: (target.due_date as string | null | undefined) ?? null,
+      availableFrom: type === "lesson" ? null : ((target.available_from as string | null | undefined) ?? null),
       hasVideo: type === "lesson" && !!target.video_url,
       requireVideoWatch: type === "lesson" && target.require_video_watch === true,
     });
@@ -243,7 +249,11 @@ async function loadCompletions(
 }
 
 /** Pure: applies completions + prerequisite rules to a visible structure. */
-export function computeStudentState(modules: StructureModule[], completions: CompletionMap): StudentCourseState {
+export function computeStudentState(
+  modules: StructureModule[],
+  completions: CompletionMap,
+  now: number = Date.now()
+): StudentCourseState {
   const states: ModuleState[] = [];
   const completeById = new Map<string, boolean>();
   const titleById = new Map(modules.map((m) => [m.id, m.title]));
@@ -287,18 +297,26 @@ export function computeStudentState(modules: StructureModule[], completions: Com
       let itemLocked = false;
       let itemReason: string | null = null;
       let itemLockTitle: string | null = null;
+      let opensAt: string | null = null;
+      // A start date still in the future: locked until then, whatever the
+      // prerequisites say (and items after it in a sequence wait for it).
+      const notOpen = !!item.availableFrom && Date.parse(item.availableFrom) > now;
       if (!completed) {
         if (locked) {
           itemLocked = true;
           itemReason = lockReason;
           itemLockTitle = lockTitle;
+        } else if (notOpen) {
+          itemLocked = true;
+          itemReason = `Opens ${new Date(item.availableFrom as string).toISOString()}`;
+          opensAt = item.availableFrom;
         } else if (item.isSequential && prevItem && !prevItem.completed) {
           itemLocked = true;
           itemReason = `Complete “${prevItem.title}” first`;
           itemLockTitle = prevItem.title;
         }
       }
-      const s: ItemState = { ...item, completed, completedAt, locked: itemLocked, lockReason: itemReason, lockTitle: itemLockTitle };
+      const s: ItemState = { ...item, completed, completedAt, locked: itemLocked, lockReason: itemReason, lockTitle: itemLockTitle, opensAt };
       items.push(s);
       prevItem = s;
       total += 1;

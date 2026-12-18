@@ -2,10 +2,12 @@ import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { dispatchDueReminders } from "./reminderDispatcher";
 import { dispatchDueDigests } from "./digestDispatcher";
+import { dispatchDueOpenings } from "./availability";
 
 /**
  * One entry point for the periodic work: scheduled reminders, scheduled
- * parent digests and the daily retention cleanup.
+ * parent digests, "now open" notices for assignments/quizzes whose start
+ * date has passed, and the daily retention cleanup.
  *
  * The API runs on a Replit Autoscale deployment, which scales to zero when
  * idle, so an in-process setInterval only fires while an instance happens
@@ -28,6 +30,7 @@ import { dispatchDueDigests } from "./digestDispatcher";
 export interface ScheduledRunResult {
   reminders: number;
   digests: number;
+  openings: number;
   retention: { notifications_deleted: number; usage_events_deleted: number } | "skipped" | "not_due" | "unavailable";
   ms: number;
 }
@@ -85,7 +88,7 @@ async function pruneUserActivity(): Promise<void> {
 
 async function runOnce(): Promise<ScheduledRunResult> {
   const t0 = Date.now();
-  const [reminders, digests] = await Promise.all([
+  const [reminders, digests, openings] = await Promise.all([
     dispatchDueReminders().catch((err) => {
       logger.error({ err }, "[reminders] dispatch failed");
       return 0;
@@ -94,12 +97,16 @@ async function runOnce(): Promise<ScheduledRunResult> {
       logger.error({ err }, "[digest] dispatch failed");
       return 0;
     }),
+    dispatchDueOpenings().catch((err) => {
+      logger.error({ err }, "[openings] dispatch failed");
+      return 0;
+    }),
   ]);
   const retention = await runRetentionIfDue().catch((err) => {
     logger.error({ err }, "[retention] failed");
     return "unavailable" as const;
   });
-  return { reminders, digests, retention, ms: Date.now() - t0 };
+  return { reminders, digests, openings, retention, ms: Date.now() - t0 };
 }
 
 /** Runs every scheduled job once. Concurrent callers in this process share one run. */

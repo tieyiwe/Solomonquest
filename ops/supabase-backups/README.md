@@ -8,7 +8,7 @@ hold student records, and a public repo's Action logs are public too.
 |---|---|---|
 | `Supabase backup` | Daily, 02:41 UTC | `pg_dump` of the `public`, `auth` and `storage` schemas, encrypted with AES-256, kept on the `backups` branch (newest 30) |
 | `Supabase keep-alive` | Every 6 days | Writes one timestamp so the free plan never hits its 7-day pause |
-| `Scheduled jobs` | Hourly, at :17 | Does the daily database cleanup itself, then checks the database for due reminders and parent digests and wakes the (autoscale, billed-while-awake) API server with `POST /api/internal/run-scheduled` **only when something is due** |
+| `Scheduled jobs` | Hourly, at :17 | Does the daily database cleanup itself, then checks the database for due reminders, parent digests and assignment/quiz "now open" notices and wakes the (autoscale, billed-while-awake) API server with `POST /api/internal/run-scheduled` **only when something is due** |
 
 Not included: uploaded files themselves (avatars, logos, submissions). Those
 live in Supabase Storage, and the dump only holds their metadata.

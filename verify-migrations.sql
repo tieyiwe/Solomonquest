@@ -371,7 +371,22 @@ select * from (values
     and exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='student_applications' and column_name='fee_payment_method')
     and exists (select 1 from pg_constraint where conname='tuition_ledger_entries_method_check'
-      and pg_get_constraintdef(oid) like '%zelle%'))
+      and pg_get_constraintdef(oid) like '%zelle%')),
+
+  ('assignment-start-dates.sql: assignments/quizzes.available_from + quizzes.due_date + start-before-due checks + scheduled_work_due counts openings',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='assignments' and column_name='available_from')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='assignments' and column_name='open_notified_at')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quizzes' and column_name='available_from')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quizzes' and column_name='due_date')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quizzes' and column_name='open_notified_at')
+    and exists (select 1 from pg_constraint where conname='assignments_available_before_due' and convalidated)
+    and exists (select 1 from pg_constraint where conname='quizzes_available_before_due' and convalidated)
+    and exists (select 1 from pg_proc where proname='scheduled_work_due' and prosrc like '%open_notified_at%'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

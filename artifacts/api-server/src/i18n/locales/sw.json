@@ -468,6 +468,10 @@
       "title": "Kazi mpya",
       "body": "Kazi mpya \"{{title}}\" imechapishwa."
     },
+    "quiz_published": {
+      "title": "Jaribio jipya",
+      "body": "Jaribio jipya \"{{title}}\" sasa liko wazi."
+    },
     "live_class_started": {
       "title": "Darasa la moja kwa moja limeanza",
       "body": "Darasa la moja kwa moja la {{course}} limeanza. Bofya ili ujiunge."

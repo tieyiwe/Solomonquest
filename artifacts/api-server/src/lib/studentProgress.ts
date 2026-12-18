@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "./supabase";
+import { isNotOpenYet } from "./availability";
 import { percentToLetterGrade } from "./gradingEngine";
 import { mapExtension, type Extension, effectiveDueDate, minutesLate } from "./lateWork";
 import { getCourseProgressForStudents } from "./courseProgress";
@@ -254,7 +255,9 @@ export async function computeStudentMetrics(opts: {
     let submittedCount = 0;
     let missingCount = 0;
     let lateCount = 0;
-    const courseAssignments = assignmentsByCourse.get(courseId) ?? [];
+    // An assignment whose start date hasn't come yet can't be missing, late
+    // or counted against the student (at-risk, digests, progress reports).
+    const courseAssignments = (assignmentsByCourse.get(courseId) ?? []).filter((a) => !isNotOpenYet(a, now.getTime()));
     for (const a of courseAssignments) {
       const key = `${a.id}:${studentId}`;
       const sub = subByKey.get(key);
