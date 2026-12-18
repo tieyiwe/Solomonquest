@@ -1,25 +1,43 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 
-/** "rgb(a)(r, g, b[, a])" -> "#rrggbb" (alpha dropped), or null. */
-export function rgbToHex(rgb: string): string | null {
-  const m = rgb.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+))?/);
-  if (!m) return null;
-  if (m[4] !== undefined && Number(m[4]) < 0.5) return null;
-  return "#" + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, "0")).join("");
+let ctx: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * The colour you actually see, as #rrggbb: `color` painted over `under`
+ * (a translucent app bar over the page). Any CSS colour syntax the browser
+ * computes (rgb(), color(srgb …), oklch()…) works, via a 1×1 canvas.
+ */
+export function visibleHex(color: string, under = "#ffffff"): string | null {
+  if (!color || color === "transparent") return null;
+  if (ctx === undefined) {
+    try {
+      const c = document.createElement("canvas");
+      c.width = c.height = 1;
+      ctx = c.getContext("2d", { willReadFrequently: true });
+    } catch {
+      ctx = null;
+    }
+  }
+  if (!ctx) return null;
+  ctx.clearRect(0, 0, 1, 1);
+  ctx.fillStyle = under;
+  ctx.fillRect(0, 0, 1, 1);
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+  return "#" + [r, g, b].map((n) => n.toString(16).padStart(2, "0")).join("");
 }
 
 function currentBarColor(): string | null {
+  const page = getComputedStyle(document.body).backgroundColor;
+  const pageHex = visibleHex(page);
   // The app bar of a signed-in page, else the page's own background.
   const bar = document.querySelector<HTMLElement>(".sq-app-bar");
-  const fromBar = bar ? rgbToHex(getComputedStyle(bar).backgroundColor) : null;
-  if (fromBar) return fromBar;
-  for (const el of [document.querySelector("#root > *"), document.body]) {
-    if (!el) continue;
-    const c = rgbToHex(getComputedStyle(el as Element).backgroundColor);
-    if (c) return c;
-  }
-  return null;
+  if (bar) return visibleHex(getComputedStyle(bar).backgroundColor, pageHex ?? "#ffffff");
+  const first = document.querySelector("#root > *");
+  const own = first ? getComputedStyle(first).backgroundColor : "";
+  return own && !/rgba\(0, 0, 0, 0\)|transparent/.test(own) ? visibleHex(own, pageHex ?? "#ffffff") : pageHex;
 }
 
 /**

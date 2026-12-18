@@ -14,6 +14,7 @@ import "@/lib/install";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { ThemeColorSync } from "@/components/pwa/ThemeColorSync";
 import { ResponsiveTables } from "@/components/layout/ResponsiveTables";
+import { DeepLinks } from "@/components/search/DeepLinks";
 import { registerServiceWorker } from "@/lib/pwa";
 import { SchoolThemeSync } from "@/hooks/useSchoolTheme";
 import { I18nProvider, LocaleFromProfile } from "@/i18n/I18nProvider";
@@ -119,6 +120,7 @@ function App() {
                 <NotesProvider>
                   <ImpersonationBanner />
                   <Router />
+                  <DeepLinks />
                   <LanguageWelcome />
                   <TestModeSwitcher />
                   <InstallPrompt />
