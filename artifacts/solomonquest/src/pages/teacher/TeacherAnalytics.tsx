@@ -1,4 +1,7 @@
 import { useState, useEffect } from "react";
+import { TeacherBottomNav } from "@/components/layout/TeacherLayout";
+import { APP_BAR_CLASS } from "@/components/layout/MobileAppBar";
+import { HeaderBack } from "@/components/layout/HeaderBack";
 import { SidebarSchoolBrand } from "@/components/brand/SchoolLogo";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
@@ -233,7 +236,6 @@ function GradeBar({ letter, count, total, color }: { letter: string; count: numb
 
 export default function TeacherAnalytics() {
   const { user } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [analytics, setAnalytics] = useState<TeacherAnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -255,29 +257,12 @@ export default function TeacherAnalytics() {
         <Sidebar />
       </aside>
 
-      {/* Mobile Sidebar Overlay */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-40 flex md:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setSidebarOpen(false)} />
-          <div className="relative z-50 w-64 flex flex-col h-full shadow-xl">
-            <Sidebar onClose={() => setSidebarOpen(false)} />
-          </div>
-        </div>
-      )}
-
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 border-b flex items-center px-4 md:px-6 gap-3 sticky top-0 z-20">
-          <Button aria-label={t("teacher.nav.openMenu")}
-            variant="ghost"
-            size="icon"
-            className="md:hidden shrink-0"
-            onClick={() => setSidebarOpen(true)}
-          >
-            <Menu className="h-5 w-5" />
-          </Button>
-          <div className="flex-1">
-            <h1 className="text-base font-semibold text-foreground">{t("teacher.analytics.title")}</h1>
+        <header className={`${APP_BAR_CLASS} h-[calc(3.5rem+env(safe-area-inset-top,0px))] md:h-16 md:px-6 gap-1.5 md:gap-3`}>
+          <HeaderBack home="/dashboard/teacher" className="md:hidden" />
+          <div className="flex-1 min-w-0 pl-2 md:pl-0">
+            <h1 className="truncate text-[17px] md:text-base font-semibold text-foreground">{t("teacher.analytics.title")}</h1>
           </div>
           <Avatar className="h-8 w-8 border">
             <AvatarImage src={(user as any)?.avatarUrl || (user as any)?.avatar_url || ""} />
@@ -287,8 +272,8 @@ export default function TeacherAnalytics() {
           </Avatar>
         </header>
 
-        <main className="flex-1 overflow-y-auto">
-          <div className="px-6 pt-4 pb-0">
+        <main className="flex-1 overflow-y-auto has-bottom-nav md:pb-0">
+          <div className="hidden md:block px-6 pt-4 pb-0">
             <Link href="/dashboard/teacher">
               <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
                 <ArrowLeft className="h-4 w-4" />
@@ -460,6 +445,7 @@ export default function TeacherAnalytics() {
           </div>
         </main>
       </div>
+      <TeacherBottomNav />
     </div>
   );
 }

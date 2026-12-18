@@ -177,3 +177,8 @@ export function t(key: string, params?: TParams): string {
 export function hasKey(key: string): boolean {
   return lookup(EN, key) !== undefined;
 }
+
+/** The English text of a key (search matches English words in every language). */
+export function tEn(key: string): string {
+  return lookup(EN, key) ?? "";
+}

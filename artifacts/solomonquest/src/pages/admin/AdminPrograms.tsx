@@ -587,7 +587,7 @@ export default function AdminPrograms() {
               {t("admin.programs.subtitle")}
             </p>
           </div>
-          <Button onClick={() => setCreateOpen(true)}>
+          <Button onClick={() => setCreateOpen(true)} data-sq-action="new-program">
             <Plus className="mr-2 h-4 w-4" />
             {t("admin.programs.createProgram")}
           </Button>

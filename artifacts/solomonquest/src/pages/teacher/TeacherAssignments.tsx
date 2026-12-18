@@ -1127,7 +1127,7 @@ export default function TeacherAssignments() {
 
   return (
     <TeacherLayout>
-      <div className="px-6 pt-4 pb-0">
+      <div className="hidden md:block px-6 pt-4 pb-0">
         <Link href="/dashboard/teacher">
           <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
@@ -1144,7 +1144,7 @@ export default function TeacherAssignments() {
               {t("assignment.list.description")}
             </p>
           </div>
-          <Button onClick={handleCreate} disabled={!courses?.length}>
+          <Button onClick={handleCreate} disabled={!courses?.length} data-sq-action="new-assignment">
             <Plus className="mr-2 h-4 w-4" />
             {t("assignment.list.new")}
           </Button>

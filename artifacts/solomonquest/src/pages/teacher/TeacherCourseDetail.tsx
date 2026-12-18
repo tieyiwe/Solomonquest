@@ -440,7 +440,7 @@ export default function TeacherCourseDetail() {
       <div className="space-y-6">
         {/* Back + Header */}
         <div>
-          <Button variant="ghost" size="sm" asChild className="mb-4 -ml-2 text-muted-foreground">
+          <Button variant="ghost" size="sm" asChild className="max-md:hidden mb-4 -ml-2 text-muted-foreground">
             <Link href="/dashboard/teacher">
               <ArrowLeft className="mr-2 h-4 w-4" />
               {t("teacher.nav.dashboard")}

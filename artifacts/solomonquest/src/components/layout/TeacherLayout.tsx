@@ -4,6 +4,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { TourOverlay, useTour } from "@/components/lazyOverlays";
 import { HelpCenter, HelpButton } from "@/components/lazyOverlays";
 import { BottomNav } from "@/components/layout/BottomNav";
+import { MoreSheetAccount, type MoreSection } from "@/components/layout/MoreSheet";
+import { getTeacherLinks, pickTabs, TEACHER_TAB_HREFS } from "@/components/layout/navConfig";
+import { APP_BAR_CLASS, MobileAppBarTitle, usePageTitle } from "@/components/layout/MobileAppBar";
+import { NotificationBell } from "@/components/NotificationBell";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { FloatingDock, HeaderDock } from "@/components/layout/FloatingDock";
@@ -15,8 +19,6 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   HelpCircle,
-  Bell,
-  Menu,
   LogOut,
   LayoutDashboard,
   ClipboardList,
@@ -25,7 +27,6 @@ import {
   ChevronDown,
   ChevronRight,
   FolderOpen,
-  X,
   BarChart2,
   CalendarCheck,
   CalendarDays,
@@ -35,7 +36,6 @@ import {
   Library,
   BookOpenCheck,
 } from "lucide-react";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useGetMySchool, useGetMyCourses } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 import { navIconActive, navIconIdle, navItemActive, navItemBase, navItemIdle, navSectionLabel } from "@/components/layout/navStyles";
@@ -49,7 +49,6 @@ interface TeacherLayoutProps {
 export function TeacherLayout({ children }: TeacherLayoutProps) {
   const { user, signOut } = useAuth();
   const [location] = useLocation();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [coursesExpanded, setCoursesExpanded] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
   const { showTour, launchTour, closeTour } = useTour("teacher");
@@ -61,29 +60,9 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
     return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase() || "T";
   };
 
-  const navLinks = [
-    { href: "/dashboard/teacher", label: t("nav.overview"), icon: LayoutDashboard, exact: true },
-    { href: "/calendar", label: t("nav.calendar"), icon: CalendarDays, exact: false },
-    { href: "/dashboard/teacher/assignments", label: t("nav.assignments"), icon: FileText, exact: false },
-    { href: "/dashboard/teacher/gradebook", label: t("nav.gradebook"), icon: ClipboardList, exact: false },
-    { href: "/dashboard/teacher/attendance", label: t("nav.attendance"), icon: CalendarCheck, exact: false },
-    { href: "/dashboard/teacher/resources", label: t("nav.resources"), icon: FolderOpen, exact: false },
-    { href: "/dashboard/teacher/analytics", label: t("nav.analytics"), icon: BarChart2, exact: false },
-    { href: "/dashboard/teacher/at-risk", label: t("nav.atRisk"), shortLabel: t("nav.short.atRisk"), icon: AlertTriangle, exact: false },
-    { href: "/dashboard/teacher/reminders", label: t("nav.reminders"), icon: AlarmClock, exact: false },
-    { href: "/dashboard/teacher/question-banks", label: t("nav.questionBanks"), icon: Library, exact: false },
-    { href: "/chat", label: t("nav.chat"), icon: MessageSquare, exact: false },
-    { href: "/sops", label: t("nav.sops"), icon: BookOpenCheck, exact: false },
-    { href: "/help", label: t("nav.helpCenter"), icon: HelpCircle, exact: false },
-  ];
+  const navLinks = getTeacherLinks();
 
-  // Only the 4 most-used destinations get their own bottom-nav tab — the
-  // rest live behind "More", which opens the same drawer as the hamburger.
-  const bottomNavPrimaryLinks = [navLinks[0], navLinks[1], navLinks[2], navLinks[7]];
-  const bottomNavPrimaryHrefs = new Set(bottomNavPrimaryLinks.map((l) => l.href));
-  const bottomNavOverflowLinks = navLinks.filter((l) => !bottomNavPrimaryHrefs.has(l.href));
-
-  const isActive = (href: string, exact: boolean) => {
+  const isActive = (href: string, exact?: boolean) => {
     if (exact) return location === href;
     return location === href || location.startsWith(href + "/");
   };
@@ -114,7 +93,6 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
               variant="ghost"
               className={cn(navItemBase, "justify-start h-auto", active ? navItemActive : navItemIdle)}
               asChild
-              onClick={() => setIsMobileMenuOpen(false)}
             >
               <Link href={link.href} aria-current={active ? "page" : undefined}>
                 <Icon className={active ? navIconActive : navIconIdle} aria-hidden="true" />
@@ -156,8 +134,7 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
                       variant="ghost"
                       className={cn(navItemBase, "justify-start h-auto py-1.5", active ? navItemActive : navItemIdle)}
                       asChild
-                      onClick={() => setIsMobileMenuOpen(false)}
-                    >
+                            >
                       <Link href={`/dashboard/teacher/courses/${course.id}`}>
                         <div className="flex items-center gap-2 w-full min-w-0">
                           <div className="h-6 w-6 rounded-md bg-sidebar-primary/15 flex items-center justify-center shrink-0" aria-hidden="true">
@@ -217,6 +194,11 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
     </div>
   );
 
+  const pageTitle = usePageTitle([
+    ...navLinks,
+    ...(courses ?? []).map((c: { id: string; title: string }) => ({ href: `/dashboard/teacher/courses/${c.id}`, label: c.title })),
+  ]);
+
   return (
     <div className="min-h-screen bg-background flex">
       {/* Desktop Sidebar */}
@@ -226,55 +208,30 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Header */}
-        <header className="h-16 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 flex items-center justify-between gap-3 px-4 md:px-6 sticky top-0 z-20">
-          <div className="flex items-center gap-3 min-w-0">
-            {/* Mobile Menu Trigger */}
-            <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="md:hidden shrink-0" aria-label={t("layout.openNavigation")}>
-                  <Menu className="h-5 w-5" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="w-[min(18rem,85vw)] p-0 gap-0 bg-sidebar text-sidebar-foreground border-sidebar-border [&>button]:text-sidebar-foreground">
-                <SheetTitle className="sr-only">{t("layout.navigation")}</SheetTitle>
-                <SidebarContent />
-              </SheetContent>
-            </Sheet>
-            <HeaderBack home="/dashboard/teacher" className="-ml-1" />
+        {/* Top bar (phones: a compact app bar with the page's name) */}
+        <header className={`${APP_BAR_CLASS} h-[calc(3.5rem+env(safe-area-inset-top,0px))] md:h-16 md:px-6 md:gap-3`}>
+          <HeaderBack home="/dashboard/teacher" className="md:-ml-1" />
+          <span className="font-semibold text-foreground hidden md:block">
+            {t("layout.teacherDashboard")}
+          </span>
+          <MobileAppBarTitle home="/dashboard/teacher" title={pageTitle} school={school} />
 
-            <span className="font-semibold text-foreground hidden md:block">
-              {t("layout.teacherDashboard")}
-            </span>
-            <span className="md:hidden flex items-center gap-2 min-w-0 font-semibold text-foreground">
-              <SchoolLogoTile school={school} className="h-7 w-7" />
-              <span className="truncate">{school?.name || "SolomonQuest"}</span>
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-0.5 md:gap-2 ml-auto shrink-0">
             <HeaderDock />
             <GlobalSearch />
-            <Button variant="ghost" size="icon" className="rounded-full relative" aria-label={t("layout.notifications")}>
-              <Bell className="h-5 w-5 text-muted-foreground" />
-            </Button>
+            <NotificationBell />
             <ProfileMenu />
           </div>
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 px-4 py-5 md:p-6 lg:p-8 overflow-y-auto bg-background has-bottom-nav md:pb-8 sq-dock-pad">
+        <main className="sq-page flex-1 px-4 py-5 md:p-6 lg:p-8 overflow-y-auto bg-background has-bottom-nav md:pb-8 sq-dock-pad">
           {children}
         </main>
       </div>
 
-      {/* Mobile Bottom Nav */}
-      <BottomNav
-        links={bottomNavPrimaryLinks}
-        moreCount={bottomNavOverflowLinks.length}
-        onMoreClick={() => setIsMobileMenuOpen(true)}
-        moreActive={bottomNavOverflowLinks.some((l) => isActive(l.href, l.exact))}
-      />
+      {/* Phone tab bar + "More" sheet */}
+      <TeacherBottomNav />
 
       <HelpButton onClick={() => setHelpOpen(true)} />
       <FloatingDock />
@@ -284,5 +241,59 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
       )}
       {showTour && <TourOverlay role="teacher" onClose={closeTour} />}
     </div>
+  );
+}
+
+/**
+ * Teacher phone tab bar (Overview, Assignments, Gradebook, Attendance) and
+ * the "More" sheet with everything else plus the teacher's courses. Also
+ * used by teacher pages that draw their own shell (the overview, analytics).
+ */
+export function TeacherBottomNav() {
+  const { user, signOut } = useAuth();
+  const { data: school } = useGetMySchool({ query: { enabled: !!user?.schoolId } as never });
+  const { data: courses } = useGetMyCourses();
+  const navLinks = getTeacherLinks();
+  const primary = pickTabs(navLinks, TEACHER_TAB_HREFS);
+  const primaryHrefs = new Set(primary.map((l) => l.href));
+  const overflow = navLinks.filter((l) => !primaryHrefs.has(l.href) && l.href !== "/help");
+  const initials = `${user?.firstName?.[0] || ""}${user?.lastName?.[0] || ""}`.toUpperCase() || "T";
+  const sections: MoreSection[] = [
+    { items: overflow.map((l) => ({ href: l.href, label: l.label, icon: l.icon, exact: l.exact })) },
+    {
+      label: t("nav.myCourses"),
+      items: (courses ?? []).map((c: { id: string; title: string; code?: string | null }) => ({
+        href: `/dashboard/teacher/courses/${c.id}`,
+        label: c.title,
+        hint: c.code ?? undefined,
+        icon: BookOpen,
+      })),
+    },
+    {
+      items: [
+        { href: "/help", label: t("nav.helpCenter"), icon: HelpCircle },
+        { onSelect: signOut, label: t("layout.signOut"), icon: LogOut, tone: "destructive" as const, testId: "more-sign-out" },
+      ],
+    },
+  ];
+  return (
+    <BottomNav
+      links={primary}
+      more={{
+        header: (
+          <MoreSheetAccount
+            avatar={
+              <Avatar className="h-10 w-10 border border-border shrink-0">
+                <AvatarImage src={user?.avatarUrl || ""} />
+                <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">{initials}</AvatarFallback>
+              </Avatar>
+            }
+            name={[user?.firstName, user?.lastName].filter(Boolean).join(" ") || t("common.roles.teacher")}
+            detail={`${t("common.roles.teacher")} · ${school?.name || "SolomonQuest"}`}
+          />
+        ),
+        sections,
+      }}
+    />
   );
 }

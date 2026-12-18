@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { RoleLayout } from "@/components/layout/RoleLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
@@ -154,7 +155,16 @@ function RowSkeleton() {
 
 // ---- Main Component ----
 
+/** Inside the viewer's role layout (sidebar, app bar, phone tab bar). */
 export default function NotificationPreferences() {
+  return (
+    <RoleLayout>
+      <NotificationPreferencesContent />
+    </RoleLayout>
+  );
+}
+
+function NotificationPreferencesContent() {
   const { user } = useAuth();
   const [prefs, setPrefs] = useState<NotificationPrefs>(defaultPrefs);
   const [loading, setLoading] = useState(true);
@@ -287,7 +297,7 @@ export default function NotificationPreferences() {
   ];
 
   return (
-    <div className="max-w-2xl mx-auto py-8 px-4 space-y-6">
+    <div className="max-w-2xl mx-auto md:py-2 space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">{t("settings.title")}</h1>
         <p className="text-muted-foreground text-sm mt-1">

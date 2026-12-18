@@ -917,7 +917,7 @@ export default function AdminCourses() {
           </div>
           <div className="flex items-center gap-2">
             <InviteTeacherDialog />
-            <Button onClick={() => setCreateOpen(true)}>
+            <Button onClick={() => setCreateOpen(true)} data-sq-action="new-course">
               <Plus className="mr-2 h-4 w-4" />
               {t("admin.courses.createCourse")}
             </Button>

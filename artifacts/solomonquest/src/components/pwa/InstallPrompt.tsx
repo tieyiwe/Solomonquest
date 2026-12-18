@@ -1,107 +1,138 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { X } from "lucide-react";
+import { Share, SquarePlus, X } from "lucide-react";
 import { BrandTile } from "@/components/brand/BrandMark";
 import { t } from "@/i18n";
+import {
+  dismissInstall,
+  installMode,
+  installVersion,
+  mayNudge,
+  promptInstall,
+  subscribeInstall,
+} from "@/lib/install";
 
-// Re-shown a dismissal expires after this long — long enough not to nag,
-// short enough that someone who dismissed it in a hurry still gets asked
-// again eventually.
-const DISMISS_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-const DISMISSED_UNTIL_KEY = "sq_install_dismissed_until";
-const INSTALLED_KEY = "sq_pwa_installed";
+/** Wait this long on the first page before asking (or until the next in-app navigation). */
+const FIRST_ASK_DELAY_MS = 12_000;
+/** Never interrupt signing in, onboarding, applying or taking a quiz. */
+const QUIET_ROUTES = /^\/(auth|onboarding|invite)(\/|$)|\/apply$|^\/dashboard\/student\/quiz\//;
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+/** Re-renders when install state changes (prompt captured, installed, dismissed). */
+export function useInstallState() {
+  useSyncExternalStore(subscribeInstall, installVersion, installVersion);
+  return { mode: installMode(), mayNudge: mayNudge() };
 }
 
-function isRunningInstalled(): boolean {
-  if (window.matchMedia("(display-mode: standalone)").matches) return true;
-  // iOS Safari's own flag for "launched from the home screen".
-  if ((window.navigator as any).standalone === true) return true;
-  return false;
-}
+/** Event the More sheet's "Install app" row sends to open the banner on request. */
+export const SHOW_INSTALL_EVENT = "sq-show-install";
 
-function isDismissedForNow(): boolean {
-  try {
-    if (localStorage.getItem(INSTALLED_KEY) === "1") return true;
-    const until = localStorage.getItem(DISMISSED_UNTIL_KEY);
-    return !!until && Date.now() < Number(until);
-  } catch {
-    return false;
-  }
-}
-
+/**
+ * The "Install SolomonQuest" banner. Chrome / Edge / Android: our own card
+ * with an Install button that opens the browser's install dialog (the
+ * `beforeinstallprompt` event is held back for it). iPhone / iPad Safari,
+ * which has no such event: short "Share › Add to Home Screen" steps.
+ * It appears once the person has used the app a little (a few seconds or a
+ * second page), sits above the phone tab bar, can be dismissed (asked again
+ * after 14 days), and never appears once the app is installed.
+ */
 export function InstallPrompt() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [visible, setVisible] = useState(false);
+  const { mode, mayNudge: canNudge } = useInstallState();
+  const [location] = useLocation();
+  const [ready, setReady] = useState(false);
+  const [forced, setForced] = useState(false);
+  const firstLocation = useRef(location);
+  const [aboveTabBar, setAboveTabBar] = useState(false);
+
+  // Engagement: a short delay on the first page, or the next navigation.
+  useEffect(() => {
+    if (ready) return;
+    if (location !== firstLocation.current) {
+      setReady(true);
+      return;
+    }
+    const id = window.setTimeout(() => setReady(true), FIRST_ASK_DELAY_MS);
+    return () => window.clearTimeout(id);
+  }, [location, ready]);
 
   useEffect(() => {
-    if (isRunningInstalled() || isDismissedForNow()) return;
-
-    const onBeforeInstallPrompt = (event: Event) => {
-      event.preventDefault();
-      setDeferredPrompt(event as BeforeInstallPromptEvent);
-      setVisible(true);
-    };
-
-    const onAppInstalled = () => {
-      try {
-        localStorage.setItem(INSTALLED_KEY, "1");
-      } catch {
-        // best-effort
-      }
-      setVisible(false);
-      setDeferredPrompt(null);
-    };
-
-    window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
-    window.addEventListener("appinstalled", onAppInstalled);
-    return () => {
-      window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
-      window.removeEventListener("appinstalled", onAppInstalled);
-    };
+    const show = () => setForced(true);
+    window.addEventListener(SHOW_INSTALL_EVENT, show);
+    return () => window.removeEventListener(SHOW_INSTALL_EVENT, show);
   }, []);
 
-  const dismiss = () => {
-    try {
-      localStorage.setItem(DISMISSED_UNTIL_KEY, String(Date.now() + DISMISS_COOLDOWN_MS));
-    } catch {
-      // best-effort
-    }
-    setVisible(false);
-  };
+  const quiet = QUIET_ROUTES.test(location);
+  const visible = !!mode && (forced || (canNudge && ready && !quiet));
 
+  useEffect(() => {
+    if (!visible) return;
+    const nav = document.querySelector("nav.bottom-nav");
+    setAboveTabBar(!!nav && getComputedStyle(nav).display !== "none");
+  }, [visible, location]);
+
+  if (!visible || !mode) return null;
+
+  const close = () => {
+    setForced(false);
+    dismissInstall();
+  };
   const install = async () => {
-    if (!deferredPrompt) return;
-    await deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome !== "accepted") dismiss();
-    setDeferredPrompt(null);
-    setVisible(false);
+    setForced(false);
+    await promptInstall();
   };
-
-  if (!visible || !deferredPrompt) return null;
 
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-sm">
-      <div className="flex items-center gap-3 rounded-xl border bg-card shadow-lg p-3 pl-4">
-        <BrandTile className="h-9 w-9" />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium leading-tight">{t("system.install.title")}</p>
-          <p className="text-xs text-muted-foreground leading-tight">{t("system.install.body")}</p>
+    <div
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="sq-install-title"
+      data-testid={mode === "ios" ? "install-ios" : "install-prompt"}
+      className={`fixed left-1/2 -translate-x-1/2 z-50 w-[calc(100%-1.5rem)] max-w-sm print:hidden motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 ${
+        aboveTabBar
+          ? "bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-4"
+          : "bottom-[calc(1rem+env(safe-area-inset-bottom,0px))]"
+      }`}
+    >
+      <div className="rounded-2xl border bg-card shadow-[0_18px_48px_-18px_rgba(0,0,0,0.45)] p-3 pl-4">
+        <div className="flex items-center gap-3">
+          <BrandTile className="h-10 w-10 shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p id="sq-install-title" className="text-sm font-semibold leading-tight">{t("system.install.title")}</p>
+            <p className="text-xs text-muted-foreground leading-snug mt-0.5">
+              {mode === "ios" ? t("system.install.iosBody") : t("system.install.body")}
+            </p>
+          </div>
+          {mode === "prompt" && (
+            <Button size="sm" onClick={install} className="shrink-0" data-testid="install-accept">
+              {t("system.install.install")}
+            </Button>
+          )}
+          <button
+            type="button"
+            onClick={close}
+            className="text-muted-foreground hover:text-foreground shrink-0 h-10 w-10 -mr-1 inline-flex items-center justify-center rounded-full"
+            aria-label={t("system.install.dismiss")}
+            data-testid="install-dismiss"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
-        <Button size="sm" onClick={install}>
-          {t("system.install.install")}
-        </Button>
-        <button
-          onClick={dismiss}
-          className="text-muted-foreground hover:text-foreground shrink-0 p-1"
-          aria-label={t("system.install.dismiss")}
-        >
-          <X className="h-4 w-4" />
-        </button>
+        {mode === "ios" && (
+          <ol className="mt-3 space-y-2 border-t pt-3 text-sm">
+            <li className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary" aria-hidden="true">
+                <Share className="h-4 w-4" />
+              </span>
+              <span>{t("system.install.iosStep1")}</span>
+            </li>
+            <li className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary" aria-hidden="true">
+                <SquarePlus className="h-4 w-4" />
+              </span>
+              <span>{t("system.install.iosStep2")}</span>
+            </li>
+          </ol>
+        )}
       </div>
     </div>
   );

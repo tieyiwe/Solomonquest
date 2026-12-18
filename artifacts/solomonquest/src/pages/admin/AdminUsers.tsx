@@ -984,7 +984,7 @@ function InviteButton({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm">
+        <Button size="sm" data-sq-action="invite">
           <UserPlus className="mr-2 h-4 w-4" />
           {inviteLabel}
         </Button>

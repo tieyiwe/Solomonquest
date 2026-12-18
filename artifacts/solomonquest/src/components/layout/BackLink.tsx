@@ -11,7 +11,7 @@ export function BackLink({ href, label, className }: { href: string; label: stri
     <Link
       href={href}
       className={cn(
-        "group inline-flex items-center gap-2 min-h-10 -mt-1 mb-1 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground transition-colors hover:text-foreground print:hidden",
+        "group max-md:hidden inline-flex items-center gap-2 min-h-10 -mt-1 mb-1 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground transition-colors hover:text-foreground print:hidden",
         className,
       )}
     >

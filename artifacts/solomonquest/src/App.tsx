@@ -9,7 +9,12 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { NotesProvider } from "@/components/notes/NotesContext";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { TestModeSwitcher } from "@/components/TestModeSwitcher";
+// Loaded first so a `beforeinstallprompt` fired before React renders is kept.
+import "@/lib/install";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
+import { ThemeColorSync } from "@/components/pwa/ThemeColorSync";
+import { ResponsiveTables } from "@/components/layout/ResponsiveTables";
+import { DeepLinks } from "@/components/search/DeepLinks";
 import { registerServiceWorker } from "@/lib/pwa";
 import { SchoolThemeSync } from "@/hooks/useSchoolTheme";
 import { I18nProvider, LocaleFromProfile } from "@/i18n/I18nProvider";
@@ -107,12 +112,15 @@ function App() {
           <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
             <AuthProvider>
               <SchoolThemeSync />
+              <ThemeColorSync />
+              <ResponsiveTables />
               <PresenceHeartbeat />
               <LocaleFromProfile />
               <I18nProvider>
                 <NotesProvider>
                   <ImpersonationBanner />
                   <Router />
+                  <DeepLinks />
                   <LanguageWelcome />
                   <TestModeSwitcher />
                   <InstallPrompt />

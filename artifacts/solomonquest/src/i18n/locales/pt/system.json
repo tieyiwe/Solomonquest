@@ -14,6 +14,10 @@
     "title": "Instale o SolomonQuest",
     "body": "Acesso rápido pela tela inicial.",
     "install": "Instalar",
-    "dismiss": "Dispensar"
+    "dismiss": "Dispensar",
+    "iosBody": "Adicione à Tela de Início para abrir como um app.",
+    "iosStep1": "Toque no botão Compartilhar na barra do Safari.",
+    "iosStep2": "Escolha “Adicionar à Tela de Início” e depois Adicionar.",
+    "menuItem": "Instalar app"
   }
 }

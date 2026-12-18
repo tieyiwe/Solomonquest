@@ -14,6 +14,10 @@
     "title": "Sakinisha SolomonQuest",
     "body": "Ufikiaji wa haraka kutoka skrini yako ya mwanzo.",
     "install": "Sakinisha",
-    "dismiss": "Funga"
+    "dismiss": "Funga",
+    "iosBody": "Iongeze kwenye Skrini ya Mwanzo ili uifungue kama programu.",
+    "iosStep1": "Gusa kitufe cha Shiriki kwenye upau wa Safari.",
+    "iosStep2": "Chagua “Ongeza kwenye Skrini ya Mwanzo”, kisha Ongeza.",
+    "menuItem": "Sakinisha programu"
   }
 }

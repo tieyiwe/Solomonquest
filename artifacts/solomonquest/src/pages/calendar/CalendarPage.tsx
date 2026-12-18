@@ -80,7 +80,7 @@ function CalendarContent() {
   return (
     <div className="sm:px-6 sm:pt-4 pb-8 space-y-6">
       <div>
-        <Link href={dashboardPath} className="inline-flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <Link href={dashboardPath} className="max-md:hidden inline-flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           {t("calendar.backToDashboard")}
         </Link>

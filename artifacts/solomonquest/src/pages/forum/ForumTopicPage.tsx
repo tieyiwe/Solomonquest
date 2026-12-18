@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { RoleLayout } from "@/components/layout/RoleLayout";
 import { SafeImage } from "@/components/common/SafeImage";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -335,7 +336,16 @@ function CommentCard({
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
+/** Inside the viewer's role layout (sidebar, app bar, phone tab bar). */
 export default function ForumTopicPage() {
+  return (
+    <RoleLayout>
+      <ForumTopicPageContent />
+    </RoleLayout>
+  );
+}
+
+function ForumTopicPageContent() {
   const { user } = useAuth();
   // Router registers this page as /forum/topics/:id — reading `topicId`
   // here was always undefined, so the topic never loaded.
@@ -574,7 +584,7 @@ export default function ForumTopicPage() {
 
   if (isLoadingTopic) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
+      <div className="max-w-3xl mx-auto md:py-2 space-y-6">
         <Skeleton className="h-4 w-28" />
         <div className="rounded-xl border bg-card p-6 space-y-4">
           <Skeleton className="h-7 w-3/4" />
@@ -605,7 +615,7 @@ export default function ForumTopicPage() {
 
   if (!topic) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-20 flex flex-col items-center gap-4 text-muted-foreground">
+      <div className="max-w-3xl mx-auto py-20 flex flex-col items-center gap-4 text-muted-foreground">
         <MessageSquare size={48} className="opacity-20" />
         <p className="text-lg font-semibold">{t("forum.topic.notFound")}</p>
         <Button variant="outline" onClick={() => setLocation("/forum")}>
@@ -621,7 +631,7 @@ export default function ForumTopicPage() {
   // ─────────────────────────────────────────────────────────────────────────────
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
+    <div className="max-w-3xl mx-auto md:py-2 space-y-6">
       {/* ── Back navigation ── */}
       <button
         onClick={() => setLocation("/forum")}
