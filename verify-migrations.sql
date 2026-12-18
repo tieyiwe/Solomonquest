@@ -444,7 +444,13 @@ select * from (values
     and exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='video_sessions' and column_name='started_by')
     and exists (select 1 from pg_constraint where conname='school_resources_resource_type_check'
-      and pg_get_constraintdef(oid) like '%image%'))
+      and pg_get_constraintdef(oid) like '%image%')),
+
+  ('storage-cleanup.sql: find_orphan_storage (service role only) + run_retention_cleanup prunes expired invitations/shares/reminders/calls/digest runs',
+    exists (select 1 from pg_proc where proname='find_orphan_storage' and prosecdef)
+    and not has_function_privilege('authenticated', 'public.find_orphan_storage(boolean, integer, integer)', 'execute')
+    and not has_function_privilege('anon', 'public.find_orphan_storage(boolean, integer, integer)', 'execute')
+    and exists (select 1 from pg_proc where proname='run_retention_cleanup' and prosrc like '%invitations_deleted%'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

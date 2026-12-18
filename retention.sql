@@ -12,10 +12,15 @@
 --     once per interval" claim. Returns true for exactly one caller per
 --     interval, however many server instances / cron calls race for it.
 --   * public.run_retention_cleanup() — deletes, in bounded batches:
---       - notifications that are READ and older than 90 days
---         (unread ones are never deleted);
+--       - notifications that are READ and older than 90 days, and any
+--         notification older than a year;
 --       - usage_events older than 13 months (the super-admin usage charts
 --         show at most 12 months);
+--       - never-accepted invitations expired 90+ days ago, transcript share
+--         links revoked/expired 90+ days ago, reminders sent 90+ days ago,
+--         ended chat calls older than 180 days and finished parent-digest
+--         run records older than 13 months (added by storage-cleanup.sql;
+--         this file has the same function, so re-running either keeps it);
 --     and returns the counts as jsonb.
 --     Typing indicators are Realtime broadcasts and presence is a single
 --     profiles.online_at column, so there is no typing/presence table to
@@ -74,13 +79,30 @@ declare
   v_n int;
   v_notifications bigint := 0;
   v_usage bigint := 0;
+  v_invitations bigint := 0;
+  v_shares bigint := 0;
+  v_reminders bigint := 0;
+  v_calls bigint := 0;
+  v_digest_runs bigint := 0;
   v_result jsonb;
 begin
+  -- Notifications: read ones after 90 days, unread ones after a year.
   for v_i in 1 .. v_max_batches loop
     delete from public.notifications
     where id in (
       select id from public.notifications
       where is_read = true and created_at < now() - interval '90 days'
+      limit v_batch
+    );
+    get diagnostics v_n = row_count;
+    v_notifications := v_notifications + v_n;
+    exit when v_n < v_batch;
+  end loop;
+  for v_i in 1 .. v_max_batches loop
+    delete from public.notifications
+    where id in (
+      select id from public.notifications
+      where created_at < now() - interval '1 year'
       limit v_batch
     );
     get diagnostics v_n = row_count;
@@ -102,9 +124,56 @@ begin
     end loop;
   end if;
 
+  -- Invitation links never used, expired more than 90 days ago.
+  if to_regclass('public.invitations') is not null
+     and exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'invitations' and column_name = 'expires_at') then
+    delete from public.invitations
+    where accepted_at is null
+      and coalesce(status, '') <> 'accepted'
+      and expires_at < now() - interval '90 days';
+    get diagnostics v_invitations = row_count;
+  end if;
+
+  -- Transcript share links revoked or expired more than 90 days ago.
+  if to_regclass('public.transcript_shares') is not null then
+    delete from public.transcript_shares
+    where revoked_at < now() - interval '90 days'
+       or expires_at < now() - interval '90 days';
+    get diagnostics v_shares = row_count;
+  end if;
+
+  -- Reminders sent more than 90 days ago.
+  if to_regclass('public.reminders') is not null then
+    delete from public.reminders
+    where sent = true and send_at < now() - interval '90 days';
+    get diagnostics v_reminders = row_count;
+  end if;
+
+  -- Ended chat calls after 180 days (an active call is never touched).
+  if to_regclass('public.chat_calls') is not null then
+    delete from public.chat_calls
+    where status is distinct from 'active'
+      and coalesce(ended_at, started_at) < now() - interval '180 days';
+    get diagnostics v_calls = row_count;
+  end if;
+
+  -- Finished parent-digest run records after 13 months.
+  if to_regclass('public.digest_runs') is not null then
+    delete from public.digest_runs
+    where status is distinct from 'running'
+      and coalesce(finished_at, started_at) < now() - interval '13 months';
+    get diagnostics v_digest_runs = row_count;
+  end if;
+
   v_result := jsonb_build_object(
     'notifications_deleted', v_notifications,
-    'usage_events_deleted', v_usage
+    'usage_events_deleted', v_usage,
+    'invitations_deleted', v_invitations,
+    'transcript_shares_deleted', v_shares,
+    'reminders_deleted', v_reminders,
+    'chat_calls_deleted', v_calls,
+    'digest_runs_deleted', v_digest_runs
   );
   update public.scheduled_job_runs set last_result = v_result where job = 'retention';
   return v_result;
