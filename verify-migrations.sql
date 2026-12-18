@@ -453,7 +453,17 @@ select * from (values
     and exists (select 1 from pg_proc where proname='run_retention_cleanup' and prosrc like '%invitations_deleted%')),
   ('school-archive-expiry.sql: purge_expired_school_archives (service role only) called from run_db_maintenance',
     exists (select 1 from pg_proc where proname='purge_expired_school_archives' and prosecdef)
-    and exists (select 1 from pg_proc where proname='run_db_maintenance' and prosrc like '%purge_expired_school_archives%'))
+    and exists (select 1 from pg_proc where proname='run_db_maintenance' and prosrc like '%purge_expired_school_archives%')),
+
+  ('platform-supervisor.sql: platform_supervisor role + platform_supervisor_permissions (server only) + purge/membership functions keep supervisors',
+    exists (select 1 from pg_constraint where conname='profiles_role_check'
+      and pg_get_constraintdef(oid) like '%platform_supervisor%')
+    and exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='platform_supervisor_permissions' and c.relrowsecurity)
+    and not has_table_privilege('authenticated', 'public.platform_supervisor_permissions', 'select')
+    and not has_table_privilege('anon', 'public.platform_supervisor_permissions', 'select')
+    and exists (select 1 from pg_proc where proname='purge_test_users' and prosrc like '%platform_supervisor%')
+    and exists (select 1 from pg_proc where proname='sq_membership_removed' and prosrc like '%platform_supervisor%'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

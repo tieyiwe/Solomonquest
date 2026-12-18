@@ -1,4 +1,4 @@
-import { Router, type IRouter, type Response, type NextFunction } from "express";
+import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
@@ -7,16 +7,10 @@ import { setActiveSchool, upsertMembership } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
+import { logPlatformAction } from "../lib/auditLog";
+import { platformStaffWith, requirePlatformPermission } from "../lib/platformPermissions";
 
 const router: IRouter = Router();
-
-const requireSuperAdmin = (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
-  if (req.userRole !== "super_admin") {
-    res.status(403).json({ error: "Super admin access required" });
-    return;
-  }
-  next();
-};
 
 function mapRequest(r: Record<string, unknown>) {
   return {
@@ -158,7 +152,7 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
     // one (an owner opening a second school, a teacher starting their own):
     // approval ADDS a membership, it never takes their current school away.
     // A platform admin creates schools directly instead.
-    if (requesterProfile?.role === "super_admin") {
+    if (requesterProfile?.role === "super_admin" || requesterProfile?.role === "platform_supervisor") {
       res.status(400).json({ error: "Platform admins create schools directly from the platform console." });
       return;
     }
@@ -221,8 +215,8 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
       return;
     }
 
-    const { data: superAdmins } = await supabaseAdmin.from("profiles").select("id").eq("role", "super_admin");
-    const superAdminIds = (superAdmins ?? []).map((p) => p.id as string);
+    // Super admins, and supervisors allowed to review school requests.
+    const superAdminIds = await platformStaffWith("school_requests.review").catch(() => [] as string[]);
     if (superAdminIds.length > 0) {
       notifyUsers({
         userIds: superAdminIds,
@@ -271,7 +265,7 @@ router.get("/school-requests/mine", requireAuth, async (req: AuthenticatedReques
 router.get(
   "/school-requests",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("school_requests.review"),
   async (req: AuthenticatedRequest, res): Promise<void> => {
     try {
       const { status } = req.query as { status?: string };
@@ -299,7 +293,7 @@ router.get(
 router.post(
   "/school-requests/:id/approve",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("school_requests.review"),
   async (req: AuthenticatedRequest, res): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -429,6 +423,15 @@ router.post(
         link: "/dashboard/admin",
       }).catch((err) => logger.error({ err }, "Failed to notify requester of approval"));
 
+      logPlatformAction({
+        action: "school_request_approved",
+        performedBy: req.userId,
+        targetType: "school",
+        targetId: school.id as string,
+        targetName: school.name as string,
+        metadata: { request_id: id, actor_role: req.userRole },
+      });
+
       res.json({ id, status: "approved", school: mapSchoolBrief(school) });
     } catch (err) {
       logger.error({ err }, "Failed to approve school request");
@@ -441,7 +444,7 @@ router.post(
 router.post(
   "/school-requests/:id/reject",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("school_requests.review"),
   async (req: AuthenticatedRequest, res): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -487,6 +490,15 @@ router.post(
           ? msg("notifications.school_request_rejected.body_notes", { school: request.suggested_school_name, notes: notes.trim() })
           : msg("notifications.school_request_rejected.body", { school: request.suggested_school_name }),
       }).catch((err) => logger.error({ err }, "Failed to notify requester of rejection"));
+
+      logPlatformAction({
+        action: "school_request_rejected",
+        performedBy: req.userId,
+        targetType: "school_request",
+        targetId: id,
+        targetName: String(request.suggested_school_name ?? ""),
+        metadata: { actor_role: req.userRole },
+      });
 
       res.json({ id, status: "rejected" });
     } catch (err) {

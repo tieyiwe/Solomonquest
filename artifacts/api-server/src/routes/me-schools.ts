@@ -3,6 +3,7 @@ import { requireAuth, requireAuthAnySchool, type AuthenticatedRequest } from "..
 import { supabaseAdmin } from "../lib/supabase";
 import { logger } from "../lib/logger";
 import { logPlatformAction } from "../lib/auditLog";
+import { PLATFORM_STAFF_ROLES } from "../lib/platformPermissions";
 import { TtlCache } from "../lib/ttlCache";
 import { ONLINE_WINDOW_MS } from "../lib/userActivity";
 import { listMemberships, setActiveSchool, type Membership } from "../lib/memberships";
@@ -70,7 +71,7 @@ function homeFor(role: string): string {
 // person can still switch to another of their schools.
 router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    if (req.userRole === "super_admin") {
+    if (PLATFORM_STAFF_ROLES.has(req.userRole ?? "")) {
       res.json({ activeSchoolId: null, schools: [], adminSchoolCount: 0, canViewOverview: false });
       return;
     }
@@ -106,7 +107,7 @@ router.post("/me/active-school", requireAuthAnySchool, async (req: Authenticated
       res.status(400).json({ error: "schoolId is required" });
       return;
     }
-    if (req.userRole === "super_admin") {
+    if (PLATFORM_STAFF_ROLES.has(req.userRole ?? "")) {
       res.status(403).json({ error: "Platform admins aren't tied to a school; open a school from the platform console instead." });
       return;
     }
@@ -344,7 +345,7 @@ async function computeFigures(ids: string[], monthStart: string, today: string):
 // GET /me/schools/overview
 router.get("/me/schools/overview", requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    if (req.userRole === "super_admin") {
+    if (PLATFORM_STAFF_ROLES.has(req.userRole ?? "")) {
       res.status(403).json({ error: "Use the platform console for every school's figures." });
       return;
     }

@@ -723,3 +723,37 @@ export async function sendEmailOrThrow(to: string, subject: string, html: string
 
 /** Alias kept for the tuition ledger code. */
 export const sendEmailStrict = sendEmailOrThrow;
+
+// ─── Platform supervisor invitation ───────────────────────────────────────────
+
+export interface PlatformInviteParams {
+  locale?: Locale;
+  to: string;
+  inviterName: string;
+  /** A one-time password set-up link (new account) or the sign-in page (existing account). */
+  url: string;
+  kind: 'set_up' | 'sign_in';
+  expiresInHours?: number;
+}
+
+/** Sent by Platform team > Invite supervisor (routes/platform-team.ts). Throws when it can't be sent. */
+export async function sendPlatformSupervisorInvite({
+  to,
+  inviterName,
+  url,
+  kind,
+  expiresInHours = 24,
+  locale: l = DEFAULT_LOCALE,
+}: PlatformInviteParams): Promise<void> {
+  const subject = t(l, 'email.platform_invite.subject');
+  const safeUrl = escapeHtml(url);
+  const body = `
+    ${heading(t(l, 'email.platform_invite.heading'))}
+    ${paragraph(t(l, 'email.platform_invite.intro', { inviter: strong(escapeHtml(inviterName)), role: strong(escapeHtml(t(l, 'email.platform_invite.role'))) }))}
+    ${paragraph(t(l, kind === 'set_up' ? 'email.platform_invite.set_up_intro' : 'email.platform_invite.sign_in_intro'))}
+    <div style="text-align:center;">${button(safeUrl, t(l, kind === 'set_up' ? 'email.platform_invite.set_up_button' : 'email.platform_invite.sign_in_button'))}</div>
+    ${kind === 'set_up' ? paragraph(`<span style="color:#666666;font-size:13px;">${t(l, 'email.platform_invite.expires', { hours: String(expiresInHours) })}</span>`) : ''}
+    ${paragraph(`<span style="color:#999999;font-size:13px;">${t(l, 'email.platform_invite.ignore')}</span>`)}
+  `;
+  await sendEmailOrThrow(to, subject, baseLayout(subject, body, { locale: l }));
+}
