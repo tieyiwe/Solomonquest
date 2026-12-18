@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { CheckCircle2, Download, FileText, Inbox, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, Download, FileText, Inbox, Loader2, RotateCcw, XCircle } from "lucide-react";
 import { apiFetch, apiJson, money, toCents, todayLocal } from "@/components/accounting/shared";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -43,6 +43,7 @@ export function ZelleQueue({ onChanged }: { onChanged?: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<ZelleReport | null>(null);
   const [rejecting, setRejecting] = useState<ZelleReport | null>(null);
+  const [reopening, setReopening] = useState<ZelleReport | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -60,6 +61,7 @@ export function ZelleQueue({ onChanged }: { onChanged?: () => void }) {
   const done = async () => {
     setConfirming(null);
     setRejecting(null);
+    setReopening(null);
     await load();
     onChanged?.();
   };
@@ -164,10 +166,18 @@ export function ZelleQueue({ onChanged }: { onChanged?: () => void }) {
                         <XCircle className="mr-1.5 h-4 w-4" aria-hidden="true" /> {t("zelle.queue.reject")}
                       </Button>
                     </>
-                  ) : r.receiptPath ? (
-                    <Button asChild variant="ghost" size="sm">
-                      <a href={r.receiptPath}><FileText className="mr-1 h-3.5 w-3.5" /> {t("zelle.queue.receipt")}</a>
-                    </Button>
+                  ) : r.status === "confirmed" || r.status === "rejected" ? (
+                    <>
+                      {r.receiptPath && (
+                        <Button asChild variant="ghost" size="sm">
+                          <a href={r.receiptPath}><FileText className="mr-1 h-3.5 w-3.5" /> {t("zelle.queue.receipt")}</a>
+                        </Button>
+                      )}
+                      <Button variant="outline" size="sm" className="rounded-full" onClick={() => setReopening(r)} data-testid="zelle-reopen-open">
+                        <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                        {r.status === "confirmed" ? t("zelle.queue.undoConfirm") : t("zelle.queue.undoReject")}
+                      </Button>
+                    </>
                   ) : null}
                 </div>
               </div>
@@ -178,6 +188,7 @@ export function ZelleQueue({ onChanged }: { onChanged?: () => void }) {
 
       {confirming && <ConfirmDialog report={confirming} onClose={() => setConfirming(null)} onDone={done} />}
       {rejecting && <RejectDialog report={rejecting} onClose={() => setRejecting(null)} onDone={done} />}
+      {reopening && <ReopenDialog report={reopening} onClose={() => setReopening(null)} onDone={done} />}
     </section>
   );
 }
@@ -285,6 +296,59 @@ function RejectDialog({ report, onClose, onDone }: { report: ZelleReport; onClos
           <Button variant="destructive" onClick={submit} disabled={busy || !ok} data-testid="zelle-reject-submit">
             {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
             {t("zelle.queue.rejectSubmit")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Undo a review made by mistake: the payment goes back to "waiting". */
+function ReopenDialog({ report, onClose, onDone }: { report: ZelleReport; onClose: () => void; onDone: () => void }) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ok = reason.trim().length >= 3;
+  const wasConfirmed = report.status === "confirmed";
+  const fee = report.purpose === "application_fee";
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await apiJson(`/api/accounting/zelle/reports/${report.id}/reopen`, { method: "POST", body: JSON.stringify({ reason }) });
+      toast.success(t("zelle.queue.reopenedToast"));
+      onDone();
+    } catch (e: any) {
+      toast.error(e?.message || t("zelle.queue.reopenFailed"));
+      if ((e?.body as { code?: string } | undefined)?.code === "changed") onDone();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-[min(94vw,32rem)]">
+        <DialogHeader>
+          <DialogTitle>{wasConfirmed ? t("zelle.queue.undoConfirmTitle") : t("zelle.queue.undoRejectTitle")}</DialogTitle>
+          <DialogDescription>
+            {t("zelle.queue.undoBody", { amount: money(report.receivedAmountCents ?? report.amountCents, report.currency), memo: report.memoCode })}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          {wasConfirmed && (
+            <p className="rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm text-foreground">
+              {fee ? t("zelle.queue.undoConfirmFeeWhat") : t("zelle.queue.undoConfirmWhat")}
+            </p>
+          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="zelle-reopen-reason">{t("zelle.queue.undoReasonLabel")}</Label>
+            <Textarea id="zelle-reopen-reason" rows={2} maxLength={LIMITS.reason} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("zelle.queue.undoReasonPlaceholder")} />
+            <p className="text-xs text-muted-foreground">{t("zelle.queue.undoReasonHelp")}</p>
+          </div>
+        </div>
+        <DialogFooter className="gap-2">
+          <Button variant="ghost" onClick={onClose}>{t("zelle.queue.back")}</Button>
+          <Button onClick={submit} disabled={busy || !ok} data-testid="zelle-reopen-submit">
+            {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+            {t("zelle.queue.undoSubmit")}
           </Button>
         </DialogFooter>
       </DialogContent>

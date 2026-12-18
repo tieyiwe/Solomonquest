@@ -178,7 +178,20 @@
     "reasonHelp": "Restez factuel. La personne peut vous contacter ou déclarer à nouveau.",
     "rejectSubmit": "Indiquer non reçu",
     "rejectedToast": "Le payeur a été informé.",
-    "rejectFailed": "Mise à jour impossible. Réessayez."
+    "rejectFailed": "Mise à jour impossible. Réessayez.",
+    "undoConfirm": "Annuler la confirmation",
+    "undoReject": "Annuler « non reçu »",
+    "undoConfirmTitle": "Annuler cette confirmation ?",
+    "undoRejectTitle": "Remettre en attente ?",
+    "undoBody": "Le paiement Zelle de {{amount}} (code {{memo}}) repasse en « En attente de confirmation par l'école » pour que vous puissiez le revérifier.",
+    "undoConfirmWhat": "Le paiement enregistré dans le registre est annulé (il reste dans l'historique, marqué annulé) et le solde remonte. Le reçu apparaîtra comme annulé.",
+    "undoConfirmFeeWhat": "Les frais de dossier redeviennent impayés. Ce n'est plus possible une fois la candidature acceptée ou refusée.",
+    "undoReasonLabel": "Motif",
+    "undoReasonPlaceholder": "Par exemple : confirmé par erreur, l'argent n'est pas encore arrivé",
+    "undoReasonHelp": "Le payeur est informé que le paiement est de nouveau en vérification, avec ce motif. Il n'a pas besoin de le renvoyer.",
+    "undoSubmit": "Remettre en attente",
+    "reopenedToast": "Remis en attente de confirmation",
+    "reopenFailed": "Impossible d'annuler. Réessayez."
   },
   "dash": {
     "eyebrow": "Zelle",

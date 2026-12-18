@@ -178,7 +178,20 @@
     "reasonHelp": "Keep it factual. They can contact you or report it again.",
     "rejectSubmit": "Mark not received",
     "rejectedToast": "The payer has been told.",
-    "rejectFailed": "Couldn't update it. Try again."
+    "rejectFailed": "Couldn't update it. Try again.",
+    "undoConfirm": "Undo confirmation",
+    "undoReject": "Undo “not received”",
+    "undoConfirmTitle": "Undo this confirmation?",
+    "undoRejectTitle": "Move this back to waiting?",
+    "undoBody": "The {{amount}} Zelle payment (memo {{memo}}) goes back to “Waiting for the school to confirm”, so you can review it again.",
+    "undoConfirmWhat": "The payment recorded in the ledger is voided (it stays on record, marked void) and the balance goes back up. The receipt will show as void.",
+    "undoConfirmFeeWhat": "The application fee goes back to unpaid. This isn't possible once the application has been approved or declined.",
+    "undoReasonLabel": "Reason",
+    "undoReasonPlaceholder": "For example: confirmed by mistake, the money hasn't arrived yet",
+    "undoReasonHelp": "The payer is told the payment is back under review, with this reason. They don't need to send it again.",
+    "undoSubmit": "Move back to waiting",
+    "reopenedToast": "Moved back to waiting for confirmation",
+    "reopenFailed": "Couldn't undo this. Try again."
   },
   "dash": {
     "eyebrow": "Zelle",

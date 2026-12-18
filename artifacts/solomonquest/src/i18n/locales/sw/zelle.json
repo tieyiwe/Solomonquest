@@ -178,7 +178,20 @@
     "reasonHelp": "Eleza ukweli tu. Wanaweza kuwasiliana nawe au kuripoti tena.",
     "rejectSubmit": "Weka hayajapokelewa",
     "rejectedToast": "Aliyelipa amejulishwa.",
-    "rejectFailed": "Imeshindwa kusasisha. Jaribu tena."
+    "rejectFailed": "Imeshindwa kusasisha. Jaribu tena.",
+    "undoConfirm": "Tendua uthibitisho",
+    "undoReject": "Tendua “hayakupokelewa”",
+    "undoConfirmTitle": "Tendua uthibitisho huu?",
+    "undoRejectTitle": "Rudisha kwenye kusubiri?",
+    "undoBody": "Malipo ya Zelle ya {{amount}} (msimbo {{memo}}) yanarudi kwenye “Yanasubiri shule kuthibitisha”, ili uyakague tena.",
+    "undoConfirmWhat": "Malipo yaliyorekodiwa kwenye daftari yanabatilishwa (yanabaki kwenye kumbukumbu, yakiwa na alama ya kubatilishwa) na salio linapanda tena. Risiti itaonyesha imebatilishwa.",
+    "undoConfirmFeeWhat": "Ada ya maombi inarudi kuwa haijalipwa. Haiwezekani baada ya ombi kukubaliwa au kukataliwa.",
+    "undoReasonLabel": "Sababu",
+    "undoReasonPlaceholder": "Kwa mfano: ilithibitishwa kimakosa, pesa bado hazijafika",
+    "undoReasonHelp": "Mlipaji anaarifiwa kuwa malipo yanakaguliwa tena, pamoja na sababu hii. Hahitaji kuyatuma tena.",
+    "undoSubmit": "Rudisha kwenye kusubiri",
+    "reopenedToast": "Imerudishwa kwenye kusubiri uthibitisho",
+    "reopenFailed": "Imeshindikana kutendua. Jaribu tena."
   },
   "dash": {
     "eyebrow": "Zelle",

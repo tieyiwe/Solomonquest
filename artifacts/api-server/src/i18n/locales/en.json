@@ -523,6 +523,10 @@
     "payer_rejected": {
       "title": "Zelle payment not received",
       "body": "{{school}} could not find your Zelle payment of {{amount}} (memo {{memo}}). Reason: {{reason}} If you did send it, check your bank app and contact the school."
+    },
+    "payer_reopened": {
+      "title": "Zelle payment back under review: {{amount}}",
+      "body": "{{school}} moved your Zelle payment of {{amount}} (memo {{memo}}) back to \"waiting for the school to confirm\". Reason: {{reason}} You don't need to send it again."
     }
   }
 }

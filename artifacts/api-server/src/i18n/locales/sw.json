@@ -523,6 +523,10 @@
     "payer_rejected": {
       "title": "Malipo ya Zelle hayajapokelewa",
       "body": "{{school}} haikupata malipo yako ya Zelle ya {{amount}} (msimbo {{memo}}). Sababu: {{reason}} Kama uliyatuma, angalia programu ya benki yako na uwasiliane na shule."
+    },
+    "payer_reopened": {
+      "title": "Malipo ya Zelle yanakaguliwa tena: {{amount}}",
+      "body": "{{school}} imerudisha malipo yako ya Zelle ya {{amount}} (msimbo {{memo}}) kwenye \"yanasubiri shule kuthibitisha\". Sababu: {{reason}} Huhitaji kuyatuma tena."
     }
   }
 }

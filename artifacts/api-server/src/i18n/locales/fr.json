@@ -523,6 +523,10 @@
     "payer_rejected": {
       "title": "Paiement Zelle non reçu",
       "body": "{{school}} n'a pas trouvé votre paiement Zelle de {{amount}} (code {{memo}}). Motif : {{reason}} Si vous l'avez bien envoyé, vérifiez l'application de votre banque et contactez l'établissement."
+    },
+    "payer_reopened": {
+      "title": "Paiement Zelle de nouveau en vérification : {{amount}}",
+      "body": "{{school}} a remis votre paiement Zelle de {{amount}} (code {{memo}}) en « en attente de confirmation par l'école ». Motif : {{reason}} Vous n'avez pas besoin de l'envoyer à nouveau."
     }
   }
 }

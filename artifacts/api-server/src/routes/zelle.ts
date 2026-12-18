@@ -5,7 +5,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { isSmtpConfigured } from "../lib/email";
 import { logPlatformAction } from "../lib/auditLog";
-import { LedgerUnavailableError, getSchoolPaymentInfo, loadStudentLedger, profileNames, recordLedgerEntry } from "../lib/tuitionLedger";
+import { LedgerUnavailableError, getSchoolPaymentInfo, loadStudentLedger, profileNames, recordLedgerEntry, voidLedgerEntry } from "../lib/tuitionLedger";
 import { normCurrency, todayUtc, toCsvCell } from "../lib/tuitionLedgerCore";
 import { sendPaymentConfirmation } from "../lib/paymentConfirmation";
 import { markApplicationFeePaid } from "../lib/admissionApproval";
@@ -841,6 +841,133 @@ router.post("/accounting/zelle/reports/:id/reject", requireAuth, async (req: Aut
     res.json({ report: mapReport(data as ReportRow, names) });
   } catch (err) {
     fail(res, err, "Failed to update the payment");
+  }
+});
+
+// ─── Admin: undo a review (confirmed or "not received" by mistake) ──────────
+// Puts the report back to pending. A tuition payment's ledger entry is voided
+// (kept on record, receipt shows it as void) so it can be confirmed again; an
+// application fee goes back to awaiting payment while no decision was made.
+router.post("/accounting/zelle/reports/:id/reopen", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const schoolId = requireSchoolAdmin(req, res);
+  if (!schoolId) return;
+  const reason = cleanText((req.body ?? {}).reason, 2000);
+  if (reason.length < 3) {
+    res.status(400).json({ error: "Give a short reason (for example, confirmed by mistake).", field: "reason" });
+    return;
+  }
+  if (reason.length > LIMITS.reviewNote) {
+    res.status(400).json({ error: `Keep the reason under ${LIMITS.reviewNote} characters.`, field: "reason" });
+    return;
+  }
+  try {
+    const report = await loadOwnReport(req, res, schoolId);
+    if (!report) return;
+    if (report.status !== "confirmed" && report.status !== "rejected") {
+      res.status(409).json({ code: "not_reviewed", status: report.status, error: "Only a confirmed or not-received payment can be moved back to waiting." });
+      return;
+    }
+    const wasConfirmed = report.status === "confirmed";
+    const ledgerEntryId = (report.ledger_entry_id as string | null) ?? null;
+
+    if (wasConfirmed && report.purpose === "application_fee") {
+      const { data: app, error: appErr } = await supabaseAdmin
+        .from("student_applications")
+        .select("id, status, fee_status, fee_payment_method")
+        .eq("id", report.application_id as string)
+        .eq("school_id", schoolId)
+        .maybeSingle();
+      if (appErr) throw new Error(appErr.message);
+      if (app && (app.status === "approved" || app.status === "rejected")) {
+        res.status(409).json({ code: "application_decided", error: "This application has already been decided, so its fee can't be marked unpaid. Record a refund from your bank if needed." });
+        return;
+      }
+      if (app && app.fee_status === "paid" && app.fee_payment_method === "zelle") {
+        const { error: feeErr } = await supabaseAdmin
+          .from("student_applications")
+          .update({ fee_status: "awaiting_payment", fee_paid_at: null, fee_payment_method: null, fee_payment_reference: null })
+          .eq("id", app.id as string)
+          .eq("fee_status", "paid");
+        if (feeErr) throw new Error(feeErr.message);
+      }
+    }
+
+    // Claim it first so a double click can't void twice.
+    const now = new Date().toISOString();
+    const { data: reopened, error } = await supabaseAdmin
+      .from("manual_payment_reports")
+      .update({
+        status: "pending",
+        reviewed_by: null,
+        reviewed_at: null,
+        review_note: null,
+        received_amount_cents: null,
+        received_on: null,
+        ledger_entry_id: null,
+        updated_at: now,
+      })
+      .eq("id", report.id)
+      .eq("school_id", schoolId)
+      .eq("status", report.status)
+      .select()
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!reopened) {
+      res.status(409).json({ code: "changed", error: "This payment was just changed by someone else. Refresh to see it." });
+      return;
+    }
+
+    if (wasConfirmed && ledgerEntryId) {
+      try {
+        await voidLedgerEntry(schoolId, ledgerEntryId, `Zelle confirmation undone: ${reason}`, req.userId ?? null);
+      } catch (err) {
+        // Put the confirmation back rather than leave a pending report with a live payment.
+        await supabaseAdmin
+          .from("manual_payment_reports")
+          .update({
+            status: "confirmed",
+            reviewed_by: report.reviewed_by ?? null,
+            reviewed_at: report.reviewed_at ?? now,
+            review_note: report.review_note ?? null,
+            received_amount_cents: report.received_amount_cents ?? null,
+            received_on: report.received_on ?? null,
+            ledger_entry_id: ledgerEntryId,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", report.id)
+          .eq("status", "pending");
+        throw err;
+      }
+    }
+
+    const school = await getSchoolPaymentInfo(schoolId);
+    const names = await profileNames([report.payer_id, report.student_id]);
+    const notifyIds = [...new Set([report.payer_id, ...(report.purpose === "tuition" && wasConfirmed ? [report.student_id] : [])])];
+    void notifyPeople({
+      userIds: notifyIds,
+      type: "zelle_payment_reopened",
+      titleKey: "zelle.payer_reopened.title",
+      bodyKey: "zelle.payer_reopened.body",
+      params: (locale) => ({ school: school.name, amount: moneyFor(locale, report.amount_cents, report.currency), memo: report.memo_code, reason }),
+      link:
+        report.purpose === "application_fee"
+          ? `/applications/${report.application_id}`
+          : report.payer_id === report.student_id
+          ? "/dashboard/student/tuition"
+          : `/dashboard/parent/tuition?student=${report.student_id}`,
+      metadata: { reportId: report.id },
+    });
+    void logPlatformAction({
+      action: wasConfirmed ? "zelle_payment_unconfirmed" : "zelle_payment_reopened",
+      performedBy: req.userId,
+      targetType: "manual_payment_report",
+      targetId: report.id,
+      targetName: report.memo_code,
+      metadata: { schoolId, studentId: report.student_id, purpose: report.purpose, previousStatus: report.status, voidedLedgerEntryId: ledgerEntryId, reason },
+    });
+    res.json({ report: mapReport(reopened as ReportRow, names), voidedLedgerEntryId: wasConfirmed ? ledgerEntryId : null });
+  } catch (err) {
+    fail(res, err, "Failed to undo the review");
   }
 });
 

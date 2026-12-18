@@ -178,7 +178,20 @@
     "reasonHelp": "Sea objetivo. La persona puede comunicarse con usted o reportarlo de nuevo.",
     "rejectSubmit": "Marcar no recibido",
     "rejectedToast": "Se avisó a quien pagó.",
-    "rejectFailed": "No se pudo actualizar. Inténtelo de nuevo."
+    "rejectFailed": "No se pudo actualizar. Inténtelo de nuevo.",
+    "undoConfirm": "Deshacer confirmación",
+    "undoReject": "Deshacer “no recibido”",
+    "undoConfirmTitle": "¿Deshacer esta confirmación?",
+    "undoRejectTitle": "¿Volver a en espera?",
+    "undoBody": "El pago Zelle de {{amount}} (código {{memo}}) vuelve a “Esperando la confirmación de la escuela”, para que puedas revisarlo de nuevo.",
+    "undoConfirmWhat": "El pago registrado en el libro se anula (queda en el historial, marcado como anulado) y el saldo vuelve a subir. El recibo aparecerá como anulado.",
+    "undoConfirmFeeWhat": "La cuota de solicitud vuelve a quedar sin pagar. No es posible una vez que la solicitud fue aprobada o rechazada.",
+    "undoReasonLabel": "Motivo",
+    "undoReasonPlaceholder": "Por ejemplo: confirmado por error, el dinero aún no ha llegado",
+    "undoReasonHelp": "Se avisa al pagador de que el pago vuelve a revisión, con este motivo. No necesita enviarlo de nuevo.",
+    "undoSubmit": "Volver a en espera",
+    "reopenedToast": "Volvió a esperar confirmación",
+    "reopenFailed": "No se pudo deshacer. Inténtalo de nuevo."
   },
   "dash": {
     "eyebrow": "Zelle",
