@@ -1,3 +1,4 @@
+import { logger } from "../lib/logger";
 import { type Request, type Response, type NextFunction } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { getCachedProfile, setCachedProfile } from "../lib/profileCache";
@@ -97,7 +98,10 @@ async function authenticate(
     let cached: CachedProfile | null;
     try {
       cached = await loadAuthProfile(verified.id);
-    } catch {
+    } catch (err) {
+      // Log the real cause (e.g. a database/PostgREST error) so a login
+      // lockout shows up in the deployment logs instead of a silent 503.
+      logger.error({ err: (err as { message?: string })?.message ?? String(err), code: (err as { code?: string })?.code }, "[auth] profile lookup failed");
       res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
       return;
     }
