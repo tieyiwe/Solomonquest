@@ -1108,6 +1108,20 @@ router.post(
       // stored on the attempt so grading uses exactly these questions.
       const drawnIds = await drawQuestionsForQuiz(id);
 
+      // Nothing to answer: publishing checks for questions, but a quiz whose
+      // questions all came from a bank that was deleted afterwards had none
+      // left, and students started (and used up attempts on) an empty quiz.
+      if (drawnIds.length === 0) {
+        const { count: fixedCount } = await supabaseAdmin
+          .from("quiz_questions")
+          .select("id", { count: "exact", head: true })
+          .eq("quiz_id", id);
+        if (!fixedCount) {
+          res.status(409).json({ code: "no_questions", error: "This quiz has no questions yet" });
+          return;
+        }
+      }
+
       const { data, error } = await supabaseAdmin
         .from("quiz_attempts")
         .insert({
