@@ -25,7 +25,7 @@ import { schoolAtRiskCount } from "./progress-reports";
  */
 const router: IRouter = Router();
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ID_RE = /^[\w-]{1,64}$/;
 
 interface SchoolRow {
   id: string;
@@ -102,7 +102,7 @@ router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest
 router.post("/me/active-school", requireAuthAnySchool, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const schoolId = (req.body as { schoolId?: unknown } | undefined)?.schoolId;
-    if (typeof schoolId !== "string" || !UUID_RE.test(schoolId)) {
+    if (typeof schoolId !== "string" || !ID_RE.test(schoolId)) {
       res.status(400).json({ error: "schoolId is required" });
       return;
     }

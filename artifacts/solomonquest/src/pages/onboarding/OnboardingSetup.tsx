@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -6,7 +6,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { CheckCircle2, Clock, Loader2, XCircle } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, Clock, Loader2, XCircle } from "lucide-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { Container, Eyebrow, PaperBackdrop, PaperCard, goldCta, inlineLink } from "@/components/public/Primitives";
 import { authInput, authLabel, authSubmit } from "@/components/public/AuthShell";
@@ -18,16 +18,45 @@ import { useAuth } from "@/contexts/AuthContext";
 import { acceptInvite, joinSchool, PENDING_INVITE_KEY, PENDING_SCHOOL_KEY } from "@/lib/joinSchool";
 import { dashboardPathForRole } from "@/lib/roleHome";
 import { rich } from "@/components/public/RichText";
-import { t } from "@/i18n";
+import { SUPPORTED_LANGUAGES, t } from "@/i18n";
 
 // Built at render so validation messages are in the current language.
+const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$/;
+
 const makeRequestSchema = () =>
   z.object({
     name: z.string().min(2, t("auth.setup.nameRequired")),
     phone: z.string().optional(),
     suggestedSchoolName: z.string().min(2, t("auth.setup.schoolNameRequired")),
+    requestedSlug: z.string().regex(SLUG_RE, t("auth.setup.slugInvalid")),
+    country: z.string().optional(),
+    website: z
+      .string()
+      .optional()
+      .refine((v) => !v || /^https?:\/\/\S+\.\S+$/i.test(v), t("auth.setup.websiteInvalid")),
+    expectedStudents: z
+      .string()
+      .optional()
+      .refine((v) => !v || /^\d{1,7}$/.test(v), t("auth.setup.expectedInvalid")),
+    defaultLocale: z.string().optional(),
     reason: z.string().optional(),
   });
+
+/** "École Saint-Jérôme" -> "ecole-saint-jerome" (same rule as the server). */
+function slugify(name: string): string {
+  return (
+    name
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)+/g, "")
+      .slice(0, 50)
+      .replace(/-+$/g, "")
+  );
+}
+
+type SlugState = "idle" | "checking" | "available" | "taken" | "reserved" | "invalid";
 
 type RequestFormValues = z.infer<ReturnType<typeof makeRequestSchema>>;
 
@@ -35,6 +64,7 @@ interface SchoolRequest {
   id: string;
   status: "pending" | "approved" | "rejected";
   suggestedSchoolName: string;
+  requestedSlug?: string | null;
   reviewNotes: string | null;
   createdAt: string;
 }
@@ -54,7 +84,9 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).error ?? (err as any).message ?? `Request failed: ${res.status}`);
+    const e = new Error((err as any).error ?? (err as any).message ?? `Request failed: ${res.status}`) as Error & { field?: string };
+    e.field = (err as any).field;
+    throw e;
   }
   return res.json() as Promise<T>;
 }
@@ -127,21 +159,67 @@ export default function OnboardingSetup() {
     };
   }, [pendingSchoolId, pendingInvite, user?.schoolId, queryClient, setLocation]);
 
+  // "Add another school" (from the school switcher / All my schools) opens
+  // this page with ?new=1: an admin of one school asks for a second one.
+  const wantsAnother = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("new") === "1";
+  const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(" ");
+
   const form = useForm<RequestFormValues>({
     resolver: zodResolver(makeRequestSchema()),
-    defaultValues: { name: "", phone: "", suggestedSchoolName: "", reason: "" },
+    defaultValues: {
+      name: fullName,
+      phone: "",
+      suggestedSchoolName: "",
+      requestedSlug: "",
+      country: "",
+      website: "",
+      expectedStudents: "",
+      defaultLocale: "en",
+      reason: "",
+    },
   });
+  useEffect(() => {
+    if (fullName && !form.getValues("name")) form.setValue("name", fullName);
+  }, [fullName, form]);
+
+  // The web address follows the school name until the person edits it.
+  const slugTouched = useRef(false);
+  const schoolName = form.watch("suggestedSchoolName");
+  const slug = form.watch("requestedSlug");
+  useEffect(() => {
+    if (!slugTouched.current) form.setValue("requestedSlug", slugify(schoolName ?? ""), { shouldValidate: !!schoolName });
+  }, [schoolName, form]);
+
+  const [slugState, setSlugState] = useState<SlugState>("idle");
+  useEffect(() => {
+    if (!slug) return setSlugState("idle");
+    if (!SLUG_RE.test(slug)) return setSlugState("invalid");
+    setSlugState("checking");
+    const timer = setTimeout(() => {
+      apiFetch<{ available: boolean; reason?: string }>(`/api/schools/slug-check?slug=${encodeURIComponent(slug)}`)
+        .then((r) => setSlugState(r.available ? "available" : r.reason === "reserved" ? "reserved" : r.reason === "invalid" ? "invalid" : "taken"))
+        .catch(() => setSlugState("idle"));
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [slug]);
 
   async function onSubmit(data: RequestFormValues) {
+    if (slugState === "taken" || slugState === "reserved") {
+      form.setError("requestedSlug", { message: t(slugState === "taken" ? "auth.setup.slugTaken" : "auth.setup.slugReserved") });
+      return;
+    }
     setSubmitting(true);
     try {
       const created = await apiFetch<SchoolRequest>("/api/school-requests", {
         method: "POST",
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, expectedStudents: data.expectedStudents ? Number(data.expectedStudents) : null }),
       });
       setExistingRequest(created);
       toast.success(t("auth.setup.submittedToast"));
     } catch (error: any) {
+      if (error?.field === "requestedSlug" || error?.field === "suggestedSchoolName") {
+        form.setError(error.field, { message: error.message });
+      }
       toast.error(error.message || t("auth.setup.submitFailed"));
     } finally {
       setSubmitting(false);
@@ -160,7 +238,7 @@ export default function OnboardingSetup() {
     );
   }
 
-  if (existingRequest && existingRequest.status !== "rejected") {
+  if (existingRequest && existingRequest.status !== "rejected" && !(wantsAnother && existingRequest.status === "approved")) {
     const pending = existingRequest.status === "pending";
     return (
       <PublicLayout>
@@ -181,11 +259,25 @@ export default function OnboardingSetup() {
                 {pending ? t("auth.setup.reviewingTitle") : t("auth.setup.readyTitle")}
               </h1>
               {pending ? (
-                <p className="mx-auto mt-4 max-w-md leading-relaxed text-ink-soft">
-                  {rich(t("auth.setup.reviewingBody", { school: existingRequest.suggestedSchoolName }), {
-                    b: (s) => <span className="font-semibold text-ink">{s}</span>,
-                  })}
-                </p>
+                <>
+                  <p className="mx-auto mt-4 max-w-md leading-relaxed text-ink-soft">
+                    {rich(t("auth.setup.reviewingBody", { school: existingRequest.suggestedSchoolName }), {
+                      b: (s) => <span className="font-semibold text-ink">{s}</span>,
+                    })}
+                  </p>
+                  {existingRequest.requestedSlug && (
+                    <p className="mx-auto mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-hairline px-4 py-1.5 text-sm text-ink-soft">
+                      <span className="truncate">{t("auth.setup.addressPending", { address: `${window.location.host}/${existingRequest.requestedSlug}` })}</span>
+                    </p>
+                  )}
+                  {user?.schoolId && (
+                    <div className="mt-8">
+                      <Link href="/dashboard/admin" className={inlineLink}>
+                        {t("auth.setup.backToSchool")}
+                      </Link>
+                    </div>
+                  )}
+                </>
               ) : (
                 <>
                   <p className="mx-auto mt-4 max-w-md leading-relaxed text-ink-soft">
@@ -193,12 +285,21 @@ export default function OnboardingSetup() {
                       b: (s) => <span className="font-semibold text-ink">{s}</span>,
                     })}
                   </p>
+                  <ol className="mx-auto mt-8 grid max-w-md gap-2 text-left">
+                    {(["branding", "language", "programs", "admissions", "invite"] as const).map((k) => (
+                      <li key={k} className="flex items-start gap-3 rounded-xl border border-hairline px-4 py-2.5 text-sm text-ink">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-gold-ink" aria-hidden="true" />
+                        {t(`auth.setup.next.${k}`)}
+                      </li>
+                    ))}
+                  </ol>
                   <button
                     type="button"
                     onClick={() => (window.location.href = "/dashboard/admin")}
                     className={`${goldCta} mt-8`}
+                    data-testid="setup-start"
                   >
-                    {t("public.cta.goToDashboard")}
+                    {t("auth.setup.startSetup")}
                   </button>
                 </>
               )}
@@ -214,10 +315,16 @@ export default function OnboardingSetup() {
       <PaperBackdrop>
         <Container className="grid gap-12 py-14 sm:py-20 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-5 lg:pt-4">
-            <Eyebrow>{t("public.cta.createSchool")}</Eyebrow>
-            <h1 className="sq-h2 mt-5 text-ink">{t("auth.setup.title")}</h1>
+            {user?.schoolId && (
+              <Link href="/dashboard/admin" className={`${inlineLink} mb-6 inline-flex items-center gap-1.5 text-sm`}>
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                {t("auth.setup.backToSchool")}
+              </Link>
+            )}
+            <Eyebrow>{user?.schoolId ? t("auth.setup.anotherEyebrow") : t("public.cta.createSchool")}</Eyebrow>
+            <h1 className="sq-h2 mt-5 text-ink">{user?.schoolId ? t("auth.setup.anotherTitle") : t("auth.setup.title")}</h1>
             <p className="sq-lead mt-5 text-ink-soft">
-              {t("auth.setup.lead")}
+              {user?.schoolId ? t("auth.setup.anotherLead") : t("auth.setup.lead")}
             </p>
             <ol className="mt-10 space-y-5 border-l border-hairline pl-6">
               {(["send", "review", "setup"] as const).map((step, i) => (
@@ -230,7 +337,7 @@ export default function OnboardingSetup() {
                 </li>
               ))}
             </ol>
-            <p className="mt-10 text-sm text-ink-soft">
+            <p className={`mt-10 text-sm text-ink-soft ${user?.schoolId ? "hidden" : ""}`}>
               {rich(t("auth.setup.joinInstead"), {
                 link: (s) => (
                   <Link href="/onboarding/join" className={inlineLink}>
@@ -313,6 +420,109 @@ export default function OnboardingSetup() {
                       </FormItem>
                     )}
                   />
+                  <FormField
+                    control={form.control}
+                    name="requestedSlug"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className={authLabel}>{t("auth.setup.slug")}</FormLabel>
+                        <FormControl>
+                          <div className={`${authInput} flex items-center gap-0 overflow-hidden border px-0 focus-within:border-gold-fill focus-within:ring-2 focus-within:ring-gold-fill/30`}>
+                            <span className="hidden h-full shrink-0 select-none items-center border-r border-hairline bg-paper px-3 text-sm text-ink-soft sm:flex">
+                              {window.location.host}/
+                            </span>
+                            <input
+                              {...field}
+                              onChange={(e) => {
+                                slugTouched.current = true;
+                                field.onChange(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"));
+                              }}
+                              inputMode="url"
+                              autoCapitalize="none"
+                              spellCheck={false}
+                              aria-describedby="slug-status"
+                              data-testid="slug-input"
+                              className="h-full min-w-0 flex-1 bg-transparent px-4 text-ink outline-none sm:px-3"
+                            />
+                          </div>
+                        </FormControl>
+                        <p id="slug-status" aria-live="polite" className="text-xs" data-testid="slug-status">
+                          {slugState === "checking" && <span className="text-ink-soft">{t("auth.setup.slugChecking")}</span>}
+                          {slugState === "available" && <span className="text-verdant">{t("auth.setup.slugAvailable", { address: `${window.location.host}/${slug}` })}</span>}
+                          {slugState === "taken" && <span className="text-destructive">{t("auth.setup.slugTaken")}</span>}
+                          {slugState === "reserved" && <span className="text-destructive">{t("auth.setup.slugReserved")}</span>}
+                          {slugState === "idle" && <span className="text-ink-soft">{t("auth.setup.slugHint")}</span>}
+                        </p>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <FormField
+                      control={form.control}
+                      name="country"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className={authLabel}>
+                            {t("auth.setup.country")} <span className="font-normal text-ink-soft">{t("auth.fields.optional")}</span>
+                          </FormLabel>
+                          <FormControl>
+                            <Input placeholder={t("auth.setup.countryPlaceholder")} autoComplete="country-name" className={authInput} {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="defaultLocale"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className={authLabel}>{t("auth.setup.language")}</FormLabel>
+                          <FormControl>
+                            <select {...field} className={`${authInput} w-full border`} data-testid="school-language">
+                              {SUPPORTED_LANGUAGES.filter((l) => l.ready).map((l) => (
+                                <option key={l.code} value={l.code}>
+                                  {l.nativeLabel}
+                                </option>
+                              ))}
+                            </select>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="website"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className={authLabel}>
+                            {t("auth.setup.website")} <span className="font-normal text-ink-soft">{t("auth.fields.optional")}</span>
+                          </FormLabel>
+                          <FormControl>
+                            <Input type="url" placeholder="https://" autoComplete="url" className={authInput} {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="expectedStudents"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className={authLabel}>
+                            {t("auth.setup.expectedStudents")} <span className="font-normal text-ink-soft">{t("auth.fields.optional")}</span>
+                          </FormLabel>
+                          <FormControl>
+                            <Input inputMode="numeric" placeholder={t("auth.setup.expectedPlaceholder")} className={authInput} {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
                   <FormField
                     control={form.control}
                     name="reason"

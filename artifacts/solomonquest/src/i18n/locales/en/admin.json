@@ -1645,7 +1645,13 @@
       "programs": "Add a program",
       "programsHint": "Group courses into what families apply for.",
       "payments": "Explain how to pay tuition",
-      "paymentsHint": "Bank details or online payments."
+      "paymentsHint": "Bank details or online payments.",
+      "language": "Choose the school's language",
+      "languageHint": "Used for emails and for new accounts.",
+      "admissions": "Open admissions",
+      "admissionsHint": "Let families apply on your school's page.",
+      "invite": "Invite your people",
+      "inviteHint": "Teachers, students and parents, one by one or from a CSV file."
     },
     "setupDoneSr": "Done",
     "setupTodoSr": "To do",

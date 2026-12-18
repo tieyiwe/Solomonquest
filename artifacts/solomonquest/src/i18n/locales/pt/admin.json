@@ -1645,7 +1645,13 @@
       "programs": "Adicione um programa",
       "programsHint": "Agrupe as disciplinas no que as famílias escolhem.",
       "payments": "Explique como pagar a mensalidade",
-      "paymentsHint": "Dados bancários ou pagamento online."
+      "paymentsHint": "Dados bancários ou pagamento online.",
+      "language": "Escolha o idioma da escola",
+      "languageHint": "Usado nos e-mails e nas novas contas.",
+      "admissions": "Abra as admissões",
+      "admissionsHint": "Permita que as famílias se inscrevam na página da escola.",
+      "invite": "Convide sua equipe e seus alunos",
+      "inviteHint": "Professores, alunos e responsáveis, um a um ou por arquivo CSV."
     },
     "setupDoneSr": "Concluída",
     "setupTodoSr": "A fazer",

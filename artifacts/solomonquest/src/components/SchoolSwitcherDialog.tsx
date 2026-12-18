@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Building2, Loader2, LogIn, Trash2 } from "lucide-react";
+import { Building2, LayoutGrid, Loader2, LogIn, Trash2 } from "lucide-react";
+import { useLocation } from "wouter";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +22,8 @@ import {
 } from "@/lib/schoolSwitch";
 import { t } from "@/i18n";
 import { roleLabel } from "@/lib/roleHome";
+import { useMySchools } from "@/lib/memberships";
+import { SchoolRow, useSchoolSwitch } from "@/components/schools/SchoolSwitcher";
 
 
 export function SchoolSwitcherDialog({
@@ -81,11 +84,19 @@ export function SchoolSwitcherDialog({
     }
   };
 
-  const otherLinked = linked.filter((s) => s.schoolId !== currentSchoolId);
+  // Schools this account belongs to (switch on the server, works on any
+  // device) come first; separately-signed-in accounts saved on this device
+  // (the older way of running several schools) are listed below them.
+  const { data: mine } = useMySchools();
+  const memberships = mine?.schools ?? [];
+  const memberIds = new Set(memberships.map((m) => m.schoolId));
+  const { switchTo, switchingId: switchingMembership } = useSchoolSwitch();
+  const [, setLocation] = useLocation();
+  const otherLinked = linked.filter((s) => s.schoolId !== currentSchoolId && !memberIds.has(s.schoolId));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-primary" />
@@ -97,9 +108,45 @@ export function SchoolSwitcherDialog({
         </DialogHeader>
 
         {!showLoginForm ? (
-          <div className="space-y-3">
+          <div className="space-y-4">
+            {memberships.length > 1 && (
+              <section className="space-y-1.5" aria-label={t("schools.switcher.yourSchools")} data-testid="switcher-memberships">
+                <p className="sq-label text-muted-foreground">{t("schools.switcher.yourSchools")}</p>
+                {memberships.map((m) => (
+                  <button
+                    key={m.schoolId}
+                    type="button"
+                    onClick={async () => {
+                      if (m.active) return;
+                      await switchTo(m);
+                      onOpenChange(false);
+                    }}
+                    disabled={m.suspended || !!switchingMembership}
+                    aria-current={m.active ? "true" : undefined}
+                    className={`w-full rounded-xl border px-3 py-2.5 text-left transition-colors disabled:opacity-60 ${m.active ? "border-gold/50 bg-muted/50" : "border-border hover:bg-muted/50"}`}
+                  >
+                    <SchoolRow school={m} busy={switchingMembership === m.schoolId} />
+                  </button>
+                ))}
+                {mine?.canViewOverview && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenChange(false);
+                      setLocation("/dashboard/admin/schools");
+                    }}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-foreground/85 hover:bg-muted/50"
+                  >
+                    <LayoutGrid className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                    {t("schools.overview.title")}
+                  </button>
+                )}
+              </section>
+            )}
+
             {otherLinked.length > 0 && (
-              <div className="space-y-1">
+              <div className="space-y-1.5" data-testid="switcher-linked">
+                {memberships.length > 1 && <p className="sq-label text-muted-foreground">{t("schools.switcher.otherAccounts")}</p>}
                 {otherLinked.map((s) => (
                   <div
                     key={s.schoolId}
@@ -130,7 +177,7 @@ export function SchoolSwitcherDialog({
               </div>
             )}
 
-            {otherLinked.length === 0 && (
+            {otherLinked.length === 0 && memberships.length < 2 && (
               <p className="text-sm text-muted-foreground text-center py-4">
                 {t("layout.switcher.noneLinked")}
               </p>

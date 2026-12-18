@@ -973,6 +973,7 @@ function mapSchool(s: Record<string, unknown>) {
     customDomain: s.custom_domain ?? null,
     customDomainStatus: s.custom_domain_status ?? "unset",
     applicationsOpen: s.applications_open ?? false,
+    defaultLocale: s.default_locale ?? null,
     assignment_routing: s.assignment_routing ?? null,
     // Also expose camelCase aliases for backward compat
     primaryColor: s.primary_color,

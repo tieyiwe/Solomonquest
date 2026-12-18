@@ -17,7 +17,7 @@ import {
   type AuthAside,
 } from "@/components/public/AuthShell";
 import { useQueryClient } from "@tanstack/react-query";
-import { getGetMeQueryKey } from "@workspace/api-client-react";
+import { getGetMeQueryKey, getMe } from "@workspace/api-client-react";
 import { acceptInvite, PENDING_INVITE_KEY } from "@/lib/joinSchool";
 import { dashboardPathForRole } from "@/lib/roleHome";
 import { hasKey, t } from "@/i18n";
@@ -126,7 +126,11 @@ export default function AcceptInvitePage() {
 
       // The /auth/me profile cached at sign-in has no role/school yet;
       // without a refetch ProtectedRoute bounced the new user to "/".
-      await queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+      // Someone who already belonged to another school now has this one as
+      // their active school: drop everything cached for the previous one.
+      await queryClient.cancelQueries();
+      queryClient.clear();
+      await queryClient.fetchQuery({ queryKey: getGetMeQueryKey(), queryFn: () => getMe() }).catch(() => {});
 
       setSuccess(true);
       toast.success(t("auth.invite.welcomeToast", { school: invite.schoolName }));

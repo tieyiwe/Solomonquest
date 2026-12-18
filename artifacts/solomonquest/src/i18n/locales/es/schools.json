@@ -1,0 +1,47 @@
+{
+  "nav": {
+    "group": "Sus escuelas"
+  },
+  "switcher": {
+    "switched": "Ahora está en {{school}}.",
+    "failed": "No se pudo cambiar de escuela. Inténtelo de nuevo.",
+    "owner": "Propietario",
+    "suspended": "Suspendida",
+    "current": "Actual",
+    "open": "Cambiar de escuela (actual: {{school}})",
+    "yourSchools": "Sus escuelas",
+    "overviewHint": "Cifras de sus {{count}} escuelas",
+    "addSchool": "Añadir otra escuela",
+    "otherAccounts": "Otras cuentas en este dispositivo"
+  },
+  "overview": {
+    "title": "Todas mis escuelas",
+    "acrossSchools": "En sus {{count}} escuelas",
+    "currencyNote": "Los importes en monedas distintas se muestran por separado y nunca se suman.",
+    "transferOwnership": "Transferir la propiedad",
+    "goToDashboard": "Ir al panel",
+    "open": "Abrir {{school}}",
+    "description": "Cifras clave de las {{count}} escuelas que dirige, actualizadas a las {{time}}. La Analítica, la Actividad y la Contabilidad de cada escuela siguen separadas.",
+    "descriptionShort": "Cifras clave de cada escuela que dirige.",
+    "notEligibleTitle": "Esta página es para quienes dirigen varias escuelas",
+    "notEligibleBody": "Cuando administre dos o más escuelas, sus cifras aparecerán aquí una junto a otra. Puede solicitar otra escuela en cualquier momento.",
+    "loadFailed": "No se pudo cargar el resumen.",
+    "retry": "Reintentar",
+    "activityUnavailable": "Las cifras de usuarios activos aparecerán cuando se configure el registro de actividad de la plataforma.",
+    "perSchool": "Escuela por escuela"
+  },
+  "figures": {
+    "students": "Estudiantes",
+    "teachers": "Docentes",
+    "activeCourses": "Cursos activos",
+    "active7d": "Activos, últimos 7 días",
+    "activeSub": "Hoy {{today}} · 30 días {{month}}",
+    "onlineNow": "En línea ahora",
+    "pendingApplications": "Solicitudes por revisar",
+    "atRisk": "Estudiantes en riesgo",
+    "newEnrolments": "Nuevas matrículas este mes",
+    "collectedThisMonth": "Matrícula cobrada este mes",
+    "outstanding": "Saldo pendiente",
+    "newEnrolmentsShort": "Nuevas este mes"
+  }
+}

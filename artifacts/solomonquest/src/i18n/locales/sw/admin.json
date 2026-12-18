@@ -1645,7 +1645,13 @@
       "programs": "Ongeza programu",
       "programsHint": "Panga kozi katika kile familia zinaomba.",
       "payments": "Eleza jinsi ya kulipa ada",
-      "paymentsHint": "Maelezo ya benki au malipo mtandaoni."
+      "paymentsHint": "Maelezo ya benki au malipo mtandaoni.",
+      "language": "Chagua lugha ya shule",
+      "languageHint": "Inatumika kwenye barua pepe na akaunti mpya.",
+      "admissions": "Fungua udahili",
+      "admissionsHint": "Ruhusu familia kuomba kupitia ukurasa wa shule.",
+      "invite": "Waalike watu wako",
+      "inviteHint": "Walimu, wanafunzi na wazazi, mmoja mmoja au kutoka faili la CSV."
     },
     "setupDoneSr": "Imekamilika",
     "setupTodoSr": "Bado",

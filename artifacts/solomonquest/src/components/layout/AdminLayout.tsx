@@ -35,6 +35,7 @@ import {
   Library,
   Mail,
   Activity,
+  LayoutGrid,
 } from "lucide-react";
 import { TourOverlay, useTour } from "@/components/lazyOverlays";
 import { HelpCenter } from "@/components/lazyOverlays";
@@ -44,6 +45,8 @@ import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { FloatingDock, HeaderDock } from "@/components/layout/FloatingDock";
 import { NotificationBell } from "@/components/NotificationBell";
 import { StickyNotesLayer } from "@/components/notes/StickyNotesLayer";
+import { SchoolSwitcher } from "@/components/schools/SchoolSwitcher";
+import { useMySchools } from "@/lib/memberships";
 import {
   navIconActive,
   navIconIdle,
@@ -111,6 +114,7 @@ function useCurrentPlace(): { section: string | null; page: string | null } {
   const match = links
     .filter((l) => (l.href === "/dashboard/admin" ? location === l.href : location === l.href || location.startsWith(`${l.href}/`)))
     .sort((a, b) => b.href.length - a.href.length)[0];
+  if (location === "/dashboard/admin/schools") return { section: t("schools.nav.group"), page: t("schools.overview.title") };
   if (!match) return { section: null, page: null };
   if (SETTINGS_SUB_HREFS.includes(match.href) || match.href === "/dashboard/admin/settings") {
     return { section: t("nav.groups.school"), page: match.label };
@@ -186,9 +190,22 @@ function NavLinks({ onClose }: { onClose?: () => void }) {
   // Visual grouping only: every link in mainLinks still renders exactly once.
   const grouped = new Set(NAV_GROUPS.flatMap((g) => g.hrefs));
   const ungrouped = mainLinks.filter((l) => !grouped.has(l.href));
+  const { data: mySchools } = useMySchools();
+  const allSchoolsActive = location === "/dashboard/admin/schools";
 
   return (
     <nav aria-label={t("layout.adminNavigation")} className="flex flex-col gap-0.5 px-3 pb-3 pt-1">
+      {mySchools?.canViewOverview && (
+        <div className="flex flex-col gap-0.5">
+          <p className={navSectionLabel}>{t("schools.nav.group")}</p>
+          <Link href="/dashboard/admin/schools">
+            <button onClick={onClose} aria-current={allSchoolsActive ? "page" : undefined} className={navItemClass(allSchoolsActive)} data-testid="nav-all-schools">
+              <LayoutGrid className={allSchoolsActive ? navIconActive : navIconIdle} aria-hidden="true" />
+              <span className="truncate">{t("schools.overview.title")}</span>
+            </button>
+          </Link>
+        </div>
+      )}
       {NAV_GROUPS.map((group) => {
         const links = group.hrefs
           .map((href) => mainLinks.find((l) => l.href === href))
@@ -307,6 +324,8 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const { showTour, launchTour, closeTour } = useTour(user?.role as "admin" | "super_admin");
   const { primary: bottomNavPrimaryLinks, overflow: bottomNavOverflowLinks } = getBottomNav();
   const place = useCurrentPlace();
+  const { data: mySchools } = useMySchools();
+  const hasSeveralSchools = (mySchools?.schools.length ?? 0) > 1;
 
   return (
     <div className="min-h-screen bg-background flex">
@@ -351,10 +370,22 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             </SheetContent>
           </Sheet>
 
-          <div className="md:hidden flex items-center gap-2 min-w-0">
-            <SchoolLogoTile school={school} className="h-7 w-7" />
-            <span className="font-serif text-lg font-semibold leading-none truncate text-foreground">{school?.name || "SolomonQuest"}</span>
-          </div>
+          {hasSeveralSchools ? (
+            <SchoolSwitcher compact className="md:hidden" />
+          ) : (
+            <div className="md:hidden flex items-center gap-2 min-w-0">
+              <SchoolLogoTile school={school} className="h-7 w-7" />
+              <span className="font-serif text-lg font-semibold leading-none truncate text-foreground">{school?.name || "SolomonQuest"}</span>
+            </div>
+          )}
+
+          {/* Which school (for people in several) */}
+          {hasSeveralSchools && (
+            <div className="hidden md:flex items-center gap-4 min-w-0 shrink">
+              <SchoolSwitcher />
+              <span aria-hidden="true" className="h-6 w-px bg-border" />
+            </div>
+          )}
 
           {/* Where you are */}
           <div className="hidden md:flex items-center gap-2.5 min-w-0 text-sm" data-testid="admin-place">

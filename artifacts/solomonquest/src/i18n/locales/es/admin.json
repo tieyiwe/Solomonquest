@@ -1645,7 +1645,13 @@
       "programs": "Agrega un programa",
       "programsHint": "Agrupa cursos en lo que eligen las familias.",
       "payments": "Explica cómo pagar la matrícula",
-      "paymentsHint": "Datos bancarios o pago en línea."
+      "paymentsHint": "Datos bancarios o pago en línea.",
+      "language": "Elija el idioma de la escuela",
+      "languageHint": "Se usa en los correos y en las cuentas nuevas.",
+      "admissions": "Abra las admisiones",
+      "admissionsHint": "Permita que las familias soliciten plaza en la página de la escuela.",
+      "invite": "Invite a su comunidad",
+      "inviteHint": "Docentes, estudiantes y familias, uno a uno o desde un archivo CSV."
     },
     "setupDoneSr": "Listo",
     "setupTodoSr": "Pendiente",

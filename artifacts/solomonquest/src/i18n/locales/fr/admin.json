@@ -1645,7 +1645,13 @@
       "programs": "Ajoutez un programme",
       "programsHint": "Regroupez les cours dans ce que choisissent les familles.",
       "payments": "Expliquez comment régler les frais",
-      "paymentsHint": "Coordonnées bancaires ou paiement en ligne."
+      "paymentsHint": "Coordonnées bancaires ou paiement en ligne.",
+      "language": "Choisissez la langue de l'école",
+      "languageHint": "Utilisée pour les e-mails et les nouveaux comptes.",
+      "admissions": "Ouvrez les admissions",
+      "admissionsHint": "Permettez aux familles de postuler sur la page de l'école.",
+      "invite": "Invitez votre communauté",
+      "inviteHint": "Enseignants, élèves et parents, un par un ou depuis un fichier CSV."
     },
     "setupDoneSr": "Terminé",
     "setupTodoSr": "À faire",

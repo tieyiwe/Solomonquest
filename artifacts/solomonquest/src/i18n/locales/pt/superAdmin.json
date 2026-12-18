@@ -361,5 +361,10 @@
     "deleting": "Excluindo…",
     "done": "{{name}} foi excluída definitivamente.",
     "failed": "Não foi possível excluir a escola. Nada foi alterado."
-  }
+  },
+  "requestStudents_one": "{{count}} aluno",
+  "requestStudents_other": "{{count}} alunos",
+  "approveSchoolName": "Nome da escola",
+  "approveSchoolSlug": "Endereço na web",
+  "approveSlugAuto": "Deixe vazio para gerar a partir do nome"
 }

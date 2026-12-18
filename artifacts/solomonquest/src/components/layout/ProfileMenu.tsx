@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "wouter";
 import { SchoolSwitcherDialog } from "@/components/SchoolSwitcherDialog";
+import { useMySchools } from "@/lib/memberships";
+import { getLinkedSchools } from "@/lib/schoolSwitch";
 import { LanguageMenuItems, ThemeMenuItems } from "@/components/ThemeMenuItems";
 import { roleLabel } from "@/lib/roleHome";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -38,7 +40,10 @@ export function ProfileMenu() {
 
   const initials = getInitials(user?.firstName, user?.lastName);
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || t("layout.user");
-  const canSwitchSchools = user?.role === "admin" || user?.role === "staff";
+  const { data: mySchools } = useMySchools();
+  // Anyone in 2+ schools; admins/staff also reach "log in to another account" here.
+  const canSwitchSchools =
+    (mySchools?.schools.length ?? 0) > 1 || user?.role === "admin" || user?.role === "staff" || getLinkedSchools().length > 0;
 
   return (
     <>
@@ -109,7 +114,7 @@ export function ProfileMenu() {
         )}
 
         {canSwitchSchools && (
-          <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => setSwitcherOpen(true)}>
+          <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => setSwitcherOpen(true)} data-testid="menu-switch-school">
             <Building2 className="h-4 w-4 text-muted-foreground" />
             <span>{t("layout.switchSchool")}</span>
           </DropdownMenuItem>

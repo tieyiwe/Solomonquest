@@ -239,7 +239,7 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   // one (their account, and their other schools' records, stay). A school
   // admin can never delete an account another school relies on.
   if (role !== "super_admin" && req.schoolId) {
-    const memberships = await listMemberships(id).catch(() => []);
+    const memberships = await listMemberships(id).catch(() => [] as Awaited<ReturnType<typeof listMemberships>>);
     if (memberships.some((m) => m.schoolId !== req.schoolId)) {
       try {
         await removeMembership(id, req.schoolId);

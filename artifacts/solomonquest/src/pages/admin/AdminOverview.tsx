@@ -299,15 +299,29 @@ export default function AdminOverview() {
     [courses.data],
   );
 
+  const schoolRec = school as Record<string, unknown> | undefined;
   const setup = [
-    { key: "branding", done: !!schoolLogoUrl(school as Record<string, unknown> | undefined), href: "/dashboard/admin/branding", loading: !school },
-    { key: "terms", done: (terms.data?.length ?? 0) > 0, href: "/dashboard/admin/terms", loading: terms.isLoading },
+    { key: "branding", done: !!schoolLogoUrl(schoolRec), href: "/dashboard/admin/branding", loading: !school },
+    {
+      key: "language",
+      done: !!(schoolRec?.defaultLocale ?? (user as { schoolDefaultLocale?: string | null } | null)?.schoolDefaultLocale),
+      href: "/dashboard/admin/settings",
+      loading: !school,
+    },
     { key: "programs", done: (programs.data?.length ?? 0) > 0, href: "/dashboard/admin/programs", loading: programs.isLoading },
+    { key: "terms", done: (terms.data?.length ?? 0) > 0, href: "/dashboard/admin/terms", loading: terms.isLoading },
+    { key: "admissions", done: !!schoolRec?.applicationsOpen, href: "/dashboard/admin/admissions/settings", loading: !school },
     {
       key: "payments",
       done: !!(overdue.data?.hasPaymentInstructions || overdue.data?.onlinePayments),
       href: "/dashboard/admin/accounting?tab=settings",
       loading: overdue.isLoading,
+    },
+    {
+      key: "invite",
+      done: (stats.data?.totalTeachers ?? 0) + (stats.data?.totalStudents ?? 0) > 0,
+      href: "/dashboard/admin/users",
+      loading: stats.isLoading,
     },
   ];
   const setupKnown = setup.every((s) => !s.loading);
@@ -372,6 +386,54 @@ export default function AdminOverview() {
             </Button>
           </div>
         </header>
+
+        {/* Setup: first thing a new school sees, until every step is done */}
+        {showSetup && (
+          <section className="sq-card overflow-hidden" aria-labelledby="setup-heading" data-testid="dash-setup">
+            <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,18rem)_1fr] lg:gap-10">
+              <div>
+                <p className="sq-label text-muted-foreground">{t("admin.dash.setupEyebrow")}</p>
+                <h2 id="setup-heading" className="mt-2 font-serif text-2xl font-semibold leading-tight text-foreground">
+                  {t("admin.dash.setupTitle")}
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground">{t("admin.dash.setupProgress", { done: setupDone, total: setup.length })}</p>
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                  <div className="h-full rounded-full bg-gold transition-[width] duration-500" style={{ width: `${(setupDone / setup.length) * 100}%` }} />
+                </div>
+              </div>
+              <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {setup.map((s) => (
+                  <li key={s.key}>
+                    <Link
+                      href={s.href}
+                      className={cn(
+                        "group flex h-full items-start gap-3 rounded-xl border px-4 py-3 transition-colors",
+                        s.done ? "border-border/60 bg-muted/30" : "border-border bg-card hover:border-foreground/25 hover:bg-muted/40",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+                          s.done ? "border-success bg-success text-success-foreground" : "border-border",
+                        )}
+                        aria-hidden="true"
+                      >
+                        {s.done && <Check className="h-3 w-3" />}
+                      </span>
+                      <span className="min-w-0">
+                        <span className={cn("block text-sm font-medium", s.done ? "text-muted-foreground line-through decoration-muted-foreground/40" : "text-foreground")}>
+                          {t(`admin.dash.setup.${s.key}`)}
+                        </span>
+                        {!s.done && <span className="mt-0.5 block text-xs text-muted-foreground">{t(`admin.dash.setup.${s.key}Hint`)}</span>}
+                        <span className="sr-only">{s.done ? t("admin.dash.setupDoneSr") : t("admin.dash.setupTodoSr")}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+        )}
 
         {/* ── What needs you today ── */}
         <section aria-labelledby="needs-heading" className="space-y-5">
@@ -550,53 +612,6 @@ export default function AdminOverview() {
             )}
           </div>
 
-          {/* Setup */}
-          {showSetup && (
-            <section className="sq-card overflow-hidden" aria-labelledby="setup-heading" data-testid="dash-setup">
-              <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,18rem)_1fr] lg:gap-10">
-                <div>
-                  <p className="sq-label text-muted-foreground">{t("admin.dash.setupEyebrow")}</p>
-                  <h3 id="setup-heading" className="mt-2 font-serif text-2xl font-semibold leading-tight text-foreground">
-                    {t("admin.dash.setupTitle")}
-                  </h3>
-                  <p className="mt-2 text-sm text-muted-foreground">{t("admin.dash.setupProgress", { done: setupDone, total: setup.length })}</p>
-                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                    <div className="h-full rounded-full bg-gold transition-[width] duration-500" style={{ width: `${(setupDone / setup.length) * 100}%` }} />
-                  </div>
-                </div>
-                <ol className="grid gap-2 sm:grid-cols-2">
-                  {setup.map((s) => (
-                    <li key={s.key}>
-                      <Link
-                        href={s.href}
-                        className={cn(
-                          "group flex h-full items-start gap-3 rounded-xl border px-4 py-3 transition-colors",
-                          s.done ? "border-border/60 bg-muted/30" : "border-border bg-card hover:border-foreground/25 hover:bg-muted/40",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
-                            s.done ? "border-success bg-success text-success-foreground" : "border-border",
-                          )}
-                          aria-hidden="true"
-                        >
-                          {s.done && <Check className="h-3 w-3" />}
-                        </span>
-                        <span className="min-w-0">
-                          <span className={cn("block text-sm font-medium", s.done ? "text-muted-foreground line-through decoration-muted-foreground/40" : "text-foreground")}>
-                            {t(`admin.dash.setup.${s.key}`)}
-                          </span>
-                          {!s.done && <span className="mt-0.5 block text-xs text-muted-foreground">{t(`admin.dash.setup.${s.key}Hint`)}</span>}
-                          <span className="sr-only">{s.done ? t("admin.dash.setupDoneSr") : t("admin.dash.setupTodoSr")}</span>
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </section>
-          )}
         </section>
 
         {/* ── Key numbers ── */}

@@ -361,5 +361,10 @@
     "deleting": "Deleting…",
     "done": "{{name}} was deleted permanently.",
     "failed": "Couldn't delete the school. Nothing was changed."
-  }
+  },
+  "requestStudents_one": "{{count}} student",
+  "requestStudents_other": "{{count}} students",
+  "approveSchoolName": "School name",
+  "approveSchoolSlug": "Web address",
+  "approveSlugAuto": "Leave empty to use one made from the name"
 }

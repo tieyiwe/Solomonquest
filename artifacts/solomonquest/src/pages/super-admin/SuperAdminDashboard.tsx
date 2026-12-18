@@ -164,6 +164,11 @@ interface SchoolRequest {
   status: "pending" | "approved" | "rejected";
   reviewNotes: string | null;
   createdAt: string;
+  requestedSlug?: string | null;
+  country?: string | null;
+  website?: string | null;
+  expectedStudents?: number | null;
+  defaultLocale?: string | null;
 }
 
 interface SchoolUsage {
@@ -316,6 +321,8 @@ export default function SuperAdminDashboard() {
   const [schoolRequestsLoading, setSchoolRequestsLoading] = useState(false);
   const [approveSchoolRequestDialog, setApproveSchoolRequestDialog] = useState<SchoolRequest | null>(null);
   const [approvingSchoolRequest, setApprovingSchoolRequest] = useState(false);
+  const [approveName, setApproveName] = useState("");
+  const [approveSlug, setApproveSlug] = useState("");
   const [rejectSchoolRequestDialog, setRejectSchoolRequestDialog] = useState<SchoolRequest | null>(null);
   const [rejectSchoolRequestNotes, setRejectSchoolRequestNotes] = useState("");
   const [rejectingSchoolRequest, setRejectingSchoolRequest] = useState(false);
@@ -337,12 +344,15 @@ export default function SuperAdminDashboard() {
     if (!approveSchoolRequestDialog) return;
     setApprovingSchoolRequest(true);
     try {
-      const res = await apiFetch(`/api/school-requests/${approveSchoolRequestDialog.id}/approve`, { method: "POST" });
+      const res = await apiFetch(`/api/school-requests/${approveSchoolRequestDialog.id}/approve`, {
+        method: "POST",
+        body: JSON.stringify({ name: approveName.trim() || undefined, slug: approveSlug.trim() || undefined }),
+      });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || t("superAdmin.failedToApprove"));
       }
-      toast.success(t("superAdmin.t.schoolCreated", { name: approveSchoolRequestDialog.suggestedSchoolName }));
+      toast.success(t("superAdmin.t.schoolCreated", { name: approveName.trim() || approveSchoolRequestDialog.suggestedSchoolName }));
       setApproveSchoolRequestDialog(null);
       fetchSchoolRequests();
     } catch (err: any) {
@@ -1511,7 +1521,24 @@ export default function SuperAdminDashboard() {
                   <tbody>
                     {schoolRequests.map((r) => (
                       <tr key={r.id} className="border-b border-border/60 hover:bg-muted/30 align-top">
-                        <td className="px-4 py-3 text-foreground font-medium">{r.suggestedSchoolName}</td>
+                        <td className="px-4 py-3 text-foreground">
+                          <p className="font-medium">{r.suggestedSchoolName}</p>
+                          {r.requestedSlug && <p className="mt-0.5 font-mono text-xs text-muted-foreground">/{r.requestedSlug}</p>}
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {[
+                              r.country,
+                              r.expectedStudents != null ? t("superAdmin.requestStudents", { count: r.expectedStudents }) : null,
+                              r.defaultLocale ? r.defaultLocale.toUpperCase() : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                          {r.website && (
+                            <a href={r.website} target="_blank" rel="noreferrer noopener" className="text-xs text-primary hover:underline break-all">
+                              {r.website}
+                            </a>
+                          )}
+                        </td>
                         <td className="px-4 py-3 text-foreground/80">{r.requesterName}</td>
                         <td className="px-4 py-3 text-foreground/80">
                           <div className="flex flex-col gap-0.5">
@@ -1534,7 +1561,11 @@ export default function SuperAdminDashboard() {
                               <Button
                                 size="sm"
                                 className="h-7 text-xs bg-success hover:bg-success/90 text-success-foreground"
-                                onClick={() => setApproveSchoolRequestDialog(r)}
+                                onClick={() => {
+                                  setApproveName(r.suggestedSchoolName);
+                                  setApproveSlug(r.requestedSlug ?? "");
+                                  setApproveSchoolRequestDialog(r);
+                                }}
                               >
                                 {t("superAdmin.approve")}
                               </Button>
@@ -2631,6 +2662,27 @@ export default function SuperAdminDashboard() {
               name: <strong>{approveSchoolRequestDialog?.requesterName}</strong>,
             })}
           </p>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <label htmlFor="approve-name" className="text-xs font-medium text-muted-foreground">{t("superAdmin.approveSchoolName")}</label>
+              <input
+                id="approve-name"
+                value={approveName}
+                onChange={(e) => setApproveName(e.target.value)}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="approve-slug" className="text-xs font-medium text-muted-foreground">{t("superAdmin.approveSchoolSlug")}</label>
+              <input
+                id="approve-slug"
+                value={approveSlug}
+                onChange={(e) => setApproveSlug(e.target.value.toLowerCase())}
+                placeholder={t("superAdmin.approveSlugAuto")}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-sm"
+              />
+            </div>
+          </div>
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setApproveSchoolRequestDialog(null)}>
               {t("superAdmin.cancel")}

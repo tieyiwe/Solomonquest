@@ -361,5 +361,10 @@
     "deleting": "Eliminando…",
     "done": "{{name}} se eliminó definitivamente.",
     "failed": "No se pudo eliminar la escuela. No se cambió nada."
-  }
+  },
+  "requestStudents_one": "{{count}} estudiante",
+  "requestStudents_other": "{{count}} estudiantes",
+  "approveSchoolName": "Nombre de la escuela",
+  "approveSchoolSlug": "Dirección web",
+  "approveSlugAuto": "Déjelo vacío para crearla a partir del nombre"
 }

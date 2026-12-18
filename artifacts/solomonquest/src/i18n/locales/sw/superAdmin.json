@@ -361,5 +361,10 @@
     "deleting": "Inafuta…",
     "done": "{{name}} imefutwa kabisa.",
     "failed": "Imeshindwa kufuta shule. Hakuna kilichobadilishwa."
-  }
+  },
+  "requestStudents_one": "mwanafunzi {{count}}",
+  "requestStudents_other": "wanafunzi {{count}}",
+  "approveSchoolName": "Jina la shule",
+  "approveSchoolSlug": "Anwani ya wavuti",
+  "approveSlugAuto": "Acha wazi ili itengenezwe kutoka kwa jina"
 }
