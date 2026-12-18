@@ -22,3 +22,57 @@ export function statusText(status: string): string {
   if (isEnglish() || !STATUSES.has(s)) return status;
   return t(`admin.status.${s}`);
 }
+
+/** Audit log actions with a translated name (admin.audit.actions.*). */
+const AUDIT_ACTIONS = new Set([
+  "user_role_changed",
+  "user_password_reset_sent",
+  "user_password_set_by_admin",
+  "invitation_sent",
+  "deletion_requested",
+  "advanced_setting_updated",
+  // Everything a school's own people are logged doing (they read as English
+  // words in every language before).
+  "login",
+  "logout",
+  "user_deleted",
+  "user_removed_from_school",
+  "user_school_switched",
+  "program_deleted",
+  "program_restored",
+  "course_deleted",
+  "assignment_deleted",
+  "quiz_deleted",
+  "prior_grade_created",
+  "prior_grade_updated",
+  "prior_grade_deleted",
+  "prior_grades_exported",
+  "bulk_import_students",
+  "bulk_import_prior_grades",
+  "zelle_payment_confirmed",
+  "zelle_payment_rejected",
+  "zelle_settings_updated",
+  "applications_account_link_copied",
+  "applications_student_moved_school",
+  "bulk_users_delete",
+  "bulk_users_role",
+  "bulk_users_program",
+  "bulk_users_course",
+  "bulk_invitations_delete",
+  "bulk_invitations_archive",
+  "bulk_invitations_send",
+  "bulk_applications_status",
+  "bulk_courses_update",
+  "bulk_submissions_grade",
+  "bulk_assignments_extensions",
+]);
+
+/**
+ * An audit-log action's translated name, or null for an action without one
+ * (callers humanize it). The Audit log page keeps the stored wording in
+ * English; pass inEnglish to use the English names too.
+ */
+export function auditActionLabel(action: string, { inEnglish = false }: { inEnglish?: boolean } = {}): string | null {
+  const key = action.replace(/\./g, "_");
+  return (inEnglish || !isEnglish()) && AUDIT_ACTIONS.has(key) ? t(`admin.audit.actions.${key}`) : null;
+}

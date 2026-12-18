@@ -12,6 +12,16 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -408,14 +418,16 @@ export function QuestionCard({
 
 interface CreateQuizFormProps {
   courses: Course[];
+  /** The course picked in the list on the left: the form starts on it. */
+  defaultCourseId?: string;
   onCreated: (quiz: Quiz) => void;
   onCancel: () => void;
 }
 
-function CreateQuizForm({ courses, onCreated, onCancel }: CreateQuizFormProps) {
+function CreateQuizForm({ courses, defaultCourseId, onCreated, onCancel }: CreateQuizFormProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [courseId, setCourseId] = useState("");
+  const [courseId, setCourseId] = useState(defaultCourseId ?? "");
   const [timeLimitMinutes, setTimeLimitMinutes] = useState<string>("");
   const [attemptLimit, setAttemptLimit] = useState<string>("1");
   const [releaseScoresImmediately, setReleaseScoresImmediately] = useState(true);
@@ -448,16 +460,14 @@ function CreateQuizForm({ courses, onCreated, onCancel }: CreateQuizFormProps) {
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
+        // Not created: say so. Any other failure used to fall through to
+        // "Quiz created" with a made-up quiz that no question could be saved to.
         const body = await res.json().catch(() => ({}));
-        const scheduleMsg = scheduleApiError(body);
-        if (scheduleMsg) { toast.error(scheduleMsg); return; }
+        toast.error(scheduleApiError(body) ?? body.error ?? t("quiz.builder.createError"));
+        return;
       }
-      const data = res.ok ? await res.json() : null;
-      const quiz: Quiz = data?.quiz ?? data ?? {
-        id: makeId(),
-        ...payload,
-        is_published: false,
-      };
+      const data = await res.json();
+      const quiz: Quiz = data?.quiz ?? data;
       toast.success(t("quiz.builder.created"));
       onCreated(quiz);
     } catch {
@@ -891,15 +901,18 @@ function QuizScheduleCard({ quiz, onSaved }: { quiz: Quiz; onSaved: (quiz: Quiz)
 interface QuizDetailProps {
   quiz: Quiz;
   onPublished: (quiz: Quiz) => void;
+  onDeleted: (quizId: string) => void;
 }
 
-function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
+function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loadingQuestions, setLoadingQuestions] = useState(true);
   const [activeTab, setActiveTab] = useState<"questions" | "attempts" | "analytics">("questions");
   const [publishing, setPublishing] = useState(false);
   const [addingType, setAddingType] = useState<QuestionType | null>(null);
   const [savingQuestion, setSavingQuestion] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     setLoadingQuestions(true);
@@ -990,22 +1003,51 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
 
   const deleteQuestion = async (index: number) => {
     const q = questions[index];
-    setQuestions((prev) => prev.filter((_, i) => i !== index));
+    setQuestions((prev) => prev.filter((x) => x.id !== q.id));
     try {
-      await apiFetch(`/api/quizzes/${quiz.id}/questions/${q.id}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/quizzes/${quiz.id}/questions/${q.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(String(res.status));
     } catch {
-      // ignore
+      // Still on the server: show it again (it used to vanish until a reload).
+      setQuestions((prev) => (prev.some((x) => x.id === q.id) ? prev : [...prev.slice(0, index), q, ...prev.slice(index)]));
+      toast.error(t("quiz.builder.deleteQuestionError"));
     }
   };
 
-  const moveQuestion = (index: number, direction: "up" | "down") => {
+  // The arrows only reordered the screen: the order was never saved, so
+  // students (and the teacher, after a reload) got the old order.
+  const moveQuestion = async (index: number, direction: "up" | "down") => {
+    const target = direction === "up" ? index - 1 : index + 1;
+    if (target < 0 || target >= questions.length) return;
+    const before = questions;
     const arr = [...questions];
-    if (direction === "up" && index > 0) {
-      [arr[index - 1], arr[index]] = [arr[index], arr[index - 1]];
-    } else if (direction === "down" && index < arr.length - 1) {
-      [arr[index], arr[index + 1]] = [arr[index + 1], arr[index]];
-    }
+    [arr[index], arr[target]] = [arr[target], arr[index]];
     setQuestions(arr);
+    try {
+      const res = await apiFetch(`/api/quizzes/${quiz.id}/questions/order`, {
+        method: "PUT",
+        body: JSON.stringify({ questionIds: arr.map((q) => q.id) }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+    } catch {
+      setQuestions(before);
+      toast.error(t("quiz.builder.orderError"));
+    }
+  };
+
+  const deleteQuiz = async () => {
+    setDeleting(true);
+    try {
+      const res = await apiFetch(`/api/quizzes/${quiz.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(String(res.status));
+      toast.success(t("quiz.builder.deleteQuizDone", { title: quiz.title }));
+      setConfirmDelete(false);
+      onDeleted(quiz.id);
+    } catch {
+      toast.error(t("quiz.builder.deleteQuizError"));
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const tabs = [
@@ -1042,13 +1084,48 @@ function QuizDetail({ quiz, onPublished }: QuizDetailProps) {
             <ScheduleLine availableFrom={quiz.available_from} dueDate={quiz.due_date} />
           </div>
         </div>
-        {!quiz.is_published && (
-          <Button onClick={handlePublish} disabled={publishing} className="shrink-0">
-            {publishing && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            {t("course.detail.publish")}
+        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          {!quiz.is_published && (
+            <Button onClick={handlePublish} disabled={publishing}>
+              {publishing && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {t("course.detail.publish")}
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            className="text-destructive hover:text-destructive hover:bg-destructive/10"
+            onClick={() => setConfirmDelete(true)}
+            data-testid="quiz-delete"
+          >
+            <Trash2 className="h-4 w-4 mr-2" />
+            {t("quiz.builder.deleteQuiz")}
           </Button>
-        )}
+        </div>
       </div>
+
+      <AlertDialog open={confirmDelete} onOpenChange={(o) => !deleting && setConfirmDelete(o)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("quiz.builder.deleteQuizTitle", { title: quiz.title })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("quiz.builder.deleteQuizBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                void deleteQuiz();
+              }}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="quiz-delete-confirm"
+            >
+              {deleting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {t("common.delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <div className="flex flex-wrap gap-1 bg-muted/50 p-1 rounded-lg w-fit max-w-full">
         {tabs.map(({ key, label, icon: Icon }) => (
@@ -1206,6 +1283,11 @@ export default function TeacherQuizBuilder() {
     setSelectedQuiz(updated);
   };
 
+  const handleDeleted = (quizId: string) => {
+    setQuizzes((prev) => prev.filter((q) => q.id !== quizId));
+    setSelectedQuiz(null);
+  };
+
   return (
     <TeacherLayout>
       <div className="space-y-4">
@@ -1320,6 +1402,7 @@ export default function TeacherQuizBuilder() {
             {showCreateForm ? (
               <CreateQuizForm
                 courses={courses}
+                defaultCourseId={selectedCourseId}
                 onCreated={handleQuizCreated}
                 onCancel={() => setShowCreateForm(false)}
               />
@@ -1328,6 +1411,7 @@ export default function TeacherQuizBuilder() {
                 key={selectedQuiz.id}
                 quiz={selectedQuiz}
                 onPublished={handlePublished}
+                onDeleted={handleDeleted}
               />
             ) : (
               <div className="flex flex-col items-center justify-center h-64 text-muted-foreground border border-dashed rounded-xl">

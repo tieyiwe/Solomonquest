@@ -57,7 +57,8 @@
     "busy": "Cette action est déjà en cours. Attendez la fin.",
     "rate_limited": "Trop d'actions groupées. Patientez quelques minutes et réessayez.",
     "stopped": "Arrêté avant celui-ci",
-    "program_deleted": "Ce programme se trouve dans Programmes supprimés. Restaurez-le d'abord."
+    "program_deleted": "Ce programme se trouve dans Programmes supprimés. Restaurez-le d'abord.",
+    "has_payment_records": "A des paiements enregistrés dans la Comptabilité. Supprimez cet élève individuellement pour confirmer."
   },
   "users": {
     "barLabel": "Actions groupées pour les personnes",

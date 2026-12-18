@@ -38,6 +38,13 @@ export function NotesProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     if (!user) return;
+    // Notes belong to a school: an account without one (super admin,
+    // platform supervisor) has none, and asking only got a 400.
+    if (!user.schoolId) {
+      setNotes([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await authedFetch("/api/notes");
@@ -56,9 +63,9 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-    // Keyed on the id, not the profile object: a profile refetch (e.g. after
-    // an avatar change) must not reload every note.
-  }, [user?.id]);
+    // Keyed on the id and school, not the profile object: a profile refetch
+    // (e.g. after an avatar change) must not reload every note.
+  }, [user?.id, user?.schoolId]);
 
   useEffect(() => {
     refresh();
@@ -174,8 +181,16 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     if (timer) clearTimeout(timer);
     timersRef.current.delete(id);
     pendingRef.current.delete(id);
+    const removed = notesRef.current.find((n) => n.id === id);
     setNotes((prev) => prev.filter((n) => n.id !== id));
-    await authedFetch(`/api/notes/${id}`, { method: "DELETE" });
+    try {
+      const res = await authedFetch(`/api/notes/${id}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 404) throw new Error(String(res.status));
+    } catch {
+      // Not deleted: bring it back (it used to vanish until the next load).
+      if (removed) setNotes((prev) => (prev.some((n) => n.id === id) ? prev : [removed, ...prev]));
+      toast.error(t("notes.deleteFailed"));
+    }
   }, []);
 
   return (

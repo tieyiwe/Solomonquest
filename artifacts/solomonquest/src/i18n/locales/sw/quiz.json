@@ -110,7 +110,14 @@
       "blank_question": "Kila swali linahitaji maandishi kabla ya kuchapisha.",
       "missing_answer": "Weka jibu sahihi kwa kila swali la kuchagua, kweli/si kweli na la kujaza nafasi.",
       "missing_options": "Maswali ya kuchagua yanahitaji angalau machaguo mawili."
-    }
+    },
+    "orderError": "Imeshindwa kuhifadhi mpangilio mpya wa maswali. Jaribu tena.",
+    "deleteQuestionError": "Imeshindwa kufuta swali. Jaribu tena.",
+    "deleteQuiz": "Futa jaribio",
+    "deleteQuizTitle": "Futa \"{{title}}\"?",
+    "deleteQuizBody": "Jaribio, maswali yake na majaribio yote ya wanafunzi pamoja na alama zao yatafutwa. Hili haliwezi kutenduliwa.",
+    "deleteQuizDone": "\"{{title}}\" limefutwa",
+    "deleteQuizError": "Imeshindwa kufuta jaribio. Jaribu tena."
   },
   "attempts": {
     "tab": "Majaribio na usahihishaji",

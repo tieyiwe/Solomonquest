@@ -57,7 +57,8 @@
     "busy": "Esta acción ya está en curso. Espera a que termine.",
     "rate_limited": "Demasiadas acciones masivas. Espera unos minutos y vuelve a intentarlo.",
     "stopped": "Detenido antes de este",
-    "program_deleted": "Este programa está en Programas eliminados. Restáuralo primero."
+    "program_deleted": "Este programa está en Programas eliminados. Restáuralo primero.",
+    "has_payment_records": "Tiene pagos registrados en Contabilidad. Elimina a este estudiante por separado para confirmar."
   },
   "users": {
     "barLabel": "Acciones masivas para personas",

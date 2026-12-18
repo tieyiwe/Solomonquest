@@ -303,6 +303,28 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
     }
   }
 
+  // Money recorded in Accounting is the school's books, but purge_user takes
+  // a student's ledger entries with them (and the dialog said shared records
+  // stay): payments silently vanished from revenue and exports. Ask first;
+  // the admin confirms with confirmPayments: true. Voided entries don't count.
+  if (String(target.role) === "student" && (req.body as { confirmPayments?: unknown } | undefined)?.confirmPayments !== true) {
+    const { count: payments, error: ledgerError } = await supabaseAdmin
+      .from("tuition_ledger_entries")
+      .select("id", { count: "exact", head: true })
+      .eq("student_id", id)
+      .eq("school_id", target.school_id ?? "")
+      .in("kind", ["payment", "refund"])
+      .is("voided_at", null);
+    if (!ledgerError && (payments ?? 0) > 0) {
+      res.status(409).json({
+        code: "has_payment_records",
+        count: payments,
+        error: `This student has ${payments} payment record(s) in Accounting. Deleting the student also deletes them from your books.`,
+      });
+      return;
+    }
+  }
+
   const { data, error } = await supabaseAdmin.rpc("purge_user", { p_user: id });
   if (error) {
     const missing = /function .*purge_user|does not exist/i.test(error.message);

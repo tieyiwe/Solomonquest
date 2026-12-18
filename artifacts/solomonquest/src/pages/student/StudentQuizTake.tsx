@@ -533,6 +533,8 @@ export default function StudentQuizTake() {
             ? t("student.quiz.noAttemptsLeft")
             : body?.code === "not_open_yet"
             ? t("assignment.schedule.quizLockedUntil", { date: formatScheduleDate(body.opensAt) })
+            : body?.code === "no_questions"
+            ? t("student.quiz.noQuestions")
             : res.status === 403
             ? t("student.quiz.locked")
             : t("student.quiz.startFailed")

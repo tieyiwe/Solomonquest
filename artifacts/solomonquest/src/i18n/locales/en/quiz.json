@@ -110,7 +110,14 @@
       "blank_question": "Every question needs text before publishing.",
       "missing_answer": "Mark the correct answer on every multiple choice, true/false and fill-in-the-blank question.",
       "missing_options": "Multiple choice questions need at least two answer choices."
-    }
+    },
+    "orderError": "Couldn't save the new question order. Try again.",
+    "deleteQuestionError": "Couldn't delete the question. Try again.",
+    "deleteQuiz": "Delete quiz",
+    "deleteQuizTitle": "Delete \"{{title}}\"?",
+    "deleteQuizBody": "The quiz, its questions and every student attempt and score on it are deleted. This can't be undone.",
+    "deleteQuizDone": "\"{{title}}\" deleted",
+    "deleteQuizError": "Couldn't delete the quiz. Try again."
   },
   "attempts": {
     "tab": "Attempts & marking",

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import PageHeader from "@/components/layout/PageHeader";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
+import { apiJson } from "@/lib/apiClient";
 
 interface NotificationItem {
   id: string;
@@ -40,9 +41,9 @@ function NotificationsList() {
   const fetchAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch("/api/notifications?limit=50");
-      if (!res.ok) throw new Error(t("notifications.loadFailed"));
-      const data = await res.json();
+      // Signed-in calls: these went out without the bearer token, so the
+      // page always answered 401 ("couldn't load") and nothing was marked read.
+      const data = await apiJson<NotificationItem[]>("/api/notifications?limit=50");
       setNotifications(data ?? []);
     } catch {
       toast.error(t("notifications.loadFailed"));
@@ -57,7 +58,7 @@ function NotificationsList() {
 
   const markAllRead = async () => {
     try {
-      await fetch("/api/notifications/read-all", { method: "PUT" });
+      await apiJson("/api/notifications/read-all", { method: "PUT" });
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     } catch {
       toast.error(t("notifications.markFailed"));
@@ -67,7 +68,7 @@ function NotificationsList() {
   const handleClick = async (notif: NotificationItem) => {
     if (!notif.read) {
       setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n)));
-      fetch(`/api/notifications/${notif.id}/read`, { method: "PUT" }).catch(() => {});
+      apiJson(`/api/notifications/${notif.id}/read`, { method: "PUT" }).catch(() => {});
     }
     if (notif.link) navigate(notif.link);
   };

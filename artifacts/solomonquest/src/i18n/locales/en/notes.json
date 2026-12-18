@@ -26,5 +26,7 @@
   "shareFailed": "Failed to share note",
   "createFailed": "Failed to create note — check your connection and try again.",
   "createFailedStatus": "Failed to create note ({{status}})",
-  "saveFailed": "Couldn't save your note. We'll retry when you keep typing."
+  "saveFailed": "Couldn't save your note. We'll retry when you keep typing.",
+  "deleteFailed": "Couldn't delete the note. Try again.",
+  "unshareFailed": "Couldn't stop sharing the note. Try again."
 }

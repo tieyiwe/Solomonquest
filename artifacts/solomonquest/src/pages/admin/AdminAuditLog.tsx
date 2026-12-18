@@ -26,7 +26,7 @@ import { Link } from "wouter";
 import { EmptyState } from "@/components/common/States";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
-import { isEnglish, roleText } from "./i18nHelpers";
+import { auditActionLabel, isEnglish, roleText } from "./i18nHelpers";
 import { BackLink } from "@/components/layout/BackLink";
 
 interface AuditEntry {
@@ -53,18 +53,11 @@ async function apiFetch(path: string) {
   });
 }
 
-const KNOWN_ACTIONS = new Set([
-  "user_role_changed",
-  "user_password_reset_sent",
-  "user_password_set_by_admin",
-  "invitation_sent",
-  "deletion_requested",
-  "advanced_setting_updated",
-]);
+
 
 function actionLabel(action: string) {
-  const key = action.replace(/\./g, "_");
-  if (!isEnglish() && KNOWN_ACTIONS.has(key)) return t(`admin.audit.actions.${key}`);
+  const known = auditActionLabel(action);
+  if (known) return known;
   return action
     .split(".")
     .join(" ")

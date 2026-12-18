@@ -256,7 +256,11 @@
       "done": "Listo",
       "showSummary": "Resumen de la admisión",
       "summaryFailed": "No se pudo cargar el resumen de la admisión"
-    }
+    },
+    "answers": "Respuestas de la solicitud",
+    "applicantMessage": "Mensaje del solicitante",
+    "removedQuestion": "Pregunta que ya no está en el formulario",
+    "coursesChosen": "Cursos elegidos"
   },
   "analytics": {
     "actions": {
@@ -374,7 +378,39 @@
       "invitation_sent": "Invitación enviada",
       "user_password_reset_sent": "Restablecimiento de contraseña enviado",
       "user_password_set_by_admin": "Contraseña establecida por el administrador",
-      "user_role_changed": "Rol cambiado"
+      "user_role_changed": "Rol cambiado",
+      "login": "Inició sesión",
+      "logout": "Cerró sesión",
+      "user_deleted": "Usuario eliminado",
+      "user_removed_from_school": "Quitado de la escuela",
+      "user_school_switched": "Cambió de escuela",
+      "program_deleted": "Programa eliminado",
+      "program_restored": "Programa restaurado",
+      "course_deleted": "Curso eliminado",
+      "assignment_deleted": "Tarea eliminada",
+      "quiz_deleted": "Cuestionario eliminado",
+      "prior_grade_created": "Nota anterior añadida",
+      "prior_grade_updated": "Nota anterior editada",
+      "prior_grade_deleted": "Nota anterior eliminada",
+      "prior_grades_exported": "Notas anteriores exportadas",
+      "bulk_import_students": "Estudiantes importados",
+      "bulk_import_prior_grades": "Notas anteriores importadas",
+      "zelle_payment_confirmed": "Pago Zelle confirmado",
+      "zelle_payment_rejected": "Pago Zelle rechazado",
+      "zelle_settings_updated": "Configuración de Zelle actualizada",
+      "applications_account_link_copied": "Enlace de la cuenta copiado",
+      "applications_student_moved_school": "Estudiante trasladado a esta escuela",
+      "bulk_users_delete": "Usuarios eliminados (en bloque)",
+      "bulk_users_role": "Roles cambiados (en bloque)",
+      "bulk_users_program": "Añadidos a un programa (en bloque)",
+      "bulk_users_course": "Añadidos a un curso (en bloque)",
+      "bulk_invitations_delete": "Invitaciones eliminadas (en bloque)",
+      "bulk_invitations_archive": "Invitaciones archivadas (en bloque)",
+      "bulk_invitations_send": "Invitaciones enviadas (en bloque)",
+      "bulk_applications_status": "Solicitudes actualizadas (en bloque)",
+      "bulk_courses_update": "Cursos actualizados (en bloque)",
+      "bulk_submissions_grade": "Entregas calificadas (en bloque)",
+      "bulk_assignments_extensions": "Prórrogas concedidas (en bloque)"
     },
     "actorName": "Nombre de quien actuó",
     "allActions": "Todas las acciones",
@@ -1347,7 +1383,8 @@
     "visStudents": "estudiantes",
     "visTeachers": "docentes",
     "visibility": "Visibilidad",
-    "visibleTo": "Visible para"
+    "visibleTo": "Visible para",
+    "removeFailed": "No se pudo quitar el recurso. Inténtalo de nuevo."
   },
   "settings": {
     "addField": "Agregar campo",
@@ -1664,7 +1701,10 @@
     "deleteTypeName": "Escriba {{name}} para confirmar:",
     "deleteConfirm": "Eliminar definitivamente",
     "deleteDone": "Se eliminó a {{name}}.",
-    "deleteFailed": "No se pudo eliminar este usuario. No se cambió nada."
+    "deleteFailed": "No se pudo eliminar este usuario. No se cambió nada.",
+    "deleteHasPayments_one": "Hay {{count}} pago registrado para este estudiante en Contabilidad. Eliminar al estudiante también lo elimina de tus cuentas (ingresos, recibos y exportaciones). Para conservarlo, quita al estudiante de sus cursos.",
+    "deleteHasPayments_other": "Hay {{count}} pagos registrados para este estudiante en Contabilidad. Eliminar al estudiante también los elimina de tus cuentas (ingresos, recibos y exportaciones). Para conservarlos, quita al estudiante de sus cursos.",
+    "deleteWithPayments": "Eliminar estudiante y pagos"
   },
   "dash": {
     "goodMorning": "Buenos días, {{name}}",

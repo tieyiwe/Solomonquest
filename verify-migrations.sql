@@ -492,7 +492,15 @@ select * from (values
         and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%pg_temp'))
     and not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname='public' and p.proname in ('handle_new_user', 'handle_new_user_email', 'handle_auth_user_email_update', 'handle_role_change_id', 'generate_internal_email')
-        and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))))
+        and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')))),
+  ('rc-functional-fixes.sql: applicant message kept + answers keep their question when it is removed from the form',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='applicant_message')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='application_form_responses' and column_name='field_label')
+    and exists (select 1 from pg_constraint
+      where conrelid=to_regclass('public.application_form_responses') and contype='f'
+        and confrelid=to_regclass('public.application_form_fields') and confdeltype='n'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

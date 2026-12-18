@@ -624,7 +624,7 @@ function SchoolSettingsTab() {
     if (!school?.id) return;
     setRoutingSaving(true);
     try {
-      await apiFetch(`/api/schools/${school.id}`, {
+      const res = await apiFetch(`/api/schools/${school.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -634,6 +634,7 @@ function SchoolSettingsTab() {
           },
         }),
       });
+      if (!res.ok) throw new Error(String(res.status));
       queryClient.invalidateQueries({ queryKey: getGetMySchoolQueryKey() });
       toast.success(t("admin.settings.routingSaved"));
     } catch {
