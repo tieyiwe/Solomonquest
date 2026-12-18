@@ -122,17 +122,23 @@ export default function Login() {
         const res = await fetch("/api/auth/me", {
           headers: { Authorization: `Bearer ${token}` },
         });
-        if (res.ok) {
+        const isJson = (res.headers.get("content-type") ?? "").includes("application/json");
+        if (res.ok && isJson) {
           const profile = await res.json();
           toast.success(t("auth.login.welcomeToast"));
           redirectByRole(profile?.role);
           return;
         }
+        // Signed in with Supabase, but our server couldn't load the account:
+        // say so (with the code) instead of a misleading "success".
+        const body = isJson ? await res.json().catch(() => null) : null;
+        const detail = (body as { error?: string } | null)?.error ?? (isJson ? res.statusText : "no API response");
+        toast.error(t("auth.login.profileFailed", { code: `${res.status} ${detail}`.trim() }), { duration: 15000 });
+        return;
       } catch {
-        // fall through to useEffect redirect below
+        toast.error(t("auth.login.profileFailed", { code: "network" }), { duration: 15000 });
+        return;
       }
-
-      toast.success(t("auth.login.successToast"));
     } catch (error: unknown) {
       toast.error(authErrorMessage(error, t("auth.login.failed")));
     } finally {
