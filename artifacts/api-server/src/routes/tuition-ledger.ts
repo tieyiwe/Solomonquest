@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { logger } from "../lib/logger";
 import { isSmtpConfigured, sendEmailStrict } from "../lib/email";
@@ -84,9 +85,13 @@ function fail(res: Response, err: unknown, fallback: string): void {
   res.status(500).json({ error: (err as Error)?.message || fallback });
 }
 
+/** The person, when they are a member of `schoolId` (they may be working in another of their schools right now). */
 async function studentInSchool(studentId: string, schoolId: string): Promise<{ id: string; first_name: string | null; last_name: string | null; email: string | null } | null> {
-  const { data } = await supabaseAdmin.from("profiles").select("id, school_id, first_name, last_name, email").eq("id", studentId).maybeSingle();
-  if (!data || data.school_id !== schoolId) return null;
+  const [{ data }, roleHere] = await Promise.all([
+    supabaseAdmin.from("profiles").select("id, first_name, last_name, email").eq("id", studentId).maybeSingle(),
+    schoolRoleOf(studentId, schoolId),
+  ]);
+  if (!data || !roleHere) return null;
   return data as { id: string; first_name: string | null; last_name: string | null; email: string | null };
 }
 
@@ -597,12 +602,27 @@ router.get("/tuition/students/:studentId/statement", requireAuth, async (req: Au
     return;
   }
   const { data: student } = await supabaseAdmin.from("profiles").select("id, school_id, first_name, last_name").eq("id", studentId).maybeSingle();
-  if (!student?.school_id || (isAdmin && req.userId !== studentId && student.school_id !== req.schoolId)) {
+  // Whose books: the student's own statement is their active school's. An
+  // admin's (or a parent's, when they have a school) is the CALLER's school,
+  // for a member of it: a student of two schools has a ledger in each, and
+  // one school (or a parent it linked) must not read the other's.
+  let statementSchool = (student?.school_id as string | null | undefined) ?? null;
+  if (student && req.userId !== studentId && (isAdmin || req.schoolId)) {
+    let roleHere: SchoolRole | null;
+    try {
+      roleHere = await schoolRoleOf(studentId, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    statementSchool = roleHere ? req.schoolId ?? null : null;
+  }
+  if (!student || !statementSchool) {
     res.status(404).json({ error: "Student not found" });
     return;
   }
   try {
-    const payload = await statementPayload(student.school_id as string, studentId, { forAdmin: false });
+    const payload = await statementPayload(statementSchool, studentId, { forAdmin: false });
     res.json({ student: { id: studentId, name: `${student.first_name ?? ""} ${student.last_name ?? ""}`.trim() }, ...payload });
   } catch (err) {
     fail(res, err, "Failed to load the balance");

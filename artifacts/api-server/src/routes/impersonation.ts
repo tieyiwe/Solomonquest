@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
-import { listMemberships } from "../lib/memberships";
+import { otherSchoolsOf, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 
 const router: IRouter = Router();
 
@@ -58,14 +58,14 @@ router.post(
       // Someone who belongs to several schools could otherwise switch to
       // another school and open real sessions of its people there, where
       // nobody granted it. Test Mode works only for a one-school account.
-      let callerMemberships: Awaited<ReturnType<typeof listMemberships>>;
+      let callerElsewhere: string[];
       try {
-        callerMemberships = await listMemberships(req.userId ?? "");
+        callerElsewhere = await otherSchoolsOf(req.userId ?? "", req.schoolId);
       } catch {
-        res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+        tenantLookupFailed(res);
         return;
       }
-      if (callerMemberships.some((m) => m.schoolId !== req.schoolId)) {
+      if (callerElsewhere.length > 0) {
         res.status(403).json({ error: "Test Mode only works for an account that belongs to one school.", code: "test_mode_multi_school" });
         return;
       }
@@ -87,27 +87,41 @@ router.post(
       return;
     }
 
-    if (!IMPERSONATABLE_ROLES.has(target.role as string)) {
+    // The target's role in the caller's school (a super admin isn't scoped to
+    // one: the target's active role). Not a member of the caller's school ->
+    // nothing to view.
+    let targetRole = target.role as string;
+    if (req.userRole !== "super_admin") {
+      let roleHere: SchoolRole | null;
+      try {
+        roleHere = await schoolRoleOf(userId, req.schoolId);
+      } catch {
+        tenantLookupFailed(res);
+        return;
+      }
+      if (!roleHere) {
+        res.status(403).json({ error: "Forbidden" });
+        return;
+      }
+      targetRole = roleHere;
+    }
+
+    if (!IMPERSONATABLE_ROLES.has(targetRole)) {
       res.status(403).json({ error: "You can only view as a teacher, staff member, student, or admin" });
       return;
     }
 
-    if (target.role === "admin" && !(req.userRole === "super_admin" || callerHasAdminTestAccess)) {
+    if (targetRole === "admin" && !(req.userRole === "super_admin" || callerHasAdminTestAccess)) {
       res.status(403).json({ error: "Only a super admin — or a tester with admin test access — can view as an admin" });
       return;
     }
 
     if (
       !isAdmin &&
-      !(target.role === "admin" && callerHasAdminTestAccess) &&
-      (ROLE_RANK[target.role as string] ?? 99) > callerRank
+      !(targetRole === "admin" && callerHasAdminTestAccess) &&
+      (ROLE_RANK[targetRole] ?? 99) > callerRank
     ) {
       res.status(403).json({ error: "Test Mode can only preview accounts at or below your own role" });
-      return;
-    }
-
-    if (target.school_id !== req.schoolId && req.userRole !== "super_admin") {
-      res.status(403).json({ error: "Forbidden" });
       return;
     }
 
@@ -117,14 +131,14 @@ router.post(
     // have no say in, possibly with the target's admin role there. Only a
     // super admin may view as them.
     if (req.userRole !== "super_admin") {
-      let memberships: Awaited<ReturnType<typeof listMemberships>>;
+      let targetElsewhere: string[];
       try {
-        memberships = await listMemberships(userId);
+        targetElsewhere = await otherSchoolsOf(userId, req.schoolId);
       } catch {
-        res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+        tenantLookupFailed(res);
         return;
       }
-      if (memberships.some((m) => m.schoolId !== req.schoolId)) {
+      if (targetElsewhere.length > 0) {
         res.status(403).json({
           error: "This person also belongs to another school, so only a platform administrator can view as them.",
           code: "other_school_member",
@@ -174,11 +188,11 @@ router.post(
       target_type: "user",
       target_id: userId,
       target_name: `${target.first_name ?? ""} ${target.last_name ?? ""}`.trim() || targetEmail,
-      metadata: { targetRole: target.role },
+      metadata: { targetRole },
     });
 
     logger.info(
-      { callerId: req.userId, targetUserId: userId, targetRole: target.role, isAdmin },
+      { callerId: req.userId, targetUserId: userId, targetRole, isAdmin },
       "View-as session started"
     );
 
@@ -188,7 +202,7 @@ router.post(
       targetUser: {
         id: target.id,
         name: `${target.first_name ?? ""} ${target.last_name ?? ""}`.trim() || targetEmail,
-        role: target.role,
+        role: targetRole,
       },
     });
   }

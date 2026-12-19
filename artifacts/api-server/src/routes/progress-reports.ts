@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { TtlCache } from "../lib/ttlCache";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import {
   computeStudentMetrics,
   getRiskThresholds,
@@ -166,9 +167,11 @@ async function computeAtRisk(schoolId: string, courseIds: string[], courses: Rec
       .in("id", ids.slice(i, i + 150));
     profiles.push(...(data ?? []));
   }
-  // Only actual students of this school (enrollments can outlive a role change).
+  // Only actual students of this school (enrollments can outlive a role
+  // change), including those working in another of their schools right now.
+  const rolesHere = await schoolRolesOf(ids, schoolId);
   const profileById = new Map(
-    profiles.filter((p) => p.role === "student" && p.school_id === schoolId).map((p) => [p.id as string, p])
+    profiles.filter((p) => rolesHere.get(p.id as string) === "student").map((p) => [p.id as string, p])
   );
 
   const students = [];
@@ -213,7 +216,19 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
     .select("id, first_name, last_name, email, avatar_url, unique_student_id, role, school_id")
     .eq("id", studentId)
     .maybeSingle();
-  if (!student || student.role !== "student") {
+  // A school admin sees a student of THEIR school, who may be working in
+  // another of their schools right now (their role here is the membership's).
+  const isAdminView = role === "admin";
+  let roleHere: SchoolRole | null = null;
+  if (student && isAdminView) {
+    try {
+      roleHere = await schoolRoleOf(studentId, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+  }
+  if (!student || (isAdminView ? roleHere ?? student.role : student.role) !== "student") {
     res.status(404).json({ error: "Student not found" });
     return;
   }
@@ -229,7 +244,7 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
   let allowed = false;
   let scope: "full" | "teacher" = "full";
   if (role === "super_admin") allowed = true;
-  else if (role === "admin") allowed = student.school_id === req.schoolId;
+  else if (role === "admin") allowed = roleHere === "student";
   else if (role === "student") allowed = studentId === req.userId;
   else if (role === "parent") {
     const { data: link } = await supabaseAdmin
@@ -268,7 +283,7 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
   }
 
   const now = new Date();
-  const thresholds = await getRiskThresholds(student.school_id as string | null);
+  const thresholds = await getRiskThresholds(isAdminView ? req.schoolId ?? null : (student.school_id as string | null));
   const metrics = (
     await computeStudentMetrics({
       courseIds,

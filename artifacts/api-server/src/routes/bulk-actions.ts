@@ -2,6 +2,7 @@ import { Router, type IRouter, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { schoolRolesOf } from "../lib/tenant";
 import { logPlatformAction } from "../lib/auditLog";
 import { invokeRoute, lazyRoute, type InvokeResult } from "../lib/bulkInvoke";
 import usersRouter from "./users";
@@ -242,6 +243,16 @@ async function inSchool<T extends Record<string, unknown>>(
   return new Map(((data ?? []) as unknown as T[]).map((r) => [r.id as string, r]));
 }
 
+/**
+ * The members of the caller's school among these ids, with their role HERE
+ * (someone working in another of their schools right now is still this
+ * school's member, as in GET /users).
+ */
+async function peopleInSchool(ids: string[], schoolId: string): Promise<Map<string, { id: string; role: string }>> {
+  const roles = await schoolRolesOf(ids, schoolId);
+  return new Map([...roles].map(([id, role]) => [id, { id, role }]));
+}
+
 const body = (req: AuthenticatedRequest) => (req.body ?? {}) as Record<string, unknown>;
 
 // ─── Users ───────────────────────────────────────────────────────────────────
@@ -256,7 +267,7 @@ bulkRoute("/bulk/users/role", {
   params: (req) => (BULK_ROLES.includes(String(body(req).role)) ? null : `role must be one of ${BULK_ROLES.join(", ")}`),
   auditParams: (req) => ({ role: body(req).role }),
   async scope(req, ids) {
-    const rows = await inSchool<{ id: string; role: string }>("profiles", "id, role", ids, req.schoolId!);
+    const rows = await peopleInSchool(ids, req.schoolId!);
     const role = String(body(req).role);
     const out = new Map<string, ItemResult | null>();
     for (const [id, p] of rows) {
@@ -284,7 +295,7 @@ bulkRoute("/bulk/users/delete", {
     return Number(body(req).confirmCount) === n ? null : "confirmCount must equal the number of people selected";
   },
   async scope(req, ids) {
-    const rows = await inSchool<{ id: string; role: string }>("profiles", "id, role", ids, req.schoolId!);
+    const rows = await peopleInSchool(ids, req.schoolId!);
     const out = new Map<string, ItemResult | null>();
     for (const [id, p] of rows) {
       if (id === req.userId) out.set(id, skip(id, "self", "You can't delete your own account here"));
@@ -312,7 +323,7 @@ bulkRoute("/bulk/users/program", {
   auditParams: (req) => ({ programId: body(req).programId }),
   async scope(req, ids) {
     const programId = String(body(req).programId);
-    const rows = await inSchool<{ id: string; role: string }>("profiles", "id, role", ids, req.schoolId!);
+    const rows = await peopleInSchool(ids, req.schoolId!);
     const { data: courses } = await supabaseAdmin.from("courses").select("id").eq("program_id", programId).eq("school_id", req.schoolId!);
     const courseIds = (courses ?? []).map((c) => c.id as string);
     const enrolled = new Map<string, number>();
@@ -350,7 +361,7 @@ bulkRoute("/bulk/users/course", {
   auditParams: (req) => ({ courseId: body(req).courseId }),
   async scope(req, ids) {
     const courseId = String(body(req).courseId);
-    const rows = await inSchool<{ id: string; role: string }>("profiles", "id, role", ids, req.schoolId!);
+    const rows = await peopleInSchool(ids, req.schoolId!);
     const { data: enr } = await supabaseAdmin
       .from("course_enrollments")
       .select("student_id")

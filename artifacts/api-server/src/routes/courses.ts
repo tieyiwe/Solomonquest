@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { recipientLocales, t } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { logPlatformAction } from "../lib/auditLog";
 
@@ -61,12 +62,14 @@ async function assertTeacherInSchool(
 ): Promise<string | null> {
   const { data: teacher } = await supabaseAdmin
     .from("profiles")
-    .select("school_id, role")
+    .select("id")
     .eq("id", teacherId)
     .maybeSingle();
   if (!teacher) return "Teacher not found";
-  if (teacher.school_id !== schoolId) return "That teacher is not in this school";
-  if (teacher.role === "student" || teacher.role === "parent") return "Only staff can be assigned as a course teacher";
+  // Their role in THIS school (they may teach at another school too).
+  const roleHere = await schoolRoleOf(teacherId, schoolId);
+  if (!roleHere) return "That teacher is not in this school";
+  if (roleHere === "student" || roleHere === "parent") return "Only staff can be assigned as a course teacher";
   return null;
 }
 
@@ -588,12 +591,16 @@ router.post("/courses/:id/enroll", requireAuth, async (req: AuthenticatedRequest
   // The student being enrolled must also belong to the same school as the
   // course — otherwise a caller could enroll an arbitrary user from a
   // different school into a course they're legitimately allowed to manage.
-  const { data: studentProfile } = await supabaseAdmin
-    .from("profiles")
-    .select("school_id")
-    .eq("id", studentId)
-    .single();
-  if (!studentProfile || studentProfile.school_id !== access.schoolId) {
+  // A member of the course's school (who may be working in another of
+  // their schools right now).
+  let roleHere: SchoolRole | null;
+  try {
+    roleHere = await schoolRoleOf(String(studentId), access.schoolId);
+  } catch {
+    tenantLookupFailed(res);
+    return;
+  }
+  if (!roleHere) {
     res.status(403).json({ error: "That student is not in this course's school" });
     return;
   }

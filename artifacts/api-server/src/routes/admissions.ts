@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { otherSchoolsOf, tenantLookupFailed } from "../lib/tenant";
 import { getStripe, isStripeConfigured } from "../lib/stripe";
 import { logger } from "../lib/logger";
 import { sendEmailOrThrow } from "../lib/email";
@@ -824,8 +825,19 @@ router.post("/applications/:id/account-link", requireAuth, async (req: Authentic
     .select("id, email, role, school_id, first_name, last_name")
     .eq("id", app.applicant_id as string)
     .maybeSingle();
+  // The link is for the account as it is now: active in this school (one
+  // that has since moved on to another school gets nothing).
   if (!applicant || applicant.school_id !== app.school_id) {
     res.status(409).json({ code: "not_in_school", error: "This applicant's account no longer belongs to this school." });
+    return;
+  }
+  // A set-up link signs the account in, so it is only ever made for a
+  // student who belongs to no other school (whose admins have a say too).
+  let elsewhere: string[];
+  try {
+    elsewhere = await otherSchoolsOf(applicant.id as string, app.school_id as string);
+  } catch {
+    tenantLookupFailed(res);
     return;
   }
   const email = ((applicant.email as string | null) ?? "").trim();
@@ -833,7 +845,7 @@ router.post("/applications/:id/account-link", requireAuth, async (req: Authentic
     res.status(409).json({ code: "no_email", error: "The applicant has no email address on file." });
     return;
   }
-  const link = await accountLinkFor(applicant.id as string, email, { allowSetUp: applicant.role === "student" });
+  const link = await accountLinkFor(applicant.id as string, email, { allowSetUp: applicant.role === "student" && elsewhere.length === 0 });
   logPlatformAction({
     action: "applications.account_link_copied",
     performedBy: req.userId,

@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { recipientLocale, t } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 
 const router: IRouter = Router();
 
@@ -362,7 +363,18 @@ router.post(
     // platform-wide; a reply to the other party of an existing conversation
     // (e.g. answering a super admin) is checked against the parent below.
     const crossSchoolOk = req.userRole === "super_admin";
-    if (!crossSchoolOk && !parent_id && (!senderSchoolId || recipient.school_id !== senderSchoolId)) {
+    // A member of the sender's school (who may be working in another of
+    // their schools right now).
+    let recipientInSchool = false;
+    if (!crossSchoolOk && senderSchoolId) {
+      try {
+        recipientInSchool = (await schoolRoleOf(recipient.id as string, senderSchoolId)) !== null;
+      } catch {
+        tenantLookupFailed(res);
+        return;
+      }
+    }
+    if (!crossSchoolOk && !parent_id && !recipientInSchool) {
       res.status(400).json({ error: "Recipient is not in the same school" });
       return;
     }
@@ -393,7 +405,7 @@ router.post(
       if (
         !crossSchoolOk &&
         to_user_id !== otherParty &&
-        (!senderSchoolId || recipient.school_id !== senderSchoolId)
+        !recipientInSchool
       ) {
         res.status(400).json({ error: "Recipient is not in the same school" });
         return;

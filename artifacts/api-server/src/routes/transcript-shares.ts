@@ -17,6 +17,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { computeCourseGrade, percentToLetterGrade } from "../lib/gradingEngine";
 import { logger } from "../lib/logger";
+import { schoolRoleOf, type SchoolRole } from "../lib/tenant";
 import { loadArchivedCourseGrades } from "../lib/archivedGrades";
 import { loadPriorGrades, priorGpaPoints, summarizeTranscript } from "../lib/priorGrades";
 import {
@@ -33,7 +34,9 @@ const router: IRouter = Router();
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOT_FOUND = "This share code isn't valid. It may have been mistyped, or it has expired or been withdrawn.";
 
-type Target = { ok: true; studentId: string; schoolId: string | null } | { ok: false; status: number; error: string };
+// adminScope: set for a school admin, who sees and revokes only the shares
+// tied to their school (not the student's own, or another school's).
+type Target = { ok: true; studentId: string; schoolId: string | null; adminScope?: string } | { ok: false; status: number; error: string };
 
 /**
  * Whose shares the caller may manage. Students (and staff, who also have a
@@ -59,12 +62,24 @@ async function resolveTarget(req: AuthenticatedRequest, requestedStudentId: unkn
       .select("id, role, school_id")
       .eq("id", requested)
       .maybeSingle();
-    // Another school's student answers exactly like a missing one.
-    if (!student || (role === "admin" && (!req.schoolId || student.school_id !== req.schoolId))) {
-      return { ok: false, status: 404, error: "Student not found" };
+    if (!student) return { ok: false, status: 404, error: "Student not found" };
+    if (role === "super_admin") {
+      if (student.role !== "student") return { ok: false, status: 400, error: "Transcripts can only be shared for students" };
+      return { ok: true, studentId: student.id as string, schoolId: (student.school_id as string | null) ?? null };
     }
-    if (student.role !== "student") return { ok: false, status: 400, error: "Transcripts can only be shared for students" };
-    return { ok: true, studentId: student.id as string, schoolId: (student.school_id as string | null) ?? null };
+    // A school admin: a student of THEIR school (who may be working in
+    // another of their schools right now). The share covers this school's
+    // records only, so it is tied to this school, not to wherever the
+    // student is active. Another school's student answers like a missing one.
+    let roleHere: SchoolRole | null;
+    try {
+      roleHere = await schoolRoleOf(student.id as string, req.schoolId);
+    } catch {
+      return { ok: false, status: 503, error: "Service temporarily unavailable. Please try again." };
+    }
+    if (!roleHere) return { ok: false, status: 404, error: "Student not found" };
+    if (roleHere !== "student") return { ok: false, status: 400, error: "Transcripts can only be shared for students" };
+    return { ok: true, studentId: student.id as string, schoolId: req.schoolId ?? null, adminScope: req.schoolId };
   }
 
   return { ok: false, status: 403, error: "Forbidden" };
@@ -107,13 +122,13 @@ router.get("/transcripts/shares", requireAuth, async (req: AuthenticatedRequest,
     return;
   }
 
-  const { data, error } = await supabaseAdmin
+  let listQuery = supabaseAdmin
     .from("transcript_shares")
     .select("id, student_id, label, created_at, expires_at, revoked_at, view_count, last_viewed_at, created_by")
     .eq("student_id", target.studentId)
-    .is("revoked_at", null)
-    .order("created_at", { ascending: false })
-    .limit(100);
+    .is("revoked_at", null);
+  if (target.adminScope) listQuery = listQuery.eq("school_id", target.adminScope);
+  const { data, error } = await listQuery.order("created_at", { ascending: false }).limit(100);
 
   if (error) {
     if (missingTable(res, error)) return;
@@ -205,7 +220,7 @@ router.delete("/transcripts/shares/:id", requireAuth, async (req: AuthenticatedR
 
   const { data: share, error } = await supabaseAdmin
     .from("transcript_shares")
-    .select("id, student_id, revoked_at")
+    .select("id, student_id, school_id, revoked_at")
     .eq("id", id)
     .maybeSingle();
   if (error && missingTable(res, error)) return;
@@ -217,7 +232,7 @@ router.delete("/transcripts/shares/:id", requireAuth, async (req: AuthenticatedR
   // Same rules as creating: the student themselves, an admin of the
   // student's school, or a super admin. Anyone else sees "not found".
   const target = await resolveTarget(req, share.student_id);
-  if (!target.ok || target.studentId !== share.student_id) {
+  if (!target.ok || target.studentId !== share.student_id || (target.adminScope && share.school_id !== target.adminScope)) {
     res.status(404).json({ error: "Share not found" });
     return;
   }

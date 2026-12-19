@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { requireSchoolFeature } from "../lib/featureFlags";
 
 const router: IRouter = Router();
@@ -344,12 +345,14 @@ router.post(
       // Defense-in-depth: only let a note be shared with someone in the same
       // school, even though nothing today lets a caller discover another
       // school's user ids to exploit this.
-      const { data: targetProfile } = await supabaseAdmin
-        .from("profiles")
-        .select("school_id")
-        .eq("id", shareWithUserId)
-        .maybeSingle();
-      if (!targetProfile || targetProfile.school_id !== note.school_id) {
+      let roleHere: SchoolRole | null;
+      try {
+        roleHere = await schoolRoleOf(String(shareWithUserId), note.school_id as string | null);
+      } catch {
+        tenantLookupFailed(res);
+        return;
+      }
+      if (!roleHere) {
         res.status(400).json({ error: "Can only share notes with users in your own school" });
         return;
       }

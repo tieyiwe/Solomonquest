@@ -1,6 +1,7 @@
 import { randomInt } from "crypto";
 import { TtlCache } from "./ttlCache";
 import { supabaseAdmin } from "./supabase";
+import { schoolRoleOf } from "./tenant";
 import { computeCourseGrade } from "./gradingEngine";
 import { notifyUsers } from "./notifications";
 import { msg, t } from "../i18n";
@@ -253,7 +254,9 @@ async function issueCertificateInner(params: IssueParams): Promise<IssueResult> 
     supabaseAdmin.from("schools").select("name").eq("id", schoolId).maybeSingle(),
   ]);
   const student = studentRes.data;
-  if (!student || student.school_id !== schoolId || (student.role !== "student" && student.role !== "staff")) {
+  // Their role in THIS school (they may be working in another of their schools right now).
+  const roleHere = student ? await schoolRoleOf(studentId, schoolId) : null;
+  if (!student || (roleHere !== "student" && roleHere !== "staff")) {
     return { ok: false, status: 404, error: "Student not found in this school" };
   }
 

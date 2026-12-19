@@ -8,6 +8,7 @@ import { notifyUsers } from "../lib/notifications";
 import { localeForEmail, msg, recipientLocale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { ensureMembership, getMembership, isMembershipRole, upsertMembership } from "../lib/memberships";
+import { schoolRoleOf } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { isHiddenProgram, PROGRAM_DELETED } from "../lib/deletedPrograms";
 import { claimPendingPriorGrades } from "../lib/priorGrades";
@@ -212,7 +213,9 @@ export async function linkOrInviteParents(opts: {
       .select("id, role, school_id")
       .eq("email", email)
       .maybeSingle();
-    if (parent && parent.role === "parent" && parent.school_id === opts.schoolId) {
+    // Their role in THIS school (they may be working in another of their schools right now).
+    const roleHere = parent ? await schoolRoleOf(parent.id as string, opts.schoolId) : null;
+    if (parent && roleHere === "parent") {
       const { data: link } = await supabaseAdmin
         .from("parent_student_links")
         .select("id")
@@ -226,7 +229,7 @@ export async function linkOrInviteParents(opts: {
       out.push(error ? { email, outcome: "skipped", error: error.message } : { email, outcome: "linked" });
       continue;
     }
-    if (parent && parent.school_id === opts.schoolId && parent.role !== "parent") {
+    if (parent && roleHere && roleHere !== "parent") {
       out.push({ email, outcome: "skipped", error: "already a member of the school with another role" });
       continue;
     }

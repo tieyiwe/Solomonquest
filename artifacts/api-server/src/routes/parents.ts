@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 
 const router: IRouter = Router();
 
@@ -156,19 +157,35 @@ router.post("/admin/parent-links", requireAuth, async (req: AuthenticatedRequest
     supabaseAdmin.from("profiles").select("id, role, school_id").eq("id", studentId).single(),
   ]);
 
-  if (!parentRes.data || parentRes.data.role !== "parent") {
+  // A school admin links a parent of THEIR school to a student of their
+  // school (either may be working in another of their schools right now);
+  // a super admin any parent and student accounts.
+  let parentRole: string | null | undefined = parentRes.data?.role;
+  let studentRole: string | null | undefined = studentRes.data?.role;
+  let inSchool = true;
+  if (req.userRole !== "super_admin" && parentRes.data && studentRes.data) {
+    let roles: [SchoolRole | null, SchoolRole | null];
+    try {
+      roles = await Promise.all([schoolRoleOf(parentId, req.schoolId), schoolRoleOf(studentId, req.schoolId)]);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    inSchool = roles[0] !== null && roles[1] !== null;
+    parentRole = roles[0] ?? parentRole;
+    studentRole = roles[1] ?? studentRole;
+  }
+  if (!parentRes.data || parentRole !== "parent") {
     res.status(404).json({ error: "Parent account not found" });
     return;
   }
-  if (!studentRes.data || studentRes.data.role !== "student") {
+  if (!studentRes.data || studentRole !== "student") {
     res.status(404).json({ error: "Student not found" });
     return;
   }
-  if (req.userRole !== "super_admin") {
-    if (parentRes.data.school_id !== req.schoolId || studentRes.data.school_id !== req.schoolId) {
-      res.status(403).json({ error: "Forbidden" });
-      return;
-    }
+  if (!inSchool) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
   }
 
   const { error } = await supabaseAdmin
@@ -196,13 +213,17 @@ router.delete("/admin/parent-links", requireAuth, async (req: AuthenticatedReque
     return;
   }
 
+  // Only a link between a student and a parent of THIS school: a child who
+  // also studies elsewhere can have parents linked by that school too.
   if (req.userRole !== "super_admin") {
-    const { data: studentProfile } = await supabaseAdmin
-      .from("profiles")
-      .select("school_id")
-      .eq("id", studentId)
-      .single();
-    if (!studentProfile || studentProfile.school_id !== req.schoolId) {
+    let roles: [SchoolRole | null, SchoolRole | null];
+    try {
+      roles = await Promise.all([schoolRoleOf(studentId, req.schoolId), schoolRoleOf(parentId, req.schoolId)]);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    if (!roles[0] || !roles[1]) {
       res.status(403).json({ error: "Forbidden" });
       return;
     }
@@ -236,12 +257,14 @@ router.get("/admin/parent-links", requireAuth, async (req: AuthenticatedRequest,
   }
 
   if (req.userRole !== "super_admin") {
-    const { data: studentProfile } = await supabaseAdmin
-      .from("profiles")
-      .select("school_id")
-      .eq("id", studentId)
-      .single();
-    if (!studentProfile || studentProfile.school_id !== req.schoolId) {
+    let roleHere: SchoolRole | null;
+    try {
+      roleHere = await schoolRoleOf(studentId, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    if (!roleHere) {
       res.status(403).json({ error: "Forbidden" });
       return;
     }
@@ -257,8 +280,22 @@ router.get("/admin/parent-links", requireAuth, async (req: AuthenticatedRequest,
     return;
   }
 
+  // Only this school's parents: a child of two schools may have parents
+  // linked by the other school, whose names and emails aren't ours to show.
+  let rows = data ?? [];
+  if (req.userRole !== "super_admin") {
+    let parentsHere: Map<string, SchoolRole>;
+    try {
+      parentsHere = await schoolRolesOf(rows.map((l) => l.parent_id as string), req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    rows = rows.filter((l) => parentsHere.get(l.parent_id as string) === "parent");
+  }
+
   res.json(
-    (data ?? []).map((l) => {
+    rows.map((l) => {
       const p = l.profiles as unknown as Record<string, unknown> | null;
       return { id: p?.id, firstName: p?.first_name, lastName: p?.last_name, email: p?.email };
     })

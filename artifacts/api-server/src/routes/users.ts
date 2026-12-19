@@ -7,7 +7,8 @@ import { sendPasswordResetEmail } from "../lib/email";
 import { notifyUsers } from "../lib/notifications";
 import { msg, recipientLocale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { getMembership, listMemberships, removeMembership, upsertMembership } from "../lib/memberships";
+import { removeMembership, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
+import { otherSchoolsOf, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { isWebUrl } from "../lib/safeUrl";
 
@@ -205,13 +206,19 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   // all and kept their access to come back to. Anyone else from another
   // school looks the same as a missing user.
   let roleHere = target.role as string | null;
-  if (role !== "super_admin" && target.school_id !== req.schoolId) {
-    const here = req.schoolId ? await getMembership(id, req.schoolId).catch(() => null) : null;
+  if (role !== "super_admin") {
+    let here: SchoolRole | null;
+    try {
+      here = await schoolRoleOf(id, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
     if (!here) {
       res.status(404).json({ error: "User not found" });
       return;
     }
-    roleHere = here.role;
+    roleHere = here;
   }
   if (!DELETABLE_ROLES.has(String(roleHere ?? ""))) {
     res.status(403).json({ error: "Admins can't be deleted here. Change their role first." });
@@ -223,15 +230,16 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   // admin can never delete an account another school relies on.
   if (role !== "super_admin" && req.schoolId) {
     // Never purge an account on a failed lookup: it may belong to other schools.
-    let memberships: Awaited<ReturnType<typeof listMemberships>>;
+    let elsewhere: string[];
     try {
-      memberships = await listMemberships(id);
+      elsewhere = await otherSchoolsOf(id, req.schoolId);
     } catch {
-      res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+      tenantLookupFailed(res);
       return;
     }
-    // Active in another school right now: always this school only.
-    if (target.school_id !== req.schoolId || memberships.some((m) => m.schoolId !== req.schoolId)) {
+    // A member of another school, or not active here right now: this school only.
+    const activeHere = target.school_id === req.schoolId;
+    if (elsewhere.length > 0 || !activeHere) {
       try {
         await removeMembership(id, req.schoolId);
       } catch (err) {
@@ -414,19 +422,30 @@ router.get("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): Pr
     return;
   }
 
-  // super_admin can view any user; others must share school or be viewing themselves
-  if (req.userRole !== "super_admin") {
-    if (data.school_id !== req.schoolId && req.userId !== id) {
+  // super_admin can view any user; others must be viewing themselves or a
+  // member of their school (who may be working in another of their schools
+  // right now: then they are shown with their role HERE, like GET /users).
+  let roleHere: SchoolRole | null = null;
+  if (req.userRole !== "super_admin" && req.userId !== id) {
+    try {
+      roleHere = await schoolRoleOf(id, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    if (!roleHere) {
       res.status(403).json({ error: "Forbidden" });
       return;
     }
   }
+  const mapped = mapProfile(data, data.email as string | null);
+  if (roleHere && mapped.schoolId !== req.schoolId) Object.assign(mapped, { schoolId: req.schoolId, role: roleHere, activeElsewhere: true });
 
   // Phone is personal contact info: only the user themselves and their
   // school's admins get it back (any same-school user can read this route).
   const canSeePhone = req.userId === id || req.userRole === "admin" || req.userRole === "super_admin";
   res.json({
-    ...mapProfile(data, data.email as string | null),
+    ...mapped,
     ...(canSeePhone ? { phone: (data.phone as string | null) ?? null } : {}),
   });
 });
@@ -445,36 +464,61 @@ router.get("/users/:id/detail", requireAuth, async (req: AuthenticatedRequest, r
     .eq("id", id)
     .single();
 
-  if (error || !student || student.role !== "student") {
+  if (error || !student) {
     res.status(404).json({ error: "Student not found" });
     return;
   }
 
-  const isAdmin = req.userRole === "admin" || req.userRole === "super_admin";
+  const isSuper = req.userRole === "super_admin";
+  const isAdmin = req.userRole === "admin" || isSuper;
   const isTeacher = req.userRole === "teacher";
+
+  // A student of THIS school (they may be working in another of their
+  // schools right now); a super admin sees anyone who is a student.
+  let roleHere: SchoolRole | null = null;
+  if (!isSuper) {
+    try {
+      roleHere = await schoolRoleOf(id, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+  }
+  if ((isSuper ? student.role : roleHere ?? student.role) !== "student") {
+    res.status(404).json({ error: "Student not found" });
+    return;
+  }
 
   if (!isAdmin && !isTeacher) {
     res.status(403).json({ error: "Forbidden" });
     return;
   }
-  if (student.school_id !== req.schoolId && req.userRole !== "super_admin") {
+  if (!isSuper && roleHere !== "student") {
     res.status(403).json({ error: "Forbidden" });
     return;
   }
 
   // Enrollments (course + program), needed both for the response and to
   // verify a teacher actually teaches this student before granting access.
+  // Only this school's courses: a student of two schools has enrollments in
+  // both, and the other school's courses, programs and attendance are not
+  // this school's to see.
   const { data: enrollments } = await supabaseAdmin
     .from("course_enrollments")
-    .select("course_id, enrolled_at, courses(id, title, code, program_id, teacher_id, programs(id, name))")
+    .select("course_id, enrolled_at, courses(id, title, code, program_id, teacher_id, school_id, programs(id, name))")
     .eq("student_id", id)
     .eq("status", "active");
 
-  const courseRows = (enrollments ?? [])
+  const inScope = (e: Record<string, unknown>) => {
+    const c = e.courses as Record<string, unknown> | null;
+    return !!c && (isSuper || c.school_id === req.schoolId);
+  };
+  const scopedEnrollments = ((enrollments ?? []) as Record<string, unknown>[]).filter(inScope);
+  const courseRows = scopedEnrollments
     .map((e: Record<string, unknown>) => e.courses as Record<string, unknown> | null)
     .filter((c): c is Record<string, unknown> => !!c);
 
-  const earliestEnrolledAt = (enrollments ?? [])
+  const earliestEnrolledAt = scopedEnrollments
     .map((e: Record<string, unknown>) => e.enrolled_at as string | null)
     .filter((d): d is string => !!d)
     .sort()[0];
@@ -570,20 +614,39 @@ router.get("/users/:id/teacher-detail", requireAuth, async (req: AuthenticatedRe
     .eq("id", id)
     .single();
 
-  if (error || !teacher || teacher.role !== "teacher") {
+  if (error || !teacher) {
     res.status(404).json({ error: "Teacher not found" });
     return;
   }
 
-  if (teacher.school_id !== req.schoolId && req.userRole !== "super_admin") {
+  // A teacher of THIS school (who may teach at another school too); a super
+  // admin sees anyone who is a teacher.
+  const isSuper = req.userRole === "super_admin";
+  let roleHere: SchoolRole | null = null;
+  if (!isSuper) {
+    try {
+      roleHere = await schoolRoleOf(id, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+  }
+  if ((isSuper ? teacher.role : roleHere ?? teacher.role) !== "teacher") {
+    res.status(404).json({ error: "Teacher not found" });
+    return;
+  }
+  if (!isSuper && roleHere !== "teacher") {
     res.status(403).json({ error: "Forbidden" });
     return;
   }
 
-  const { data: courses } = await supabaseAdmin
+  // Only this school's courses (a teacher of two schools has courses in both).
+  let coursesQuery = supabaseAdmin
     .from("courses")
     .select("id, title, code")
     .eq("teacher_id", id);
+  if (!isSuper) coursesQuery = coursesQuery.eq("school_id", req.schoolId ?? "");
+  const { data: courses } = await coursesQuery;
 
   const courseIds = (courses ?? []).map((c) => c.id as string);
 
@@ -626,16 +689,25 @@ router.patch("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): 
     return;
   }
 
-  // Admins (non-super_admin) may only update users in the same school
-  if (isAdmin && req.userRole !== "super_admin") {
-    const { data: targetProfile } = await supabaseAdmin
-      .from("profiles")
-      .select("school_id")
-      .eq("id", id)
-      .single();
-
-    if (!targetProfile || targetProfile.school_id !== req.schoolId) {
+  // Admins (non-super_admin) may only update members of their school. The
+  // profile (name, photo, phone) is the same in every school the person
+  // belongs to, so someone who also belongs to another school changes it
+  // themselves: one school's admin doesn't rewrite how they appear in another.
+  if (isAdmin && req.userRole !== "super_admin" && !isSelf) {
+    let roleHere: SchoolRole | null;
+    let elsewhere: string[];
+    try {
+      [roleHere, elsewhere] = await Promise.all([schoolRoleOf(id, req.schoolId), otherSchoolsOf(id, req.schoolId)]);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    if (!roleHere) {
       res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+    if (elsewhere.length > 0) {
+      res.status(403).json({ error: "This person also belongs to another school, so only they can change their profile.", code: "other_school_member" });
       return;
     }
   }
@@ -738,11 +810,19 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
     // A member of this school whose active school is another one: their
     // role HERE is the membership's, and this school's admin can change it
     // (e.g. take an admin role away) without touching their other school.
-    let membershipHere: Awaited<ReturnType<typeof getMembership>> = null;
-    if (targetProfile && targetProfile.school_id !== req.schoolId && req.schoolId) {
-      membershipHere = await getMembership(id, req.schoolId).catch(() => null);
+    const activeHere = !!targetProfile && targetProfile.school_id === req.schoolId;
+    let membershipHere: { role: SchoolRole } | null = null;
+    if (targetProfile && !activeHere) {
+      let roleHere: SchoolRole | null;
+      try {
+        roleHere = await schoolRoleOf(id, req.schoolId);
+      } catch {
+        tenantLookupFailed(res);
+        return;
+      }
+      membershipHere = roleHere ? { role: roleHere } : null;
     }
-    if (!targetProfile || (targetProfile.school_id !== req.schoolId && !membershipHere)) {
+    if (!targetProfile || (!activeHere && !membershipHere)) {
       res.status(403).json({ error: "Forbidden" });
       return;
     }
@@ -777,6 +857,10 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
         res.status(500).json({ error: "Could not change the role. Nothing was changed." });
         return;
       }
+      // No longer staff here: not the teacher of this school's courses either
+      // (they're a teacher in their active school, and course access trusts
+      // the course's teacher wherever the teacher is working).
+      if (role === "student") await unassignFromSchoolCourses(id, req.schoolId!);
       logPlatformAction({
         action: "user.role_changed",
         performedBy: req.userId,
@@ -861,7 +945,7 @@ router.patch("/users/:id/test-mode", requireAuth, async (req: AuthenticatedReque
 
   const { data: target } = await supabaseAdmin
     .from("profiles")
-    .select("school_id")
+    .select("id")
     .eq("id", id)
     .single();
 
@@ -869,9 +953,18 @@ router.patch("/users/:id/test-mode", requireAuth, async (req: AuthenticatedReque
     res.status(404).json({ error: "User not found" });
     return;
   }
-  if (target.school_id !== req.schoolId && req.userRole !== "super_admin") {
-    res.status(403).json({ error: "Forbidden" });
-    return;
+  if (req.userRole !== "super_admin") {
+    let roleHere: SchoolRole | null;
+    try {
+      roleHere = await schoolRoleOf(id, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    if (!roleHere) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
   }
 
   const updates: Record<string, unknown> = { test_mode_enabled: enabled };
@@ -909,99 +1002,14 @@ router.patch("/users/:id/test-mode", requireAuth, async (req: AuthenticatedReque
   res.json({ id: data.id, testModeEnabled: data.test_mode_enabled, testModeAdminAccess: data.test_mode_admin_access });
 });
 
-// POST /users/:id/reset-password - admin sends password reset email to user
-// POST /users/admin/reset-password - admin resets a user's password; same-school constraint
+// POST /users/:id/reset-password - an admin sends a member of their school a
+// password reset email (the person sets the new password themselves).
 //
-// Bug: this was registered AFTER /users/:id/reset-password below, and both
-// are 3-segment paths (/users/<x>/reset-password) — Express matches routes
-// in registration order, so every request here was actually caught by the
-// :id route first with id="admin" (a profile lookup that never matches),
-// silently 404ing instead of resetting anyone's password. Registering it
-// first fixes that; the :id route still matches any real id since "admin"
-// is no longer ambiguous once this specific path is checked first.
-router.post("/users/admin/reset-password", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  if (req.userRole !== "admin" && req.userRole !== "super_admin") {
-    res.status(403).json({ error: "Forbidden" });
-    return;
-  }
-
-  const { user_id, new_password } = req.body;
-
-  if (!user_id || !new_password) {
-    res.status(400).json({ error: "user_id and new_password are required" });
-    return;
-  }
-  if (typeof new_password !== "string" || new_password.length < 8 || new_password.length > 72) {
-    res.status(400).json({ error: "The new password must be 8 to 72 characters" });
-    return;
-  }
-
-  // Verify target user belongs to the same school (unless super_admin)
-  if (req.userRole !== "super_admin") {
-    const { data: targetProfile } = await supabaseAdmin
-      .from("profiles")
-      .select("school_id, role")
-      .eq("id", user_id)
-      .single();
-
-    if (!targetProfile || targetProfile.school_id !== req.schoolId) {
-      res.status(403).json({ error: "Forbidden" });
-      return;
-    }
-
-    // Setting a password is a direct account takeover. PATCH /users/:id/role
-    // already refuses to let a school admin touch a super_admin; without the
-    // same guard here a school admin could set the password of a
-    // super_admin attached to their school and log in with platform-wide
-    // access.
-    if (targetProfile.role === "super_admin") {
-      res.status(403).json({ error: "Only a super admin can set a super admin's password" });
-      return;
-    }
-
-    // The same takeover, one step removed: the school's owner, another
-    // admin (only the owner may set an admin's password), or someone who
-    // also belongs to another school (their password opens that school too,
-    // where this admin has no say). They can still be sent a reset email
-    // (POST /users/:id/reset-password).
-    const { data: school } = await supabaseAdmin.from("schools").select("owner_id").eq("id", req.schoolId ?? "").maybeSingle();
-    const callerIsOwner = !!school?.owner_id && school.owner_id === req.userId;
-    if (school?.owner_id === user_id || (targetProfile.role === "admin" && !callerIsOwner)) {
-      res.status(403).json({ error: "Only the school owner or a platform administrator can set this person's password. Send them a reset email instead.", code: "password_set_not_allowed" });
-      return;
-    }
-    let memberships: Awaited<ReturnType<typeof listMemberships>>;
-    try {
-      memberships = await listMemberships(String(user_id));
-    } catch {
-      res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
-      return;
-    }
-    if (memberships.some((m) => m.schoolId !== req.schoolId)) {
-      res.status(403).json({ error: "This person also belongs to another school. Send them a reset email instead.", code: "password_set_not_allowed" });
-      return;
-    }
-  }
-
-  const { data, error } = await supabaseAdmin.auth.admin.updateUserById(user_id, {
-    password: new_password,
-  });
-
-  if (error || !data) {
-    res.status(500).json({ error: "Failed to reset password" });
-    return;
-  }
-
-  logPlatformAction({
-    action: "user.password_set_by_admin",
-    performedBy: req.userId,
-    targetType: "user",
-    targetId: user_id,
-  });
-
-  res.json({ success: true });
-});
-
+// POST /users/admin/reset-password (an admin typing someone else's new
+// password) was removed: the web app never called it, and it was a direct
+// account-takeover path that needed owner/admin/multi-school guards to stay
+// safe. A request to it now reaches the route below with id "admin" and
+// answers 404.
 router.post("/users/:id/reset-password", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
@@ -1022,9 +1030,20 @@ router.post("/users/:id/reset-password", requireAuth, async (req: AuthenticatedR
     return;
   }
 
-  if (req.userRole !== "super_admin" && targetProfile.school_id !== req.schoolId) {
-    res.status(403).json({ error: "Forbidden" });
-    return;
+  // A member of this school (who may be working in another of their schools
+  // right now). The email goes to the person, who sets the password.
+  if (req.userRole !== "super_admin") {
+    let roleHere: SchoolRole | null;
+    try {
+      roleHere = await schoolRoleOf(id, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    if (!roleHere) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
   }
 
   const userEmail = targetProfile.email as string | null;

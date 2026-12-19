@@ -5,7 +5,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { gradeSubmission, computeCourseGrade, computeCourseGrades, percentToLetterGrade } from "../lib/gradingEngine";
 import { loadArchivedCourseGrades } from "../lib/archivedGrades";
 import { loadPriorGrades, priorTranscriptEntry, summarizeTranscript } from "../lib/priorGrades";
-import { getMembership } from "../lib/memberships";
+import { schoolRoleOf, type SchoolRole } from "../lib/tenant";
 
 const router: IRouter = Router();
 
@@ -213,23 +213,17 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
           return res.status(404).json({ error: "Student not found" });
         }
 
-        const { data: callerProfile, error: callerProfileError } = await supabaseAdmin
-          .from("profiles")
-          .select("school_id")
-          .eq("id", userId)
-          .single();
-
-        if (callerProfileError || !callerProfile) {
-          return res.status(403).json({ error: "Access denied" });
-        }
-
-        // A student of several schools may have another one active: a
-        // membership in the caller's school counts too.
-        if (studentProfile.school_id !== callerProfile.school_id) {
-          const membership = callerProfile.school_id
-            ? await getMembership(String(student_id), callerProfile.school_id as string)
-            : null;
-          if (membership?.role !== "student") {
+        // A school admin: a member of their school (a student of several
+        // schools may have another one active; the records shown below are
+        // this school's only). A super admin: anyone.
+        if (userRole === "admin") {
+          let roleHere: SchoolRole | null;
+          try {
+            roleHere = await schoolRoleOf(String(student_id), req.schoolId);
+          } catch {
+            return res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+          }
+          if (!roleHere) {
             return res.status(403).json({ error: "Access denied: different school" });
           }
         }

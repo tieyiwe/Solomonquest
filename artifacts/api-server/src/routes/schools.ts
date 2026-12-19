@@ -6,7 +6,8 @@ import { platformStaffWith } from "../lib/platformPermissions";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
 import { invalidateCachedProfile } from "../lib/profileCache";
-import { getMembership, upsertMembership } from "../lib/memberships";
+import { upsertMembership } from "../lib/memberships";
+import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { notifyUsers } from "../lib/notifications";
@@ -724,9 +725,14 @@ router.post(
 
     // Membership in THIS school (the person may currently be working in
     // another of their schools, so their active profile school can differ).
-    const targetMembership =
-      (await getMembership(newOwnerId, id).catch(() => null)) ??
-      (targetProfile.school_id === id && targetProfile.role !== "super_admin" ? { role: targetProfile.role as string } : null);
+    let roleHere: SchoolRole | null;
+    try {
+      roleHere = await schoolRoleOf(newOwnerId, id);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    const targetMembership = roleHere ? { role: roleHere } : null;
     if (!targetMembership) {
       res.status(400).json({ error: "The new owner must already be a member of this school" });
       return;
@@ -741,16 +747,16 @@ router.post(
     // target is currently teacher/staff here.
     if (targetMembership.role !== "admin") {
       await upsertMembership(newOwnerId, id, "admin");
-      if (targetProfile.school_id === id) {
-        const { error: promoteError } = await supabaseAdmin
-          .from("profiles")
-          .update({ role: "admin" })
-          .eq("id", newOwnerId);
+      // Their active role too, when this is the school they're working in.
+      const { error: promoteError } = await supabaseAdmin
+        .from("profiles")
+        .update({ role: "admin" })
+        .eq("id", newOwnerId)
+        .eq("school_id", id);
 
-        if (promoteError) {
-          res.status(500).json({ error: promoteError.message });
-          return;
-        }
+      if (promoteError) {
+        res.status(500).json({ error: promoteError.message });
+        return;
       }
 
       invalidateCachedProfile(newOwnerId);

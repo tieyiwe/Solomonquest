@@ -1,5 +1,6 @@
 import { hiddenIndex } from "./deletedPrograms";
 import { supabaseAdmin } from "./supabase";
+import { schoolRoleOf, schoolRolesOf } from "./tenant";
 import { logger } from "./logger";
 import { isSmtpConfigured, sendRenderedEmail } from "./email";
 import { computeStudentMetrics, getRiskThresholds, riskFlags } from "./studentProgress";
@@ -312,9 +313,12 @@ export async function resolveAudience(schoolId: string, settings: DigestSettings
   const studentRows = await inChunks<Row>(childIds, (part) =>
     supabaseAdmin.from("profiles").select("id, first_name, last_name, role, school_id").in("id", part)
   );
+  // Students of this school, including those working in another of their
+  // schools right now (the digest covers this school's courses only).
+  const rolesHere = await schoolRolesOf(childIds, schoolId);
   const students = new Map(
     studentRows
-      .filter((p) => p.role === "student" && p.school_id === schoolId)
+      .filter((p) => rolesHere.get(p.id as string) === "student")
       .map((p) => [p.id as string, { id: p.id as string, first_name: p.first_name ?? null, last_name: p.last_name ?? null }])
   );
   // A parent is only in the audience through a child who is in it.
@@ -503,7 +507,7 @@ export async function previewForStudent(
     .select("id, first_name, last_name, role, school_id")
     .eq("id", studentId)
     .maybeSingle();
-  if (!student || student.role !== "student" || student.school_id !== schoolId) return null;
+  if (!student || (await schoolRoleOf(studentId, schoolId)) !== "student") return null;
 
   const { data: links } = await supabaseAdmin.from("parent_student_links").select("parent_id").eq("student_id", studentId);
   const parentIds = (links ?? []).map((l) => l.parent_id as string);
@@ -527,8 +531,9 @@ export async function previewForStudent(
     const sibIds = (sib ?? []).map((l) => l.student_id as string).filter((id) => id !== studentId);
     if (sibIds.length) {
       const { data: sp } = await supabaseAdmin.from("profiles").select("id, first_name, last_name, role, school_id").in("id", sibIds);
+      const siblingRoles = await schoolRolesOf(sibIds, schoolId);
       for (const p of sp ?? []) {
-        if (p.role === "student" && p.school_id === schoolId) {
+        if (siblingRoles.get(p.id as string) === "student") {
           students.set(p.id as string, { first_name: p.first_name ?? null, last_name: p.last_name ?? null });
           kids.push(p.id as string);
         }

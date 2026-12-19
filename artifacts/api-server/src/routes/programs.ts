@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { notifyUsers } from "../lib/notifications";
 import { msg, t, formatLongDateL } from "../i18n";
@@ -638,12 +639,15 @@ router.post(
       return;
     }
 
-    const { data: student } = await supabaseAdmin
-      .from("profiles")
-      .select("id, role, school_id")
-      .eq("id", studentId)
-      .maybeSingle();
-    if (!student || student.school_id !== req.schoolId || student.role !== "student") {
+    // A student of this school (they may be working in another of their schools right now).
+    let roleHere: SchoolRole | null;
+    try {
+      roleHere = await schoolRoleOf(studentId, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    if (roleHere !== "student") {
       res.status(404).json({ error: "Student not found in your school" });
       return;
     }

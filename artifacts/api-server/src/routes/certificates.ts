@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { schoolRolesOf } from "../lib/tenant";
 import { computeCourseGrade, computeCourseGrades } from "../lib/gradingEngine";
 import {
   canIssue,
@@ -223,9 +224,11 @@ async function computePendingCertificates(schoolId: string) {
       .select("id, first_name, last_name, email, role, school_id")
       .in("id", passing.map(([sid]) => sid));
     const byId = new Map((profiles ?? []).map((p) => [p.id as string, p]));
+    // Members of this school (they may be working in another of their schools right now).
+    const rolesHere = await schoolRolesOf(passing.map(([sid]) => sid), schoolId);
     for (const [sid, pct] of passing) {
       const p = byId.get(sid);
-      if (!p || p.school_id !== schoolId) continue;
+      if (!p || !rolesHere.has(sid)) continue;
       pending.push({
         studentId: sid,
         studentName: `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || "Student",

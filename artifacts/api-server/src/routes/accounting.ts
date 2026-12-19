@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { tuitionRevenueForRange, ledgerEntriesInRange, profileNames } from "../lib/tuitionLedger";
 import { buildBalanceRows } from "../lib/tuitionBalances";
@@ -361,8 +362,15 @@ router.post("/accounting/students/:studentId/remind", requireAuth, async (req: A
   const studentId = Array.isArray(req.params.studentId) ? req.params.studentId[0] : req.params.studentId;
   const body = (req.body ?? {}) as { message?: string; note?: string; notifyParents?: boolean; override?: boolean };
 
-  const { data: student } = await supabaseAdmin.from("profiles").select("id, school_id").eq("id", studentId).maybeSingle();
-  if (!student || student.school_id !== req.schoolId) {
+  // A member of this school (they may be working in another of their schools right now).
+  let roleHere: SchoolRole | null;
+  try {
+    roleHere = await schoolRoleOf(studentId, req.schoolId);
+  } catch {
+    tenantLookupFailed(res);
+    return;
+  }
+  if (!roleHere) {
     res.status(404).json({ error: "Student not found in your school" });
     return;
   }

@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 
 const router: IRouter = Router();
 
@@ -31,12 +32,15 @@ router.post("/reminders", requireAuth, async (req: AuthenticatedRequest, res): P
   // own school_id, so nothing downstream would catch the mismatch. Mirrors
   // the checks the agent's create_reminder tool already performs.
   if (target_user_id) {
-    const { data: targetProfile } = await supabaseAdmin
-      .from("profiles")
-      .select("school_id")
-      .eq("id", target_user_id)
-      .maybeSingle();
-    if (!targetProfile || targetProfile.school_id !== req.schoolId) {
+    // A member of this school (who may be working in another of their schools right now).
+    let roleHere: SchoolRole | null;
+    try {
+      roleHere = await schoolRoleOf(String(target_user_id), req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    if (!roleHere) {
       res.status(404).json({ error: "Target user not found in your school" });
       return;
     }

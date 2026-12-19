@@ -2,6 +2,7 @@ import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { createInvitation, linkOrInviteParents } from "./invitations";
+import { schoolRolesOf } from "../lib/tenant";
 import { logPlatformAction } from "../lib/auditLog";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import {
@@ -134,19 +135,8 @@ interface FoundProfile { id: string; email: string | null; school_id: string | n
 
 /** Students of this school among the given profiles (active school or a student membership). */
 async function studentsOfSchool(schoolId: string, profiles: FoundProfile[]): Promise<Set<string>> {
-  const out = new Set(profiles.filter((p) => p.school_id === schoolId && p.role === "student").map((p) => p.id));
-  const others = profiles.filter((p) => !out.has(p.id)).map((p) => p.id);
-  for (let i = 0; i < others.length; i += 200) {
-    const { data, error } = await supabaseAdmin
-      .from("school_memberships")
-      .select("user_id, role")
-      .eq("school_id", schoolId)
-      .eq("role", "student")
-      .in("user_id", others.slice(i, i + 200));
-    if (error) break; // school-memberships.sql not run: profile school only
-    for (const m of data ?? []) out.add(m.user_id as string);
-  }
-  return out;
+  const roles = await schoolRolesOf(profiles.map((p) => p.id), schoolId);
+  return new Set(profiles.filter((p) => roles.get(p.id) === "student").map((p) => p.id));
 }
 
 async function profilesBy(column: "email" | "unique_student_id", values: string[]): Promise<FoundProfile[]> {
@@ -201,8 +191,10 @@ async function validateStudents(schoolId: string, rows: Record<string, unknown>[
   const byEmail = new Map(byEmailList.filter((p) => p.email).map((p) => [key(p.email as string), p]));
   const bySid = new Map(bySidList.filter((p) => p.unique_student_id).map((p) => [String(p.unique_student_id).toLowerCase(), p]));
   const students = await studentsOfSchool(schoolId, [...byEmailList, ...bySidList]);
+  // Everyone already in this school, with their role here (they may be working in another of their schools right now).
+  const rolesHere = await schoolRolesOf(byEmailList.map((m) => m.id), schoolId);
   const memberRoleByEmail = new Map(
-    byEmailList.filter((m) => m.email && m.school_id === schoolId).map((m) => [key(m.email as string), String(m.role ?? "member")])
+    byEmailList.filter((m) => m.email && rolesHere.has(m.id)).map((m) => [key(m.email as string), String(rolesHere.get(m.id) ?? "member")])
   );
 
   const seen = new Map<string, number>();

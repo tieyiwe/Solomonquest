@@ -113,6 +113,7 @@ export async function setActiveSchool(userId: string, schoolId: string, role: Me
 export async function removeMembership(userId: string, schoolId: string): Promise<string | null> {
   const { error } = await supabaseAdmin.from("school_memberships").delete().eq("user_id", userId).eq("school_id", schoolId);
   if (error && !missingTable(error)) throw new Error(error.message);
+  await unassignFromSchoolCourses(userId, schoolId);
   const { data: p } = await supabaseAdmin.from("profiles").select("school_id, role").eq("id", userId).maybeSingle();
   if (p?.school_id && p.school_id !== schoolId) return p.school_id as string;
   const rest = error ? [] : await listMemberships(userId);
@@ -128,6 +129,19 @@ export async function removeMembership(userId: string, schoolId: string): Promis
   }
   invalidateCachedProfile(userId);
   return null;
+}
+
+/**
+ * Takes the person off as teacher of record of this school's courses. Course
+ * access checks trust courses.teacher_id wherever the teacher is working, so
+ * someone removed from a school (or no longer staff there) who stays the
+ * teacher of its courses would keep its rosters, grades and attendance while
+ * active in another school. Deleting an account does the same (purge_user
+ * clears "done by" links). Logged, not thrown: the membership change stands.
+ */
+export async function unassignFromSchoolCourses(userId: string, schoolId: string): Promise<void> {
+  const { error } = await supabaseAdmin.from("courses").update({ teacher_id: null }).eq("school_id", schoolId).eq("teacher_id", userId);
+  if (error) logger.error({ err: error.message, userId, schoolId }, "[memberships] unassign from courses failed");
 }
 
 /** Ids of the schools the person administers (admin membership). */
