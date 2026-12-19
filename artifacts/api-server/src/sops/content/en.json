@@ -39,7 +39,7 @@
       "category": "setup",
       "audience": "admin",
       "minutes": 15,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Brand your school and its public page",
       "summary": "Add your logo, colours, banner and web address so the app and your public page look like your school.",
       "before": [
@@ -52,6 +52,7 @@
         { "action": "Choose your primary and accent colours, fonts and button style.", "where": "Settings > Branding > Colors & Fonts" },
         { "action": "Optional: add slides on Hero Banner (for example with an Apply Now button) and fill in Sections, Announcement and Social & Links.", "where": "Settings > Branding > Hero Banner" },
         { "action": "Tap Preview Live to check your public page, then tap Save Branding." },
+        { "action": "Your school also gets its own slide in the slideshow on the SolomonQuest home page. It shows your logo, the first image of your Hero Banner as its background, your school name, tagline and primary colour, with a New badge for its first 60 days, so fill these in.", "tip": "Only active schools are shown, newest first. Without a logo the slide shows your initials, and without a tagline a standard sentence." },
         { "action": "To use your own domain (like school.edu), open Custom Domain, enter it and submit. Once it is approved, add the DNS records shown and wait for Connected.", "where": "Settings > Branding > Custom Domain", "warning": "Copy each DNS record exactly. DNS changes can take a few hours to work." }
       ],
       "done": [
@@ -97,7 +98,7 @@
       "category": "academics",
       "audience": "admin",
       "minutes": 15,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Create terms and courses and assign teachers",
       "summary": "Set up the school year as terms, then create each course in the right term with its teacher.",
       "before": [
@@ -120,7 +121,8 @@
       ],
       "problems": [
         { "q": "The teacher can't see the course.", "a": "Check Assign Teacher on the course. The teacher must have accepted their invitation first." },
-        { "q": "I deleted a term by mistake.", "a": "Its courses are not deleted, only unlinked. Create the term again and set Scheduling Term on each course." }
+        { "q": "I deleted a term by mistake.", "a": "Its courses are not deleted, only unlinked. Create the term again and set Scheduling Term on each course." },
+        { "q": "I can't delete a course.", "a": "A course that still has students, assignments or attendance can't be deleted: remove them first, or unpublish it to hide it. Announcements and reminders don't block it; they are deleted with the course. Students' final grades stay on their transcripts, and the deletion is recorded in the Audit Log." }
       ],
       "related": ["admin-programs-pricing", "teacher-course-setup", "staff-terms-scheduling"]
     },
@@ -129,7 +131,7 @@
       "category": "academics",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Create a program and set its price",
       "summary": "Group courses into a program families apply for, and decide what it costs and how it can be paid.",
       "before": [
@@ -149,7 +151,7 @@
       ],
       "problems": [
         { "q": "How do I make a program free again?", "a": "Open its price and choose Free. Payments already recorded are kept." },
-        { "q": "How do I delete a program?", "a": "Tap the bin icon in its row. If nobody is enrolled and it has no records, it is deleted at once and its courses are kept as standalone courses. If it has students, teachers or records, you see who will lose access, enter your password, and it moves to Deleted programs for 10 days. Nothing is removed during those days." },
+        { "q": "How do I delete a program?", "a": "Tap the bin icon in its row. If nobody is enrolled and it has no records, it is deleted at once and its courses are kept as standalone courses. If it has students, teachers or records, you see who will lose access, enter your password, and it moves to Deleted programs for 10 days. Nothing is removed during those days. Five wrong passwords lock this for 15 minutes. If your account signs in without a password, type the program's name instead." },
         { "q": "I deleted a program by mistake.", "a": "Open Programs > Deleted programs and tap Restore. Everyone who had access gets it back with their work, grades and chat. After the countdown ends, the program and its courses are deleted permanently; tuition charges, payments, receipts, applications and issued certificates are kept, and each student's final course grades stay on their transcript." }
       ],
       "related": ["admin-courses-terms", "admin-admissions-setup", "admin-record-payment"]
@@ -179,7 +181,8 @@
       ],
       "problems": [
         { "q": "They never got the email.", "a": "Ask them to check spam. If it shows Expired, delete the invitation and send a new one." },
-        { "q": "I invited someone with the wrong role.", "a": "Delete the pending invitation on the Invitations tab and invite them again. After they join, use Change Role instead." }
+        { "q": "I invited someone with the wrong role.", "a": "Delete the pending invitation on the Invitations tab and invite them again. After they join, use Change Role instead." },
+        { "q": "Someone says Join your school didn't make them a member.", "a": "Joining is by application now: Join your school opens your application form, and the account is created when you approve it. If applications are closed, the page asks them to request an invitation: send one here." }
       ],
       "related": ["admin-bulk-import", "admin-parent-links", "admin-roles-and-removal"]
     },
@@ -253,7 +256,7 @@
       "category": "people",
       "audience": "admin",
       "minutes": 5,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Invite a parent and link them to their child",
       "summary": "Parents only ever see children you link them to, so every parent invitation names a student.",
       "before": [
@@ -265,7 +268,7 @@
         { "action": "Tap Invite Parent/Guardian." },
         { "action": "Type the parent's email and choose the student. The student is required." },
         { "action": "Tap Send Invitation.", "tip": "A parent with two children gets a second invitation for the other child. They accept each one with the same email." },
-        { "action": "When they accept, check the Parents tab: the parent is listed with their child." }
+        { "action": "When they accept, check the Parents tab: the parent is listed with their child.", "tip": "If the child also studies at another school, the parent's overview and progress report show only your school's courses, grades and tuition." }
       ],
       "done": [
         "The parent appears on the Parents tab linked to the right student.",
@@ -281,7 +284,7 @@
       "category": "people",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Change roles, reset passwords and remove users",
       "summary": "Keep each person's access right, help people who are locked out, and remove accounts safely.",
       "before": [
@@ -289,10 +292,13 @@
       ],
       "steps": [
         { "action": "Open Users and find the person with the search box.", "where": "Users", "link": "/dashboard/admin/users" },
-        { "action": "To change what someone can do, pick a new role under Change Role.", "warning": "Roles decide what people can see. Never give a student or parent a staff role." },
-        { "action": "Locked out? Open the row's actions menu and choose Reset Password, then Send Reset Email." },
-        { "action": "To check what someone sees, choose View As. Use Return to Admin in the banner to come back." },
-        { "action": "To remove someone, choose Delete user, type their name to confirm, then Delete permanently.", "warning": "This permanently removes their submissions, grades, messages and enrolments. It can't be undone." },
+        { "action": "To change what someone can do, pick a new role under Change Role.", "warning": "Roles decide what people can see. Never give a student or parent a staff role.", "tip": "Nobody else can change the school owner's role: the owner hands over ownership first, in Danger Zone. Making someone an admin, or changing an admin, is done one person at a time." },
+        { "action": "Locked out? Open the row's actions menu and choose Reset Password, then Send Reset Email.", "tip": "They get an email link and choose a new password themselves. Nobody at the school types or sees it." },
+        { "action": "To check what a teacher, student or staff member sees, choose View As. Use Return to My Account in the banner to come back.", "tip": "View As isn't offered for admins, and it's refused for the school owner and for anyone who also belongs to another school: only a platform administrator can view as them." },
+        { "action": "To let a trusted tester switch between accounts on their own, turn on Test Mode in their row. Tick Admin access only if they must also see admin screens.", "warning": "Test Mode opens real accounts: what the tester does there really happens. It only works for an account that belongs to your school alone, never opens the owner's account, and should be turned off when testing is done." },
+        { "action": "To remove someone, open the row's actions menu, choose Delete user, type their name exactly as shown, then tap Delete permanently.", "warning": "This permanently removes their submissions, grades, messages and enrolments. It can't be undone.", "tip": "Someone who also belongs to another school is only removed from yours: their account and their other school stay." },
+        { "action": "If the student has payments recorded in Accounting, a red warning says how many. Deleting the student also deletes those payments from your books (revenue, receipts and exports). To keep them, remove the student from their courses instead; to go ahead, tap Delete student and payments." },
+        { "action": "To delete several people, tick them, tap Delete in the bar that appears and type the number of people to confirm.", "tip": "Admins, school owners and students with payments in Accounting are skipped, each with the reason in the summary. Delete such a student on their own to confirm the payments." },
         { "action": "Decide what each role may use (for example whether teachers see student contact info) on Role Permissions. Changes apply at once.", "where": "Settings > Role Permissions", "link": "/dashboard/admin/settings" }
       ],
       "done": [
@@ -301,9 +307,13 @@
       ],
       "problems": [
         { "q": "How do I suspend someone instead of deleting them?", "a": "Suspending an account is done by the platform team. Contact them; meanwhile reset the password or change the role." },
-        { "q": "I can't change my own role.", "a": "That's on purpose. Another admin, or the platform team, can change it." }
+        { "q": "I can't change my own role.", "a": "That's on purpose. Another admin, or the platform team, can change it." },
+        { "q": "Delete user is missing, or it says Admins can't be deleted here.", "a": "Admins can't be deleted from Users: change their role first. The school owner can't be deleted until they transfer ownership in Danger Zone." },
+        { "q": "It says Deleting people isn't set up on this database yet.", "a": "Nothing was deleted. The platform owner must run purge-tools.sql in the Supabase SQL editor; then try again." },
+        { "q": "It says The database refused to delete this person.", "a": "Nothing was changed. Ask your platform administrator to look up the exact reason in the server logs." },
+        { "q": "View As says only a platform administrator can view as them.", "a": "They also belong to another school, or they own your school. Ask them to share their screen, or ask the platform team." }
       ],
-      "related": ["admin-security-basics", "admin-invite-users"]
+      "related": ["admin-security-basics", "admin-invite-users", "admin-multi-school", "admin-school-deletion"]
     },
     {
       "id": "admin-admissions-setup",
@@ -318,12 +328,12 @@
         "To charge an application fee: Stripe connected, or Zelle turned on."
       ],
       "steps": [
-        { "action": "Build the application form: tap Add Field, give it a Field Label and a Field Type, tick Required field where needed, order the fields, then tap Save Form.", "where": "Settings > Application Form", "link": "/dashboard/admin/settings" },
+        { "action": "Build the application form: tap Add Field, give it a Field Label and a Field Type, tick Required field where needed, order the fields, then tap Save Form.", "where": "Settings > Application Form", "link": "/dashboard/admin/settings", "tip": "Removing or renaming a question later never loses answers already sent: you still see them on each application." },
         { "action": "Open Admission settings. It starts on Admission details.", "where": "Admissions > Admission settings", "link": "/dashboard/admin/admissions/settings" },
         { "action": "Edit the headline and message (placeholders like {programName} are filled in), add the start date, next steps, required documents and a contact person. Tap Send test to me, then Save admission details." },
         { "action": "To charge a fee, open Application fee, switch on Charge an application fee, enter the amount and tap Save fee.", "tip": "Without Stripe, applicants pay the fee by Zelle (US dollars only) and you confirm it in Accounting > Zelle." },
         { "action": "On the Programs tab, give a program its own fee or message if it needs one, then Save program settings." },
-        { "action": "Go back to Admissions and tap Publish Now. The page shows Applications are LIVE.", "where": "Admissions > Publish Now", "link": "/dashboard/admin/admissions" }
+        { "action": "Go back to Admissions and tap Publish Now. The page shows Applications are LIVE.", "where": "Admissions > Publish Now", "link": "/dashboard/admin/admissions", "tip": "While applications are live, families can pick your school on Join your school. People without an account confirm their email with a 6-digit code and get an account only when you approve them." }
       ],
       "done": [
         "Admissions shows Applications are LIVE.",
@@ -349,9 +359,9 @@
       ],
       "steps": [
         { "action": "Open Admissions and use the status tabs (Received, Under Review…) to find what needs action.", "where": "Admissions", "link": "/dashboard/admin/admissions" },
-        { "action": "Tap View to read the answers, then write Add Notes. Notes are only visible to admins.", "tip": "Email verified on an application means the applicant has no account yet and confirmed their email with a code. Approving creates their account." },
+        { "action": "Tap View to read the Application answers and the Message from the applicant, then use Add Notes for your own comments. Notes are only visible to admins.", "tip": "Email verified means the applicant applied without an account and confirmed their email with a 6-digit code. Approving creates their account; rejecting creates none." },
         { "action": "Check the Fee column. Awaiting payment means you can't approve yet, unless you waive it with a reason.", "tip": "Waiving is recorded with your name and the time. Paid by Zelle but no report (applicants without an account can't file one)? Tap Mark Zelle payment received." },
-        { "action": "Tap Approve Application (or Reject Application)." },
+        { "action": "Tap Approve Application (or Reject Application).", "tip": "Each status change emails the applicant. Someone who applied without an account gets the private link to their status page in every email, and a rejected applicant gets no account." },
         { "action": "Read the admission summary: courses enrolled, tuition created and the congratulations email status.", "tip": "The congratulations email is the student's invitation: it has a one-time link to set a password, or a sign-in link if they already have an account." },
         { "action": "If the email failed, tap Retry, or Copy sign-in link and send it by WhatsApp or SMS." }
       ],
@@ -363,9 +373,13 @@
       "problems": [
         { "q": "The student says the link expired.", "a": "Open the application and tap Resend congratulations email, or Copy sign-in link for a fresh one." },
         { "q": "I approved the wrong person.", "a": "Contact the student, then remove the enrolment or account from Users. A tuition record created by mistake can be voided in Accounting." },
-        { "q": "Approving says the student's account couldn't be created.", "a": "Nothing was approved or sent. Wait a moment and approve again." }
+        { "q": "Approving says the student's account couldn't be created.", "a": "Nothing was approved or sent. Wait a moment and approve again." },
+        { "q": "An answer is marked Question no longer on the form.", "a": "You removed or changed that question after they applied. Their answer is kept exactly as they gave it." },
+        { "q": "An applicant says they didn't get the 6-digit code.", "a": "Ask them to check spam. A code works for 15 minutes. They can ask for a new one after 60 seconds, up to 5 times an hour, and need a new one after 5 wrong tries." },
+        { "q": "An applicant without an account lost the link to their application.", "a": "It is in their \"application received\" email, and in every status email you send them. Changing the status (for example to Under Review) sends a new email with the link." },
+        { "q": "Someone needs a place but didn't apply online, or applications are closed.", "a": "Send them a student invitation instead: Admissions links to it under \"Admitting someone who didn't apply online?\"." }
       ],
-      "related": ["admin-admissions-setup", "admin-record-payment"]
+      "related": ["admin-admissions-setup", "admin-record-payment", "admin-zelle-confirm", "admin-invite-users"]
     },
     {
       "id": "admin-tuition-fees",
@@ -542,7 +556,7 @@
       "category": "finance",
       "audience": "admin",
       "minutes": 5,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Confirm Zelle payments (and undo a mistake)",
       "summary": "Match each reported Zelle payment against your bank, then confirm it or mark it not received.",
       "before": [
@@ -561,7 +575,8 @@
       ],
       "problems": [
         { "q": "The amount in my bank is different from what was reported.", "a": "Enter the amount that actually arrived when you confirm. That amount is recorded." },
-        { "q": "I need the list for my accountant.", "a": "Tap Export CSV on the Zelle tab." }
+        { "q": "I need the list for my accountant.", "a": "Tap Export CSV on the Zelle tab." },
+        { "q": "An applicant paid the application fee by Zelle, but nothing is waiting under To confirm.", "a": "Applicants without an account can't report a Zelle payment. Open their application in Admissions, look for the reference it shows in your bank's memo, then tap Mark Zelle payment received and Payment received." }
       ],
       "related": ["admin-zelle-setup", "admin-record-payment"]
     },
@@ -597,7 +612,7 @@
       "category": "insights",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Watch analytics, activity and at-risk students",
       "summary": "Know who is using the platform, how enrollment is going and which students need help.",
       "before": [
@@ -609,7 +624,7 @@
         { "action": "Search Who was active by name or filter by role to check a specific person." },
         { "action": "Open At-risk students to see who is flagged and why.", "where": "At-risk students", "link": "/dashboard/admin/at-risk" },
         { "action": "Tap Thresholds to set the grade, attendance, missing-work and no-login rules, then save. They apply school-wide, for teachers too." },
-        { "action": "Check the Audit Log when you need to know who changed what and when.", "where": "Audit Log", "link": "/dashboard/admin/audit-log" }
+        { "action": "Check the Audit Log when you need to know who changed what and when.", "where": "Audit Log", "link": "/dashboard/admin/audit-log", "tip": "It also records deletions of people, programs, courses, assignments and quizzes, with what went with them. Actions are named in your language." }
       ],
       "done": [
         "Thresholds match your school's expectations.",
@@ -679,7 +694,7 @@
       "category": "academics",
       "audience": "admin",
       "minutes": 15,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Certificates, transcripts and share codes",
       "summary": "Issue course certificates, release transcripts and give trusted outsiders a code to check a transcript.",
       "before": [
@@ -690,7 +705,7 @@
         { "action": "Choose An admin approves each certificate (recommended) or Issue automatically on completion, set the Pass mark (%) and tap Save certificate settings." },
         { "action": "Check Pending approval regularly and tap Approve & issue. Use Issue certificate on Issued for work done outside the platform, and Revoke only if one was issued in error.", "where": "Certificates > Pending approval" },
         { "action": "When grades are final, tap Release Transcripts on your Overview to tell students their transcripts are ready.", "where": "Overview > Release Transcripts", "link": "/dashboard/admin" },
-        { "action": "To share one student's transcript with a university or employer, open Users, use the student's actions menu, choose Open transcript, and create a share code.", "where": "Users > Students > Open transcript", "link": "/dashboard/admin/users", "tip": "The receiver enters the code at /transcript and sees courses and final grades, never teachers' comments." }
+        { "action": "To share one student's transcript with a university or employer, open Users, use the student's actions menu, choose Open transcript, and create a share code.", "where": "Users > Students > Open transcript", "link": "/dashboard/admin/users", "tip": "The receiver enters the code at /transcript and sees courses and final grades, never teachers' comments. A code you create shows only your school's records, even for a student who also studies elsewhere." }
       ],
       "done": [
         "Certificate settings are saved and Pending approval is handled.",
@@ -698,16 +713,17 @@
       ],
       "problems": [
         { "q": "A student isn't in Pending approval.", "a": "Every published assignment must be submitted and graded, and the course grade must reach the pass mark." },
-        { "q": "A share code was sent to the wrong person.", "a": "Revoke it on the transcript page and create a new one." }
+        { "q": "A share code was sent to the wrong person.", "a": "Revoke it on the transcript page and create a new one." },
+        { "q": "Grades the student earned at another school aren't on the transcript.", "a": "Your transcripts and share codes show only your school's courses. To include grades from a previous school, open the student's transcript and use Add past grade." }
       ],
-      "related": ["teacher-grading", "all-student-privacy"]
+      "related": ["teacher-grading", "all-student-privacy", "admin-onboard-existing-students"]
     },
     {
       "id": "admin-multi-school",
       "category": "setup",
       "audience": "admin",
       "minutes": 5,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Run several schools from one account",
       "summary": "Switch between your schools, see them side by side and add another one.",
       "before": [
@@ -717,23 +733,26 @@
         { "action": "Use the school switcher at the top of the page to move between your schools. Everything you see then belongs to that school.", "tip": "On a phone, the switcher replaces the school name in the top bar." },
         { "action": "Open All my schools in the sidebar (under Your schools) for key figures from every school side by side.", "where": "Your schools > All my schools", "link": "/dashboard/admin/schools" },
         { "action": "Tap Go to dashboard on a school to work in it." },
-        { "action": "To start a new school, choose Add another school in the switcher and follow the setup.", "warning": "Each school's Analytics, Activity and Accounting stay separate. Amounts in different currencies are never added together." }
+        { "action": "To start a new school, choose Add another school in the switcher and follow the setup.", "warning": "Each school's Analytics, Activity and Accounting stay separate. Amounts in different currencies are never added together." },
+        { "action": "Users also lists members of this school who are working in another of their schools right now. You can change their role here or remove them from this school; their other school isn't affected.", "where": "Users", "link": "/dashboard/admin/users" }
       ],
       "done": [
         "The switcher shows every school you run.",
         "You can open each school's dashboard."
       ],
       "problems": [
-        { "q": "I don't see All my schools.", "a": "It appears once you are an admin of two or more schools." }
+        { "q": "I don't see All my schools.", "a": "It appears once you are an admin of two or more schools." },
+        { "q": "A student studies at two schools. Which grades do I see?", "a": "Only those of the school you're working in: its transcripts, share codes, progress reports and parent overview show that school's courses and grades. The student still sees all of theirs." },
+        { "q": "I can't use View As or Test Mode with someone who is in two schools.", "a": "That's on purpose: a session as them could be used in their other school. Only a platform administrator can view as them." }
       ],
-      "related": ["admin-launch-checklist", "admin-school-deletion"]
+      "related": ["admin-launch-checklist", "admin-school-deletion", "admin-roles-and-removal"]
     },
     {
       "id": "admin-school-deletion",
       "category": "security",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Transfer ownership or request school deletion",
       "summary": "Hand the school to someone else, or close it for good, without surprises.",
       "before": [
@@ -744,14 +763,14 @@
         { "action": "Open Danger Zone.", "where": "Settings > Danger Zone", "link": "/dashboard/admin/danger-zone" },
         { "action": "To hand over the school, tap Transfer Ownership, choose the new owner, type the school name to confirm and transfer.", "warning": "Only the new owner or a platform super admin can transfer it again. You keep admin access." },
         { "action": "To close the school, resolve every item listed under School Deletion (active students, teachers, courses)." },
-        { "action": "Tap Request Deletion, add a reason and Submit Request." },
+        { "action": "Tap Request Deletion, add a reason and Submit Request.", "warning": "If the platform team approves, the school is archived and nobody can use it. It can be restored for 30 days; after that the school and all its data are deleted permanently and automatically." },
         { "action": "Wait for the platform team. They contact you within 1–2 business days to confirm." }
       ],
       "done": [
         "The new owner is shown, or the page says Deletion Request Submitted."
       ],
       "problems": [
-        { "q": "I changed my mind after requesting deletion.", "a": "Contact the platform team using the email on the Danger Zone page. Approved schools are archived and can be restored until the archive expires." }
+        { "q": "I changed my mind after requesting deletion.", "a": "Contact the platform team at once, using the email on the Danger Zone page. An archived school can only be restored within its 30 days; after that it is gone for good." }
       ],
       "related": ["admin-multi-school", "admin-security-basics"]
     },
@@ -760,7 +779,7 @@
       "category": "security",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Security basics: passwords, roles and who sees what",
       "summary": "A short routine that keeps student data and money safe.",
       "before": [
@@ -770,8 +789,8 @@
         { "action": "Use a long, unique password for your admin account and change it if it was ever shared.", "where": "My Profile > Change Password", "link": "/profile" },
         { "action": "Review Users once a term: remove people who left and check nobody has a higher role than they need.", "where": "Users", "link": "/dashboard/admin/users" },
         { "action": "Check Role Permissions: what teachers and staff can see about students (contact info, program, attendance).", "where": "Settings > Role Permissions", "link": "/dashboard/admin/settings" },
-        { "action": "Use View As to confirm what a role really sees before changing a permission." },
-        { "action": "Skim the Audit Log for unexpected invitations, role changes or deletions.", "where": "Audit Log", "link": "/dashboard/admin/audit-log" },
+        { "action": "Use View As to confirm what a role really sees before changing a permission.", "tip": "For safety, View As and Test Mode never open the school owner's account, or the account of someone who also belongs to another school." },
+        { "action": "Skim the Audit Log for unexpected invitations, role changes, password resets or deletions of people, programs, courses, assignments and quizzes.", "where": "Audit Log", "link": "/dashboard/admin/audit-log" },
         { "action": "Never share sign-in links or passwords by email. Use Reset Password so people choose their own.", "warning": "Staff never ask for someone's password. Treat such requests as phishing." }
       ],
       "done": [
@@ -779,7 +798,9 @@
         "Role Permissions match your school's policy."
       ],
       "problems": [
-        { "q": "I think an account was used by someone else.", "a": "Reset its password from Users, check the Audit Log, and tell the platform team." }
+        { "q": "I think an account was used by someone else.", "a": "Reset its password from Users, check the Audit Log, and tell the platform team." },
+        { "q": "It says Too many wrong passwords.", "a": "Actions that ask for your password, such as deleting a program that has students or records, allow 5 wrong tries and then lock for 15 minutes. Wait, then try again. Forgot it? Use Forgot password? on the sign-in page." },
+        { "q": "A tester's Test Mode stopped working.", "a": "Test Mode only works for an account that belongs to one school. If the tester joined another school, use a test account that belongs only to yours." }
       ],
       "related": ["admin-roles-and-removal", "all-student-privacy", "all-account-profile"]
     },
@@ -875,7 +896,7 @@
       "category": "teaching",
       "audience": "teacher",
       "minutes": 20,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Build quizzes from question banks and release scores",
       "summary": "Reuse questions across quizzes, give students random sets, and choose when they see their scores.",
       "before": [
@@ -884,18 +905,22 @@
       "steps": [
         { "action": "Open Question Banks, tap New bank, name it and choose the course it belongs to. Tick Shared with the whole school to let colleagues use it.", "where": "Question Banks > New bank", "link": "/dashboard/teacher/question-banks" },
         { "action": "Add questions with Add question, or Import from quiz to copy an existing quiz's questions. Tag them (for example \"factoring\")." },
-        { "action": "Open Quiz Builder and tap Create Quiz. Name it, pick the course, set the time limit and attempts.", "where": "Quiz Builder", "link": "/dashboard/teacher/quiz-builder" },
+        { "action": "Open Quiz Builder, choose the course and tap Create Quiz. Name it, set the time limit and attempts.", "where": "Quiz Builder", "link": "/dashboard/teacher/quiz-builder" },
         { "action": "Decide on scores: leave Release Scores Immediately on, or switch it off to release them later.", "tip": "Essay questions always need you to mark them." },
         { "action": "In the Question banks panel, use Random draw (bank, how many, optional tag) to give each student a different set, or Add from bank for fixed questions." },
-        { "action": "Publish the quiz. Students find it under Quizzes." },
-        { "action": "After students finish, open Attempts & marking, mark essay answers, tap Save marks, then Release scores.", "where": "Quiz Builder > Attempts & marking", "warning": "Releasing notifies students and parents, so finish marking first." }
+        { "action": "Put the questions in order with the Move up and Move down arrows. The order is saved straight away and is the order students see; a new question is added at the end." },
+        { "action": "Tap Publish. Students find the quiz under Quizzes.", "tip": "If all of a quiz's questions came from a question bank that was later deleted, students can't start it and see No questions available. Add questions or a new random draw." },
+        { "action": "After students finish, open Attempts & marking, mark essay answers, tap Save marks, then Release scores.", "where": "Quiz Builder > Attempts & marking", "warning": "Releasing notifies students and parents, so finish marking first." },
+        { "action": "To remove a quiz, tap Delete quiz and confirm with Delete.", "warning": "Its questions and every student's attempts and scores are deleted too. This can't be undone, and it is recorded in the Audit Log." }
       ],
       "done": [
         "Students can open and take the quiz.",
         "Scores are released and the gradebook shows them."
       ],
       "problems": [
-        { "q": "Students say they can't see their score.", "a": "Scores are held back. Open Attempts & marking and tap Release scores." }
+        { "q": "Students say they can't see their score.", "a": "Scores are held back. Open Attempts & marking and tap Release scores." },
+        { "q": "A student's or parent's average doesn't include the quiz yet.", "a": "Held-back scores don't count in the student's and parent's grades until you tap Release scores. The quiz still shows as taken." },
+        { "q": "It says Couldn't save the new question order.", "a": "The questions went back to their saved order. Check your connection and move the question again." }
       ],
       "related": ["teacher-grading", "teacher-assignments"]
     },
@@ -988,7 +1013,7 @@
       "category": "insights",
       "audience": "teacher",
       "minutes": 10,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Find at-risk students and share progress reports",
       "summary": "Spot students who are slipping early and give parents a clear picture.",
       "before": [
@@ -998,7 +1023,7 @@
         { "action": "Open At-risk students. Each badge says why a student is flagged: low grade, low attendance, missing or late work, or no recent login.", "where": "At-risk students", "link": "/dashboard/teacher/at-risk" },
         { "action": "Filter to one course if you teach several." },
         { "action": "Tap Report to open a student's full progress report." },
-        { "action": "Read the summary (average grade, attendance, completion, missing and late work)." },
+        { "action": "Read the summary (average grade, attendance, completion, missing and late work).", "tip": "For a student who also studies at another school, the report covers your school's courses only." },
         { "action": "Use Print for a parent meeting, or CSV for your records.", "tip": "Parents can see their own child's report from their dashboard." },
         { "action": "Follow up with the student by chat or message, and note what you agreed." }
       ],
@@ -1006,7 +1031,8 @@
         "Every flagged student in your courses has a follow-up."
       ],
       "problems": [
-        { "q": "The thresholds seem wrong for my class.", "a": "Thresholds are set school-wide by your admin. Ask them to adjust them." }
+        { "q": "The thresholds seem wrong for my class.", "a": "Thresholds are set school-wide by your admin. Ask them to adjust them." },
+        { "q": "The parent's report shows a different average from mine.", "a": "Quiz scores you hold back don't count in the student's and parent's view until you release them. The quiz still shows as taken." }
       ],
       "related": ["teacher-grading", "teacher-chat-messaging"]
     },
@@ -1142,13 +1168,13 @@
       "category": "account",
       "audience": "all_staff",
       "minutes": 3,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Manage your notifications",
       "summary": "Get the alerts you need, by email or only in the app, and clear the rest.",
       "before": [],
       "steps": [
         { "action": "Tap the bell in the top bar. A dot means something new; tap a notification to open what it's about." },
-        { "action": "Open the full list on the Notifications page and tap Mark all read.", "where": "Notifications", "link": "/notifications" },
+        { "action": "To see everything, tap View all notifications at the bottom of the bell, or open the Notifications page. Tap one to open it, or Mark all read to clear the dots.", "where": "Notifications", "link": "/notifications" },
         { "action": "Open your account menu and choose Notification Settings.", "where": "Account menu > Notification Settings", "link": "/settings/notifications" },
         { "action": "Switch Email Notifications off if you only want alerts in the app, and turn individual topics on or off.", "tip": "Changes save automatically." }
       ],
@@ -1156,7 +1182,8 @@
         "You only get the notifications you chose."
       ],
       "problems": [
-        { "q": "I get no emails at all.", "a": "Check Email Notifications is on and look in your spam folder." }
+        { "q": "I get no emails at all.", "a": "Check Email Notifications is on and look in your spam folder." },
+        { "q": "The Notifications page says Failed to load notifications.", "a": "Refresh the page. If it keeps happening, sign out and sign in again, then tell your admin." }
       ],
       "related": ["all-account-profile", "all-help-support"]
     },
@@ -1165,12 +1192,13 @@
       "category": "account",
       "audience": "all_staff",
       "minutes": 3,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Get help: Help Center, tour, assistant and SOPs",
       "summary": "Find answers yourself first, then know who to ask.",
       "before": [],
       "steps": [
         { "action": "Open the Help Center for short guides on every screen, searchable by what you want to do.", "where": "Help Center", "link": "/help" },
+        { "action": "To jump anywhere, tap Search (the magnifying glass in the top bar, or Ctrl+K, ⌘K on a Mac) and type what you need: pages and settings, actions, people and courses, Help Center guides and SOPs." },
         { "action": "Replay the guided tour from the Help Center (Take the guided tour) for a two-minute walk around your dashboard." },
         { "action": "Ask the AI assistant in plain words, for example \"How do I export grades?\". It always asks before doing anything." },
         { "action": "Use these SOPs for end-to-end procedures: tick steps as you go and print them for training.", "where": "SOP hub", "link": "/sops" },

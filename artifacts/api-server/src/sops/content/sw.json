@@ -41,6 +41,7 @@
         { "action": "Chagua rangi kuu na ya msisitizo, fonti na mtindo wa vitufe.", "where": "Mipangilio > Utambulisho > Rangi na fonti" },
         { "action": "Si lazima: ongeza slaidi kwenye Bango kuu (kwa mfano zenye kitufe cha Omba sasa) na ujaze Sehemu, Tangazo na Mitandao na viungo.", "where": "Mipangilio > Utambulisho > Bango kuu" },
         { "action": "Gusa Onyesho la moja kwa moja kukagua ukurasa wa umma, kisha Hifadhi utambulisho." },
+        { "action": "Shule yako pia hupata slaidi yake katika onyesho la slaidi kwenye ukurasa wa mwanzo wa SolomonQuest. Inaonyesha nembo yako, picha ya kwanza ya Bango kuu lako kama mandharinyuma, jina la shule, kauli mbiu na rangi kuu, na beji ya Mpya kwa siku zake 60 za kwanza, kwa hiyo jaza hivi.", "tip": "Shule zinazotumika pekee ndizo huonyeshwa, mpya kwanza. Bila nembo slaidi huonyesha herufi zako za mwanzo, na bila kauli mbiu sentensi ya kawaida." },
         { "action": "Kutumia kikoa chako (kama shule.ac.tz), fungua Kikoa maalum, kiandike na utume. Kikishaidhinishwa, ongeza rekodi za DNS zinazoonyeshwa na usubiri Kimeunganishwa.", "where": "Mipangilio > Utambulisho > Kikoa maalum", "warning": "Nakili kila rekodi ya DNS kama ilivyo. Mabadiliko ya DNS yanaweza kuchukua saa kadhaa." }
       ],
       "done": [
@@ -97,7 +98,8 @@
       ],
       "problems": [
         { "q": "Mwalimu haioni kozi.", "a": "Kagua Mteue mwalimu kwenye kozi. Mwalimu lazima awe amekubali mwaliko wake kwanza." },
-        { "q": "Nimefuta muhula kwa makosa.", "a": "Kozi zake hazifutwi, zinatenganishwa tu. Unda muhula tena na uweke Muhula wa ratiba kwenye kila kozi." }
+        { "q": "Nimefuta muhula kwa makosa.", "a": "Kozi zake hazifutwi, zinatenganishwa tu. Unda muhula tena na uweke Muhula wa ratiba kwenye kila kozi." },
+        { "q": "Siwezi kufuta kozi.", "a": "Kozi ambayo bado ina wanafunzi, kazi au mahudhurio haiwezi kufutwa: viondoe kwanza, au acha kuichapisha ili kuificha. Matangazo na vikumbusho havizuii; hufutwa pamoja na kozi. Alama za mwisho za wanafunzi hubaki kwenye nakala zao za alama, na ufutaji huandikwa kwenye Kumbukumbu za ukaguzi." }
       ]
     },
     "admin-programs-pricing": {
@@ -120,7 +122,7 @@
       ],
       "problems": [
         { "q": "Ninawezaje kuifanya programu kuwa bure tena?", "a": "Fungua bei yake na uchague Bure. Malipo yaliyokwisha andikwa yanabaki." },
-        { "q": "Ninafutaje programu?", "a": "Gusa aikoni ya pipa kwenye mstari wake. Ikiwa hakuna aliyesajiliwa na haina kumbukumbu, inafutwa mara moja na kozi zake zinabaki kama kozi zinazojitegemea. Ikiwa ina wanafunzi, walimu au kumbukumbu, utaona nani atapoteza ufikiaji, utaweka nenosiri lako, na itahamia Programu zilizofutwa kwa siku 10. Hakuna kinachofutwa katika siku hizo." },
+        { "q": "Ninafutaje programu?", "a": "Gusa aikoni ya pipa kwenye mstari wake. Ikiwa hakuna aliyesajiliwa na haina kumbukumbu, inafutwa mara moja na kozi zake zinabaki kama kozi zinazojitegemea. Ikiwa ina wanafunzi, walimu au kumbukumbu, utaona nani atapoteza ufikiaji, utaweka nenosiri lako, na itahamia Programu zilizofutwa kwa siku 10. Hakuna kinachofutwa katika siku hizo. Manenosiri matano yasiyo sahihi hufunga hatua hii kwa dakika 15. Ikiwa akaunti yako huingia bila nenosiri, andika jina la programu badala yake." },
         { "q": "Nimefuta programu kwa makosa.", "a": "Fungua Programu > Programu zilizofutwa kisha gusa Rejesha. Kila aliyekuwa na ufikiaji anaupata tena, pamoja na kazi, alama na gumzo. Muda ukiisha, programu na kozi zake zinafutwa kabisa; ada zilizotozwa, malipo, risiti, maombi na vyeti vilivyotolewa vinabaki, na alama ya mwisho ya kila mwanafunzi katika kila kozi inabaki kwenye ripoti yake ya alama." }
       ]
     },
@@ -144,7 +146,8 @@
       ],
       "problems": [
         { "q": "Hakupokea barua pepe.", "a": "Mwombe aangalie barua taka. Ikiwa inaonyesha Imeisha muda, futa mwaliko na utume mpya." },
-        { "q": "Nimemwalika mtu kwa jukumu lisilo sahihi.", "a": "Futa mwaliko unaosubiri kwenye kichupo cha Mialiko na umwalike tena. Akishajiunga, tumia Badilisha jukumu." }
+        { "q": "Nimemwalika mtu kwa jukumu lisilo sahihi.", "a": "Futa mwaliko unaosubiri kwenye kichupo cha Mialiko na umwalike tena. Akishajiunga, tumia Badilisha jukumu." },
+        { "q": "Mtu anasema Jiunge na shule yako haikumfanya kuwa mwanachama.", "a": "Sasa kujiunga ni kwa maombi: Jiunge na shule yako hufungua fomu yako ya maombi, na akaunti huundwa unapoidhinisha. Maombi yakiwa yamefungwa, ukurasa unamwomba aombe mwaliko: mtumie hapa." }
       ]
     },
     "admin-bulk-import": {
@@ -212,7 +215,7 @@
         { "action": "Gusa Alika mzazi/mlezi." },
         { "action": "Andika barua pepe ya mzazi na uchague mwanafunzi. Mwanafunzi ni lazima." },
         { "action": "Gusa Tuma mwaliko.", "tip": "Mzazi mwenye watoto wawili hupokea mwaliko wa pili kwa mtoto mwingine na hukubali kila mmoja kwa barua pepe ileile." },
-        { "action": "Akikubali, kagua kichupo cha Wazazi: mzazi anaonekana pamoja na mtoto wake." }
+        { "action": "Akikubali, kagua kichupo cha Wazazi: mzazi anaonekana pamoja na mtoto wake.", "tip": "Ikiwa mtoto anasoma pia katika shule nyingine, muhtasari na ripoti ya maendeleo ya mzazi huonyesha kozi, alama na ada za shule yako tu." }
       ],
       "done": [
         "Mzazi anaonekana kwenye kichupo cha Wazazi akiwa ameunganishwa na mwanafunzi sahihi.",
@@ -230,10 +233,13 @@
       ],
       "steps": [
         { "action": "Fungua Watumiaji na umtafute mtu huyo.", "where": "Watumiaji" },
-        { "action": "Kubadilisha anachoweza kufanya, chagua jukumu jipya chini ya Badilisha jukumu.", "warning": "Majukumu huamua kila mtu anaona nini. Usimpe kamwe mwanafunzi au mzazi jukumu la wafanyakazi." },
-        { "action": "Amefungiwa nje? Fungua menyu ya vitendo ya safu, chagua Weka upya nenosiri, kisha Tuma barua pepe." },
-        { "action": "Kuangalia anachokiona mtu, chagua Ona kama. Tumia Rudi kwa msimamizi kwenye bango la juu kurudi." },
-        { "action": "Kumwondoa mtu, chagua Futa mtumiaji, andika jina lake kuthibitisha, kisha Futa kabisa.", "warning": "Kazi alizowasilisha, alama, jumbe na usajili wake hufutwa kabisa. Haiwezi kutenduliwa." },
+        { "action": "Kubadilisha anachoweza kufanya, chagua jukumu jipya chini ya Badilisha jukumu.", "warning": "Majukumu huamua kila mtu anaona nini. Usimpe kamwe mwanafunzi au mzazi jukumu la wafanyakazi.", "tip": "Hakuna mwingine anayeweza kubadilisha jukumu la mmiliki wa shule: kwanza mmiliki huhamisha umiliki kwenye Eneo la hatari. Kumfanya mtu msimamizi, au kubadilisha msimamizi, hufanywa mtu mmoja mmoja." },
+        { "action": "Amefungiwa nje? Fungua menyu ya vitendo ya safu, chagua Weka upya nenosiri, kisha Tuma barua pepe.", "tip": "Hupata kiungo kwa barua pepe na kuchagua nenosiri jipya mwenyewe. Hakuna mtu shuleni anayeliandika wala kuliona." },
+        { "action": "Kuangalia anachokiona mwalimu, mwanafunzi au mfanyakazi, chagua Ona kama. Tumia Rudi kwenye akaunti yangu kwenye bango la juu kurudi.", "tip": "Ona kama haipatikani kwa wasimamizi, na inakataliwa kwa mmiliki wa shule na kwa yeyote aliye pia katika shule nyingine: ni msimamizi wa jukwaa pekee anayeweza kutazama kama wao." },
+        { "action": "Kumruhusu mjaribu unayemwamini kubadilisha akaunti mwenyewe, washa Hali ya majaribio kwenye safu yake. Weka tiki Ruhusa ya msimamizi tu kama lazima aone pia skrini za usimamizi.", "warning": "Hali ya majaribio hufungua akaunti halisi: anachofanya mjaribu humo hutokea kweli. Hufanya kazi tu kwa akaunti iliyo katika shule yako pekee, haifungui kamwe akaunti ya mmiliki, na inapaswa kuzimwa majaribio yakiisha." },
+        { "action": "Kumwondoa mtu, fungua menyu ya vitendo ya safu, chagua Futa mtumiaji, andika jina lake kama linavyoonekana, kisha gusa Futa kabisa.", "warning": "Kazi alizowasilisha, alama, jumbe na usajili wake hufutwa kabisa. Haiwezi kutenduliwa.", "tip": "Aliye pia katika shule nyingine huondolewa kwenye shule yako tu: akaunti yake na shule yake nyingine hubaki." },
+        { "action": "Ikiwa mwanafunzi ana malipo yaliyorekodiwa katika Uhasibu, onyo jekundu linaonyesha ni mangapi. Kumfuta mwanafunzi kunafuta pia malipo hayo kwenye hesabu zako (mapato, risiti na uhamishaji). Ili kuyabakiza, mwondoe mwanafunzi kwenye kozi zake badala yake; kuendelea, gusa Futa mwanafunzi na malipo." },
+        { "action": "Kufuta watu kadhaa, weka tiki kwao, gusa Futa kwenye upau unaotokea na uandike idadi ya watu kuthibitisha.", "tip": "Wasimamizi, wamiliki wa shule na wanafunzi wenye malipo katika Uhasibu huachwa, kila mmoja na sababu yake kwenye muhtasari. Mfute mwanafunzi wa aina hiyo peke yake ili kuthibitisha malipo." },
         { "action": "Amua kila jukumu linaweza kutumia nini (kwa mfano kama walimu wanaona mawasiliano ya wanafunzi) kwenye Ruhusa kwa majukumu. Mabadiliko hufanya kazi mara moja.", "where": "Mipangilio > Ruhusa kwa majukumu" }
       ],
       "done": [
@@ -242,7 +248,11 @@
       ],
       "problems": [
         { "q": "Ninawezaje kusimamisha mtu badala ya kumfuta?", "a": "Kusimamisha akaunti hufanywa na timu ya jukwaa. Wasiliana nao; kwa sasa weka upya nenosiri au badilisha jukumu." },
-        { "q": "Siwezi kubadilisha jukumu langu mwenyewe.", "a": "Ni makusudi. Msimamizi mwingine, au timu ya jukwaa, anaweza kulibadilisha." }
+        { "q": "Siwezi kubadilisha jukumu langu mwenyewe.", "a": "Ni makusudi. Msimamizi mwingine, au timu ya jukwaa, anaweza kulibadilisha." },
+        { "q": "Futa mtumiaji haionekani, au inasema wasimamizi hawawezi kufutwa hapa.", "a": "Wasimamizi hawawezi kufutwa kutoka Watumiaji: badilisha jukumu lao kwanza. Mmiliki wa shule hawezi kufutwa mpaka ahamishe umiliki kwenye Eneo la hatari." },
+        { "q": "Inasema kufuta watu bado hakujawekwa kwenye hifadhidata hii.", "a": "Hakuna kilichofutwa. Mmiliki wa jukwaa lazima aendeshe purge-tools.sql kwenye kihariri cha SQL cha Supabase; kisha jaribu tena." },
+        { "q": "Inasema hifadhidata imekataa kumfuta mtu huyu.", "a": "Hakuna kilichobadilishwa. Mwombe msimamizi wa jukwaa aangalie sababu kamili kwenye kumbukumbu za seva." },
+        { "q": "Ona kama inasema ni msimamizi wa jukwaa pekee anayeweza kutazama kama yeye.", "a": "Yuko pia katika shule nyingine, au ndiye mmiliki wa shule yako. Mwombe akuonyeshe skrini yake, au wasiliana na timu ya jukwaa." }
       ]
     },
     "admin-admissions-setup": {
@@ -253,12 +263,12 @@
         "Kutoza ada ya maombi: Stripe imeunganishwa, au Zelle imewashwa."
       ],
       "steps": [
-        { "action": "Tengeneza fomu: gusa Ongeza sehemu, ipe Lebo ya sehemu na Aina ya sehemu, weka alama Sehemu ya lazima inapohitajika, panga sehemu, kisha gusa Hifadhi fomu.", "where": "Mipangilio > Fomu ya maombi" },
+        { "action": "Tengeneza fomu: gusa Ongeza sehemu, ipe Lebo ya sehemu na Aina ya sehemu, weka alama Sehemu ya lazima inapohitajika, panga sehemu, kisha gusa Hifadhi fomu.", "where": "Mipangilio > Fomu ya maombi", "tip": "Kuondoa au kubadilisha jina la swali baadaye hakupotezi majibu yaliyokwisha tumwa: bado unayaona kwenye kila ombi." },
         { "action": "Fungua Mipangilio ya udahili. Inaanza kwenye Maelezo ya udahili.", "where": "Udahili > Mipangilio ya udahili" },
         { "action": "Hariri kichwa na ujumbe (vishika-nafasi kama {programName} hujazwa), ongeza tarehe ya kuanza, hatua zinazofuata, nyaraka zinazohitajika na mtu wa kuwasiliana naye. Gusa Nitumie jaribio, kisha Hifadhi maelezo ya udahili." },
         { "action": "Kutoza ada, fungua Ada ya maombi, washa Toza ada ya maombi, andika kiasi na ugusa Hifadhi ada.", "tip": "Bila Stripe, waombaji hulipa ada kwa Zelle (dola za Marekani tu) na wewe unathibitisha kwenye Uhasibu > Zelle." },
         { "action": "Kwenye kichupo cha Programu, ipe programu ada au ujumbe wake ikihitajika, kisha Hifadhi mipangilio ya programu." },
-        { "action": "Rudi Udahili na ugusa Chapisha sasa. Ukurasa unaonyesha Maombi YAMEFUNGULIWA.", "where": "Udahili > Chapisha sasa" }
+        { "action": "Rudi Udahili na ugusa Chapisha sasa. Ukurasa unaonyesha Maombi YAMEFUNGULIWA.", "where": "Udahili > Chapisha sasa", "tip": "Maombi yakiwa wazi, familia zinaweza kuchagua shule yako kwenye Jiunge na shule yako. Wasio na akaunti huthibitisha barua pepe kwa msimbo wa tarakimu 6 na hupata akaunti tu unapowaidhinisha." }
       ],
       "done": [
         "Udahili unaonyesha Maombi YAMEFUNGULIWA.",
@@ -278,9 +288,9 @@
       ],
       "steps": [
         { "action": "Fungua Udahili na utumie vichupo vya hali (Imepokelewa, Inakaguliwa…) kupata yanayohitaji hatua.", "where": "Udahili" },
-        { "action": "Gusa Tazama kusoma majibu, kisha andika kwenye Ongeza madokezo. Madokezo huonekana kwa wasimamizi tu.", "tip": "Barua pepe imethibitishwa kwenye ombi maana yake mwombaji bado hana akaunti na alithibitisha barua pepe yake kwa nambari maalum. Ukiidhinisha, akaunti yake inafunguliwa." },
+        { "action": "Gusa Tazama kusoma Majibu ya maombi na Ujumbe kutoka kwa mwombaji, kisha tumia Ongeza madokezo kwa maoni yako. Madokezo yanaonekana kwa wasimamizi pekee.", "tip": "Barua pepe imethibitishwa maana yake mwombaji aliomba bila akaunti na akathibitisha barua pepe yake kwa msimbo wa tarakimu 6. Kuidhinisha kunamuundia akaunti; kukataa hakuundi yoyote." },
         { "action": "Kagua safu wima ya Ada. Inasubiri malipo maana yake bado huwezi kuidhinisha, isipokuwa ukisamehe ada kwa sababu.", "tip": "Msamaha hurekodiwa pamoja na jina lako na saa. Amelipa kwa Zelle bila kuripoti (waombaji wasio na akaunti hawawezi kuripoti)? Gusa Weka alama malipo ya Zelle yamepokelewa." },
-        { "action": "Gusa Idhinisha ombi (au Kataa ombi)." },
+        { "action": "Gusa Idhinisha ombi (au Kataa ombi).", "tip": "Kila badiliko la hali humtumia mwombaji barua pepe. Aliyeomba bila akaunti hupata katika kila barua pepe kiungo cha faragha cha ukurasa wa hali ya ombi lake, na aliyekataliwa haundiwi akaunti." },
         { "action": "Soma muhtasari wa udahili: kozi alizosajiliwa, ada iliyoundwa na hali ya barua pepe ya pongezi.", "tip": "Barua pepe ya pongezi ndiyo mwaliko wa mwanafunzi: ina kiungo cha mara moja cha kuweka nenosiri, au kiungo cha kuingia kama tayari ana akaunti." },
         { "action": "Barua pepe ikishindwa, gusa Jaribu tena, au Nakili kiungo cha kuingia na ukitume kwa WhatsApp au SMS." }
       ],
@@ -292,7 +302,11 @@
       "problems": [
         { "q": "Mwanafunzi anasema kiungo kimeisha muda.", "a": "Fungua ombi na ugusa Tuma tena barua pepe ya pongezi, au Nakili kiungo cha kuingia upate kipya." },
         { "q": "Nimemwidhinisha mtu asiye sahihi.", "a": "Wasiliana na mwanafunzi, kisha ondoa usajili au akaunti kwenye Watumiaji. Ada iliyoundwa kimakosa inaweza kubatilishwa kwenye Uhasibu." },
-        { "q": "Kuidhinisha kunasema akaunti ya mwanafunzi haikuweza kufunguliwa.", "a": "Hakuna kilichoidhinishwa wala kutumwa. Subiri kidogo kisha uidhinishe tena." }
+        { "q": "Kuidhinisha kunasema akaunti ya mwanafunzi haikuweza kufunguliwa.", "a": "Hakuna kilichoidhinishwa wala kutumwa. Subiri kidogo kisha uidhinishe tena." },
+        { "q": "Jibu limewekwa alama Swali halipo tena kwenye fomu.", "a": "Uliondoa au ulibadilisha swali hilo baada ya yeye kuomba. Jibu lake limehifadhiwa kama alivyolitoa." },
+        { "q": "Mwombaji anasema hakupata msimbo wa tarakimu 6.", "a": "Mwombe aangalie barua taka. Msimbo hufanya kazi kwa dakika 15. Anaweza kuomba mwingine baada ya sekunde 60, hadi mara 5 kwa saa, na anahitaji mpya baada ya majaribio 5 yasiyo sahihi." },
+        { "q": "Mwombaji asiye na akaunti amepoteza kiungo cha ombi lake.", "a": "Kiko kwenye barua pepe ya \"ombi limepokelewa\" na katika kila barua pepe ya hali unayomtumia. Kubadilisha hali (kwa mfano kuwa Inakaguliwa) hutuma barua pepe mpya yenye kiungo." },
+        { "q": "Mtu anahitaji nafasi lakini hakuomba mtandaoni, au maombi yamefungwa.", "a": "Mtumie mwaliko wa mwanafunzi badala yake: Udahili kuna kiungo chake chini ya \"Unamkubali mtu ambaye hakuomba mtandaoni?\"." }
       ]
     },
     "admin-tuition-fees": {
@@ -448,7 +462,8 @@
       ],
       "problems": [
         { "q": "Kiasi kilichoingia benki ni tofauti na kilichoripotiwa.", "a": "Unapothibitisha, andika kiasi kilichofika kweli. Hicho ndicho kinachoandikwa." },
-        { "q": "Nahitaji orodha kwa ajili ya mhasibu wangu.", "a": "Gusa Hamisha CSV kwenye kichupo cha Zelle." }
+        { "q": "Nahitaji orodha kwa ajili ya mhasibu wangu.", "a": "Gusa Hamisha CSV kwenye kichupo cha Zelle." },
+        { "q": "Mwombaji alilipa ada ya maombi kwa Zelle, lakini hakuna kinachosubiri chini ya Ya kuthibitisha.", "a": "Waombaji wasio na akaunti hawawezi kuripoti malipo ya Zelle. Fungua ombi lake katika Udahili, tafuta kumbukumbu inayoonyeshwa hapo kwenye maelezo ya benki yako, kisha gusa Weka alama malipo ya Zelle yamepokelewa na Malipo yamepokelewa." }
       ]
     },
     "admin-accounting-reports": {
@@ -484,7 +499,7 @@
         { "action": "Kwenye Nani alikuwa hai, tafuta kwa jina au chuja kwa jukumu kumkagua mtu fulani." },
         { "action": "Fungua Wanafunzi hatarini kuona nani amewekwa alama na kwa nini.", "where": "Wanafunzi hatarini" },
         { "action": "Gusa Viwango kuweka kanuni za alama, mahudhurio, kazi zinazokosekana na kutoingia, kisha uhifadhi. Zinatumika shule nzima, kwa walimu pia." },
-        { "action": "Angalia Kumbukumbu za ukaguzi unapohitaji kujua nani alibadilisha nini na lini.", "where": "Kumbukumbu za ukaguzi" }
+        { "action": "Angalia Kumbukumbu za ukaguzi unapohitaji kujua nani alibadilisha nini na lini.", "where": "Kumbukumbu za ukaguzi", "tip": "Pia huandika ufutaji wa watu, programu, kozi, kazi na majaribio, pamoja na vilivyofutwa navyo. Vitendo vimeandikwa kwa lugha yako." }
       ],
       "done": [
         "Viwango vinaendana na matarajio ya shule.",
@@ -547,7 +562,7 @@
         { "action": "Chagua Msimamizi huidhinisha kila cheti (inapendekezwa) au Toa moja kwa moja baada ya kukamilisha, weka Alama ya kufaulu (%) na ugusa Hifadhi mipangilio ya vyeti." },
         { "action": "Angalia Yanasubiri idhini mara kwa mara na ugusa Idhinisha na utoe. Tumia Toa cheti kwenye Vilivyotolewa kwa kazi iliyofanywa nje ya jukwaa, na Batilisha tu kama cheti kilitolewa kimakosa.", "where": "Vyeti > Yanasubiri idhini" },
         { "action": "Alama zikiwa za mwisho, gusa Toa nakala za matokeo kwenye Muhtasari wako kuwajulisha wanafunzi kwamba nakala zao ziko tayari.", "where": "Muhtasari > Toa nakala za matokeo" },
-        { "action": "Kushiriki nakala ya mwanafunzi na chuo kikuu au mwajiri, fungua Watumiaji, tumia menyu ya vitendo ya mwanafunzi, chagua Fungua nakala ya alama na uunde msimbo wa kushiriki.", "where": "Watumiaji > Wanafunzi > Fungua nakala ya alama", "tip": "Mpokeaji huandika msimbo kwenye /transcript na huona kozi na alama za mwisho, kamwe si maoni ya walimu." }
+        { "action": "Kushiriki nakala ya mwanafunzi na chuo kikuu au mwajiri, fungua Watumiaji, tumia menyu ya vitendo ya mwanafunzi, chagua Fungua nakala ya alama na uunde msimbo wa kushiriki.", "where": "Watumiaji > Wanafunzi > Fungua nakala ya alama", "tip": "Mpokeaji huandika msimbo kwenye /transcript na huona kozi na alama za mwisho, kamwe si maoni ya walimu. Msimbo unaouunda huonyesha rekodi za shule yako tu, hata kwa mwanafunzi anayesoma pia mahali pengine." }
       ],
       "done": [
         "Mipangilio ya vyeti imehifadhiwa na Yanasubiri idhini yameshughulikiwa.",
@@ -555,7 +570,8 @@
       ],
       "problems": [
         { "q": "Mwanafunzi haonekani kwenye Yanasubiri idhini.", "a": "Kila kazi iliyochapishwa lazima iwasilishwe na kusahihishwa, na alama ya kozi ifikie alama ya kufaulu." },
-        { "q": "Msimbo wa kushiriki ulitumwa kwa mtu asiye sahihi.", "a": "Ubatilishe kwenye ukurasa wa nakala na uunde mpya." }
+        { "q": "Msimbo wa kushiriki ulitumwa kwa mtu asiye sahihi.", "a": "Ubatilishe kwenye ukurasa wa nakala na uunde mpya." },
+        { "q": "Alama ambazo mwanafunzi alipata katika shule nyingine hazipo kwenye nakala ya alama.", "a": "Nakala zako za alama na misimbo ya kushiriki huonyesha kozi za shule yako tu. Kuongeza alama za shule ya awali, fungua nakala ya alama ya mwanafunzi na utumie Ongeza alama ya awali." }
       ]
     },
     "admin-multi-school": {
@@ -568,14 +584,17 @@
         { "action": "Tumia kibadilishaji cha shule juu ya ukurasa kuhama kati ya shule zako. Kila unachokiona kinakuwa cha shule hiyo.", "tip": "Kwenye simu, kibadilishaji kinachukua nafasi ya jina la shule kwenye upau wa juu." },
         { "action": "Fungua Shule zangu zote kwenye utepe wa pembeni (chini ya Shule zako) kuona takwimu muhimu za kila shule kando kwa kando.", "where": "Shule zako > Shule zangu zote" },
         { "action": "Gusa Nenda kwenye dashibodi kwenye shule kufanya kazi ndani yake." },
-        { "action": "Kuanzisha shule mpya, chagua Ongeza shule nyingine kwenye kibadilishaji na ufuate maandalizi.", "warning": "Takwimu, Shughuli na Uhasibu wa kila shule hubaki tofauti. Kiasi cha sarafu tofauti hakijumlishwi kamwe." }
+        { "action": "Kuanzisha shule mpya, chagua Ongeza shule nyingine kwenye kibadilishaji na ufuate maandalizi.", "warning": "Takwimu, Shughuli na Uhasibu wa kila shule hubaki tofauti. Kiasi cha sarafu tofauti hakijumlishwi kamwe." },
+        { "action": "Watumiaji pia huorodhesha wanachama wa shule hii wanaofanya kazi sasa katika shule nyingine kati ya shule zao. Unaweza kubadilisha jukumu lao hapa au kuwaondoa kwenye shule hii; shule yao nyingine haiguswi.", "where": "Watumiaji" }
       ],
       "done": [
         "Kibadilishaji kinaonyesha kila shule unayoiendesha.",
         "Unaweza kufungua dashibodi ya kila shule."
       ],
       "problems": [
-        { "q": "Sioni Shule zangu zote.", "a": "Huonekana ukiwa msimamizi wa shule mbili au zaidi." }
+        { "q": "Sioni Shule zangu zote.", "a": "Huonekana ukiwa msimamizi wa shule mbili au zaidi." },
+        { "q": "Mwanafunzi anasoma katika shule mbili. Ninaona alama zipi?", "a": "Zile za shule unayofanyia kazi tu: nakala za alama, misimbo ya kushiriki, ripoti za maendeleo na muhtasari wa mzazi huonyesha kozi na alama za shule hiyo. Mwanafunzi bado anaona alama zake zote." },
+        { "q": "Siwezi kutumia Ona kama wala Hali ya majaribio kwa mtu aliye katika shule mbili.", "a": "Ni makusudi: kipindi kama yeye kingeweza kutumiwa katika shule yake nyingine. Ni msimamizi wa jukwaa pekee anayeweza kutazama kama yeye." }
       ]
     },
     "admin-school-deletion": {
@@ -589,14 +608,14 @@
         { "action": "Fungua Eneo la hatari.", "where": "Mipangilio > Eneo la hatari" },
         { "action": "Kukabidhi shule, gusa Hamisha umiliki, chagua mmiliki mpya, andika jina la shule kuthibitisha na uhamishe.", "warning": "Ni mmiliki mpya tu au msimamizi mkuu wa jukwaa anayeweza kuihamisha tena. Unabaki na ufikiaji wa msimamizi." },
         { "action": "Kufunga shule, tatua kila kipengele kilichoorodheshwa chini ya Kufuta shule (wanafunzi, walimu na kozi zilizo hai)." },
-        { "action": "Gusa Omba kufuta, andika sababu na ugusa Tuma ombi." },
+        { "action": "Gusa Omba kufuta, andika sababu na ugusa Tuma ombi.", "warning": "Timu ya jukwaa ikiidhinisha, shule huhifadhiwa kwenye kumbukumbu na hakuna anayeweza kuitumia. Inaweza kurejeshwa kwa siku 30; baada ya hapo shule na data yake yote hufutwa kabisa, yenyewe." },
         { "action": "Subiri timu ya jukwaa. Itawasiliana nawe ndani ya siku 1–2 za kazi kuthibitisha." }
       ],
       "done": [
         "Mmiliki mpya anaonekana, au ukurasa unasema Ombi la kufuta limetumwa."
       ],
       "problems": [
-        { "q": "Nimebadilisha mawazo baada ya kuomba kufuta.", "a": "Wasiliana na timu ya jukwaa kwa barua pepe iliyo kwenye ukurasa wa Eneo la hatari. Shule zilizoidhinishwa huhifadhiwa kwenye kumbukumbu na zinaweza kurejeshwa kabla muda wa kumbukumbu haujaisha." }
+        { "q": "Nimebadilisha mawazo baada ya kuomba kufuta.", "a": "Wasiliana na timu ya jukwaa mara moja kwa barua pepe iliyo kwenye ukurasa wa Eneo la hatari. Shule iliyohifadhiwa inaweza kurejeshwa ndani ya siku zake 30 tu; baada ya hapo imepotea kabisa." }
       ]
     },
     "admin-security-basics": {
@@ -609,8 +628,8 @@
         { "action": "Tumia nenosiri refu na la kipekee kwa akaunti yako ya msimamizi, na ulibadilishe kama liliwahi kushirikiwa.", "where": "Wasifu wangu > Badilisha nenosiri" },
         { "action": "Pitia Watumiaji kila muhula: ondoa walioondoka na hakikisha hakuna aliye na jukumu la juu kuliko anavyohitaji.", "where": "Watumiaji" },
         { "action": "Kagua Ruhusa kwa majukumu: walimu na wafanyakazi wanaona nini kuhusu wanafunzi (mawasiliano, programu, mahudhurio).", "where": "Mipangilio > Ruhusa kwa majukumu" },
-        { "action": "Tumia Ona kama kuthibitisha jukumu linaona nini hasa kabla ya kubadilisha ruhusa." },
-        { "action": "Pitia Kumbukumbu za ukaguzi kutafuta mialiko, mabadiliko ya majukumu au ufutaji usiotarajiwa.", "where": "Kumbukumbu za ukaguzi" },
+        { "action": "Tumia Ona kama kuthibitisha jukumu linaona nini hasa kabla ya kubadilisha ruhusa.", "tip": "Kwa usalama, Ona kama na Hali ya majaribio kamwe hazifungui akaunti ya mmiliki wa shule, wala ya mtu aliye pia katika shule nyingine." },
+        { "action": "Pitia Kumbukumbu za ukaguzi kutafuta mialiko, mabadiliko ya majukumu, uwekaji upya wa manenosiri au ufutaji wa watu, programu, kozi, kazi na majaribio usiyoyatarajia.", "where": "Kumbukumbu za ukaguzi" },
         { "action": "Usitume kamwe viungo vya kuingia au manenosiri kwa barua pepe. Tumia Weka upya nenosiri ili kila mtu achague lake.", "warning": "Wafanyakazi hawaombi kamwe nenosiri la mtu. Chukulia maombi kama hayo kuwa ulaghai." }
       ],
       "done": [
@@ -618,7 +637,9 @@
         "Ruhusa kwa majukumu zinaendana na sera ya shule."
       ],
       "problems": [
-        { "q": "Nadhani akaunti ilitumiwa na mtu mwingine.", "a": "Weka upya nenosiri lake kwenye Watumiaji, kagua Kumbukumbu za ukaguzi, na uijulishe timu ya jukwaa." }
+        { "q": "Nadhani akaunti ilitumiwa na mtu mwingine.", "a": "Weka upya nenosiri lake kwenye Watumiaji, kagua Kumbukumbu za ukaguzi, na uijulishe timu ya jukwaa." },
+        { "q": "Inasema Manenosiri mengi yasiyo sahihi.", "a": "Vitendo vinavyouliza nenosiri lako, kama kufuta programu yenye wanafunzi au rekodi, huruhusu majaribio 5 yasiyo sahihi kisha hufungwa kwa dakika 15. Subiri, kisha jaribu tena. Umelisahau? Tumia Umesahau nenosiri? kwenye ukurasa wa kuingia." },
+        { "q": "Hali ya majaribio ya mjaribu imeacha kufanya kazi.", "a": "Hali ya majaribio hufanya kazi tu kwa akaunti iliyo katika shule moja. Ikiwa mjaribu amejiunga na shule nyingine, tumia akaunti ya majaribio iliyo katika shule yako pekee." }
       ]
     },
     "teacher-course-setup": {
@@ -699,18 +720,22 @@
       "steps": [
         { "action": "Fungua Benki za maswali, gusa Benki mpya, ipe jina na uchague kozi yake. Weka alama Inashirikiwa na shule nzima ili wenzako waitumie pia.", "where": "Benki za maswali > Benki mpya" },
         { "action": "Ongeza maswali kwa Ongeza swali, au tumia Ingiza kutoka jaribio kunakili maswali ya jaribio lililopo. Yawekee lebo (kwa mfano \"vipengele\")." },
-        { "action": "Fungua Kiunda majaribio na ugusa Unda jaribio. Lipe jina, chagua kozi, weka muda na idadi ya majaribio.", "where": "Kiunda majaribio" },
+        { "action": "Fungua Kiunda majaribio, chagua kozi na gusa Unda jaribio. Lipe jina, weka kikomo cha muda na idadi ya majaribio.", "where": "Kiunda majaribio" },
         { "action": "Amua kuhusu alama: acha Toa alama mara moja ikiwa imewashwa, au uizime ili utoe alama baadaye.", "tip": "Maswali ya insha daima yanahitaji usahihishaji wako." },
         { "action": "Kwenye paneli ya benki za maswali, tumia Uteuzi wa nasibu (benki, idadi, na lebo si lazima) kumpa kila mwanafunzi seti tofauti, au Ongeza kutoka benki kwa maswali yasiyobadilika." },
-        { "action": "Chapisha jaribio. Wanafunzi wanalipata chini ya Majaribio." },
-        { "action": "Wanafunzi wakimaliza, fungua Majaribio na usahihishaji, sahihisha majibu ya insha, gusa Hifadhi alama, kisha Toa alama.", "where": "Kiunda majaribio > Majaribio na usahihishaji", "warning": "Kutoa alama huwajulisha wanafunzi na wazazi, kwa hiyo maliza kusahihisha kwanza." }
+        { "action": "Panga maswali kwa mishale ya Panda juu na Shuka chini. Mpangilio huhifadhiwa papo hapo na ndio wanafunzi wanaouona; swali jipya huongezwa mwishoni." },
+        { "action": "Gusa Chapisha. Wanafunzi hulipata jaribio chini ya Majaribio.", "tip": "Ikiwa maswali yote ya jaribio yalitoka kwenye benki ya maswali iliyofutwa baadaye, wanafunzi hawawezi kulianza na wanaona Hakuna maswali. Ongeza maswali au uteuzi mpya wa nasibu." },
+        { "action": "Wanafunzi wakimaliza, fungua Majaribio na usahihishaji, sahihisha majibu ya insha, gusa Hifadhi alama, kisha Toa alama.", "where": "Kiunda majaribio > Majaribio na usahihishaji", "warning": "Kutoa alama huwajulisha wanafunzi na wazazi, kwa hiyo maliza kusahihisha kwanza." },
+        { "action": "Kuondoa jaribio, gusa Futa jaribio na uthibitishe kwa Futa.", "warning": "Maswali yake na majaribio na alama zote za wanafunzi hufutwa pia. Haiwezi kutenduliwa, na huandikwa kwenye Kumbukumbu za ukaguzi." }
       ],
       "done": [
         "Wanafunzi wanaweza kufungua na kufanya jaribio.",
         "Alama zimetolewa na zinaonekana kwenye daftari la alama."
       ],
       "problems": [
-        { "q": "Wanafunzi wanasema hawaoni alama zao.", "a": "Alama zimezuiliwa. Fungua Majaribio na usahihishaji na ugusa Toa alama." }
+        { "q": "Wanafunzi wanasema hawaoni alama zao.", "a": "Alama zimezuiliwa. Fungua Majaribio na usahihishaji na ugusa Toa alama." },
+        { "q": "Wastani wa mwanafunzi au mzazi bado haujajumuisha jaribio.", "a": "Alama zilizozuiwa hazihesabiwi kwenye alama za mwanafunzi na mzazi mpaka uguse Toa alama. Jaribio bado linaonekana kuwa limefanywa." },
+        { "q": "Inasema mpangilio mpya wa maswali haukuweza kuhifadhiwa.", "a": "Maswali yamerudi kwenye mpangilio uliohifadhiwa. Angalia muunganisho wako na usogeze swali tena." }
       ]
     },
     "teacher-grading": {
@@ -789,7 +814,7 @@
         { "action": "Fungua Wanafunzi hatarini. Kila beji inaeleza kwa nini mwanafunzi ameorodheshwa: alama ya chini, mahudhurio hafifu, kazi zinazokosekana au zilizochelewa, au kutoingia kwa muda.", "where": "Wanafunzi hatarini" },
         { "action": "Chuja kwa kozi moja kama unafundisha kadhaa." },
         { "action": "Gusa Ripoti kufungua ripoti kamili ya maendeleo ya mwanafunzi." },
-        { "action": "Soma muhtasari (wastani wa alama, mahudhurio, ukamilishaji, kazi zinazokosekana na zilizochelewa)." },
+        { "action": "Soma muhtasari (wastani wa alama, mahudhurio, ukamilishaji, kazi zinazokosekana na zilizochelewa).", "tip": "Kwa mwanafunzi anayesoma pia katika shule nyingine, ripoti inahusu kozi za shule yako tu." },
         { "action": "Tumia Chapisha kwa kikao na wazazi, au CSV kwa kumbukumbu zako.", "tip": "Wazazi wanaweza kuona ripoti ya mtoto wao kwenye dashibodi yao." },
         { "action": "Mfuatilie mwanafunzi kwa gumzo au ujumbe, na uandike mliyokubaliana." }
       ],
@@ -797,7 +822,8 @@
         "Kila mwanafunzi aliyeorodheshwa kwenye kozi zako ana ufuatiliaji."
       ],
       "problems": [
-        { "q": "Viwango havifai darasa langu.", "a": "Viwango huwekwa kwa shule nzima na msimamizi wako. Mwombe avirekebishe." }
+        { "q": "Viwango havifai darasa langu.", "a": "Viwango huwekwa kwa shule nzima na msimamizi wako. Mwombe avirekebishe." },
+        { "q": "Ripoti ya mzazi inaonyesha wastani tofauti na wangu.", "a": "Alama za majaribio unazozizuia hazihesabiwi kwenye mwonekano wa mwanafunzi na mzazi mpaka uzitoe. Jaribio bado linaonekana kuwa limefanywa." }
       ]
     },
     "teacher-chat-messaging": {
@@ -903,7 +929,7 @@
       "before": [],
       "steps": [
         { "action": "Gusa kengele kwenye upau wa juu. Nukta inaonyesha kuna jipya; gusa arifa kufungua inachohusu." },
-        { "action": "Fungua orodha kamili kwenye ukurasa wa Arifa na ugusa Weka zote kama zimesomwa.", "where": "Arifa" },
+        { "action": "Kuona kila kitu, gusa Tazama arifa zote chini ya kengele, au fungua ukurasa wa Arifa. Gusa moja kuifungua, au Weka zote kama zimesomwa kuondoa vitone.", "where": "Arifa" },
         { "action": "Fungua menyu ya akaunti na uchague Mipangilio ya arifa.", "where": "Menyu ya akaunti > Mipangilio ya arifa" },
         { "action": "Zima Arifa kwa barua pepe kama unataka arifa ndani ya programu tu, na uwashe au uzime kila mada.", "tip": "Mabadiliko huhifadhiwa yenyewe." }
       ],
@@ -911,7 +937,8 @@
         "Unapokea arifa ulizochagua tu."
       ],
       "problems": [
-        { "q": "Sipokei barua pepe yoyote.", "a": "Hakikisha Arifa kwa barua pepe imewashwa na uangalie barua taka." }
+        { "q": "Sipokei barua pepe yoyote.", "a": "Hakikisha Arifa kwa barua pepe imewashwa na uangalie barua taka." },
+        { "q": "Ukurasa wa Arifa unasema imeshindwa kupakia arifa.", "a": "Onyesha upya ukurasa. Ikiendelea kutokea, toka kisha uingie tena, halafu mjulishe msimamizi wako." }
       ]
     },
     "all-help-support": {
@@ -920,6 +947,7 @@
       "before": [],
       "steps": [
         { "action": "Fungua Kituo cha msaada kupata miongozo mifupi ya kila skrini, ukitafuta kwa unachotaka kufanya.", "where": "Kituo cha msaada" },
+        { "action": "Kwenda popote, gusa Tafuta (kioo cha kukuza kwenye upau wa juu, au Ctrl+K, ⌘K kwenye Mac) na uandike unachohitaji: kurasa na mipangilio, vitendo, watu na kozi, miongozo ya Kituo cha msaada na taratibu." },
         { "action": "Rudia ziara ya kuongozwa kutoka Kituo cha msaada (Pata ziara ya kuongozwa) kwa mzunguko wa dakika mbili kwenye dashibodi yako." },
         { "action": "Muulize msaidizi wa AI kwa maneno yako, kwa mfano \"Ninawezaje kuhamisha alama?\". Daima huuliza kabla ya kufanya chochote." },
         { "action": "Tumia taratibu hizi kwa kazi kamili: weka alama kwenye hatua unapoendelea na uzichapishe kwa mafunzo.", "where": "Taratibu (SOP)" },

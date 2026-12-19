@@ -41,6 +41,7 @@
         { "action": "Choisissez vos couleurs principale et d'accent, vos polices et le style des boutons.", "where": "Paramètres > Image de marque > Couleurs et polices" },
         { "action": "Facultatif : ajoutez des diapositives dans Bannière (par exemple avec un bouton Postuler) et remplissez Sections, Annonce et Réseaux et liens.", "where": "Paramètres > Image de marque > Bannière" },
         { "action": "Touchez Voir en ligne pour vérifier la page publique, puis Enregistrer." },
+        { "action": "Votre école a aussi sa propre diapositive dans le diaporama de la page d'accueil de SolomonQuest. Elle montre votre logo, la première image de votre Bannière en arrière-plan, le nom de l'école, le slogan et la couleur principale, avec un badge Nouveau pendant ses 60 premiers jours : remplissez donc ces champs.", "tip": "Seules les écoles actives apparaissent, les plus récentes d'abord. Sans logo, la diapositive affiche vos initiales, et sans slogan une phrase standard." },
         { "action": "Pour utiliser votre propre domaine (comme ecole.fr), ouvrez Domaine personnalisé, saisissez-le et envoyez. Une fois la demande approuvée, ajoutez les enregistrements DNS affichés et attendez Connecté.", "where": "Paramètres > Image de marque > Domaine personnalisé", "warning": "Copiez chaque enregistrement DNS à l'identique. Les changements DNS peuvent prendre quelques heures." }
       ],
       "done": [
@@ -97,7 +98,8 @@
       ],
       "problems": [
         { "q": "L'enseignant ne voit pas le cours.", "a": "Vérifiez Attribuer un enseignant sur le cours. L'enseignant doit avoir accepté son invitation." },
-        { "q": "J'ai supprimé une période par erreur.", "a": "Ses cours ne sont pas supprimés, seulement détachés. Recréez la période et réglez la Période de planification de chaque cours." }
+        { "q": "J'ai supprimé une période par erreur.", "a": "Ses cours ne sont pas supprimés, seulement détachés. Recréez la période et réglez la Période de planification de chaque cours." },
+        { "q": "Je n'arrive pas à supprimer un cours.", "a": "Un cours qui a encore des élèves, des devoirs ou des présences ne peut pas être supprimé : retirez-les d'abord, ou dépubliez le cours pour le masquer. Les annonces et les rappels ne bloquent pas ; ils sont supprimés avec le cours. Les notes finales des élèves restent sur leurs relevés, et la suppression est consignée dans le Journal d'audit." }
       ]
     },
     "admin-programs-pricing": {
@@ -120,7 +122,7 @@
       ],
       "problems": [
         { "q": "Comment rendre un programme de nouveau gratuit ?", "a": "Ouvrez son prix et choisissez Gratuit. Les paiements déjà enregistrés sont conservés." },
-        { "q": "Comment supprimer un programme ?", "a": "Touchez l'icône de corbeille sur sa ligne. Si personne n'est inscrit et qu'il ne contient aucune donnée, il est supprimé tout de suite et ses cours sont conservés comme cours indépendants. S'il a des élèves, des enseignants ou des données, vous voyez qui perdra l'accès, saisissez votre mot de passe, et il passe dans Programmes supprimés pendant 10 jours. Rien n'est effacé pendant ces jours." },
+        { "q": "Comment supprimer un programme ?", "a": "Touchez l'icône de corbeille sur sa ligne. Si personne n'est inscrit et qu'il ne contient aucune donnée, il est supprimé tout de suite et ses cours sont conservés comme cours indépendants. S'il a des élèves, des enseignants ou des données, vous voyez qui perdra l'accès, saisissez votre mot de passe, et il passe dans Programmes supprimés pendant 10 jours. Rien n'est effacé pendant ces jours. Cinq mots de passe erronés bloquent cette action pendant 15 minutes. Si votre compte se connecte sans mot de passe, tapez plutôt le nom du programme." },
         { "q": "J'ai supprimé un programme par erreur.", "a": "Ouvrez Programmes > Programmes supprimés et touchez Restaurer. Tous ceux qui y avaient accès le retrouvent, avec leurs travaux, notes et discussions. À la fin du compte à rebours, le programme et ses cours sont supprimés définitivement ; les frais de scolarité, paiements, reçus, candidatures et certificats délivrés sont conservés, et la note finale de chaque élève dans chaque cours reste sur son relevé." }
       ]
     },
@@ -144,7 +146,8 @@
       ],
       "problems": [
         { "q": "La personne n'a jamais reçu l'e-mail.", "a": "Demandez-lui de vérifier ses spams. Si elle affiche Expiré, supprimez-la et envoyez-en une nouvelle." },
-        { "q": "J'ai invité quelqu'un avec le mauvais rôle.", "a": "Supprimez l'invitation en attente dans l'onglet Invitations et invitez-le à nouveau. Une fois la personne inscrite, utilisez Changer de rôle." }
+        { "q": "J'ai invité quelqu'un avec le mauvais rôle.", "a": "Supprimez l'invitation en attente dans l'onglet Invitations et invitez-le à nouveau. Une fois la personne inscrite, utilisez Changer de rôle." },
+        { "q": "Quelqu'un dit que Rejoindre votre école ne l'a pas fait entrer dans l'école.", "a": "On rejoint désormais l'école en postulant : Rejoindre votre école ouvre votre formulaire de candidature, et le compte est créé quand vous l'acceptez. Si les candidatures sont fermées, la page lui demande de solliciter une invitation : envoyez-la ici." }
       ]
     },
     "admin-bulk-import": {
@@ -212,7 +215,7 @@
         { "action": "Touchez Inviter un parent/tuteur." },
         { "action": "Saisissez l'e-mail du parent et choisissez l'élève. L'élève est obligatoire." },
         { "action": "Touchez Envoyer l'invitation.", "tip": "Un parent de deux enfants reçoit une deuxième invitation pour l'autre enfant et accepte chacune avec la même adresse." },
-        { "action": "Une fois l'invitation acceptée, vérifiez l'onglet Parents : le parent y figure avec son enfant." }
+        { "action": "Une fois l'invitation acceptée, vérifiez l'onglet Parents : le parent y figure avec son enfant.", "tip": "Si l'enfant étudie aussi dans une autre école, la vue d'ensemble et le rapport de progression du parent ne montrent que les cours, les notes et les frais de scolarité de votre école." }
       ],
       "done": [
         "Le parent apparaît dans l'onglet Parents, lié au bon élève.",
@@ -230,10 +233,13 @@
       ],
       "steps": [
         { "action": "Ouvrez Utilisateurs et trouvez la personne avec la recherche.", "where": "Utilisateurs" },
-        { "action": "Pour changer ce qu'une personne peut faire, choisissez un nouveau rôle sous Changer de rôle.", "warning": "Les rôles décident de ce que chacun voit. Ne donnez jamais un rôle d'équipe à un élève ou à un parent." },
-        { "action": "Personne bloquée ? Ouvrez le menu d'actions de la ligne, choisissez Réinitialiser le mot de passe, puis Envoyer l'e-mail." },
-        { "action": "Pour vérifier ce que voit quelqu'un, choisissez Voir en tant que. Utilisez Retour à l'administration dans le bandeau pour revenir." },
-        { "action": "Pour retirer quelqu'un, choisissez Supprimer l'utilisateur, tapez son nom pour confirmer, puis Supprimer définitivement.", "warning": "Ses rendus, notes, messages et inscriptions sont supprimés pour toujours. C'est irréversible." },
+        { "action": "Pour changer ce qu'une personne peut faire, choisissez un nouveau rôle sous Changer de rôle.", "warning": "Les rôles décident de ce que chacun voit. Ne donnez jamais un rôle d'équipe à un élève ou à un parent.", "tip": "Personne d'autre ne peut changer le rôle du propriétaire de l'école : il doit d'abord transférer la propriété, dans la Zone de danger. Nommer un administrateur, ou modifier un administrateur, se fait une personne à la fois." },
+        { "action": "Personne bloquée ? Ouvrez le menu d'actions de la ligne, choisissez Réinitialiser le mot de passe, puis Envoyer l'e-mail.", "tip": "La personne reçoit un lien par e-mail et choisit elle-même son nouveau mot de passe. Personne à l'école ne le saisit ni ne le voit." },
+        { "action": "Pour vérifier ce que voit un enseignant, un élève ou un membre du personnel, choisissez Voir en tant que. Utilisez Revenir à mon compte dans le bandeau pour revenir.", "tip": "Voir en tant que n'est pas proposé pour les administrateurs, et il est refusé pour le propriétaire de l'école et pour toute personne qui appartient aussi à une autre école : seul un administrateur de la plateforme peut voir en tant qu'eux." },
+        { "action": "Pour qu'un testeur de confiance passe lui-même d'un compte à l'autre, activez Mode test sur sa ligne. Cochez Accès administrateur seulement s'il doit aussi voir les écrans d'administration.", "warning": "Le Mode test ouvre de vrais comptes : ce que le testeur y fait se produit réellement. Il ne fonctionne que pour un compte qui appartient uniquement à votre école, n'ouvre jamais le compte du propriétaire et doit être désactivé à la fin des tests." },
+        { "action": "Pour retirer quelqu'un, ouvrez le menu d'actions de la ligne, choisissez Supprimer l'utilisateur, tapez son nom exactement comme affiché, puis touchez Supprimer définitivement.", "warning": "Ses rendus, notes, messages et inscriptions sont supprimés pour toujours. C'est irréversible.", "tip": "Une personne qui appartient aussi à une autre école est seulement retirée de la vôtre : son compte et son autre école restent." },
+        { "action": "Si l'élève a des paiements enregistrés dans la Comptabilité, un avertissement rouge indique combien. Supprimer l'élève supprime aussi ces paiements de vos comptes (recettes, reçus et exports). Pour les garder, retirez plutôt l'élève de ses cours ; pour continuer, touchez Supprimer l'élève et les paiements." },
+        { "action": "Pour supprimer plusieurs personnes, cochez-les, touchez Supprimer dans la barre qui apparaît et tapez le nombre de personnes pour confirmer.", "tip": "Les administrateurs, les propriétaires d'école et les élèves ayant des paiements dans la Comptabilité sont ignorés, chacun avec sa raison dans le récapitulatif. Supprimez un tel élève individuellement pour confirmer les paiements." },
         { "action": "Décidez ce que chaque rôle peut utiliser (par exemple si les enseignants voient les coordonnées des élèves) dans Autorisations par rôle. Les changements s'appliquent immédiatement.", "where": "Paramètres > Autorisations par rôle" }
       ],
       "done": [
@@ -242,7 +248,11 @@
       ],
       "problems": [
         { "q": "Comment suspendre quelqu'un plutôt que le supprimer ?", "a": "La suspension d'un compte est faite par l'équipe de la plateforme. Contactez-la ; en attendant, réinitialisez le mot de passe ou changez le rôle." },
-        { "q": "Je ne peux pas changer mon propre rôle.", "a": "C'est voulu. Un autre administrateur, ou l'équipe de la plateforme, peut le faire." }
+        { "q": "Je ne peux pas changer mon propre rôle.", "a": "C'est voulu. Un autre administrateur, ou l'équipe de la plateforme, peut le faire." },
+        { "q": "Supprimer l'utilisateur n'apparaît pas, ou il est indiqué que les administrateurs ne peuvent pas être supprimés ici.", "a": "Les administrateurs ne peuvent pas être supprimés depuis Utilisateurs : changez d'abord leur rôle. Le propriétaire de l'école ne peut être supprimé qu'après avoir transféré la propriété dans la Zone de danger." },
+        { "q": "Il est indiqué que la suppression de personnes n'est pas encore configurée sur cette base de données.", "a": "Rien n'a été supprimé. Le propriétaire de la plateforme doit exécuter purge-tools.sql dans l'éditeur SQL de Supabase ; réessayez ensuite." },
+        { "q": "Il est indiqué que la base de données a refusé de supprimer cette personne.", "a": "Rien n'a été modifié. Demandez à l'administrateur de la plateforme de chercher la raison exacte dans les journaux du serveur." },
+        { "q": "Voir en tant que indique que seul un administrateur de la plateforme peut voir en tant que cette personne.", "a": "Cette personne appartient aussi à une autre école, ou elle est propriétaire de votre école. Demandez-lui de partager son écran, ou contactez l'équipe de la plateforme." }
       ]
     },
     "admin-admissions-setup": {
@@ -253,12 +263,12 @@
         "Pour facturer des frais de candidature : Stripe connecté, ou Zelle activé."
       ],
       "steps": [
-        { "action": "Construisez le formulaire : touchez Ajouter un champ, donnez-lui un Libellé du champ et un Type de champ, cochez Champ obligatoire si besoin, ordonnez les champs, puis touchez Enregistrer le formulaire.", "where": "Paramètres > Formulaire de candidature" },
+        { "action": "Construisez le formulaire : touchez Ajouter un champ, donnez-lui un Libellé du champ et un Type de champ, cochez Champ obligatoire si besoin, ordonnez les champs, puis touchez Enregistrer le formulaire.", "where": "Paramètres > Formulaire de candidature", "tip": "Retirer ou renommer une question plus tard ne fait jamais perdre les réponses déjà envoyées : vous les voyez toujours sur chaque candidature." },
         { "action": "Ouvrez Paramètres d'admission. La page s'ouvre sur Détails d'admission.", "where": "Admissions > Paramètres d'admission" },
         { "action": "Modifiez le titre et le message (les variables comme {programName} sont remplies), ajoutez la date de rentrée, les prochaines étapes, les documents demandés et une personne à contacter. Touchez M'envoyer un test, puis Enregistrer les détails d'admission." },
         { "action": "Pour facturer des frais, ouvrez Frais de candidature, activez Facturer des frais de candidature, saisissez le montant et touchez Enregistrer les frais.", "tip": "Sans Stripe, les candidats paient les frais par Zelle (en dollars uniquement) et vous les confirmez dans Comptabilité > Zelle." },
         { "action": "Dans l'onglet Programmes, donnez à un programme ses propres frais ou son propre message si besoin, puis Enregistrer les réglages du programme." },
-        { "action": "Revenez à Admissions et touchez Publier maintenant. La page indique Candidatures OUVERTES.", "where": "Admissions > Publier maintenant" }
+        { "action": "Revenez à Admissions et touchez Publier maintenant. La page indique Candidatures OUVERTES.", "where": "Admissions > Publier maintenant", "tip": "Tant que les candidatures sont ouvertes, les familles peuvent choisir votre école sur Rejoindre votre école. Les personnes sans compte confirment leur e-mail avec un code à 6 chiffres et n'obtiennent un compte que si vous les acceptez." }
       ],
       "done": [
         "Admissions indique Candidatures OUVERTES.",
@@ -278,9 +288,9 @@
       ],
       "steps": [
         { "action": "Ouvrez Admissions et utilisez les onglets de statut (Reçue, En cours d'examen…) pour trouver ce qui demande une action.", "where": "Admissions" },
-        { "action": "Touchez Voir pour lire les réponses, puis écrivez dans Ajouter des notes. Les notes ne sont visibles que par les administrateurs.", "tip": "E-mail vérifié sur une candidature signifie que le candidat n'a pas encore de compte et a confirmé son e-mail avec un code. L'accepter crée son compte." },
+        { "action": "Touchez Voir pour lire les Réponses de la candidature et le Message du candidat, puis utilisez Ajouter des notes pour vos propres commentaires. Les notes ne sont visibles que par les administrateurs.", "tip": "E-mail vérifié signifie que le candidat a postulé sans compte et a confirmé son adresse avec un code à 6 chiffres. Accepter crée son compte ; refuser n'en crée aucun." },
         { "action": "Vérifiez la colonne Frais. En attente de paiement signifie que vous ne pouvez pas encore accepter, sauf si vous exonérez les frais avec un motif.", "tip": "L'exonération est enregistrée avec votre nom et l'heure. Payé par Zelle sans signalement (les candidats sans compte ne peuvent pas en faire) ? Touchez Marquer le paiement Zelle comme reçu." },
-        { "action": "Touchez Accepter la candidature (ou Refuser la candidature)." },
+        { "action": "Touchez Accepter la candidature (ou Refuser la candidature).", "tip": "Chaque changement de statut envoie un e-mail au candidat. Une personne qui a postulé sans compte reçoit dans chaque e-mail le lien personnel vers sa page de suivi, et un candidat refusé n'obtient pas de compte." },
         { "action": "Lisez le récapitulatif d'admission : cours où l'élève est inscrit, frais créés et statut de l'e-mail de félicitations.", "tip": "L'e-mail de félicitations est l'invitation de l'élève : il contient un lien à usage unique pour choisir un mot de passe, ou un lien de connexion s'il a déjà un compte." },
         { "action": "Si l'e-mail a échoué, touchez Réessayer, ou Copier le lien de connexion et envoyez-le par WhatsApp ou SMS." }
       ],
@@ -292,7 +302,11 @@
       "problems": [
         { "q": "L'élève dit que le lien a expiré.", "a": "Ouvrez la candidature et touchez Renvoyer l'e-mail de félicitations, ou Copier le lien de connexion pour en obtenir un nouveau." },
         { "q": "J'ai accepté la mauvaise personne.", "a": "Prévenez l'élève, puis retirez l'inscription ou le compte depuis Utilisateurs. Des frais créés par erreur peuvent être annulés dans la Comptabilité." },
-        { "q": "L'acceptation indique que le compte de l'élève n'a pas pu être créé.", "a": "Rien n'a été accepté ni envoyé. Patientez un instant et acceptez de nouveau." }
+        { "q": "L'acceptation indique que le compte de l'élève n'a pas pu être créé.", "a": "Rien n'a été accepté ni envoyé. Patientez un instant et acceptez de nouveau." },
+        { "q": "Une réponse est marquée Question retirée du formulaire.", "a": "Vous avez retiré ou modifié cette question après sa candidature. Sa réponse est conservée telle qu'elle l'a donnée." },
+        { "q": "Un candidat dit ne pas avoir reçu le code à 6 chiffres.", "a": "Demandez-lui de vérifier ses spams. Un code est valable 15 minutes. Il peut en demander un nouveau au bout de 60 secondes, jusqu'à 5 fois par heure, et il en faut un nouveau après 5 essais erronés." },
+        { "q": "Un candidat sans compte a perdu le lien vers sa candidature.", "a": "Il se trouve dans l'e-mail « candidature reçue » et dans chaque e-mail de statut que vous lui envoyez. Changer le statut (par exemple en En cours d'examen) envoie un nouvel e-mail avec le lien." },
+        { "q": "Quelqu'un a besoin d'une place mais n'a pas postulé en ligne, ou les candidatures sont fermées.", "a": "Envoyez-lui plutôt une invitation d'élève : Admissions y renvoie sous « Vous admettez quelqu'un qui n'a pas postulé en ligne ? »." }
       ]
     },
     "admin-tuition-fees": {
@@ -448,7 +462,8 @@
       ],
       "problems": [
         { "q": "Le montant reçu à la banque diffère de celui signalé.", "a": "Saisissez le montant réellement arrivé au moment de confirmer. C'est ce montant qui est enregistré." },
-        { "q": "J'ai besoin de la liste pour mon comptable.", "a": "Touchez Exporter en CSV dans l'onglet Zelle." }
+        { "q": "J'ai besoin de la liste pour mon comptable.", "a": "Touchez Exporter en CSV dans l'onglet Zelle." },
+        { "q": "Un candidat a payé les frais de candidature par Zelle, mais rien n'attend sous À confirmer.", "a": "Les candidats sans compte ne peuvent pas déclarer un paiement Zelle. Ouvrez sa candidature dans Admissions, cherchez la référence indiquée dans le mémo de votre banque, puis touchez Marquer le paiement Zelle comme reçu et Paiement reçu." }
       ]
     },
     "admin-accounting-reports": {
@@ -484,7 +499,7 @@
         { "action": "Dans Qui était actif, cherchez un nom ou filtrez par rôle pour vérifier une personne précise." },
         { "action": "Ouvrez Élèves en difficulté pour voir qui est signalé et pourquoi.", "where": "Élèves en difficulté" },
         { "action": "Touchez Seuils pour régler les règles de note, d'assiduité, de travaux manquants et d'absence de connexion, puis enregistrez. Elles s'appliquent à toute l'école, enseignants compris." },
-        { "action": "Consultez le Journal d'audit pour savoir qui a changé quoi, et quand.", "where": "Journal d'audit" }
+        { "action": "Consultez le Journal d'audit pour savoir qui a changé quoi, et quand.", "where": "Journal d'audit", "tip": "Il consigne aussi les suppressions de personnes, programmes, cours, devoirs et quiz, avec ce qui a été supprimé avec eux. Les actions sont nommées dans votre langue." }
       ],
       "done": [
         "Les seuils correspondent aux attentes de l'école.",
@@ -547,7 +562,7 @@
         { "action": "Choisissez Un administrateur valide chaque certificat (recommandé) ou Délivrer automatiquement à la réussite, réglez la Note de réussite (%) et touchez Enregistrer les paramètres." },
         { "action": "Consultez régulièrement En attente de validation et touchez Valider et délivrer. Utilisez Délivrer le certificat dans Délivrés pour un travail fait hors plateforme, et Révoquer seulement en cas d'erreur.", "where": "Certificats > En attente de validation" },
         { "action": "Quand les notes sont définitives, touchez Publier les relevés sur votre Aperçu pour prévenir les élèves que leurs relevés sont prêts.", "where": "Aperçu > Publier les relevés" },
-        { "action": "Pour partager le relevé d'un élève avec une université ou un employeur, ouvrez Utilisateurs, utilisez le menu d'actions de l'élève, choisissez Ouvrir le relevé de notes et créez un code de partage.", "where": "Utilisateurs > Élèves > Ouvrir le relevé de notes", "tip": "Le destinataire saisit le code sur /transcript et voit les cours et les notes finales, jamais les commentaires des enseignants." }
+        { "action": "Pour partager le relevé d'un élève avec une université ou un employeur, ouvrez Utilisateurs, utilisez le menu d'actions de l'élève, choisissez Ouvrir le relevé de notes et créez un code de partage.", "where": "Utilisateurs > Élèves > Ouvrir le relevé de notes", "tip": "Le destinataire saisit le code sur /transcript et voit les cours et les notes finales, jamais les commentaires des enseignants. Un code que vous créez ne montre que les données de votre école, même pour un élève qui étudie aussi ailleurs." }
       ],
       "done": [
         "Les paramètres des certificats sont enregistrés et En attente de validation est traité.",
@@ -555,7 +570,8 @@
       ],
       "problems": [
         { "q": "Un élève n'apparaît pas dans En attente de validation.", "a": "Chaque devoir publié doit être rendu et noté, et la note du cours doit atteindre la note de réussite." },
-        { "q": "Un code de partage a été envoyé à la mauvaise personne.", "a": "Révoquez-le depuis la page du relevé et créez-en un nouveau." }
+        { "q": "Un code de partage a été envoyé à la mauvaise personne.", "a": "Révoquez-le depuis la page du relevé et créez-en un nouveau." },
+        { "q": "Les notes obtenues par l'élève dans une autre école ne figurent pas sur le relevé.", "a": "Vos relevés et codes de partage ne montrent que les cours de votre école. Pour inclure des notes d'une école précédente, ouvrez le relevé de l'élève et utilisez Ajouter une note antérieure." }
       ]
     },
     "admin-multi-school": {
@@ -568,14 +584,17 @@
         { "action": "Utilisez le sélecteur d'école en haut de la page pour passer d'une école à l'autre. Tout ce que vous voyez appartient alors à cette école.", "tip": "Sur téléphone, le sélecteur remplace le nom de l'école dans la barre du haut." },
         { "action": "Ouvrez Toutes mes écoles dans le menu latéral (sous Vos écoles) pour voir les chiffres clés de chaque école côte à côte.", "where": "Vos écoles > Toutes mes écoles" },
         { "action": "Touchez Aller au tableau de bord sur une école pour y travailler." },
-        { "action": "Pour créer une nouvelle école, choisissez Ajouter une autre école dans le sélecteur et suivez la configuration.", "warning": "Statistiques, Activité et Comptabilité restent séparées pour chaque école. Les montants dans des devises différentes ne sont jamais additionnés." }
+        { "action": "Pour créer une nouvelle école, choisissez Ajouter une autre école dans le sélecteur et suivez la configuration.", "warning": "Statistiques, Activité et Comptabilité restent séparées pour chaque école. Les montants dans des devises différentes ne sont jamais additionnés." },
+        { "action": "Utilisateurs liste aussi les membres de cette école qui travaillent en ce moment dans une autre de leurs écoles. Vous pouvez changer leur rôle ici ou les retirer de cette école ; leur autre école n'est pas touchée.", "where": "Utilisateurs" }
       ],
       "done": [
         "Le sélecteur affiche toutes les écoles que vous gérez.",
         "Vous pouvez ouvrir le tableau de bord de chacune."
       ],
       "problems": [
-        { "q": "Je ne vois pas Toutes mes écoles.", "a": "Cette page apparaît dès que vous êtes administrateur d'au moins deux écoles." }
+        { "q": "Je ne vois pas Toutes mes écoles.", "a": "Cette page apparaît dès que vous êtes administrateur d'au moins deux écoles." },
+        { "q": "Un élève étudie dans deux écoles. Quelles notes est-ce que je vois ?", "a": "Seulement celles de l'école où vous travaillez : ses relevés, codes de partage, rapports de progression et la vue d'ensemble des parents montrent les cours et les notes de cette école. L'élève voit toujours toutes les siennes." },
+        { "q": "Je ne peux pas utiliser Voir en tant que ni le Mode test avec une personne qui est dans deux écoles.", "a": "C'est voulu : une session en tant que cette personne pourrait servir dans son autre école. Seul un administrateur de la plateforme peut voir en tant qu'elle." }
       ]
     },
     "admin-school-deletion": {
@@ -589,14 +608,14 @@
         { "action": "Ouvrez Zone dangereuse.", "where": "Paramètres > Zone dangereuse" },
         { "action": "Pour céder l'école, touchez Transférer la propriété, choisissez le nouveau propriétaire, tapez le nom de l'école pour confirmer et transférez.", "warning": "Seul le nouveau propriétaire ou un super administrateur de la plateforme pourra la transférer à nouveau. Vous gardez votre accès administrateur." },
         { "action": "Pour fermer l'école, réglez chaque point listé sous Suppression de l'école (élèves, enseignants et cours actifs)." },
-        { "action": "Touchez Demander la suppression, indiquez un motif et Envoyer la demande." },
+        { "action": "Touchez Demander la suppression, indiquez un motif et Envoyer la demande.", "warning": "Si l'équipe de la plateforme approuve, l'école est archivée et plus personne ne peut l'utiliser. Elle peut être restaurée pendant 30 jours ; ensuite, l'école et toutes ses données sont supprimées définitivement et automatiquement." },
         { "action": "Attendez l'équipe de la plateforme. Elle vous contacte sous 1 à 2 jours ouvrés pour confirmer." }
       ],
       "done": [
         "Le nouveau propriétaire s'affiche, ou la page indique Demande de suppression envoyée."
       ],
       "problems": [
-        { "q": "J'ai changé d'avis après avoir demandé la suppression.", "a": "Contactez l'équipe de la plateforme à l'adresse indiquée dans la Zone dangereuse. Les écoles approuvées sont archivées et peuvent être restaurées tant que l'archive n'a pas expiré." }
+        { "q": "J'ai changé d'avis après avoir demandé la suppression.", "a": "Contactez tout de suite l'équipe de la plateforme à l'adresse indiquée dans la Zone de danger. Une école archivée ne peut être restaurée que pendant ses 30 jours ; ensuite, elle est perdue pour de bon." }
       ]
     },
     "admin-security-basics": {
@@ -609,8 +628,8 @@
         { "action": "Utilisez un mot de passe long et unique pour votre compte administrateur, et changez-le s'il a déjà été partagé.", "where": "Mon profil > Changer le mot de passe" },
         { "action": "Passez Utilisateurs en revue à chaque période : retirez les personnes parties et vérifiez que personne n'a un rôle plus élevé que nécessaire.", "where": "Utilisateurs" },
         { "action": "Vérifiez Autorisations par rôle : ce que les enseignants et le personnel voient des élèves (coordonnées, programme, assiduité).", "where": "Paramètres > Autorisations par rôle" },
-        { "action": "Utilisez Voir en tant que pour vérifier ce qu'un rôle voit vraiment avant de changer une autorisation." },
-        { "action": "Parcourez le Journal d'audit à la recherche d'invitations, de changements de rôle ou de suppressions inattendus.", "where": "Journal d'audit" },
+        { "action": "Utilisez Voir en tant que pour vérifier ce qu'un rôle voit vraiment avant de changer une autorisation.", "tip": "Par sécurité, Voir en tant que et le Mode test n'ouvrent jamais le compte du propriétaire de l'école, ni celui d'une personne qui appartient aussi à une autre école." },
+        { "action": "Parcourez le Journal d'audit à la recherche d'invitations, de changements de rôle, de réinitialisations de mot de passe ou de suppressions de personnes, programmes, cours, devoirs et quiz inattendus.", "where": "Journal d'audit" },
         { "action": "N'envoyez jamais de liens de connexion ou de mots de passe par e-mail. Utilisez Réinitialiser le mot de passe pour que chacun choisisse le sien.", "warning": "Le personnel ne demande jamais le mot de passe de quelqu'un. Traitez ce genre de demande comme une tentative d'hameçonnage." }
       ],
       "done": [
@@ -618,7 +637,9 @@
         "Les Autorisations par rôle respectent la politique de l'école."
       ],
       "problems": [
-        { "q": "Je pense qu'un compte a été utilisé par quelqu'un d'autre.", "a": "Réinitialisez son mot de passe depuis Utilisateurs, consultez le Journal d'audit et prévenez l'équipe de la plateforme." }
+        { "q": "Je pense qu'un compte a été utilisé par quelqu'un d'autre.", "a": "Réinitialisez son mot de passe depuis Utilisateurs, consultez le Journal d'audit et prévenez l'équipe de la plateforme." },
+        { "q": "Il est indiqué Trop de mots de passe erronés.", "a": "Les actions qui demandent votre mot de passe, comme supprimer un programme qui a des élèves ou des données, autorisent 5 essais erronés puis se bloquent pendant 15 minutes. Patientez, puis réessayez. Oublié ? Utilisez Mot de passe oublié ? sur la page de connexion." },
+        { "q": "Le Mode test d'un testeur ne fonctionne plus.", "a": "Le Mode test ne fonctionne que pour un compte qui appartient à une seule école. Si le testeur a rejoint une autre école, utilisez un compte de test qui n'appartient qu'à la vôtre." }
       ]
     },
     "teacher-course-setup": {
@@ -699,18 +720,22 @@
       "steps": [
         { "action": "Ouvrez Banques de questions, touchez Nouvelle banque, nommez-la et choisissez son cours. Cochez Partagée avec toute l'école pour que vos collègues puissent l'utiliser.", "where": "Banques de questions > Nouvelle banque" },
         { "action": "Ajoutez des questions avec Ajouter une question, ou Importer depuis un quiz pour copier les questions d'un quiz existant. Étiquetez-les (par exemple « factorisation »)." },
-        { "action": "Ouvrez le Créateur de quiz et touchez Créer un quiz. Nommez-le, choisissez le cours, réglez la durée et le nombre de tentatives.", "where": "Créateur de quiz" },
+        { "action": "Ouvrez le Créateur de quiz, choisissez le cours et touchez Créer un quiz. Donnez-lui un nom, réglez la limite de temps et le nombre de tentatives.", "where": "Créateur de quiz" },
         { "action": "Décidez pour les notes : laissez Publier les notes immédiatement activé, ou désactivez-le pour les publier plus tard.", "tip": "Les questions à réponse rédigée doivent toujours être corrigées par vous." },
         { "action": "Dans le panneau des banques de questions, utilisez Tirage aléatoire (banque, nombre, étiquette facultative) pour donner une série différente à chaque élève, ou Ajouter depuis la banque pour des questions fixes." },
-        { "action": "Publiez le quiz. Les élèves le trouvent dans Quiz." },
-        { "action": "Une fois les élèves passés, ouvrez Tentatives et correction, corrigez les réponses rédigées, touchez Enregistrer les notes, puis Publier les résultats.", "where": "Créateur de quiz > Tentatives et correction", "warning": "La publication prévient élèves et parents : terminez d'abord la correction." }
+        { "action": "Mettez les questions dans l'ordre avec les flèches Monter et Descendre. L'ordre est enregistré tout de suite et c'est celui que voient les élèves ; une nouvelle question est ajoutée à la fin." },
+        { "action": "Touchez Publier. Les élèves trouvent le quiz sous Quiz.", "tip": "Si toutes les questions d'un quiz venaient d'une banque de questions supprimée depuis, les élèves ne peuvent pas le commencer et voient Aucune question disponible. Ajoutez des questions ou un nouveau tirage aléatoire." },
+        { "action": "Une fois les élèves passés, ouvrez Tentatives et correction, corrigez les réponses rédigées, touchez Enregistrer les notes, puis Publier les résultats.", "where": "Créateur de quiz > Tentatives et correction", "warning": "La publication prévient élèves et parents : terminez d'abord la correction." },
+        { "action": "Pour retirer un quiz, touchez Supprimer le quiz et confirmez avec Supprimer.", "warning": "Ses questions ainsi que toutes les tentatives et tous les résultats des élèves sont supprimés aussi. C'est irréversible, et c'est consigné dans le Journal d'audit." }
       ],
       "done": [
         "Les élèves peuvent ouvrir et passer le quiz.",
         "Les résultats sont publiés et apparaissent dans le carnet de notes."
       ],
       "problems": [
-        { "q": "Les élèves disent qu'ils ne voient pas leur note.", "a": "Les résultats sont retenus. Ouvrez Tentatives et correction et touchez Publier les résultats." }
+        { "q": "Les élèves disent qu'ils ne voient pas leur note.", "a": "Les résultats sont retenus. Ouvrez Tentatives et correction et touchez Publier les résultats." },
+        { "q": "La moyenne de l'élève ou du parent n'inclut pas encore le quiz.", "a": "Les résultats retenus ne comptent pas dans les notes de l'élève et du parent tant que vous n'avez pas touché Publier les résultats. Le quiz apparaît quand même comme passé." },
+        { "q": "Il est indiqué que le nouvel ordre des questions n'a pas pu être enregistré.", "a": "Les questions ont repris leur ordre enregistré. Vérifiez votre connexion et déplacez de nouveau la question." }
       ]
     },
     "teacher-grading": {
@@ -789,7 +814,7 @@
         { "action": "Ouvrez Élèves en difficulté. Chaque badge indique pourquoi l'élève est signalé : note basse, faible assiduité, travaux manquants ou en retard, ou pas de connexion récente.", "where": "Élèves en difficulté" },
         { "action": "Filtrez sur un cours si vous en enseignez plusieurs." },
         { "action": "Touchez Rapport pour ouvrir le bulletin de progrès complet de l'élève." },
-        { "action": "Lisez la synthèse (moyenne, assiduité, avancement, travaux manquants et en retard)." },
+        { "action": "Lisez la synthèse (moyenne, assiduité, avancement, travaux manquants et en retard).", "tip": "Pour un élève qui étudie aussi dans une autre école, le rapport ne couvre que les cours de votre école." },
         { "action": "Utilisez Imprimer pour une réunion avec les parents, ou CSV pour vos dossiers.", "tip": "Les parents voient le bulletin de leur propre enfant depuis leur tableau de bord." },
         { "action": "Faites le suivi avec l'élève par discussion ou message, et notez ce qui a été convenu." }
       ],
@@ -797,7 +822,8 @@
         "Chaque élève signalé dans vos cours fait l'objet d'un suivi."
       ],
       "problems": [
-        { "q": "Les seuils ne conviennent pas à ma classe.", "a": "Les seuils sont fixés pour toute l'école par votre administrateur. Demandez-lui de les ajuster." }
+        { "q": "Les seuils ne conviennent pas à ma classe.", "a": "Les seuils sont fixés pour toute l'école par votre administrateur. Demandez-lui de les ajuster." },
+        { "q": "Le rapport du parent affiche une moyenne différente de la mienne.", "a": "Les résultats de quiz que vous retenez ne comptent pas dans la vue de l'élève et du parent tant que vous ne les publiez pas. Le quiz apparaît quand même comme passé." }
       ]
     },
     "teacher-chat-messaging": {
@@ -903,7 +929,7 @@
       "before": [],
       "steps": [
         { "action": "Touchez la cloche dans la barre du haut. Un point signale du nouveau ; touchez une notification pour ouvrir ce qu'elle concerne." },
-        { "action": "Ouvrez la liste complète sur la page Notifications et touchez Tout marquer comme lu.", "where": "Notifications" },
+        { "action": "Pour tout voir, touchez Voir toutes les notifications en bas de la cloche, ou ouvrez la page Notifications. Touchez-en une pour l'ouvrir, ou Tout marquer comme lu pour effacer les points.", "where": "Notifications" },
         { "action": "Ouvrez le menu du compte et choisissez Paramètres de notification.", "where": "Menu du compte > Paramètres de notification" },
         { "action": "Désactivez Notifications par e-mail si vous ne voulez que des alertes dans l'application, et activez ou désactivez chaque thème.", "tip": "Les changements sont enregistrés automatiquement." }
       ],
@@ -911,7 +937,8 @@
         "Vous ne recevez que les notifications choisies."
       ],
       "problems": [
-        { "q": "Je ne reçois aucun e-mail.", "a": "Vérifiez que Notifications par e-mail est activé et regardez dans vos spams." }
+        { "q": "Je ne reçois aucun e-mail.", "a": "Vérifiez que Notifications par e-mail est activé et regardez dans vos spams." },
+        { "q": "La page Notifications indique que le chargement des notifications a échoué.", "a": "Actualisez la page. Si cela continue, déconnectez-vous puis reconnectez-vous, et prévenez votre administrateur." }
       ]
     },
     "all-help-support": {
@@ -920,6 +947,7 @@
       "before": [],
       "steps": [
         { "action": "Ouvrez le Centre d'aide pour des guides courts sur chaque écran, avec une recherche par ce que vous voulez faire.", "where": "Centre d'aide" },
+        { "action": "Pour aller n'importe où, touchez Rechercher (la loupe dans la barre du haut, ou Ctrl+K, ⌘K sur Mac) et tapez ce qu'il vous faut : pages et paramètres, actions, personnes et cours, guides du Centre d'aide et procédures." },
         { "action": "Relancez la visite guidée depuis le Centre d'aide (Suivre la visite guidée) pour un tour de deux minutes de votre tableau de bord." },
         { "action": "Posez votre question à l'assistant IA avec vos mots, par exemple « Comment exporter les notes ? ». Il demande toujours avant d'agir." },
         { "action": "Utilisez ces procédures pour les démarches complètes : cochez les étapes au fur et à mesure et imprimez-les pour les formations.", "where": "Procédures (SOP)" },

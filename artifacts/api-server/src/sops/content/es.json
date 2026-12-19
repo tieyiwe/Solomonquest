@@ -41,6 +41,7 @@
         { "action": "Elige los colores principal y de acento, las fuentes y el estilo de los botones.", "where": "Configuración > Identidad visual > Colores y fuentes" },
         { "action": "Opcional: agrega diapositivas en Banner principal (por ejemplo, con un botón Postúlate) y completa Secciones, Anuncio y Redes y enlaces.", "where": "Configuración > Identidad visual > Banner principal" },
         { "action": "Toca Ver en vivo para revisar la página pública y luego Guardar imagen." },
+        { "action": "Tu escuela también tiene su propia diapositiva en la presentación de la página de inicio de SolomonQuest. Muestra tu logotipo, la primera imagen de tu Banner principal como fondo, el nombre de la escuela, el lema y el color principal, con una insignia Nueva durante sus primeros 60 días; por eso, completa estos datos.", "tip": "Solo aparecen escuelas activas, de la más nueva a la más antigua. Sin logotipo, la diapositiva muestra tus iniciales; sin lema, una frase estándar." },
         { "action": "Para usar tu propio dominio (como escuela.edu), abre Dominio personalizado, escríbelo y envíalo. Cuando lo aprueben, agrega los registros DNS que se muestran y espera a que diga Conectado.", "where": "Configuración > Identidad visual > Dominio personalizado", "warning": "Copia cada registro DNS exactamente. Los cambios de DNS pueden tardar unas horas." }
       ],
       "done": [
@@ -97,7 +98,8 @@
       ],
       "problems": [
         { "q": "El docente no ve el curso.", "a": "Revisa Asignar docente en el curso. El docente debe haber aceptado su invitación." },
-        { "q": "Eliminé un periodo por error.", "a": "Sus cursos no se eliminan, solo se desvinculan. Crea el periodo de nuevo y define el Periodo de programación en cada curso." }
+        { "q": "Eliminé un periodo por error.", "a": "Sus cursos no se eliminan, solo se desvinculan. Crea el periodo de nuevo y define el Periodo de programación en cada curso." },
+        { "q": "No puedo eliminar un curso.", "a": "Un curso que todavía tiene estudiantes, tareas o asistencia no se puede eliminar: quítalos primero o despublica el curso para ocultarlo. Los anuncios y recordatorios no lo impiden; se eliminan con el curso. Las calificaciones finales de los estudiantes se quedan en sus expedientes, y la eliminación queda en el Registro de auditoría." }
       ]
     },
     "admin-programs-pricing": {
@@ -120,7 +122,7 @@
       ],
       "problems": [
         { "q": "¿Cómo vuelvo a hacer gratis un programa?", "a": "Abre su precio y elige Gratis. Los pagos ya registrados se conservan." },
-        { "q": "¿Cómo elimino un programa?", "a": "Toca el icono de papelera en su fila. Si nadie está inscrito y no tiene registros, se elimina al instante y sus cursos se conservan como cursos independientes. Si tiene estudiantes, docentes o registros, verás quién perderá el acceso, escribirás tu contraseña y pasará a Programas eliminados durante 10 días. No se borra nada en esos días." },
+        { "q": "¿Cómo elimino un programa?", "a": "Toca el icono de papelera en su fila. Si nadie está inscrito y no tiene registros, se elimina al instante y sus cursos se conservan como cursos independientes. Si tiene estudiantes, docentes o registros, verás quién perderá el acceso, escribirás tu contraseña y pasará a Programas eliminados durante 10 días. No se borra nada en esos días. Cinco contraseñas incorrectas lo bloquean durante 15 minutos. Si tu cuenta entra sin contraseña, escribe el nombre del programa." },
         { "q": "Eliminé un programa por error.", "a": "Abre Programas > Programas eliminados y toca Restaurar. Todos los que tenían acceso lo recuperan, con sus trabajos, calificaciones y chat. Cuando termina la cuenta atrás, el programa y sus cursos se eliminan de forma permanente; los cargos de matrícula, pagos, recibos, solicitudes y certificados emitidos se conservan, y la calificación final de cada estudiante en cada curso sigue en su expediente." }
       ]
     },
@@ -144,7 +146,8 @@
       ],
       "problems": [
         { "q": "No le llegó el correo.", "a": "Pídele que revise el correo no deseado. Si dice Vencido, elimina la invitación y envía una nueva." },
-        { "q": "Invité a alguien con el rol equivocado.", "a": "Elimina la invitación pendiente en la pestaña Invitaciones e invítalo de nuevo. Si ya entró, usa Cambiar rol." }
+        { "q": "Invité a alguien con el rol equivocado.", "a": "Elimina la invitación pendiente en la pestaña Invitaciones e invítalo de nuevo. Si ya entró, usa Cambiar rol." },
+        { "q": "Alguien dice que Únase a su escuela no lo hizo miembro.", "a": "Ahora se entra por solicitud: Únase a su escuela abre tu formulario, y la cuenta se crea cuando lo apruebas. Si las solicitudes están cerradas, la página le pide que solicite una invitación: envíasela desde aquí." }
       ]
     },
     "admin-bulk-import": {
@@ -212,7 +215,7 @@
         { "action": "Toca Invitar a padre/tutor." },
         { "action": "Escribe el correo del padre y elige al estudiante. El estudiante es obligatorio." },
         { "action": "Toca Enviar invitación.", "tip": "Un padre con dos hijos recibe una segunda invitación para el otro hijo y acepta cada una con el mismo correo." },
-        { "action": "Cuando acepte, revisa la pestaña Padres: aparece junto a su hijo." }
+        { "action": "Cuando acepte, revisa la pestaña Padres: aparece junto a su hijo.", "tip": "Si el hijo también estudia en otra escuela, el resumen y el informe de progreso del padre muestran solo los cursos, las calificaciones y la matrícula de tu escuela." }
       ],
       "done": [
         "El padre aparece en la pestaña Padres vinculado al estudiante correcto.",
@@ -230,10 +233,13 @@
       ],
       "steps": [
         { "action": "Abre Usuarios y busca a la persona.", "where": "Usuarios" },
-        { "action": "Para cambiar lo que puede hacer, elige un rol nuevo en Cambiar rol.", "warning": "Los roles deciden lo que cada quien ve. Nunca des un rol de personal a un estudiante o a un padre." },
-        { "action": "¿No puede entrar? Abre el menú de acciones de la fila, elige Restablecer contraseña y luego Enviar correo de restablecimiento." },
-        { "action": "Para comprobar lo que ve alguien, elige Ver como. Usa Volver a administración en el aviso superior para regresar." },
-        { "action": "Para eliminar a alguien, elige Eliminar usuario, escribe su nombre para confirmar y toca Eliminar definitivamente.", "warning": "Se borran para siempre sus entregas, calificaciones, mensajes e inscripciones. No se puede deshacer." },
+        { "action": "Para cambiar lo que puede hacer, elige un rol nuevo en Cambiar rol.", "warning": "Los roles deciden lo que cada quien ve. Nunca des un rol de personal a un estudiante o a un padre.", "tip": "Nadie más puede cambiar el rol del propietario de la escuela: primero el propietario transfiere la propiedad en Zona de peligro. Hacer administrador a alguien, o cambiar a un administrador, se hace de una persona en una." },
+        { "action": "¿No puede entrar? Abre el menú de acciones de la fila, elige Restablecer contraseña y luego Enviar correo de restablecimiento.", "tip": "La persona recibe un enlace por correo y elige ella misma la nueva contraseña. Nadie en la escuela la escribe ni la ve." },
+        { "action": "Para comprobar lo que ve un docente, un estudiante o un miembro del personal, elige Ver como. Usa Volver a mi cuenta en el aviso superior para regresar.", "tip": "Ver como no aparece para administradores, y se rechaza para el propietario de la escuela y para quien también pertenece a otra escuela: solo un administrador de la plataforma puede ver como ellos." },
+        { "action": "Para que un probador de confianza cambie él mismo entre cuentas, activa Modo de prueba en su fila. Marca Acceso de administrador solo si también debe ver las pantallas de administración.", "warning": "El Modo de prueba abre cuentas reales: lo que el probador hace en ellas ocurre de verdad. Solo funciona para una cuenta que pertenece únicamente a tu escuela, nunca abre la cuenta del propietario y debe desactivarse al terminar las pruebas." },
+        { "action": "Para eliminar a alguien, abre el menú de acciones de la fila, elige Eliminar usuario, escribe su nombre tal como aparece y toca Eliminar definitivamente.", "warning": "Se borran para siempre sus entregas, calificaciones, mensajes e inscripciones. No se puede deshacer.", "tip": "Quien también pertenece a otra escuela solo se quita de la tuya: su cuenta y su otra escuela siguen." },
+        { "action": "Si el estudiante tiene pagos registrados en Contabilidad, un aviso rojo indica cuántos. Eliminar al estudiante también borra esos pagos de tus cuentas (ingresos, recibos y exportaciones). Para conservarlos, quita al estudiante de sus cursos; para continuar, toca Eliminar estudiante y pagos." },
+        { "action": "Para eliminar a varias personas, márcalas, toca Eliminar en la barra que aparece y escribe el número de personas para confirmar.", "tip": "Los administradores, los propietarios de escuela y los estudiantes con pagos en Contabilidad se omiten, cada uno con su motivo en el resumen. Elimina a ese estudiante por separado para confirmar los pagos." },
         { "action": "Decide qué puede usar cada rol (por ejemplo, si los docentes ven el contacto de los estudiantes) en Permisos por rol. Los cambios se aplican al instante.", "where": "Configuración > Permisos por rol" }
       ],
       "done": [
@@ -242,7 +248,11 @@
       ],
       "problems": [
         { "q": "¿Cómo suspendo a alguien en vez de eliminarlo?", "a": "La suspensión de cuentas la hace el equipo de la plataforma. Contáctalo; mientras tanto, restablece la contraseña o cambia el rol." },
-        { "q": "No puedo cambiar mi propio rol.", "a": "Es a propósito. Otro administrador, o el equipo de la plataforma, puede cambiarlo." }
+        { "q": "No puedo cambiar mi propio rol.", "a": "Es a propósito. Otro administrador, o el equipo de la plataforma, puede cambiarlo." },
+        { "q": "Eliminar usuario no aparece, o dice que los administradores no se pueden eliminar aquí.", "a": "Los administradores no se pueden eliminar desde Usuarios: primero cambia su rol. El propietario de la escuela no se puede eliminar hasta que transfiera la propiedad en Zona de peligro." },
+        { "q": "Dice que la eliminación de personas aún no está configurada en esta base de datos.", "a": "No se eliminó nada. El propietario de la plataforma debe ejecutar purge-tools.sql en el editor SQL de Supabase; luego inténtalo de nuevo." },
+        { "q": "Dice que la base de datos se negó a eliminar a esta persona.", "a": "No se cambió nada. Pide al administrador de la plataforma que busque el motivo exacto en los registros del servidor." },
+        { "q": "Ver como dice que solo un administrador de la plataforma puede ver como esa persona.", "a": "Esa persona también pertenece a otra escuela, o es la propietaria de tu escuela. Pídele que comparta su pantalla, o contacta al equipo de la plataforma." }
       ]
     },
     "admin-admissions-setup": {
@@ -253,12 +263,12 @@
         "Para cobrar una cuota de solicitud: Stripe conectado o Zelle activado."
       ],
       "steps": [
-        { "action": "Arma el formulario: toca Agregar campo, ponle una Etiqueta del campo y un Tipo de campo, marca Campo obligatorio donde haga falta, ordena los campos y toca Guardar formulario.", "where": "Configuración > Formulario de solicitud" },
+        { "action": "Arma el formulario: toca Agregar campo, ponle una Etiqueta del campo y un Tipo de campo, marca Campo obligatorio donde haga falta, ordena los campos y toca Guardar formulario.", "where": "Configuración > Formulario de solicitud", "tip": "Quitar o renombrar una pregunta después nunca borra las respuestas ya enviadas: las sigues viendo en cada solicitud." },
         { "action": "Abre Configuración de admisión. Empieza en Detalles de admisión.", "where": "Admisiones > Configuración de admisión" },
         { "action": "Edita el titular y el mensaje (los marcadores como {programName} se completan solos), agrega la fecha de inicio, los próximos pasos, los documentos requeridos y una persona de contacto. Toca Enviarme una prueba y luego Guardar detalles de admisión." },
         { "action": "Para cobrar una cuota, abre Cuota de solicitud, activa Cobrar una cuota de solicitud, escribe el monto y toca Guardar cuota.", "tip": "Sin Stripe, los solicitantes pagan la cuota por Zelle (solo en dólares) y tú la confirmas en Contabilidad > Zelle." },
         { "action": "En la pestaña Programas, da a un programa su propia cuota o mensaje si lo necesita y toca Guardar configuración del programa." },
-        { "action": "Vuelve a Admisiones y toca Publicar ahora. La página muestra Solicitudes ABIERTAS.", "where": "Admisiones > Publicar ahora" }
+        { "action": "Vuelve a Admisiones y toca Publicar ahora. La página muestra Solicitudes ABIERTAS.", "where": "Admisiones > Publicar ahora", "tip": "Mientras las solicitudes estén abiertas, las familias pueden elegir tu escuela en Únase a su escuela. Quien no tiene cuenta confirma su correo con un código de 6 dígitos y solo obtiene una cuenta cuando lo apruebas." }
       ],
       "done": [
         "Admisiones muestra Solicitudes ABIERTAS.",
@@ -278,9 +288,9 @@
       ],
       "steps": [
         { "action": "Abre Admisiones y usa las pestañas de estado (Recibida, En revisión…) para encontrar lo pendiente.", "where": "Admisiones" },
-        { "action": "Toca Ver para leer las respuestas y escribe en Agregar notas. Las notas solo las ven los administradores.", "tip": "Correo verificado en una solicitud significa que el solicitante aún no tiene cuenta y confirmó su correo con un código. Al aprobarla se crea su cuenta." },
+        { "action": "Toca Ver para leer las Respuestas de la solicitud y el Mensaje del solicitante; luego usa Agregar notas para tus propios comentarios. Las notas solo las ven los administradores.", "tip": "Correo verificado significa que el solicitante se postuló sin cuenta y confirmó su correo con un código de 6 dígitos. Aprobar crea su cuenta; rechazar no crea ninguna." },
         { "action": "Revisa la columna Cuota. Pendiente de pago significa que aún no puedes aprobar, salvo que exentes la cuota con un motivo.", "tip": "La exención queda registrada con tu nombre y la hora. ¿Pagaron por Zelle sin aviso (los solicitantes sin cuenta no pueden enviarlo)? Toca Marcar pago de Zelle como recibido." },
-        { "action": "Toca Aprobar solicitud (o Rechazar solicitud)." },
+        { "action": "Toca Aprobar solicitud (o Rechazar solicitud).", "tip": "Cada cambio de estado envía un correo al solicitante. Quien se postuló sin cuenta recibe en cada correo el enlace personal a su página de estado, y a un solicitante rechazado no se le crea cuenta." },
         { "action": "Lee el resumen de admisión: cursos inscritos, colegiatura creada y estado del correo de felicitación.", "tip": "El correo de felicitación es la invitación del estudiante: trae un enlace de un solo uso para crear su contraseña, o un enlace de acceso si ya tiene cuenta." },
         { "action": "Si el correo falló, toca Reintentar, o Copiar enlace de acceso y envíalo por WhatsApp o SMS." }
       ],
@@ -292,7 +302,11 @@
       "problems": [
         { "q": "El estudiante dice que el enlace venció.", "a": "Abre la solicitud y toca Reenviar correo de felicitación, o Copiar enlace de acceso para obtener uno nuevo." },
         { "q": "Aprobé a la persona equivocada.", "a": "Habla con el estudiante y luego quita la inscripción o la cuenta desde Usuarios. Un cobro creado por error se puede anular en Contabilidad." },
-        { "q": "Al aprobar, dice que no se pudo crear la cuenta del estudiante.", "a": "No se aprobó ni se envió nada. Espera un momento y vuelve a aprobar." }
+        { "q": "Al aprobar, dice que no se pudo crear la cuenta del estudiante.", "a": "No se aprobó ni se envió nada. Espera un momento y vuelve a aprobar." },
+        { "q": "Una respuesta aparece marcada como Pregunta que ya no está en el formulario.", "a": "Quitaste o cambiaste esa pregunta después de que se postulara. Su respuesta se conserva tal como la dio." },
+        { "q": "Un solicitante dice que no recibió el código de 6 dígitos.", "a": "Pídele que revise el correo no deseado. Un código sirve durante 15 minutos. Puede pedir otro después de 60 segundos, hasta 5 veces por hora, y necesita uno nuevo tras 5 intentos fallidos." },
+        { "q": "Un solicitante sin cuenta perdió el enlace a su solicitud.", "a": "Está en el correo de \"solicitud recibida\" y en cada correo de estado que le envíes. Cambiar el estado (por ejemplo, a En revisión) envía un correo nuevo con el enlace." },
+        { "q": "Alguien necesita un lugar pero no se postuló en línea, o las solicitudes están cerradas.", "a": "Envíale una invitación de estudiante: Admisiones la enlaza en \"¿Vas a admitir a alguien que no se postuló en línea?\"." }
       ]
     },
     "admin-tuition-fees": {
@@ -448,7 +462,8 @@
       ],
       "problems": [
         { "q": "El monto en mi banco es distinto del reportado.", "a": "Al confirmar, escribe el monto que realmente llegó. Ese es el que se registra." },
-        { "q": "Necesito la lista para mi contador.", "a": "Toca Exportar CSV en la pestaña Zelle." }
+        { "q": "Necesito la lista para mi contador.", "a": "Toca Exportar CSV en la pestaña Zelle." },
+        { "q": "Un solicitante pagó la tarifa de solicitud por Zelle, pero no hay nada pendiente en Por confirmar.", "a": "Los solicitantes sin cuenta no pueden informar un pago de Zelle. Abre su solicitud en Admisiones, busca en el memo de tu banco la referencia que muestra y toca Marcar pago de Zelle como recibido y luego Pago recibido." }
       ]
     },
     "admin-accounting-reports": {
@@ -484,7 +499,7 @@
         { "action": "En Quién estuvo activo, busca por nombre o filtra por rol para revisar a una persona concreta." },
         { "action": "Abre Estudiantes en riesgo para ver quién está señalado y por qué.", "where": "Estudiantes en riesgo" },
         { "action": "Toca Umbrales para fijar las reglas de calificación, asistencia, trabajos faltantes y días sin entrar, y guarda. Se aplican a toda la escuela, también a los docentes." },
-        { "action": "Consulta el Registro de auditoría cuando necesites saber quién cambió qué y cuándo.", "where": "Registro de auditoría" }
+        { "action": "Consulta el Registro de auditoría cuando necesites saber quién cambió qué y cuándo.", "where": "Registro de auditoría", "tip": "También registra las eliminaciones de personas, programas, cursos, tareas y cuestionarios, con lo que se eliminó con ellos. Las acciones aparecen en tu idioma." }
       ],
       "done": [
         "Los umbrales reflejan lo que espera la escuela.",
@@ -547,7 +562,7 @@
         { "action": "Elige Un administrador aprueba cada certificado (recomendado) o Emitir automáticamente al completar, fija la Calificación aprobatoria (%) y toca Guardar configuración de certificados." },
         { "action": "Revisa Pendientes de aprobación con frecuencia y toca Aprobar y emitir. Usa Emitir certificado en Emitidos para trabajos hechos fuera de la plataforma, y Revocar solo si uno se emitió por error.", "where": "Certificados > Pendientes de aprobación" },
         { "action": "Cuando las calificaciones sean definitivas, toca Publicar historiales en tu Resumen para avisar a los estudiantes que sus expedientes están listos.", "where": "Resumen > Publicar historiales" },
-        { "action": "Para compartir el expediente de un estudiante con una universidad o un empleador, abre Usuarios, usa el menú de acciones del estudiante, elige Abrir expediente y crea un código para compartir.", "where": "Usuarios > Estudiantes > Abrir expediente", "tip": "Quien lo recibe escribe el código en /transcript y ve los cursos y las calificaciones finales, nunca los comentarios de los docentes." }
+        { "action": "Para compartir el expediente de un estudiante con una universidad o un empleador, abre Usuarios, usa el menú de acciones del estudiante, elige Abrir expediente y crea un código para compartir.", "where": "Usuarios > Estudiantes > Abrir expediente", "tip": "Quien lo recibe escribe el código en /transcript y ve los cursos y las calificaciones finales, nunca los comentarios de los docentes. Un código que creas muestra solo los registros de tu escuela, aunque el estudiante también estudie en otro lugar." }
       ],
       "done": [
         "La configuración de certificados está guardada y Pendientes de aprobación está al día.",
@@ -555,7 +570,8 @@
       ],
       "problems": [
         { "q": "Un estudiante no aparece en Pendientes de aprobación.", "a": "Cada tarea publicada debe estar entregada y calificada, y la calificación del curso debe alcanzar la aprobatoria." },
-        { "q": "Un código se envió a la persona equivocada.", "a": "Revócalo en la página del expediente y crea uno nuevo." }
+        { "q": "Un código se envió a la persona equivocada.", "a": "Revócalo en la página del expediente y crea uno nuevo." },
+        { "q": "Las calificaciones que el estudiante obtuvo en otra escuela no aparecen en el expediente.", "a": "Tus expedientes y códigos para compartir muestran solo los cursos de tu escuela. Para incluir calificaciones de una escuela anterior, abre el expediente del estudiante y usa Añadir calificación anterior." }
       ]
     },
     "admin-multi-school": {
@@ -568,14 +584,17 @@
         { "action": "Usa el selector de escuela en la parte superior para pasar de una escuela a otra. Todo lo que ves pasa a ser de esa escuela.", "tip": "En el teléfono, el selector ocupa el lugar del nombre de la escuela en la barra superior." },
         { "action": "Abre Todas mis escuelas en la barra lateral (en Sus escuelas) para ver las cifras clave de cada escuela lado a lado.", "where": "Sus escuelas > Todas mis escuelas" },
         { "action": "Toca Ir al panel en una escuela para trabajar en ella." },
-        { "action": "Para crear una escuela nueva, elige Añadir otra escuela en el selector y sigue la configuración.", "warning": "Las Analíticas, la Actividad y la Contabilidad de cada escuela siguen separadas. Los montos en monedas distintas nunca se suman." }
+        { "action": "Para crear una escuela nueva, elige Añadir otra escuela en el selector y sigue la configuración.", "warning": "Las Analíticas, la Actividad y la Contabilidad de cada escuela siguen separadas. Los montos en monedas distintas nunca se suman." },
+        { "action": "Usuarios también muestra a los miembros de esta escuela que ahora trabajan en otra de sus escuelas. Puedes cambiar su rol aquí o quitarlos de esta escuela; su otra escuela no se ve afectada.", "where": "Usuarios" }
       ],
       "done": [
         "El selector muestra todas las escuelas que administras.",
         "Puedes abrir el panel de cada una."
       ],
       "problems": [
-        { "q": "No veo Todas mis escuelas.", "a": "Aparece cuando eres administrador de dos o más escuelas." }
+        { "q": "No veo Todas mis escuelas.", "a": "Aparece cuando eres administrador de dos o más escuelas." },
+        { "q": "Un estudiante estudia en dos escuelas. ¿Qué calificaciones veo?", "a": "Solo las de la escuela en la que estás trabajando: sus expedientes, códigos para compartir, informes de progreso y el resumen para padres muestran los cursos y calificaciones de esa escuela. El estudiante sigue viendo todas las suyas." },
+        { "q": "No puedo usar Ver como ni el Modo de prueba con alguien que está en dos escuelas.", "a": "Es a propósito: una sesión como esa persona podría usarse en su otra escuela. Solo un administrador de la plataforma puede ver como ella." }
       ]
     },
     "admin-school-deletion": {
@@ -589,14 +608,14 @@
         { "action": "Abre Zona de peligro.", "where": "Configuración > Zona de peligro" },
         { "action": "Para entregar la escuela, toca Transferir propiedad, elige al nuevo propietario, escribe el nombre de la escuela para confirmar y transfiere.", "warning": "Solo el nuevo propietario o un superadministrador de la plataforma podrá transferirla de nuevo. Tú conservas el acceso de administrador." },
         { "action": "Para cerrar la escuela, resuelve cada punto de Eliminación de la escuela (estudiantes, docentes y cursos activos)." },
-        { "action": "Toca Solicitar eliminación, escribe un motivo y toca Enviar solicitud." },
+        { "action": "Toca Solicitar eliminación, escribe un motivo y toca Enviar solicitud.", "warning": "Si el equipo de la plataforma lo aprueba, la escuela se archiva y nadie puede usarla. Se puede restaurar durante 30 días; después, la escuela y todos sus datos se eliminan para siempre de forma automática." },
         { "action": "Espera al equipo de la plataforma. Te contactará en 1 a 2 días hábiles para confirmar." }
       ],
       "done": [
         "Aparece el nuevo propietario, o la página dice Solicitud de eliminación enviada."
       ],
       "problems": [
-        { "q": "Cambié de opinión después de solicitar la eliminación.", "a": "Escribe al equipo de la plataforma al correo que aparece en la Zona de peligro. Las escuelas aprobadas se archivan y pueden restaurarse hasta que venza el archivo." }
+        { "q": "Cambié de opinión después de solicitar la eliminación.", "a": "Escribe de inmediato al equipo de la plataforma al correo que aparece en la Zona de peligro. Una escuela archivada solo se puede restaurar dentro de sus 30 días; después, desaparece para siempre." }
       ]
     },
     "admin-security-basics": {
@@ -609,8 +628,8 @@
         { "action": "Usa una contraseña larga y única en tu cuenta de administrador y cámbiala si alguna vez la compartiste.", "where": "Mi perfil > Cambiar contraseña" },
         { "action": "Revisa Usuarios una vez por periodo: elimina a quienes se fueron y comprueba que nadie tenga un rol mayor del necesario.", "where": "Usuarios" },
         { "action": "Revisa Permisos por rol: lo que docentes y personal pueden ver de los estudiantes (contacto, programa, asistencia).", "where": "Configuración > Permisos por rol" },
-        { "action": "Usa Ver como para confirmar lo que realmente ve un rol antes de cambiar un permiso." },
-        { "action": "Echa un vistazo al Registro de auditoría en busca de invitaciones, cambios de rol o eliminaciones inesperadas.", "where": "Registro de auditoría" },
+        { "action": "Usa Ver como para confirmar lo que realmente ve un rol antes de cambiar un permiso.", "tip": "Por seguridad, Ver como y el Modo de prueba nunca abren la cuenta del propietario de la escuela, ni la de quien también pertenece a otra escuela." },
+        { "action": "Revisa el Registro de auditoría en busca de invitaciones, cambios de rol, restablecimientos de contraseña o eliminaciones de personas, programas, cursos, tareas y cuestionarios inesperados.", "where": "Registro de auditoría" },
         { "action": "Nunca envíes enlaces de acceso ni contraseñas por correo. Usa Restablecer contraseña para que cada persona elija la suya.", "warning": "El personal nunca pide la contraseña de nadie. Trata esos pedidos como intentos de fraude." }
       ],
       "done": [
@@ -618,7 +637,9 @@
         "Los Permisos por rol siguen la política de la escuela."
       ],
       "problems": [
-        { "q": "Creo que alguien usó una cuenta que no es suya.", "a": "Restablece su contraseña desde Usuarios, revisa el Registro de auditoría y avisa al equipo de la plataforma." }
+        { "q": "Creo que alguien usó una cuenta que no es suya.", "a": "Restablece su contraseña desde Usuarios, revisa el Registro de auditoría y avisa al equipo de la plataforma." },
+        { "q": "Dice Demasiadas contraseñas incorrectas.", "a": "Las acciones que piden tu contraseña, como eliminar un programa con estudiantes o registros, permiten 5 intentos fallidos y luego se bloquean 15 minutos. Espera y vuelve a intentarlo. ¿La olvidaste? Usa ¿Olvidó su contraseña? en la página de inicio de sesión." },
+        { "q": "El Modo de prueba de un probador dejó de funcionar.", "a": "El Modo de prueba solo funciona para una cuenta que pertenece a una sola escuela. Si el probador se unió a otra escuela, usa una cuenta de prueba que pertenezca solo a la tuya." }
       ]
     },
     "teacher-course-setup": {
@@ -699,18 +720,22 @@
       "steps": [
         { "action": "Abre Bancos de preguntas, toca Nuevo banco, ponle nombre y elige su curso. Marca Compartido con toda la escuela para que tus colegas también lo usen.", "where": "Bancos de preguntas > Nuevo banco" },
         { "action": "Agrega preguntas con Agregar pregunta, o usa Importar de cuestionario para copiar las de un cuestionario existente. Etiquétalas (por ejemplo, \"factorización\")." },
-        { "action": "Abre el Creador de cuestionarios y toca Crear cuestionario. Ponle nombre, elige el curso y fija el tiempo y los intentos.", "where": "Creador de cuestionarios" },
+        { "action": "Abre el Creador de cuestionarios, elige el curso y toca Crear cuestionario. Ponle nombre y define el límite de tiempo y los intentos.", "where": "Creador de cuestionarios" },
         { "action": "Decide sobre las puntuaciones: deja activado Publicar calificaciones de inmediato, o desactívalo para publicarlas después.", "tip": "Las preguntas de desarrollo siempre las corriges tú." },
         { "action": "En el panel de bancos de preguntas, usa Selección aleatoria (banco, cantidad y etiqueta opcional) para dar a cada estudiante un conjunto distinto, o Agregar del banco para preguntas fijas." },
-        { "action": "Publica el cuestionario. Los estudiantes lo encuentran en Cuestionarios." },
-        { "action": "Cuando terminen, abre Intentos y corrección, corrige las respuestas de desarrollo, toca Guardar calificaciones y luego Publicar puntuaciones.", "where": "Creador de cuestionarios > Intentos y corrección", "warning": "Al publicar se avisa a estudiantes y padres, así que termina de corregir antes." }
+        { "action": "Ordena las preguntas con las flechas Subir y Bajar. El orden se guarda al momento y es el que ven los estudiantes; una pregunta nueva se añade al final." },
+        { "action": "Toca Publicar. Los estudiantes encuentran el cuestionario en Cuestionarios.", "tip": "Si todas las preguntas de un cuestionario venían de un banco de preguntas que luego se eliminó, los estudiantes no pueden empezarlo y ven No hay preguntas disponibles. Agrega preguntas o un nuevo sorteo aleatorio." },
+        { "action": "Cuando terminen, abre Intentos y corrección, corrige las respuestas de desarrollo, toca Guardar calificaciones y luego Publicar puntuaciones.", "where": "Creador de cuestionarios > Intentos y corrección", "warning": "Al publicar se avisa a estudiantes y padres, así que termina de corregir antes." },
+        { "action": "Para quitar un cuestionario, toca Eliminar cuestionario y confirma con Eliminar.", "warning": "También se eliminan sus preguntas y todos los intentos y puntuaciones de los estudiantes. No se puede deshacer y queda anotado en el Registro de auditoría." }
       ],
       "done": [
         "Los estudiantes pueden abrir y resolver el cuestionario.",
         "Las puntuaciones están publicadas y aparecen en el libro de notas."
       ],
       "problems": [
-        { "q": "Los estudiantes dicen que no ven su puntuación.", "a": "Las puntuaciones están retenidas. Abre Intentos y corrección y toca Publicar puntuaciones." }
+        { "q": "Los estudiantes dicen que no ven su puntuación.", "a": "Las puntuaciones están retenidas. Abre Intentos y corrección y toca Publicar puntuaciones." },
+        { "q": "El promedio del estudiante o del padre todavía no incluye el cuestionario.", "a": "Las puntuaciones retenidas no cuentan en las calificaciones del estudiante y del padre hasta que tocas Publicar puntuaciones. El cuestionario sigue apareciendo como realizado." },
+        { "q": "Dice que no se pudo guardar el nuevo orden de las preguntas.", "a": "Las preguntas volvieron a su orden guardado. Revisa tu conexión y vuelve a mover la pregunta." }
       ]
     },
     "teacher-grading": {
@@ -789,7 +814,7 @@
         { "action": "Abre Estudiantes en riesgo. Cada etiqueta indica por qué está señalado: nota baja, poca asistencia, trabajos faltantes o tardíos, o sin entrar últimamente.", "where": "Estudiantes en riesgo" },
         { "action": "Filtra por un curso si das varios." },
         { "action": "Toca Informe para abrir el informe de progreso completo del estudiante." },
-        { "action": "Lee el resumen (promedio, asistencia, avance, trabajos faltantes y tardíos)." },
+        { "action": "Lee el resumen (promedio, asistencia, avance, trabajos faltantes y tardíos).", "tip": "Para un estudiante que también estudia en otra escuela, el informe cubre solo los cursos de tu escuela." },
         { "action": "Usa Imprimir para una reunión con los padres, o CSV para tus registros.", "tip": "Los padres pueden ver el informe de su propio hijo desde su panel." },
         { "action": "Da seguimiento al estudiante por chat o mensaje y anota lo que acordaron." }
       ],
@@ -797,7 +822,8 @@
         "Cada estudiante señalado en tus cursos tiene un seguimiento."
       ],
       "problems": [
-        { "q": "Los umbrales no encajan con mi clase.", "a": "Los umbrales los fija tu administrador para toda la escuela. Pídele que los ajuste." }
+        { "q": "Los umbrales no encajan con mi clase.", "a": "Los umbrales los fija tu administrador para toda la escuela. Pídele que los ajuste." },
+        { "q": "El informe del padre muestra un promedio distinto al mío.", "a": "Las puntuaciones de cuestionarios que retienes no cuentan en la vista del estudiante y del padre hasta que las publiques. El cuestionario sigue apareciendo como realizado." }
       ]
     },
     "teacher-chat-messaging": {
@@ -903,7 +929,7 @@
       "before": [],
       "steps": [
         { "action": "Toca la campana de la barra superior. Un punto indica algo nuevo; toca una notificación para abrir lo que trata." },
-        { "action": "Abre la lista completa en la página Notificaciones y toca Marcar todo como leído.", "where": "Notificaciones" },
+        { "action": "Para verlo todo, toca Ver todas las notificaciones al final de la campana, o abre la página Notificaciones. Toca una para abrirla, o Marcar todo como leído para quitar los puntos.", "where": "Notificaciones" },
         { "action": "Abre el menú de tu cuenta y elige Configuración de notificaciones.", "where": "Menú de la cuenta > Configuración de notificaciones" },
         { "action": "Desactiva Notificaciones por correo si solo quieres alertas en la app, y activa o desactiva cada tema.", "tip": "Los cambios se guardan solos." }
       ],
@@ -911,7 +937,8 @@
         "Solo recibes las notificaciones que elegiste."
       ],
       "problems": [
-        { "q": "No recibo ningún correo.", "a": "Comprueba que Notificaciones por correo esté activado y revisa el correo no deseado." }
+        { "q": "No recibo ningún correo.", "a": "Comprueba que Notificaciones por correo esté activado y revisa el correo no deseado." },
+        { "q": "La página Notificaciones dice que no se pudieron cargar las notificaciones.", "a": "Actualiza la página. Si sigue pasando, cierra sesión y vuelve a entrar; luego avisa a tu administrador." }
       ]
     },
     "all-help-support": {
@@ -920,6 +947,7 @@
       "before": [],
       "steps": [
         { "action": "Abre el Centro de ayuda para ver guías breves de cada pantalla, con búsqueda por lo que quieres hacer.", "where": "Centro de ayuda" },
+        { "action": "Para ir a cualquier sitio, toca Buscar (la lupa de la barra superior, o Ctrl+K, ⌘K en Mac) y escribe lo que necesitas: páginas y configuración, acciones, personas y cursos, guías del Centro de ayuda y procedimientos." },
         { "action": "Repite el recorrido guiado desde el Centro de ayuda (Haz el recorrido guiado) para dar una vuelta de dos minutos por tu panel." },
         { "action": "Pregunta al asistente de IA con tus palabras, por ejemplo \"¿Cómo exporto las calificaciones?\". Siempre pregunta antes de hacer algo." },
         { "action": "Usa estos procedimientos para tareas completas: marca los pasos a medida que avanzas e imprímelos para capacitaciones.", "where": "Procedimientos (SOP)" },
