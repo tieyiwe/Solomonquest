@@ -70,7 +70,7 @@ Logs: `tests/realstack/logs/<suite>.out` (and `<suite>.app.log` for the API's ow
 ## Static checks (run in CI)
 
 * `node artifacts/api-server/scripts/tenant-check.mjs` — a person's school or role must come from `src/lib/tenant.ts`, not their profile row.
-* `node artifacts/api-server/scripts/unused-routes-check.mjs` — no API route the web app never calls (allow-list for webhooks, cron, health).
+* `node artifacts/api-server/scripts/unused-routes-check.mjs` — no API route the web app never calls (allow-list for webhooks, cron, health), and no web app call to a route that doesn't exist.
 * `node scripts/typecheck-baseline.mjs`, `node scripts/verify-coverage-check.mjs`, the i18n / help / SOP / video-link checks.
 
 `.github/workflows/checks.yml` runs all of it on every push and pull request.

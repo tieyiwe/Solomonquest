@@ -9,7 +9,8 @@
 // lib/api-client-react). A route nothing calls must be either deleted or
 // listed in scripts/unused-routes-allow.txt with the reason it is reachable on
 // purpose (cron/maintenance, webhooks, links in emails, public pages,
-// scripts, the keepalive job...).
+// scripts, the keepalive job...). It also fails when the web app calls a
+// route that doesn't exist (removed while still in use, or a typo).
 //
 //   node scripts/unused-routes-check.mjs          exit 1 on an unlisted unused route or a stale allow-list entry
 //   node scripts/unused-routes-check.mjs --list   also print the routes the web app calls
@@ -239,6 +240,15 @@ if (why > 0) {
   process.exit(0);
 }
 
+// The other way round: a web app call no route answers (a route removed
+// that the web app still uses, or a typo) is an error too.
+const missing = [];
+for (const c of calls) {
+  const any = routes.filter((r) => matches(r, { ...c, method: null }));
+  if (!any.length) missing.push(`${c.method ?? "?"} /api${c.path}   (${c.where}): no such route`);
+  else if (c.method && !any.some((r) => r.method === c.method)) missing.push(`${c.method} /api${c.path}   (${c.where}): the route only answers ${[...new Set(any.map((r) => r.method))].join("/")}`);
+}
+
 const unused = [];
 for (const r of routes) {
   const key = `${r.method} ${r.path}`;
@@ -249,8 +259,10 @@ for (const r of routes) {
 }
 const stale = [...allow].filter(([, v]) => v !== true).map(([k, v]) => (v === "used" ? `${k}: the web app calls it now, remove it from the allow-list` : `${k}: no such route any more, remove it from the allow-list`));
 
+for (const m of missing) console.log(`web app calls a missing route: ${m}`);
 for (const u of unused) console.log(`unused route: ${u}`);
 for (const s of stale) console.log(`stale allow-list entry: ${s}`);
 if (unused.length) console.log(`\nunused-routes-check: ${unused.length} route(s) the web app never calls. Delete them, or list them in scripts/unused-routes-allow.txt with who calls them (cron, webhook, email link, public page, script).`);
-if (unused.length || stale.length) process.exit(1);
+if (missing.length) console.log(`\nunused-routes-check: ${missing.length} web app call(s) no API route answers.`);
+if (unused.length || stale.length || missing.length) process.exit(1);
 console.log(`unused-routes-check: ok (${routes.length} routes, ${routes.length - [...allow.values()].filter((v) => v === true).length} called by the web app, ${[...allow.values()].filter((v) => v === true).length} allowed non-UI routes)`);
