@@ -305,6 +305,12 @@ async function storeApplication(
   }
 
   const applicationId = application.id as string;
+  // A guest may submit again with the same confirmation if this fails, so a
+  // half-stored guest application is removed rather than left behind.
+  const failed = async (status: number, body: Record<string, unknown>) => {
+    if ("guest" in applicant) await supabaseAdmin.from("student_applications").delete().eq("id", applicationId);
+    return { ok: false as const, status, body };
+  };
 
   // 2. Insert course selections
   const courseSelections = p.courseIds.map((courseId) => ({
@@ -316,7 +322,7 @@ async function storeApplication(
     ? await supabaseAdmin.from("application_course_selections").insert(courseSelections)
     : { error: null };
 
-  if (courseSelErr) return { ok: false, status: 500, body: { error: courseSelErr.message } };
+  if (courseSelErr) return failed(500, { error: courseSelErr.message });
 
   // 3. Insert form responses (if provided)
   if (p.responses.length > 0) {
@@ -338,7 +344,7 @@ async function storeApplication(
         .insert(responseRows.map(({ field_label: _label, ...row }) => row)));
     }
 
-    if (responseErr) return { ok: false, status: 500, body: { error: responseErr.message } };
+    if (responseErr) return failed(500, { error: responseErr.message });
   }
 
   // 4. The applicant's name for the school's notification

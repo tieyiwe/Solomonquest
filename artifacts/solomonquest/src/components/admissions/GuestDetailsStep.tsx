@@ -192,14 +192,14 @@ export function GuestDetailsStep({
               <ShieldCheck className="h-5 w-5 shrink-0 text-success" aria-hidden="true" />
               <div className="min-w-0 text-sm">
                 <p className="font-semibold text-success">{t("schoolSite.guest.verified")}</p>
-                <p className="text-foreground break-all">{t("schoolSite.guest.verifiedBody", { email: value.verification!.email })}</p>
+                <p className="text-foreground [overflow-wrap:anywhere]">{t("schoolSite.guest.verifiedBody", { email: value.verification!.email })}</p>
               </div>
             </div>
           ) : codeStage ? (
             <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3 sm:p-4" data-testid="guest-code">
               <p className="flex items-start gap-2 text-sm text-foreground">
                 <Mail className="h-4 w-4 shrink-0 mt-0.5 text-primary" aria-hidden="true" />
-                <span className="break-words">{t("schoolSite.guest.codeSent", { email: sentTo!, minutes: expiresIn })}</span>
+                <span className="[overflow-wrap:anywhere]">{t("schoolSite.guest.codeSent", { email: sentTo!, minutes: expiresIn })}</span>
               </p>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                 <div className="space-y-1.5 sm:w-44">

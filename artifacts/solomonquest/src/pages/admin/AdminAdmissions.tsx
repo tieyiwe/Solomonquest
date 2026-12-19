@@ -367,9 +367,13 @@ function ApplicationDetailPanel({
               </Label>
               <div className="mt-1.5 flex items-center gap-2">
                 <User className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm font-mono text-xs">
-                  {app.applicantId || (app.guestApplicant ? t("admin.admissions.guest.noAccountYet") : t("admin.admissions.notLinked"))}
-                </span>
+                {!app.applicantId && app.guestApplicant ? (
+                  <span className="text-sm text-muted-foreground">{t("admin.admissions.guest.noAccountYet")}</span>
+                ) : (
+                  <span className="text-sm font-mono text-xs">
+                    {app.applicantId || t("admin.admissions.notLinked")}
+                  </span>
+                )}
               </div>
             </div>
           </div>
