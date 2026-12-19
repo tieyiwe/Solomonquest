@@ -24,6 +24,7 @@ const AdminTerms = lazy(() => import("@/pages/admin/AdminTerms"));
 const AdminAdmissions = lazy(() => import("@/pages/admin/AdminAdmissions"));
 const AdminAdmissionSettings = lazy(() => import("@/pages/admin/AdminAdmissionSettings"));
 const ApplicationStatus = lazy(() => import("@/pages/school/ApplicationStatus"));
+const GuestApplicationStatus = lazy(() => import("@/pages/school/GuestApplicationStatus"));
 const AdminSettings = lazy(() => import("@/pages/admin/AdminSettings"));
 const AdminAnalytics = lazy(() => import("@/pages/admin/AdminAnalytics"));
 const AdminActivity = lazy(() => import("@/pages/admin/AdminActivity"));
@@ -212,6 +213,8 @@ export function Router() {
         <Route path="/dashboard/admin/admissions/settings">
           <ProtectedRoute allowedRoles={["admin", "super_admin"]}><AdminAdmissionSettings /></ProtectedRoute>
         </Route>
+        {/* An application made without an account: its private link (#token) from the "received" email. */}
+        <Route path="/applications/status" component={GuestApplicationStatus} />
         {/* An applicant's own application: status + "Pay now" for an application fee (Stripe returns here). */}
         <Route path="/applications/:id">
           <ProtectedRoute><ApplicationStatus /></ProtectedRoute>

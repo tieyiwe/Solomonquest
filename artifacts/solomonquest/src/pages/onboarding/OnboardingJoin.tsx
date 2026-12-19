@@ -4,46 +4,30 @@ import { useListSchools } from "@workspace/api-client-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, GraduationCap, ArrowRight, Loader2 } from "lucide-react";
+import { Search, GraduationCap, ArrowRight, Lock } from "lucide-react";
 import { Container, Eyebrow, schoolTileColors, PaperBackdrop, inlineLink } from "@/components/public/Primitives";
 import { authInput } from "@/components/public/AuthShell";
-import { useQueryClient } from "@tanstack/react-query";
-import { getGetMeQueryKey } from "@workspace/api-client-react";
-import { toast } from "sonner";
-import { useAuth } from "@/contexts/AuthContext";
-import { joinSchool } from "@/lib/joinSchool";
 import { rich } from "@/components/public/RichText";
+import { START_SCHOOL_PATH } from "@/lib/joinSchool";
 import { t } from "@/i18n";
 
+/**
+ * "Join your school": pick the school, then apply to it. The school reviews
+ * the application and admits the student (its email sets up their account),
+ * so nothing here creates an account or a membership. A school that isn't
+ * taking applications says so on its apply page: ask it for an invitation.
+ */
 export default function OnboardingJoin() {
   const [, setLocation] = useLocation();
   const [query, setQuery] = useState("");
   const { data: schools, isLoading } = useListSchools();
-  const { user } = useAuth();
-  const queryClient = useQueryClient();
-  const [joiningId, setJoiningId] = useState<string | null>(null);
 
   const filtered = (schools ?? []).filter(
     (s) => s.name?.toLowerCase().includes(query.toLowerCase()) || s.slug?.toLowerCase().includes(query.toLowerCase()),
   );
 
-  async function handleSelect(schoolId: string, schoolName: string) {
-    // Already signed in without a school (e.g. sent here from
-    // /onboarding/setup): join directly instead of re-registering.
-    if (user && !user.schoolId) {
-      setJoiningId(schoolId);
-      const err = await joinSchool(schoolId).catch(() => t("auth.register.joinFailed"));
-      if (err) {
-        toast.error(err);
-        setJoiningId(null);
-        return;
-      }
-      await queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-      toast.success(t("auth.join.welcomeToast", { school: schoolName }));
-      setLocation("/dashboard/student");
-      return;
-    }
-    setLocation(`/auth/register?schoolId=${encodeURIComponent(schoolId)}&schoolName=${encodeURIComponent(schoolName)}`);
+  function handleSelect(school: { id: string; slug?: string | null }) {
+    setLocation(school.slug ? `/${encodeURIComponent(school.slug)}/apply` : `/schools/${encodeURIComponent(school.id)}/apply`);
   }
 
   return (
@@ -97,13 +81,13 @@ export default function OnboardingJoin() {
             ) : (
               <ul className="space-y-3">
                 {filtered.map((school) => {
-                  const busy = joiningId === school.id;
+                  const open = (school as { applicationsOpen?: boolean }).applicationsOpen === true;
                   return (
                     <li key={school.id}>
                       <button
                         type="button"
-                        onClick={() => handleSelect(school.id, school.name ?? "")}
-                        disabled={joiningId !== null}
+                        onClick={() => handleSelect(school)}
+                        data-testid={`join-school-${school.slug ?? school.id}`}
                         className="group flex w-full items-center gap-4 rounded-2xl border border-hairline bg-paper-card p-4 text-left transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:border-gold-fill/50 hover:shadow-[0_20px_40px_-28px_rgba(20,29,51,0.5)] disabled:opacity-60 disabled:hover:translate-y-0"
                       >
                         <span
@@ -120,15 +104,17 @@ export default function OnboardingJoin() {
                           {school.slug && (
                             <span className="block truncate text-sm text-ink-soft">solomonquest.com/{school.slug}</span>
                           )}
+                          {!open && (
+                            <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-ink-soft" data-testid="school-closed">
+                              <Lock className="h-3 w-3" aria-hidden="true" />
+                              {t("auth.join.closedBadge")}
+                            </span>
+                          )}
                         </span>
-                        {busy ? (
-                          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-ink-soft" aria-label={t("auth.join.joining")} />
-                        ) : (
-                          <ArrowRight
-                            className="h-5 w-5 shrink-0 text-ink-soft transition-transform duration-300 group-hover:translate-x-0.5 group-hover:text-gold-ink"
-                            aria-hidden="true"
-                          />
-                        )}
+                        <ArrowRight
+                          className="h-5 w-5 shrink-0 text-ink-soft transition-transform duration-300 group-hover:translate-x-0.5 group-hover:text-gold-ink"
+                          aria-hidden="true"
+                        />
                       </button>
                     </li>
                   );
@@ -140,7 +126,7 @@ export default function OnboardingJoin() {
           <p className="mt-10 text-center text-sm text-ink-soft">
             {rich(t("auth.join.startInstead"), {
               link: (s) => (
-                <Link href="/auth/register" className={inlineLink}>
+                <Link href={START_SCHOOL_PATH} className={inlineLink}>
                   {s}
                 </Link>
               ),

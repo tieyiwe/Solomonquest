@@ -136,7 +136,7 @@
         { "action": "Touchez Inviter un enseignant, Inviter un élève ou Inviter un membre du personnel." },
         { "action": "Saisissez l'adresse e-mail. Pour un élève, choisissez aussi le Programme ; il sera inscrit à ses cours." },
         { "action": "Touchez Envoyer l'invitation. La personne reçoit un e-mail avec un lien pour créer son compte." },
-        { "action": "Suivez-la dans l'onglet Invitations : chacune est En attente, Accepté ou Expiré.", "where": "Utilisateurs > Invitations", "tip": "Les nouveaux candidats doivent passer par les Admissions. Inviter un élève sert à ceux qui n'ont pas à postuler, comme les transferts." }
+        { "action": "Suivez-la dans l'onglet Invitations : chacune est En attente, Accepté ou Expiré.", "where": "Utilisateurs > Invitations", "tip": "Les nouveaux élèves postulent via les Admissions : ils confirment leur e-mail avec un code et reçoivent leur compte quand vous acceptez. Inviter un élève sert à ceux qui n'ont pas à postuler, comme les transferts." }
       ],
       "done": [
         "L'invitation apparaît comme Accepté dans l'onglet Invitations.",
@@ -267,7 +267,7 @@
       ],
       "problems": [
         { "q": "Je ne peux pas activer les frais de candidature.", "a": "Stripe n'est pas connecté ou ne peut pas encore accepter les cartes. Terminez la connexion à Stripe, ou activez Zelle dans Comptabilité > Paramètres de paiement." },
-        { "q": "Comment arrêter de recevoir des candidatures ?", "a": "Dans Admissions, touchez Fermer les candidatures. Les candidatures existantes restent." }
+        { "q": "Comment arrêter de recevoir des candidatures ?", "a": "Dans Admissions, touchez Fermer les candidatures. Les candidatures existantes restent, et la page de candidature invite les nouveaux visiteurs à vous demander une invitation." }
       ]
     },
     "admin-review-applications": {
@@ -278,8 +278,8 @@
       ],
       "steps": [
         { "action": "Ouvrez Admissions et utilisez les onglets de statut (Reçue, En cours d'examen…) pour trouver ce qui demande une action.", "where": "Admissions" },
-        { "action": "Touchez Voir pour lire les réponses, puis écrivez dans Ajouter des notes. Les notes ne sont visibles que par les administrateurs." },
-        { "action": "Vérifiez la colonne Frais. En attente de paiement signifie que vous ne pouvez pas encore accepter, sauf si vous exonérez les frais avec un motif.", "tip": "L'exonération est enregistrée avec votre nom et l'heure." },
+        { "action": "Touchez Voir pour lire les réponses, puis écrivez dans Ajouter des notes. Les notes ne sont visibles que par les administrateurs.", "tip": "E-mail vérifié sur une candidature signifie que le candidat n'a pas encore de compte et a confirmé son e-mail avec un code. L'accepter crée son compte." },
+        { "action": "Vérifiez la colonne Frais. En attente de paiement signifie que vous ne pouvez pas encore accepter, sauf si vous exonérez les frais avec un motif.", "tip": "L'exonération est enregistrée avec votre nom et l'heure. Payé par Zelle sans signalement (les candidats sans compte ne peuvent pas en faire) ? Touchez Marquer le paiement Zelle comme reçu." },
         { "action": "Touchez Accepter la candidature (ou Refuser la candidature)." },
         { "action": "Lisez le récapitulatif d'admission : cours où l'élève est inscrit, frais créés et statut de l'e-mail de félicitations.", "tip": "L'e-mail de félicitations est l'invitation de l'élève : il contient un lien à usage unique pour choisir un mot de passe, ou un lien de connexion s'il a déjà un compte." },
         { "action": "Si l'e-mail a échoué, touchez Réessayer, ou Copier le lien de connexion et envoyez-le par WhatsApp ou SMS." }
@@ -291,7 +291,8 @@
       ],
       "problems": [
         { "q": "L'élève dit que le lien a expiré.", "a": "Ouvrez la candidature et touchez Renvoyer l'e-mail de félicitations, ou Copier le lien de connexion pour en obtenir un nouveau." },
-        { "q": "J'ai accepté la mauvaise personne.", "a": "Prévenez l'élève, puis retirez l'inscription ou le compte depuis Utilisateurs. Des frais créés par erreur peuvent être annulés dans la Comptabilité." }
+        { "q": "J'ai accepté la mauvaise personne.", "a": "Prévenez l'élève, puis retirez l'inscription ou le compte depuis Utilisateurs. Des frais créés par erreur peuvent être annulés dans la Comptabilité." },
+        { "q": "L'acceptation indique que le compte de l'élève n'a pas pu être créé.", "a": "Rien n'a été accepté ni envoyé. Patientez un instant et acceptez de nouveau." }
       ]
     },
     "admin-tuition-fees": {

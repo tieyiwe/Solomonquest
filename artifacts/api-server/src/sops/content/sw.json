@@ -136,7 +136,7 @@
         { "action": "Gusa Alika mwalimu, Alika mwanafunzi au Alika mfanyakazi." },
         { "action": "Andika barua pepe yake. Kwa mwanafunzi, chagua pia Programu; atasajiliwa kwenye kozi zake." },
         { "action": "Gusa Tuma mwaliko. Atapokea barua pepe yenye kiungo cha kuunda akaunti." },
-        { "action": "Fuatilia kwenye kichupo cha Mialiko: kila mmoja unaonyesha Inasubiri, Imekubaliwa au Imeisha muda.", "where": "Watumiaji > Mialiko", "tip": "Waombaji wapya wapitie Udahili. Alika mwanafunzi ni kwa wanafunzi wasiohitaji kuomba, kama wanaohamia." }
+        { "action": "Fuatilia kwenye kichupo cha Mialiko: kila mmoja unaonyesha Inasubiri, Imekubaliwa au Imeisha muda.", "where": "Watumiaji > Mialiko", "tip": "Wanafunzi wapya huomba kupitia Udahili: huthibitisha barua pepe zao kwa nambari maalum na hupata akaunti unapoidhinisha. Alika mwanafunzi ni kwa wanafunzi wasiohitaji kuomba, kama wanaohamia." }
       ],
       "done": [
         "Mwaliko unaonekana kama Imekubaliwa kwenye kichupo cha Mialiko.",
@@ -267,7 +267,7 @@
       ],
       "problems": [
         { "q": "Siwezi kuwasha ada ya maombi.", "a": "Stripe haijaunganishwa au bado haiwezi kupokea kadi. Maliza kuunganisha Stripe, au washa Zelle kwenye Uhasibu > Mipangilio ya malipo." },
-        { "q": "Ninawezaje kuacha kupokea maombi?", "a": "Kwenye Udahili, gusa Funga maombi. Maombi yaliyopo yanabaki." }
+        { "q": "Ninawezaje kuacha kupokea maombi?", "a": "Kwenye Udahili, gusa Funga maombi. Maombi yaliyopo yanabaki, na ukurasa wa maombi unawaeleza wageni wapya wakuombe mwaliko." }
       ]
     },
     "admin-review-applications": {
@@ -278,8 +278,8 @@
       ],
       "steps": [
         { "action": "Fungua Udahili na utumie vichupo vya hali (Imepokelewa, Inakaguliwa…) kupata yanayohitaji hatua.", "where": "Udahili" },
-        { "action": "Gusa Tazama kusoma majibu, kisha andika kwenye Ongeza madokezo. Madokezo huonekana kwa wasimamizi tu." },
-        { "action": "Kagua safu wima ya Ada. Inasubiri malipo maana yake bado huwezi kuidhinisha, isipokuwa ukisamehe ada kwa sababu.", "tip": "Msamaha hurekodiwa pamoja na jina lako na saa." },
+        { "action": "Gusa Tazama kusoma majibu, kisha andika kwenye Ongeza madokezo. Madokezo huonekana kwa wasimamizi tu.", "tip": "Barua pepe imethibitishwa kwenye ombi maana yake mwombaji bado hana akaunti na alithibitisha barua pepe yake kwa nambari maalum. Ukiidhinisha, akaunti yake inafunguliwa." },
+        { "action": "Kagua safu wima ya Ada. Inasubiri malipo maana yake bado huwezi kuidhinisha, isipokuwa ukisamehe ada kwa sababu.", "tip": "Msamaha hurekodiwa pamoja na jina lako na saa. Amelipa kwa Zelle bila kuripoti (waombaji wasio na akaunti hawawezi kuripoti)? Gusa Weka alama malipo ya Zelle yamepokelewa." },
         { "action": "Gusa Idhinisha ombi (au Kataa ombi)." },
         { "action": "Soma muhtasari wa udahili: kozi alizosajiliwa, ada iliyoundwa na hali ya barua pepe ya pongezi.", "tip": "Barua pepe ya pongezi ndiyo mwaliko wa mwanafunzi: ina kiungo cha mara moja cha kuweka nenosiri, au kiungo cha kuingia kama tayari ana akaunti." },
         { "action": "Barua pepe ikishindwa, gusa Jaribu tena, au Nakili kiungo cha kuingia na ukitume kwa WhatsApp au SMS." }
@@ -291,7 +291,8 @@
       ],
       "problems": [
         { "q": "Mwanafunzi anasema kiungo kimeisha muda.", "a": "Fungua ombi na ugusa Tuma tena barua pepe ya pongezi, au Nakili kiungo cha kuingia upate kipya." },
-        { "q": "Nimemwidhinisha mtu asiye sahihi.", "a": "Wasiliana na mwanafunzi, kisha ondoa usajili au akaunti kwenye Watumiaji. Ada iliyoundwa kimakosa inaweza kubatilishwa kwenye Uhasibu." }
+        { "q": "Nimemwidhinisha mtu asiye sahihi.", "a": "Wasiliana na mwanafunzi, kisha ondoa usajili au akaunti kwenye Watumiaji. Ada iliyoundwa kimakosa inaweza kubatilishwa kwenye Uhasibu." },
+        { "q": "Kuidhinisha kunasema akaunti ya mwanafunzi haikuweza kufunguliwa.", "a": "Hakuna kilichoidhinishwa wala kutumwa. Subiri kidogo kisha uidhinishe tena." }
       ]
     },
     "admin-tuition-fees": {

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { SafeImage } from "@/components/common/SafeImage";
 import { useParams, Link, useLocation } from "wouter";
-import { useGetSchoolBySlug, useListCourses } from "@workspace/api-client-react";
+import { useGetSchoolBySlug, type Course } from "@workspace/api-client-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { SchoolShell } from "@/components/public/SchoolTheme";
 import { goldCta } from "@/components/public/Primitives";
@@ -33,9 +33,10 @@ import { cn } from "@/lib/utils";
 import { api, fetchPublicAdmissions, type FeeInfo, type PublicProgram } from "@/lib/admissions";
 import { installmentText, priceText } from "@/components/admissions/pricingText";
 import { rich } from "@/components/public/RichText";
-import { t } from "@/i18n";
+import { getLocale, t } from "@/i18n";
 import { formatMoneyCents } from "@/i18n/format";
-import { CreditCard, Layers } from "lucide-react";
+import { CreditCard, Layers, MailCheck, ShieldCheck } from "lucide-react";
+import { GuestDetailsStep, rememberStatusToken, type GuestIdentity } from "@/components/admissions/GuestDetailsStep";
 
 interface ApplicationFormField {
   id: string;
@@ -50,14 +51,14 @@ interface ApplicationFormConfig {
   fields: ApplicationFormField[];
 }
 
-// Labels are schoolSite.apply.steps.<key>, translated at render.
-const STEPS = [
-  { id: 1, key: "courses" },
-  { id: 2, key: "form" },
-  { id: 3, key: "review" },
-] as const;
+// Labels are schoolSite.apply.steps.<key>, translated at render. Someone
+// without an account starts by confirming their email ("details").
+type StepKey = "details" | "courses" | "form" | "review";
+const ACCOUNT_STEPS: StepKey[] = ["courses", "form", "review"];
+const GUEST_STEPS: StepKey[] = ["details", "courses", "form", "review"];
 
-function StepIndicator({ current }: { current: number }) {
+function StepIndicator({ steps, current }: { steps: StepKey[]; current: number }) {
+  const STEPS = steps.map((key, i) => ({ id: i + 1, key }));
   return (
     <div className="flex items-center justify-center mb-8">
       {STEPS.map((step, idx) => (
@@ -87,7 +88,8 @@ function StepIndicator({ current }: { current: number }) {
           {idx < STEPS.length - 1 && (
             <div
               className={cn(
-                "h-0.5 w-12 sm:w-20 mx-2 mb-4 sm:mb-5 transition-colors",
+                "h-0.5 mx-2 mb-4 sm:mb-5 transition-colors",
+                STEPS.length > 3 ? "w-8 sm:w-16" : "w-12 sm:w-20",
                 step.id < current ? "bg-primary" : "bg-muted",
               )}
             />
@@ -367,9 +369,19 @@ export default function SchoolApply() {
   const params = useParams();
   const slug = params.slug || "";
   const [applyPath, setLocation] = useLocation();
-  const { user, session } = useAuth();
+  const { user, session, isLoading: isAuthLoading } = useAuth();
 
-  const [step, setStep] = useState(1);
+  const isGuest = !user;
+  const steps = isGuest ? GUEST_STEPS : ACCOUNT_STEPS;
+  const [stepIdx, setStepIdx] = useState(0);
+  const current = steps[Math.min(stepIdx, steps.length - 1)];
+  const goTo = (key: StepKey) => setStepIdx(Math.max(0, steps.indexOf(key)));
+  // A visitor without an account: their name and their verified email.
+  const [guest, setGuest] = useState<GuestIdentity>({ firstName: "", lastName: "", email: "", verification: null });
+  // Signing in (or out) mid-way switches between the two step lists.
+  useEffect(() => {
+    setStepIdx(0);
+  }, [isGuest]);
   const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>([]);
   const [formResponses, setFormResponses] = useState<Record<string, string | boolean>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -380,18 +392,25 @@ export default function SchoolApply() {
     query: { enabled: !!slug },
   });
 
-  const { data: courses, isLoading: isCoursesLoading } = useListCourses(
-    { published: true },
-    { query: { enabled: !!school?.id } },
-  );
+  // The school's published courses (public: the applicant isn't a member of
+  // the school yet, so its own course list is the wrong one to read).
+  const { data: courses, isLoading: isCoursesLoading } = useQuery<Course[]>({
+    queryKey: ["public-courses", school?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/courses/public?school_id=${encodeURIComponent(school!.id)}`);
+      if (!res.ok) return [];
+      const rows = await res.json();
+      return Array.isArray(rows) ? (rows as Course[]) : [];
+    },
+    enabled: !!school?.id,
+  });
 
+  // The school's application questions (public: visitors answer them too).
   const { data: formConfig, isLoading: isFormLoading } = useQuery<ApplicationFormConfig | null>({
     queryKey: ["application-form", school?.id],
     queryFn: async () => {
-      if (!school?.id || !session) return null;
-      const res = await fetch(`/api/schools/${school.id}/application-form`, {
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      });
+      if (!school?.id) return null;
+      const res = await fetch(`/api/schools/${school.id}/application-form`);
       if (res.status === 404) return null;
       if (!res.ok) return null;
       // The backend returns a bare array of { id, label, fieldType,
@@ -474,9 +493,9 @@ export default function SchoolApply() {
   };
 
   const handleSubmit = async () => {
-    if (!school || !user || !session) {
-      toast.error(t("schoolSite.apply.loginToSubmit"));
-      setLocation(`/auth/login?redirect=${encodeURIComponent(applyPath)}`);
+    if (!school) return;
+    if (!user || !session) {
+      await submitAsGuest();
       return;
     }
 
@@ -544,7 +563,73 @@ export default function SchoolApply() {
     }
   };
 
-  if (isSchoolLoading) {
+  /** Someone without an account: their verified email stands in for one (POST /guest-applications). */
+  const submitAsGuest = async () => {
+    if (!school) return;
+    if (!guest.verification) {
+      toast.error(t("schoolSite.guest.verifyFirst"));
+      goTo("details");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/guest-applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          verificationToken: guest.verification.token,
+          firstName: guest.firstName.trim(),
+          lastName: guest.lastName.trim(),
+          locale: getLocale(),
+          schoolId: school.id,
+          programId: selectedProgramId ?? undefined,
+          courseIds: selectedCourseIds,
+          formResponses: Object.entries(formResponses)
+            .filter(([, value]) => value !== "" && value !== undefined)
+            .map(([fieldId, value]) => ({ fieldId, value: String(value) })),
+          message: message.trim() || undefined,
+        }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { statusToken?: string; requiresPayment?: boolean; code?: string; error?: string };
+      if (!res.ok || !body.statusToken) {
+        if (body.code === "email_not_verified") {
+          // The confirmation expired or was used: confirm the email again.
+          setGuest((g) => ({ ...g, verification: null }));
+          toast.error(t("schoolSite.guest.verifyAgain"));
+          goTo("details");
+          return;
+        }
+        if (body.code === "applications_closed") throw new Error(t("schoolSite.guest.errors.applications_closed"));
+        throw new Error(body.error || t("schoolSite.apply.submitFailed"));
+      }
+      rememberStatusToken(body.statusToken);
+      toast.success(t("schoolSite.apply.submittedToast", { school: school.name }));
+      // A fee payable by card: straight to Stripe (the status page has Pay now too).
+      if (body.requiresPayment && admissions?.paymentOptions?.card) {
+        try {
+          const co = await fetch("/api/guest-applications/fee-checkout", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: body.statusToken }),
+          });
+          const { url } = (await co.json().catch(() => ({}))) as { url?: string | null };
+          if (co.ok && url) {
+            window.location.href = url;
+            return;
+          }
+        } catch {
+          /* the status page offers Pay now */
+        }
+      }
+      setLocation(`/applications/status#${body.statusToken}`);
+    } catch (err: any) {
+      toast.error(err.message || t("schoolSite.apply.submitFailed"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (isSchoolLoading || isAuthLoading) {
     return (
       <PublicLayout>
         <div className="container mx-auto px-4 py-16 max-w-3xl" role="status" aria-label={t("schoolSite.loading")}>
@@ -581,12 +666,17 @@ export default function SchoolApply() {
             <AlertCircle className="h-8 w-8 text-warning" />
           </div>
           <h1 className="sq-h2 text-[color:var(--school-heading)] mb-4">{t("schoolSite.apply.closedTitle")}</h1>
-          <p className="text-muted-foreground mb-8">
+          <p className="text-muted-foreground mb-8" data-testid="applications-closed">
             {t("schoolSite.apply.closedBody", { school: school.name })}
           </p>
-          <Button asChild variant="outline">
-            <Link href={`/${school.slug}`}>{t("schoolSite.apply.backTo", { school: school.name })}</Link>
-          </Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button asChild variant="outline">
+              <Link href={`/${school.slug}`}>{t("schoolSite.apply.backTo", { school: school.name })}</Link>
+            </Button>
+            <Button asChild variant="ghost">
+              <Link href="/onboarding/join">{t("schoolSite.apply.findAnother")}</Link>
+            </Button>
+          </div>
         </div>
       </SchoolShell>
     );
@@ -610,9 +700,20 @@ export default function SchoolApply() {
           <p className="text-ink-soft mt-3">{t("schoolSite.apply.lead", { school: school.name })}</p>
         </div>
 
-        <StepIndicator current={step} />
+        <StepIndicator steps={steps} current={stepIdx + 1} />
 
-        {step === 1 && (
+        {current === "details" && (
+          <GuestDetailsStep
+            schoolId={school.id}
+            schoolName={school.name}
+            value={guest}
+            onChange={setGuest}
+            onContinue={() => goTo("courses")}
+            signInHref={`/auth/login?redirect=${encodeURIComponent(applyPath)}`}
+          />
+        )}
+
+        {current === "courses" && (
           <div className="space-y-6">
             {programs.length > 0 && (
               <div className="space-y-3" data-testid="program-picker">
@@ -769,8 +870,14 @@ export default function SchoolApply() {
               </p>
             )}
 
-            <div className="flex justify-end pt-2">
-              <Button onClick={() => setStep(2)} disabled={!canProceedStep1 && schoolCourses.length > 0}>
+            <div className={cn("flex pt-2", isGuest ? "justify-between" : "justify-end")}>
+              {isGuest && (
+                <Button variant="outline" onClick={() => goTo("details")}>
+                  <ArrowLeft className="mr-2 h-4 w-4" />
+                  {t("common.back")}
+                </Button>
+              )}
+              <Button onClick={() => goTo("form")} disabled={!canProceedStep1 && schoolCourses.length > 0}>
                 {t("common.continue")}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
@@ -778,7 +885,7 @@ export default function SchoolApply() {
           </div>
         )}
 
-        {step === 2 && (
+        {current === "form" && (
           <div className="space-y-6">
             <div>
               <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">
@@ -829,32 +936,12 @@ export default function SchoolApply() {
               </Card>
             )}
 
-            {!user && (
-              <div className="flex items-start gap-3 p-4 bg-primary/10 border border-primary/20 rounded-xl">
-                <AlertCircle className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-sm font-medium text-primary">{t("schoolSite.apply.loginRequired")}</p>
-                  <p className="text-sm text-muted-foreground mt-0.5">
-                    {t("schoolSite.apply.loginRequiredBody")}
-                  </p>
-                  <div className="flex gap-3 mt-3">
-                    <Button size="sm" variant="outline" asChild>
-                      <Link href={`/auth/login?redirect=${encodeURIComponent(applyPath)}`}>{t("schoolSite.apply.logIn")}</Link>
-                    </Button>
-                    <Button size="sm" asChild>
-                      <Link href={`/auth/register?next=${encodeURIComponent(applyPath)}`}>{t("schoolSite.apply.signUp")}</Link>
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            )}
-
             <div className="flex justify-between pt-2">
-              <Button variant="outline" onClick={() => setStep(1)}>
+              <Button variant="outline" onClick={() => goTo("courses")}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 {t("common.back")}
               </Button>
-              <Button onClick={() => setStep(3)} disabled={!canProceedStep2() || !user}>
+              <Button onClick={() => goTo("review")} disabled={!canProceedStep2() || (isGuest && !guest.verification)}>
                 {t("schoolSite.apply.reviewButton")}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
@@ -862,7 +949,7 @@ export default function SchoolApply() {
           </div>
         )}
 
-        {step === 3 && (
+        {current === "review" && (
           <div className="space-y-6">
             <div>
               <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">
@@ -1004,22 +1091,34 @@ export default function SchoolApply() {
               </Card>
             )}
 
-            <Card className="bg-muted/20 border-muted">
+            <Card className="bg-muted/20 border-muted" data-testid="review-applicant">
               <CardContent className="p-4">
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center shrink-0">
                     <span className="text-sm font-bold text-foreground">
-                      {user?.firstName?.[0]}
-                      {user?.lastName?.[0]}
+                      {(isGuest ? guest.firstName : user?.firstName)?.[0]}
+                      {(isGuest ? guest.lastName : user?.lastName)?.[0]}
                     </span>
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">
-                      {user?.firstName} {user?.lastName}
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground break-words">
+                      {isGuest ? `${guest.firstName} ${guest.lastName}` : `${user?.firstName ?? ""} ${user?.lastName ?? ""}`}
                     </p>
-                    <p className="text-xs text-muted-foreground">{user?.email}</p>
+                    <p className="text-xs text-muted-foreground break-all">{isGuest ? guest.verification?.email : user?.email}</p>
+                    {isGuest && guest.verification && (
+                      <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-success">
+                        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t("schoolSite.guest.emailVerified")}
+                      </p>
+                    )}
                   </div>
                 </div>
+                {isGuest && (
+                  <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
+                    <MailCheck className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                    {t("schoolSite.guest.afterSubmit", { school: school.name })}
+                  </p>
+                )}
               </CardContent>
             </Card>
 
@@ -1028,7 +1127,7 @@ export default function SchoolApply() {
             </p>
 
             <div className="flex justify-between pt-2">
-              <Button variant="outline" onClick={() => setStep(2)}>
+              <Button variant="outline" onClick={() => goTo("form")}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 {t("common.back")}
               </Button>

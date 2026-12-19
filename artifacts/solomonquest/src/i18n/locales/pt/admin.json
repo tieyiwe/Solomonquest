@@ -192,7 +192,8 @@
       "applicant_is_staff_elsewhere": "A conta deste candidato é de equipe ou de responsável em outra escola, então não pode ser admitida aqui. Peça que se inscreva com outro e-mail.",
       "applicant_missing": "A conta do candidato não existe mais, então não é possível admiti-lo.",
       "already_approved": "Esta inscrição já foi aprovada e o aluno está matriculado. Gerencie o aluno em Usuários.",
-      "program_deleted": "Este programa está em Programas excluídos. Restaure-o primeiro."
+      "program_deleted": "Este programa está em Programas excluídos. Restaure-o primeiro.",
+      "account_create_failed": "Não foi possível criar a conta do aluno, então a inscrição não foi aprovada. Tente de novo daqui a pouco."
     },
     "transfer": {
       "title": "Transferir {{name}} para a sua escola?",
@@ -260,7 +261,20 @@
     "answers": "Respostas da candidatura",
     "applicantMessage": "Mensagem do candidato",
     "removedQuestion": "Pergunta que não está mais no formulário",
-    "coursesChosen": "Cursos escolhidos"
+    "coursesChosen": "Cursos escolhidos",
+    "guest": {
+      "label": "Inscrito sem conta",
+      "verified": "E-mail verificado",
+      "noAccountYet": "Ainda sem conta: ela é criada quando você aprova"
+    },
+    "feeReceived": {
+      "button": "Marcar pagamento Zelle como recebido",
+      "reference": "Confirmação ou memo do Zelle (opcional)",
+      "confirm": "Pagamento recebido",
+      "done": "Taxa de inscrição marcada como paga",
+      "failed": "Não foi possível registrar o pagamento",
+      "guestHint": "Este candidato ainda não tem conta, então não pode informar um pagamento Zelle aqui. Procure a referência {{reference}} no memo."
+    }
   },
   "analytics": {
     "actions": {

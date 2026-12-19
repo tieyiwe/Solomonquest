@@ -81,7 +81,7 @@
         "approved": "Aprobada",
         "rejected": "Rechazada"
       },
-      "status_link_intro": "Puedes seguir tu solicitud en cualquier momento en su página:",
+      "status_link_intro": "Puede seguir su solicitud en cualquier momento en su página:",
       "view_status": "Ver mi solicitud"
     },
     "password_reset": {
@@ -170,21 +170,21 @@
       "role": "Supervisor de la plataforma"
     },
     "apply_code": {
-      "subject": "{{code}} es tu código para postularte a {{school}}",
-      "heading": "Confirma tu correo electrónico",
-      "body": "Introduce este código en la página de solicitud para confirmar tu correo y continuar tu solicitud a {{school}}.",
+      "subject": "{{code}} es su código para postularse a {{school}}",
+      "heading": "Confirme su correo electrónico",
+      "body": "Introduzca este código en la página de solicitud para confirmar su correo y continuar su solicitud a {{school}}.",
       "expires": "El código sirve durante {{minutes}} minutos.",
-      "ignore": "¿No pediste este código? Puedes ignorar este correo: no pasa nada sin él."
+      "ignore": "¿No pidió este código? Puede ignorar este correo: no pasa nada sin él."
     },
     "application_received": {
-      "subject": "Hemos recibido tu solicitud a {{school}}",
+      "subject": "Hemos recibido su solicitud a {{school}}",
       "heading": "Solicitud recibida",
-      "body": "Gracias por postularte a {{school}}. La escuela revisará tu solicitud y te escribirá cuando haya novedades.",
-      "fee": "Esta escuela cobra una tarifa de solicitud de {{amount}}. La página de tu solicitud explica cómo pagarla.",
-      "status_intro": "Consulta el estado de tu solicitud cuando quieras:",
+      "body": "Gracias por postularse a {{school}}. La escuela revisará su solicitud y le escribirá cuando haya novedades.",
+      "fee": "Esta escuela cobra una cuota de solicitud de {{amount}}. La página de su solicitud explica cómo pagarla.",
+      "status_intro": "Consulte el estado de su solicitud cuando quiera:",
       "button": "Ver mi solicitud",
-      "no_account": "Todavía no necesitas una cuenta. Si te aceptan, te enviaremos un enlace para crear tu contraseña e iniciar sesión.",
-      "private": "Este enlace es personal: cualquiera que lo tenga puede ver el estado de tu solicitud. No lo compartas."
+      "no_account": "Todavía no necesita una cuenta. Si lo aceptan, le enviaremos un enlace para crear su contraseña e iniciar sesión.",
+      "private": "Este enlace es personal: cualquiera que lo tenga puede ver el estado de su solicitud. No lo comparta."
     }
   },
   "tuition": {

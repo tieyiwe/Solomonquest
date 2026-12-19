@@ -15,7 +15,7 @@ import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetMeQueryKey } from "@workspace/api-client-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { acceptInvite, joinSchool, PENDING_INVITE_KEY, PENDING_SCHOOL_KEY } from "@/lib/joinSchool";
+import { acceptInvite, PENDING_INVITE_KEY, PENDING_SCHOOL_KEY } from "@/lib/joinSchool";
 import { dashboardPathForRole } from "@/lib/roleHome";
 import { rich } from "@/components/public/RichText";
 import { SUPPORTED_LANGUAGES, t } from "@/i18n";
@@ -105,12 +105,12 @@ export default function OnboardingSetup() {
       .catch(() => setExistingRequest(null));
   }, []);
 
-  // A student who signed up from "Join a school" with email confirmation on
-  // gets no session at sign-up time, so the join couldn't happen then.
-  // Register stashed the school in user_metadata; finish the join here,
-  // which is where a school-less account lands after logging in.
+  // An account made by the retired "Join a school" sign-up carries the school
+  // it meant to join. Joining that way is gone (schools admit students by
+  // application), so it is pointed to applying instead of being joined.
   const meta = session?.user?.user_metadata as Record<string, unknown> | undefined;
   const pendingSchoolId = meta?.[PENDING_SCHOOL_KEY];
+  const wantedToJoin = typeof pendingSchoolId === "string" && !!pendingSchoolId && !user?.schoolId;
   const pendingInvite = meta?.[PENDING_INVITE_KEY];
 
   // Same for an invitation accepted before email confirmation.
@@ -136,28 +136,6 @@ export default function OnboardingSetup() {
     };
   }, [pendingInvite, user?.schoolId, queryClient, setLocation]);
 
-  useEffect(() => {
-    if (typeof pendingInvite === "string" && pendingInvite) return; // invite wins
-    if (typeof pendingSchoolId !== "string" || !pendingSchoolId || user?.schoolId) return;
-    let cancelled = false;
-    setJoiningPending(true);
-    joinSchool(pendingSchoolId)
-      .then(async (err) => {
-        if (cancelled) return;
-        if (err) {
-          toast.error(err);
-          setJoiningPending(false);
-          return;
-        }
-        await queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-        toast.success(t("auth.setup.joined"));
-        setLocation("/dashboard/student");
-      })
-      .catch(() => !cancelled && setJoiningPending(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [pendingSchoolId, pendingInvite, user?.schoolId, queryClient, setLocation]);
 
   // "Add another school" (from the school switcher / All my schools) opens
   // this page with ?new=1: an admin of one school asks for a second one.
@@ -337,6 +315,15 @@ export default function OnboardingSetup() {
                 </li>
               ))}
             </ol>
+            {wantedToJoin && (
+              <div role="status" className="mt-10 rounded-2xl border border-gold-fill/40 bg-gold-fill/10 p-4 text-sm text-ink" data-testid="apply-instead">
+                <p className="font-semibold">{t("auth.setup.applyInsteadTitle")}</p>
+                <p className="mt-1 text-ink-soft">{t("auth.setup.applyInsteadBody")}</p>
+                <Link href="/onboarding/join" className={`${inlineLink} mt-2 inline-block`}>
+                  {t("auth.setup.applyInsteadCta")}
+                </Link>
+              </div>
+            )}
             <p className={`mt-10 text-sm text-ink-soft ${user?.schoolId ? "hidden" : ""}`}>
               {rich(t("auth.setup.joinInstead"), {
                 link: (s) => (

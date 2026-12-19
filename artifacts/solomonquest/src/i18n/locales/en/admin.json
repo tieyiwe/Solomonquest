@@ -192,7 +192,8 @@
       "applicant_is_staff_elsewhere": "This applicant's account is a staff or parent account at another school, so it can't be admitted here. Ask them to apply with a different email address.",
       "applicant_missing": "The applicant's account no longer exists, so they can't be admitted.",
       "already_approved": "This application is already approved and the student is enrolled. Manage the student from Users instead.",
-      "program_deleted": "This program is in Deleted programs. Restore it first."
+      "program_deleted": "This program is in Deleted programs. Restore it first.",
+      "account_create_failed": "The student's account couldn't be created, so the application wasn't approved. Try again in a moment."
     },
     "transfer": {
       "title": "Move {{name}} to your school?",
@@ -260,7 +261,20 @@
     "answers": "Application answers",
     "applicantMessage": "Message from the applicant",
     "removedQuestion": "Question no longer on the form",
-    "coursesChosen": "Courses chosen"
+    "coursesChosen": "Courses chosen",
+    "guest": {
+      "label": "Applied without an account",
+      "verified": "Email verified",
+      "noAccountYet": "No account yet: one is created when you approve"
+    },
+    "feeReceived": {
+      "button": "Mark Zelle payment received",
+      "reference": "Zelle confirmation or memo (optional)",
+      "confirm": "Payment received",
+      "done": "Application fee marked as paid",
+      "failed": "Could not record the payment",
+      "guestHint": "This applicant has no account yet, so they can't report a Zelle payment here. Look for the reference {{reference}} in the memo."
+    }
   },
   "analytics": {
     "actions": {

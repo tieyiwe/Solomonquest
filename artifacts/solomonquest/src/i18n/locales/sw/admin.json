@@ -192,7 +192,8 @@
       "applicant_is_staff_elsewhere": "Akaunti ya mwombaji huyu ni ya mfanyakazi au mzazi katika shule nyingine, kwa hiyo haiwezi kukubaliwa hapa. Mwombe aombe kwa anwani nyingine ya barua pepe.",
       "applicant_missing": "Akaunti ya mwombaji haipo tena, kwa hiyo hawezi kukubaliwa.",
       "already_approved": "Ombi hili tayari limeidhinishwa na mwanafunzi amesajiliwa. Msimamie mwanafunzi kutoka Watumiaji.",
-      "program_deleted": "Programu hii iko kwenye Programu zilizofutwa. Irejeshe kwanza."
+      "program_deleted": "Programu hii iko kwenye Programu zilizofutwa. Irejeshe kwanza.",
+      "account_create_failed": "Akaunti ya mwanafunzi haikuweza kufunguliwa, kwa hiyo ombi halikuidhinishwa. Jaribu tena baada ya muda mfupi."
     },
     "transfer": {
       "title": "Kumhamishia {{name}} shuleni kwako?",
@@ -260,7 +261,20 @@
     "answers": "Majibu ya maombi",
     "applicantMessage": "Ujumbe kutoka kwa mwombaji",
     "removedQuestion": "Swali halipo tena kwenye fomu",
-    "coursesChosen": "Kozi zilizochaguliwa"
+    "coursesChosen": "Kozi zilizochaguliwa",
+    "guest": {
+      "label": "Ameomba bila akaunti",
+      "verified": "Barua pepe imethibitishwa",
+      "noAccountYet": "Bado hakuna akaunti: itafunguliwa ukiidhinisha"
+    },
+    "feeReceived": {
+      "button": "Weka alama malipo ya Zelle yamepokelewa",
+      "reference": "Uthibitisho au maelezo ya Zelle (si lazima)",
+      "confirm": "Malipo yamepokelewa",
+      "done": "Ada ya maombi imewekwa alama kuwa imelipwa",
+      "failed": "Imeshindikana kurekodi malipo",
+      "guestHint": "Mwombaji huyu bado hana akaunti, kwa hiyo hawezi kuripoti malipo ya Zelle hapa. Tafuta kumbukumbu {{reference}} kwenye maelezo (memo)."
+    }
   },
   "analytics": {
     "actions": {

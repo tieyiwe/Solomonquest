@@ -3,7 +3,6 @@ import { SafeImage, sizedImageUrl } from "@/components/common/SafeImage";
 import { Link, useParams } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { hexToRgb, rgbToHsl, readableOn, hslHex } from "@/lib/schoolTheme";
 import { ProgramPricingSection } from "@/components/admissions/ProgramPricingSection";
 import { PublicLayout } from "@/components/layout/PublicLayout";
@@ -440,7 +439,6 @@ export default function SchoolPublicPage() {
   const [school, setSchool] = useState<School | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showAuthDialog, setShowAuthDialog] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Fetch school + courses
@@ -541,12 +539,10 @@ export default function SchoolPublicPage() {
     return () => link.remove();
   }, [fontsHref]);
 
+  // Signed in or not: the apply page confirms a visitor's email with a code
+  // (no account needed until the school admits them).
   const handleApply = () => {
-    if (user) {
-      window.location.href = `/${slug}/apply`;
-    } else {
-      setShowAuthDialog(true);
-    }
+    window.location.href = `/${slug}/apply`;
   };
 
   // ── Loading ──────────────────────────────────────────────────────────────
@@ -1154,29 +1150,6 @@ export default function SchoolPublicPage() {
           </div>
         </footer>
 
-        {/* Auth Gate Dialog */}
-        <Dialog open={showAuthDialog} onOpenChange={setShowAuthDialog}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle className="text-2xl" style={{ fontFamily: headingStack ?? "var(--app-font-serif)" }}>
-                {t("schoolSite.apply.title", { school: school.name })}
-              </DialogTitle>
-              <DialogDescription>{t("schoolSite.page.authDialogBody")}</DialogDescription>
-            </DialogHeader>
-            <div className="mt-2 flex flex-col gap-3 sm:flex-row">
-              <Button variant="outline" asChild className="h-11 flex-1">
-                <Link href="/auth/login" onClick={() => setShowAuthDialog(false)}>
-                  {t("public.cta.signIn")}
-                </Link>
-              </Button>
-              <Button asChild className="h-11 flex-1" style={{ background: primaryColor, color: onPrimary }}>
-                <Link href="/auth/register" onClick={() => setShowAuthDialog(false)}>
-                  {t("schoolSite.page.createAccount")}
-                </Link>
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
       </div>
     </SchoolThemeScope>
   );

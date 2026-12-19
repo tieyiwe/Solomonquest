@@ -43,6 +43,10 @@ type Application = BaseApplication & {
   congratsEmailSentAt?: string | null;
   congratsEmailError?: string | null;
   applicantEmail?: string | null;
+  /** Applied without an account (apply-first-join.sql): the account is made on approval. */
+  guestApplicant?: boolean;
+  /** When the applicant proved they own applicantEmail (guest applications). */
+  emailVerifiedAt?: string | null;
   /** The application form's questions and the applicant's answers, in the form's order. */
   answers?: { fieldId: string | null; question: string; type: string | null; value: string }[];
   /** The optional message from the apply page. */
@@ -86,6 +90,17 @@ function FeeBadge({ app, testId = "fee-badge" }: { app: Application; testId?: st
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${cls}`} data-testid={testId}>
       {t(`admin.admissions.fee.${st}`)}
       {amount && <span className="opacity-80">· {amount}</span>}
+    </span>
+  );
+}
+
+/** "Applied without an account · email verified" (guest applications). */
+function GuestBadge({ app }: { app: Application }) {
+  if (!app.guestApplicant) return null;
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-primary/25 bg-primary/5 text-primary" data-testid="guest-badge">
+      <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+      {app.emailVerifiedAt ? t("admin.admissions.guest.verified") : t("admin.admissions.guest.label")}
     </span>
   );
 }
@@ -141,6 +156,8 @@ import {
   Mail,
   RefreshCw,
   Settings2,
+  ShieldCheck,
+  Landmark,
 } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
@@ -237,6 +254,8 @@ function ApplicationDetailPanel({
   const [waiverReason, setWaiverReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadingSummary, setLoadingSummary] = useState(false);
+  const [receivedOpen, setReceivedOpen] = useState(false);
+  const [receivedRef, setReceivedRef] = useState("");
 
   if (!app) return null;
   const feeUnpaid = app.feeStatus === "awaiting_payment";
@@ -250,6 +269,21 @@ function ApplicationDetailPanel({
       setWaiveOpen(null);
     } catch (err) {
       toast.error((err as Error).message || t("admin.admissions.waiveFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // A fee paid by Zelle outside the app (guests can't file a Zelle report): the school records it.
+  const markReceived = async () => {
+    setBusy(true);
+    try {
+      await api(`/applications/${app.id}/fee-received`, { method: "POST", body: JSON.stringify({ reference: receivedRef.trim() || undefined }) });
+      toast.success(t("admin.admissions.feeReceived.done"));
+      onChanged({ feeStatus: "paid", feePaidAt: new Date().toISOString() });
+      setReceivedOpen(false);
+    } catch (err) {
+      toast.error((err as Error).message || t("admin.admissions.feeReceived.failed"));
     } finally {
       setBusy(false);
     }
@@ -299,6 +333,7 @@ function ApplicationDetailPanel({
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <StatusBadge status={app.status} />
                 <FeeBadge app={app} />
+                <GuestBadge app={app} />
               </div>
             </div>
           </div>
@@ -333,7 +368,7 @@ function ApplicationDetailPanel({
               <div className="mt-1.5 flex items-center gap-2">
                 <User className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-mono text-xs">
-                  {app.applicantId || t("admin.admissions.notLinked")}
+                  {app.applicantId || (app.guestApplicant ? t("admin.admissions.guest.noAccountYet") : t("admin.admissions.notLinked"))}
                 </span>
               </div>
             </div>
@@ -402,8 +437,36 @@ function ApplicationDetailPanel({
                         <Button size="sm" variant="ghost" onClick={() => setWaiveOpen(null)}>{t("common.cancel")}</Button>
                       </div>
                     </div>
+                  ) : receivedOpen ? (
+                    <div className="space-y-2" data-testid="fee-received-form">
+                      <Label htmlFor="adminadmissions-received-ref" className="text-xs">{t("admin.admissions.feeReceived.reference")}</Label>
+                      <input
+                        id="adminadmissions-received-ref"
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                        maxLength={64}
+                        value={receivedRef}
+                        onChange={(e) => setReceivedRef(e.target.value)}
+                        placeholder={app.id.slice(0, 8).toUpperCase()}
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <Button size="sm" disabled={busy} onClick={markReceived}>
+                          {busy && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
+                          {t("admin.admissions.feeReceived.confirm")}
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setReceivedOpen(false)}>{t("common.cancel")}</Button>
+                      </div>
+                    </div>
                   ) : (
-                    <Button size="sm" variant="outline" onClick={() => setWaiveOpen("waive")}>{t("admin.admissions.waiveFee")}</Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="outline" onClick={() => setWaiveOpen("waive")}>{t("admin.admissions.waiveFee")}</Button>
+                      <Button size="sm" variant="outline" onClick={() => setReceivedOpen(true)} data-testid="fee-received">
+                        <Landmark className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
+                        {t("admin.admissions.feeReceived.button")}
+                      </Button>
+                    </div>
+                  )}
+                  {app.guestApplicant && (
+                    <p className="text-xs text-muted-foreground">{t("admin.admissions.feeReceived.guestHint", { reference: app.id.slice(0, 8).toUpperCase() })}</p>
                   )}
                 </>
               )}
@@ -721,7 +784,7 @@ export default function AdminAdmissions() {
       } else if (err instanceof ApiError && err.code === "applicant_in_other_school") {
         const app = (applications as Application[] | undefined)?.find((a) => a.id === id);
         setTransferAsk({ id, notes, opts, name: app?.applicantName || t("admin.admissions.confirm.theStudent") });
-      } else if (err instanceof ApiError && (err.code === "applicant_is_staff_elsewhere" || err.code === "applicant_missing" || err.code === "already_approved" || err.code === "program_deleted")) {
+      } else if (err instanceof ApiError && (err.code === "applicant_is_staff_elsewhere" || err.code === "applicant_missing" || err.code === "already_approved" || err.code === "program_deleted" || err.code === "account_create_failed")) {
         toast.error(t(`admin.admissions.blocked.${err.code}`));
       } else {
         toast.error((err as Error).message || t("admin.admissions.updateFailed"));
@@ -893,6 +956,7 @@ export default function AdminAdmissions() {
                         <span className="mt-2 flex flex-wrap items-center gap-1.5">
                           <StatusBadge status={app.status} />
                           <FeeBadge app={app} testId="fee-badge-card" />
+                          <GuestBadge app={app} />
                         </span>
                       </span>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -931,8 +995,15 @@ export default function AdminAdmissions() {
                             <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-xs shrink-0">
                               {(app.applicantName || "?")[0].toUpperCase()}
                             </div>
-                            <span className="font-medium text-sm text-foreground">
-                              {app.applicantName || t("admin.admissions.unknown")}
+                            <span className="min-w-0">
+                              <span className="block font-medium text-sm text-foreground">
+                                {app.applicantName || t("admin.admissions.unknown")}
+                              </span>
+                              {app.guestApplicant && (
+                                <span className="mt-0.5 block">
+                                  <GuestBadge app={app} />
+                                </span>
+                              )}
                             </span>
                           </div>
                         </TableCell>
