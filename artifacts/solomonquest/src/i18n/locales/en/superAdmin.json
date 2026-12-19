@@ -542,5 +542,6 @@
       }
     },
     "selfDescription": "Platform admin with the permissions a super admin grants you"
-  }
+  },
+  "buildVersion": "Version {{commit}} · built {{date}}"
 }
