@@ -223,7 +223,7 @@ grant execute on function public.find_orphan_storage(boolean, integer, integer) 
 create or replace function public.run_retention_cleanup()
 returns jsonb
 language plpgsql
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_batch constant int := 5000;

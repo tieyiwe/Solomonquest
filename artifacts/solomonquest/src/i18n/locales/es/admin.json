@@ -1704,7 +1704,9 @@
     "deleteFailed": "No se pudo eliminar este usuario. No se cambió nada.",
     "deleteHasPayments_one": "Hay {{count}} pago registrado para este estudiante en Contabilidad. Eliminar al estudiante también lo elimina de tus cuentas (ingresos, recibos y exportaciones). Para conservarlo, quita al estudiante de sus cursos.",
     "deleteHasPayments_other": "Hay {{count}} pagos registrados para este estudiante en Contabilidad. Eliminar al estudiante también los elimina de tus cuentas (ingresos, recibos y exportaciones). Para conservarlos, quita al estudiante de sus cursos.",
-    "deleteWithPayments": "Eliminar estudiante y pagos"
+    "deleteWithPayments": "Eliminar estudiante y pagos",
+    "deleteSetupMissing": "La eliminación de personas aún no está configurada en esta base de datos: ejecute purge-tools.sql en el editor SQL de Supabase y vuelva a intentarlo.",
+    "deleteBlockedByDb": "La base de datos rechazó eliminar a esta persona, así que no se cambió nada. El administrador de la plataforma puede ver el motivo exacto en los registros del servidor."
   },
   "dash": {
     "goodMorning": "Buenos días, {{name}}",

@@ -22,7 +22,7 @@ create or replace function public.upsert_video_watch_progress(
 returns public.video_watch_progress
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_row public.video_watch_progress;

@@ -37,7 +37,7 @@ returns text
 language plpgsql
 stable
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_prof jsonb;
@@ -57,7 +57,7 @@ returns uuid
 language plpgsql
 stable
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_prof jsonb;
@@ -77,14 +77,33 @@ returns boolean
 language plpgsql
 stable
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
+declare
+  v_found boolean := false;
+  v_channel_school uuid;
+  v_role text;
 begin
   if auth.uid() is null or p_channel_id is null then return false; end if;
-  return exists (
-    select 1 from public.chat_channel_members m
-    where m.channel_id = p_channel_id and m.user_id = auth.uid()
-  );
+
+  select true, c.school_id
+    into v_found, v_channel_school
+    from public.chat_channel_members m
+    join public.chat_channels c on c.id = m.channel_id
+   where m.channel_id = p_channel_id and m.user_id = auth.uid()
+   limit 1;
+  if v_found is not true then return false; end if;
+
+  -- null for a suspended account or a missing profile (rls-lockdown.sql)
+  v_role := public.current_user_role();
+  if v_role is null then return false; end if;
+  if v_channel_school is null or v_role = 'super_admin' then return true; end if;
+
+  return v_channel_school = public.current_user_school_id()
+     and exists (
+       select 1 from public.schools s
+        where s.id = v_channel_school and coalesce(s.is_active, true)
+     );
 end;
 $$;
 
@@ -93,16 +112,14 @@ returns boolean
 language plpgsql
 stable
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
+declare
+  v_channel uuid;
 begin
   if auth.uid() is null or p_message_id is null then return false; end if;
-  return exists (
-    select 1
-    from public.chat_messages msg
-    join public.chat_channel_members m on m.channel_id = msg.channel_id
-    where msg.id = p_message_id and m.user_id = auth.uid()
-  );
+  select msg.channel_id into v_channel from public.chat_messages msg where msg.id = p_message_id;
+  return v_channel is not null and public.is_channel_member(v_channel);
 end;
 $$;
 
@@ -117,7 +134,7 @@ returns boolean
 language plpgsql
 stable
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_uid uuid := auth.uid();

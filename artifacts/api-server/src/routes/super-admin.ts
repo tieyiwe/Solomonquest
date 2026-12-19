@@ -1,3 +1,4 @@
+import { describePurgeError } from "../lib/purgeErrors";
 import { Router, type IRouter, type Response } from "express";
 import { TtlCache } from "../lib/ttlCache";
 import { randomBytes } from "crypto";
@@ -331,10 +332,8 @@ router.delete(
       const { error: purgeErr } = await supabaseAdmin.rpc("purge_school", { p_school: id });
       if (purgeErr) {
         logger.error({ err: purgeErr.message, schoolId: id }, "[super-admin] quick delete purge_school failed");
-        const missing = /function .*purge_school|does not exist/i.test(purgeErr.message);
-        res.status(missing ? 503 : 500).json({
-          error: missing ? "Run purge-tools.sql in the Supabase SQL editor first." : "Could not delete the school. Nothing was changed.",
-        });
+        const answer = describePurgeError(purgeErr, "purge_school", "school");
+        res.status(answer.status).json({ error: answer.error, code: answer.code });
         return;
       }
       invalidateCachedProfilesForSchool(id);
@@ -883,17 +882,8 @@ router.delete(
       const { error: purgeErr } = await supabaseAdmin.rpc("purge_user", { p_user: id });
       if (purgeErr) {
         logger.error({ err: purgeErr.message, code: purgeErr.code, userId: id }, "[super-admin] purge_user failed");
-        const missing = /function .*purge_user|does not exist/i.test(purgeErr.message);
-        const blocked = /owns a school|platform admins/i.test(purgeErr.message);
-        res.status(missing ? 503 : blocked ? 409 : 500).json({
-          error: missing
-            ? "Run purge-tools.sql in the Supabase SQL editor first."
-            : blocked
-              ? /owns a school/i.test(purgeErr.message)
-                ? "This person owns a school. Transfer ownership first."
-                : "Platform admins can't be deleted here."
-              : "Could not delete this user. Nothing was changed.",
-        });
+        const answer = describePurgeError(purgeErr, "purge_user", "user");
+        res.status(answer.status).json({ error: answer.error, code: answer.code });
         return;
       }
       // The SQL removed the auth row; this only cleans up if it didn't.
@@ -1773,12 +1763,8 @@ router.post(
         const { data, error } = await supabaseAdmin.rpc("purge_school", { p_school: school.id });
         if (error) {
           req.log?.error?.({ err: error.message }, "purge_school failed");
-          const missing = /function .*purge_school|does not exist/i.test(error.message);
-          res.status(missing ? 503 : 500).json({
-            error: missing
-              ? "Run purge-tools.sql in the Supabase SQL editor first."
-              : "Could not delete the school. Nothing was changed.",
-          });
+          const answer = describePurgeError(error, "purge_school", "school");
+          res.status(answer.status).json({ error: answer.error, code: answer.code });
           return;
         }
         counts = data;

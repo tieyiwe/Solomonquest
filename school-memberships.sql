@@ -107,7 +107,7 @@ begin
     insert into public.school_memberships (user_id, school_id, role)
     select p.id, new.id, 'admin'
     from public.profiles p
-    where p.id = new.owner_id and coalesce(p.role, '') <> 'super_admin'
+    where p.id = new.owner_id and coalesce(p.role, '') not in ('super_admin', 'platform_supervisor')
     on conflict (user_id, school_id) do nothing;
   end if;
   return null;
@@ -143,7 +143,7 @@ begin
       set school_id = v_next.school_id, role = v_next.role
       where id = old.user_id
         and (school_id is null or school_id = old.school_id)
-        and coalesce(role, '') <> 'super_admin';
+        and coalesce(role, '') not in ('super_admin', 'platform_supervisor');
   end if;
   return null;
 end;

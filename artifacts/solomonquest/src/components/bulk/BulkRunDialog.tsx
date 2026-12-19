@@ -48,6 +48,7 @@ const KNOWN_REASONS = new Set([
   "owns_school",
   "has_payment_records",
   "setup_missing",
+  "blocked_by_database",
   "grade_range",
   "grade_invalid",
   "no_rubric",

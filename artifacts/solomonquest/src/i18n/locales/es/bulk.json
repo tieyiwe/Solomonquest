@@ -58,7 +58,8 @@
     "rate_limited": "Demasiadas acciones masivas. Espera unos minutos y vuelve a intentarlo.",
     "stopped": "Detenido antes de este",
     "program_deleted": "Este programa está en Programas eliminados. Restáuralo primero.",
-    "has_payment_records": "Tiene pagos registrados en Contabilidad. Elimina a este estudiante por separado para confirmar."
+    "has_payment_records": "Tiene pagos registrados en Contabilidad. Elimina a este estudiante por separado para confirmar.",
+    "blocked_by_database": "La base de datos rechazó eliminar a esta persona, así que no se cambió nada. El administrador de la plataforma puede ver el motivo exacto en los registros del servidor."
   },
   "users": {
     "barLabel": "Acciones masivas para personas",

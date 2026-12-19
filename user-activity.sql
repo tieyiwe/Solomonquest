@@ -54,7 +54,7 @@ create or replace function public.touch_user_activity(
   p_role text
 ) returns void
 language sql
-set search_path = public
+set search_path = public, pg_temp
 as $$
   insert into public.user_activity_days (user_id, school_id, role, day, first_seen, last_seen)
   values (p_user_id, p_school_id, p_role, (now() at time zone 'utc')::date, now(), now())
@@ -72,7 +72,7 @@ revoke execute on function public.touch_user_activity(uuid, uuid, text) from pub
 create or replace function public.activity_daily_counts(p_school_id uuid, p_from date, p_to date)
 returns table(day date, role text, users bigint)
 language sql stable
-set search_path = public
+set search_path = public, pg_temp
 as $$
   select d.day, coalesce(d.role, 'unknown') as role, count(*)::bigint as users
   from public.user_activity_days d
@@ -85,7 +85,7 @@ $$;
 create or replace function public.activity_unique_counts(p_school_id uuid, p_from date, p_to date)
 returns table(role text, users bigint)
 language sql stable
-set search_path = public
+set search_path = public, pg_temp
 as $$
   select coalesce(d.role, 'unknown') as role, count(distinct d.user_id)::bigint as users
   from public.user_activity_days d
@@ -104,7 +104,7 @@ create or replace function public.activity_people(
 returns table(user_id uuid, role text, first_name text, last_name text, avatar_url text,
               days_active bigint, last_seen timestamptz, total_count bigint)
 language sql stable
-set search_path = public
+set search_path = public, pg_temp
 as $$
   with agg as (
     select d.user_id, max(d.last_seen) as last_seen, count(*)::bigint as days_active

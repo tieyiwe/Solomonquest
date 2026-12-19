@@ -1704,7 +1704,9 @@
     "deleteFailed": "Couldn't delete this user. Nothing was changed.",
     "deleteHasPayments_one": "{{count}} payment is recorded for this student in Accounting. Deleting the student also deletes it from your books (revenue, receipts and exports). To keep it, remove the student from their courses instead.",
     "deleteHasPayments_other": "{{count}} payments are recorded for this student in Accounting. Deleting the student also deletes them from your books (revenue, receipts and exports). To keep them, remove the student from their courses instead.",
-    "deleteWithPayments": "Delete student and payments"
+    "deleteWithPayments": "Delete student and payments",
+    "deleteSetupMissing": "Deleting people isn't set up on this database yet: run purge-tools.sql in the Supabase SQL editor, then try again.",
+    "deleteBlockedByDb": "The database refused to delete this person, so nothing was changed. Your platform administrator can see the exact reason in the server logs."
   },
   "dash": {
     "goodMorning": "Good morning, {{name}}",

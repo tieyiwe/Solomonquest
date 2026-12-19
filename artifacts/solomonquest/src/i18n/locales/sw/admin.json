@@ -1704,7 +1704,9 @@
     "deleteFailed": "Imeshindwa kumfuta mtumiaji huyu. Hakuna kilichobadilishwa.",
     "deleteHasPayments_one": "Malipo {{count}} yamerekodiwa kwa mwanafunzi huyu katika Uhasibu. Kumfuta mwanafunzi kunayafuta pia kwenye hesabu zako (mapato, risiti na uhamishaji). Ili kuyabakiza, mwondoe mwanafunzi kwenye kozi zake badala yake.",
     "deleteHasPayments_other": "Malipo {{count}} yamerekodiwa kwa mwanafunzi huyu katika Uhasibu. Kumfuta mwanafunzi kunayafuta pia kwenye hesabu zako (mapato, risiti na uhamishaji). Ili kuyabakiza, mwondoe mwanafunzi kwenye kozi zake badala yake.",
-    "deleteWithPayments": "Futa mwanafunzi na malipo"
+    "deleteWithPayments": "Futa mwanafunzi na malipo",
+    "deleteSetupMissing": "Kufuta watu bado hakujawekwa kwenye hifadhidata hii: endesha purge-tools.sql kwenye kihariri cha SQL cha Supabase, kisha ujaribu tena.",
+    "deleteBlockedByDb": "Hifadhidata imekataa kumfuta mtu huyu, kwa hiyo hakuna kilichobadilishwa. Msimamizi wa jukwaa anaweza kuona sababu kamili kwenye kumbukumbu za seva."
   },
   "dash": {
     "goodMorning": "Habari za asubuhi, {{name}}",

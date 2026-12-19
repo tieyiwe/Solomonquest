@@ -987,7 +987,13 @@ export default function SuperAdminDashboard() {
         return;
       }
       if (!res.ok) {
-        toast.error(body.error || t("superAdmin.failedToDeleteUser"));
+        toast.error(
+          body.code === "setup_missing"
+            ? t("admin.users.deleteSetupMissing")
+            : body.code === "blocked_by_database"
+              ? t("admin.users.deleteBlockedByDb")
+              : body.error || t("superAdmin.failedToDeleteUser"),
+        );
         return;
       }
       toast.success(t("superAdmin.userDeleted"));

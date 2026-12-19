@@ -52,7 +52,7 @@ create index if not exists notifications_read_created_idx
 create or replace function public.claim_scheduled_job(p_job text, p_min_interval interval)
 returns boolean
 language plpgsql
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_claimed text;
@@ -70,7 +70,7 @@ $$;
 create or replace function public.run_retention_cleanup()
 returns jsonb
 language plpgsql
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_batch constant int := 5000;

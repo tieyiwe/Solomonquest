@@ -1,3 +1,4 @@
+import { describePurgeError } from "../lib/purgeErrors";
 import { Router, type IRouter } from "express";
 import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
@@ -327,16 +328,9 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
 
   const { data, error } = await supabaseAdmin.rpc("purge_user", { p_user: id });
   if (error) {
-    const missing = /function .*purge_user|does not exist/i.test(error.message);
-    const owner = /owns a school/i.test(error.message);
-    req.log?.warn?.({ err: error.message }, "purge_user failed");
-    res.status(missing ? 503 : owner ? 409 : 500).json({
-      error: missing
-        ? "Run purge-tools.sql in the Supabase SQL editor first."
-        : owner
-          ? "This person owns a school. Transfer ownership first."
-          : "Could not delete this user. Nothing was changed.",
-    });
+    const answer = describePurgeError(error, "purge_user", "user");
+    req.log?.warn?.({ err: error.message, code: error.code, details: error.details }, "purge_user failed");
+    res.status(answer.status).json({ error: answer.error, code: answer.code });
     return;
   }
   // The SQL removed the auth row; this only cleans up if it didn't.

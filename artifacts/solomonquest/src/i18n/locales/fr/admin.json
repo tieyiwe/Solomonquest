@@ -1704,7 +1704,9 @@
     "deleteFailed": "Impossible de supprimer cet utilisateur. Rien n'a été modifié.",
     "deleteHasPayments_one": "{{count}} paiement est enregistré pour cet élève dans la Comptabilité. Supprimer l'élève le supprime aussi de vos comptes (recettes, reçus et exports). Pour le garder, retirez plutôt l'élève de ses cours.",
     "deleteHasPayments_other": "{{count}} paiements sont enregistrés pour cet élève dans la Comptabilité. Supprimer l'élève les supprime aussi de vos comptes (recettes, reçus et exports). Pour les garder, retirez plutôt l'élève de ses cours.",
-    "deleteWithPayments": "Supprimer l'élève et les paiements"
+    "deleteWithPayments": "Supprimer l'élève et les paiements",
+    "deleteSetupMissing": "La suppression de personnes n'est pas encore configurée sur cette base de données : exécutez purge-tools.sql dans l'éditeur SQL de Supabase, puis réessayez.",
+    "deleteBlockedByDb": "La base de données a refusé de supprimer cette personne, rien n'a donc été modifié. L'administrateur de la plateforme peut voir la raison exacte dans les journaux du serveur."
   },
   "dash": {
     "goodMorning": "Bonjour, {{name}}",

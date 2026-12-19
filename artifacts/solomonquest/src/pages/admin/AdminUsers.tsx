@@ -408,6 +408,8 @@ function DeleteUserDialog({ userId, userName, open, onOpenChange }: { userId: st
     } catch (err: any) {
       const body = err instanceof ApiError ? (err.body as { code?: string; count?: number } | undefined) : undefined;
       if (body?.code === "has_payment_records") setPayments(Number(body.count) || 1);
+      else if (body?.code === "setup_missing") toast.error(t("admin.users.deleteSetupMissing"));
+      else if (body?.code === "blocked_by_database") toast.error(t("admin.users.deleteBlockedByDb"));
       else toast.error(err.message || t("admin.users.deleteFailed"));
     } finally {
       setLoading(false);

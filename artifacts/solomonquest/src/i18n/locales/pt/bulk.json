@@ -58,7 +58,8 @@
     "rate_limited": "Muitas ações em massa. Aguarde alguns minutos e tente novamente.",
     "stopped": "Interrompido antes deste",
     "program_deleted": "Este programa está em Programas excluídos. Restaure-o primeiro.",
-    "has_payment_records": "Tem pagamentos registrados na Contabilidade. Exclua este aluno individualmente para confirmar."
+    "has_payment_records": "Tem pagamentos registrados na Contabilidade. Exclua este aluno individualmente para confirmar.",
+    "blocked_by_database": "O banco de dados recusou a exclusão desta pessoa, então nada foi alterado. O administrador da plataforma pode ver o motivo exato nos registros do servidor."
   },
   "users": {
     "barLabel": "Ações em massa para pessoas",

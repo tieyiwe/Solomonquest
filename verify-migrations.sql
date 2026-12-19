@@ -328,9 +328,11 @@ select * from (values
     (select count(*) from storage.buckets
       where id in ('submission-files', 'chat-attachments') and not public) = 2),
 
-  ('purge-tools.sql: purge_school + purge_test_users',
+  ('purge-tools.sql: purge_school + purge_test_users + purge_user (delete a user) + sq_purge_rows(regclass, text, int, text)',
     exists (select 1 from pg_proc where proname='purge_school')
-    and exists (select 1 from pg_proc where proname='purge_test_users')),
+    and exists (select 1 from pg_proc where proname='purge_test_users')
+    and to_regprocedure('public.purge_user(uuid)') is not null
+    and to_regprocedure('public.sq_purge_rows(regclass, text, integer, text)') is not null),
 
   ('user-activity.sql: user_activity_days (RLS on) + touch_user_activity()/activity_*() + profiles online_at index',
     exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -500,7 +502,21 @@ select * from (values
       where table_schema='public' and table_name='application_form_responses' and column_name='field_label')
     and exists (select 1 from pg_constraint
       where conrelid=to_regclass('public.application_form_responses') and contype='f'
-        and confrelid=to_regclass('public.application_form_fields') and confdeltype='n'))
+        and confrelid=to_regclass('public.application_form_fields') and confdeltype='n')),
+  ('chat-typing.sql: chat_typing_channel_id()',
+    exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='chat_typing_channel_id')),
+  ('final-fixes.sql: courses_keep_grades_before_delete() trigger function (grades kept when a course is deleted)',
+    exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='courses_keep_grades_before_delete')),
+  ('launch-hardening.sql + rls-lockdown.sql: can_view_chat_message(), can_view_forum_topic(), current_user_role()',
+    exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='can_view_chat_message')
+    and exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='can_view_forum_topic')
+    and exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='current_user_role')),
+  ('supabase-keepalive.sql: keepalive table + keepalive_ping()',
+    to_regclass('public.keepalive') is not null
+    and exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='keepalive_ping')),
+  ('user-activity.sql: activity_daily_counts(), activity_unique_counts()',
+    exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='activity_daily_counts')
+    and exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='activity_unique_counts'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

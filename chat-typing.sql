@@ -44,7 +44,7 @@ begin
       language plpgsql
       stable
       security definer
-      set search_path = public
+      set search_path = public, pg_temp
       as $body$
       begin
         if auth.uid() is null or p_channel_id is null then return false; end if;
@@ -70,7 +70,7 @@ create or replace function public.chat_typing_channel_id(p_topic text)
 returns uuid
 language plpgsql
 immutable
-set search_path = public
+set search_path = public, pg_temp
 as $$
 begin
   if p_topic is null

@@ -124,11 +124,12 @@ declare
   v_result jsonb;
   v_missing text[];
 begin
+  -- Super admins and platform supervisors are always kept.
   select coalesce(array_agg(u.id), '{}') into v_keep
   from auth.users u
   left join public.profiles p on p.id = u.id
   where lower(u.email) = any (select lower(e) from unnest(p_keep_emails) e)
-     or p.role = 'super_admin';
+     or p.role in ('super_admin', 'platform_supervisor');
 
   select coalesce(array_agg(e), '{}') into v_missing
   from unnest(p_keep_emails) e

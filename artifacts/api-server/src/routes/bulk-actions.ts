@@ -80,6 +80,7 @@ function safeError(msg: unknown): string | undefined {
 const REASON_CODES: { rx: RegExp; code: string; params?: (m: RegExpMatchArray) => Record<string, unknown> }[] = [
   { rx: /owns a school/i, code: "owns_school" },
   { rx: /purge-tools\.sql/i, code: "setup_missing" },
+  { rx: /database refused to delete/i, code: "blocked_by_database" },
   { rx: /Admins can't be deleted here/i, code: "is_admin" },
   { rx: /can't delete your own account|cannot change your own role/i, code: "self" },
   { rx: /super admin/i, code: "forbidden" },

@@ -23,7 +23,7 @@ revoke all on table public.keepalive from anon, authenticated;
 create or replace function public.keepalive_ping()
 returns timestamptz
 language sql
-set search_path = public
+set search_path = public, pg_temp
 as $$
   insert into public.keepalive as k (id, last_ping, ping_count)
   values (1, now(), 1)
