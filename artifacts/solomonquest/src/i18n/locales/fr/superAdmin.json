@@ -542,5 +542,6 @@
       }
     },
     "selfDescription": "Administrateur de la plateforme avec les autorisations qu'un super administrateur vous accorde"
-  }
+  },
+  "buildVersion": "Version {{commit}} · générée le {{date}}"
 }

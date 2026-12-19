@@ -1160,6 +1160,9 @@ export default function SuperAdminDashboard() {
           <p className="hidden md:block text-xs text-sidebar-foreground/60 mt-1" data-testid="console-role">
             {isSuper ? t("superAdmin.superAdminConsole") : t("superAdmin.team.roleName")}
           </p>
+          <p className="hidden md:block text-[11px] text-sidebar-foreground/50 mt-0.5 tabular-nums" data-testid="build-version" title={__SQ_BUILT_AT__}>
+            {t("superAdmin.buildVersion", { commit: __SQ_BUILD_COMMIT__, date: __SQ_BUILT_AT__.slice(0, 10) })}
+          </p>
         </div>
         <nav aria-label={t("superAdmin.platformAdminSections")} className="flex md:block md:flex-1 overflow-x-auto md:overflow-y-auto py-2 px-2 md:px-0 gap-1">
           {groups.map((group) => {

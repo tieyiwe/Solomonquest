@@ -542,5 +542,6 @@
       }
     },
     "selfDescription": "Msimamizi wa jukwaa mwenye ruhusa ambazo msimamizi mkuu anakupa"
-  }
+  },
+  "buildVersion": "Toleo {{commit}} · limejengwa {{date}}"
 }
