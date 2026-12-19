@@ -164,6 +164,25 @@ await check("profile edits: one school's admin can't rewrite someone who also be
   expect((await call("PATCH", "/users/s2", "adminB", { bio: "x" })).status === 403, "Beta edits an Alpha-only student");
 });
 
+await check("password reset email: an admin sends it to a member working at another school right now; never to a non-member", async () => {
+  // mm: Alpha student, active at Beta (teacher). The email goes to the person, who sets the password.
+  ctx.emails.length = 0;
+  ok(await call("POST", "/users/mm/reset-password", "adminA", {}), "Alpha emails its student active at Beta");
+  await ctx.settle(300);
+  expect(ctx.emails.some((e) => /mm@x\.test/.test(String(e.to))), "email sent to mm: " + ctx.emails.map((e) => e.to).join());
+  ok(await call("POST", "/users/mm/reset-password", "adminB", {}), "Beta emails its teacher too");
+  ctx.emails.length = 0;
+  for (const [who, target] of [["adminA", "sB1"], ["adminB", "s2"], ["adminA", "sup"], ["adminA", "orph"], ["adminA", "pX"], ["tA", "s2"], ["pX", "s1"], ["sup", "s1"], ["orph", "s1"]]) {
+    const r = await call("POST", `/users/${target}/reset-password`, who, {});
+    expect(r.status === 403 || r.status === 404, `${who} -> ${target}: ${show(r)}`);
+  }
+  await ctx.settle(300);
+  expect(ctx.emails.length === 0, "no email for refused requests: " + ctx.emails.map((e) => e.to).join());
+  // The admin set-password route is gone.
+  const gone = await call("POST", "/users/admin/reset-password", "adminA", { user_id: "s2", new_password: "pwned-123456" });
+  expect(gone.status === 404, "removed route answers 404: " + show(gone));
+});
+
 await check("revocation: a teacher removed from a school, or made a student there, loses its courses while working at another school", async () => {
   member("tA", "sB", "teacher");
   ok(await call("GET", "/courses/cA/students", "tA"), "control: tA teaches Biology");
