@@ -30,11 +30,14 @@ import {
   describeAdmission,
   feeConfigFromRow,
   loadSchoolAdmissionSettings,
+  markApplicationFeePaid,
   sendCongratulationsEmail,
   signInUrl,
 } from "../lib/admissionApproval";
 import { logPlatformAction } from "../lib/auditLog";
-import { loadZelleSettings } from "../lib/zellePayments";
+import { loadZelleSettings, publicZelle } from "../lib/zellePayments";
+import { getSchoolPaymentInfo } from "../lib/tuitionLedger";
+import { GUEST_SETUP_ERROR, applicationReference, guestSetupMissing, isTokenShaped, sha256Hex } from "../lib/guestApplications";
 
 /**
  * Admissions settings and the application-fee flow.
@@ -54,6 +57,10 @@ import { loadZelleSettings } from "../lib/zellePayments";
  *   GET  /applications/:id/admission           admin: what approval did (courses, tuition, email)
  *   GET  /applications/:id/congratulations-email admin: the email as the student got it
  *   POST /applications/:id/account-link        admin: a fresh account link to share by hand
+ *   POST /applications/:id/fee-received        admin: mark an unpaid fee as received by Zelle
+ *   POST /guest-applications/status            guest applicant (token): status page data
+ *   POST /guest-applications/fee-checkout      guest applicant (token): Stripe Checkout for the fee
+ *   POST /guest-applications/fee-checkout/confirm guest applicant (token): re-check after Stripe
  */
 
 const router: IRouter = Router();
@@ -500,17 +507,17 @@ router.get("/applications/:id/summary", requireAuth, async (req: AuthenticatedRe
 });
 
 // ─── Applicant: pay the application fee ─────────────────────────────────────
-router.post("/applications/:id/fee-checkout", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const loaded = await loadApplicationFor(req, res, "applicant");
-  if (!loaded) return;
-  const { app } = loaded;
-
+/**
+ * Starts Stripe Checkout for an application's unpaid fee on the school's own
+ * Stripe account. Shared by the signed-in applicant and the guest status page.
+ */
+async function startFeeCheckout(app: Record<string, unknown>, res: Response, urls: { success: string; cancel: string }): Promise<void> {
   if (app.fee_status !== "awaiting_payment") {
     res.status(400).json({ error: app.fee_status === "paid" ? "This application fee is already paid." : "No application fee is due." });
     return;
   }
   if (!isStripeConfigured()) {
-    res.status(503).json({ error: "Online payment isn't available yet. Contact the school." });
+    res.status(503).json({ code: "card_unavailable", error: "Online payment isn't available yet. Contact the school." });
     return;
   }
   const { data: school } = await supabaseAdmin
@@ -519,7 +526,7 @@ router.post("/applications/:id/fee-checkout", requireAuth, async (req: Authentic
     .eq("id", app.school_id as string)
     .maybeSingle();
   if (!school?.stripe_connect_account_id || !school.stripe_connect_charges_enabled) {
-    res.status(503).json({ error: "This school can't take online payments right now. Contact the school." });
+    res.status(503).json({ code: "card_unavailable", error: "This school can't take online payments right now. Contact the school." });
     return;
   }
 
@@ -544,8 +551,8 @@ router.post("/applications/:id/fee-checkout", requireAuth, async (req: Authentic
         payment_intent_data: {
           metadata: { type: "application_fee", applicationId: app.id as string, schoolId: app.school_id as string },
         },
-        success_url: `${APP_URL}/applications/${app.id}?checkout=success`,
-        cancel_url: `${APP_URL}/applications/${app.id}?checkout=cancelled`,
+        success_url: urls.success,
+        cancel_url: urls.cancel,
       },
       { stripeAccount: school.stripe_connect_account_id as string }
     );
@@ -555,6 +562,16 @@ router.post("/applications/:id/fee-checkout", requireAuth, async (req: Authentic
     logger.error({ err }, "[admissions] failed to start application fee checkout");
     res.status(500).json({ error: err?.message ?? "Failed to start checkout" });
   }
+}
+
+router.post("/applications/:id/fee-checkout", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const loaded = await loadApplicationFor(req, res, "applicant");
+  if (!loaded) return;
+  const { app } = loaded;
+  await startFeeCheckout(app, res, {
+    success: `${APP_URL}/applications/${app.id}?checkout=success`,
+    cancel: `${APP_URL}/applications/${app.id}?checkout=cancelled`,
+  });
 });
 
 /**
@@ -562,13 +579,9 @@ router.post("/applications/:id/fee-checkout", requireAuth, async (req: Authentic
  * This asks Stripe directly about the session we created (on the school's
  * own account) and applies exactly the same checks as the webhook.
  */
-router.post("/applications/:id/fee-checkout/confirm", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const loaded = await loadApplicationFor(req, res, "applicant");
-  if (!loaded) return;
-  const { app } = loaded;
+async function confirmFeeCheckout(app: Record<string, unknown>): Promise<string> {
   if (app.fee_status !== "awaiting_payment" || !app.fee_stripe_session_id || !isStripeConfigured()) {
-    res.json({ feeStatus: app.fee_status ?? "not_required" });
-    return;
+    return (app.fee_status as string | undefined) ?? "not_required";
   }
   const { data: school } = await supabaseAdmin
     .from("schools")
@@ -576,10 +589,7 @@ router.post("/applications/:id/fee-checkout/confirm", requireAuth, async (req: A
     .eq("id", app.school_id as string)
     .maybeSingle();
   const account = (school?.stripe_connect_account_id as string | null) ?? null;
-  if (!account) {
-    res.json({ feeStatus: app.fee_status });
-    return;
-  }
+  if (!account) return app.fee_status as string;
   try {
     const session = await getStripe().checkout.sessions.retrieve(app.fee_stripe_session_id as string, undefined, { stripeAccount: account });
     const decision = evaluateApplicationFeeSession({
@@ -605,13 +615,130 @@ router.post("/applications/:id/fee-checkout/confirm", requireAuth, async (req: A
         })
         .eq("id", app.id as string)
         .eq("fee_status", "awaiting_payment");
-      res.json({ feeStatus: "paid" });
-      return;
+      return "paid";
     }
   } catch (err) {
     logger.warn({ err }, "[admissions] could not confirm application fee session");
   }
-  res.json({ feeStatus: app.fee_status });
+  return app.fee_status as string;
+}
+
+router.post("/applications/:id/fee-checkout/confirm", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const loaded = await loadApplicationFor(req, res, "applicant");
+  if (!loaded) return;
+  res.json({ feeStatus: await confirmFeeCheckout(loaded.app) });
+});
+
+// ─── Guest applicant: the private status page (apply-first-join.sql) ────────
+// The token comes from the link in the "application received" email (or the
+// submit response); only its SHA-256 is stored. A wrong or malformed token
+// answers the same 404 as a missing application. Rate-limited per IP in app.ts.
+
+async function loadGuestApplication(req: AuthenticatedRequest, res: Response): Promise<Record<string, unknown> | null> {
+  const token = (req.body as { token?: unknown } | undefined)?.token;
+  if (!isTokenShaped(token)) {
+    res.status(404).json({ code: "not_found", error: "This link isn't valid. Use the link from your application email." });
+    return null;
+  }
+  const { data, error } = await supabaseAdmin
+    .from("student_applications")
+    .select("*")
+    .eq("status_token_hash", sha256Hex(token))
+    .maybeSingle();
+  if (error && guestSetupMissing(error)) {
+    res.status(503).json(GUEST_SETUP_ERROR);
+    return null;
+  }
+  if (!data) {
+    res.status(404).json({ code: "not_found", error: "This link isn't valid. Use the link from your application email." });
+    return null;
+  }
+  res.setHeader("Cache-Control", "no-store");
+  return data as Record<string, unknown>;
+}
+
+router.post("/guest-applications/status", async (req: AuthenticatedRequest, res): Promise<void> => {
+  const app = await loadGuestApplication(req, res);
+  if (!app) return;
+  const [summary, zelleSettings, payment] = await Promise.all([
+    summarize(app, false),
+    loadZelleSettings(app.school_id as string).catch(() => null),
+    getSchoolPaymentInfo(app.school_id as string).catch(() => null),
+  ]);
+  const zelle = zelleSettings ? publicZelle(zelleSettings) : null;
+  const usd = ((app.fee_currency as string | null) ?? "usd").toLowerCase() === "usd";
+  res.json({
+    ...summary,
+    reference: applicationReference(app.id as string),
+    applicant: {
+      firstName: (app.applicant_first_name as string | null) ?? null,
+      lastName: (app.applicant_last_name as string | null) ?? null,
+      email: (app.applicant_email as string | null) ?? null,
+      emailVerified: !!app.email_verified_at,
+    },
+    // Admitted: their account exists and the congratulations email went to this address.
+    accountReady: !!app.applicant_id && app.status === "approved",
+    // How to pay a fee that is due: card (Stripe), the school's Zelle, and/or its own instructions.
+    payment:
+      app.fee_status === "awaiting_payment"
+        ? {
+            zelle: zelle && usd ? zelle : null,
+            instructions: payment?.paymentInstructions ?? null,
+          }
+        : null,
+  });
+});
+
+router.post("/guest-applications/fee-checkout", async (req: AuthenticatedRequest, res): Promise<void> => {
+  const app = await loadGuestApplication(req, res);
+  if (!app) return;
+  // The token stays out of the return URL: the status page keeps it in this tab.
+  await startFeeCheckout(app, res, {
+    success: `${APP_URL}/applications/status?checkout=success`,
+    cancel: `${APP_URL}/applications/status?checkout=cancelled`,
+  });
+});
+
+router.post("/guest-applications/fee-checkout/confirm", async (req: AuthenticatedRequest, res): Promise<void> => {
+  const app = await loadGuestApplication(req, res);
+  if (!app) return;
+  res.json({ feeStatus: await confirmFeeCheckout(app) });
+});
+
+// ─── Admin: a fee paid outside the app (e.g. Zelle with no report) ──────────
+// Marks an unpaid application fee as received by Zelle, with an optional
+// reference. Applicants without an account can't file a Zelle report, so
+// the school confirms their payment here once it reaches its bank.
+router.post("/applications/:id/fee-received", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const loaded = await loadApplicationFor(req, res, "admin");
+  if (!loaded) return;
+  const { app } = loaded;
+  if (app.fee_status !== "awaiting_payment") {
+    res.status(400).json({ error: "There's no unpaid application fee to mark as received." });
+    return;
+  }
+  const rawRef = (req.body as { reference?: unknown } | undefined)?.reference;
+  const reference = typeof rawRef === "string" ? rawRef.trim().slice(0, 64) || null : null;
+  let updated: Awaited<ReturnType<typeof markApplicationFeePaid>>;
+  try {
+    updated = await markApplicationFeePaid(app.id as string, { method: "zelle", reference, notifyAdmins: false });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message ?? "Could not record the payment" });
+    return;
+  }
+  if (!updated) {
+    res.status(409).json({ error: "The fee was paid or waived in the meantime. Refresh to see it." });
+    return;
+  }
+  logPlatformAction({
+    action: "applications.fee_received",
+    performedBy: req.userId,
+    targetType: "application",
+    targetId: app.id as string,
+    metadata: { schoolId: app.school_id, method: "zelle", reference },
+  });
+  const { data: fresh } = await supabaseAdmin.from("student_applications").select("*").eq("id", app.id as string).maybeSingle();
+  res.json(await summarize((fresh as Record<string, unknown> | null) ?? app, true));
 });
 
 // ─── Admin: waive the fee ───────────────────────────────────────────────────

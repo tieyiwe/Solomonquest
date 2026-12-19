@@ -159,7 +159,7 @@
       "category": "people",
       "audience": "admin",
       "minutes": 5,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Invite teachers, staff and students",
       "summary": "Send each person an email invitation and track who has accepted.",
       "before": [
@@ -171,7 +171,7 @@
         { "action": "Tap Invite Teacher, Invite Student or Invite Staff Member." },
         { "action": "Type their email address. For a student, also choose the Program; they are enrolled in its courses." },
         { "action": "Tap Send Invitation. They get an email with a link to create their account." },
-        { "action": "Track it on the Invitations tab: each one shows Pending, Accepted or Expired.", "where": "Users > Invitations", "tip": "New applicants should apply through Admissions. Invite Student is for students who don't need to apply, such as transfers." }
+        { "action": "Track it on the Invitations tab: each one shows Pending, Accepted or Expired.", "where": "Users > Invitations", "tip": "New students apply through Admissions: they confirm their email with a code and get their account when you approve. Invite Student is for students who don't need to apply, such as transfers." }
       ],
       "done": [
         "The invitation shows as Accepted on the Invitations tab.",
@@ -310,7 +310,7 @@
       "category": "admissions",
       "audience": "admin",
       "minutes": 20,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Set up admissions: form, fee and admission email",
       "summary": "Decide what applicants answer and pay, what your congratulations email says, then open applications.",
       "before": [
@@ -332,7 +332,7 @@
       ],
       "problems": [
         { "q": "I can't switch on the application fee.", "a": "Stripe isn't connected or can't take card payments yet. Finish connecting Stripe, or turn on Zelle in Accounting > Payment settings." },
-        { "q": "How do I stop taking applications?", "a": "On Admissions, tap Close Applications. Existing applications stay." }
+        { "q": "How do I stop taking applications?", "a": "On Admissions, tap Close Applications. Existing applications stay, and the apply page tells new visitors to ask you for an invitation." }
       ],
       "related": ["admin-review-applications", "admin-programs-pricing", "admin-tuition-fees", "admin-zelle-setup"]
     },
@@ -341,7 +341,7 @@
       "category": "admissions",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "title": "Review and approve applications",
       "summary": "Read each application, decide, and let approval send the congratulations email that doubles as the student's invitation.",
       "before": [
@@ -349,8 +349,8 @@
       ],
       "steps": [
         { "action": "Open Admissions and use the status tabs (Received, Under Review…) to find what needs action.", "where": "Admissions", "link": "/dashboard/admin/admissions" },
-        { "action": "Tap View to read the answers, then write Add Notes. Notes are only visible to admins." },
-        { "action": "Check the Fee column. Awaiting payment means you can't approve yet, unless you waive it with a reason.", "tip": "Waiving is recorded with your name and the time." },
+        { "action": "Tap View to read the answers, then write Add Notes. Notes are only visible to admins.", "tip": "Email verified on an application means the applicant has no account yet and confirmed their email with a code. Approving creates their account." },
+        { "action": "Check the Fee column. Awaiting payment means you can't approve yet, unless you waive it with a reason.", "tip": "Waiving is recorded with your name and the time. Paid by Zelle but no report (applicants without an account can't file one)? Tap Mark Zelle payment received." },
         { "action": "Tap Approve Application (or Reject Application)." },
         { "action": "Read the admission summary: courses enrolled, tuition created and the congratulations email status.", "tip": "The congratulations email is the student's invitation: it has a one-time link to set a password, or a sign-in link if they already have an account." },
         { "action": "If the email failed, tap Retry, or Copy sign-in link and send it by WhatsApp or SMS." }
@@ -362,7 +362,8 @@
       ],
       "problems": [
         { "q": "The student says the link expired.", "a": "Open the application and tap Resend congratulations email, or Copy sign-in link for a fresh one." },
-        { "q": "I approved the wrong person.", "a": "Contact the student, then remove the enrolment or account from Users. A tuition record created by mistake can be voided in Accounting." }
+        { "q": "I approved the wrong person.", "a": "Contact the student, then remove the enrolment or account from Users. A tuition record created by mistake can be voided in Accounting." },
+        { "q": "Approving says the student's account couldn't be created.", "a": "Nothing was approved or sent. Wait a moment and approve again." }
       ],
       "related": ["admin-admissions-setup", "admin-record-payment"]
     },

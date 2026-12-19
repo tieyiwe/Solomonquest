@@ -80,7 +80,9 @@
         "finalizing": "Finalizing",
         "approved": "Approved",
         "rejected": "Rejected"
-      }
+      },
+      "status_link_intro": "You can follow your application at any time on its page:",
+      "view_status": "View my application"
     },
     "password_reset": {
       "subject": "Reset your SolomonQuest password",
@@ -166,6 +168,23 @@
       "expires": "For your security this link works once and expires in {{hours}} hours. If it has expired, use \"Forgot password?\" on the sign-in page.",
       "ignore": "If you weren't expecting this, you can ignore this email.",
       "role": "Platform supervisor"
+    },
+    "apply_code": {
+      "subject": "{{code}} is your code to apply to {{school}}",
+      "heading": "Confirm your email address",
+      "body": "Enter this code on the application page to confirm your email address and continue your application to {{school}}.",
+      "expires": "The code works for {{minutes}} minutes.",
+      "ignore": "Didn't ask for this code? You can ignore this email: nothing happens without it."
+    },
+    "application_received": {
+      "subject": "We received your application to {{school}}",
+      "heading": "Application received",
+      "body": "Thank you for applying to {{school}}. The school will review your application and email you when there is news.",
+      "fee": "This school charges an application fee of {{amount}}. Your application page shows how to pay it.",
+      "status_intro": "Check the status of your application at any time:",
+      "button": "View my application",
+      "no_account": "You don't need an account yet. If you're accepted, we'll email you a link to set up your password and sign in.",
+      "private": "This link is private: anyone who has it can see the status of your application. Please don't share it."
     }
   },
   "tuition": {

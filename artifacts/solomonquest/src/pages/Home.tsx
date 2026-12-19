@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from "react";
+import { START_SCHOOL_PATH } from "@/lib/joinSchool";
 import { Link } from "wouter";
 import { useListSchools } from "@workspace/api-client-react";
 import {
@@ -115,7 +116,7 @@ export default function Home() {
               {t("public.home.hero.lead")}
             </p>
             <div className="sq-rise mt-9 flex flex-col gap-3 sm:flex-row" style={{ ["--i" as string]: 3 }}>
-              <Link href="/auth/register" className={goldCta}>
+              <Link href={START_SCHOOL_PATH} className={goldCta}>
                 {t("public.cta.createSchool")} <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link href="/onboarding/join" className={quietCta}>
@@ -463,7 +464,7 @@ export default function Home() {
             </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row lg:shrink-0">
-            <Link href="/auth/register" className={goldCta}>
+            <Link href={START_SCHOOL_PATH} className={goldCta}>
               {t("public.cta.createSchool")} <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link href="/onboarding/join" className={nightCta}>

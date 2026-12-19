@@ -293,10 +293,10 @@ export const adminGuides: Guide[] = [
     steps: [
       { title: "Open Admissions", text: "Tap Admissions in the sidebar. New applications show as Received.", target: "nav:Admissions" },
       { title: "Filter by status", text: "Use the status tabs to focus on what needs action.", target: "st:1" },
-      { title: "Open one", text: "Tap View to read the full application.", target: "tbl:0:3" },
+      { title: "Open one", text: "Tap View to read the full application.", target: "tbl:0:3", tip: "Email verified means the applicant applied without an account and proved the address is theirs." },
       { title: "Read their answers", text: "Their form answers and message are listed here.", screen: "d", target: "resp" },
       { title: "Add notes", text: "Internal notes are only visible to admins.", target: "notes", set: { notes: { value: "Strong reference from pastor." } } },
-      { title: "Decide", text: "Tap Approve Application (or Reject). The applicant is notified. You can Reopen it later if needed.", target: "ok", set: { done: { open: true }, s: { label: "Approved", tone: "success" } } },
+      { title: "Decide", text: "Tap Approve Application (or Reject). The applicant is emailed. Someone who applied without an account gets their account when you approve, with a link to set a password. You can Reopen a rejected one later.", target: "ok", set: { done: { open: true }, s: { label: "Approved", tone: "success" } } },
     ],
     related: ["admin-application-form"],
   },

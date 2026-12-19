@@ -136,7 +136,7 @@
         { "action": "Toca Invitar docente, Invitar estudiante o Invitar a personal." },
         { "action": "Escribe su correo. Para un estudiante, elige también el Programa; quedará inscrito en sus cursos." },
         { "action": "Toca Enviar invitación. Recibirá un correo con un enlace para crear su cuenta." },
-        { "action": "Síguela en la pestaña Invitaciones: cada una aparece como Pendiente, Aceptado o Vencido.", "where": "Usuarios > Invitaciones", "tip": "Los nuevos solicitantes deben pasar por Admisiones. Invitar estudiante es para quien no necesita postularse, como los traslados." }
+        { "action": "Síguela en la pestaña Invitaciones: cada una aparece como Pendiente, Aceptado o Vencido.", "where": "Usuarios > Invitaciones", "tip": "Los nuevos estudiantes se postulan por Admisiones: confirman su correo con un código y reciben su cuenta cuando apruebas. Invitar estudiante es para quien no necesita postularse, como los traslados." }
       ],
       "done": [
         "La invitación aparece como Aceptado en la pestaña Invitaciones.",
@@ -267,7 +267,7 @@
       ],
       "problems": [
         { "q": "No puedo activar la cuota de solicitud.", "a": "Stripe no está conectado o todavía no acepta tarjetas. Termina de conectar Stripe o activa Zelle en Contabilidad > Configuración de pagos." },
-        { "q": "¿Cómo dejo de recibir solicitudes?", "a": "En Admisiones, toca Cerrar solicitudes. Las solicitudes existentes se conservan." }
+        { "q": "¿Cómo dejo de recibir solicitudes?", "a": "En Admisiones, toca Cerrar solicitudes. Las solicitudes existentes se conservan, y la página de solicitud indica a los nuevos visitantes que te pidan una invitación." }
       ]
     },
     "admin-review-applications": {
@@ -278,8 +278,8 @@
       ],
       "steps": [
         { "action": "Abre Admisiones y usa las pestañas de estado (Recibida, En revisión…) para encontrar lo pendiente.", "where": "Admisiones" },
-        { "action": "Toca Ver para leer las respuestas y escribe en Agregar notas. Las notas solo las ven los administradores." },
-        { "action": "Revisa la columna Cuota. Pendiente de pago significa que aún no puedes aprobar, salvo que exentes la cuota con un motivo.", "tip": "La exención queda registrada con tu nombre y la hora." },
+        { "action": "Toca Ver para leer las respuestas y escribe en Agregar notas. Las notas solo las ven los administradores.", "tip": "Correo verificado en una solicitud significa que el solicitante aún no tiene cuenta y confirmó su correo con un código. Al aprobarla se crea su cuenta." },
+        { "action": "Revisa la columna Cuota. Pendiente de pago significa que aún no puedes aprobar, salvo que exentes la cuota con un motivo.", "tip": "La exención queda registrada con tu nombre y la hora. ¿Pagaron por Zelle sin aviso (los solicitantes sin cuenta no pueden enviarlo)? Toca Marcar pago de Zelle como recibido." },
         { "action": "Toca Aprobar solicitud (o Rechazar solicitud)." },
         { "action": "Lee el resumen de admisión: cursos inscritos, colegiatura creada y estado del correo de felicitación.", "tip": "El correo de felicitación es la invitación del estudiante: trae un enlace de un solo uso para crear su contraseña, o un enlace de acceso si ya tiene cuenta." },
         { "action": "Si el correo falló, toca Reintentar, o Copiar enlace de acceso y envíalo por WhatsApp o SMS." }
@@ -291,7 +291,8 @@
       ],
       "problems": [
         { "q": "El estudiante dice que el enlace venció.", "a": "Abre la solicitud y toca Reenviar correo de felicitación, o Copiar enlace de acceso para obtener uno nuevo." },
-        { "q": "Aprobé a la persona equivocada.", "a": "Habla con el estudiante y luego quita la inscripción o la cuenta desde Usuarios. Un cobro creado por error se puede anular en Contabilidad." }
+        { "q": "Aprobé a la persona equivocada.", "a": "Habla con el estudiante y luego quita la inscripción o la cuenta desde Usuarios. Un cobro creado por error se puede anular en Contabilidad." },
+        { "q": "Al aprobar, dice que no se pudo crear la cuenta del estudiante.", "a": "No se aprobó ni se envió nada. Espera un momento y vuelve a aprobar." }
       ]
     },
     "admin-tuition-fees": {

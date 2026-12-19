@@ -80,7 +80,9 @@
         "finalizing": "Em finalização",
         "approved": "Aprovada",
         "rejected": "Recusada"
-      }
+      },
+      "status_link_intro": "Você pode acompanhar sua inscrição a qualquer momento na página dela:",
+      "view_status": "Ver minha inscrição"
     },
     "password_reset": {
       "subject": "Redefina sua senha do SolomonQuest",
@@ -166,6 +168,23 @@
       "expires": "Por segurança, este link funciona uma única vez e expira em {{hours}} horas. Se expirar, use \"Esqueceu a senha?\" na página de entrada.",
       "ignore": "Se você não esperava este e-mail, pode ignorá-lo.",
       "role": "Supervisor da plataforma"
+    },
+    "apply_code": {
+      "subject": "{{code}} é o seu código para se inscrever em {{school}}",
+      "heading": "Confirme seu endereço de e-mail",
+      "body": "Digite este código na página de inscrição para confirmar seu e-mail e continuar sua inscrição em {{school}}.",
+      "expires": "O código vale por {{minutes}} minutos.",
+      "ignore": "Não pediu este código? Pode ignorar este e-mail: nada acontece sem ele."
+    },
+    "application_received": {
+      "subject": "Recebemos sua inscrição em {{school}}",
+      "heading": "Inscrição recebida",
+      "body": "Obrigado por se inscrever em {{school}}. A escola vai analisar sua inscrição e enviar um e-mail quando houver novidades.",
+      "fee": "Esta escola cobra uma taxa de inscrição de {{amount}}. A página da sua inscrição mostra como pagá-la.",
+      "status_intro": "Confira a situação da sua inscrição a qualquer momento:",
+      "button": "Ver minha inscrição",
+      "no_account": "Você ainda não precisa de uma conta. Se for aceito, enviaremos por e-mail um link para criar sua senha e entrar.",
+      "private": "Este link é pessoal: quem o tiver pode ver a situação da sua inscrição. Não o compartilhe."
     }
   },
   "tuition": {

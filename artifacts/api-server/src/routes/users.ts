@@ -128,68 +128,16 @@ router.put("/users/me/notification-prefs", requireAuth, async (req: Authenticate
   res.json({ notification_prefs: data.notification_prefs });
 });
 
-// PUT /users/me/join-school — link a newly registered student to a school
-router.put("/users/me/join-school", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const { schoolId } = req.body as { schoolId?: string };
-  if (!schoolId) {
-    res.status(400).json({ error: "schoolId is required" });
-    return;
-  }
-
-  // Verify the school exists and is open: an archived (deleted) or suspended
-  // school is no more joinable than a missing one (the public list hides
-  // both, and joining one left the account stuck in a locked school).
-  const { data: school, error: schoolErr } = await supabaseAdmin
-    .from("schools")
-    .select("id, name, is_active, deleted_at")
-    .eq("id", schoolId)
-    .single();
-
-  if (schoolErr || !school || school.is_active === false || school.deleted_at) {
-    res.status(404).json({ error: "School not found" });
-    return;
-  }
-
-  // Only allow if user has no school yet (prevent school-hopping)
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("school_id, role")
-    .eq("id", req.userId!)
-    .single();
-
-  if (profile?.school_id) {
-    res.status(409).json({ error: "You are already associated with a school" });
-    return;
-  }
-
-  // This route makes the caller a student of the school. A school-less
-  // super_admin would be silently demoted, and an admin must not be able
-  // to self-attach to an arbitrary school, so both are refused.
-  if (profile?.role === "super_admin" || profile?.role === "admin" || profile?.role === "platform_supervisor") {
-    res.status(403).json({ error: "Admin accounts can't join a school as a student. Ask the platform administrator to assign you to a school." });
-    return;
-  }
-
-  const { error: updateErr } = await supabaseAdmin
-    .from("profiles")
-    .update({ school_id: schoolId, role: "student" })
-    .eq("id", req.userId!);
-
-  if (updateErr) {
-    res.status(500).json({ error: "Failed to join school" });
-    return;
-  }
-
-  await upsertMembership(req.userId!, schoolId, "student");
-  invalidateCachedProfile(req.userId!);
-
-  // Auto-enroll in school's public chat channels
-  try {
-    const { enrollUserInSchoolChannels } = await import("./chat");
-    await enrollUserInSchoolChannels(req.userId!, schoolId);
-  } catch { /* non-fatal */ }
-
-  res.json({ success: true, schoolId, schoolName: school.name });
+// PUT /users/me/join-school — retired (apply-first-join.sql). It used to make
+// any signed-up account a student of any open school at once, with no say
+// from the school. Students now apply from the school's page (the school
+// approves, and approval adds the membership) or accept an invitation.
+// Nothing here changes the account.
+router.put("/users/me/join-school", requireAuth, async (_req: AuthenticatedRequest, res): Promise<void> => {
+  res.status(410).json({
+    code: "join_school_retired",
+    error: "Schools now admit students by application. Find your school and apply from its page, or ask the school for an invitation.",
+  });
 });
 
 // PUT /users/me/online - the app's presence heartbeat (every 4 minutes while

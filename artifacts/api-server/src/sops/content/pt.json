@@ -136,7 +136,7 @@
         { "action": "Toque em Convidar professor, Convidar aluno ou Convidar funcionário." },
         { "action": "Digite o e-mail. Para um aluno, escolha também o Programa; ele será matriculado nos cursos desse programa." },
         { "action": "Toque em Enviar convite. A pessoa recebe um e-mail com o link para criar a conta." },
-        { "action": "Acompanhe na aba Convites: cada um aparece como Pendente, Aceito ou Expirado.", "where": "Usuários > Convites", "tip": "Novos candidatos devem passar por Admissões. Convidar aluno serve para quem não precisa se candidatar, como transferências." }
+        { "action": "Acompanhe na aba Convites: cada um aparece como Pendente, Aceito ou Expirado.", "where": "Usuários > Convites", "tip": "Novos alunos se candidatam por Admissões: confirmam o e-mail com um código e recebem a conta quando você aprova. Convidar aluno serve para quem não precisa se candidatar, como transferências." }
       ],
       "done": [
         "O convite aparece como Aceito na aba Convites.",
@@ -267,7 +267,7 @@
       ],
       "problems": [
         { "q": "Não consigo ativar a taxa de candidatura.", "a": "O Stripe não está conectado ou ainda não aceita cartão. Conclua a conexão do Stripe ou ative o Zelle em Contabilidade > Configurações de pagamento." },
-        { "q": "Como paro de receber candidaturas?", "a": "Em Admissões, toque em Encerrar candidaturas. As candidaturas existentes continuam lá." }
+        { "q": "Como paro de receber candidaturas?", "a": "Em Admissões, toque em Encerrar candidaturas. As candidaturas existentes continuam lá, e a página de inscrição orienta novos visitantes a pedir um convite." }
       ]
     },
     "admin-review-applications": {
@@ -278,8 +278,8 @@
       ],
       "steps": [
         { "action": "Abra Admissões e use as abas de situação (Recebida, Em análise…) para achar o que precisa de ação.", "where": "Admissões" },
-        { "action": "Toque em Ver para ler as respostas e escreva em Adicionar observações. As observações só são vistas por administradores." },
-        { "action": "Confira a coluna Taxa. Aguardando pagamento significa que ainda não dá para aprovar, a não ser que você isente a taxa com um motivo.", "tip": "A isenção fica registrada com seu nome e o horário." },
+        { "action": "Toque em Ver para ler as respostas e escreva em Adicionar observações. As observações só são vistas por administradores.", "tip": "E-mail verificado numa candidatura quer dizer que o candidato ainda não tem conta e confirmou o e-mail com um código. Aprovar cria a conta dele." },
+        { "action": "Confira a coluna Taxa. Aguardando pagamento significa que ainda não dá para aprovar, a não ser que você isente a taxa com um motivo.", "tip": "A isenção fica registrada com seu nome e o horário. Pagou por Zelle sem aviso (candidatos sem conta não conseguem enviar um)? Toque em Marcar pagamento Zelle como recebido." },
         { "action": "Toque em Aprovar candidatura (ou Rejeitar candidatura)." },
         { "action": "Leia o resumo da admissão: cursos matriculados, mensalidade criada e situação do e-mail de parabéns.", "tip": "O e-mail de parabéns é o convite do aluno: traz um link de uso único para criar a senha, ou um link de acesso se ele já tiver conta." },
         { "action": "Se o e-mail falhar, toque em Tentar de novo ou em Copiar link de acesso e envie por WhatsApp ou SMS." }
@@ -291,7 +291,8 @@
       ],
       "problems": [
         { "q": "O aluno diz que o link expirou.", "a": "Abra a candidatura e toque em Reenviar e-mail de parabéns, ou em Copiar link de acesso para gerar um novo." },
-        { "q": "Aprovei a pessoa errada.", "a": "Fale com o aluno e depois remova a matrícula ou a conta em Usuários. Uma cobrança criada por engano pode ser anulada na Contabilidade." }
+        { "q": "Aprovei a pessoa errada.", "a": "Fale com o aluno e depois remova a matrícula ou a conta em Usuários. Uma cobrança criada por engano pode ser anulada na Contabilidade." },
+        { "q": "Ao aprovar, aparece que a conta do aluno não pôde ser criada.", "a": "Nada foi aprovado nem enviado. Aguarde um pouco e aprove de novo." }
       ]
     },
     "admin-tuition-fees": {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { START_SCHOOL_PATH } from "@/lib/joinSchool";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link, useLocation } from "wouter";
 import { Menu, Monitor, Moon, Sun, X } from "lucide-react";
@@ -150,7 +151,7 @@ export function PublicLayout({
                     {t("public.cta.signIn")}
                   </Link>
                   <Link
-                    href="/auth/register"
+                    href={START_SCHOOL_PATH}
                     data-testid="btn-register"
                     className="hidden h-10 items-center whitespace-nowrap rounded-full border border-ink/25 px-5 text-sm font-semibold text-ink transition-colors hover:border-ink/60 hover:bg-ink/[0.03] sm:inline-flex"
                   >
@@ -196,7 +197,7 @@ export function PublicLayout({
                   </button>
                 ) : (
                   <>
-                    <Link href="/auth/register" className={goldCta} onClick={() => setMenuOpen(false)}>
+                    <Link href={START_SCHOOL_PATH} className={goldCta} onClick={() => setMenuOpen(false)}>
                       {t("public.cta.createSchool")}
                     </Link>
                     <Link
@@ -237,7 +238,7 @@ export function PublicLayout({
                 >
                   {t("public.cta.joinSchool")}
                 </Link>
-                <Link href="/auth/register" className={cn(goldCta, "flex-1 px-4 text-center leading-tight")}>
+                <Link href={START_SCHOOL_PATH} className={cn(goldCta, "flex-1 px-4 text-center leading-tight")}>
                   {t("public.cta.createSchool")}
                 </Link>
               </>
@@ -270,7 +271,7 @@ export function PublicLayout({
               <p className="sq-eyebrow text-[#d6b673]">{t("public.footer.start")}</p>
               <ul className="space-y-1 text-sm">
                 <li>
-                  <Link href="/auth/register" className="inline-flex min-h-11 items-center hover:text-[#f4efe3]">
+                  <Link href={START_SCHOOL_PATH} className="inline-flex min-h-11 items-center hover:text-[#f4efe3]">
                     {t("public.cta.createSchool")}
                   </Link>
                 </li>

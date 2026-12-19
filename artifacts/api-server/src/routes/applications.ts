@@ -1,8 +1,33 @@
 import { Router, type IRouter } from "express";
+import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { sendApplicationStatusUpdate } from "../lib/email";
-import { recipientLocale, t } from "../i18n";
+import { sendApplicationCodeEmail, sendApplicationReceivedEmail, sendApplicationStatusUpdate } from "../lib/email";
+import { formatMoneyL, isLocale, recipientLocale, schoolLocale, t, toLocale, type Locale } from "../i18n";
+import {
+  GUEST_CODE_MAX_ATTEMPTS,
+  GUEST_CODE_RESEND_SECONDS,
+  GUEST_CODE_TTL_MINUTES,
+  GUEST_CODES_PER_EMAIL_PER_HOUR,
+  GUEST_SETUP_ERROR,
+  GUEST_TICKET_TTL_MINUTES,
+  applicationReference,
+  cleanName,
+  deleteNewAccount,
+  ensureApplicantAccount,
+  findAccountByEmail,
+  guestSetupMissing,
+  hashCode,
+  isTokenShaped,
+  newCode,
+  newTicket,
+  normalizeEmail,
+  pruneOldCodes,
+  sameDigest,
+  sha256Hex,
+  statusTokenFor,
+  statusUrlFor,
+} from "../lib/guestApplications";
 import { canApproveApplication, planAdmissionProfile, resolveApplicationFee, type AdmissionProfilePlan } from "../lib/admissions";
 import {
   describeAdmission,
@@ -94,6 +119,304 @@ export function formatFee(a: Record<string, unknown>) {
   };
 }
 
+// ─── Submitting an application (shared by POST /applications and guests) ────
+
+interface SubmissionBody {
+  schoolId?: string;
+  courseIds?: string[];
+  formResponses?: { fieldId: string; value: string }[];
+  programId?: string | null;
+  message?: unknown;
+}
+
+interface PreparedSubmission {
+  schoolId: string;
+  schoolName: string | null;
+  applicationsOpen: boolean;
+  courseIds: string[];
+  responses: { fieldId: string; value: string }[];
+  fieldLabels: Map<string, string>;
+  chosenProgramId: string | null;
+  applicantMessage: string | null;
+  fee: ReturnType<typeof resolveApplicationFee>;
+}
+
+type Refusal = { status: number; body: Record<string, unknown> };
+
+/**
+ * Checks an application before anything is written: the school, the answers
+ * (only this school's own questions), the courses (only this school's), the
+ * program, and fixes the application fee. Returns what to store, or the
+ * refusal to send.
+ */
+async function prepareSubmission(raw: SubmissionBody): Promise<{ ok: true; prepared: PreparedSubmission } | ({ ok: false } & Refusal)> {
+  const refuse = (status: number, body: Record<string, unknown>) => ({ ok: false as const, status, body });
+  const { schoolId, courseIds: rawCourseIds, formResponses, programId, message } = raw;
+  if (message !== undefined && message !== null && (typeof message !== "string" || message.length > MAX_ANSWER_CHARS)) {
+    return refuse(400, { error: `The message must be text of at most ${MAX_ANSWER_CHARS} characters` });
+  }
+  const applicantMessage = typeof message === "string" && message.trim() ? message.trim() : null;
+
+  if (!schoolId || typeof schoolId !== "string") return refuse(400, { error: "schoolId is required" });
+
+  // Only an existing, active school can be applied to.
+  const { data: targetSchool } = await supabaseAdmin
+    .from("schools")
+    .select("id, name, is_active, deleted_at, applications_open")
+    .eq("id", schoolId)
+    .maybeSingle();
+  if (!targetSchool || targetSchool.is_active === false || targetSchool.deleted_at) {
+    return refuse(404, { error: "School not found" });
+  }
+
+  if (formResponses !== undefined && !Array.isArray(formResponses)) return refuse(400, { error: "formResponses must be a list" });
+  const responses = (formResponses ?? []) as { fieldId?: unknown; value?: unknown }[];
+  if (responses.length > MAX_FORM_RESPONSES) return refuse(400, { error: "Too many form answers" });
+  if (responses.some((r) => !r || typeof r.fieldId !== "string" || (r.value != null && typeof r.value !== "string") || String(r.value ?? "").length > MAX_ANSWER_CHARS)) {
+    return refuse(400, { error: `Each answer must be text of at most ${MAX_ANSWER_CHARS} characters` });
+  }
+  const fieldLabels = new Map<string, string>();
+  if (responses.length > 0) {
+    // Answers may only be attached to this school's own application-form fields.
+    const fieldIds = Array.from(new Set(responses.map((r) => r.fieldId as string)));
+    const { data: fields } = await supabaseAdmin
+      .from("application_form_fields")
+      .select("id, label")
+      .eq("school_id", schoolId)
+      .in("id", fieldIds);
+    for (const f of fields ?? []) fieldLabels.set(f.id as string, String(f.label ?? ""));
+    const known = new Set((fields ?? []).map((f) => f.id as string));
+    if (fieldIds.some((id) => !known.has(id))) return refuse(400, { error: "One or more answers are for a question this school doesn't ask" });
+  }
+
+  // Applying to a program can stand on its own (its courses are enrolled
+  // on approval); otherwise at least one course is still required.
+  const courseIds = Array.isArray(rawCourseIds) ? rawCourseIds : [];
+  if (courseIds.length > MAX_COURSE_SELECTIONS || courseIds.some((c) => typeof c !== "string")) {
+    return refuse(400, { error: "Too many courses selected" });
+  }
+  if (courseIds.length === 0 && !programId) return refuse(400, { error: "courseIds must be a non-empty array" });
+
+  let chosenProgramId: string | null = null;
+  if (programId) {
+    const { data: program } = await supabaseAdmin
+      .from("programs")
+      .select("id, is_active")
+      .eq("id", programId)
+      .eq("school_id", schoolId)
+      .maybeSingle();
+    if (!program || program.is_active === false || (await isHiddenProgram(program.id as string))) {
+      return refuse(400, { error: "That program isn't open for applications at this school" });
+    }
+    chosenProgramId = program.id as string;
+  }
+
+  // Every selected course must actually belong to the school being
+  // applied to — otherwise a caller could attach another school's course
+  // ids to this application, corrupting that school's admissions data
+  // and course-selection reporting cross-tenant.
+  const { data: validCourses, error: courseCheckError } = courseIds.length
+    ? await supabaseAdmin
+        .from("courses")
+        .select("id, program_id")
+        .eq("school_id", schoolId)
+        .in("id", courseIds)
+    : { data: [] as { id: string; program_id: string | null }[], error: null };
+
+  if (courseCheckError) return refuse(500, { error: courseCheckError.message });
+
+  const validCourseIds = new Set((validCourses ?? []).map((c) => c.id as string));
+  if (courseIds.some((id) => !validCourseIds.has(id))) return refuse(400, { error: "One or more selected courses do not belong to this school" });
+
+  // Courses that all sit in one program count as applying to it, so the
+  // program's price and fee apply to the plain course-picking flow too.
+  if (!chosenProgramId && validCourses && validCourses.length > 0) {
+    const programIds = new Set(validCourses.map((c) => (c as { program_id?: string | null }).program_id ?? null));
+    const only = programIds.size === 1 ? Array.from(programIds)[0] : null;
+    if (only) chosenProgramId = only;
+  }
+
+  // Application fee: free unless the school turned it on (and the program
+  // doesn't override it to 0). The amount is fixed here, at submission, and
+  // is what Checkout charges and the webhook checks against.
+  const settingsRow = await loadSchoolAdmissionSettings(schoolId);
+  const overrideRow = await loadProgramOverride(chosenProgramId, schoolId);
+  const fee = resolveApplicationFee(
+    feeConfigFromRow(settingsRow),
+    (overrideRow?.application_fee_cents as number | null | undefined) ?? null
+  );
+
+  return {
+    ok: true,
+    prepared: {
+      schoolId,
+      schoolName: (targetSchool.name as string | null) ?? null,
+      applicationsOpen: targetSchool.applications_open === true,
+      courseIds,
+      responses: responses as { fieldId: string; value: string }[],
+      fieldLabels,
+      chosenProgramId,
+      applicantMessage,
+      fee,
+    },
+  };
+}
+
+/**
+ * Writes the application, its course picks and its answers, then tells the
+ * school. `applicant` is the signed-in account, or a guest's verified
+ * details (apply-first-join.sql).
+ */
+async function storeApplication(
+  p: PreparedSubmission,
+  applicant: { applicantId: string } | { guest: Record<string, unknown> }
+): Promise<{ ok: true; application: Record<string, unknown> } | ({ ok: false } & Refusal)> {
+  // 1. Create the application record. Fee columns are only written when a
+  // fee applies, so a database without admissions-pricing.sql keeps
+  // working exactly as before for free applications.
+  const insertRow: Record<string, unknown> = {
+    school_id: p.schoolId,
+    applicant_id: "applicantId" in applicant ? applicant.applicantId : null,
+    status: "submitted",
+  };
+  if ("guest" in applicant) Object.assign(insertRow, applicant.guest);
+  if (p.chosenProgramId) insertRow.program_id = p.chosenProgramId;
+  if (p.fee.required) {
+    insertRow.fee_status = "awaiting_payment";
+    insertRow.fee_amount_cents = p.fee.amountCents;
+    insertRow.fee_currency = p.fee.currency;
+  }
+  // The optional "Message" on the apply page used to be dropped.
+  if (p.applicantMessage) insertRow.applicant_message = p.applicantMessage;
+  let { data: application, error: appError } = await supabaseAdmin
+    .from("student_applications")
+    .insert(insertRow)
+    .select()
+    .single();
+  if (appError && p.applicantMessage && missingColumn(appError, "applicant_message")) {
+    // Before rc-functional-fixes.sql: keep the application, as before.
+    delete insertRow.applicant_message;
+    ({ data: application, error: appError } = await supabaseAdmin.from("student_applications").insert(insertRow).select().single());
+  }
+
+  if (appError || !application) {
+    if ("guest" in applicant && guestSetupMissing(appError)) return { ok: false, status: 503, body: GUEST_SETUP_ERROR };
+    return { ok: false, status: 400, body: { error: appError?.message ?? "Failed to create application" } };
+  }
+
+  const applicationId = application.id as string;
+  // A guest may submit again with the same confirmation if this fails, so a
+  // half-stored guest application is removed rather than left behind.
+  const failed = async (status: number, body: Record<string, unknown>) => {
+    if ("guest" in applicant) await supabaseAdmin.from("student_applications").delete().eq("id", applicationId);
+    return { ok: false as const, status, body };
+  };
+
+  // 2. Insert course selections
+  const courseSelections = p.courseIds.map((courseId) => ({
+    application_id: applicationId,
+    course_id: courseId,
+  }));
+
+  const { error: courseSelErr } = courseSelections.length
+    ? await supabaseAdmin.from("application_course_selections").insert(courseSelections)
+    : { error: null };
+
+  if (courseSelErr) return failed(500, { error: courseSelErr.message });
+
+  // 3. Insert form responses (if provided)
+  if (p.responses.length > 0) {
+    // Each answer keeps the question's wording, so removing the question
+    // from the form later doesn't take the answer with it.
+    const responseRows = p.responses.map((r) => ({
+      application_id: applicationId,
+      field_id: r.fieldId,
+      value: r.value,
+      field_label: p.fieldLabels.get(r.fieldId) ?? null,
+    }));
+
+    let { error: responseErr } = await supabaseAdmin
+      .from("application_form_responses")
+      .insert(responseRows);
+    if (responseErr && missingColumn(responseErr, "field_label")) {
+      ({ error: responseErr } = await supabaseAdmin
+        .from("application_form_responses")
+        .insert(responseRows.map(({ field_label: _label, ...row }) => row)));
+    }
+
+    if (responseErr) return failed(500, { error: responseErr.message });
+  }
+
+  // 4. The applicant's name for the school's notification
+  let studentName = "A student";
+  if ("applicantId" in applicant) {
+    const { data: applicantProfile } = await supabaseAdmin
+      .from("profiles")
+      .select("first_name, last_name")
+      .eq("id", applicant.applicantId)
+      .single();
+    if (applicantProfile) studentName = [applicantProfile.first_name, applicantProfile.last_name].filter(Boolean).join(" ");
+  } else {
+    studentName = guestName(application) || studentName;
+  }
+
+  await notifySchoolOfApplication(p.schoolId, studentName);
+  return { ok: true, application: application as Record<string, unknown> };
+}
+
+/** In-app notification + email to the school's admin about a new application. */
+async function notifySchoolOfApplication(schoolId: string, studentName: string): Promise<void> {
+  // 5. Find the school admin to notify
+  const { data: adminProfile } = await supabaseAdmin
+    .from("profiles")
+    .select("id, email")
+    .eq("school_id", schoolId)
+    .eq("role", "admin")
+    .limit(1)
+    .single();
+
+  // 6. Create in-app notification for school admin
+  if (adminProfile?.id) {
+    const adminLocale = await recipientLocale(adminProfile.id as string);
+    await supabaseAdmin.from("notifications").insert({
+      user_id: adminProfile.id,
+      title: t(adminLocale, "notifications.application_received.title"),
+      body: t(adminLocale, "notifications.application_received.body", { name: studentName }),
+      is_read: false,
+    });
+
+    // 7. Send email notification to admin
+    if (adminProfile.email) {
+      const { data: school } = await supabaseAdmin
+        .from("schools")
+        .select("name")
+        .eq("id", schoolId)
+        .single();
+
+      sendApplicationStatusUpdate({
+        to: adminProfile.email,
+        studentName,
+        schoolName: school?.name ?? t(adminLocale, "notifications.common.your_school"),
+        status: "submitted",
+        locale: adminLocale,
+      }).catch((err) =>
+        console.error("[applications] Failed to send admin email notification:", err)
+      );
+    }
+  }
+}
+
+/** A guest application's applicant name ("" when none). */
+function guestName(a: Record<string, unknown>): string {
+  return [a.applicant_first_name, a.applicant_last_name].filter(Boolean).join(" ");
+}
+
+/** What the applicant has to pay at submission, formatted for an email ("$25.00"). */
+function feeText(a: Record<string, unknown>, locale: Locale): string | null {
+  if (a.fee_status !== "awaiting_payment" || a.fee_amount_cents == null) return null;
+  return formatMoneyL(Number(a.fee_amount_cents), String(a.fee_currency ?? "usd"), locale);
+}
+
 // ─── POST /applications ───────────────────────────────────────────────────────
 // Student: submit a new application
 router.post(
@@ -101,267 +424,288 @@ router.post(
   requireAuth,
   async (req: AuthenticatedRequest, res): Promise<void> => {
     const userId = req.userId!;
-    const {
-      schoolId,
-      courseIds: rawCourseIds,
-      formResponses,
-      programId,
-      message,
-    } = req.body as {
-      schoolId?: string;
-      courseIds?: string[];
-      formResponses?: { fieldId: string; value: string }[];
-      programId?: string | null;
-      message?: unknown;
-    };
-    if (message !== undefined && message !== null && (typeof message !== "string" || message.length > MAX_ANSWER_CHARS)) {
-      res.status(400).json({ error: `The message must be text of at most ${MAX_ANSWER_CHARS} characters` });
+    const checked = await prepareSubmission(req.body as SubmissionBody);
+    if (!checked.ok) {
+      res.status(checked.status).json(checked.body);
       return;
     }
-    const applicantMessage = typeof message === "string" && message.trim() ? message.trim() : null;
-
-    if (!schoolId || typeof schoolId !== "string") {
-      res.status(400).json({ error: "schoolId is required" });
+    const stored = await storeApplication(checked.prepared, { applicantId: userId });
+    if (!stored.ok) {
+      res.status(stored.status).json(stored.body);
       return;
     }
-
-    // Only an existing, active school can be applied to.
-    const { data: targetSchool } = await supabaseAdmin
-      .from("schools")
-      .select("id, is_active, deleted_at")
-      .eq("id", schoolId)
-      .maybeSingle();
-    if (!targetSchool || targetSchool.is_active === false || targetSchool.deleted_at) {
-      res.status(404).json({ error: "School not found" });
-      return;
-    }
-
-    if (formResponses !== undefined && !Array.isArray(formResponses)) {
-      res.status(400).json({ error: "formResponses must be a list" });
-      return;
-    }
-    const responses = (formResponses ?? []) as { fieldId?: unknown; value?: unknown }[];
-    if (responses.length > MAX_FORM_RESPONSES) {
-      res.status(400).json({ error: "Too many form answers" });
-      return;
-    }
-    if (responses.some((r) => !r || typeof r.fieldId !== "string" || (r.value != null && typeof r.value !== "string") || String(r.value ?? "").length > MAX_ANSWER_CHARS)) {
-      res.status(400).json({ error: `Each answer must be text of at most ${MAX_ANSWER_CHARS} characters` });
-      return;
-    }
-    const fieldLabels = new Map<string, string>();
-    if (responses.length > 0) {
-      // Answers may only be attached to this school's own application-form fields.
-      const fieldIds = Array.from(new Set(responses.map((r) => r.fieldId as string)));
-      const { data: fields } = await supabaseAdmin
-        .from("application_form_fields")
-        .select("id, label")
-        .eq("school_id", schoolId)
-        .in("id", fieldIds);
-      for (const f of fields ?? []) fieldLabels.set(f.id as string, String(f.label ?? ""));
-      const known = new Set((fields ?? []).map((f) => f.id as string));
-      if (fieldIds.some((id) => !known.has(id))) {
-        res.status(400).json({ error: "One or more answers are for a question this school doesn't ask" });
-        return;
-      }
-    }
-
-    // Applying to a program can stand on its own (its courses are enrolled
-    // on approval); otherwise at least one course is still required.
-    const courseIds = Array.isArray(rawCourseIds) ? rawCourseIds : [];
-    if (courseIds.length > MAX_COURSE_SELECTIONS || courseIds.some((c) => typeof c !== "string")) {
-      res.status(400).json({ error: "Too many courses selected" });
-      return;
-    }
-    if (courseIds.length === 0 && !programId) {
-      res.status(400).json({ error: "courseIds must be a non-empty array" });
-      return;
-    }
-
-    let chosenProgramId: string | null = null;
-    if (programId) {
-      const { data: program } = await supabaseAdmin
-        .from("programs")
-        .select("id, is_active")
-        .eq("id", programId)
-        .eq("school_id", schoolId)
-        .maybeSingle();
-      if (!program || program.is_active === false || (await isHiddenProgram(program.id as string))) {
-        res.status(400).json({ error: "That program isn't open for applications at this school" });
-        return;
-      }
-      chosenProgramId = program.id as string;
-    }
-
-    // Every selected course must actually belong to the school being
-    // applied to — otherwise a caller could attach another school's course
-    // ids to this application, corrupting that school's admissions data
-    // and course-selection reporting cross-tenant.
-    const { data: validCourses, error: courseCheckError } = courseIds.length
-      ? await supabaseAdmin
-          .from("courses")
-          .select("id, program_id")
-          .eq("school_id", schoolId)
-          .in("id", courseIds)
-      : { data: [] as { id: string; program_id: string | null }[], error: null };
-
-    if (courseCheckError) {
-      res.status(500).json({ error: courseCheckError.message });
-      return;
-    }
-
-    const validCourseIds = new Set((validCourses ?? []).map((c) => c.id as string));
-    if (courseIds.some((id) => !validCourseIds.has(id))) {
-      res.status(400).json({ error: "One or more selected courses do not belong to this school" });
-      return;
-    }
-
-    // Courses that all sit in one program count as applying to it, so the
-    // program's price and fee apply to the plain course-picking flow too.
-    if (!chosenProgramId && validCourses && validCourses.length > 0) {
-      const programIds = new Set(validCourses.map((c) => (c as { program_id?: string | null }).program_id ?? null));
-      const only = programIds.size === 1 ? Array.from(programIds)[0] : null;
-      if (only) chosenProgramId = only;
-    }
-
-    // Application fee: free unless the school turned it on (and the program
-    // doesn't override it to 0). The amount is fixed here, at submission, and
-    // is what Checkout charges and the webhook checks against.
-    const settingsRow = await loadSchoolAdmissionSettings(schoolId);
-    const overrideRow = await loadProgramOverride(chosenProgramId, schoolId);
-    const fee = resolveApplicationFee(
-      feeConfigFromRow(settingsRow),
-      (overrideRow?.application_fee_cents as number | null | undefined) ?? null
-    );
-
-    // 1. Create the application record. Fee columns are only written when a
-    // fee applies, so a database without admissions-pricing.sql keeps
-    // working exactly as before for free applications.
-    const insertRow: Record<string, unknown> = {
-      school_id: schoolId,
-      applicant_id: userId,
-      status: "submitted",
-    };
-    if (chosenProgramId) insertRow.program_id = chosenProgramId;
-    if (fee.required) {
-      insertRow.fee_status = "awaiting_payment";
-      insertRow.fee_amount_cents = fee.amountCents;
-      insertRow.fee_currency = fee.currency;
-    }
-    // The optional "Message" on the apply page used to be dropped.
-    if (applicantMessage) insertRow.applicant_message = applicantMessage;
-    let { data: application, error: appError } = await supabaseAdmin
-      .from("student_applications")
-      .insert(insertRow)
-      .select()
-      .single();
-    if (appError && applicantMessage && missingColumn(appError, "applicant_message")) {
-      // Before rc-functional-fixes.sql: keep the application, as before.
-      delete insertRow.applicant_message;
-      ({ data: application, error: appError } = await supabaseAdmin.from("student_applications").insert(insertRow).select().single());
-    }
-
-    if (appError || !application) {
-      res.status(400).json({ error: appError?.message ?? "Failed to create application" });
-      return;
-    }
-
-    const applicationId = application.id as string;
-
-    // 2. Insert course selections
-    const courseSelections = courseIds.map((courseId) => ({
-      application_id: applicationId,
-      course_id: courseId,
-    }));
-
-    const { error: courseSelErr } = courseSelections.length
-      ? await supabaseAdmin.from("application_course_selections").insert(courseSelections)
-      : { error: null };
-
-    if (courseSelErr) {
-      res.status(500).json({ error: courseSelErr.message });
-      return;
-    }
-
-    // 3. Insert form responses (if provided)
-    if (Array.isArray(formResponses) && formResponses.length > 0) {
-      // Each answer keeps the question's wording, so removing the question
-      // from the form later doesn't take the answer with it.
-      const responseRows = formResponses.map((r) => ({
-        application_id: applicationId,
-        field_id: r.fieldId,
-        value: r.value,
-        field_label: fieldLabels.get(r.fieldId) ?? null,
-      }));
-
-      let { error: responseErr } = await supabaseAdmin
-        .from("application_form_responses")
-        .insert(responseRows);
-      if (responseErr && missingColumn(responseErr, "field_label")) {
-        ({ error: responseErr } = await supabaseAdmin
-          .from("application_form_responses")
-          .insert(responseRows.map(({ field_label: _label, ...row }) => row)));
-      }
-
-      if (responseErr) {
-        res.status(500).json({ error: responseErr.message });
-        return;
-      }
-    }
-
-    // 4. Look up applicant name for notification
-    const { data: applicantProfile } = await supabaseAdmin
-      .from("profiles")
-      .select("first_name, last_name")
-      .eq("id", userId)
-      .single();
-
-    const studentName = applicantProfile
-      ? [applicantProfile.first_name, applicantProfile.last_name].filter(Boolean).join(" ")
-      : "A student";
-
-    // 5. Find the school admin to notify
-    const { data: adminProfile } = await supabaseAdmin
-      .from("profiles")
-      .select("id, email")
-      .eq("school_id", schoolId)
-      .eq("role", "admin")
-      .limit(1)
-      .single();
-
-    // 6. Create in-app notification for school admin
-    if (adminProfile?.id) {
-      const adminLocale = await recipientLocale(adminProfile.id as string);
-      await supabaseAdmin.from("notifications").insert({
-        user_id: adminProfile.id,
-        title: t(adminLocale, "notifications.application_received.title"),
-        body: t(adminLocale, "notifications.application_received.body", { name: studentName }),
-        is_read: false,
-      });
-
-      // 7. Send email notification to admin
-      if (adminProfile.email) {
-        const { data: school } = await supabaseAdmin
-          .from("schools")
-          .select("name")
-          .eq("id", schoolId)
-          .single();
-
-        sendApplicationStatusUpdate({
-          to: adminProfile.email,
-          studentName,
-          schoolName: school?.name ?? t(adminLocale, "notifications.common.your_school"),
-          status: "submitted",
-          locale: adminLocale,
-        }).catch((err) =>
-          console.error("[applications] Failed to send admin email notification:", err)
-        );
-      }
-    }
-
-    res.status(201).json({ ...formatApplication(application), requiresPayment: fee.required });
+    res.status(201).json({ ...formatApplication(stored.application), requiresPayment: checked.prepared.fee.required });
   }
 );
+
+// ─── Applying without an account (apply-first-join.sql) ─────────────────────
+//   POST /guest-applications/send-code    { email, schoolId, locale? }  -> emails a 6-digit code
+//   POST /guest-applications/verify-code  { email, code }               -> { verificationToken }
+//   POST /guest-applications              { verificationToken, firstName, lastName, schoolId, ... }
+// Nothing here creates an account: that happens when the school approves.
+// Per-IP limits sit in app.ts; the per-email limits below live in the database.
+
+/** The school a guest is applying to, if it takes applications now. */
+async function openSchool(schoolId: unknown): Promise<{ ok: true; school: { id: string; name: string; default_locale: string | null } } | ({ ok: false } & Refusal)> {
+  if (typeof schoolId !== "string" || !/^[0-9a-f-]{36}$/i.test(schoolId)) return { ok: false, status: 400, body: { error: "schoolId is required" } };
+  const { data: school } = await supabaseAdmin
+    .from("schools")
+    .select("id, name, is_active, deleted_at, applications_open, default_locale")
+    .eq("id", schoolId)
+    .maybeSingle();
+  if (!school || school.is_active === false || school.deleted_at) return { ok: false, status: 404, body: { error: "School not found" } };
+  if (school.applications_open !== true) {
+    return {
+      ok: false,
+      status: 409,
+      body: { code: "applications_closed", error: "This school isn't accepting applications right now. Ask the school for an invitation." },
+    };
+  }
+  return { ok: true, school: { id: school.id as string, name: (school.name as string) ?? "", default_locale: (school.default_locale as string | null) ?? null } };
+}
+
+router.post("/guest-applications/send-code", async (req, res): Promise<void> => {
+  const body = (req.body ?? {}) as { email?: unknown; schoolId?: unknown; locale?: unknown };
+  const email = normalizeEmail(body.email);
+  if (!email) {
+    res.status(400).json({ code: "invalid_email", error: "Enter a valid email address." });
+    return;
+  }
+  const opened = await openSchool(body.schoolId);
+  if (!opened.ok) {
+    res.status(opened.status).json(opened.body);
+    return;
+  }
+  const school = opened.school;
+
+  // Per email: one code a minute, a few an hour (across every school).
+  const hourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
+  const { data: recent, error: recentError } = await supabaseAdmin
+    .from("application_email_codes")
+    .select("id, created_at")
+    .eq("email", email)
+    .gte("created_at", hourAgo)
+    .order("created_at", { ascending: false })
+    .limit(GUEST_CODES_PER_EMAIL_PER_HOUR + 1);
+  if (recentError) {
+    if (guestSetupMissing(recentError)) res.status(503).json(GUEST_SETUP_ERROR);
+    else res.status(500).json({ error: "Could not send a code right now. Try again in a moment." });
+    return;
+  }
+  const latest = recent?.[0]?.created_at ? new Date(recent[0].created_at as string).getTime() : 0;
+  const waitSeconds = Math.ceil((latest + GUEST_CODE_RESEND_SECONDS * 1000 - Date.now()) / 1000);
+  if (waitSeconds > 0) {
+    res.setHeader("Retry-After", String(waitSeconds));
+    res.status(429).json({ code: "code_cooldown", retryAfterSeconds: waitSeconds, error: `Please wait ${waitSeconds} seconds before asking for another code.` });
+    return;
+  }
+  if ((recent?.length ?? 0) >= GUEST_CODES_PER_EMAIL_PER_HOUR) {
+    res.setHeader("Retry-After", "3600");
+    res.status(429).json({ code: "too_many_codes", error: "Too many codes were sent to this address. Try again in an hour." });
+    return;
+  }
+
+  const code = newCode();
+  const { data: row, error: insertError } = await supabaseAdmin
+    .from("application_email_codes")
+    .insert({
+      email,
+      school_id: school.id,
+      code_hash: hashCode(email, code),
+      expires_at: new Date(Date.now() + GUEST_CODE_TTL_MINUTES * 60 * 1000).toISOString(),
+    })
+    .select("id")
+    .single();
+  if (insertError || !row) {
+    if (guestSetupMissing(insertError)) res.status(503).json(GUEST_SETUP_ERROR);
+    else res.status(500).json({ error: "Could not send a code right now. Try again in a moment." });
+    return;
+  }
+
+  const locale = isLocale(body.locale) ? body.locale : toLocale(school.default_locale);
+  try {
+    await sendApplicationCodeEmail({ to: email, code, schoolName: school.name, expiresInMinutes: GUEST_CODE_TTL_MINUTES, locale });
+  } catch (err) {
+    // Nothing usable was sent: drop the code so it doesn't count against them.
+    await supabaseAdmin.from("application_email_codes").delete().eq("id", row.id as string);
+    req.log?.warn?.({ err: (err as Error)?.message }, "[guest-applications] code email not sent");
+    res.status(503).json({ code: "email_unavailable", error: "We couldn't send the email right now. Try again later, or ask the school for an invitation." });
+    return;
+  }
+  void pruneOldCodes();
+  res.json({ sent: true, expiresInMinutes: GUEST_CODE_TTL_MINUTES, resendAfterSeconds: GUEST_CODE_RESEND_SECONDS });
+});
+
+router.post("/guest-applications/verify-code", async (req, res): Promise<void> => {
+  const body = (req.body ?? {}) as { email?: unknown; code?: unknown };
+  const email = normalizeEmail(body.email);
+  const code = typeof body.code === "string" ? body.code.replace(/\s+/g, "") : "";
+  if (!email || !/^\d{6}$/.test(code)) {
+    res.status(400).json({ code: "invalid_code", error: "Enter the 6-digit code from the email." });
+    return;
+  }
+  // Only the newest code for the address counts (asking again replaces it).
+  const { data: rows, error } = await supabaseAdmin
+    .from("application_email_codes")
+    .select("id, school_id, code_hash, attempts, expires_at, verified_at")
+    .eq("email", email)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) {
+    if (guestSetupMissing(error)) res.status(503).json(GUEST_SETUP_ERROR);
+    else res.status(500).json({ error: "Could not check the code right now. Try again in a moment." });
+    return;
+  }
+  const r = rows?.[0] as { id: string; school_id: string | null; code_hash: string; attempts: number; expires_at: string; verified_at: string | null } | undefined;
+  if (!r || r.verified_at) {
+    res.status(400).json({ code: "no_code", error: "Ask for a new code first." });
+    return;
+  }
+  if (new Date(r.expires_at).getTime() <= Date.now()) {
+    res.status(400).json({ code: "code_expired", error: "This code has expired. Ask for a new one." });
+    return;
+  }
+  if (r.attempts >= GUEST_CODE_MAX_ATTEMPTS) {
+    res.status(429).json({ code: "too_many_attempts", error: "Too many wrong codes. Ask for a new one." });
+    return;
+  }
+  // Each try is counted with a compare-and-set on `attempts`, so parallel
+  // guesses can't share one count.
+  if (!sameDigest(hashCode(email, code), r.code_hash)) {
+    const { data: counted } = await supabaseAdmin
+      .from("application_email_codes")
+      .update({ attempts: r.attempts + 1 })
+      .eq("id", r.id)
+      .eq("attempts", r.attempts)
+      .select("attempts")
+      .maybeSingle();
+    if (!counted) {
+      res.status(409).json({ code: "try_again", error: "Please try again." });
+      return;
+    }
+    const left = Math.max(0, GUEST_CODE_MAX_ATTEMPTS - (counted.attempts as number));
+    if (left === 0) {
+      res.status(429).json({ code: "too_many_attempts", error: "Too many wrong codes. Ask for a new one." });
+      return;
+    }
+    res.status(400).json({ code: "wrong_code", attemptsLeft: left, error: `That code isn't right. ${left} ${left === 1 ? "try" : "tries"} left.` });
+    return;
+  }
+  const ticket = newTicket();
+  const { data: verified } = await supabaseAdmin
+    .from("application_email_codes")
+    .update({
+      verified_at: new Date().toISOString(),
+      ticket_hash: sha256Hex(ticket),
+      ticket_expires_at: new Date(Date.now() + GUEST_TICKET_TTL_MINUTES * 60 * 1000).toISOString(),
+    })
+    .eq("id", r.id)
+    .eq("attempts", r.attempts)
+    .is("verified_at", null)
+    .select("id")
+    .maybeSingle();
+  if (!verified) {
+    res.status(409).json({ code: "try_again", error: "Please try again." });
+    return;
+  }
+  res.json({ verified: true, email, verificationToken: ticket, expiresInMinutes: GUEST_TICKET_TTL_MINUTES });
+});
+
+router.post("/guest-applications", async (req, res): Promise<void> => {
+  const body = (req.body ?? {}) as SubmissionBody & { verificationToken?: unknown; firstName?: unknown; lastName?: unknown; locale?: unknown };
+  if (!isTokenShaped(body.verificationToken)) {
+    res.status(401).json({ code: "email_not_verified", error: "Confirm your email address with the code we sent you first." });
+    return;
+  }
+  const firstName = cleanName(body.firstName);
+  const lastName = cleanName(body.lastName);
+  if (!firstName || !lastName) {
+    res.status(400).json({ code: "invalid_name", error: "Enter your first and last name." });
+    return;
+  }
+  const ticketHash = sha256Hex(body.verificationToken);
+  const nowIso = new Date().toISOString();
+  const { data: ticket, error: ticketError } = await supabaseAdmin
+    .from("application_email_codes")
+    .select("id, email, school_id, verified_at")
+    .eq("ticket_hash", ticketHash)
+    .is("consumed_at", null)
+    .gt("ticket_expires_at", nowIso)
+    .maybeSingle();
+  if (ticketError && guestSetupMissing(ticketError)) {
+    res.status(503).json(GUEST_SETUP_ERROR);
+    return;
+  }
+  if (!ticket || !ticket.verified_at) {
+    res.status(401).json({ code: "email_not_verified", error: "Your email confirmation has expired or was already used. Ask for a new code." });
+    return;
+  }
+  if (ticket.school_id && ticket.school_id !== body.schoolId) {
+    res.status(400).json({ code: "email_not_verified", error: "Confirm your email again for this school." });
+    return;
+  }
+  const opened = await openSchool(body.schoolId);
+  if (!opened.ok) {
+    res.status(opened.status).json(opened.body);
+    return;
+  }
+  const checked = await prepareSubmission(body);
+  if (!checked.ok) {
+    res.status(checked.status).json(checked.body);
+    return;
+  }
+
+  // The ticket is single-use: claim it before writing (two submits at once can't both use it).
+  const { data: claimed } = await supabaseAdmin
+    .from("application_email_codes")
+    .update({ consumed_at: nowIso })
+    .eq("id", ticket.id as string)
+    .is("consumed_at", null)
+    .select("id")
+    .maybeSingle();
+  if (!claimed) {
+    res.status(401).json({ code: "email_not_verified", error: "Your email confirmation was already used. Ask for a new code." });
+    return;
+  }
+
+  const email = ticket.email as string;
+  const locale = isLocale(body.locale) ? body.locale : toLocale(opened.school.default_locale);
+  // The application id is chosen here so its status link can be stored with it.
+  const applicationId = randomUUID();
+  const stored = await storeApplication(checked.prepared, {
+    guest: {
+      id: applicationId,
+      applicant_email: email,
+      applicant_first_name: firstName,
+      applicant_last_name: lastName,
+      applicant_locale: locale,
+      email_verified_at: ticket.verified_at,
+      status_token_hash: sha256Hex(statusTokenFor(applicationId)),
+    },
+  });
+  if (!stored.ok) {
+    // Let them fix it and submit again without a new code.
+    await supabaseAdmin.from("application_email_codes").update({ consumed_at: null }).eq("id", ticket.id as string);
+    res.status(stored.status).json(stored.body);
+    return;
+  }
+  const app = stored.application;
+  sendApplicationReceivedEmail({
+    to: email,
+    studentName: `${firstName} ${lastName}`,
+    schoolName: opened.school.name,
+    statusUrl: statusUrlFor(applicationId),
+    feeAmount: feeText(app, locale),
+    locale,
+  }).catch((err) => console.error("[guest-applications] Failed to send the application received email:", err));
+
+  res.status(201).json({
+    ...formatApplication(app),
+    requiresPayment: checked.prepared.fee.required,
+    statusToken: statusTokenFor(applicationId),
+    reference: applicationReference(applicationId),
+  });
+});
 
 // ─── GET /applications ────────────────────────────────────────────────────────
 // Admin: all applications for their school (with course selections + form responses)
@@ -412,15 +756,20 @@ router.get(
       const programNameById = new Map((programs ?? []).map((p) => [p.id as string, p.name as string]));
 
       res.json(
-        rows.map((r) => {
+        rows.map((raw) => {
+          const { status_token_hash: _statusToken, ...r } = raw;
           const p = applicantById.get(r.applicant_id as string);
           const selections = (r.application_course_selections as { courses?: { title?: string } | null }[] | undefined) ?? [];
           const courseTitles = selections.map((sel) => sel.courses?.title).filter(Boolean) as string[];
           return {
             ...r,
             ...formatApplication(r),
-            applicantName: p ? [p.first_name, p.last_name].filter(Boolean).join(" ") || null : null,
-            applicantEmail: (p?.email as string | undefined) ?? null,
+            applicantName: (p ? [p.first_name, p.last_name].filter(Boolean).join(" ") : guestName(r)) || null,
+            applicantEmail: (p?.email as string | undefined) ?? (r.applicant_email as string | null | undefined) ?? null,
+            // Applied without an account (apply-first-join.sql): who they said
+            // they are, with the email they proved they own.
+            guestApplicant: !!r.applicant_email,
+            emailVerifiedAt: (r.email_verified_at as string | null | undefined) ?? null,
             // What the applicant wrote: the form's questions and answers and
             // their message. The Admissions page showed none of it.
             answers: formAnswers(r),
@@ -507,12 +856,14 @@ router.get(
     }
 
     if (isAdmin) {
-      res.json(data);
+      const { status_token_hash: _statusToken, ...row } = data as Record<string, unknown>;
+      res.json(row);
       return;
     }
     // The applicant gets their application back without the school's
     // internal review fields (staff notes, reviewer, fee-waiver details).
     const {
+      status_token_hash: _statusToken,
       notes: _notes,
       reviewed_by: _reviewedBy,
       fee_waived_by: _waivedBy,
@@ -613,13 +964,36 @@ router.patch(
     // What approval would do to the applicant's account. Refused before
     // anything changes when it would take an account away from another
     // school (staff never; students only once the admin confirms).
+    //
+    // A guest application (apply-first-join.sql) has no account yet: approval
+    // uses the account that already has the verified email, if there is one
+    // (then it's planned like any applicant's), or creates one below.
+    const guest = !existing.applicant_id;
+    let guestAccountId: string | null = null;
     let profilePlan: AdmissionProfilePlan | null = null;
     if (approving && !alreadyApproved) {
-      const { data: applicant } = await supabaseAdmin
-        .from("profiles")
-        .select("id, role, school_id")
-        .eq("id", existing.applicant_id as string)
-        .maybeSingle();
+      let applicant: { role?: string | null; school_id?: string | null } | null = null;
+      if (guest) {
+        const email = (existing.applicant_email as string | null) ?? null;
+        if (email) {
+          let match: Awaited<ReturnType<typeof findAccountByEmail>>;
+          try {
+            match = await findAccountByEmail(email);
+          } catch {
+            res.status(503).json({ error: "Couldn't check the applicant's account right now. Try again in a moment." });
+            return;
+          }
+          if (match) guestAccountId = match.id;
+          applicant = match ?? { role: null, school_id: null };
+        }
+      } else {
+        const { data } = await supabaseAdmin
+          .from("profiles")
+          .select("id, role, school_id")
+          .eq("id", existing.applicant_id as string)
+          .maybeSingle();
+        applicant = data;
+      }
       profilePlan = planAdmissionProfile(applicant, existing.school_id as string, { transferConfirmed: transferStudent === true });
       if (profilePlan.action === "block") {
         res.status(409).json({ code: profilePlan.code, error: profilePlan.reason });
@@ -651,6 +1025,8 @@ router.patch(
     if (approving && !alreadyApproved) {
       updatePayload.reviewed_by = req.userId;
       updatePayload.reviewed_at = new Date().toISOString();
+      // A guest whose email already has an account: attached with the claim.
+      if (guestAccountId) updatePayload.applicant_id = guestAccountId;
     }
 
     // Approving claims the transition: only the request that actually moves
@@ -658,8 +1034,9 @@ router.patch(
     // (or two admins) can't enrol, bill or email twice.
     let updateQuery = supabaseAdmin.from("student_applications").update(updatePayload).eq("id", id);
     if (approving && !alreadyApproved) updateQuery = updateQuery.neq("status", "approved");
+    if (approving && !alreadyApproved && guest) updateQuery = updateQuery.is("applicant_id", null);
     if (updatePayload.fee_status === "waived") updateQuery = updateQuery.eq("fee_status", "awaiting_payment");
-    const { data: updated, error: updateError } = await updateQuery.select().maybeSingle();
+    let { data: updated, error: updateError } = await updateQuery.select().maybeSingle();
 
     if (updateError) {
       res.status(500).json({ error: updateError.message });
@@ -682,7 +1059,7 @@ router.patch(
         // Re-approving is a no-op apart from making sure tuition exists
         // (idempotent). The email isn't resent -- use "Resend
         // congratulations email" for that.
-        const tuition = await ensureTuitionForApplication(updated);
+        const tuition = updated.applicant_id ? await ensureTuitionForApplication(updated) : { outcome: "free" as const };
         const { data: current } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).single();
         res.json({
           ...formatApplication(current ?? updated),
@@ -693,7 +1070,17 @@ router.patch(
         });
         return;
       }
-      const outcome = await runApprovalSideEffects(updated, profilePlan!);
+      if (!updated.applicant_id) {
+        // A guest with no account yet: create it now that this request owns
+        // the approval. If that fails, the approval is undone.
+        const attached = await attachGuestAccount(existing, updated, updatePayload);
+        if (!attached.ok) {
+          res.status(attached.status).json(attached.body);
+          return;
+        }
+        updated = attached.application;
+      }
+      const outcome = await runApprovalSideEffects(updated!, profilePlan!);
       const { data: refreshed } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).single();
       res.json({
         ...formatApplication(refreshed ?? updated),
@@ -702,6 +1089,27 @@ router.patch(
         profile: outcome.profile,
         admission: outcome.admission,
       });
+      return;
+    }
+
+    // A guest applicant (no account yet): the status email goes to the
+    // verified address, with their private status link. No in-app notice.
+    if (!existing.applicant_id) {
+      const to = (existing.applicant_email as string | null) ?? null;
+      if (to) {
+        const guestLocale: Locale = isLocale(existing.applicant_locale) ? existing.applicant_locale : await schoolLocale(existing.school_id as string);
+        const { data: school } = await supabaseAdmin.from("schools").select("name").eq("id", existing.school_id as string).maybeSingle();
+        sendApplicationStatusUpdate({
+          to,
+          studentName: guestName(existing),
+          schoolName: (school?.name as string | undefined) ?? t(guestLocale, "notifications.common.your_school"),
+          status,
+          reason: rejectionReason,
+          statusUrl: statusUrlFor(existing.id as string),
+          locale: guestLocale,
+        }).catch((err) => console.error("[applications] Failed to send the guest status email:", err));
+      }
+      res.json(formatApplication(updated!));
       return;
     }
 
@@ -749,9 +1157,64 @@ router.patch(
       );
     }
 
-    res.json(formatApplication(updated));
+    res.json(formatApplication(updated!));
   }
 );
+
+/**
+ * After a guest application's approval was claimed: the account for its
+ * verified email (created now, unconfirmed and without a password, unless
+ * another approval created it a moment ago), attached to the application.
+ * On failure the claim is rolled back, so nothing was approved.
+ */
+async function attachGuestAccount(
+  existing: Record<string, unknown>,
+  claimed: Record<string, unknown>,
+  payload: Record<string, unknown>
+): Promise<{ ok: true; application: Record<string, unknown> } | ({ ok: false } & Refusal)> {
+  const id = existing.id as string;
+  const undo = async () => {
+    const back: Record<string, unknown> = {
+      status: existing.status ?? "submitted",
+      reviewed_by: existing.reviewed_by ?? null,
+      reviewed_at: existing.reviewed_at ?? null,
+    };
+    if (payload.fee_status === "waived") Object.assign(back, { fee_status: "awaiting_payment", fee_waived_by: null, fee_waived_at: null, fee_waiver_reason: null });
+    await supabaseAdmin.from("student_applications").update(back).eq("id", id).eq("status", "approved").is("applicant_id", null);
+  };
+  const email = (claimed.applicant_email as string | null) ?? null;
+  if (!email) {
+    await undo();
+    return { ok: false, status: 409, body: { code: "applicant_missing", error: "The applicant's account no longer exists, so they can't be admitted." } };
+  }
+  let account: { id: string; created: boolean };
+  try {
+    account = await ensureApplicantAccount({
+      email,
+      firstName: (claimed.applicant_first_name as string | null) ?? null,
+      lastName: (claimed.applicant_last_name as string | null) ?? null,
+      locale: isLocale(claimed.applicant_locale) ? (claimed.applicant_locale as string) : null,
+    });
+  } catch (err) {
+    console.error("[applications] Could not create the applicant's account:", String((err as Error)?.message ?? err));
+    await undo();
+    return { ok: false, status: 502, body: { code: "account_create_failed", error: "The student's account could not be created, so the application was not approved. Try again in a moment." } };
+  }
+  const { data: attached, error } = await supabaseAdmin
+    .from("student_applications")
+    .update({ applicant_id: account.id })
+    .eq("id", id)
+    .is("applicant_id", null)
+    .select()
+    .maybeSingle();
+  if (attached) return { ok: true, application: attached as Record<string, unknown> };
+  const { data: current } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).maybeSingle();
+  if (current?.applicant_id) return { ok: true, application: current as Record<string, unknown> };
+  console.error("[applications] Could not attach the new account to the application:", error?.message);
+  await undo();
+  if (account.created) await deleteNewAccount(account.id);
+  return { ok: false, status: 502, body: { code: "account_create_failed", error: "The student's account could not be created, so the application was not approved. Try again in a moment." } };
+}
 
 
 export default router;

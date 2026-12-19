@@ -192,7 +192,8 @@
       "applicant_is_staff_elsewhere": "Le compte de ce candidat est un compte du personnel ou de parent dans une autre école ; il ne peut donc pas être admis ici. Demandez-lui de postuler avec une autre adresse e-mail.",
       "applicant_missing": "Le compte du candidat n'existe plus ; il ne peut donc pas être admis.",
       "already_approved": "Cette candidature est déjà approuvée et l'élève est inscrit. Gérez l'élève depuis Utilisateurs.",
-      "program_deleted": "Ce programme se trouve dans Programmes supprimés. Restaurez-le d'abord."
+      "program_deleted": "Ce programme se trouve dans Programmes supprimés. Restaurez-le d'abord.",
+      "account_create_failed": "Le compte de l'élève n'a pas pu être créé, la candidature n'a donc pas été approuvée. Réessayez dans un instant."
     },
     "transfer": {
       "title": "Transférer {{name}} dans votre école ?",
@@ -260,7 +261,20 @@
     "answers": "Réponses de la candidature",
     "applicantMessage": "Message du candidat",
     "removedQuestion": "Question retirée du formulaire",
-    "coursesChosen": "Cours choisis"
+    "coursesChosen": "Cours choisis",
+    "guest": {
+      "label": "Candidature sans compte",
+      "verified": "E-mail vérifié",
+      "noAccountYet": "Pas encore de compte : il est créé à l'approbation"
+    },
+    "feeReceived": {
+      "button": "Marquer le paiement Zelle comme reçu",
+      "reference": "Confirmation ou mémo Zelle (facultatif)",
+      "confirm": "Paiement reçu",
+      "done": "Frais de candidature marqués comme payés",
+      "failed": "Impossible d'enregistrer le paiement",
+      "guestHint": "Ce candidat n'a pas encore de compte et ne peut donc pas signaler de paiement Zelle ici. Cherchez la référence {{reference}} dans le mémo."
+    }
   },
   "analytics": {
     "actions": {

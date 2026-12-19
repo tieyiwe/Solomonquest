@@ -516,7 +516,20 @@ select * from (values
     and exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='keepalive_ping')),
   ('user-activity.sql: activity_daily_counts(), activity_unique_counts()',
     exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='activity_daily_counts')
-    and exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='activity_unique_counts'))
+    and exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='activity_unique_counts')),
+
+  ('apply-first-join.sql: guest applications (verified email, hashed status link) + application_email_codes (server only)',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='applicant_email')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='status_token_hash')
+    and exists (select 1 from pg_constraint
+      where conrelid=to_regclass('public.student_applications') and conname='student_applications_guest_verified_check')
+    and to_regclass('public.student_applications_status_token_key') is not null
+    and to_regclass('public.application_email_codes') is not null
+    and exists (select 1 from pg_class where oid=to_regclass('public.application_email_codes') and relrowsecurity)
+    and coalesce(not has_table_privilege('anon', to_regclass('public.application_email_codes'), 'select'), false)
+    and coalesce(not has_table_privilege('authenticated', to_regclass('public.application_email_codes'), 'select'), false))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

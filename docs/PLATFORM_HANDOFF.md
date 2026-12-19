@@ -67,7 +67,8 @@ important thing to understand about this codebase (see section 5).
 | `SUPABASE_ANON_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Frontend Supabase client (anon key, RLS-respecting, used only for auth session). |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_MODEL_FAST` | AI agent. |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Tuition payments + Stripe Connect. Without these, `isStripeConfigured()` returns false and payment routes 503 gracefully — the rest of the app still works. |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | Transactional email. |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | Transactional email. Applying without an account needs it: the 6-digit email code is sent through it. |
+| `APPLICATION_CODE_SECRET` (optional) | Key for the guest application email codes and private status links (`lib/guestApplications.ts`). Defaults to one derived from the service role key; set it to keep status links working across a service-key rotation. |
 | `VIRUSTOTAL_API_KEY` | Uploaded file scanning (`lib/fileScan.ts`). |
 | `ALLOWED_ORIGINS`, `APP_URL`, `FRONTEND_URL` | CORS + link generation (Stripe return URLs, email links). |
 | `NODE_ENV`, `LOG_LEVEL` | Standard. |
@@ -120,8 +121,8 @@ individually, don't assume a whole file requires auth.
 | `schools.ts`, `school-requests.ts`, `school-resources.ts` | School CRUD, creation-request approval flow, school-level file resources |
 | `super-admin.ts` | Everything platform-level: dashboard stats, schools list/archive/delete, feature flags, usage & cost analytics, platform audit log |
 | `courses.ts`, `programs.ts`, `terms.ts`, `course-resources.ts` | Academic structure |
-| `applications.ts` | Prospective-student applications (auto-enroll on approval, fee gate, congratulations email + program tuition on approval) |
-| `admissions.ts` | Application fee (off by default; needs Stripe Connect), admission-details email settings/preview/test, per-program overrides, applicant fee checkout + status page data (`admissions-pricing.sql`); after approval: admission summary, the email as sent, resend, and a fresh account link for the admin to share (`admissions-flow.sql`) |
+| `applications.ts` | Prospective-student applications (auto-enroll on approval, fee gate, congratulations email + program tuition on approval). Applying without an account (`apply-first-join.sql`): `/guest-applications/send-code` + `verify-code` (6-digit email code, HMAC at rest, per-email and per-IP limits) and `POST /guest-applications`; approval then creates the account (or attaches the one with that email). `PUT /users/me/join-school` is retired (410): joining a school is apply-then-admit, or an invitation |
+| `admissions.ts` | Application fee (off by default; needs Stripe Connect), admission-details email settings/preview/test, per-program overrides, applicant fee checkout + status page data (`admissions-pricing.sql`); after approval: admission summary, the email as sent, resend, and a fresh account link for the admin to share (`admissions-flow.sql`); a guest applicant's private status page and fee checkout by token (`/guest-applications/status`, `apply-first-join.sql`); `fee-received` for a fee the school got by Zelle |
 | `assignments.ts`, `submissions.ts`, `grading.ts`, `quizzes.ts` | Coursework |
 | `attendance.ts` | Attendance tracking |
 | `chat.ts`, `messages.ts`, `forum.ts`, `video.ts` | Real-time-ish communication, gated by feature flags |

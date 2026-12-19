@@ -24,7 +24,7 @@ export const visitorGuides: Guide[] = [
         ])]),
       ]),
       join: screen("public", undefined, "Join a School", [
-        text("Find your school below, then create your student account."),
+        text("Find your school below, then apply to it."),
         field("search", "Search", undefined, "Search schools by name..."),
         list("results", [
           { id: "r1", title: "Westbrook Academy", meta: "westbrook · 12 courses", icon: "book" },
@@ -43,23 +43,34 @@ export const visitorGuides: Guide[] = [
     steps: [
       { title: "Start on the home page", text: "Go to the SolomonQuest home page and tap Join a School.", target: "join" },
       { title: "Search by name", text: "Type part of your school's name. Results update as you type.", screen: "join", target: "search", set: { search: { value: "Westbrook" } } },
-      { title: "Pick your school", text: "Tap your school to open its public page.", target: "r1" },
-      { title: "Explore and apply", text: "You'll see the school's courses and an Apply Now button. Your school may also share a direct link such as solomonquest.com/your-school.", screen: "page", target: "apply-now", tip: "Can't find it? Your school may not have a public page yet. Ask them for an invitation link instead." },
+      { title: "Pick your school", text: "Tap your school to open its application.", target: "r1" },
+      { title: "Explore and apply", text: "On the school's own page, Apply Now opens the same application. A school that isn't taking applications says so: ask it for an invitation instead. Your school may also share a direct link such as solomonquest.com/your-school.", screen: "page", target: "apply-now", tip: "Can't find it? Your school may not have a public page yet. Ask them for an invitation link instead." },
     ],
     related: ["apply-to-a-school", "accept-an-invite"],
   },
   {
     slug: "apply-to-a-school",
     title: "Apply to a school",
-    summary: "Choose courses, fill in the application form, review and submit.",
+    summary: "Confirm your email, choose courses, fill in the application form, review and submit.",
     roles: [...V, "student"],
     category: "start",
     format: "animated",
     where: "School page → Apply Now",
-    keywords: ["application", "admissions", "enroll", "apply now"],
+    keywords: ["application", "admissions", "enroll", "apply now", "email code", "status link"],
     screens: {
+      you: screen("public", undefined, "Apply to Westbrook Academy", [
+        tabs("wiz0", ["Your Details", "Choose Courses", "Application Form", "Review & Submit"], 0),
+        card("det", "Your details", [
+          row([field("gfirst", "First name"), field("glast", "Last name")]),
+          field("gemail", "Email address", undefined, "you@example.com"),
+          btn("gsend", "Email me a code"),
+          field("gcode", "6-digit code"),
+          btn("gverify", "Confirm email", "gold"),
+        ]),
+        toast("gok", "Email confirmed"),
+      ]),
       apply: screen("public", undefined, "Apply to Westbrook Academy", [
-        tabs("wiz", ["Choose Courses", "Application Form", "Review & Submit"], 0),
+        tabs("wiz", ["Your Details", "Choose Courses", "Application Form", "Review & Submit"], 1),
         card("sel", "Select Courses", [
           text("Choose one or more courses you would like to enroll in."),
           check("c1", "Algebra II · MATH-201"),
@@ -68,7 +79,7 @@ export const visitorGuides: Guide[] = [
         row([btn("continue", "Continue")], "end"),
       ]),
       form: screen("public", undefined, "Apply to Westbrook Academy", [
-        tabs("wiz2", ["Choose Courses", "Application Form", "Review & Submit"], 1),
+        tabs("wiz2", ["Your Details", "Choose Courses", "Application Form", "Review & Submit"], 2),
         card("af", "Application Form", [
           field("fullname", "Full Name"),
           area("why", "Why do you want to join?"),
@@ -77,7 +88,7 @@ export const visitorGuides: Guide[] = [
         row([btn("review", "Review Application")], "end"),
       ]),
       review: screen("public", undefined, "Review Your Application", [
-        tabs("wiz3", ["Choose Courses", "Application Form", "Review & Submit"], 2),
+        tabs("wiz3", ["Your Details", "Choose Courses", "Application Form", "Review & Submit"], 3),
         card("rv", "Review & Submit", [list("sum", [
           { title: "Algebra II", meta: "Selected course" },
           { title: "Full Name", meta: "Amara Okafor" },
@@ -87,16 +98,19 @@ export const visitorGuides: Guide[] = [
       ]),
     },
     steps: [
-      { title: "Open the application", text: "On the school's page, tap Apply Now. You'll be asked to log in or sign up first. It's free.", target: "wiz:0", tip: "Applications can be closed between intakes. The page will say so if they are." },
-      { title: "Choose your courses", text: "Tick one or more courses.", target: "c1", set: { c1: { on: true } } },
+      { title: "Open the application", text: "On the school's page, tap Apply Now. No account needed: you start with your name and email.", target: "wiz0:0", tip: "Applications can be closed between intakes. The page will say so if they are: ask the school for an invitation instead." },
+      { title: "Your name and email", text: "Enter your first and last name and your email address, then tap Email me a code.", target: "gsend", set: { gfirst: { value: "Amara" }, glast: { value: "Okafor" }, gemail: { value: "amara@example.com" } } },
+      { title: "Confirm your email", text: "Type the 6-digit code from the email and tap Confirm email. The code works for 15 minutes.", target: "gverify", set: { gcode: { value: "482913" }, gok: { open: true } }, tip: "Already have an account? Sign in first: you then skip this step and apply with your account." },
+      { title: "Choose your courses", text: "Tick one or more courses.", screen: "apply", target: "c1", set: { c1: { on: true } } },
       { title: "Continue", text: "Tap Continue to go to the form.", target: "continue" },
       { title: "Fill in the form", text: "Answer the school's questions. Fields marked * are required.", screen: "form", target: "fullname", set: { fullname: { value: "Amara Okafor" } } },
       { title: "Tell them about you", text: "Add a short note about why you want to join.", target: "why", set: { why: { value: "I want to grow in mathematics." } } },
       { title: "Review", text: "Tap Review Application and check everything.", target: "review" },
-      { title: "Submit", text: "Tap Submit Application. You'll get a notification when the school reviews it.", screen: "review", target: "submit", set: { done: { open: true } } },
+      { title: "Submit", text: "Tap Submit Application. We email you a private link to follow your application. If you're accepted, the school's email has a link to set up your password.", screen: "review", target: "submit", set: { done: { open: true } } },
     ],
     troubleshoot: [
-      { problem: "It says Login Required", fix: "Sign up (or log in), then come back to the school's page. Your selections are kept." },
+      { problem: "The code didn't arrive", fix: "Check your spam folder. You can ask for a new code after a minute, up to five times an hour." },
+      { problem: "Where do I see what happened to my application?", fix: "Open the private link in your \"Application received\" email. It shows the status and, if there's a fee, how to pay it." },
       { problem: "I can't see any courses", fix: "The school hasn't published courses for applicants yet. Contact the school directly." },
     ],
     related: ["find-a-school", "accept-an-invite"],

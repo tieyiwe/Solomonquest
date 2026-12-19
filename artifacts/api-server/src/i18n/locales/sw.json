@@ -80,7 +80,9 @@
         "finalizing": "Linakamilishwa",
         "approved": "Limekubaliwa",
         "rejected": "Limekataliwa"
-      }
+      },
+      "status_link_intro": "Unaweza kufuatilia ombi lako wakati wowote kwenye ukurasa wake:",
+      "view_status": "Tazama ombi langu"
     },
     "password_reset": {
       "subject": "Badilisha nenosiri lako la SolomonQuest",
@@ -166,6 +168,23 @@
       "expires": "Kwa usalama wako kiungo hiki kinafanya kazi mara moja tu na kinaisha baada ya saa {{hours}}. Kikiisha, tumia \"Umesahau nenosiri?\" kwenye ukurasa wa kuingia.",
       "ignore": "Kama hukutarajia barua pepe hii, unaweza kuipuuza.",
       "role": "Msimamizi wa jukwaa"
+    },
+    "apply_code": {
+      "subject": "{{code}} ndiyo nambari yako ya kuomba kujiunga na {{school}}",
+      "heading": "Thibitisha anwani yako ya barua pepe",
+      "body": "Weka nambari hii kwenye ukurasa wa maombi ili kuthibitisha barua pepe yako na kuendelea na ombi lako kwa {{school}}.",
+      "expires": "Nambari hii inafanya kazi kwa dakika {{minutes}}.",
+      "ignore": "Hukuomba nambari hii? Unaweza kupuuza barua pepe hii: hakuna kinachotokea bila nambari hiyo."
+    },
+    "application_received": {
+      "subject": "Tumepokea ombi lako kwa {{school}}",
+      "heading": "Ombi limepokelewa",
+      "body": "Asante kwa kuomba kujiunga na {{school}}. Shule itakagua ombi lako na kukutumia barua pepe kukiwa na habari.",
+      "fee": "Shule hii inatoza ada ya maombi ya {{amount}}. Ukurasa wa ombi lako unaonyesha jinsi ya kuilipa.",
+      "status_intro": "Angalia hali ya ombi lako wakati wowote:",
+      "button": "Tazama ombi langu",
+      "no_account": "Bado huhitaji akaunti. Ukikubaliwa, tutakutumia kiungo cha kuweka nenosiri lako na kuingia.",
+      "private": "Kiungo hiki ni cha faragha: yeyote aliye nacho anaweza kuona hali ya ombi lako. Tafadhali usikishiriki."
     }
   },
   "tuition": {

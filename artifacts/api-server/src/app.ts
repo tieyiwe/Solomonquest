@@ -146,7 +146,13 @@ const EMAIL_SENDING_PATHS = [
   /^\/transcripts\/release\/?$/,
   /^\/agent\/execute-action\/?$/,
 ];
-const PUBLIC_SUBMISSION_PATHS = [/^\/applications\/?$/, /^\/school-requests\/?$/];
+const PUBLIC_SUBMISSION_PATHS = [/^\/applications\/?$/, /^\/guest-applications\/?$/, /^\/school-requests\/?$/];
+// Applying without an account (routes/applications.ts, apply-first-join.sql).
+// Per IP here; the per-email limits (one code a minute, five an hour, five
+// tries per code) are kept in the database so every instance shares them.
+const guestCodeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, message: tooMany });
+const guestVerifyLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: tooMany });
+const guestStatusLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 120, message: tooMany });
 const HEAVY_WORK_PATHS = [/^\/convert\//];
 
 // Request logging. Every log line is paid CPU + log volume on a
@@ -271,6 +277,9 @@ app.use("/api", limitWrites(emailSendingLimiter, EMAIL_SENDING_PATHS));
 app.use("/api", limitWrites(publicSubmissionLimiter, PUBLIC_SUBMISSION_PATHS));
 app.use("/api", limitWrites(heavyWorkLimiter, HEAVY_WORK_PATHS));
 app.use("/api", limitWrites(accountChangeLimiter, ACCOUNT_CHANGE_PATHS));
+app.use("/api", limitWrites(guestCodeLimiter, [/^\/guest-applications\/send-code\/?$/]));
+app.use("/api", limitWrites(guestVerifyLimiter, [/^\/guest-applications\/verify-code\/?$/]));
+app.use("/api", limitWrites(guestStatusLimiter, [/^\/guest-applications\/(status|fee-checkout(\/confirm)?)\/?$/]));
 
 // In production, never hand a raw database / PostgREST error to the client:
 // ~260 routes answer `{ error: error.message }`, which exposes table,

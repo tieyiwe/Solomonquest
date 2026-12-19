@@ -6,7 +6,7 @@ import { safeRedirectPath } from "@/lib/roleHome";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { supabase } from "@/lib/supabase";
+import { openedFromRecoveryLink, supabase } from "@/lib/supabase";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -44,6 +44,11 @@ export default function ResetPassword() {
     async function checkSession() {
       const { data } = await supabase.auth.getSession();
       const session = data.session;
+      // The set-up / reset link signed them in (its fragment is gone by now).
+      if (session && openedFromRecoveryLink) {
+        setIsValidSession(true);
+        return;
+      }
       // Supabase sets the session type to "recovery" when the user arrives via a reset link
       if (
         session &&
