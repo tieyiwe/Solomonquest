@@ -80,7 +80,9 @@
         "finalizing": "En finalisation",
         "approved": "Acceptée",
         "rejected": "Refusée"
-      }
+      },
+      "status_link_intro": "Vous pouvez suivre votre candidature à tout moment sur sa page :",
+      "view_status": "Voir ma candidature"
     },
     "password_reset": {
       "subject": "Réinitialisez votre mot de passe SolomonQuest",
@@ -166,6 +168,23 @@
       "expires": "Pour votre sécurité, ce lien ne fonctionne qu'une fois et expire dans {{hours}} heures. S'il a expiré, utilisez « Mot de passe oublié ? » sur la page de connexion.",
       "ignore": "Si vous n'attendiez pas ce message, vous pouvez l'ignorer.",
       "role": "Superviseur de la plateforme"
+    },
+    "apply_code": {
+      "subject": "{{code}} est votre code pour postuler à {{school}}",
+      "heading": "Confirmez votre adresse e-mail",
+      "body": "Saisissez ce code sur la page de candidature pour confirmer votre adresse e-mail et poursuivre votre candidature à {{school}}.",
+      "expires": "Le code est valable {{minutes}} minutes.",
+      "ignore": "Vous n'avez pas demandé ce code ? Ignorez cet e-mail : rien ne se passe sans lui."
+    },
+    "application_received": {
+      "subject": "Nous avons reçu votre candidature à {{school}}",
+      "heading": "Candidature reçue",
+      "body": "Merci d'avoir postulé à {{school}}. L'établissement va étudier votre candidature et vous écrira dès qu'il y aura du nouveau.",
+      "fee": "Cet établissement demande des frais de candidature de {{amount}}. La page de votre candidature explique comment les payer.",
+      "status_intro": "Consultez l'état de votre candidature à tout moment :",
+      "button": "Voir ma candidature",
+      "no_account": "Vous n'avez pas encore besoin de compte. Si vous êtes accepté, nous vous enverrons un lien pour créer votre mot de passe et vous connecter.",
+      "private": "Ce lien est personnel : toute personne qui l'a peut voir l'état de votre candidature. Ne le partagez pas."
     }
   },
   "tuition": {

@@ -315,6 +315,8 @@ export interface ApplicationStatusParams {
   schoolName: string;
   status: string;
   reason?: string;
+  /** A guest applicant's private status page (apply-first-join.sql). */
+  statusUrl?: string;
 }
 
 export async function sendApplicationStatusUpdate({
@@ -323,6 +325,7 @@ export async function sendApplicationStatusUpdate({
   schoolName,
   status,
   reason,
+  statusUrl,
   locale: l = DEFAULT_LOCALE,
 }: ApplicationStatusParams): Promise<void> {
   const subject = t(l, 'email.application.subject', { school: schoolName });
@@ -360,10 +363,78 @@ export async function sendApplicationStatusUpdate({
     ${statusBadge}
     ${reasonBlock}
     ${isApproved ? paragraph(t(l, 'email.application.welcome')) : ''}
+    ${statusUrl ? `${paragraph(t(l, 'email.application.status_link_intro'))}<div style="text-align:center;margin-bottom:16px;">${button(escapeHtml(statusUrl), t(l, 'email.application.view_status'))}</div>` : ''}
     ${paragraph(t(l, 'email.application.questions'))}
   `;
 
   await send(to, subject, baseLayout(subject, body, { locale: l }));
+}
+
+// ─── 3b. Applying without an account (apply-first-join.sql) ─────────────────
+
+export interface ApplicationCodeParams {
+  locale?: Locale;
+  to: string;
+  code: string;
+  schoolName: string;
+  expiresInMinutes: number;
+}
+
+/** The 6-digit code that confirms a guest applicant's email. Throws when it can't be sent. */
+export async function sendApplicationCodeEmail({ to, code, schoolName, expiresInMinutes, locale: l = DEFAULT_LOCALE }: ApplicationCodeParams): Promise<void> {
+  const tr = getTransporter();
+  if (!tr) throw new Error("Email is not set up on this platform (SMTP is not configured)");
+  const subject = t(l, 'email.apply_code.subject', { code, school: schoolName });
+  const school = escapeHtml(schoolName);
+  const body = `
+    ${heading(t(l, 'email.apply_code.heading'))}
+    ${paragraph(t(l, 'email.apply_code.body', { school: strong(school) }))}
+    <div style="margin:24px 0;text-align:center;">
+      <span style="display:inline-block;padding:14px 28px;background:#f4f1ea;border:1px solid #e4dccb;border-radius:8px;font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:bold;letter-spacing:8px;color:${PRIMARY};">${escapeHtml(code)}</span>
+    </div>
+    ${paragraph(t(l, 'email.apply_code.expires', { minutes: String(expiresInMinutes) }))}
+    ${paragraph(t(l, 'email.apply_code.ignore'))}
+  `;
+  const text = [
+    t(l, 'email.apply_code.heading'),
+    '',
+    t(l, 'email.apply_code.body', { school: schoolName }),
+    '',
+    code,
+    '',
+    t(l, 'email.apply_code.expires', { minutes: String(expiresInMinutes) }),
+    t(l, 'email.apply_code.ignore'),
+  ].join('\n');
+  await tr.sendMail({ from: FROM, to, subject, html: baseLayout(subject, body, { locale: l }), text });
+}
+
+export interface ApplicationReceivedParams {
+  locale?: Locale;
+  to: string;
+  studentName: string;
+  schoolName: string;
+  statusUrl: string;
+  /** Set when the school charges an application fee that is still due, e.g. "$25.00". */
+  feeAmount?: string | null;
+}
+
+/** "We received your application" with the private status link (guest applicants). */
+export async function sendApplicationReceivedEmail({ to, studentName, schoolName, statusUrl, feeAmount, locale: l = DEFAULT_LOCALE }: ApplicationReceivedParams): Promise<void> {
+  const subject = t(l, 'email.application_received.subject', { school: schoolName });
+  const school = escapeHtml(schoolName);
+  const body = `
+    ${heading(t(l, 'email.application_received.heading'))}
+    ${paragraph(greeting(l, studentName ? escapeHtml(studentName) : null))}
+    ${paragraph(t(l, 'email.application_received.body', { school: strong(school) }))}
+    ${feeAmount ? paragraph(t(l, 'email.application_received.fee', { amount: strong(escapeHtml(feeAmount)) })) : ''}
+    ${paragraph(t(l, 'email.application_received.status_intro'))}
+    <div style="text-align:center;margin-bottom:20px;">${button(escapeHtml(statusUrl), t(l, 'email.application_received.button'))}</div>
+    ${paragraph(t(l, 'email.application_received.no_account'))}
+    <div style="margin-top:20px;padding:14px 16px;background:#fff8e1;border-left:4px solid #f59e0b;border-radius:0 4px 4px 0;">
+      <p style="margin:0;color:#444444;font-size:13px;">${t(l, 'email.application_received.private')}</p>
+    </div>
+  `;
+  await send(to, subject, baseLayout(subject, body, { locale: l, headerTitle: school }));
 }
 
 // ─── 4. Password Reset ───────────────────────────────────────────────────────

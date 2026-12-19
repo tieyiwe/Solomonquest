@@ -470,7 +470,7 @@ export interface ApprovalOutcome {
  */
 export async function describeAdmission(app: Record<string, unknown>): Promise<AdmissionSummary> {
   const schoolId = app.school_id as string;
-  const applicantId = app.applicant_id as string;
+  const applicantId = (app.applicant_id as string | null) ?? null;
   const programId = (app.program_id as string | null) ?? null;
   const picked = await applicationCourseIds(app);
 
@@ -486,11 +486,14 @@ export async function describeAdmission(app: Record<string, unknown>): Promise<A
     : { data: [] as { id: string }[] };
   const candidateIds = Array.from(new Set([...picked, ...(programCourses ?? []).map((c) => c.id as string)]));
 
+  // A guest application (apply-first-join.sql) gets its account on approval:
+  // until it is attached, the applicant is who the application names.
+  const noAccount = Promise.resolve({ data: null });
   const [{ data: enrolled }, { data: profile }, { data: school }, { data: program }, { data: payment }] = await Promise.all([
-    candidateIds.length
+    candidateIds.length && applicantId
       ? supabaseAdmin.from("course_enrollments").select("course_id").eq("student_id", applicantId).eq("status", "active").in("course_id", candidateIds)
       : Promise.resolve({ data: [] as { course_id: string }[] }),
-    supabaseAdmin.from("profiles").select("id, first_name, last_name, email, role").eq("id", applicantId).maybeSingle(),
+    applicantId ? supabaseAdmin.from("profiles").select("id, first_name, last_name, email, role").eq("id", applicantId).maybeSingle() : noAccount,
     supabaseAdmin.from("schools").select("id, name").eq("id", schoolId).maybeSingle(),
     programId ? supabaseAdmin.from("programs").select("id, name").eq("id", programId).maybeSingle() : Promise.resolve({ data: null }),
     app.tuition_payment_id
@@ -508,9 +511,9 @@ export async function describeAdmission(app: Record<string, unknown>): Promise<A
     applicationId: app.id as string,
     status: app.status as string,
     student: {
-      id: applicantId,
-      name: p ? [p.first_name, p.last_name].filter(Boolean).join(" ") : "",
-      email: (p?.email as string | null) ?? null,
+      id: applicantId ?? "",
+      name: p ? [p.first_name, p.last_name].filter(Boolean).join(" ") : [app.applicant_first_name, app.applicant_last_name].filter(Boolean).join(" "),
+      email: (p?.email as string | null) ?? (app.applicant_email as string | null | undefined) ?? null,
       role: (p?.role as string | null) ?? null,
     },
     school: { id: schoolId, name: (school?.name as string | undefined) ?? "" },
@@ -530,7 +533,7 @@ export async function describeAdmission(app: Record<string, unknown>): Promise<A
       status: (app.congrats_email_status as "sent" | "failed" | null) ?? null,
       sentAt: (app.congrats_email_sent_at as string | null) ?? null,
       error: (app.congrats_email_error as string | null) ?? null,
-      to: (app.congrats_email_to as string | null) ?? (p?.email as string | null) ?? null,
+      to: (app.congrats_email_to as string | null) ?? (p?.email as string | null) ?? (app.applicant_email as string | null | undefined) ?? null,
       locale: (app.congrats_email_locale as string | null) ?? null,
       accountKind: (app.congrats_email_account_kind as "sign_in" | "set_up" | null) ?? null,
     },

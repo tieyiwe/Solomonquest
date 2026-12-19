@@ -1,0 +1,211 @@
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { supabaseAdmin } from "./supabase";
+import { logger } from "./logger";
+import { invalidateCachedProfile } from "./profileCache";
+
+/**
+ * Applying without an account (apply-first-join.sql).
+ *
+ * Someone without an account proves they own their email address with a
+ * 6-digit code we email them (our own mailer: no Supabase auth user exists
+ * until the school approves them). The code is stored only as an HMAC with a
+ * server secret, expires, allows a few wrong tries, and a successful check
+ * hands out a short-lived, single-use ticket that lets that email submit one
+ * application to that school.
+ *
+ * The application then gets a private status link. Its token is derived from
+ * the application id with the server secret (so later status emails can
+ * carry the same link) and only its SHA-256 is stored, for the lookup.
+ */
+
+export const GUEST_CODE_TTL_MINUTES = 15;
+export const GUEST_CODE_MAX_ATTEMPTS = 5;
+export const GUEST_CODE_RESEND_SECONDS = 60;
+export const GUEST_CODES_PER_EMAIL_PER_HOUR = 5;
+export const GUEST_TICKET_TTL_MINUTES = 60;
+export const GUEST_NAME_MAX = 100;
+
+const APP_URL = (process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com").replace(/\/+$/, "");
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** A plausible email address, trimmed and lower-cased, or null. */
+export function normalizeEmail(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const email = value.trim().toLowerCase();
+  if (email.length < 3 || email.length > 254 || !EMAIL_RE.test(email)) return null;
+  return email;
+}
+
+/** A first or last name: trimmed, single-spaced, 1-100 characters, no control characters. */
+export function cleanName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  // eslint-disable-next-line no-control-regex
+  const name = value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  if (!name || name.length > GUEST_NAME_MAX) return null;
+  return name;
+}
+
+let secretCache: string | null = null;
+function secret(): string {
+  if (!secretCache) {
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SVC_KEY;
+    secretCache =
+      process.env.APPLICATION_CODE_SECRET ||
+      (serviceKey ? `apply-first-join:${serviceKey}` : "") ||
+      randomBytes(32).toString("hex");
+  }
+  return secretCache;
+}
+
+const hmacHex = (msg: string) => createHmac("sha256", secret()).update(msg).digest("hex");
+export const sha256Hex = (value: string) => createHash("sha256").update(value).digest("hex");
+
+/** A fresh 6-digit code ("000000"-"999999"). */
+export function newCode(): string {
+  return String(randomInt(0, 1_000_000)).padStart(6, "0");
+}
+
+/** What is stored for a code: an HMAC bound to the email, never the code. */
+export function hashCode(email: string, code: string): string {
+  return hmacHex(`apply-code|${email}|${code}`);
+}
+
+/** Constant-time comparison of two hex digests. */
+export function sameDigest(a: string, b: string): boolean {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  return timingSafeEqual(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
+}
+
+/** The single-use ticket handed out once the code is verified. */
+export function newTicket(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+/** The private status-link token for an application (43 characters). */
+export function statusTokenFor(applicationId: string): string {
+  return createHmac("sha256", secret()).update(`apply-status|${applicationId}`).digest("base64url");
+}
+
+/** A token as it may arrive: 32-128 URL-safe characters. */
+export function isTokenShaped(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{32,128}$/.test(value);
+}
+
+/** The status page for a guest application. The token sits in the URL fragment, so it never reaches a server log. */
+export function statusUrlFor(applicationId: string): string {
+  return `${APP_URL}/applications/status#${statusTokenFor(applicationId)}`;
+}
+
+/** The short reference shown to the applicant and the school (the first 8 characters of the application id). */
+export function applicationReference(applicationId: string): string {
+  return String(applicationId).slice(0, 8).toUpperCase();
+}
+
+/** apply-first-join.sql hasn't run: the table or a guest column is missing. */
+export function guestSetupMissing(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  if (["42P01", "PGRST205", "42703", "PGRST204"].includes(err.code ?? "")) return true;
+  return /application_email_codes|applicant_email|applicant_first_name|applicant_last_name|applicant_locale|email_verified_at|status_token_hash/.test(err.message ?? "") &&
+    /does not exist|schema cache|Could not find/i.test(err.message ?? "");
+}
+
+export const GUEST_SETUP_ERROR = {
+  code: "guest_applications_unavailable",
+  error: "Applying without an account isn't set up on this platform yet. Sign in to apply, or ask the school for an invitation.",
+};
+
+export interface AccountMatch {
+  id: string;
+  role: string | null;
+  school_id: string | null;
+  email: string | null;
+  first_name: string | null;
+  last_name: string | null;
+}
+
+/** The account (profile) with this email address, compared case-insensitively, if any. */
+export async function findAccountByEmail(email: string): Promise<AccountMatch | null> {
+  const wanted = email.trim().toLowerCase();
+  // "_" and "%" are LIKE wildcards: candidates are compared exactly below.
+  const { data, error } = await supabaseAdmin
+    .from("profiles")
+    .select("id, role, school_id, email, first_name, last_name")
+    .ilike("email", wanted)
+    .limit(20);
+  if (error) throw new Error(error.message);
+  const match = (data ?? []).find((p) => String(p.email ?? "").trim().toLowerCase() === wanted);
+  return (match as AccountMatch | undefined) ?? null;
+}
+
+/**
+ * The applicant's account: creates the Supabase auth user (unconfirmed, no
+ * password: the congratulations email's set-up link confirms the email and
+ * sets the password) with its profile, or returns the existing account when
+ * that email already has one (another approval may have just created it).
+ */
+export async function ensureApplicantAccount(input: {
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  locale: string | null;
+}): Promise<{ id: string; created: boolean }> {
+  const existing = await findAccountByEmail(input.email);
+  if (existing) return { id: existing.id, created: false };
+
+  const firstName = input.firstName ?? "";
+  const lastName = input.lastName ?? "";
+  const { data, error } = await supabaseAdmin.auth.admin.createUser({
+    email: input.email,
+    email_confirm: false,
+    user_metadata: { first_name: firstName, last_name: lastName, full_name: `${firstName} ${lastName}`.trim() },
+  });
+  let id = data?.user?.id ?? null;
+  if (error || !id) {
+    if (/already (been )?registered|already exists|email_exists/i.test(`${error?.message ?? ""} ${(error as { code?: string } | null)?.code ?? ""}`)) {
+      // Created a moment ago by a concurrent approval: its profile follows the auth user.
+      for (let i = 0; i < 5; i++) {
+        const again = await findAccountByEmail(input.email);
+        if (again) return { id: again.id, created: false };
+        await new Promise((r) => setTimeout(r, 200 * (i + 1)));
+      }
+    }
+    throw new Error(typeof error?.message === "string" && error.message ? error.message : "The account could not be created");
+  }
+
+  // The sign-up trigger makes the profile; make sure it is there and carries
+  // the name and email the applicant gave (and their language, when i18n.sql has run).
+  const { data: profile } = await supabaseAdmin.from("profiles").select("id, first_name, last_name, email").eq("id", id).maybeSingle();
+  if (!profile) {
+    const { error: insertError } = await supabaseAdmin.from("profiles").insert({ id, first_name: firstName, last_name: lastName, email: input.email });
+    if (insertError) logger.warn({ err: insertError.message }, "[guest-applications] profile insert after createUser failed");
+  } else {
+    const patch: Record<string, unknown> = {};
+    if (!profile.first_name && firstName) patch.first_name = firstName;
+    if (!profile.last_name && lastName) patch.last_name = lastName;
+    if (!profile.email) patch.email = input.email;
+    if (Object.keys(patch).length) await supabaseAdmin.from("profiles").update(patch).eq("id", id);
+  }
+  if (input.locale) {
+    const { error: localeError } = await supabaseAdmin.from("profiles").update({ locale: input.locale }).eq("id", id);
+    if (localeError) logger.info({ err: localeError.message }, "[guest-applications] language not saved on the new profile (run i18n.sql?)");
+  }
+  invalidateCachedProfile(id);
+  return { id, created: true };
+}
+
+/** Deletes a just-created account again (the approval it was made for was undone). */
+export async function deleteNewAccount(id: string): Promise<void> {
+  try {
+    await supabaseAdmin.auth.admin.deleteUser(id);
+  } catch (err) {
+    logger.warn({ err }, "[guest-applications] could not remove an account made for an approval that was undone");
+  }
+}
+
+/** Old codes are only kept for the hourly limit: drop the ones from before yesterday. */
+export async function pruneOldCodes(): Promise<void> {
+  const cutoff = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString();
+  const { error } = await supabaseAdmin.from("application_email_codes").delete().lt("created_at", cutoff);
+  if (error && !guestSetupMissing(error)) logger.warn({ err: error.message }, "[guest-applications] could not prune old codes");
+}

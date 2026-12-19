@@ -80,7 +80,9 @@
         "finalizing": "En finalización",
         "approved": "Aprobada",
         "rejected": "Rechazada"
-      }
+      },
+      "status_link_intro": "Puedes seguir tu solicitud en cualquier momento en su página:",
+      "view_status": "Ver mi solicitud"
     },
     "password_reset": {
       "subject": "Restablezca su contraseña de SolomonQuest",
@@ -166,6 +168,23 @@
       "expires": "Por seguridad, este enlace funciona una sola vez y caduca en {{hours}} horas. Si ha caducado, usa \"¿Olvidaste tu contraseña?\" en la página de inicio de sesión.",
       "ignore": "Si no esperabas este correo, puedes ignorarlo.",
       "role": "Supervisor de la plataforma"
+    },
+    "apply_code": {
+      "subject": "{{code}} es tu código para postularte a {{school}}",
+      "heading": "Confirma tu correo electrónico",
+      "body": "Introduce este código en la página de solicitud para confirmar tu correo y continuar tu solicitud a {{school}}.",
+      "expires": "El código sirve durante {{minutes}} minutos.",
+      "ignore": "¿No pediste este código? Puedes ignorar este correo: no pasa nada sin él."
+    },
+    "application_received": {
+      "subject": "Hemos recibido tu solicitud a {{school}}",
+      "heading": "Solicitud recibida",
+      "body": "Gracias por postularte a {{school}}. La escuela revisará tu solicitud y te escribirá cuando haya novedades.",
+      "fee": "Esta escuela cobra una tarifa de solicitud de {{amount}}. La página de tu solicitud explica cómo pagarla.",
+      "status_intro": "Consulta el estado de tu solicitud cuando quieras:",
+      "button": "Ver mi solicitud",
+      "no_account": "Todavía no necesitas una cuenta. Si te aceptan, te enviaremos un enlace para crear tu contraseña e iniciar sesión.",
+      "private": "Este enlace es personal: cualquiera que lo tenga puede ver el estado de tu solicitud. No lo compartas."
     }
   },
   "tuition": {
