@@ -41,7 +41,7 @@
         { "action": "Chagua rangi kuu na ya msisitizo, fonti na mtindo wa vitufe.", "where": "Mipangilio > Utambulisho > Rangi na fonti" },
         { "action": "Si lazima: ongeza slaidi kwenye Bango kuu (kwa mfano zenye kitufe cha Omba sasa) na ujaze Sehemu, Tangazo na Mitandao na viungo.", "where": "Mipangilio > Utambulisho > Bango kuu" },
         { "action": "Gusa Onyesho la moja kwa moja kukagua ukurasa wa umma, kisha Hifadhi utambulisho." },
-        { "action": "Shule yako pia hupata slaidi yake katika onyesho la slaidi kwenye ukurasa wa mwanzo wa SolomonQuest. Inaonyesha nembo yako, jina la shule, kauli mbiu na rangi kuu, na beji ya Mpya kwa siku zake 60 za kwanza, kwa hiyo jaza hivi.", "tip": "Shule zinazotumika pekee ndizo huonyeshwa, mpya kwanza. Bila nembo slaidi huonyesha herufi zako za mwanzo, na bila kauli mbiu sentensi ya kawaida." },
+        { "action": "Shule yako pia hupata slaidi yake katika onyesho la slaidi kwenye ukurasa wa mwanzo wa SolomonQuest. Inaonyesha nembo yako, picha ya kwanza ya Bango kuu lako kama mandharinyuma, jina la shule, kauli mbiu na rangi kuu, na beji ya Mpya kwa siku zake 60 za kwanza, kwa hiyo jaza hivi.", "tip": "Shule zinazotumika pekee ndizo huonyeshwa, mpya kwanza. Bila nembo slaidi huonyesha herufi zako za mwanzo, na bila kauli mbiu sentensi ya kawaida." },
         { "action": "Kutumia kikoa chako (kama shule.ac.tz), fungua Kikoa maalum, kiandike na utume. Kikishaidhinishwa, ongeza rekodi za DNS zinazoonyeshwa na usubiri Kimeunganishwa.", "where": "Mipangilio > Utambulisho > Kikoa maalum", "warning": "Nakili kila rekodi ya DNS kama ilivyo. Mabadiliko ya DNS yanaweza kuchukua saa kadhaa." }
       ],
       "done": [

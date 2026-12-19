@@ -19,11 +19,22 @@ const router: IRouter = Router();
 // Public directory (home page, "join a school"): only what those pages show.
 // It used to return every column (owner id, custom CSS, custom domain,
 // assignment routing, branding JSON) for every school to anyone.
+function publicBannerUrl(s: Record<string, unknown>): string | null {
+  const isHttps = (u: unknown): u is string => typeof u === "string" && /^https:\/\//i.test(u) && u.length <= 2048;
+  if (isHttps(s.banner_url)) return s.banner_url;
+  const slides = Array.isArray(s.banner_slides) ? s.banner_slides : [];
+  for (const slide of slides) {
+    const url = (slide as { image_url?: unknown } | null)?.image_url;
+    if (isHttps(url)) return url;
+  }
+  return null;
+}
+
 router.get("/schools", async (_req, res): Promise<void> => {
   try {
     const { data, error } = await supabaseAdmin
       .from("schools")
-      .select("id, name, slug, logo_url, primary_color, tagline, is_active, applications_open, default_locale, created_at, banner_url")
+      .select("id, name, slug, logo_url, primary_color, tagline, is_active, applications_open, default_locale, created_at, banner_url, banner_slides")
       .eq("is_active", true)
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
@@ -44,6 +55,11 @@ router.get("/schools", async (_req, res): Promise<void> => {
         primary_color: s.primary_color ?? null,
         primaryColor: s.primary_color ?? null,
         tagline: s.tagline ?? null,
+        // The home page slideshow shows each school's banner; it was read
+        // here but left out of the reply, so banners never appeared. Schools
+        // set their banner as Hero Banner slides (Branding), so the first
+        // slide's image is used when there is no banner_url.
+        bannerUrl: publicBannerUrl(s),
         isActive: s.is_active,
         applicationsOpen: s.applications_open ?? false,
         defaultLocale: s.default_locale ?? null,

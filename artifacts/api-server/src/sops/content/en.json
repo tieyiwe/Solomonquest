@@ -52,7 +52,7 @@
         { "action": "Choose your primary and accent colours, fonts and button style.", "where": "Settings > Branding > Colors & Fonts" },
         { "action": "Optional: add slides on Hero Banner (for example with an Apply Now button) and fill in Sections, Announcement and Social & Links.", "where": "Settings > Branding > Hero Banner" },
         { "action": "Tap Preview Live to check your public page, then tap Save Branding." },
-        { "action": "Your school also gets its own slide in the slideshow on the SolomonQuest home page. It shows your logo, school name, tagline and primary colour, with a New badge for its first 60 days, so fill these in.", "tip": "Only active schools are shown, newest first. Without a logo the slide shows your initials, and without a tagline a standard sentence." },
+        { "action": "Your school also gets its own slide in the slideshow on the SolomonQuest home page. It shows your logo, the first image of your Hero Banner as its background, your school name, tagline and primary colour, with a New badge for its first 60 days, so fill these in.", "tip": "Only active schools are shown, newest first. Without a logo the slide shows your initials, and without a tagline a standard sentence." },
         { "action": "To use your own domain (like school.edu), open Custom Domain, enter it and submit. Once it is approved, add the DNS records shown and wait for Connected.", "where": "Settings > Branding > Custom Domain", "warning": "Copy each DNS record exactly. DNS changes can take a few hours to work." }
       ],
       "done": [
