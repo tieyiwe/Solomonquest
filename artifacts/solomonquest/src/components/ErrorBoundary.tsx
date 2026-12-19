@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
+import { t } from "@/i18n";
 
 const RELOAD_FLAG = "sq_chunk_reload_at";
 const RELOAD_COOLDOWN_MS = 10_000;
@@ -50,13 +51,13 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="min-h-screen flex items-center justify-center p-4">
           <div className="text-center max-w-sm">
-            <h1 className="text-xl font-semibold text-gray-900 mb-2">Something went wrong</h1>
+            <h1 className="text-xl font-semibold text-foreground mb-2">{t("system.error.title")}</h1>
             <p className="text-sm text-muted-foreground mb-6">
-              This page couldn't load. This can happen after an app update — please refresh to continue.
+              {t("system.error.body")}
             </p>
             <Button onClick={this.handleReload}>
               <RefreshCw className="mr-2 h-4 w-4" />
-              Refresh Page
+              {t("system.error.refresh")}
             </Button>
           </div>
         </div>

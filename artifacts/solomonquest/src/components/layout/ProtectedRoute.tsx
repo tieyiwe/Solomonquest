@@ -18,12 +18,17 @@ export function ProtectedRoute({
       setLocation("/auth/login");
     } else if (!isLoading && user && allowedRoles && !allowedRoles.includes(user.role || "")) {
       // If user is logged in but doesn't have the right role, redirect to their dashboard
-      if (user.role === "admin" || user.role === "super_admin") {
+      if (user.role === "platform_supervisor") {
+        // No school dashboard: the platform console is their only home.
+        setLocation("/super_admin");
+      } else if (user.role === "admin" || user.role === "super_admin") {
         setLocation("/dashboard/admin");
       } else if (user.role === "teacher") {
         setLocation("/dashboard/teacher");
       } else if (user.role === "student" || user.role === "staff") {
         setLocation("/dashboard/student");
+      } else if (user.role === "parent") {
+        setLocation("/dashboard/parent");
       } else {
         setLocation("/");
       }

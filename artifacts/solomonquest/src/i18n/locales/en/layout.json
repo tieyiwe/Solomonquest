@@ -1,0 +1,102 @@
+{
+  "adminPanel": "Admin Panel",
+  "adminNavigation": "Admin navigation",
+  "mainNavigation": "Main navigation",
+  "navigation": "Navigation",
+  "openNavigation": "Open navigation menu",
+  "openMenu": "Open menu",
+  "primary": "Primary",
+  "more": "More",
+  "moreNavigation": "More navigation options",
+  "signOut": "Sign Out",
+  "signOutAria": "Sign out",
+  "poweredBy": "Powered by TIBLOGICS",
+  "help": "Help",
+  "dashboard": "Dashboard",
+  "teacherDashboard": "Teacher Dashboard",
+  "studentDashboard": "Student Dashboard",
+  "noCoursesAssigned": "No courses assigned",
+  "noCoursesEnrolled": "No courses enrolled",
+  "notifications": "Notifications",
+  "notificationsUnread_one": "Notifications, {{count}} unread",
+  "notificationsUnread_other": "Notifications, {{count}} unread",
+  "user": "User",
+  "userMenu": "User menu",
+  "openAccountMenu": "Open account menu",
+  "myProfile": "My Profile",
+  "editProfile": "Edit Profile",
+  "idLabel": "ID:",
+  "notificationSettings": "Notification Settings",
+  "notificationPreferences": "Notification Preferences",
+  "schoolSettings": "School Settings",
+  "switchSchool": "Switch School",
+  "theme": {
+    "appearance": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "roles": {
+    "super_admin": "Super Admin",
+    "admin": "Admin",
+    "teacher": "Teacher",
+    "student": "Student",
+    "parent": "Parent",
+    "staff": "Staff",
+    "platform_supervisor": "Platform Supervisor"
+  },
+  "impersonation": {
+    "viewingAs": "Viewing as {{name}} ({{role}})",
+    "returning": "Returning…",
+    "return": "Return to My Account"
+  },
+  "switcher": {
+    "description": "Switch between schools you have an account at.",
+    "switchFailed": "Failed to switch school",
+    "enterCredentials": "Enter your email and password",
+    "loginFailed": "Failed to log in",
+    "forget": "Forget this school on this device",
+    "noneLinked": "No other schools linked on this device yet.",
+    "loginAnother": "Log in to another school",
+    "email": "Email",
+    "password": "Password",
+    "remember": "Remember this school on this device — switch instantly next time",
+    "loginSwitch": "Log In & Switch"
+  },
+  "testMode": {
+    "switchFailed": "Failed to switch profile",
+    "tooltip": "Test Mode: switch into another account for testing",
+    "switchProfile": "Switch Profile",
+    "title": "Switch Profile (Test Mode)",
+    "searchPlaceholder": "Search by name...",
+    "noUsers": "No users found."
+  },
+  "bell": {
+    "newNotification": "New notification",
+    "newMessage": "New message: {{subject}}",
+    "loadNotificationsFailed": "Failed to load notifications",
+    "loadMessagesFailed": "Failed to load messages",
+    "markReadFailed": "Failed to mark as read",
+    "markAllRead": "Mark all read",
+    "messages": "Messages",
+    "noNotifications": "No notifications",
+    "viewAll": "View all notifications",
+    "noUnreadMessages": "No unread messages",
+    "openInbox": "Open inbox",
+    "preferences": "Notification preferences"
+  },
+  "time": {
+    "justNow": "Just now",
+    "minAgo_one": "{{count}} min ago",
+    "minAgo_other": "{{count}} min ago",
+    "hoursAgo_one": "{{count}}h ago",
+    "hoursAgo_other": "{{count}}h ago",
+    "daysAgo_one": "{{count}} days ago",
+    "daysAgo_other": "{{count}} days ago"
+  },
+  "dock": {
+    "label": "Quick tools",
+    "hide": "Tuck the quick tools away",
+    "show": "Show Notes and Sol"
+  }
+}

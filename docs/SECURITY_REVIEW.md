@@ -1,0 +1,90 @@
+# Security review checklist
+
+Run through this before every launch and every large feature (CLAUDE.md,
+security rule 5). Write the answer to each line in the pull request or the
+report; "n/a" needs a reason. Prove findings with a failing test first.
+
+## 1. The attacker who belongs to two schools
+
+An account can be a student at Alpha and an admin at Beta, a teacher in
+both, or a parent linked by one school to a child at another.
+
+- [ ] Every check on **another person** ("is this a student of my school?")
+      uses `schoolRoleOf` / `schoolRolesOf` / `otherSchoolsOf`
+      (`artifacts/api-server/src/lib/tenant.ts`), never `profiles.school_id`
+      or `profiles.role`. `node artifacts/api-server/scripts/tenant-check.mjs` passes.
+- [ ] Every check on **the caller** acts in their active school only
+      (`callerHasSchoolRole` / `requireSchoolRole` / `assertSameSchool`); a
+      school id sent in the request is compared with the caller's.
+- [ ] What a school reads about a person is scoped to **that school**:
+      courses, grades, attendance, payments, parents, shares, reports. A
+      student of two schools must not show one school's records to the other.
+- [ ] Anything that hands out a session or a credential (View as, Test Mode,
+      set-up links, password resets) refuses someone who also belongs to
+      another school, and the school owner.
+- [ ] Removing or demoting someone takes away everything they had in that
+      school (memberships, course teacher of record, test mode).
+- [ ] The awkward accounts in `tests/realstack/suites/tenant` tried every
+      new route (`pnpm test:security`).
+
+## 2. Owner / admin escalation
+
+- [ ] Nobody but a super admin grants super admin or platform supervisor, or
+      acts on one.
+- [ ] Another admin can't demote, delete, view as, or reset the school owner;
+      ownership only moves by the owner's transfer.
+- [ ] A platform supervisor with only the default permission gets no 2xx
+      outside it (the `rc` supervisor sweep).
+- [ ] Test Mode and View as never reach a higher role than allowed, or
+      another school.
+
+## 3. Rate limits and lockouts
+
+- [ ] New write routes that send e-mail, take public submissions or do heavy
+      work are in the matching limiter list in `app.ts`.
+- [ ] Limits are keyed so that an attacker can't use up someone else's budget
+      (a forged token naming a victim's id must not lock the victim out).
+- [ ] Password re-checks and codes are limited per account across IPs, and
+      concurrent attempts can't exceed the limit.
+
+## 4. No raw database errors to the browser
+
+- [ ] Error responses say what to do, never `error.message` from Postgres /
+      PostgREST (table names, constraint names, SQL). Log the detail with
+      `req.log` / `logger` instead.
+- [ ] No stack traces in responses (the `attacks` suite checks error bodies).
+
+## 5. RLS and grants
+
+- [ ] New tables: RLS on, no grants to `anon` / `authenticated` unless the
+      browser must read them (rls-lockdown.sql convention); the `rls` suite
+      covers them.
+- [ ] Storage buckets and realtime publications only expose what the
+      browser needs.
+
+## 6. SECURITY DEFINER functions
+
+- [ ] `set search_path = public, pg_temp`.
+- [ ] `revoke execute ... from public, anon, authenticated` unless clients
+      must call them.
+- [ ] They check who is asking when clients can call them.
+
+## 7. Migrations and verify coverage
+
+- [ ] Every new root `*.sql` is idempotent, listed in
+      `tests/realstack/order.txt`, and has rows in `verify-migrations.sql`
+      (`to_regclass()` / `to_regprocedure()`).
+- [ ] `node scripts/verify-coverage-check.mjs` passes.
+
+## 8. No unused routes
+
+- [ ] `node artifacts/api-server/scripts/unused-routes-check.mjs` passes: a
+      route the web app doesn't call is deleted, or allow-listed with its real
+      caller (cron, webhook, health check, e-mail link, maintenance tool).
+
+## 9. Before deploying
+
+- [ ] `.github/workflows/checks.yml` is green (build, typecheck baseline,
+      i18n/help/SOP/video checks, verify coverage, tenant check, unused
+      routes, real-stack security suites).
+- [ ] The owner has the SQL files to run, in order, and the deploy commands.

@@ -1,0 +1,23 @@
+{
+  "notFound": {
+    "docTitle": "Página não encontrada | SolomonQuest",
+    "eyebrow": "Página não encontrada",
+    "title": "Esta página não está aqui.",
+    "body": "O link pode estar desatualizado ou digitado errado. Se você procurava uma escola, confirme o endereço com ela."
+  },
+  "error": {
+    "title": "Algo deu errado",
+    "body": "Esta página não carregou. Isso pode acontecer depois de uma atualização do app — atualize a página para continuar.",
+    "refresh": "Atualizar página"
+  },
+  "install": {
+    "title": "Instale o SolomonQuest",
+    "body": "Acesso rápido pela tela inicial.",
+    "install": "Instalar",
+    "dismiss": "Dispensar",
+    "iosBody": "Adicione à Tela de Início para abrir como um app.",
+    "iosStep1": "Toque no botão Compartilhar na barra do Safari.",
+    "iosStep2": "Escolha “Adicionar à Tela de Início” e depois Adicionar.",
+    "menuItem": "Instalar app"
+  }
+}

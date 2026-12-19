@@ -1,0 +1,150 @@
+import { supabaseAdmin } from "./supabase";
+import { logger } from "./logger";
+import { invalidateCachedProfile } from "./profileCache";
+
+/**
+ * School memberships (school-memberships.sql): one account can belong to
+ * several schools, with a role in each. profiles.school_id / profiles.role
+ * remain the ACTIVE school and role that every route scopes by; this module
+ * keeps the membership rows in step and switches the active school.
+ *
+ * Every function here tolerates the table not existing yet (the migration
+ * not run): the caller's single profile school then acts as their only
+ * membership, exactly as before.
+ */
+
+export const MEMBERSHIP_ROLES = ["admin", "teacher", "staff", "student", "parent"] as const;
+export type MembershipRole = (typeof MEMBERSHIP_ROLES)[number];
+
+export function isMembershipRole(role: unknown): role is MembershipRole {
+  return typeof role === "string" && (MEMBERSHIP_ROLES as readonly string[]).includes(role);
+}
+
+export interface Membership {
+  schoolId: string;
+  role: MembershipRole;
+  createdAt: string | null;
+}
+
+function missingTable(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  return err.code === "42P01" || err.code === "PGRST205" || /school_memberships/.test(err.message ?? "") && /does not exist|schema cache|Could not find/i.test(err.message ?? "");
+}
+
+let warnedMissing = false;
+function warnMissing(): void {
+  if (warnedMissing) return;
+  warnedMissing = true;
+  logger.warn("[memberships] school_memberships table missing: run school-memberships.sql. Falling back to one school per account.");
+}
+
+/**
+ * Adds (or updates the role of) a membership. Never touches the person's
+ * active school. Returns false when the table is missing or the write failed
+ * (logged; callers treat memberships as best-effort on top of the profile).
+ */
+export async function upsertMembership(userId: string, schoolId: string, role: string | null | undefined): Promise<boolean> {
+  if (!userId || !schoolId || !isMembershipRole(role)) return false;
+  const { error } = await supabaseAdmin
+    .from("school_memberships")
+    .upsert({ user_id: userId, school_id: schoolId, role }, { onConflict: "user_id,school_id" });
+  if (error) {
+    if (missingTable(error)) warnMissing();
+    else logger.error({ err: error.message, userId, schoolId }, "[memberships] upsert failed");
+    return false;
+  }
+  return true;
+}
+
+/** Adds a membership only if the person has none for that school (keeps an existing role). */
+export async function ensureMembership(userId: string, schoolId: string, role: MembershipRole): Promise<boolean> {
+  if (!userId || !schoolId) return false;
+  const { error } = await supabaseAdmin
+    .from("school_memberships")
+    .upsert({ user_id: userId, school_id: schoolId, role }, { onConflict: "user_id,school_id", ignoreDuplicates: true });
+  if (error) {
+    if (missingTable(error)) warnMissing();
+    else logger.error({ err: error.message, userId, schoolId }, "[memberships] ensure failed");
+    return false;
+  }
+  return true;
+}
+
+/** The person's memberships. With the table missing: their profile school, if any. */
+export async function listMemberships(userId: string): Promise<Membership[]> {
+  const { data, error } = await supabaseAdmin
+    .from("school_memberships")
+    .select("school_id, role, created_at")
+    .eq("user_id", userId);
+  if (error) {
+    if (!missingTable(error)) throw new Error(error.message);
+    warnMissing();
+    const { data: p } = await supabaseAdmin.from("profiles").select("school_id, role").eq("id", userId).maybeSingle();
+    return p?.school_id && isMembershipRole(p.role) ? [{ schoolId: p.school_id as string, role: p.role, createdAt: null }] : [];
+  }
+  return ((data ?? []) as { school_id: string; role: string; created_at: string | null }[])
+    .filter((r) => isMembershipRole(r.role))
+    .map((r) => ({ schoolId: r.school_id, role: r.role as MembershipRole, createdAt: r.created_at ?? null }));
+}
+
+/** The person's membership in one school, or null. */
+export async function getMembership(userId: string, schoolId: string): Promise<Membership | null> {
+  const all = await listMemberships(userId);
+  return all.find((m) => m.schoolId === schoolId) ?? null;
+}
+
+/**
+ * Makes `schoolId` the person's active school, with the role their
+ * membership there gives them. The caller has already checked the
+ * membership. Invalidates the auth profile cache so the very next request is
+ * scoped to the new school.
+ */
+export async function setActiveSchool(userId: string, schoolId: string, role: MembershipRole): Promise<void> {
+  const { error } = await supabaseAdmin.from("profiles").update({ school_id: schoolId, role }).eq("id", userId);
+  invalidateCachedProfile(userId);
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Removes one membership. When it was the person's active school, they are
+ * moved to another of their schools (first by name), or left without a
+ * school if it was their only one. Returns the school they are now active in.
+ */
+export async function removeMembership(userId: string, schoolId: string): Promise<string | null> {
+  const { error } = await supabaseAdmin.from("school_memberships").delete().eq("user_id", userId).eq("school_id", schoolId);
+  if (error && !missingTable(error)) throw new Error(error.message);
+  await unassignFromSchoolCourses(userId, schoolId);
+  const { data: p } = await supabaseAdmin.from("profiles").select("school_id, role").eq("id", userId).maybeSingle();
+  if (p?.school_id && p.school_id !== schoolId) return p.school_id as string;
+  const rest = error ? [] : await listMemberships(userId);
+  if (rest.length > 0) {
+    const { data: schools } = await supabaseAdmin.from("schools").select("id, name").in("id", rest.map((m) => m.schoolId));
+    const byName = new Map(((schools ?? []) as { id: string; name: string }[]).map((s) => [s.id, s.name ?? ""]));
+    rest.sort((a, b) => (byName.get(a.schoolId) ?? "").localeCompare(byName.get(b.schoolId) ?? ""));
+    await setActiveSchool(userId, rest[0].schoolId, rest[0].role);
+    return rest[0].schoolId;
+  }
+  if (p?.school_id === schoolId) {
+    await supabaseAdmin.from("profiles").update({ school_id: null }).eq("id", userId);
+  }
+  invalidateCachedProfile(userId);
+  return null;
+}
+
+/**
+ * Takes the person off as teacher of record of this school's courses. Course
+ * access checks trust courses.teacher_id wherever the teacher is working, so
+ * someone removed from a school (or no longer staff there) who stays the
+ * teacher of its courses would keep its rosters, grades and attendance while
+ * active in another school. Deleting an account does the same (purge_user
+ * clears "done by" links). Logged, not thrown: the membership change stands.
+ */
+export async function unassignFromSchoolCourses(userId: string, schoolId: string): Promise<void> {
+  const { error } = await supabaseAdmin.from("courses").update({ teacher_id: null }).eq("school_id", schoolId).eq("teacher_id", userId);
+  if (error) logger.error({ err: error.message, userId, schoolId }, "[memberships] unassign from courses failed");
+}
+
+/** Ids of the schools the person administers (admin membership). */
+export async function adminSchoolIds(userId: string): Promise<string[]> {
+  return (await listMemberships(userId)).filter((m) => m.role === "admin").map((m) => m.schoolId);
+}

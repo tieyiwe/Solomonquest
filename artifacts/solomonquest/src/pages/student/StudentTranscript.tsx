@@ -1,6 +1,9 @@
 import { useAuth } from "@/contexts/AuthContext";
+import { SafeImage } from "@/components/common/SafeImage";
+import { supabase } from "@/lib/supabase";
 import { StudentLayout } from "@/components/layout/StudentLayout";
 import { useQuery } from "@tanstack/react-query";
+import { useGetMySchool } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -15,10 +18,14 @@ import {
   Clock,
   TrendingUp,
   ArrowLeft,
+  ShieldCheck,
 } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
+import { formatDateLong, formatNumber } from "@/i18n/format";
+import { TranscriptSharePanel } from "@/components/transcript/TranscriptSharePanel";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -39,12 +46,30 @@ interface TranscriptCourse {
   teacherName: string | null;
   assignments: TranscriptAssignment[];
   courseAverage: number | null;
+  academicPercent?: number | null;
+  attendancePercent?: number | null;
+  attendanceWeightPercent?: number;
+  letterGrade?: string | null;
+  /** Permanently deleted course: the grade kept when it was deleted (read-only). */
+  archived?: boolean;
+  programName?: string | null;
+  /** A grade from before the school used SolomonQuest (imported or added by an admin). */
+  priorRecord?: boolean;
+  sourceInstitution?: string | null;
+  note?: string | null;
+  credits?: number | null;
+  completed?: boolean;
+  /** GPA points the API counted for this course (prior records: from the percent, else the letter). */
+  gpaPoints?: number | null;
 }
 
 interface TranscriptData {
   studentName: string;
   studentId: string;
   courses: TranscriptCourse[];
+  overallPercent?: number | null;
+  gpa?: number | null;
+  creditsEarned?: number;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -67,11 +92,11 @@ function calcCourseAverage(assignments: TranscriptAssignment[]): number | null {
 
 function gradeColor(pct: number | null) {
   if (pct == null) return "text-muted-foreground";
-  if (pct >= 90) return "text-green-600";
-  if (pct >= 80) return "text-blue-600";
-  if (pct >= 70) return "text-amber-600";
-  if (pct >= 60) return "text-orange-500";
-  return "text-red-600";
+  if (pct >= 90) return "text-success";
+  if (pct >= 80) return "text-primary";
+  if (pct >= 70) return "text-warning";
+  if (pct >= 60) return "text-warning";
+  return "text-destructive";
 }
 
 function letterGrade(pct: number | null): string {
@@ -84,29 +109,50 @@ function letterGrade(pct: number | null): string {
 }
 
 function gpaColor(gpa: number) {
-  if (gpa >= 3.5) return "text-green-600";
-  if (gpa >= 2.5) return "text-blue-600";
-  if (gpa >= 1.5) return "text-amber-600";
-  return "text-red-600";
+  if (gpa >= 3.5) return "text-success";
+  if (gpa >= 2.5) return "text-primary";
+  if (gpa >= 1.5) return "text-warning";
+  return "text-destructive";
 }
 
 async function fetchTranscript(studentId: string): Promise<TranscriptData> {
-  const res = await fetch(`/api/grading/transcript/${studentId}`, {
-    credentials: "include",
+  const { data: { session } } = await supabase.auth.getSession();
+  const res = await fetch(`/api/transcript/${studentId}`, {
+    headers: { Authorization: `Bearer ${session?.access_token ?? ""}` },
   });
   if (!res.ok) {
-    const err = await res.text().catch(() => "Unknown error");
-    throw new Error(`Failed to load transcript: ${res.status} ${err}`);
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.error ?? t("student.transcript.loadFailedStatus", { status: String(res.status) }));
   }
   return res.json();
 }
 
+/** A counted label with the number in bold ("<b>3</b> courses"); keys use {{n}} for the number. */
+function boldCount(key: string, count: number) {
+  const [before, after] = t(key, { count, n: "\u0000" }).split("\u0000");
+  return (
+    <>
+      {before}
+      <span className="font-medium text-foreground">{formatNumber(count)}</span>
+      {after}
+    </>
+  );
+}
+
 // ── Course Card ───────────────────────────────────────────────────────────────
+
+/** Colour for a letter-only prior record, from its base letter. */
+function letterColor(letter: string | null | undefined) {
+  const pct = { A: 95, B: 85, C: 75, D: 65, F: 0 }[(letter ?? "").charAt(0) as "A"] ?? null;
+  return gradeColor(pct);
+}
 
 function CourseTranscriptCard({ course }: { course: TranscriptCourse }) {
   const average = course.courseAverage ?? calcCourseAverage(course.assignments);
-  const gpa = average != null ? percentToGpa(average) : null;
-  const letter = letterGrade(average);
+  const gpa = course.gpaPoints !== undefined ? course.gpaPoints : average != null ? percentToGpa(average) : null;
+  // A prior record keeps the letter it was given (B+ stays B+).
+  const letter = course.priorRecord && course.letterGrade ? course.letterGrade : letterGrade(average);
+  const letterOnly = average == null && !!course.priorRecord && !!course.letterGrade;
   const gradedCount = course.assignments.filter((a) => a.grade != null).length;
 
   return (
@@ -119,14 +165,44 @@ function CourseTranscriptCard({ course }: { course: TranscriptCourse }) {
               {course.title}
             </CardTitle>
             <CardDescription className="mt-0.5">
-              {[course.code, course.term, course.teacherName ? `Instructor: ${course.teacherName}` : null]
+              {[
+                course.code,
+                course.term,
+                course.teacherName ? t("student.transcript.instructor", { name: course.teacherName }) : null,
+                course.archived
+                  ? course.programName
+                    ? t("student.transcript.archivedProgram", { program: course.programName })
+                    : t("student.transcript.archived")
+                  : null,
+                course.priorRecord
+                  ? course.sourceInstitution
+                    ? t("onboard.transcript.priorFrom", { school: course.sourceInstitution })
+                    : t("onboard.transcript.prior")
+                  : null,
+                course.priorRecord && course.credits != null
+                  ? t("onboard.transcript.credits", { count: course.credits })
+                  : null,
+              ]
                 .filter(Boolean)
                 .join(" • ")}
             </CardDescription>
+            {course.priorRecord && course.note && (
+              <p className="mt-1 text-xs text-muted-foreground italic">{course.note}</p>
+            )}
+            {course.priorRecord && course.completed === false && (
+              <Badge variant="outline" className="mt-1.5 text-xs text-muted-foreground">{t("onboard.transcript.notCompleted")}</Badge>
+            )}
           </div>
 
           <div className="text-right shrink-0">
-            {average != null ? (
+            {letterOnly ? (
+              <>
+                <div className={cn("text-2xl font-bold", letterColor(course.letterGrade))}>{course.letterGrade}</div>
+                {gpa != null && (
+                  <div className="text-xs text-muted-foreground">{t("student.transcript.gpa", { gpa: formatNumber(gpa, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</div>
+                )}
+              </>
+            ) : average != null ? (
               <>
                 <div className={cn("text-2xl font-bold", gradeColor(average))}>
                   {letter}
@@ -135,11 +211,11 @@ function CourseTranscriptCard({ course }: { course: TranscriptCourse }) {
                   {average}%
                 </div>
                 {gpa != null && (
-                  <div className="text-xs text-muted-foreground">GPA {gpa.toFixed(1)}</div>
+                  <div className="text-xs text-muted-foreground">{t("student.transcript.gpa", { gpa: formatNumber(gpa, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</div>
                 )}
               </>
             ) : (
-              <div className="text-sm text-muted-foreground italic">In Progress</div>
+              <div className="text-sm text-muted-foreground italic">{t("student.transcript.inProgress")}</div>
             )}
           </div>
         </div>
@@ -163,7 +239,7 @@ function CourseTranscriptCard({ course }: { course: TranscriptCourse }) {
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     {graded ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-green-500 shrink-0" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" />
                     ) : (
                       <Clock className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0" />
                     )}
@@ -181,7 +257,7 @@ function CourseTranscriptCard({ course }: { course: TranscriptCourse }) {
                       </>
                     ) : (
                       <Badge variant="outline" className="text-xs text-muted-foreground">
-                        {assignment.status === "submitted" ? "Pending" : "Not submitted"}
+                        {assignment.status === "submitted" ? t("student.course.pending") : t("student.transcript.notSubmitted")}
                       </Badge>
                     )}
                   </div>
@@ -189,14 +265,18 @@ function CourseTranscriptCard({ course }: { course: TranscriptCourse }) {
               );
             })}
           </div>
-          <div className="mt-2 pt-2 border-t flex items-center justify-between text-xs text-muted-foreground">
+          <div className="mt-2 pt-2 border-t flex items-center justify-between text-xs text-muted-foreground flex-wrap gap-1">
             <span>
-              {gradedCount} of {course.assignments.length} assignment
-              {course.assignments.length !== 1 ? "s" : ""} graded
+              {t("student.transcript.gradedOf", { graded: gradedCount, count: course.assignments.length })}
             </span>
+            {!!course.attendanceWeightPercent && course.attendancePercent != null && (
+              <span>
+                {t("student.transcript.attendance", { pct: course.attendancePercent, weight: course.attendanceWeightPercent })}
+              </span>
+            )}
             {average != null && (
               <span className={cn("font-semibold", gradeColor(average))}>
-                Course Average: {average}%
+                {t("student.transcript.courseAverage", { pct: average })}
               </span>
             )}
           </div>
@@ -208,8 +288,17 @@ function CourseTranscriptCard({ course }: { course: TranscriptCourse }) {
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
-export default function StudentTranscript() {
+interface StudentTranscriptProps {
+  /** When provided (admin/teacher viewing a specific student), overrides the current user. */
+  studentId?: string;
+  /** Set by the admin wrapper page — renders without StudentLayout's own chrome/back-link. */
+  bare?: boolean;
+}
+
+export function TranscriptDocument({ studentId: studentIdProp, bare }: StudentTranscriptProps) {
   const { user } = useAuth();
+  const studentId = studentIdProp ?? user?.id;
+  const { data: school } = useGetMySchool({ query: { enabled: !!user?.schoolId } });
 
   const {
     data: transcript,
@@ -217,15 +306,22 @@ export default function StudentTranscript() {
     isError,
     error,
   } = useQuery<TranscriptData, Error>({
-    queryKey: ["transcript", user?.id],
-    queryFn: () => fetchTranscript(user!.id),
-    enabled: !!user?.id,
+    queryKey: ["transcript", studentId],
+    queryFn: () => fetchTranscript(studentId!),
+    enabled: !!studentId,
     retry: 1,
   });
 
-  // Compute overall GPA from all courses that have a calculable average
+  // The API (lib/gradingEngine.ts's computeCourseGrade, blending
+  // assignments/quizzes/attendance) already returns the authoritative
+  // overall percent and GPA — only fall back to a client recompute if an
+  // older API response somehow doesn't include them.
   const gpaData = (() => {
     if (!transcript) return null;
+    if (transcript.gpa != null) {
+      // Letter-only prior records count in the GPA but have no percent.
+      return { overallPct: transcript.overallPercent ?? null, gpa: transcript.gpa };
+    }
     const averages = transcript.courses
       .map((c) => c.courseAverage ?? calcCourseAverage(c.assignments))
       .filter((v): v is number => v != null);
@@ -239,45 +335,74 @@ export default function StudentTranscript() {
     window.print();
   };
 
-  return (
-    <StudentLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/student">
-          <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
-          </button>
-        </Link>
+  const body = (
+    <div className="space-y-6 print:space-y-4 max-w-4xl mx-auto print:max-w-none">
+      {/* Header — hidden when printing */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+            <GraduationCap className="h-6 w-6 text-primary" />
+            {studentIdProp ? t("student.transcript.studentTitle") : t("student.transcript.myTitle")}
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            {school?.name ? `${school.name} — ` : ""}
+            {t("student.transcript.subtitle")}
+          </p>
+        </div>
+        <Button variant="outline" onClick={handlePrint} className="gap-2 self-start sm:self-auto">
+          <Printer className="h-4 w-4" />
+          {t("student.transcript.print")}
+        </Button>
       </div>
-      <div className="space-y-6 print:space-y-4">
-        {/* Header — hidden when printing */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <GraduationCap className="h-6 w-6 text-primary" />
-              My Transcript
-            </h1>
-            <p className="text-muted-foreground mt-1">
-              Your academic record across all enrolled courses.
+
+      {/* Official letterhead — shown on screen too, styled like a real document header */}
+      <div className="rounded-xl border-2 border-primary/15 bg-gradient-to-b from-primary/5 to-transparent px-6 py-5 print:border-b-2 print:border-black print:rounded-none print:bg-white print:px-0 print:pb-4">
+        <div className="flex items-center gap-4">
+          <SafeImage
+            src={school?.logoUrl || undefined}
+            alt={school?.name ?? t("student.transcript.schoolLogo")}
+            width={56}
+            height={56}
+            className="h-14 w-14 rounded-lg object-cover border shrink-0 print:h-12 print:w-12"
+            fallback={
+              <div className="h-14 w-14 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 print:h-12 print:w-12">
+                <GraduationCap className="h-7 w-7 text-primary" />
+              </div>
+            }
+          />
+          <div className="min-w-0">
+            <p className="text-lg font-bold tracking-tight leading-tight truncate">
+              {school?.name ?? "SolomonQuest School"}
+            </p>
+            <p className="text-sm font-semibold text-primary uppercase tracking-wide">
+              {t("student.transcript.official")}
             </p>
           </div>
-          <Button variant="outline" onClick={handlePrint} className="gap-2 self-start sm:self-auto">
-            <Printer className="h-4 w-4" />
-            Print Transcript
-          </Button>
         </div>
+        {transcript && (
+          <div className="mt-4 pt-4 border-t grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+            <div>
+              <p className="text-xs text-muted-foreground uppercase tracking-wide">{t("common.roles.student")}</p>
+              <p className="font-semibold">{transcript.studentName}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground uppercase tracking-wide">{t("student.transcript.issued")}</p>
+              <p className="font-semibold">
+                {formatDateLong(new Date())}
+              </p>
+            </div>
+            <div className="flex items-start gap-1.5 col-span-2 sm:col-span-1">
+              <ShieldCheck className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" />
+              <div>
+                <p className="text-xs text-muted-foreground uppercase tracking-wide">{t("student.transcript.verification")}</p>
+                <p className="text-xs text-muted-foreground">{t("student.transcript.verifyAt")}</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
-        {/* Print-only header */}
-        <div className="hidden print:block mb-6">
-          <h1 className="text-2xl font-bold">Academic Transcript</h1>
-          {transcript && (
-            <p className="text-sm text-muted-foreground mt-1">
-              {transcript.studentName} &bull; Generated {new Date().toLocaleDateString()}
-            </p>
-          )}
-        </div>
-
-        {isLoading ? (
+      {isLoading ? (
           <div className="space-y-4">
             <Skeleton className="h-28 w-full rounded-xl" />
             {[1, 2, 3].map((i) => (
@@ -288,9 +413,9 @@ export default function StudentTranscript() {
           <Card className="border-destructive/30">
             <CardContent className="text-center py-12">
               <AlertCircle className="h-10 w-10 mx-auto text-destructive/60 mb-3" />
-              <p className="font-semibold text-destructive">Failed to load transcript</p>
+              <p className="font-semibold text-destructive">{t("student.transcript.loadFailed")}</p>
               <p className="text-sm text-muted-foreground mt-1">
-                {error?.message || "An unexpected error occurred."}
+                {error?.message || t("student.transcript.unexpected")}
               </p>
             </CardContent>
           </Card>
@@ -304,54 +429,54 @@ export default function StudentTranscript() {
                     <div className="flex items-center gap-2 mb-1">
                       <TrendingUp className="h-4 w-4 text-primary" />
                       <span className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                        Cumulative GPA
+                        {t("student.transcript.cumulativeGpa")}
                       </span>
                     </div>
                     {gpaData ? (
                       <>
                         <div className={cn("text-4xl font-bold", gpaColor(gpaData.gpa))}>
-                          {gpaData.gpa.toFixed(2)}
+                          {formatNumber(gpaData.gpa, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
-                        <div className="text-sm text-muted-foreground mt-0.5">
-                          Overall average: {gpaData.overallPct}%
-                        </div>
+                        {gpaData.overallPct != null && (
+                          <div className="text-sm text-muted-foreground mt-0.5">
+                            {t("student.transcript.overall", { pct: gpaData.overallPct })}
+                          </div>
+                        )}
                       </>
                     ) : (
-                      <div className="text-lg text-muted-foreground">No grades yet</div>
+                      <div className="text-lg text-muted-foreground">{t("student.transcript.noGrades")}</div>
                     )}
                   </div>
 
-                  <div className="text-right space-y-1 text-sm text-muted-foreground">
+                  <div className="sm:text-right space-y-1 text-sm text-muted-foreground">
                     <div>
-                      <span className="font-medium text-foreground">{transcript.courses.length}</span>{" "}
-                      course{transcript.courses.length !== 1 ? "s" : ""}
+                      {boldCount("student.transcript.coursesLabel", transcript.courses.length)}
+                    </div>
+                    {!!transcript.creditsEarned && (
+                      <div data-testid="credits-earned">
+                        {boldCount("onboard.transcript.creditsEarned", transcript.creditsEarned)}
+                      </div>
+                    )}
+                    <div>
+                      {boldCount("student.transcript.totalAssignments", transcript.courses.reduce((s, c) => s + c.assignments.length, 0))}
                     </div>
                     <div>
-                      <span className="font-medium text-foreground">
-                        {transcript.courses.reduce((s, c) => s + c.assignments.length, 0)}
-                      </span>{" "}
-                      total assignments
-                    </div>
-                    <div>
-                      <span className="font-medium text-foreground">
-                        {transcript.courses.reduce(
-                          (s, c) => s + c.assignments.filter((a) => a.grade != null).length,
-                          0
-                        )}
-                      </span>{" "}
-                      graded
+                      {boldCount(
+                        "student.transcript.gradedCount",
+                        transcript.courses.reduce((s, c) => s + c.assignments.filter((a) => a.grade != null).length, 0)
+                      )}
                     </div>
                   </div>
 
                   {/* GPA scale legend */}
                   <div className="hidden sm:block text-xs text-muted-foreground space-y-0.5 border-l pl-6">
-                    <div className="font-semibold mb-1">GPA Scale</div>
+                    <div className="font-semibold mb-1">{t("student.transcript.gpaScale")}</div>
                     {[
-                      { label: "A  (90%+)", gpa: "4.0", color: "text-green-600" },
-                      { label: "B  (80%+)", gpa: "3.0", color: "text-blue-600" },
-                      { label: "C  (70%+)", gpa: "2.0", color: "text-amber-600" },
-                      { label: "D  (60%+)", gpa: "1.0", color: "text-orange-500" },
-                      { label: "F  (below)", gpa: "0.0", color: "text-red-600" },
+                      { label: "A (90%+)", gpa: "4.0", color: "text-success" },
+                      { label: "B (80%+)", gpa: "3.0", color: "text-primary" },
+                      { label: "C (70%+)", gpa: "2.0", color: "text-warning" },
+                      { label: "D (60%+)", gpa: "1.0", color: "text-warning" },
+                      { label: t("student.transcript.fBelow"), gpa: "0.0", color: "text-destructive" },
                     ].map((row) => (
                       <div key={row.gpa} className="flex gap-3 justify-between font-mono">
                         <span>{row.label}</span>
@@ -368,10 +493,7 @@ export default function StudentTranscript() {
               <Card className="border-dashed">
                 <CardContent className="text-center py-12">
                   <BookOpen className="h-10 w-10 mx-auto text-muted-foreground/50 mb-3" />
-                  <p className="font-medium">No courses on record</p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Enroll in courses to see your transcript here.
-                  </p>
+                  <p className="font-medium">{t("student.transcript.empty")}</p>
                 </CardContent>
               </Card>
             ) : (
@@ -383,7 +505,31 @@ export default function StudentTranscript() {
             )}
           </>
         ) : null}
+
+      {/* Share codes for a university/employer — only on the student's own
+          page, after the grades (on a phone the form used to push the
+          transcript itself a full screen down). */}
+      {!studentIdProp && !bare && <TranscriptSharePanel />}
+    </div>
+  );
+
+  if (bare) return body;
+
+  return (
+    <StudentLayout>
+      <div className="hidden md:block px-6 pt-4 pb-0 print:hidden">
+        <Link href="/dashboard/student">
+          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
+            <ArrowLeft className="h-4 w-4" />
+            {t("student.backToDashboard")}
+          </button>
+        </Link>
       </div>
+      {body}
     </StudentLayout>
   );
+}
+
+export default function StudentTranscript() {
+  return <TranscriptDocument />;
 }

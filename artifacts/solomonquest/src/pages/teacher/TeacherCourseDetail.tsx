@@ -1,6 +1,9 @@
 import { useState, useRef } from "react";
+import { isVideoOrAudio, videoUploadHint, COURSE_RESOURCE_ACCEPT } from "@/lib/uploadPolicy";
+import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { useParams, Link, useSearch } from "wouter";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
+import { StudentDetailDialog } from "@/components/StudentDetailDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   useGetCourse,
@@ -8,6 +11,7 @@ import {
   useListAssignments,
   useUpdateCourse,
   useCreateAssignment,
+  useUpdateAssignment,
   useListSubmissions,
   useGradeSubmission,
   useGetCourseAttendance,
@@ -18,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TakeAttendanceCard } from "@/components/attendance/TakeAttendanceCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
@@ -26,6 +31,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Users,
   FileText,
@@ -44,25 +50,47 @@ import {
   Upload,
   Link2,
   Eye,
+  EyeOff,
   CheckCircle2,
   UserCheck,
+  Rocket,
+  FileQuestion,
+  Trash2,
 } from "lucide-react";
-import { format } from "date-fns";
 import { toast } from "sonner";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
+import { EmptyState } from "@/components/common/States";
+import { CourseModulesManager } from "@/components/modules/CourseModulesManager";
+import { CourseProgressTable } from "@/components/modules/CourseProgressTable";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
+import {
+  ScheduleFields,
+  ScheduleLine,
+  ScheduledBadge,
+  checkSchedule,
+  localInputToIso,
+  scheduleApiError,
+} from "@/components/assignments/Schedule";
 
-const assignmentSchema = z.object({
-  title: z.string().min(2, "Title is required"),
+const makeAssignmentSchema = () => z.object({
+  title: z.string().min(2, t("assignment.form.errTitle")),
   description: z.string().optional(),
   dueDate: z.string().optional(),
-  pointsPossible: z.coerce.number().optional(),
+  availableFrom: z.string().optional(),
+  pointsPossible: z.coerce.number().int(t("assignment.form.errPoints")).min(0, t("assignment.form.errPoints")).max(10000, t("assignment.form.errPoints")).optional(),
 });
 
-type AssignmentFormValues = z.infer<typeof assignmentSchema>;
+type AssignmentFormValues = z.infer<ReturnType<typeof makeAssignmentSchema>>;
+
+const SUBMISSION_STATUSES = ["submitted", "graded", "pending", "late", "returned", "draft", "missing"];
+function submissionStatusLabel(status: string): string {
+  return SUBMISSION_STATUSES.includes(status) ? t(`assignment.status.${status}`) : status;
+}
 
 export default function TeacherCourseDetail() {
   const params = useParams();
@@ -74,6 +102,7 @@ export default function TeacherCourseDetail() {
   const { session } = useAuth();
   const queryClient = useQueryClient();
 
+  const [viewStudentId, setViewStudentId] = useState<string | null>(null);
   const [isEditingDescription, setIsEditingDescription] = useState(false);
   const [editedDescription, setEditedDescription] = useState("");
   const [isEditingBio, setIsEditingBio] = useState(false);
@@ -86,6 +115,7 @@ export default function TeacherCourseDetail() {
   const [resourceTitle, setResourceTitle] = useState("");
   const [resourceType, setResourceType] = useState<"link" | "file">("link");
   const [isUploadingResource, setIsUploadingResource] = useState(false);
+  const [resourcePublishNow, setResourcePublishNow] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: course, isLoading: isCourseLoading } = useGetCourse(courseId, {
@@ -111,11 +141,38 @@ export default function TeacherCourseDetail() {
 
   const updateCourse = useUpdateCourse();
   const createAssignment = useCreateAssignment();
+  const updateAssignment = useUpdateAssignment();
   const gradeSubmission = useGradeSubmission();
 
+  const { data: resources, isLoading: isResourcesLoading } = useQuery<any[]>({
+    queryKey: ["teacher-course-resources", courseId],
+    queryFn: async () => {
+      const res = await fetch(`/api/courses/${courseId}/resources`, {
+        headers: { Authorization: `Bearer ${session?.access_token}` },
+      });
+      if (!res.ok) throw new Error(t("teacher.resources.loadError"));
+      return res.json();
+    },
+    enabled: !!courseId && !!session,
+  });
+
+  const { data: quizzes, isLoading: isQuizzesLoading } = useQuery<any[]>({
+    queryKey: ["teacher-course-quizzes", courseId],
+    queryFn: async () => {
+      const res = await fetch(`/api/quizzes?course_id=${courseId}`, {
+        headers: { Authorization: `Bearer ${session?.access_token}` },
+      });
+      if (!res.ok) throw new Error(t("course.detail.quizzesLoadError"));
+      return res.json();
+    },
+    enabled: !!courseId && !!session,
+  });
+
+  const [publishOnCreate, setPublishOnCreate] = useState(false);
+
   const assignmentForm = useForm<AssignmentFormValues>({
-    resolver: zodResolver(assignmentSchema),
-    defaultValues: { title: "", description: "", dueDate: "", pointsPossible: 100 },
+    resolver: zodResolver(makeAssignmentSchema()),
+    defaultValues: { title: "", description: "", dueDate: "", availableFrom: "", pointsPossible: 100 },
   });
 
   const getInitials = (firstName?: string | null, lastName?: string | null) =>
@@ -126,41 +183,124 @@ export default function TeacherCourseDetail() {
       { id: courseId, data: { description: editedDescription } },
       {
         onSuccess: () => {
-          toast.success("Course description updated");
+          toast.success(t("course.detail.descriptionUpdated"));
           setIsEditingDescription(false);
           queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
         },
-        onError: () => toast.error("Failed to update description"),
+        onError: () => toast.error(t("course.detail.descriptionError")),
       }
     );
   };
 
   const handleSaveBio = () => {
-    toast.success("Bio updated");
+    toast.success(t("course.detail.bioUpdated"));
     setIsEditingBio(false);
   };
 
   const handleCreateAssignment = (data: AssignmentFormValues) => {
+    const schedule = checkSchedule(data.availableFrom ?? "", data.dueDate ?? "", { creating: true });
+    if (schedule.error) {
+      toast.error(schedule.error);
+      return;
+    }
     createAssignment.mutate(
-      { courseId, data },
+      {
+        courseId,
+        data: {
+          ...data,
+          // datetime-local is local time; send an absolute time (the server
+          // read the bare value as UTC, shifting the deadline by hours).
+          dueDate: data.dueDate ? new Date(data.dueDate).toISOString() : undefined,
+          // Empty start = open as soon as it is published.
+          availableFrom: localInputToIso(data.availableFrom ?? "") ?? undefined,
+          isPublished: publishOnCreate,
+        } as any,
+      },
       {
         onSuccess: () => {
-          toast.success("Assignment created");
+          toast.success(publishOnCreate ? t("course.detail.assignmentCreatedPublished") : t("course.detail.assignmentSavedDraft"));
           setIsCreateAssignmentOpen(false);
           assignmentForm.reset();
+          setPublishOnCreate(false);
           queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey(courseId) });
         },
-        onError: () => toast.error("Failed to create assignment"),
+        onError: (err: any) => toast.error(scheduleApiError(err?.data) ?? t("assignment.form.createError")),
       }
     );
+  };
+
+  const handleToggleAssignmentPublish = (assignmentId: string, publish: boolean) => {
+    updateAssignment.mutate(
+      { id: assignmentId, data: { isPublished: publish } as any },
+      {
+        onSuccess: () => {
+          toast.success(publish ? t("course.detail.assignmentPublished") : t("course.detail.assignmentUnpublished"));
+          queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey(courseId) });
+        },
+        onError: () => toast.error(t("assignment.form.updateError")),
+      }
+    );
+  };
+
+  const handleToggleResourcePublish = async (resourceId: string, publish: boolean) => {
+    try {
+      const res = await fetch(`/api/courses/${courseId}/resources/${resourceId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session?.access_token}`,
+        },
+        body: JSON.stringify({ isPublished: publish }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      toast.success(publish ? t("course.detail.resourcePublished") : t("course.detail.resourceUnpublished"));
+      queryClient.invalidateQueries({ queryKey: ["teacher-course-resources", courseId] });
+    } catch {
+      toast.error(t("course.detail.resourceUpdateError"));
+    }
+  };
+
+  const handleDeleteResource = async (resourceId: string) => {
+    try {
+      const res = await fetch(`/api/courses/${courseId}/resources/${resourceId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${session?.access_token}` },
+      });
+      if (!res.ok) throw new Error("Failed");
+      toast.success(t("teacher.resources.removed"));
+      queryClient.invalidateQueries({ queryKey: ["teacher-course-resources", courseId] });
+    } catch {
+      toast.error(t("teacher.resources.removeError"));
+    }
+  };
+
+  const handleToggleQuizPublish = async (quizId: string, publish: boolean) => {
+    try {
+      const res = await fetch(
+        publish ? `/api/quizzes/${quizId}/publish` : `/api/quizzes/${quizId}`,
+        {
+          method: publish ? "POST" : "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session?.access_token}`,
+          },
+          body: publish ? undefined : JSON.stringify({ is_published: false }),
+        }
+      );
+      if (!res.ok) throw new Error("Failed");
+      toast.success(publish ? t("course.detail.quizPublished") : t("course.detail.quizUnpublished"));
+      queryClient.invalidateQueries({ queryKey: ["teacher-course-quizzes", courseId] });
+    } catch {
+      toast.error(t("course.detail.quizUpdateError"));
+    }
   };
 
   const handleGradeSubmission = (submissionId: string, grade: number, feedback?: string) => {
     gradeSubmission.mutate(
       { id: submissionId, data: { grade, feedback } },
       {
-        onSuccess: () => toast.success("Grade saved"),
-        onError: () => toast.error("Failed to save grade"),
+        onSuccess: () => toast.success(t("teacher.gradebook.gradeSaved")),
+        onError: () => toast.error(t("teacher.gradebook.gradeSaveError")),
       }
     );
   };
@@ -169,18 +309,26 @@ export default function TeacherCourseDetail() {
     if (!courseId) return;
     setIsStartingVideo(true);
     try {
-      const res = await fetch(`/api/courses/${courseId}/video/start`, {
+      // There is no /courses/:id/video/start route. POST /video/sessions
+      // creates the video_sessions row that students' VideoTab polls for and
+      // notifies enrolled students; joining a made-up room instead left
+      // students with "No Active Session" and a different room.
+      const res = await fetch(`/api/video/sessions`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${session?.access_token}` },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session?.access_token}`,
+        },
+        body: JSON.stringify({ course_id: courseId }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        setVideoRoomUrl(data.url || `https://meet.jit.si/solomonquest-${courseId}`);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.room_name) {
+        setVideoRoomUrl(`https://meet.jit.si/${data.room_name}`);
       } else {
-        setVideoRoomUrl(`https://meet.jit.si/solomonquest-${courseId}`);
+        toast.error(data.error || t("course.detail.startLiveError"));
       }
     } catch {
-      setVideoRoomUrl(`https://meet.jit.si/solomonquest-${courseId}`);
+      toast.error(t("course.detail.startLiveError"));
     } finally {
       setIsStartingVideo(false);
     }
@@ -188,28 +336,35 @@ export default function TeacherCourseDetail() {
 
   const handleAddResource = async () => {
     if (!resourceTitle.trim()) {
-      toast.error("Please enter a resource title");
+      toast.error(t("teacher.resources.errTitle"));
       return;
     }
     if (resourceType === "link" && !resourceUrl.trim()) {
-      toast.error("Please enter a URL");
+      toast.error(t("teacher.resources.errUrl"));
       return;
     }
     setIsUploadingResource(true);
     try {
-      await fetch(`/api/courses/${courseId}/resources`, {
+      const res = await fetch(`/api/courses/${courseId}/resources`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session?.access_token}`,
         },
-        body: JSON.stringify({ title: resourceTitle, url: resourceUrl, type: resourceType }),
+        body: JSON.stringify({
+          title: resourceTitle,
+          resourceType: "link",
+          externalUrl: resourceUrl,
+          isPublished: resourcePublishNow,
+        }),
       });
-      toast.success("Resource added");
+      if (!res.ok) throw new Error("Failed");
+      toast.success(resourcePublishNow ? t("course.detail.resourceAddedPublished") : t("course.detail.resourceSavedDraft"));
       setResourceTitle("");
       setResourceUrl("");
+      queryClient.invalidateQueries({ queryKey: ["teacher-course-resources", courseId] });
     } catch {
-      toast.error("Failed to add resource");
+      toast.error(t("teacher.resources.addError"));
     } finally {
       setIsUploadingResource(false);
     }
@@ -217,6 +372,7 @@ export default function TeacherCourseDetail() {
 
   const handleFileUpload = async (file: File) => {
     if (!file) return;
+    if (isVideoOrAudio(file)) { toast.error(videoUploadHint()); return; }
     setIsUploadingResource(true);
     try {
       const filePath = `courses/${courseId}/${Date.now()}_${file.name}`;
@@ -230,7 +386,7 @@ export default function TeacherCourseDetail() {
         .from("course-resources")
         .getPublicUrl(data.path);
 
-      await fetch(`/api/courses/${courseId}/resources`, {
+      const res = await fetch(`/api/courses/${courseId}/resources`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -238,14 +394,17 @@ export default function TeacherCourseDetail() {
         },
         body: JSON.stringify({
           title: resourceTitle || file.name,
-          url: publicData.publicUrl,
-          type: "file",
+          resourceType: "document",
+          fileUrl: publicData.publicUrl,
+          isPublished: resourcePublishNow,
         }),
       });
-      toast.success("File uploaded successfully");
+      if (!res.ok) throw new Error("Failed");
+      toast.success(t("teacher.resources.uploaded"));
       setResourceTitle("");
+      queryClient.invalidateQueries({ queryKey: ["teacher-course-resources", courseId] });
     } catch {
-      toast.error("Failed to upload file");
+      toast.error(t("teacher.resources.uploadError"));
     } finally {
       setIsUploadingResource(false);
     }
@@ -253,9 +412,11 @@ export default function TeacherCourseDetail() {
 
   const getAttendanceSummary = (studentId: string) => {
     if (!attendance) return { present: 0, total: 0 };
-    const studentRecords = attendance.filter((r) => r.studentId === studentId);
+    // Same definition as the at-risk list: present + late attended, excused
+    // left out of the count.
+    const studentRecords = attendance.filter((r) => r.studentId === studentId && r.status !== "excused");
     return {
-      present: studentRecords.filter((r) => r.status === "present").length,
+      present: studentRecords.filter((r) => r.status === "present" || r.status === "late").length,
       total: studentRecords.length,
     };
   };
@@ -279,10 +440,10 @@ export default function TeacherCourseDetail() {
       <div className="space-y-6">
         {/* Back + Header */}
         <div>
-          <Button variant="ghost" size="sm" asChild className="mb-4 -ml-2 text-muted-foreground">
+          <Button variant="ghost" size="sm" asChild className="max-md:hidden mb-4 -ml-2 text-muted-foreground">
             <Link href="/dashboard/teacher">
               <ArrowLeft className="mr-2 h-4 w-4" />
-              Dashboard
+              {t("teacher.nav.dashboard")}
             </Link>
           </Button>
 
@@ -293,7 +454,7 @@ export default function TeacherCourseDetail() {
                   {course?.title}
                 </h1>
                 <Badge variant={course?.isPublished ? "default" : "secondary"}>
-                  {course?.isPublished ? "Published" : "Draft"}
+                  {course?.isPublished ? t("course.modules.published") : t("course.modules.draft")}
                 </Badge>
               </div>
               <p className="text-muted-foreground mt-1">
@@ -306,13 +467,13 @@ export default function TeacherCourseDetail() {
               <Button variant="outline" size="sm" asChild>
                 <Link href={`/dashboard/teacher/courses/${courseId}/assignments`}>
                   <ClipboardList className="mr-2 h-4 w-4" />
-                  Grade Assignments
+                  {t("course.detail.gradeAssignments")}
                 </Link>
               </Button>
               <Button variant="outline" size="sm" asChild>
                 <Link href={`/dashboard/teacher/quiz-builder?courseId=${courseId}`}>
                   <Plus className="mr-2 h-4 w-4" />
-                  Create Quiz
+                  {t("course.detail.createQuiz")}
                 </Link>
               </Button>
             </div>
@@ -322,40 +483,55 @@ export default function TeacherCourseDetail() {
           <div className="flex items-center gap-6 mt-4">
             <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Users className="h-4 w-4" />
-              <span className="font-medium text-foreground">{students?.length || 0}</span> students
+              <span className="font-medium text-foreground">{students?.length || 0}</span> {t("course.detail.studentsWord", { count: students?.length || 0 })}
             </div>
             <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <FileText className="h-4 w-4" />
-              <span className="font-medium text-foreground">{assignments?.length || 0}</span> assignments
+              <span className="font-medium text-foreground">{assignments?.length || 0}</span> {t("course.detail.assignmentsWord", { count: assignments?.length || 0 })}
             </div>
           </div>
         </div>
 
+        {/* Session day: take the roll for this course (or start a session ad hoc). */}
+        <TakeAttendanceCard courseId={courseId} showEmpty />
+
         {/* Tabs */}
         <Tabs defaultValue={defaultTab} className="space-y-4">
           <TabsList className="flex-wrap h-auto gap-1">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="overview">{t("course.detail.tabs.overview")}</TabsTrigger>
             <TabsTrigger value="students">
-              Students {students ? `(${students.length})` : ""}
+              {t("course.detail.tabs.students")} {students ? `(${students.length})` : ""}
             </TabsTrigger>
-            <TabsTrigger value="resources">Resources</TabsTrigger>
+            <TabsTrigger value="modules">{t("course.detail.tabs.modules")}</TabsTrigger>
+            <TabsTrigger value="progress">{t("course.detail.tabs.progress")}</TabsTrigger>
+            <TabsTrigger value="resources">{t("course.detail.tabs.resources")}</TabsTrigger>
             <TabsTrigger value="assignments">
-              Assignments {assignments ? `(${assignments.length})` : ""}
+              {t("course.detail.tabs.assignments")} {assignments ? `(${assignments.length})` : ""}
             </TabsTrigger>
-            <TabsTrigger value="quizzes">Quizzes</TabsTrigger>
+            <TabsTrigger value="quizzes">{t("course.detail.tabs.quizzes")}</TabsTrigger>
             <TabsTrigger value="video">
               <Video className="h-3.5 w-3.5 mr-1.5" />
-              Video
+              {t("course.detail.tabs.video")}
             </TabsTrigger>
           </TabsList>
+
+          {/* MODULES TAB */}
+          <TabsContent value="modules" className="space-y-4">
+            <CourseModulesManager courseId={courseId} />
+          </TabsContent>
+
+          {/* PROGRESS TAB */}
+          <TabsContent value="progress" className="space-y-4">
+            <CourseProgressTable courseId={courseId} />
+          </TabsContent>
 
           {/* OVERVIEW TAB */}
           <TabsContent value="overview" className="space-y-4">
             <Card>
               <CardHeader className="flex flex-row items-start justify-between gap-4">
                 <div>
-                  <CardTitle>Course Description</CardTitle>
-                  <CardDescription>Edit this description to let students know what to expect.</CardDescription>
+                  <CardTitle>{t("course.detail.courseDescription")}</CardTitle>
+                  <CardDescription>{t("course.detail.courseDescriptionHint")}</CardDescription>
                 </div>
                 {!isEditingDescription && (
                   <Button
@@ -367,7 +543,7 @@ export default function TeacherCourseDetail() {
                     }}
                   >
                     <Pencil className="h-3.5 w-3.5 mr-1.5" />
-                    Edit
+                    {t("common.edit")}
                   </Button>
                 )}
               </CardHeader>
@@ -379,7 +555,7 @@ export default function TeacherCourseDetail() {
                       onChange={(e) => setEditedDescription(e.target.value)}
                       rows={5}
                       className="resize-none"
-                      placeholder="Describe what this course covers..."
+                      placeholder={t("course.detail.descriptionPlaceholder")}
                     />
                     <div className="flex gap-2">
                       <Button
@@ -392,7 +568,7 @@ export default function TeacherCourseDetail() {
                         ) : (
                           <Check className="h-3.5 w-3.5 mr-1.5" />
                         )}
-                        Save
+                        {t("common.save")}
                       </Button>
                       <Button
                         size="sm"
@@ -400,7 +576,7 @@ export default function TeacherCourseDetail() {
                         onClick={() => setIsEditingDescription(false)}
                       >
                         <X className="h-3.5 w-3.5 mr-1.5" />
-                        Cancel
+                        {t("common.cancel")}
                       </Button>
                     </div>
                   </div>
@@ -408,7 +584,7 @@ export default function TeacherCourseDetail() {
                   <p className="text-foreground leading-relaxed">
                     {course?.description || (
                       <span className="text-muted-foreground italic">
-                        No description yet. Click Edit to add one.
+                        {t("course.detail.noDescription")}
                       </span>
                     )}
                   </p>
@@ -419,8 +595,8 @@ export default function TeacherCourseDetail() {
             <Card>
               <CardHeader className="flex flex-row items-start justify-between gap-4">
                 <div>
-                  <CardTitle>Teacher Bio / School Bio</CardTitle>
-                  <CardDescription>About yourself or this school's program.</CardDescription>
+                  <CardTitle>{t("course.detail.bioTitle")}</CardTitle>
+                  <CardDescription>{t("course.detail.bioHint")}</CardDescription>
                 </div>
                 {!isEditingBio && (
                   <Button
@@ -432,7 +608,7 @@ export default function TeacherCourseDetail() {
                     }}
                   >
                     <Pencil className="h-3.5 w-3.5 mr-1.5" />
-                    Edit
+                    {t("common.edit")}
                   </Button>
                 )}
               </CardHeader>
@@ -444,22 +620,22 @@ export default function TeacherCourseDetail() {
                       onChange={(e) => setEditedBio(e.target.value)}
                       rows={4}
                       className="resize-none"
-                      placeholder="Write a brief bio about yourself..."
+                      placeholder={t("course.detail.bioPlaceholder")}
                     />
                     <div className="flex gap-2">
                       <Button size="sm" onClick={handleSaveBio}>
                         <Check className="h-3.5 w-3.5 mr-1.5" />
-                        Save
+                        {t("common.save")}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setIsEditingBio(false)}>
                         <X className="h-3.5 w-3.5 mr-1.5" />
-                        Cancel
+                        {t("common.cancel")}
                       </Button>
                     </div>
                   </div>
                 ) : (
                   <p className="text-muted-foreground italic text-sm">
-                    No bio added yet. Click Edit to write a bio.
+                    {t("course.detail.noBio")}
                   </p>
                 )}
               </CardContent>
@@ -468,28 +644,30 @@ export default function TeacherCourseDetail() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Card className="text-center p-6">
                 <div className="text-3xl font-bold text-primary">{students?.length || 0}</div>
-                <div className="text-sm text-muted-foreground mt-1">Enrolled Students</div>
+                <div className="text-sm text-muted-foreground mt-1">{t("course.detail.enrolledStudents")}</div>
               </Card>
               <Card className="text-center p-6">
-                <div className="text-3xl font-bold text-blue-600">{assignments?.length || 0}</div>
-                <div className="text-sm text-muted-foreground mt-1">Assignments</div>
+                <div className="text-3xl font-bold text-primary">{assignments?.length || 0}</div>
+                <div className="text-sm text-muted-foreground mt-1">{t("course.detail.tabs.assignments")}</div>
               </Card>
               <Card className="text-center p-6">
-                <div className="text-3xl font-bold text-green-600">
+                <div className="text-3xl font-bold text-success">
                   {attendance?.length || 0}
                 </div>
-                <div className="text-sm text-muted-foreground mt-1">Attendance Records</div>
+                <div className="text-sm text-muted-foreground mt-1">{t("course.detail.attendanceRecords")}</div>
               </Card>
             </div>
+
+            <AnnouncementsPanel courseId={courseId} canPost title={t("course.detail.announcements")} />
           </TabsContent>
 
           {/* STUDENTS TAB */}
           <TabsContent value="students">
             <Card>
               <CardHeader>
-                <CardTitle>Enrolled Students</CardTitle>
+                <CardTitle>{t("course.detail.enrolledStudents")}</CardTitle>
                 <CardDescription>
-                  {students?.length || 0} students enrolled in this course.
+                  {t("course.detail.studentsEnrolledIn", { count: students?.length || 0 })}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -504,9 +682,10 @@ export default function TeacherCourseDetail() {
                     {students.map((student) => {
                       const att = getAttendanceSummary(student.id);
                       return (
-                        <div
+                        <button
                           key={student.id}
-                          className="py-3 flex items-center justify-between gap-4"
+                          onClick={() => setViewStudentId(student.id)}
+                          className="w-full py-3 flex items-center justify-between gap-4 text-left hover:bg-muted/50 rounded-lg px-2 -mx-2 transition-colors"
                         >
                           <div className="flex items-center gap-3">
                             <Avatar className="h-9 w-9">
@@ -530,22 +709,22 @@ export default function TeacherCourseDetail() {
                                 </div>
                                 <div className="text-xs text-muted-foreground flex items-center gap-1">
                                   <UserCheck className="h-3 w-3" />
-                                  Attendance
+                                  {t("course.detail.attendance")}
                                 </div>
                               </div>
                             )}
                             <Badge variant="outline" className="text-xs">
-                              Enrolled
+                              {t("course.detail.enrolled")}
                             </Badge>
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
                 ) : (
                   <div className="text-center py-12 border border-dashed rounded-lg">
                     <Users className="h-10 w-10 mx-auto text-muted-foreground/50 mb-3" />
-                    <p className="text-muted-foreground">No students enrolled yet.</p>
+                    <EmptyState compact icon={Users} title={t("teacher.gradebook.noStudentsTitle")} description={t("course.detail.noStudentsBody")} />
                   </div>
                 )}
               </CardContent>
@@ -556,8 +735,8 @@ export default function TeacherCourseDetail() {
           <TabsContent value="resources" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Add Resource</CardTitle>
-                <CardDescription>Upload a file or add an external link for students.</CardDescription>
+                <CardTitle>{t("teacher.resources.addResource")}</CardTitle>
+                <CardDescription>{t("teacher.resources.addResourceHint")}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex gap-2">
@@ -567,7 +746,7 @@ export default function TeacherCourseDetail() {
                     onClick={() => setResourceType("link")}
                   >
                     <Link2 className="h-3.5 w-3.5 mr-1.5" />
-                    Link
+                    {t("teacher.resources.link")}
                   </Button>
                   <Button
                     variant={resourceType === "file" ? "default" : "outline"}
@@ -575,15 +754,15 @@ export default function TeacherCourseDetail() {
                     onClick={() => setResourceType("file")}
                   >
                     <Upload className="h-3.5 w-3.5 mr-1.5" />
-                    File Upload
+                    {t("teacher.resources.fileUpload")}
                   </Button>
                 </div>
 
                 <div className="space-y-3">
                   <div className="space-y-1.5">
-                    <Label>Resource Title</Label>
-                    <Input
-                      placeholder="e.g. Chapter 1 Reading"
+                    <Label htmlFor="teachercoursedetail-resource-title">{t("teacher.resources.resourceTitle")}</Label>
+                    <Input id="teachercoursedetail-resource-title"
+                      placeholder={t("teacher.resources.titlePlaceholder")}
                       value={resourceTitle}
                       onChange={(e) => setResourceTitle(e.target.value)}
                     />
@@ -591,8 +770,8 @@ export default function TeacherCourseDetail() {
 
                   {resourceType === "link" ? (
                     <div className="space-y-1.5">
-                      <Label>URL</Label>
-                      <Input
+                      <Label htmlFor="teachercoursedetail-url">URL</Label>
+                      <Input id="teachercoursedetail-url"
                         placeholder="https://..."
                         value={resourceUrl}
                         onChange={(e) => setResourceUrl(e.target.value)}
@@ -600,21 +779,22 @@ export default function TeacherCourseDetail() {
                     </div>
                   ) : (
                     <div className="space-y-1.5">
-                      <Label>File</Label>
+                      <Label>{t("course.detail.file")}</Label>
                       <div
                         className="border-2 border-dashed border-border rounded-lg p-6 text-center cursor-pointer hover:border-primary/50 transition-colors"
                         onClick={() => fileInputRef.current?.click()}
                       >
                         <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
                         <p className="text-sm text-muted-foreground">
-                          Click to upload a file
+                          {t("course.detail.clickToUpload")}
                         </p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          PDF, DOCX, PPTX, images up to 50MB
+                          {t("teacher.resources.fileHint")}
                         </p>
                         <input
                           ref={fileInputRef}
                           type="file"
+                          accept={COURSE_RESOURCE_ACCEPT}
                           className="hidden"
                           onChange={(e) => {
                             const file = e.target.files?.[0];
@@ -624,6 +804,17 @@ export default function TeacherCourseDetail() {
                       </div>
                     </div>
                   )}
+
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="publish-resource-now"
+                      checked={resourcePublishNow}
+                      onCheckedChange={(c) => setResourcePublishNow(c === true)}
+                    />
+                    <Label htmlFor="publish-resource-now" className="text-sm font-normal cursor-pointer">
+                      {t("course.detail.publishImmediately")}
+                    </Label>
+                  </div>
 
                   {resourceType === "link" && (
                     <Button
@@ -636,7 +827,7 @@ export default function TeacherCourseDetail() {
                       ) : (
                         <Plus className="h-4 w-4 mr-2" />
                       )}
-                      Add Resource
+                      {t("teacher.resources.addResource")}
                     </Button>
                   )}
                 </div>
@@ -645,19 +836,85 @@ export default function TeacherCourseDetail() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Course Resources</CardTitle>
+                <CardTitle>{t("course.detail.courseResources")}</CardTitle>
                 <CardDescription>
-                  All resources available to students in this course.
+                  {t("course.detail.courseResourcesHint")}
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="text-center py-10 border border-dashed rounded-lg">
-                  <FolderOpen className="h-10 w-10 mx-auto text-muted-foreground/50 mb-3" />
-                  <p className="text-muted-foreground text-sm">No resources added yet.</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Add links or upload files above to share with students.
-                  </p>
-                </div>
+                {isResourcesLoading ? (
+                  <div className="space-y-3">
+                    {[1, 2].map((i) => (
+                      <Skeleton key={i} className="h-16 w-full rounded-lg" />
+                    ))}
+                  </div>
+                ) : resources && resources.length > 0 ? (
+                  <div className="space-y-3">
+                    {resources.map((resource) => (
+                      <Card key={resource.id} className="hover:border-primary/40 transition-colors">
+                        <CardContent className="flex items-center gap-4 p-4">
+                          <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                            <FileText className="h-5 w-5 text-primary" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium truncate">{resource.title}</p>
+                              {resource.is_published ? (
+                                <Badge className="bg-success hover:bg-success/90 text-success-foreground text-xs">
+                                  {t("course.modules.published")}
+                                </Badge>
+                              ) : (
+                                <Badge variant="secondary" className="text-xs">
+                                  {t("course.modules.draft")}
+                                </Badge>
+                              )}
+                            </div>
+                            {(resource.external_url || resource.file_url) && (
+                              <p className="text-xs text-muted-foreground truncate mt-0.5">
+                                {resource.external_url || resource.file_url}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex gap-2 shrink-0">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleToggleResourcePublish(resource.id, !resource.is_published)}
+                            >
+                              {resource.is_published ? (
+                                <>
+                                  <EyeOff className="h-3.5 w-3.5 mr-1.5" />
+                                  {t("course.detail.unpublish")}
+                                </>
+                              ) : (
+                                <>
+                                  <Rocket className="h-3.5 w-3.5 mr-1.5" />
+                                  {t("course.detail.publish")}
+                                </>
+                              )}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleDeleteResource(resource.id)}
+                              aria-label={t("common.delete")}
+                            >
+                              <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                            </Button>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-10 border border-dashed rounded-lg">
+                    <FolderOpen className="h-10 w-10 mx-auto text-muted-foreground/50 mb-3" />
+                    <p className="text-muted-foreground text-sm">{t("course.detail.noResources")}</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {t("course.detail.noResourcesHint")}
+                    </p>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -665,17 +922,17 @@ export default function TeacherCourseDetail() {
           {/* ASSIGNMENTS TAB */}
           <TabsContent value="assignments" className="space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold">Course Assignments</h3>
+              <h3 className="text-base font-semibold">{t("course.detail.courseAssignments")}</h3>
               <Dialog open={isCreateAssignmentOpen} onOpenChange={setIsCreateAssignmentOpen}>
                 <DialogTrigger asChild>
                   <Button size="sm">
                     <Plus className="h-4 w-4 mr-2" />
-                    New Assignment
+                    {t("assignment.list.new")}
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Create Assignment</DialogTitle>
+                    <DialogTitle>{t("assignment.form.createTitle")}</DialogTitle>
                   </DialogHeader>
                   <Form {...assignmentForm}>
                     <form
@@ -687,9 +944,9 @@ export default function TeacherCourseDetail() {
                         name="title"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Title</FormLabel>
+                            <FormLabel>{t("course.modules.title")}</FormLabel>
                             <FormControl>
-                              <Input placeholder="Midterm Essay" {...field} />
+                              <Input placeholder={t("assignment.form.titlePlaceholder")} {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -700,10 +957,10 @@ export default function TeacherCourseDetail() {
                         name="description"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Instructions</FormLabel>
+                            <FormLabel>{t("assignment.form.instructions")}</FormLabel>
                             <FormControl>
                               <Textarea
-                                placeholder="Write a 500 word essay on..."
+                                placeholder={t("course.detail.instructionsPlaceholder")}
                                 className="resize-none"
                                 rows={3}
                                 {...field}
@@ -713,26 +970,21 @@ export default function TeacherCourseDetail() {
                           </FormItem>
                         )}
                       />
+                      <ScheduleFields
+                        idPrefix="course-assignment"
+                        start={assignmentForm.watch("availableFrom") ?? ""}
+                        due={assignmentForm.watch("dueDate") ?? ""}
+                        onStartChange={(v) => assignmentForm.setValue("availableFrom", v)}
+                        onDueChange={(v) => assignmentForm.setValue("dueDate", v)}
+                        creating
+                      />
                       <div className="grid grid-cols-2 gap-4">
-                        <FormField
-                          control={assignmentForm.control}
-                          name="dueDate"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Due Date</FormLabel>
-                              <FormControl>
-                                <Input type="datetime-local" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
                         <FormField
                           control={assignmentForm.control}
                           name="pointsPossible"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Points</FormLabel>
+                              <FormLabel>{t("assignment.form.points")}</FormLabel>
                               <FormControl>
                                 <Input type="number" {...field} />
                               </FormControl>
@@ -740,6 +992,16 @@ export default function TeacherCourseDetail() {
                             </FormItem>
                           )}
                         />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Checkbox
+                          id="publish-assignment-now"
+                          checked={publishOnCreate}
+                          onCheckedChange={(c) => setPublishOnCreate(c === true)}
+                        />
+                        <Label htmlFor="publish-assignment-now" className="text-sm font-normal cursor-pointer">
+                          {t("course.detail.publishImmediately")}
+                        </Label>
                       </div>
                       <Button
                         type="submit"
@@ -749,7 +1011,7 @@ export default function TeacherCourseDetail() {
                         {createAssignment.isPending && (
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         )}
-                        Create Assignment
+                        {publishOnCreate ? t("course.detail.createPublish") : t("course.detail.saveDraft")}
                       </Button>
                     </form>
                   </Form>
@@ -774,18 +1036,14 @@ export default function TeacherCourseDetail() {
                             <h4 className="font-semibold">{assignment.title}</h4>
                             {!assignment.isPublished && (
                               <Badge variant="secondary" className="text-xs">
-                                Draft
+                                {t("course.modules.draft")}
                               </Badge>
                             )}
+                            <ScheduledBadge availableFrom={(assignment as any).availableFrom} />
                           </div>
                           <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-sm text-muted-foreground">
-                            {assignment.dueDate && (
-                              <span className="flex items-center gap-1">
-                                <Clock className="h-3 w-3" />
-                                Due {format(new Date(assignment.dueDate), "MMM d, yyyy")}
-                              </span>
-                            )}
-                            <span>{assignment.pointsPossible ?? 0} pts</span>
+                            <ScheduleLine availableFrom={(assignment as any).availableFrom} dueDate={assignment.dueDate} />
+                            <span>{t("quiz.pts", { count: assignment.pointsPossible ?? 0 })}</span>
                           </div>
                           {assignment.description && (
                             <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
@@ -796,11 +1054,30 @@ export default function TeacherCourseDetail() {
                         <div className="flex gap-2 shrink-0">
                           <Button
                             size="sm"
+                            variant={assignment.isPublished ? "outline" : "default"}
+                            onClick={() =>
+                              handleToggleAssignmentPublish(assignment.id, !assignment.isPublished)
+                            }
+                          >
+                            {assignment.isPublished ? (
+                              <>
+                                <EyeOff className="h-3.5 w-3.5 mr-1.5" />
+                                {t("course.detail.unpublish")}
+                              </>
+                            ) : (
+                              <>
+                                <Rocket className="h-3.5 w-3.5 mr-1.5" />
+                                {t("course.detail.publish")}
+                              </>
+                            )}
+                          </Button>
+                          <Button
+                            size="sm"
                             variant="outline"
                             onClick={() => setSelectedAssignmentId(assignment.id)}
                           >
                             <Eye className="h-3.5 w-3.5 mr-1.5" />
-                            Submissions
+                            {t("assignment.list.submissions")}
                           </Button>
                         </div>
                       </div>
@@ -812,14 +1089,14 @@ export default function TeacherCourseDetail() {
               <Card className="border-dashed">
                 <CardContent className="text-center py-12">
                   <FileText className="h-10 w-10 mx-auto text-muted-foreground/50 mb-3" />
-                  <p className="text-muted-foreground">No assignments yet.</p>
+                  <EmptyState compact icon={FileText} title={t("course.detail.noAssignmentsTitle")} description={t("course.detail.noAssignmentsBody")} />
                   <Button
                     size="sm"
                     className="mt-3"
                     onClick={() => setIsCreateAssignmentOpen(true)}
                   >
                     <Plus className="h-4 w-4 mr-2" />
-                    Create First Assignment
+                    {t("course.detail.createFirstAssignment")}
                   </Button>
                 </CardContent>
               </Card>
@@ -831,16 +1108,17 @@ export default function TeacherCourseDetail() {
                 <CardHeader className="flex flex-row items-center justify-between">
                   <div>
                     <CardTitle>
-                      Submissions: {selectedAssignment?.title}
+                      {t("assignment.submissionsFor", { title: selectedAssignment?.title ?? "" })}
                     </CardTitle>
                     <CardDescription>
-                      {submissions?.length || 0} submissions received
+                      {t("course.detail.submissionsReceived", { count: submissions?.length || 0 })}
                     </CardDescription>
                   </div>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => setSelectedAssignmentId(null)}
+                    aria-label={t("common.close")}
                   >
                     <X className="h-4 w-4" />
                   </Button>
@@ -856,10 +1134,10 @@ export default function TeacherCourseDetail() {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Student</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead>Content</TableHead>
-                          <TableHead className="w-36">Grade</TableHead>
+                          <TableHead>{t("common.roles.student")}</TableHead>
+                          <TableHead>{t("teacher.attendance.status")}</TableHead>
+                          <TableHead>{t("course.detail.content")}</TableHead>
+                          <TableHead className="w-36">{t("teacher.gradebook.gradeNoun")}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -879,7 +1157,7 @@ export default function TeacherCourseDetail() {
                                 }
                                 className="text-xs capitalize"
                               >
-                                {sub.status}
+                                {submissionStatusLabel(sub.status)}
                               </Badge>
                             </TableCell>
                             <TableCell className="max-w-xs">
@@ -889,7 +1167,7 @@ export default function TeacherCourseDetail() {
                                 </p>
                               ) : (
                                 <span className="text-xs text-muted-foreground italic">
-                                  No content
+                                  {t("course.detail.noContent")}
                                 </span>
                               )}
                             </TableCell>
@@ -917,7 +1195,7 @@ export default function TeacherCourseDetail() {
                   ) : (
                     <div className="text-center py-8 border border-dashed rounded-lg">
                       <Clock className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
-                      <p className="text-sm text-muted-foreground">No submissions yet.</p>
+                      <p className="text-sm text-muted-foreground">{t("assignment.noSubmissions")}</p>
                     </div>
                   )}
                 </CardContent>
@@ -928,27 +1206,100 @@ export default function TeacherCourseDetail() {
           {/* QUIZZES TAB */}
           <TabsContent value="quizzes" className="space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold">Quizzes</h3>
+              <h3 className="text-base font-semibold">{t("course.detail.tabs.quizzes")}</h3>
               <Button size="sm" asChild>
                 <Link href={`/dashboard/teacher/quiz-builder?courseId=${courseId}`}>
                   <Plus className="h-4 w-4 mr-2" />
-                  New Quiz
+                  {t("course.detail.newQuiz")}
                 </Link>
               </Button>
             </div>
 
-            <Card className="border-dashed">
-              <CardContent className="text-center py-12">
-                <ClipboardList className="h-10 w-10 mx-auto text-muted-foreground/50 mb-3" />
-                <p className="text-muted-foreground">No quizzes created yet.</p>
-                <Button size="sm" className="mt-3" asChild>
-                  <Link href={`/dashboard/teacher/quiz-builder?courseId=${courseId}`}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    Build First Quiz
-                  </Link>
-                </Button>
-              </CardContent>
-            </Card>
+            {isQuizzesLoading ? (
+              <div className="space-y-3">
+                {[1, 2].map((i) => (
+                  <Skeleton key={i} className="h-20 w-full rounded-lg" />
+                ))}
+              </div>
+            ) : quizzes && quizzes.length > 0 ? (
+              <div className="space-y-3">
+                {quizzes.map((quiz) => (
+                  <Card key={quiz.id} className="hover:border-primary/40 transition-colors">
+                    <CardContent className="p-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h4 className="font-semibold">{quiz.title}</h4>
+                            {quiz.is_published ? (
+                              <Badge className="bg-success hover:bg-success/90 text-success-foreground text-xs">
+                                {t("course.modules.published")}
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary" className="text-xs">
+                                {t("course.modules.draft")}
+                              </Badge>
+                            )}
+                            <ScheduledBadge availableFrom={quiz.available_from} />
+                          </div>
+                          <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-sm text-muted-foreground">
+                            {quiz.time_limit_minutes && (
+                              <span className="flex items-center gap-1">
+                                <Clock className="h-3 w-3" />
+                                {t("quiz.minutes", { count: quiz.time_limit_minutes })}
+                              </span>
+                            )}
+                            <ScheduleLine availableFrom={quiz.available_from} dueDate={quiz.due_date} />
+                          </div>
+                          {quiz.description && (
+                            <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
+                              {quiz.description}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex gap-2 shrink-0">
+                          <Button
+                            size="sm"
+                            variant={quiz.is_published ? "outline" : "default"}
+                            onClick={() => handleToggleQuizPublish(quiz.id, !quiz.is_published)}
+                          >
+                            {quiz.is_published ? (
+                              <>
+                                <EyeOff className="h-3.5 w-3.5 mr-1.5" />
+                                {t("course.detail.unpublish")}
+                              </>
+                            ) : (
+                              <>
+                                <Rocket className="h-3.5 w-3.5 mr-1.5" />
+                                {t("course.detail.publish")}
+                              </>
+                            )}
+                          </Button>
+                          <Button size="sm" variant="outline" asChild>
+                            <Link href={`/dashboard/teacher/quiz-builder?courseId=${courseId}&quizId=${quiz.id}`}>
+                              <Pencil className="h-3.5 w-3.5 mr-1.5" />
+                              {t("common.edit")}
+                            </Link>
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <Card className="border-dashed">
+                <CardContent className="text-center py-12">
+                  <FileQuestion className="h-10 w-10 mx-auto text-muted-foreground/50 mb-3" />
+                  <EmptyState compact icon={ClipboardList} title={t("course.detail.noQuizzesTitle")} description={t("course.detail.noQuizzesBody")} />
+                  <Button size="sm" className="mt-3" asChild>
+                    <Link href={`/dashboard/teacher/quiz-builder?courseId=${courseId}`}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      {t("course.detail.buildFirstQuiz")}
+                    </Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
 
           {/* VIDEO TAB */}
@@ -957,11 +1308,10 @@ export default function TeacherCourseDetail() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Video className="h-5 w-5 text-primary" />
-                  Live Video Class
+                  {t("course.detail.liveVideoClass")}
                 </CardTitle>
                 <CardDescription>
-                  Start a live Jitsi Meet session for your students. Students will be able to join
-                  from their course page.
+                  {t("course.detail.liveVideoHint")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -971,10 +1321,9 @@ export default function TeacherCourseDetail() {
                       <Video className="h-10 w-10 text-primary" />
                     </div>
                     <div className="text-center">
-                      <h3 className="font-semibold text-lg">Ready to go live?</h3>
+                      <h3 className="font-semibold text-lg">{t("course.detail.readyToGoLive")}</h3>
                       <p className="text-muted-foreground text-sm mt-1 max-w-sm">
-                        Click below to start a live class session. Your students will be notified
-                        and can join from their dashboard.
+                        {t("course.detail.readyHint")}
                       </p>
                     </div>
                     <Button
@@ -988,15 +1337,15 @@ export default function TeacherCourseDetail() {
                       ) : (
                         <Video className="h-5 w-5" />
                       )}
-                      {isStartingVideo ? "Starting..." : "Start Live Class"}
+                      {isStartingVideo ? t("course.detail.starting") : t("teacher.overview.startLive")}
                     </Button>
                   </div>
                 ) : (
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <div className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
-                        <span className="font-medium text-sm">Live Session Active</span>
+                        <div className="h-2 w-2 rounded-full bg-destructive animate-pulse" />
+                        <span className="font-medium text-sm">{t("course.detail.liveActive")}</span>
                       </div>
                       <div className="flex gap-2">
                         <Button
@@ -1005,14 +1354,14 @@ export default function TeacherCourseDetail() {
                           onClick={() => window.open(videoRoomUrl, "_blank")}
                         >
                           <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
-                          Open in New Tab
+                          {t("course.detail.openNewTab")}
                         </Button>
                         <Button
                           variant="destructive"
                           size="sm"
                           onClick={() => setVideoRoomUrl(null)}
                         >
-                          End Session
+                          {t("course.detail.endSession")}
                         </Button>
                       </div>
                     </div>
@@ -1021,7 +1370,7 @@ export default function TeacherCourseDetail() {
                         src={videoRoomUrl}
                         className="w-full h-full"
                         allow="camera; microphone; display-capture; fullscreen"
-                        title="Jitsi Meet - Live Class"
+                        title={t("course.detail.jitsiTitle")}
                       />
                     </div>
                   </div>
@@ -1031,6 +1380,11 @@ export default function TeacherCourseDetail() {
           </TabsContent>
         </Tabs>
       </div>
+      <StudentDetailDialog
+        studentId={viewStudentId}
+        open={!!viewStudentId}
+        onOpenChange={(v) => { if (!v) setViewStudentId(null); }}
+      />
     </TeacherLayout>
   );
 }

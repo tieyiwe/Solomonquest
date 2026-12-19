@@ -1,25 +1,32 @@
-import { Router, type IRouter, type Response, type NextFunction } from "express";
+import { describePurgeError } from "../lib/purgeErrors";
+import { Router, type IRouter, type Response } from "express";
+import { TtlCache } from "../lib/ttlCache";
+import { randomBytes } from "crypto";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { logger } from "../lib/logger";
+import { notifyUsers } from "../lib/notifications";
+import { msg } from "../i18n";
+import { upsertMembership } from "../lib/memberships";
+import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
+import { invalidateFeatureCache } from "../lib/featureFlags";
+import { estimateCostCents } from "../lib/usageTracking";
+import { requirePlatformPermission, requireSuperAdmin, invalidateSupervisorPermissions } from "../lib/platformPermissions";
 
 const router: IRouter = Router();
 
-// ─── Super Admin Guard ────────────────────────────────────────────────────────
-const requireSuperAdmin = (
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): void => {
-  if (req.userRole !== "super_admin") {
-    res.status(403).json({ error: "Super admin access required" });
-    return;
-  }
-  next();
-};
+// Platform-wide aggregates (usage analytics) recomputed from every usage
+// event on each load: cached 60s. Super-admin only, keyed by window/school.
+const superAdminCache = new TtlCache<unknown>(60_000, 100);
+
+// Route guards (requireSuperAdmin / requirePlatformPermission) and the
+// permission catalogue live in lib/platformPermissions.ts.
 
 // Helper: write to platform_audit_log
 async function auditLog(params: {
   actorId?: string;
+  /** The actor's role, recorded in details.actor_role (super_admin / platform_supervisor). */
+  actorRole?: string;
   actorEmail?: string;
   action: string;
   targetType?: string;
@@ -35,7 +42,7 @@ async function auditLog(params: {
     target_type: params.targetType ?? null,
     target_id: params.targetId ?? null,
     target_name: params.targetName ?? null,
-    details: params.details ?? null,
+    details: params.actorRole ? { ...(params.details ?? {}), actor_role: params.actorRole } : params.details ?? null,
     ip_address: params.ipAddress ?? null,
   });
 }
@@ -44,7 +51,7 @@ async function auditLog(params: {
 router.get(
   "/super-admin/dashboard",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("dashboard.view"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const now = new Date();
@@ -75,8 +82,8 @@ router.get(
           .select("id", { count: "exact", head: true })
           .eq("role", "teacher"),
         supabaseAdmin.from("courses").select("id", { count: "exact", head: true }),
-        supabaseAdmin.from("enrollments").select("id", { count: "exact", head: true }),
-        supabaseAdmin.from("applications").select("id", { count: "exact", head: true }),
+        supabaseAdmin.from("course_enrollments").select("student_id", { count: "exact", head: true }),
+        supabaseAdmin.from("student_applications").select("id", { count: "exact", head: true }),
         supabaseAdmin
           .from("schools")
           .select("id", { count: "exact", head: true })
@@ -96,7 +103,7 @@ router.get(
           .is("permanently_deleted_at", null),
         supabaseAdmin
           .from("profiles")
-          .select("first_name, last_name, role, school_id, created_at")
+          .select("id, first_name, last_name, role, school_id, created_at")
           .order("created_at", { ascending: false })
           .limit(10),
       ]);
@@ -110,41 +117,45 @@ router.get(
 
       const activeSchoolIds = new Set((activeSchoolRows ?? []).map((r) => r.school_id));
 
-      // Enrich recent signups with school name
-      const recentSignups = await Promise.all(
-        (recentSignupsRes.data ?? []).map(async (p) => {
-          let schoolName: string | null = null;
-          if (p.school_id) {
-            const { data: sc } = await supabaseAdmin
-              .from("schools")
-              .select("name")
-              .eq("id", p.school_id)
-              .single();
-            schoolName = sc?.name ?? null;
-          }
+      // Enrich recent signups with school name (one batched lookup, not one per row)
+      const signupSchoolIds = Array.from(
+        new Set((recentSignupsRes.data ?? []).map((p) => p.school_id as string | null).filter((id): id is string => !!id)),
+      );
+      const { data: signupSchools } = signupSchoolIds.length
+        ? await supabaseAdmin.from("schools").select("id, name").in("id", signupSchoolIds)
+        : { data: [] as { id: string; name: string | null }[] };
+      const schoolNameById = new Map((signupSchools ?? []).map((sc) => [sc.id as string, (sc.name as string | null) ?? null]));
+      const recentSignups = (recentSignupsRes.data ?? []).map((p) => {
+          const schoolName: string | null = p.school_id ? schoolNameById.get(p.school_id as string) ?? null : null;
           return {
+            id: p.id,
             name: `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim(),
             role: p.role,
             school: schoolName,
-            created_at: p.created_at,
+            joined: p.created_at,
           };
-        })
-      );
+        });
 
+      // Field names match what SuperAdminDashboard.tsx's DashboardData
+      // interface actually reads — this endpoint used to return snake_case
+      // (total_schools, recent_signups, ...) while the frontend read
+      // camelCase (totalSchools, recentSignups, ...), so every field came
+      // back undefined and dashboardData.recentSignups.map() threw on
+      // every single visit to the super admin dashboard's default tab.
       res.json({
-        total_schools: schoolsRes.count ?? 0,
-        total_users: usersRes.count ?? 0,
-        total_students: studentsRes.count ?? 0,
-        total_teachers: teachersRes.count ?? 0,
-        total_courses: coursesRes.count ?? 0,
-        total_enrollments: enrollmentsRes.count ?? 0,
-        total_applications: applicationsRes.count ?? 0,
-        new_schools_this_month: newSchoolsRes.count ?? 0,
-        new_users_this_month: newUsersRes.count ?? 0,
-        active_schools: activeSchoolIds.size,
-        pending_deletion_requests: pendingDeletionRes.count ?? 0,
-        schools_in_archive: archiveRes.count ?? 0,
-        recent_signups: recentSignups,
+        totalSchools: schoolsRes.count ?? 0,
+        totalUsers: usersRes.count ?? 0,
+        totalStudents: studentsRes.count ?? 0,
+        totalTeachers: teachersRes.count ?? 0,
+        activeCourses: coursesRes.count ?? 0,
+        totalEnrollments: enrollmentsRes.count ?? 0,
+        totalApplications: applicationsRes.count ?? 0,
+        newSchoolsThisMonth: newSchoolsRes.count ?? 0,
+        newUsersThisMonth: newUsersRes.count ?? 0,
+        activeSchools: activeSchoolIds.size,
+        pendingDeletions: pendingDeletionRes.count ?? 0,
+        archivedSchools: archiveRes.count ?? 0,
+        recentSignups,
       });
     } catch (err) {
       console.error("Dashboard error:", err);
@@ -157,18 +168,24 @@ router.get(
 router.get(
   "/super-admin/schools",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("schools.view"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { status, search } = req.query as Record<string, string>;
 
       let query = supabaseAdmin
         .from("schools")
-        .select("id, name, slug, owner_id, is_active, created_at, deleted_at");
+        .select(
+          "id, name, slug, owner_id, is_active, created_at, deleted_at, plan, subscription_status, billing_amount_cents, trial_ends_at, enabled_features, custom_domain, custom_domain_status, stripe_connect_status, stripe_connect_charges_enabled"
+        );
 
       if (status === "active") query = query.eq("is_active", true).is("deleted_at", null);
       else if (status === "inactive") query = query.eq("is_active", false).is("deleted_at", null);
       else if (status === "archived") query = query.not("deleted_at", "is", null);
+      // Archived (deleted) schools live in the Archive tab, not the main list —
+      // before, they showed up here as "inactive", so a delete looked like it
+      // did nothing.
+      else query = query.is("deleted_at", null);
 
       if (search) query = query.ilike("name", `%${search}%`);
 
@@ -180,57 +197,84 @@ router.get(
         return;
       }
 
-      const enriched = await Promise.all(
-        (schools ?? []).map(async (school) => {
-          const [ownerRes, studentsRes, teachersRes, coursesRes] = await Promise.all([
-            school.owner_id
-              ? supabaseAdmin
-                  .from("profiles")
-                  .select("first_name, last_name")
-                  .eq("id", school.owner_id)
-                  .single()
-              : Promise.resolve({ data: null }),
-            supabaseAdmin
-              .from("profiles")
-              .select("id", { count: "exact", head: true })
-              .eq("school_id", school.id)
-              .eq("role", "student"),
-            supabaseAdmin
-              .from("profiles")
-              .select("id", { count: "exact", head: true })
-              .eq("school_id", school.id)
-              .eq("role", "teacher"),
-            supabaseAdmin
-              .from("courses")
-              .select("id", { count: "exact", head: true })
-              .eq("school_id", school.id),
-          ]);
-
-          // Fetch owner email from auth
-          let ownerEmail: string | null = null;
-          if (school.owner_id) {
-            const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(school.owner_id);
-            ownerEmail = authUser?.user?.email ?? null;
-          }
-
-          const owner = ownerRes.data as { first_name?: string; last_name?: string } | null;
-
-          return {
-            id: school.id,
-            name: school.name,
-            slug: school.slug,
-            owner_name: owner
-              ? `${owner.first_name ?? ""} ${owner.last_name ?? ""}`.trim()
-              : null,
-            owner_email: ownerEmail,
-            students: studentsRes.count ?? 0,
-            teachers: teachersRes.count ?? 0,
-            courses: coursesRes.count ?? 0,
-            is_active: school.is_active,
-            created_at: school.created_at,
-          };
-        })
+      // Batched lookups instead of 3 queries PER school — the old code ran
+      // Promise.all([...]) inside a per-school .map(), so N schools meant up
+      // to 3*N concurrent queries fired at once, which can exhaust the DB
+      // connection pool and fail the whole request once there's more than a
+      // handful of schools (the exact same N+1 pattern fixed on the Users
+      // list route above).
+      const schoolIds = (schools ?? []).map((s) => s.id as string);
+      const ownerIds = Array.from(
+        new Set((schools ?? []).map((s) => s.owner_id).filter((id): id is string => !!id))
       );
+
+      const [ownersRes, roleRowsRes, courseRowsRes] = await Promise.all([
+        ownerIds.length
+          ? supabaseAdmin.from("profiles").select("id, first_name, last_name, email").in("id", ownerIds)
+          : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+        schoolIds.length
+          ? supabaseAdmin.from("profiles").select("school_id, role").in("school_id", schoolIds)
+          : Promise.resolve({ data: [] as { school_id: string; role: string }[] }),
+        schoolIds.length
+          ? supabaseAdmin.from("courses").select("school_id").in("school_id", schoolIds)
+          : Promise.resolve({ data: [] as { school_id: string }[] }),
+      ]);
+
+      const ownerById = new Map(
+        (ownersRes.data ?? []).map((o: any) => [o.id as string, o as { first_name?: string; last_name?: string; email?: string }])
+      );
+
+      const roleCountsBySchool = new Map<string, Record<string, number>>();
+      for (const row of (roleRowsRes.data as { school_id: string; role: string }[] | null) ?? []) {
+        if (!row.school_id) continue;
+        const counts = roleCountsBySchool.get(row.school_id) ?? {};
+        counts[row.role] = (counts[row.role] ?? 0) + 1;
+        roleCountsBySchool.set(row.school_id, counts);
+      }
+
+      const courseCountBySchool = new Map<string, number>();
+      for (const row of (courseRowsRes.data as { school_id: string }[] | null) ?? []) {
+        courseCountBySchool.set(row.school_id, (courseCountBySchool.get(row.school_id) ?? 0) + 1);
+      }
+
+      const enriched = (schools ?? []).map((school) => {
+        const owner = school.owner_id ? ownerById.get(school.owner_id as string) : null;
+        const ownerEmail = owner?.email ?? null;
+        const ownerName = owner ? `${owner.first_name ?? ""} ${owner.last_name ?? ""}`.trim() : null;
+
+        const roleCounts = roleCountsBySchool.get(school.id as string) ?? {};
+        const totalUsers = Object.values(roleCounts).reduce((sum, n) => sum + n, 0);
+
+        return {
+          id: school.id,
+          name: school.name,
+          slug: school.slug,
+          // Field names the frontend table actually reads
+          owner: ownerName || ownerEmail || "—",
+          status: school.is_active ? "active" : "inactive",
+          created: school.created_at,
+          // Kept for any other consumer relying on the older shape
+          owner_name: ownerName,
+          owner_email: ownerEmail,
+          students: roleCounts.student ?? 0,
+          teachers: roleCounts.teacher ?? 0,
+          courses: courseCountBySchool.get(school.id as string) ?? 0,
+          // Aggregate role breakdown only — no per-user data included.
+          totalUsers,
+          roleCounts,
+          is_active: school.is_active,
+          created_at: school.created_at,
+          stripeConnectStatus: school.stripe_connect_status ?? "not_connected",
+          stripeChargesEnabled: school.stripe_connect_charges_enabled ?? false,
+          details: {
+            plan: school.plan ?? "free",
+            subscription_status: school.subscription_status ?? "active",
+            billing_amount: `$${(((school.billing_amount_cents as number) ?? 0) / 100).toFixed(2)}/mo`,
+            custom_domain: school.custom_domain ?? "none",
+            custom_domain_status: school.custom_domain_status ?? "unset",
+          },
+        };
+      });
 
       res.json(enriched);
     } catch (err) {
@@ -283,30 +327,32 @@ router.delete(
         return;
       }
 
-      const { error: updateErr } = await supabaseAdmin
-        .from("schools")
-        .update({ is_active: false, deleted_at: new Date().toISOString() })
-        .eq("id", id);
-
-      if (updateErr) {
-        res.status(500).json({ error: "Failed to delete school: " + updateErr.message });
+      // An empty school has nothing to restore: delete it for good (before,
+      // it was only marked deleted and kept showing in the list).
+      const { error: purgeErr } = await supabaseAdmin.rpc("purge_school", { p_school: id });
+      if (purgeErr) {
+        logger.error({ err: purgeErr.message, schoolId: id }, "[super-admin] quick delete purge_school failed");
+        const answer = describePurgeError(purgeErr, "purge_school", "school");
+        res.status(answer.status).json({ error: answer.error, code: answer.code });
         return;
       }
+      invalidateCachedProfilesForSchool(id);
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "school_quick_deleted",
         targetType: "school",
         targetId: id,
         targetName: school.name,
-        details: { reason: "empty_school_quick_delete" },
+        details: { reason: "empty_school_quick_delete", permanent: true },
         ipAddress: req.ip,
       });
 
       res.json({ success: true });
     } catch (err) {
-      console.error("Quick delete error:", err);
-      res.status(500).json({ error: "Internal server error" });
+      logger.error({ err: (err as { message?: string })?.message ?? String(err) }, "[super-admin] quick delete failed");
+      res.status(500).json({ error: "Could not delete the school. Nothing was changed." });
     }
   }
 );
@@ -315,7 +361,7 @@ router.delete(
 router.get(
   "/super-admin/schools/:id",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("schools.view"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -354,7 +400,7 @@ router.get(
 router.patch(
   "/super-admin/schools/:id/toggle-active",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("schools.toggle_active"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -383,12 +429,18 @@ router.patch(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: newActive ? "school_activated" : "school_deactivated",
         targetType: "school",
         targetId: id,
         targetName: school.name,
         ipAddress: req.ip,
       });
+
+      // Suspension/reactivation must take effect immediately, not after the
+      // profile cache's TTL expires — every cached user of this school is
+      // forced to re-check on their very next request.
+      invalidateCachedProfilesForSchool(id);
 
       res.json({ id, is_active: newActive });
     } catch (err) {
@@ -398,24 +450,180 @@ router.patch(
   }
 );
 
+// ─── Subscriptions ──────────────────────────────────────────────────────────────
+// No payment processor is wired up — plan/status/price are managed manually
+// here until real billing is integrated. This is the sales/billing source
+// of truth in the meantime.
+router.get(
+  "/super-admin/subscriptions",
+  requireAuth,
+  requirePlatformPermission("subscriptions.view"),
+  async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const { data, error } = await supabaseAdmin
+        .from("schools")
+        .select("id, name, slug, plan, subscription_status, billing_amount_cents, trial_ends_at, created_at")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+
+      const schools = data ?? [];
+      const activeOrTrialing = schools.filter((s) => s.subscription_status === "active" || s.subscription_status === "trialing");
+      const mrrCents = activeOrTrialing.reduce((sum, s) => sum + ((s.billing_amount_cents as number) ?? 0), 0);
+
+      const byPlan: Record<string, number> = { free: 0, basic: 0, pro: 0, enterprise: 0 };
+      const byStatus: Record<string, number> = { trialing: 0, active: 0, past_due: 0, canceled: 0 };
+      for (const s of schools) {
+        byPlan[s.plan as string] = (byPlan[s.plan as string] ?? 0) + 1;
+        byStatus[s.subscription_status as string] = (byStatus[s.subscription_status as string] ?? 0) + 1;
+      }
+
+      res.json({
+        summary: {
+          mrr_cents: mrrCents,
+          total_schools: schools.length,
+          by_plan: byPlan,
+          by_status: byStatus,
+        },
+        schools: schools.map((s) => ({
+          id: s.id,
+          name: s.name,
+          slug: s.slug,
+          plan: s.plan,
+          subscription_status: s.subscription_status,
+          billing_amount_cents: s.billing_amount_cents,
+          trial_ends_at: s.trial_ends_at,
+          created_at: s.created_at,
+        })),
+      });
+    } catch (err) {
+      console.error("Subscriptions list error:", err);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.patch(
+  "/super-admin/schools/:id/subscription",
+  requireAuth,
+  requirePlatformPermission("subscriptions.manage"),
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const { id } = req.params;
+      const { plan, subscription_status, billing_amount_cents, trial_ends_at } = req.body as {
+        plan?: string;
+        subscription_status?: string;
+        billing_amount_cents?: number;
+        trial_ends_at?: string | null;
+      };
+
+      const updates: Record<string, unknown> = {};
+      if (plan !== undefined) updates.plan = plan;
+      if (subscription_status !== undefined) updates.subscription_status = subscription_status;
+      if (billing_amount_cents !== undefined) updates.billing_amount_cents = billing_amount_cents;
+      if (trial_ends_at !== undefined) updates.trial_ends_at = trial_ends_at;
+
+      const { data: school, error } = await supabaseAdmin
+        .from("schools")
+        .update(updates)
+        .eq("id", id)
+        .select("id, name")
+        .single();
+
+      if (error || !school) {
+        res.status(404).json({ error: error?.message ?? "School not found" });
+        return;
+      }
+
+      await auditLog({
+        actorId: req.userId,
+        actorRole: req.userRole,
+        action: "subscription_updated",
+        targetType: "school",
+        targetId: id,
+        targetName: school.name,
+        details: updates,
+        ipAddress: req.ip,
+      });
+
+      res.json({ success: true });
+    } catch (err) {
+      console.error("Update subscription error:", err);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+// ─── Per-school feature flags ────────────────────────────────────────────────
+router.patch(
+  "/super-admin/schools/:id/features",
+  requireAuth,
+  requirePlatformPermission("schools.features"),
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const { id } = req.params;
+      const { enabled_features } = req.body as { enabled_features?: Record<string, boolean> };
+
+      if (!enabled_features || typeof enabled_features !== "object") {
+        res.status(400).json({ error: "enabled_features object is required" });
+        return;
+      }
+
+      const { data: current } = await supabaseAdmin.from("schools").select("enabled_features, name").eq("id", id).single();
+      const merged = { ...((current?.enabled_features as Record<string, boolean>) ?? {}), ...enabled_features };
+
+      const { error } = await supabaseAdmin.from("schools").update({ enabled_features: merged }).eq("id", id);
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+
+      invalidateFeatureCache(id);
+
+      await auditLog({
+        actorId: req.userId,
+        actorRole: req.userRole,
+        action: "feature_flags_updated",
+        targetType: "school",
+        targetId: id,
+        targetName: current?.name,
+        details: enabled_features,
+        ipAddress: req.ip,
+      });
+
+      res.json({ success: true, enabled_features: merged });
+    } catch (err) {
+      console.error("Update feature flags error:", err);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
 // ─── Users List ───────────────────────────────────────────────────────────────
 router.get(
   "/super-admin/users",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("users.view"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { role, school_id, search } = req.query as Record<string, string>;
 
       let query = supabaseAdmin
         .from("profiles")
-        .select("id, first_name, last_name, role, school_id, internal_email, created_at");
+        .select("id, first_name, last_name, role, school_id, internal_email, email, created_at, is_suspended");
 
       if (role) query = query.eq("role", role);
       if (school_id) query = query.eq("school_id", school_id);
       if (search) {
+        // See users.ts's /users/search for why this is stripped down to
+        // plain search characters — PostgREST's .or() filter string treats
+        // ',', '(', ')' as condition/grouping syntax.
+        const safeSearch = String(search).replace(/[^\p{L}\p{N}\s@._-]/gu, "").slice(0, 100);
         query = query.or(
-          `first_name.ilike.%${search}%,last_name.ilike.%${search}%,internal_email.ilike.%${search}%`
+          `first_name.ilike.%${safeSearch}%,last_name.ilike.%${safeSearch}%,internal_email.ilike.%${safeSearch}%`
         );
       }
 
@@ -427,32 +635,28 @@ router.get(
         return;
       }
 
-      const enriched = await Promise.all(
-        (profiles ?? []).map(async (p) => {
-          let schoolName: string | null = null;
-          if (p.school_id) {
-            const { data: sc } = await supabaseAdmin
-              .from("schools")
-              .select("name")
-              .eq("id", p.school_id)
-              .single();
-            schoolName = sc?.name ?? null;
-          }
-
-          const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(p.id);
-
-          return {
-            id: p.id,
-            name: `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim(),
-            email: authUser?.user?.email ?? null,
-            internal_email: p.internal_email,
-            role: p.role,
-            school_name: schoolName,
-            created_at: p.created_at,
-            last_sign_in: authUser?.user?.last_sign_in_at ?? null,
-          };
-        })
+      // One batched lookup for every school name instead of a query per
+      // user — the old code ran one single-row query per profile, which is
+      // an N+1 pattern that can exhaust the DB connection pool (and time
+      // out the whole request) once there are more than a handful of users.
+      const schoolIds = Array.from(
+        new Set((profiles ?? []).map((p) => p.school_id).filter((id): id is string => !!id))
       );
+      const { data: schoolsForUsers } = schoolIds.length
+        ? await supabaseAdmin.from("schools").select("id, name").in("id", schoolIds)
+        : { data: [] as { id: string; name: string }[] };
+      const schoolNameById = new Map((schoolsForUsers ?? []).map((s) => [s.id, s.name as string]));
+
+      const enriched = (profiles ?? []).map((p) => ({
+        id: p.id,
+        name: `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim(),
+        email: p.email ?? null,
+        internal_email: p.internal_email,
+        role: p.role,
+        school: p.school_id ? schoolNameById.get(p.school_id as string) ?? null : null,
+        joined: p.created_at,
+        suspended: p.is_suspended === true,
+      }));
 
       res.json(enriched);
     } catch (err) {
@@ -466,25 +670,49 @@ router.get(
 router.patch(
   "/super-admin/users/:id/role",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("users.change_role"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
       const { role } = req.body as { role: string };
 
-      if (!role) {
-        res.status(400).json({ error: "role is required" });
+      const VALID_ROLES = ["super_admin", "admin", "teacher", "staff", "student"];
+      if (role === "platform_supervisor") {
+        res.status(400).json({ error: "Invite platform supervisors from Platform team." });
+        return;
+      }
+      if (!role || !VALID_ROLES.includes(role)) {
+        res.status(400).json({ error: `role must be one of: ${VALID_ROLES.join(", ")}` });
+        return;
+      }
+      const bySupervisor = req.userRole === "platform_supervisor";
+      // A supervisor can never make anyone a super admin.
+      if (bySupervisor && role === "super_admin") {
+        res.status(403).json({ error: "Only a super admin can make someone a super admin." });
+        return;
+      }
+
+      // A super admin changing their own role (a misclick on the same row
+      // they're using to manage everyone else) would lock them out of the
+      // console that's the only place this can be undone.
+      if (id === req.userId) {
+        res.status(400).json({ error: "You cannot change your own role" });
         return;
       }
 
       const { data: profile, error: fetchErr } = await supabaseAdmin
         .from("profiles")
-        .select("id, first_name, last_name, role")
+        .select("id, first_name, last_name, role, school_id")
         .eq("id", id)
         .single();
 
       if (fetchErr || !profile) {
         res.status(404).json({ error: "User not found" });
+        return;
+      }
+      // ...nor change the role of a super admin or another supervisor.
+      if (bySupervisor && (profile.role === "super_admin" || profile.role === "platform_supervisor")) {
+        res.status(403).json({ error: "Only a super admin can change this person's role." });
         return;
       }
 
@@ -498,8 +726,19 @@ router.patch(
         return;
       }
 
+      // Keep the active school's membership in step with the new role.
+      if (profile.school_id && role !== "super_admin") await upsertMembership(id, profile.school_id as string, role);
+      // A supervisor moved to another role loses their platform permissions.
+      if (profile.role === "platform_supervisor") {
+        await supabaseAdmin.from("platform_supervisor_permissions").delete().eq("user_id", id);
+        invalidateSupervisorPermissions(id);
+      }
+
+      invalidateCachedProfile(id);
+
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "user_role_changed",
         targetType: "user",
         targetId: id,
@@ -520,20 +759,35 @@ router.patch(
 router.patch(
   "/super-admin/users/:id/suspend",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("users.suspend"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
       const { suspended } = req.body as { suspended: boolean };
+      if (typeof suspended !== "boolean") {
+        res.status(400).json({ error: "suspended (boolean) is required" });
+        return;
+      }
+
+      if (id === req.userId) {
+        res.status(400).json({ error: "You cannot suspend your own account" });
+        return;
+      }
 
       const { data: profile, error: fetchErr } = await supabaseAdmin
         .from("profiles")
-        .select("id, first_name, last_name")
+        .select("id, first_name, last_name, role")
         .eq("id", id)
         .single();
 
       if (fetchErr || !profile) {
         res.status(404).json({ error: "User not found" });
+        return;
+      }
+      // Supervisors are suspended from Platform team, by a super admin only;
+      // a supervisor can never suspend a super admin or another supervisor.
+      if (req.userRole === "platform_supervisor" && (profile.role === "super_admin" || profile.role === "platform_supervisor")) {
+        res.status(403).json({ error: "Only a super admin can suspend this person." });
         return;
       }
 
@@ -547,8 +801,13 @@ router.patch(
         return;
       }
 
+      // requireAuth enforces is_suspended; drop the cached entry so the
+      // lockout (or its lift) applies on the user's very next request.
+      invalidateCachedProfile(id);
+
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: suspended ? "user_suspended" : "user_unsuspended",
         targetType: "user",
         targetId: id,
@@ -579,18 +838,62 @@ router.delete(
         .eq("id", id)
         .single();
 
-      // Delete from auth (cascades to profiles via DB trigger if set, or delete manually)
-      const { error: authErr } = await supabaseAdmin.auth.admin.deleteUser(id);
-      if (authErr) {
-        res.status(500).json({ error: authErr.message });
-        return;
+      // A school owner can't be removed while they own a school (it would be
+      // left without an owner). Say which schools; with deleteOwnedSchools=1
+      // (and typed confirmation in the UI) the super admin can permanently
+      // delete those schools first — meant for test accounts.
+      const { data: owned, error: ownedErr } = await supabaseAdmin
+        .from("schools")
+        .select("id, name, deleted_at")
+        .eq("owner_id", id);
+      if (ownedErr) throw ownedErr;
+      const deleteOwnedSchools = req.query.deleteOwnedSchools === "1";
+      if ((owned ?? []).length > 0) {
+        if (!deleteOwnedSchools) {
+          res.status(409).json({
+            code: "owns_school",
+            error: "This person owns a school. Transfer ownership first, or permanently delete the school too.",
+            schools: (owned ?? []).map((s) => ({ id: s.id, name: s.name, archived: !!s.deleted_at })),
+          });
+          return;
+        }
+        for (const s of owned ?? []) {
+          const { error: schoolErr } = await supabaseAdmin.rpc("purge_school", { p_school: s.id });
+          if (schoolErr) {
+            logger.error({ err: schoolErr.message, schoolId: s.id, userId: id }, "[super-admin] purge_school before user delete failed");
+            res.status(500).json({ error: `Couldn't delete the school "${s.name}". Nothing else was changed.` });
+            return;
+          }
+          await auditLog({
+            actorId: req.userId,
+            actorRole: req.userRole,
+            action: "school_permanently_deleted",
+            targetType: "school",
+            targetId: s.id as string,
+            targetName: (s.name as string) ?? s.id,
+            ipAddress: req.ip,
+          });
+        }
       }
 
-      // Delete profile (in case no cascade)
-      await supabaseAdmin.from("profiles").delete().eq("id", id);
+      // Remove the account and everything that belongs to it. A plain auth
+      // delete fails as soon as the person has any activity (submissions,
+      // messages, enrolments still point at them).
+      const { error: purgeErr } = await supabaseAdmin.rpc("purge_user", { p_user: id });
+      if (purgeErr) {
+        logger.error({ err: purgeErr.message, code: purgeErr.code, userId: id }, "[super-admin] purge_user failed");
+        const answer = describePurgeError(purgeErr, "purge_user", "user");
+        res.status(answer.status).json({ error: answer.error, code: answer.code });
+        return;
+      }
+      // The SQL removed the auth row; this only cleans up if it didn't.
+      await Promise.resolve()
+    .then(() => supabaseAdmin.auth.admin.deleteUser(id))
+    .catch(() => {});
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "user_permanently_deleted",
         targetType: "user",
         targetId: id,
@@ -602,8 +905,8 @@ router.delete(
 
       res.json({ success: true, deleted_id: id });
     } catch (err) {
-      console.error("Delete user error:", err);
-      res.status(500).json({ error: "Internal server error" });
+      logger.error({ err: (err as { message?: string })?.message ?? String(err) }, "[super-admin] delete user failed");
+      res.status(500).json({ error: "Could not delete this user. Nothing was changed." });
     }
   }
 );
@@ -612,7 +915,7 @@ router.delete(
 router.get(
   "/super-admin/analytics",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("analytics.view"),
   async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       // Build last 12 months array
@@ -623,94 +926,95 @@ router.get(
         months.push(d.toISOString().slice(0, 7)); // "YYYY-MM"
       }
 
-      // Schools growth: count schools created per month
-      const { data: schoolsData } = await supabaseAdmin
-        .from("schools")
-        .select("created_at")
-        .gte("created_at", `${months[0]}-01`);
+      const cached = superAdminCache.get("platform:analytics");
+      if (cached) {
+        res.json(cached);
+        return;
+      }
 
+      // The independent platform-wide reads run in parallel (they used to
+      // run one after another).
+      const [
+        { data: schoolsData },
+        { data: usersData },
+        { data: enrollmentsData },
+        { data: allEnrollments },
+        { data: allCourses },
+        { data: allSchools },
+        { data: appsData },
+      ] = await Promise.all([
+        supabaseAdmin.from("schools").select("created_at").gte("created_at", `${months[0]}-01`),
+        supabaseAdmin.from("profiles").select("created_at, role").gte("created_at", `${months[0]}-01`),
+        supabaseAdmin.from("course_enrollments").select("enrolled_at").gte("enrolled_at", `${months[0]}-01`),
+        supabaseAdmin.from("course_enrollments").select("course_id"),
+        supabaseAdmin.from("courses").select("id, school_id"),
+        supabaseAdmin.from("schools").select("id, name"),
+        supabaseAdmin.from("student_applications").select("status"),
+      ]);
+
+      // Schools growth: count schools created per month
       const schoolsGrowth = months.map((m) => ({
         month: m,
         count: (schoolsData ?? []).filter((s) => s.created_at.startsWith(m)).length,
       }));
 
       // Users growth per month per role
-      const { data: usersData } = await supabaseAdmin
-        .from("profiles")
-        .select("created_at, role")
-        .gte("created_at", `${months[0]}-01`);
-
       const usersGrowth = months.map((m) => {
         const monthUsers = (usersData ?? []).filter((u) => u.created_at.startsWith(m));
         return {
           month: m,
           students: monthUsers.filter((u) => u.role === "student").length,
           teachers: monthUsers.filter((u) => u.role === "teacher").length,
-          admins: monthUsers.filter(
-            (u) => u.role === "school_admin" || u.role === "super_admin"
-          ).length,
+          admins: monthUsers.filter((u) => u.role === "admin" || u.role === "super_admin").length,
         };
       });
 
       // Enrollments by month
-      const { data: enrollmentsData } = await supabaseAdmin
-        .from("enrollments")
-        .select("created_at")
-        .gte("created_at", `${months[0]}-01`);
-
       const enrollmentsByMonth = months.map((m) => ({
         month: m,
-        count: (enrollmentsData ?? []).filter((e) => e.created_at.startsWith(m)).length,
+        count: (enrollmentsData ?? []).filter((e) => (e.enrolled_at ?? "").startsWith(m)).length,
       }));
 
-      // Top 10 schools by enrollment
-      const { data: allEnrollments } = await supabaseAdmin
-        .from("enrollments")
-        .select("course_id");
-
-      const { data: allCourses } = await supabaseAdmin
-        .from("courses")
-        .select("id, school_id");
-
-      const { data: allSchools } = await supabaseAdmin.from("schools").select("id, name");
-
+      // Top 10 schools by enrollment (Map lookups; was a linear find per row)
+      const schoolByCourse = new Map((allCourses ?? []).map((c) => [c.id as string, c.school_id as string | null]));
+      const schoolNameById = new Map((allSchools ?? []).map((sc) => [sc.id as string, sc.name as string | null]));
       const schoolEnrollmentMap: Record<string, number> = {};
       for (const enrollment of allEnrollments ?? []) {
-        const course = (allCourses ?? []).find((c) => c.id === enrollment.course_id);
-        if (course?.school_id) {
-          schoolEnrollmentMap[course.school_id] =
-            (schoolEnrollmentMap[course.school_id] ?? 0) + 1;
+        const schoolId = schoolByCourse.get(enrollment.course_id as string);
+        if (schoolId) {
+          schoolEnrollmentMap[schoolId] = (schoolEnrollmentMap[schoolId] ?? 0) + 1;
         }
       }
 
-      const topSchoolsByEnrollment = Object.entries(schoolEnrollmentMap)
+      const topSchools = Object.entries(schoolEnrollmentMap)
         .sort((a, b) => b[1] - a[1])
         .slice(0, 10)
         .map(([schoolId, count]) => {
-          const school = (allSchools ?? []).find((s) => s.id === schoolId);
-          return { name: school?.name ?? schoolId, enrollment_count: count };
+          return { name: schoolNameById.get(schoolId) ?? schoolId, students: count };
         });
 
       // Application stats
-      const { data: appsData } = await supabaseAdmin
-        .from("applications")
-        .select("status");
-
       const applicationStats = {
         total: appsData?.length ?? 0,
-        approved: (appsData ?? []).filter((a) => a.status === "approved").length,
+        approved: (appsData ?? []).filter((a) => a.status === "accepted" || a.status === "enrolled").length,
         rejected: (appsData ?? []).filter((a) => a.status === "rejected").length,
-        pending: (appsData ?? []).filter((a) => a.status === "pending").length,
+        pending: (appsData ?? []).filter((a) => a.status === "submitted" || a.status === "under_review").length,
       };
 
-      res.json({
-        schools_growth: schoolsGrowth,
-        users_growth: usersGrowth,
-        enrollments_by_month: enrollmentsByMonth,
-        top_schools_by_enrollment: topSchoolsByEnrollment,
-        application_stats: applicationStats,
-        geographic_distribution: {},
-      });
+      // Same class of bug as the dashboard route: this used to return
+      // snake_case while AnalyticsData in SuperAdminDashboard.tsx reads
+      // camelCase, so analyticsData.topSchools was always undefined and
+      // .map() threw the moment anyone opened the Analytics tab.
+      const payload = {
+        schoolsGrowth,
+        usersGrowth,
+        enrollmentsByMonth,
+        topSchools,
+        applicationStats,
+        geographicDistribution: {},
+      };
+      superAdminCache.set("platform:analytics", payload);
+      res.json(payload);
     } catch (err) {
       console.error("Analytics error:", err);
       res.status(500).json({ error: "Internal server error" });
@@ -722,21 +1026,35 @@ router.get(
 router.get(
   "/super-admin/audit-log",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("audit_log.view"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { actor_id, action, target_type, from, to, page = "1", limit = "50" } = req.query as Record<string, string>;
-      const pageNum = Math.max(1, parseInt(page, 10));
-      const limitNum = Math.min(200, Math.max(1, parseInt(limit, 10)));
+      // parseInt of a non-numeric value is NaN, which survives Math.max/min
+      // and produced an invalid .range().
+      const pageNum = Math.max(1, parseInt(page, 10) || 1);
+      const limitNum = Math.min(200, Math.max(1, parseInt(limit, 10) || 50));
       const offset = (pageNum - 1) * limitNum;
 
+      // platform_audit_log has two writer conventions: this file and
+      // platform-settings.ts write actor_id/details, while lib/auditLog.ts
+      // (invitations, schools, courses), impersonation.ts and
+      // activityLog.ts write performed_by/metadata. Reading only
+      // actor_id/details showed every row of the second kind with no actor
+      // and no details — e.g. "View As" sessions had no visible performer.
       let query = supabaseAdmin
         .from("platform_audit_log")
-        .select("id, actor_id, actor_email, action, target_type, target_id, target_name, details, ip_address, created_at", { count: "exact" })
+        .select("id, actor_id, actor_email, performed_by, action, target_type, target_id, target_name, details, metadata, ip_address, created_at", { count: "exact" })
         .order("created_at", { ascending: false })
         .range(offset, offset + limitNum - 1);
 
-      if (actor_id) query = query.eq("actor_id", actor_id);
+      if (actor_id) {
+        if (!/^[0-9a-f-]{36}$/i.test(actor_id)) {
+          res.status(400).json({ error: "actor_id must be a uuid" });
+          return;
+        }
+        query = query.or(`actor_id.eq.${actor_id},performed_by.eq.${actor_id}`);
+      }
       if (action) query = query.eq("action", action);
       if (target_type) query = query.eq("target_type", target_type);
       if (from) query = query.gte("created_at", from);
@@ -748,23 +1066,35 @@ router.get(
         return;
       }
 
-      // Enrich with actor name from profiles
-      const enriched = await Promise.all(
-        (data ?? []).map(async (entry) => {
-          let actorName: string | null = null;
-          if (entry.actor_id) {
-            const { data: p } = await supabaseAdmin
-              .from("profiles")
-              .select("first_name, last_name")
-              .eq("id", entry.actor_id)
-              .single();
-            if (p) actorName = `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim();
-          }
-          return { ...entry, actor_name: actorName ?? entry.actor_email };
-        })
+      // Enrich with actor name from profiles (one batched lookup per page,
+      // not one query per row)
+      const entries = (data ?? []).map((row) => {
+        const { performed_by, metadata, ...rest } = row as typeof row & { performed_by: string | null; metadata: unknown };
+        return {
+          ...rest,
+          actor_id: rest.actor_id ?? performed_by ?? null,
+          details: rest.details ?? metadata ?? null,
+        };
+      });
+      const actorIds = Array.from(new Set(entries.map((e) => e.actor_id as string | null).filter((id): id is string => !!id)));
+      const { data: actors } = actorIds.length
+        ? await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", actorIds)
+        : { data: [] as { id: string; first_name: string | null; last_name: string | null }[] };
+      const actorNameById = new Map(
+        (actors ?? []).map((p) => [p.id as string, `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()]),
       );
+      const enriched = entries.map((entry) => {
+        const actorName = entry.actor_id ? actorNameById.get(entry.actor_id as string) ?? null : null;
+        return { ...entry, actor_name: actorName ?? entry.actor_email };
+      });
 
-      res.json({ data: enriched, total: count ?? 0, page: pageNum, limit: limitNum });
+      // SuperAdminDashboard.tsx's fetchAuditLogs does setAuditLogs(await
+      // res.json()) expecting a plain array (AuditLog[]) — this used to send
+      // {data, total, page, limit} instead, so auditLogs.map() threw the
+      // moment anyone opened the Audit Log tab. Pagination metadata goes in
+      // a header instead of changing the body shape.
+      res.set("X-Total-Count", String(count ?? 0));
+      res.json(enriched);
     } catch (err) {
       console.error("Audit log error:", err);
       res.status(500).json({ error: "Internal server error" });
@@ -776,7 +1106,7 @@ router.get(
 router.get(
   "/super-admin/deletion-requests",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("deletion_requests.review"),
   async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { data, error } = await supabaseAdmin
@@ -790,7 +1120,23 @@ router.get(
         return;
       }
 
-      res.json(data ?? []);
+      // Raw Supabase rows (with nested schools/profiles joins) were sent
+      // directly — SuperAdminDashboard.tsx's DeletionRequest interface
+      // reads flat camelCase fields (school, requester, requestedAt) that
+      // never existed on this shape, so every row rendered blank names and
+      // "Invalid Date".
+      const mapped = (data ?? []).map((r: any) => ({
+        id: r.id,
+        schoolId: r.school_id,
+        school: r.schools?.name ?? r.school_id,
+        requester: r.profiles ? `${r.profiles.first_name ?? ""} ${r.profiles.last_name ?? ""}`.trim() : null,
+        reason: r.reason,
+        status: r.status,
+        requestedAt: r.created_at,
+        reviewNotes: r.review_notes ?? null,
+      }));
+
+      res.json(mapped);
     } catch (err) {
       console.error("Deletion requests error:", err);
       res.status(500).json({ error: "Internal server error" });
@@ -801,7 +1147,7 @@ router.get(
 router.post(
   "/super-admin/deletion-requests/:id/approve",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("deletion_requests.review"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -829,6 +1175,16 @@ router.post(
         .eq("id", request.school_id)
         .single();
 
+      // course_enrollments has no school_id column — it only links a course to
+      // a student — so the enrollment count has to go through the school's
+      // course ids. Filtering enrollments on school_id made this query error
+      // out and the archived stats snapshot record 0 enrollments.
+      const { data: schoolCourseRows } = await supabaseAdmin
+        .from("courses")
+        .select("id")
+        .eq("school_id", request.school_id);
+      const schoolCourseIds = (schoolCourseRows ?? []).map((c) => c.id as string);
+
       // Gather stats snapshot
       const [studentsRes, teachersRes, coursesRes, enrollmentsRes] = await Promise.all([
         supabaseAdmin
@@ -845,10 +1201,12 @@ router.post(
           .from("courses")
           .select("id", { count: "exact", head: true })
           .eq("school_id", request.school_id),
-        supabaseAdmin
-          .from("enrollments")
-          .select("id", { count: "exact", head: true })
-          .eq("school_id", request.school_id),
+        schoolCourseIds.length > 0
+          ? supabaseAdmin
+              .from("course_enrollments")
+              .select("student_id", { count: "exact", head: true })
+              .in("course_id", schoolCourseIds)
+          : Promise.resolve({ count: 0 } as { count: number }),
       ]);
 
       // Create archive record
@@ -882,6 +1240,7 @@ router.post(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "deletion_request_approved",
         targetType: "school",
         targetId: request.school_id,
@@ -900,7 +1259,7 @@ router.post(
 router.post(
   "/super-admin/deletion-requests/:id/reject",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("deletion_requests.review"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -939,6 +1298,7 @@ router.post(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "deletion_request_rejected",
         targetType: "school",
         targetId: request.school_id,
@@ -959,7 +1319,7 @@ router.post(
 router.post(
   "/super-admin/schools/:id/execute-deletion",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("schools.archive"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -992,6 +1352,10 @@ router.post(
         return;
       }
 
+      // Lock the deleted school's users out now, not when their cached
+      // profile (which still says the school is active) expires.
+      invalidateCachedProfilesForSchool(id);
+
       // Mark deletion request as completed
       await supabaseAdmin
         .from("school_deletion_requests")
@@ -1000,6 +1364,7 @@ router.post(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "school_soft_deleted",
         targetType: "school",
         targetId: id,
@@ -1016,11 +1381,225 @@ router.post(
   }
 );
 
+// ─── Direct School Deletion (super admin, no deletion request needed) ─────────
+// The request -> approve -> execute pipeline above exists for a school's OWN
+// admin to ask for deletion. A super admin needs to be able to delete any
+// school directly (e.g. for a non-compliant or abandoned school) without
+// waiting on that school's admin to request it first — this does the same
+// archive-snapshot-then-soft-delete as execute-deletion, in one step, with
+// the same 30-day restore window (school_archive.restore_deadline's DB
+// default) so it's never an irreversible action.
+router.post(
+  "/super-admin/schools/:id/delete",
+  requireAuth,
+  requirePlatformPermission("schools.archive"),
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const { reason } = req.body as { reason?: string };
+
+      const { data: school, error: schoolErr } = await supabaseAdmin
+        .from("schools")
+        .select("*")
+        .eq("id", id)
+        .single();
+
+      if (schoolErr || !school) {
+        res.status(404).json({ error: "School not found" });
+        return;
+      }
+
+      if (school.deleted_at) {
+        res.status(400).json({ error: "This school is already deleted" });
+        return;
+      }
+
+      const [studentsRes, teachersRes, coursesRes, enrollmentsRes] = await Promise.all([
+        supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }).eq("school_id", id).eq("role", "student"),
+        supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }).eq("school_id", id).eq("role", "teacher"),
+        supabaseAdmin.from("courses").select("id", { count: "exact", head: true }).eq("school_id", id),
+        // course_enrollments has no school_id column (it's keyed only by
+        // course_id + student_id), so filtering on one made this query error
+        // out and the archived snapshot always recorded 0 enrollments.
+        // Scope through the joined course instead.
+        supabaseAdmin
+          .from("course_enrollments")
+          .select("student_id, courses!inner(school_id)", { count: "exact", head: true })
+          .eq("courses.school_id", id),
+      ]);
+
+      const { data: archiveEntry, error: archiveErr } = await supabaseAdmin
+        .from("school_archive")
+        .insert({
+          school_id: id,
+          school_data: school,
+          stats_snapshot: {
+            students: studentsRes.count ?? 0,
+            teachers: teachersRes.count ?? 0,
+            courses: coursesRes.count ?? 0,
+            enrollments: enrollmentsRes.count ?? 0,
+          },
+          deleted_by: req.userId,
+          deletion_request_id: null,
+        })
+        .select("restore_deadline")
+        .single();
+
+      if (archiveErr) {
+        res.status(500).json({ error: archiveErr.message });
+        return;
+      }
+
+      const deletedAt = new Date().toISOString();
+      const { error: updateErr } = await supabaseAdmin
+        .from("schools")
+        .update({ is_active: false, deleted_at: deletedAt })
+        .eq("id", id);
+
+      if (updateErr) {
+        res.status(500).json({ error: updateErr.message });
+        return;
+      }
+
+      // Lock the deleted school's users out now, not when their cached
+      // profile (which still says the school is active) expires.
+      invalidateCachedProfilesForSchool(id);
+
+      await auditLog({
+        actorId: req.userId,
+        actorRole: req.userRole,
+        action: "school_deleted_directly",
+        targetType: "school",
+        targetId: id,
+        targetName: school.name,
+        details: { reason: reason ?? null, restore_deadline: archiveEntry?.restore_deadline },
+        ipAddress: req.ip,
+      });
+
+      res.json({ success: true, deleted_at: deletedAt, restore_deadline: archiveEntry?.restore_deadline });
+    } catch (err) {
+      console.error("Direct school deletion error:", err);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+// ─── Custom Domain Requests ─────────────────────────────────────────────────────
+router.get(
+  "/super-admin/domain-requests",
+  requireAuth,
+  requirePlatformPermission("domains.manage"),
+  async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const { data, error } = await supabaseAdmin
+        .from("schools")
+        .select("id, name, slug, custom_domain, custom_domain_status, custom_domain_requested_at")
+        .not("custom_domain", "is", null)
+        .order("custom_domain_requested_at", { ascending: false });
+
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+
+      const statusOrder: Record<string, number> = { requested: 0, failed: 1, approved: 2, verified: 3 };
+      const sorted = (data ?? []).slice().sort((a, b) => {
+        const aOrder = statusOrder[a.custom_domain_status as string] ?? 99;
+        const bOrder = statusOrder[b.custom_domain_status as string] ?? 99;
+        return aOrder - bOrder;
+      });
+
+      res.json(
+        sorted.map((s) => ({
+          schoolId: s.id,
+          schoolName: s.name,
+          slug: s.slug,
+          domain: s.custom_domain,
+          status: s.custom_domain_status,
+          requestedAt: s.custom_domain_requested_at,
+        }))
+      );
+    } catch (err) {
+      console.error("Domain requests list error:", err);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+// One-click approve: called after the super-admin has manually added the
+// domain in the hosting provider's domain settings. Generates the DNS
+// records and notifies the school admin(s) to complete verification.
+router.post(
+  "/super-admin/schools/:id/custom-domain/approve",
+  requireAuth,
+  requirePlatformPermission("domains.manage"),
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const { id } = req.params;
+
+      const { data: school, error: fetchErr } = await supabaseAdmin
+        .from("schools")
+        .select("id, name, custom_domain, custom_domain_status")
+        .eq("id", id)
+        .single();
+
+      if (fetchErr || !school?.custom_domain) {
+        res.status(404).json({ error: "No domain request found for this school" });
+        return;
+      }
+
+      const token = randomBytes(16).toString("hex");
+      const { error: updateErr } = await supabaseAdmin
+        .from("schools")
+        .update({ custom_domain_status: "approved", custom_domain_token: token })
+        .eq("id", id);
+
+      if (updateErr) {
+        res.status(500).json({ error: updateErr.message });
+        return;
+      }
+
+      const { data: admins } = await supabaseAdmin
+        .from("profiles")
+        .select("id")
+        .eq("school_id", id)
+        .in("role", ["admin", "super_admin"]);
+      const adminIds = (admins ?? []).map((p) => p.id as string);
+      if (adminIds.length > 0) {
+        await notifyUsers({
+          userIds: adminIds,
+          type: "domain_approved",
+          category: "platform",
+          title: msg("notifications.domain_approved.title"),
+          body: msg("notifications.domain_approved.body", { domain: school.custom_domain }),
+          link: "/dashboard/admin/branding",
+        });
+      }
+
+      await auditLog({
+        actorId: req.userId,
+        actorRole: req.userRole,
+        action: "custom_domain_approved",
+        targetType: "school",
+        targetId: id,
+        targetName: school.name,
+        details: { domain: school.custom_domain },
+        ipAddress: req.ip,
+      });
+
+      res.json({ success: true, status: "approved" });
+    } catch (err) {
+      console.error("Approve custom domain error:", err);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
 // ─── Archive ──────────────────────────────────────────────────────────────────
 router.get(
   "/super-admin/archive",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("archive.restore"),
   async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { data, error } = await supabaseAdmin
@@ -1042,12 +1621,11 @@ router.get(
         const schoolData = entry.school_data as Record<string, unknown>;
         return {
           id: entry.id,
-          school_id: entry.school_id,
-          school_name: schoolData?.name ?? null,
-          deleted_at: entry.created_at,
-          restore_deadline: entry.restore_deadline,
-          days_remaining: daysRemaining,
-          stats_snapshot: entry.stats_snapshot,
+          schoolId: entry.school_id,
+          schoolName: schoolData?.name ?? null,
+          deletedAt: entry.created_at,
+          daysRemaining: daysRemaining,
+          expired: daysRemaining <= 0,
         };
       });
 
@@ -1062,7 +1640,7 @@ router.get(
 router.post(
   "/super-admin/archive/:id/restore",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("archive.restore"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -1089,14 +1667,23 @@ router.post(
         return;
       }
 
-      // Restore school: set is_active=true, clear deleted_at
-      const { error: restoreErr } = await supabaseAdmin
+      // Restore school: set is_active=true, clear deleted_at. Only a school
+      // that is still archived: when the expiry purge (or a permanent
+      // delete) got there first, the row is gone and this must not answer
+      // "restored".
+      const { data: restoredRows, error: restoreErr } = await supabaseAdmin
         .from("schools")
         .update({ is_active: true, deleted_at: null })
-        .eq("id", archiveEntry.school_id);
+        .eq("id", archiveEntry.school_id)
+        .not("deleted_at", "is", null)
+        .select("id");
 
       if (restoreErr) {
         res.status(500).json({ error: restoreErr.message });
+        return;
+      }
+      if (!restoredRows || restoredRows.length === 0) {
+        res.status(409).json({ error: "This school can no longer be restored: it has already been deleted or restored.", code: "not_restorable" });
         return;
       }
 
@@ -1104,7 +1691,8 @@ router.post(
       await supabaseAdmin
         .from("school_archive")
         .update({ restored_at: new Date().toISOString() })
-        .eq("id", id);
+        .eq("id", id)
+        .is("restored_at", null);
 
       // Mark any completed deletion request back if needed
       await supabaseAdmin
@@ -1115,6 +1703,7 @@ router.post(
       const schoolData = archiveEntry.school_data as Record<string, unknown>;
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "school_restored",
         targetType: "school",
         targetId: String(archiveEntry.school_id),
@@ -1131,11 +1720,102 @@ router.post(
   }
 );
 
+// POST /super-admin/archive/:id/delete-permanently { confirmName }
+// Permanently removes an archived school and everything that belongs to it
+// (courses, assignments, submissions, chat, tuition records...), freeing its
+// web address. Members keep their accounts without a school. Irreversible.
+router.post(
+  "/super-admin/archive/:id/delete-permanently",
+  requireAuth,
+  requireSuperAdmin,
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const confirmName = String((req.body as { confirmName?: unknown } | undefined)?.confirmName ?? "").trim();
+
+      const { data: entry } = await supabaseAdmin
+        .from("school_archive")
+        .select("id, school_id, school_data, restored_at, permanently_deleted_at")
+        .eq("id", id)
+        .maybeSingle();
+      if (!entry || entry.restored_at || entry.permanently_deleted_at) {
+        res.status(404).json({ error: "Archive entry not found" });
+        return;
+      }
+
+      const { data: school } = await supabaseAdmin
+        .from("schools")
+        .select("id, name, slug, deleted_at")
+        .eq("id", entry.school_id)
+        .maybeSingle();
+      const name = String(school?.name ?? (entry.school_data as Record<string, unknown>)?.name ?? "");
+      if (school && !school.deleted_at) {
+        res.status(400).json({ error: "Only archived schools can be deleted permanently" });
+        return;
+      }
+      if (!confirmName || confirmName.toLowerCase() !== name.trim().toLowerCase()) {
+        res.status(400).json({ error: "Type the school's name exactly to confirm" });
+        return;
+      }
+
+      let counts: unknown = null;
+      if (school) {
+        const { data, error } = await supabaseAdmin.rpc("purge_school", { p_school: school.id });
+        if (error) {
+          req.log?.error?.({ err: error.message }, "purge_school failed");
+          const answer = describePurgeError(error, "purge_school", "school");
+          res.status(answer.status).json({ error: answer.error, code: answer.code });
+          return;
+        }
+        counts = data;
+        // Its members were moved to another of their schools (or left
+        // without one) by the database; drop their cached school.
+        invalidateCachedProfilesForSchool(school.id as string);
+
+        // Best-effort: remove the school's uploaded logo/branding images.
+        try {
+          const prefix = `school-logos/${school.id}`;
+          const { data: files } = await supabaseAdmin.storage.from("school-assets").list(prefix, { limit: 1000 });
+          if (files?.length) {
+            await supabaseAdmin.storage.from("school-assets").remove(files.map((f) => `${prefix}/${f.name}`));
+          }
+        } catch {
+          /* storage cleanup is optional */
+        }
+      }
+
+      await supabaseAdmin
+        .from("school_archive")
+        .update({ permanently_deleted_at: new Date().toISOString() })
+        .eq("id", id);
+
+      await auditLog({
+        actorId: req.userId,
+        actorRole: req.userRole,
+        action: "school_permanently_deleted",
+        targetType: "school",
+        targetId: String(entry.school_id),
+        targetName: name,
+        details: { archive_id: id, slug: school?.slug ?? null, rows: counts },
+        ipAddress: req.ip,
+      });
+
+      res.json({ success: true });
+    } catch (err) {
+      console.error("Permanent delete error:", err);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
 // ─── Platform Settings ────────────────────────────────────────────────────────
+/** The keys the console's Platform settings section reads and writes. */
+const CONSOLE_SETTING_KEYS = ["maxSchoolsPerAdmin", "maxStudentsPerSchool", "maxCoursesPerSchool", "allowSchoolRegistration", "maintenanceMode"];
+
 router.get(
   "/super-admin/platform-settings",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("platform_settings.manage"),
   async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { data, error } = await supabaseAdmin
@@ -1148,7 +1828,21 @@ router.get(
         return;
       }
 
-      res.json(data ?? []);
+      // SuperAdminDashboard.tsx's `settings` state is a single
+      // PlatformSettings object read via settings.maxSchoolsPerAdmin, etc. —
+      // this was sending the raw key/value rows as an array instead, so
+      // every setting field silently read as undefined.
+      const byKey = new Map((data ?? []).map((row) => [row.key, row.value]));
+      const maintenance = (byKey.get("maintenanceMode") as { mode?: boolean; message?: string } | undefined) ?? {};
+
+      res.json({
+        maxSchoolsPerAdmin: byKey.get("maxSchoolsPerAdmin") ?? 0,
+        maxStudentsPerSchool: byKey.get("maxStudentsPerSchool") ?? 0,
+        maxCoursesPerSchool: byKey.get("maxCoursesPerSchool") ?? 0,
+        allowSchoolRegistration: byKey.get("allowSchoolRegistration") ?? true,
+        maintenanceMode: maintenance.mode ?? false,
+        maintenanceMessage: maintenance.message ?? "",
+      });
     } catch (err) {
       console.error("Platform settings get error:", err);
       res.status(500).json({ error: "Internal server error" });
@@ -1159,13 +1853,19 @@ router.get(
 router.put(
   "/super-admin/platform-settings",
   requireAuth,
-  requireSuperAdmin,
+  requirePlatformPermission("platform_settings.manage"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { key, value } = req.body as { key: string; value: unknown };
 
       if (!key) {
         res.status(400).json({ error: "key is required" });
+        return;
+      }
+      // This table also holds the advanced settings (super admin only): a
+      // supervisor may only write the keys this console section shows.
+      if (req.userRole === "platform_supervisor" && !CONSOLE_SETTING_KEYS.includes(key)) {
+        res.status(403).json({ error: "Only a super admin can change this setting.", code: "platform_permission_required" });
         return;
       }
 
@@ -1186,6 +1886,7 @@ router.put(
 
       await auditLog({
         actorId: req.userId,
+        actorRole: req.userRole,
         action: "platform_setting_updated",
         targetType: "platform",
         targetId: key,
@@ -1197,6 +1898,236 @@ router.put(
       res.json({ success: true, key, value });
     } catch (err) {
       console.error("Platform settings update error:", err);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+// ─── Usage & Costs ──────────────────────────────────────────────────────────
+// Per-school and per-user usage visibility (AI tokens/estimated cost, chat
+// messages, forum posts, video calls) — for spotting where AI cost is
+// coming from, informing a plan-upgrade conversation with a school, or
+// deciding where to cap usage later.
+
+router.get(
+  "/super-admin/usage",
+  requireAuth,
+  requirePlatformPermission("usage.view"),
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const days = Math.min(365, Math.max(1, parseInt((req.query.days as string) ?? "30", 10) || 30));
+      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+      // Aggregates every usage event in the window: cached 60s.
+      const cacheKey = `platform:usage:${days}`;
+      const cached = superAdminCache.get(cacheKey);
+      if (cached) {
+        res.json(cached);
+        return;
+      }
+
+      const [{ data: events, error }, { data: schools }, { data: tuitionPayments }, { data: expenseRows }] = await Promise.all([
+        supabaseAdmin
+          .from("usage_events")
+          .select("school_id, event_type, ai_model, input_tokens, output_tokens")
+          .gte("created_at", since),
+        supabaseAdmin.from("schools").select("id, name"),
+        // Revenue = installments actually paid in the window, by paid_at —
+        // the same definition the school-facing accounting P&L uses.
+        // Previously this summed whole tuition_payments with status='paid'
+        // by created_at, so a plan on installments contributed nothing until
+        // its final installment cleared, and then its entire amount landed in
+        // whichever window its *creation* fell into — a different revenue
+        // number than the school's own accounting page for the same period.
+        supabaseAdmin
+          .from("tuition_installments")
+          .select("amount_cents, tuition_payments!inner(school_id)")
+          .eq("status", "paid")
+          .gte("paid_at", since),
+        supabaseAdmin
+          .from("expenses")
+          .select("school_id, amount_cents")
+          .gte("expense_date", since.slice(0, 10)),
+      ]);
+
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+
+      const schoolNameById = new Map((schools ?? []).map((s) => [s.id as string, s.name as string]));
+
+      const bySchool = new Map<
+        string,
+        {
+          aiMessages: number;
+          aiInputTokens: number;
+          aiOutputTokens: number;
+          estimatedCostCents: number;
+          chatMessages: number;
+          forumPosts: number;
+          videoCalls: number;
+          tuitionRevenueCents: number;
+          expensesCents: number;
+        }
+      >();
+
+      const emptyRow = () => ({
+        aiMessages: 0,
+        aiInputTokens: 0,
+        aiOutputTokens: 0,
+        estimatedCostCents: 0,
+        chatMessages: 0,
+        forumPosts: 0,
+        videoCalls: 0,
+        tuitionRevenueCents: 0,
+        expensesCents: 0,
+      });
+
+      for (const e of events ?? []) {
+        const schoolId = e.school_id as string;
+        const row = bySchool.get(schoolId) ?? emptyRow();
+
+        if (e.event_type === "ai_chat") {
+          const inputTokens = (e.input_tokens as number) ?? 0;
+          const outputTokens = (e.output_tokens as number) ?? 0;
+          row.aiMessages += 1;
+          row.aiInputTokens += inputTokens;
+          row.aiOutputTokens += outputTokens;
+          row.estimatedCostCents += estimateCostCents(e.ai_model as string | null, inputTokens, outputTokens);
+        } else if (e.event_type === "chat_message") {
+          row.chatMessages += 1;
+        } else if (e.event_type === "forum_post") {
+          row.forumPosts += 1;
+        } else if (e.event_type === "video_call") {
+          row.videoCalls += 1;
+        }
+
+        bySchool.set(schoolId, row);
+      }
+
+      for (const p of tuitionPayments ?? []) {
+        const parent = (p as Record<string, any>).tuition_payments as { school_id?: string } | null;
+        const schoolId = parent?.school_id;
+        if (!schoolId) continue;
+        const row = bySchool.get(schoolId) ?? emptyRow();
+        row.tuitionRevenueCents += (p.amount_cents as number) ?? 0;
+        bySchool.set(schoolId, row);
+      }
+
+      for (const e of expenseRows ?? []) {
+        const schoolId = e.school_id as string;
+        const row = bySchool.get(schoolId) ?? emptyRow();
+        row.expensesCents += (e.amount_cents as number) ?? 0;
+        bySchool.set(schoolId, row);
+      }
+
+      const result = Array.from(bySchool.entries())
+        .map(([schoolId, stats]) => ({
+          schoolId,
+          schoolName: schoolNameById.get(schoolId) ?? "Unknown school",
+          ...stats,
+          netCents: stats.tuitionRevenueCents - stats.expensesCents,
+        }))
+        .sort((a, b) => b.estimatedCostCents - a.estimatedCostCents);
+
+      const payload = { days, schools: result };
+      superAdminCache.set(cacheKey, payload);
+      res.json(payload);
+    } catch (err) {
+      console.error("Usage summary error:", err);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/super-admin/usage/schools/:id/users",
+  requireAuth,
+  requirePlatformPermission("usage.view"),
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const schoolId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const days = Math.min(365, Math.max(1, parseInt((req.query.days as string) ?? "30", 10) || 30));
+      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+      const cacheKey = `${schoolId}:usage-users:${days}`;
+      const cached = superAdminCache.get(cacheKey);
+      if (cached) {
+        res.json(cached);
+        return;
+      }
+
+      const { data: events, error } = await supabaseAdmin
+        .from("usage_events")
+        .select("user_id, event_type, ai_model, input_tokens, output_tokens")
+        .eq("school_id", schoolId)
+        .gte("created_at", since);
+
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+
+      const userIds = Array.from(new Set((events ?? []).map((e) => e.user_id).filter((id): id is string => !!id)));
+      const { data: profiles } = userIds.length
+        ? await supabaseAdmin.from("profiles").select("id, first_name, last_name, role").in("id", userIds)
+        : { data: [] as { id: string; first_name: string | null; last_name: string | null; role: string }[] };
+      const profileById = new Map((profiles ?? []).map((p) => [p.id as string, p]));
+
+      const byUser = new Map<
+        string,
+        {
+          aiMessages: number;
+          aiInputTokens: number;
+          aiOutputTokens: number;
+          estimatedCostCents: number;
+          chatMessages: number;
+          forumPosts: number;
+          videoCalls: number;
+        }
+      >();
+
+      for (const e of events ?? []) {
+        if (!e.user_id) continue;
+        const userId = e.user_id as string;
+        const row =
+          byUser.get(userId) ??
+          { aiMessages: 0, aiInputTokens: 0, aiOutputTokens: 0, estimatedCostCents: 0, chatMessages: 0, forumPosts: 0, videoCalls: 0 };
+
+        if (e.event_type === "ai_chat") {
+          const inputTokens = (e.input_tokens as number) ?? 0;
+          const outputTokens = (e.output_tokens as number) ?? 0;
+          row.aiMessages += 1;
+          row.aiInputTokens += inputTokens;
+          row.aiOutputTokens += outputTokens;
+          row.estimatedCostCents += estimateCostCents(e.ai_model as string | null, inputTokens, outputTokens);
+        } else if (e.event_type === "chat_message") {
+          row.chatMessages += 1;
+        } else if (e.event_type === "forum_post") {
+          row.forumPosts += 1;
+        } else if (e.event_type === "video_call") {
+          row.videoCalls += 1;
+        }
+
+        byUser.set(userId, row);
+      }
+
+      const result = Array.from(byUser.entries())
+        .map(([userId, stats]) => {
+          const profile = profileById.get(userId);
+          return {
+            userId,
+            userName: profile ? `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() || "Unknown user" : "Unknown user",
+            role: profile?.role ?? null,
+            ...stats,
+          };
+        })
+        .sort((a, b) => b.estimatedCostCents - a.estimatedCostCents);
+
+      const payload = { days, users: result };
+      superAdminCache.set(cacheKey, payload);
+      res.json(payload);
+    } catch (err) {
+      console.error("Per-user usage error:", err);
       res.status(500).json({ error: "Internal server error" });
     }
   }

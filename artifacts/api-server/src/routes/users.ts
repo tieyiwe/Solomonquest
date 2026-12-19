@@ -1,7 +1,16 @@
+import { describePurgeError } from "../lib/purgeErrors";
 import { Router, type IRouter } from "express";
+import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendPasswordResetEmail } from "../lib/email";
+import { notifyUsers } from "../lib/notifications";
+import { msg, recipientLocale } from "../i18n";
+import { logPlatformAction } from "../lib/auditLog";
+import { removeMembership, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
+import { otherSchoolsOf, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { invalidateCachedProfile } from "../lib/profileCache";
+import { isWebUrl } from "../lib/safeUrl";
 
 const router: IRouter = Router();
 
@@ -34,13 +43,28 @@ router.get("/users", requireAuth, async (req: AuthenticatedRequest, res): Promis
     return;
   }
 
-  // Fetch emails from auth
-  const profiles = await Promise.all(
-    (data ?? []).map(async (p) => {
-      const { data: userData } = await supabaseAdmin.auth.admin.getUserById(p.id);
-      return mapProfile(p, userData?.user?.email);
-    })
-  );
+  // Email is denormalized onto profiles (kept in sync by a DB trigger — see
+  // supabase-perf-denormalize-email.sql) specifically so a list of users
+  // doesn't cost one Auth Admin API call per row.
+  const profiles = (data ?? []).map((p) => mapProfile(p, p.email as string | null));
+
+  // Members of this school whose active school is another one right now
+  // (school-memberships.sql), with their role here. They used to be missing
+  // from this list, so the school couldn't see, demote or remove them.
+  const listed = new Set(profiles.map((p) => p.id as string));
+  let memberQuery = supabaseAdmin.from("school_memberships").select("user_id, role").eq("school_id", req.schoolId);
+  if (role) memberQuery = memberQuery.eq("role", role);
+  const { data: members, error: membersError } = await memberQuery;
+  const elsewhere = membersError ? [] : (members ?? []).filter((m) => !listed.has(m.user_id as string));
+  const roleOf = new Map(elsewhere.map((m) => [m.user_id as string, m.role as string]));
+  const ids = Array.from(roleOf.keys());
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data: more } = await supabaseAdmin.from("profiles").select("*").in("id", ids.slice(i, i + 200));
+    for (const p of more ?? []) {
+      if (p.role === "super_admin" || p.role === "platform_supervisor") continue;
+      profiles.push({ ...mapProfile(p, p.email as string | null), schoolId: req.schoolId, role: roleOf.get(p.id as string) ?? null, activeElsewhere: true } as ReturnType<typeof mapProfile>);
+    }
+  }
 
   res.json(profiles);
 });
@@ -73,7 +97,7 @@ router.put("/users/me/notification-prefs", requireAuth, async (req: Authenticate
     return;
   }
 
-  const { in_app, email, chat, forum, assignments, grades, resources, applications } = req.body;
+  const { in_app, email, chat, forum, assignments, grades, resources, applications, announcements, digest } = req.body;
 
   const notification_prefs: Record<string, unknown> = {};
   if (in_app !== undefined) notification_prefs.in_app = in_app;
@@ -84,6 +108,11 @@ router.put("/users/me/notification-prefs", requireAuth, async (req: Authenticate
   if (grades !== undefined) notification_prefs.grades = grades;
   if (resources !== undefined) notification_prefs.resources = resources;
   if (applications !== undefined) notification_prefs.applications = applications;
+  if (announcements !== undefined) notification_prefs.announcements = announcements;
+  // Parent progress digest (lib/parentDigest.ts); missing = on.
+  if (digest !== undefined) notification_prefs.digest = digest;
+  // Tuition balance reminders and receipts (missing = on).
+  if (typeof req.body?.tuition === "boolean") notification_prefs.tuition = req.body.tuition;
 
   const { data, error } = await supabaseAdmin
     .from("profiles")
@@ -100,86 +129,187 @@ router.put("/users/me/notification-prefs", requireAuth, async (req: Authenticate
   res.json({ notification_prefs: data.notification_prefs });
 });
 
-// PUT /users/me/join-school — link a newly registered student to a school
-router.put("/users/me/join-school", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const { schoolId } = req.body as { schoolId?: string };
-  if (!schoolId) {
-    res.status(400).json({ error: "schoolId is required" });
-    return;
-  }
-
-  // Verify the school exists
-  const { data: school, error: schoolErr } = await supabaseAdmin
-    .from("schools")
-    .select("id, name")
-    .eq("id", schoolId)
-    .single();
-
-  if (schoolErr || !school) {
-    res.status(404).json({ error: "School not found" });
-    return;
-  }
-
-  // Only allow if user has no school yet (prevent school-hopping)
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("school_id, role")
-    .eq("id", req.userId!)
-    .single();
-
-  if (profile?.school_id) {
-    res.status(409).json({ error: "You are already associated with a school" });
-    return;
-  }
-
-  const { error: updateErr } = await supabaseAdmin
-    .from("profiles")
-    .update({ school_id: schoolId, role: "student" })
-    .eq("id", req.userId!);
-
-  if (updateErr) {
-    res.status(500).json({ error: "Failed to join school" });
-    return;
-  }
-
-  // Auto-enroll in school's public chat channels
-  try {
-    const { enrollUserInSchoolChannels } = await import("./chat");
-    await enrollUserInSchoolChannels(req.userId!, schoolId);
-  } catch { /* non-fatal */ }
-
-  res.json({ success: true, schoolId, schoolName: school.name });
+// PUT /users/me/join-school — retired (apply-first-join.sql). It used to make
+// any signed-up account a student of any open school at once, with no say
+// from the school. Students now apply from the school's page (the school
+// approves, and approval adds the membership) or accept an invitation.
+// Nothing here changes the account.
+router.put("/users/me/join-school", requireAuth, async (_req: AuthenticatedRequest, res): Promise<void> => {
+  res.status(410).json({
+    code: "join_school_retired",
+    error: "Schools now admit students by application. Find your school and apply from its page, or ask the school for an invitation.",
+  });
 });
 
-// PUT /users/me/online - update last online time
+// PUT /users/me/online - the app's presence heartbeat (every 4 minutes while
+// a tab is visible). requireAuth already records presence + today's activity
+// for every authenticated request (throttled, lib/userActivity.ts), so this
+// route has nothing left to write: it exists so an idle-but-open tab still
+// counts as online.
 router.put("/users/me/online", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   if (!req.userId) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
+  res.json({ success: true });
+});
 
-  const { error } = await supabaseAdmin
-    .from("profiles")
-    .update({ online_at: new Date().toISOString() })
-    .eq("id", req.userId);
-
+// PUT /users/me/locale - remember the signed-in user's language (used for emails too)
+const LOCALES = ["en", "pt", "fr", "es", "sw"] as const;
+router.put("/users/me/locale", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const locale = (req.body as { locale?: unknown } | undefined)?.locale;
+  if (typeof locale !== "string" || !(LOCALES as readonly string[]).includes(locale)) {
+    res.status(400).json({ error: "Unsupported language" });
+    return;
+  }
+  const { error } = await supabaseAdmin.from("profiles").update({ locale }).eq("id", req.userId!);
   if (error) {
-    res.status(500).json({ error: "Failed to update online status" });
+    // Column missing until i18n.sql is run: the choice still works in this browser.
+    req.log?.warn?.({ err: error.message }, "could not save locale");
+    res.status(202).json({ saved: false });
+    return;
+  }
+  res.json({ saved: true });
+});
+
+// DELETE /users/:id - a school admin deletes a student, teacher, parent or
+// staff member of their own school, with everything that belongs to them
+// (purge_user in purge-tools.sql). Not admins, not the caller, not a school owner.
+const DELETABLE_ROLES = new Set(["student", "teacher", "parent", "staff"]);
+router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const role = req.userRole;
+  if (role !== "admin" && role !== "super_admin") {
+    res.status(403).json({ error: "Only school admins can delete users" });
+    return;
+  }
+  const id = String(req.params.id ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    res.status(400).json({ error: "Invalid user" });
+    return;
+  }
+  if (id === req.userId) {
+    res.status(400).json({ error: "You can't delete your own account here" });
+    return;
+  }
+  const { data: target } = await supabaseAdmin
+    .from("profiles")
+    .select("id, school_id, role, first_name, last_name, email")
+    .eq("id", id)
+    .maybeSingle();
+  if (!target) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+  // A member of this school who is working in another of their schools right
+  // now (their active school is elsewhere) is still this school's to remove:
+  // their role HERE is the membership's. Before, they couldn't be removed at
+  // all and kept their access to come back to. Anyone else from another
+  // school looks the same as a missing user.
+  let roleHere = target.role as string | null;
+  if (role !== "super_admin") {
+    let here: SchoolRole | null;
+    try {
+      here = await schoolRoleOf(id, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    if (!here) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    roleHere = here;
+  }
+  if (!DELETABLE_ROLES.has(String(roleHere ?? ""))) {
+    res.status(403).json({ error: "Admins can't be deleted here. Change their role first." });
     return;
   }
 
+  // Someone who also belongs to other schools is only removed from this
+  // one (their account, and their other schools' records, stay). A school
+  // admin can never delete an account another school relies on.
+  if (role !== "super_admin" && req.schoolId) {
+    // Never purge an account on a failed lookup: it may belong to other schools.
+    let elsewhere: string[];
+    try {
+      elsewhere = await otherSchoolsOf(id, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    // A member of another school, or not active here right now: this school only.
+    const activeHere = target.school_id === req.schoolId;
+    if (elsewhere.length > 0 || !activeHere) {
+      try {
+        await removeMembership(id, req.schoolId);
+      } catch (err) {
+        req.log?.warn?.({ err: (err as Error).message }, "remove membership failed");
+        res.status(500).json({ error: "Could not remove this user from your school. Nothing was changed." });
+        return;
+      }
+      logPlatformAction({
+        action: "user.removed_from_school",
+        performedBy: req.userId,
+        targetType: "user",
+        targetId: id,
+        targetName: [target.first_name, target.last_name].filter(Boolean).join(" ") || String(target.email ?? id),
+        metadata: { role: roleHere, schoolId: req.schoolId },
+      });
+      res.json({ success: true, removedFromSchoolOnly: true });
+      return;
+    }
+  }
+
+  // Money recorded in Accounting is the school's books, but purge_user takes
+  // a student's ledger entries with them (and the dialog said shared records
+  // stay): payments silently vanished from revenue and exports. Ask first;
+  // the admin confirms with confirmPayments: true. Voided entries don't count.
+  if (String(target.role) === "student" && (req.body as { confirmPayments?: unknown } | undefined)?.confirmPayments !== true) {
+    const { count: payments, error: ledgerError } = await supabaseAdmin
+      .from("tuition_ledger_entries")
+      .select("id", { count: "exact", head: true })
+      .eq("student_id", id)
+      .eq("school_id", target.school_id ?? "")
+      .in("kind", ["payment", "refund"])
+      .is("voided_at", null);
+    if (!ledgerError && (payments ?? 0) > 0) {
+      res.status(409).json({
+        code: "has_payment_records",
+        count: payments,
+        error: `This student has ${payments} payment record(s) in Accounting. Deleting the student also deletes them from your books.`,
+      });
+      return;
+    }
+  }
+
+  const { data, error } = await supabaseAdmin.rpc("purge_user", { p_user: id });
+  if (error) {
+    const answer = describePurgeError(error, "purge_user", "user");
+    req.log?.warn?.({ err: error.message, code: error.code, details: error.details }, "purge_user failed");
+    res.status(answer.status).json({ error: answer.error, code: answer.code });
+    return;
+  }
+  // The SQL removed the auth row; this only cleans up if it didn't.
+  await Promise.resolve()
+    .then(() => supabaseAdmin.auth.admin.deleteUser(id))
+    .catch(() => {});
+  invalidateCachedProfile(id);
+
+  logPlatformAction({
+    action: "user.deleted",
+    performedBy: req.userId,
+    targetType: "user",
+    targetId: id,
+    targetName: [target.first_name, target.last_name].filter(Boolean).join(" ") || String(target.email ?? id),
+    metadata: { role: target.role, schoolId: target.school_id, rows: (data as { rows?: unknown } | null)?.rows ?? null },
+  });
   res.json({ success: true });
 });
 
 // GET /users/search - search users by name, email, or student ID
 // Scoped to requester's school; all authenticated users can search within their school
 router.get("/users/search", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const queryParam = req.query.query as string | undefined;
-
-  if (!queryParam) {
-    res.status(400).json({ error: "query parameter is required" });
-    return;
-  }
+  const queryParam = (req.query.query as string | undefined)?.trim();
 
   // Always scope search to caller's school
   let dbQuery = supabaseAdmin
@@ -199,13 +329,28 @@ router.get("/users/search", requireAuth, async (req: AuthenticatedRequest, res):
     dbQuery = dbQuery.eq("school_id", req.schoolId);
   }
 
-  // Search by name, student ID, or email
-  const q = queryParam.replace(/'/g, "");
-  dbQuery = dbQuery.or(
-    `unique_student_id.ilike.%${q}%,first_name.ilike.%${q}%,last_name.ilike.%${q}%,internal_email.ilike.%${q}%`
-  );
+  if (req.userId) {
+    dbQuery = dbQuery.neq("id", req.userId);
+  }
 
-  const { data, error } = await dbQuery.limit(20);
+  // No query yet: return everyone in the school, alphabetical by first name,
+  // so the UI can show a browsable directory before the user types anything.
+  if (queryParam) {
+    // PostgREST's .or() filter string treats ',', '(', ')', and '.' as
+    // syntax (condition separators / grouping / operator delimiters) —
+    // stripping only quotes left those free for a search value to inject
+    // extra OR conditions or alter filter grouping. Strip anything that
+    // isn't a normal search character.
+    const q = queryParam.replace(/[^\p{L}\p{N}\s@._-]/gu, "").slice(0, 100);
+    dbQuery = dbQuery.or(
+      `unique_student_id.ilike.%${q}%,first_name.ilike.%${q}%,last_name.ilike.%${q}%,internal_email.ilike.%${q}%`
+    );
+  }
+
+  const { data, error } = await dbQuery
+    .order("first_name", { ascending: true })
+    .order("last_name", { ascending: true })
+    .limit(queryParam ? 20 : 50);
 
   if (error) {
     res.status(500).json({ error: "Search failed" });
@@ -237,6 +382,10 @@ router.post("/users/me/avatar", requireAuth, async (req: AuthenticatedRequest, r
       res.status(400).json({ error: "avatar_url must be a non-empty string" });
       return;
     }
+    if (!isWebUrl(avatar_url.trim())) {
+      res.status(400).json({ error: "avatar_url must be a web address starting with https://" });
+      return;
+    }
     resolvedAvatarUrl = avatar_url.trim();
   } else {
     res.status(400).json({ error: "Provide either avatar_url or { avatar_type: 'default', avatar_index: number }" });
@@ -255,8 +404,7 @@ router.post("/users/me/avatar", requireAuth, async (req: AuthenticatedRequest, r
     return;
   }
 
-  const { data: userData } = await supabaseAdmin.auth.admin.getUserById(req.userId);
-  res.json(mapProfile(data, userData?.user?.email));
+  res.json(mapProfile(data, data.email as string | null));
 });
 
 // Get single user — must be same school (or self), unless super_admin
@@ -274,16 +422,258 @@ router.get("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): Pr
     return;
   }
 
-  // super_admin can view any user; others must share school or be viewing themselves
-  if (req.userRole !== "super_admin") {
-    if (data.school_id !== req.schoolId && req.userId !== id) {
+  // super_admin can view any user; others must be viewing themselves or a
+  // member of their school (who may be working in another of their schools
+  // right now: then they are shown with their role HERE, like GET /users).
+  let roleHere: SchoolRole | null = null;
+  if (req.userRole !== "super_admin" && req.userId !== id) {
+    try {
+      roleHere = await schoolRoleOf(id, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    if (!roleHere) {
       res.status(403).json({ error: "Forbidden" });
       return;
     }
   }
+  const mapped = mapProfile(data, data.email as string | null);
+  if (roleHere && mapped.schoolId !== req.schoolId) Object.assign(mapped, { schoolId: req.schoolId, role: roleHere, activeElsewhere: true });
 
-  const { data: userData } = await supabaseAdmin.auth.admin.getUserById(id);
-  res.json(mapProfile(data, userData?.user?.email));
+  // Phone is personal contact info: only the user themselves and their
+  // school's admins get it back (any same-school user can read this route).
+  const canSeePhone = req.userId === id || req.userRole === "admin" || req.userRole === "super_admin";
+  res.json({
+    ...mapped,
+    ...(canSeePhone ? { phone: (data.phone as string | null) ?? null } : {}),
+  });
+});
+
+// Get a student's full profile (contact info, program/courses, attendance) for
+// the admin/teacher "expandable student card" view. Admins always see
+// everything; teachers only see students in a course they teach, and only
+// the fields the school has enabled for teachers via role_permissions
+// (features: student_contact_info, student_program_info, student_attendance).
+router.get("/users/:id/detail", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+  const { data: student, error } = await supabaseAdmin
+    .from("profiles")
+    .select("*")
+    .eq("id", id)
+    .single();
+
+  if (error || !student) {
+    res.status(404).json({ error: "Student not found" });
+    return;
+  }
+
+  const isSuper = req.userRole === "super_admin";
+  const isAdmin = req.userRole === "admin" || isSuper;
+  const isTeacher = req.userRole === "teacher";
+
+  // A student of THIS school (they may be working in another of their
+  // schools right now); a super admin sees anyone who is a student.
+  let roleHere: SchoolRole | null = null;
+  if (!isSuper) {
+    try {
+      roleHere = await schoolRoleOf(id, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+  }
+  if ((isSuper ? student.role : roleHere ?? student.role) !== "student") {
+    res.status(404).json({ error: "Student not found" });
+    return;
+  }
+
+  if (!isAdmin && !isTeacher) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  if (!isSuper && roleHere !== "student") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
+  // Enrollments (course + program), needed both for the response and to
+  // verify a teacher actually teaches this student before granting access.
+  // Only this school's courses: a student of two schools has enrollments in
+  // both, and the other school's courses, programs and attendance are not
+  // this school's to see.
+  const { data: enrollments } = await supabaseAdmin
+    .from("course_enrollments")
+    .select("course_id, enrolled_at, courses(id, title, code, program_id, teacher_id, school_id, programs(id, name))")
+    .eq("student_id", id)
+    .eq("status", "active");
+
+  const inScope = (e: Record<string, unknown>) => {
+    const c = e.courses as Record<string, unknown> | null;
+    return !!c && (isSuper || c.school_id === req.schoolId);
+  };
+  const scopedEnrollments = ((enrollments ?? []) as Record<string, unknown>[]).filter(inScope);
+  const courseRows = scopedEnrollments
+    .map((e: Record<string, unknown>) => e.courses as Record<string, unknown> | null)
+    .filter((c): c is Record<string, unknown> => !!c);
+
+  const earliestEnrolledAt = scopedEnrollments
+    .map((e: Record<string, unknown>) => e.enrolled_at as string | null)
+    .filter((d): d is string => !!d)
+    .sort()[0];
+
+  if (isTeacher) {
+    const teachesStudent = courseRows.some((c) => c.teacher_id === req.userId);
+    if (!teachesStudent) {
+      res.status(403).json({ error: "You do not teach this student" });
+      return;
+    }
+  }
+
+  let allowedFields = { contact: true, program: true, attendance: true };
+  if (isTeacher) {
+    const { data: perms } = await supabaseAdmin
+      .from("role_permissions")
+      .select("feature, is_enabled")
+      .eq("school_id", req.schoolId ?? "")
+      .eq("role", "teacher")
+      .in("feature", ["student_contact_info", "student_program_info", "student_attendance"]);
+
+    const map = new Map((perms ?? []).map((p) => [p.feature, p.is_enabled]));
+    allowedFields = {
+      contact: map.get("student_contact_info") === true,
+      program: map.get("student_program_info") === true,
+      attendance: map.get("student_attendance") === true,
+    };
+  }
+
+  const result: Record<string, unknown> = {
+    id: student.id,
+    firstName: student.first_name,
+    lastName: student.last_name,
+    avatarUrl: student.avatar_url,
+    bio: student.bio,
+    uniqueStudentId: student.unique_student_id,
+    enrolledSince: earliestEnrolledAt ?? student.created_at ?? null,
+  };
+
+  if (allowedFields.contact) {
+    result.email = student.email ?? null;
+    result.phone = student.phone ?? null;
+  }
+
+  if (allowedFields.program) {
+    const seenPrograms = new Map<string, { id: string; name: string }>();
+    for (const c of courseRows) {
+      const program = c.programs as Record<string, unknown> | null;
+      if (program?.id) seenPrograms.set(program.id as string, { id: program.id as string, name: program.name as string });
+    }
+    result.programs = Array.from(seenPrograms.values());
+    result.courses = courseRows.map((c) => ({ id: c.id, title: c.title, code: c.code }));
+  }
+
+  if (allowedFields.attendance) {
+    const courseIds = courseRows.map((c) => c.id as string);
+    let counts = tallyAttendance([]);
+    if (courseIds.length > 0) {
+      const { data: attendanceRows } = await supabaseAdmin
+        .from("attendance")
+        .select("status")
+        .eq("student_id", id)
+        .in("course_id", courseIds);
+      counts = tallyAttendance(attendanceRows ?? []);
+    }
+    // Same definition as the at-risk list (lib/attendance.ts): late counts
+    // as attended, excused is left out.
+    const pct = attendancePercentOf(counts);
+    result.attendance = {
+      present: counts.present,
+      absent: counts.absent,
+      late: counts.late,
+      excused: counts.excused,
+      total: counts.total,
+      attendanceRate: pct === null ? null : Math.round(pct),
+    };
+  }
+
+  res.json(result);
+});
+
+router.get("/users/:id/teacher-detail", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+  if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
+  const { data: teacher, error } = await supabaseAdmin
+    .from("profiles")
+    .select("*")
+    .eq("id", id)
+    .single();
+
+  if (error || !teacher) {
+    res.status(404).json({ error: "Teacher not found" });
+    return;
+  }
+
+  // A teacher of THIS school (who may teach at another school too); a super
+  // admin sees anyone who is a teacher.
+  const isSuper = req.userRole === "super_admin";
+  let roleHere: SchoolRole | null = null;
+  if (!isSuper) {
+    try {
+      roleHere = await schoolRoleOf(id, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+  }
+  if ((isSuper ? teacher.role : roleHere ?? teacher.role) !== "teacher") {
+    res.status(404).json({ error: "Teacher not found" });
+    return;
+  }
+  if (!isSuper && roleHere !== "teacher") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
+  // Only this school's courses (a teacher of two schools has courses in both).
+  let coursesQuery = supabaseAdmin
+    .from("courses")
+    .select("id, title, code")
+    .eq("teacher_id", id);
+  if (!isSuper) coursesQuery = coursesQuery.eq("school_id", req.schoolId ?? "");
+  const { data: courses } = await coursesQuery;
+
+  const courseIds = (courses ?? []).map((c) => c.id as string);
+
+  let totalStudents = 0;
+  if (courseIds.length > 0) {
+    const { data: enrollments } = await supabaseAdmin
+      .from("course_enrollments")
+      .select("student_id")
+      .in("course_id", courseIds)
+      .eq("status", "active");
+
+    totalStudents = new Set((enrollments ?? []).map((e) => e.student_id as string)).size;
+  }
+
+  res.json({
+    id: teacher.id,
+    firstName: teacher.first_name,
+    lastName: teacher.last_name,
+    avatarUrl: teacher.avatar_url,
+    bio: teacher.bio,
+    uniqueStudentId: teacher.unique_student_id,
+    joinedSince: teacher.created_at ?? null,
+    email: teacher.email ?? null,
+    phone: teacher.phone ?? null,
+    courses: (courses ?? []).map((c) => ({ id: c.id, title: c.title, code: c.code })),
+    totalStudents,
+  });
 });
 
 // Update user profile — self or admin of same school; role changes are never allowed here
@@ -299,28 +689,59 @@ router.patch("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): 
     return;
   }
 
-  // Admins (non-super_admin) may only update users in the same school
-  if (isAdmin && req.userRole !== "super_admin") {
-    const { data: targetProfile } = await supabaseAdmin
-      .from("profiles")
-      .select("school_id")
-      .eq("id", id)
-      .single();
-
-    if (!targetProfile || targetProfile.school_id !== req.schoolId) {
+  // Admins (non-super_admin) may only update members of their school. The
+  // profile (name, photo, phone) is the same in every school the person
+  // belongs to, so someone who also belongs to another school changes it
+  // themselves: one school's admin doesn't rewrite how they appear in another.
+  if (isAdmin && req.userRole !== "super_admin" && !isSelf) {
+    let roleHere: SchoolRole | null;
+    let elsewhere: string[];
+    try {
+      [roleHere, elsewhere] = await Promise.all([schoolRoleOf(id, req.schoolId), otherSchoolsOf(id, req.schoolId)]);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    if (!roleHere) {
       res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+    if (elsewhere.length > 0) {
+      res.status(403).json({ error: "This person also belongs to another school, so only they can change their profile.", code: "other_school_member" });
       return;
     }
   }
 
   // Only allow safe profile fields — never role
-  const { firstName, lastName, avatarUrl, bio } = req.body;
+  const { firstName, lastName, avatarUrl, bio, phone } = req.body;
+
+  const badText = (v: unknown, max: number) => v !== undefined && v !== null && (typeof v !== "string" || v.length > max);
+  if (badText(firstName, 100) || badText(lastName, 100) || badText(bio, 2000)) {
+    res.status(400).json({ error: "Names must be text of at most 100 characters, and the bio at most 2,000" });
+    return;
+  }
+  if (
+    avatarUrl !== undefined &&
+    avatarUrl !== null &&
+    avatarUrl !== "" &&
+    !(typeof avatarUrl === "string" && (/^default:[0-7]$/.test(avatarUrl) || isWebUrl(avatarUrl)))
+  ) {
+    res.status(400).json({ error: "avatarUrl must be a web address starting with https://" });
+    return;
+  }
 
   const updates: Record<string, unknown> = {};
   if (firstName !== undefined) updates.first_name = firstName;
   if (lastName !== undefined) updates.last_name = lastName;
   if (avatarUrl !== undefined) updates.avatar_url = avatarUrl;
   if (bio !== undefined) updates.bio = bio;
+  if (phone !== undefined) {
+    if (phone !== null && (typeof phone !== "string" || phone.length > 40)) {
+      res.status(400).json({ error: "phone must be a string of at most 40 characters" });
+      return;
+    }
+    updates.phone = typeof phone === "string" && phone.trim() ? phone.trim() : null;
+  }
 
   if (Object.keys(updates).length === 0) {
     res.status(400).json({ error: "No valid fields to update" });
@@ -339,8 +760,7 @@ router.patch("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): 
     return;
   }
 
-  const { data: userData } = await supabaseAdmin.auth.admin.getUserById(id);
-  res.json(mapProfile(data, userData?.user?.email));
+  res.json({ ...mapProfile(data, data.email as string | null), phone: (data.phone as string | null) ?? null });
 });
 
 // Update user role — admin/super_admin only, same-school constraint for admin
@@ -365,16 +785,91 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
     return;
   }
 
-  // Admins (non-super_admin) may only change roles for users in the same school
+  // Changing your own role (a misclick in the same table used to manage
+  // everyone else) could lock you out of the only place this is undone.
+  if (id === req.userId) {
+    res.status(400).json({ error: "You cannot change your own role" });
+    return;
+  }
+
+  // Admins (non-super_admin) may only change roles for users in the same
+  // school, and can never grant super_admin — that would be a privilege
+  // escalation to platform-wide access from a single-school role.
   if (req.userRole !== "super_admin") {
+    if (role === "super_admin") {
+      res.status(403).json({ error: "Only a super admin can grant super admin access" });
+      return;
+    }
+
     const { data: targetProfile } = await supabaseAdmin
       .from("profiles")
-      .select("school_id")
+      .select("*")
       .eq("id", id)
       .single();
 
-    if (!targetProfile || targetProfile.school_id !== req.schoolId) {
+    // A member of this school whose active school is another one: their
+    // role HERE is the membership's, and this school's admin can change it
+    // (e.g. take an admin role away) without touching their other school.
+    const activeHere = !!targetProfile && targetProfile.school_id === req.schoolId;
+    let membershipHere: { role: SchoolRole } | null = null;
+    if (targetProfile && !activeHere) {
+      let roleHere: SchoolRole | null;
+      try {
+        roleHere = await schoolRoleOf(id, req.schoolId);
+      } catch {
+        tenantLookupFailed(res);
+        return;
+      }
+      membershipHere = roleHere ? { role: roleHere } : null;
+    }
+    if (!targetProfile || (!activeHere && !membershipHere)) {
       res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+
+    // Also block demoting/modifying an existing super_admin from a
+    // regular admin account, for the same reason.
+    if (targetProfile.role === "super_admin") {
+      res.status(403).json({ error: "Only a super admin can change another super admin's role" });
+      return;
+    }
+
+    // The school owner keeps their admin role: another admin demoting them
+    // would take the school over without the owner's consent (ownership is
+    // only ever handed over by the owner, POST /schools/:id/transfer-ownership).
+    const { data: school } = await supabaseAdmin.from("schools").select("owner_id").eq("id", req.schoolId ?? "").maybeSingle();
+    if (school?.owner_id && school.owner_id === id) {
+      res.status(403).json({ error: "The school owner's role can't be changed. The owner can transfer ownership first.", code: "owner_role" });
+      return;
+    }
+
+    if (id === req.userId) {
+      res.status(403).json({ error: "You cannot change your own role" });
+      return;
+    }
+
+    if (membershipHere) {
+      if (membershipHere.role === "parent") {
+        res.status(400).json({ error: "A parent account can't be given a staff or student role" });
+        return;
+      }
+      if (!(await upsertMembership(id, req.schoolId!, role))) {
+        res.status(500).json({ error: "Could not change the role. Nothing was changed." });
+        return;
+      }
+      // No longer staff here: not the teacher of this school's courses either
+      // (they're a teacher in their active school, and course access trusts
+      // the course's teacher wherever the teacher is working).
+      if (role === "student") await unassignFromSchoolCourses(id, req.schoolId!);
+      logPlatformAction({
+        action: "user.role_changed",
+        performedBy: req.userId,
+        targetType: "user",
+        targetId: id,
+        targetName: [targetProfile.first_name, targetProfile.last_name].filter(Boolean).join(" ") || id,
+        metadata: { newRole: role, oldRole: membershipHere.role, schoolId: req.schoolId, activeElsewhere: true },
+      });
+      res.json({ ...mapProfile(targetProfile, targetProfile.email as string | null), schoolId: req.schoolId, role });
       return;
     }
   }
@@ -391,8 +886,21 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
     return;
   }
 
-  const { data: userData } = await supabaseAdmin.auth.admin.getUserById(id);
-  res.json(mapProfile(data, userData?.user?.email));
+  // The role is the one they hold in their active school; keep that
+  // school's membership in step (a super admin is never a member).
+  if (data.school_id && role !== "super_admin") await upsertMembership(id, data.school_id as string, role);
+  invalidateCachedProfile(id);
+
+  logPlatformAction({
+    action: "user.role_changed",
+    performedBy: req.userId,
+    targetType: "user",
+    targetId: id,
+    targetName: [data.first_name, data.last_name].filter(Boolean).join(" ") || id,
+    metadata: { newRole: role },
+  });
+
+  res.json(mapProfile(data, data.email as string | null));
 });
 
 function mapProfile(p: Record<string, unknown>, email?: string | null) {
@@ -407,10 +915,101 @@ function mapProfile(p: Record<string, unknown>, email?: string | null) {
     email: email ?? null,
     internalEmail: p.internal_email ?? null,
     uniqueStudentId: p.unique_student_id ?? null,
+    testModeEnabled: p.test_mode_enabled ?? false,
+    testModeAdminAccess: p.test_mode_admin_access ?? false,
   };
 }
 
-// POST /users/:id/reset-password - admin sends password reset email to user
+// PATCH /users/:id/test-mode — admin/super_admin only, same-school scoped.
+// Grants (or revokes) a user the ability to self-switch into other
+// teacher/staff/student accounts via POST /admin/impersonate for testing,
+// without needing an admin to trigger "View As" for them each time.
+// Optionally also grants `adminAccess` — for specific, known testers an
+// admin trusts to exercise the admin experience too (Test Mode is normally
+// capped at same-or-lower role than the account's own, see impersonation.ts;
+// this is an explicit, per-account exception to that cap, never automatic).
+// super_admin is never a valid Test Mode target regardless of this flag.
+router.patch("/users/:id/test-mode", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const { enabled, adminAccess } = req.body as { enabled?: boolean; adminAccess?: boolean };
+
+  if (typeof enabled !== "boolean") {
+    res.status(400).json({ error: "enabled (boolean) is required" });
+    return;
+  }
+
+  const { data: target } = await supabaseAdmin
+    .from("profiles")
+    .select("id")
+    .eq("id", id)
+    .single();
+
+  if (!target) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+  if (req.userRole !== "super_admin") {
+    let roleHere: SchoolRole | null;
+    try {
+      roleHere = await schoolRoleOf(id, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    if (!roleHere) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+  }
+
+  const updates: Record<string, unknown> = { test_mode_enabled: enabled };
+  if (typeof adminAccess === "boolean") {
+    updates.test_mode_admin_access = enabled ? adminAccess : false;
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from("profiles")
+    .update(updates)
+    .eq("id", id)
+    .select("id, test_mode_enabled, test_mode_admin_access")
+    .single();
+
+  if (error || !data) {
+    const missingColumn = error?.message?.toLowerCase().includes("test_mode");
+    res.status(500).json({
+      error: missingColumn
+        ? "Test Mode isn't set up on this database yet — run the latest supabase-schema-additions.sql and test-mode-admin-access.sql."
+        : error?.message ?? "Failed to update test mode",
+    });
+    return;
+  }
+
+  if (enabled) {
+    notifyUsers({
+      userIds: [id],
+      type: "test_mode_enabled",
+      category: "platform",
+      title: msg("notifications.test_mode.title"),
+      body: msg("notifications.test_mode.body"),
+    }).catch(() => {});
+  }
+
+  res.json({ id: data.id, testModeEnabled: data.test_mode_enabled, testModeAdminAccess: data.test_mode_admin_access });
+});
+
+// POST /users/:id/reset-password - an admin sends a member of their school a
+// password reset email (the person sets the new password themselves).
+//
+// POST /users/admin/reset-password (an admin typing someone else's new
+// password) was removed: the web app never called it, and it was a direct
+// account-takeover path that needed owner/admin/multi-school guards to stay
+// safe. A request to it now reaches the route below with id "admin" and
+// answers 404.
 router.post("/users/:id/reset-password", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
@@ -422,7 +1021,7 @@ router.post("/users/:id/reset-password", requireAuth, async (req: AuthenticatedR
   // Verify target user belongs to the same school (unless super_admin)
   const { data: targetProfile } = await supabaseAdmin
     .from("profiles")
-    .select("school_id, first_name, last_name")
+    .select("school_id, first_name, last_name, email")
     .eq("id", id)
     .single();
 
@@ -431,13 +1030,23 @@ router.post("/users/:id/reset-password", requireAuth, async (req: AuthenticatedR
     return;
   }
 
-  if (req.userRole !== "super_admin" && targetProfile.school_id !== req.schoolId) {
-    res.status(403).json({ error: "Forbidden" });
-    return;
+  // A member of this school (who may be working in another of their schools
+  // right now). The email goes to the person, who sets the password.
+  if (req.userRole !== "super_admin") {
+    let roleHere: SchoolRole | null;
+    try {
+      roleHere = await schoolRoleOf(id, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    if (!roleHere) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
   }
 
-  const { data: userData } = await supabaseAdmin.auth.admin.getUserById(id);
-  const userEmail = userData?.user?.email;
+  const userEmail = targetProfile.email as string | null;
 
   if (!userEmail) {
     res.status(400).json({ error: "User has no email address" });
@@ -464,49 +1073,18 @@ router.post("/users/:id/reset-password", requireAuth, async (req: AuthenticatedR
   await sendPasswordResetEmail({
     to: userEmail,
     resetUrl: resetLink,
+    locale: await recipientLocale(id),
+  });
+
+  logPlatformAction({
+    action: "user.password_reset_sent",
+    performedBy: req.userId,
+    targetType: "user",
+    targetId: id,
+    targetName: [targetProfile.first_name, targetProfile.last_name].filter(Boolean).join(" ") || id,
   });
 
   res.json({ success: true, message: "Password reset email sent" });
-});
-
-// POST /users/admin/reset-password - admin resets a user's password; same-school constraint
-router.post("/users/admin/reset-password", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  if (req.userRole !== "admin" && req.userRole !== "super_admin") {
-    res.status(403).json({ error: "Forbidden" });
-    return;
-  }
-
-  const { user_id, new_password } = req.body;
-
-  if (!user_id || !new_password) {
-    res.status(400).json({ error: "user_id and new_password are required" });
-    return;
-  }
-
-  // Verify target user belongs to the same school (unless super_admin)
-  if (req.userRole !== "super_admin") {
-    const { data: targetProfile } = await supabaseAdmin
-      .from("profiles")
-      .select("school_id")
-      .eq("id", user_id)
-      .single();
-
-    if (!targetProfile || targetProfile.school_id !== req.schoolId) {
-      res.status(403).json({ error: "Forbidden" });
-      return;
-    }
-  }
-
-  const { data, error } = await supabaseAdmin.auth.admin.updateUserById(user_id, {
-    password: new_password,
-  });
-
-  if (error || !data) {
-    res.status(500).json({ error: "Failed to reset password" });
-    return;
-  }
-
-  res.json({ success: true });
 });
 
 export default router;

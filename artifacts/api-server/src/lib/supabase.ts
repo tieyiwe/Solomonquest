@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "./logger";
+import { restFetch } from "./restFetch";
 
 const supabaseUrl =
   process.env.SUPABASE_URL ??
@@ -38,8 +39,22 @@ function makeClient(url: string, key: string): SupabaseClient {
   }
   return createClient(url, key, {
     auth: { autoRefreshToken: false, persistSession: false },
+    // Pages reads past Supabase's max-rows cap and splits over-long in()
+    // filters (see restFetch.ts).
+    global: { fetch: restFetch },
   });
 }
 
 export const supabaseAdmin = makeClient(supabaseUrl, supabaseServiceKey);
 export const supabaseAnon = makeClient(supabaseUrl, supabaseAnonKey);
+export { supabaseUrl };
+
+/**
+ * A throwaway anon client for checking a password (lib/reauth.ts).
+ * signInWithPassword stores the session on the client it runs on, so it
+ * must never run on the shared supabaseAnon client: later calls on that
+ * client would act as the signed-in user.
+ */
+export function newAnonAuthClient(): SupabaseClient {
+  return makeClient(supabaseUrl, supabaseAnonKey);
+}

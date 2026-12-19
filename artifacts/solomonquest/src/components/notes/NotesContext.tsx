@@ -1,8 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import type { Note } from "./types";
+import { freeSpot } from "./placement";
+import { t } from "@/i18n";
 
 async function authedFetch(path: string, init?: RequestInit) {
   const { data: { session } } = await supabase.auth.getSession();
@@ -31,15 +33,28 @@ export function NotesProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
+  const notesRef = useRef<Note[]>([]);
+  notesRef.current = notes;
 
   const refresh = useCallback(async () => {
     if (!user) return;
+    // Notes belong to a school: an account without one (super admin,
+    // platform supervisor) has none, and asking only got a 400.
+    if (!user.schoolId) {
+      setNotes([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await authedFetch("/api/notes");
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setNotes(data.notes ?? []);
+        const fresh: Note[] = data.notes ?? [];
+        setNotes(fresh.map((n) => {
+          const unsaved = pendingRef.current.get(n.id);
+          return unsaved ? { ...n, ...unsaved } : n;
+        }));
       } else {
         console.error("[notes] Failed to load notes:", data?.error);
       }
@@ -48,7 +63,9 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+    // Keyed on the id and school, not the profile object: a profile refetch
+    // (e.g. after an avatar change) must not reload every note.
+  }, [user?.id, user?.schoolId]);
 
   useEffect(() => {
     refresh();
@@ -56,39 +73,124 @@ export function NotesProvider({ children }: { children: ReactNode }) {
 
   const createNote = useCallback(async (): Promise<Note | null> => {
     try {
+      // Start new notes in a free spot inside the content area (the DB
+      // default of 80,80 lands on the sidebar menu).
+      const pos = freeSpot(
+        notesRef.current.filter((n) => n.is_sticky).map((n) => ({ x: n.pos_x, y: n.pos_y, w: n.width, h: n.height })),
+      );
       const res = await authedFetch("/api/notes", {
         method: "POST",
-        body: JSON.stringify({ title: "", content: "" }),
+        body: JSON.stringify({ title: "", content: "", pos_x: pos.x, pos_y: pos.y }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(data?.error ?? `Failed to create note (${res.status})`);
+        toast.error(data?.error ?? t("notes.createFailedStatus", { status: res.status }));
         return null;
       }
-      setNotes((prev) => [data, ...prev]);
-      return data as Note;
+      let note = data as Note;
+      if (note && note.id && (note.pos_x !== pos.x || note.pos_y !== pos.y)) {
+        // An API that ignores the position on create: set it right after.
+        note = { ...note, pos_x: pos.x, pos_y: pos.y };
+        authedFetch(`/api/notes/${note.id}`, { method: "PATCH", body: JSON.stringify({ pos_x: pos.x, pos_y: pos.y }) }).catch(() => {});
+      }
+      setNotes((prev) => [note, ...prev]);
+      return note;
     } catch {
-      toast.error("Failed to create note — check your connection and try again.");
+      toast.error(t("notes.createFailed"));
       return null;
     }
   }, []);
 
-  const updateNote = useCallback(async (id: string, patch: Partial<Note>) => {
-    // Optimistic update
-    setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch } : n)));
-    const res = await authedFetch(`/api/notes/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(patch),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...data } : n)));
+  // Saving: the screen updates on every keystroke, but the network save is
+  // debounced per note (text) and a server reply never overwrites fields the
+  // person has edited since. Before, each keystroke sent a PATCH and each
+  // reply replaced the text with what it was when that request left — late
+  // or out-of-order replies made letters vanish and the cursor jump.
+  const pendingRef = useRef(new Map<string, Partial<Note>>());
+  const timersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const failedToastRef = useRef(0);
+
+  const flush = useCallback(async (id: string) => {
+    const timer = timersRef.current.get(id);
+    if (timer) clearTimeout(timer);
+    timersRef.current.delete(id);
+    const patch = pendingRef.current.get(id);
+    if (!patch || Object.keys(patch).length === 0) return;
+    pendingRef.current.delete(id);
+    try {
+      const res = await authedFetch(`/api/notes/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+        keepalive: true,
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const data = (await res.json().catch(() => ({}))) as Partial<Note>;
+      // Only take server fields the person hasn't touched (sent or since).
+      const newer = pendingRef.current.get(id) ?? {};
+      const fromServer: Partial<Note> = {};
+      for (const [k, v] of Object.entries(data)) {
+        if (k in patch || k in newer) continue;
+        (fromServer as Record<string, unknown>)[k] = v;
+      }
+      if (Object.keys(fromServer).length) setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...fromServer } : n)));
+    } catch {
+      // Keep the edit queued so the next change (or leaving the page) retries it.
+      pendingRef.current.set(id, { ...patch, ...(pendingRef.current.get(id) ?? {}) });
+      if (Date.now() - failedToastRef.current > 10_000) {
+        failedToastRef.current = Date.now();
+        toast.error(t("notes.saveFailed"));
+      }
     }
   }, []);
 
+  const updateNote = useCallback(
+    async (id: string, patch: Partial<Note>) => {
+      setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch } : n)));
+      pendingRef.current.set(id, { ...(pendingRef.current.get(id) ?? {}), ...patch });
+      const textOnly = Object.keys(patch).every((k) => k === "content" || k === "title");
+      const existing = timersRef.current.get(id);
+      if (existing) clearTimeout(existing);
+      if (textOnly) {
+        timersRef.current.set(id, setTimeout(() => void flush(id), 600));
+        return;
+      }
+      await flush(id);
+    },
+    [flush],
+  );
+
+  // Save anything still waiting when the tab is hidden or closed.
+  useEffect(() => {
+    const flushAll = () => {
+      for (const id of Array.from(pendingRef.current.keys())) void flush(id);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushAll();
+    };
+    window.addEventListener("pagehide", flushAll);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flushAll);
+      document.removeEventListener("visibilitychange", onVisibility);
+      flushAll();
+    };
+  }, [flush]);
+
   const deleteNote = useCallback(async (id: string) => {
+    const timer = timersRef.current.get(id);
+    if (timer) clearTimeout(timer);
+    timersRef.current.delete(id);
+    pendingRef.current.delete(id);
+    const removed = notesRef.current.find((n) => n.id === id);
     setNotes((prev) => prev.filter((n) => n.id !== id));
-    await authedFetch(`/api/notes/${id}`, { method: "DELETE" });
+    try {
+      const res = await authedFetch(`/api/notes/${id}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 404) throw new Error(String(res.status));
+    } catch {
+      // Not deleted: bring it back (it used to vanish until the next load).
+      if (removed) setNotes((prev) => (prev.some((n) => n.id === id) ? prev : [removed, ...prev]));
+      toast.error(t("notes.deleteFailed"));
+    }
   }, []);
 
   return (

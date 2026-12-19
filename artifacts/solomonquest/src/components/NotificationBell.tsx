@@ -1,9 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { SafeImage } from "@/components/common/SafeImage";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { Bell } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
 
 interface NotificationItem {
   id: string;
@@ -11,10 +14,7 @@ interface NotificationItem {
   message: string;
   created_at: string;
   read: boolean;
-  metadata?: {
-    link?: string;
-    [key: string]: unknown;
-  };
+  link?: string | null;
 }
 
 interface MessageItem {
@@ -28,6 +28,18 @@ interface MessageItem {
 
 type TabType = "notifications" | "messages";
 
+async function apiFetch(path: string, options?: RequestInit) {
+  const { data: { session } } = await supabase.auth.getSession();
+  return fetch(path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+      ...(options?.headers ?? {}),
+    },
+  });
+}
+
 function timeAgo(dateStr: string): string {
   const date = new Date(dateStr);
   const now = new Date();
@@ -37,30 +49,43 @@ function timeAgo(dateStr: string): string {
   const diffHr = Math.floor(diffMin / 60);
   const diffDay = Math.floor(diffHr / 24);
 
-  if (diffSec < 60) return "Just now";
-  if (diffMin < 60) return `${diffMin} min ago`;
-  if (diffHr < 24) return `${diffHr}h ago`;
-  if (diffDay === 1) return "Yesterday";
-  if (diffDay < 7) return `${diffDay} days ago`;
-  return date.toLocaleDateString();
+  if (diffSec < 60) return t("layout.time.justNow");
+  if (diffMin < 60) return t("layout.time.minAgo", { count: diffMin });
+  if (diffHr < 24) return t("layout.time.hoursAgo", { count: diffHr });
+  if (diffDay === 1) return t("common.yesterday");
+  if (diffDay < 7) return t("layout.time.daysAgo", { count: diffDay });
+  return formatDate(date);
 }
 
 function dotColorByType(type: string): string {
   switch (type) {
     case "success":
-      return "bg-green-500";
+      return "bg-success";
     case "error":
     case "alert":
-      return "bg-red-500";
+      return "bg-destructive";
     case "warning":
-      return "bg-yellow-500";
+      return "bg-warning";
     case "info":
-      return "bg-blue-500";
+      return "bg-primary";
     case "message":
-      return "bg-purple-500";
+      return "bg-chart-5";
     default:
-      return "bg-gray-400";
+      return "bg-muted-foreground/50";
   }
+}
+
+// The chat page mounts two bells (list header + conversation header); share
+// one /unread-count request between bells mounting at the same moment
+// instead of each firing its own. Realtime keeps the counts live afterwards.
+let unreadInflight: { at: number; promise: Promise<{ notifications?: number; messages?: number } | null> } | null = null;
+function fetchUnreadShared(): Promise<{ notifications?: number; messages?: number } | null> {
+  if (unreadInflight && Date.now() - unreadInflight.at < 2000) return unreadInflight.promise;
+  const promise = apiFetch("/api/notifications/unread-count")
+    .then((res) => (res.ok ? res.json() : null))
+    .catch(() => null);
+  unreadInflight = { at: Date.now(), promise };
+  return promise;
 }
 
 export function NotificationBell() {
@@ -82,16 +107,11 @@ export function NotificationBell() {
 
   const fetchUnreadCount = useCallback(async () => {
     if (!user) return;
-    try {
-      const res = await fetch("/api/notifications/unread-count");
-      if (!res.ok) return;
-      const data = await res.json();
-      setNotifCount(data.notifications ?? 0);
-      setMsgCount(data.messages ?? 0);
-    } catch {
-      // silently fail
-    }
-  }, [user]);
+    const data = await fetchUnreadShared();
+    if (!data) return;
+    setNotifCount(data.notifications ?? 0);
+    setMsgCount(data.messages ?? 0);
+  }, [user?.id]);
 
   const triggerFlash = useCallback(() => {
     setFlashing(true);
@@ -116,9 +136,13 @@ export function NotificationBell() {
           table: "notifications",
           filter: `user_id=eq.${user.id}`,
         },
-        () => {
+        (payload) => {
           setNotifCount((c) => c + 1);
           triggerFlash();
+          const row = payload.new as { title?: string; body?: string; message?: string };
+          toast(row.title || row.message || t("layout.bell.newNotification"), {
+            description: row.title ? row.body : undefined,
+          });
         }
       )
       .subscribe();
@@ -131,11 +155,13 @@ export function NotificationBell() {
           event: "INSERT",
           schema: "public",
           table: "internal_messages",
-          filter: `recipient_id=eq.${user.id}`,
+          filter: `to_user_id=eq.${user.id}`,
         },
-        () => {
+        (payload) => {
           setMsgCount((c) => c + 1);
           triggerFlash();
+          const row = payload.new as { subject?: string };
+          toast(t("layout.bell.newMessage", { subject: row.subject ?? "" }).trim());
         }
       )
       .subscribe();
@@ -166,12 +192,12 @@ export function NotificationBell() {
   const fetchNotifications = useCallback(async () => {
     setLoadingNotifs(true);
     try {
-      const res = await fetch("/api/notifications?limit=20");
+      const res = await apiFetch("/api/notifications?limit=20");
       if (!res.ok) throw new Error("Failed");
       const data = await res.json();
       setNotifications(data.notifications ?? data ?? []);
     } catch {
-      toast.error("Failed to load notifications");
+      toast.error(t("layout.bell.loadNotificationsFailed"));
     } finally {
       setLoadingNotifs(false);
     }
@@ -180,12 +206,22 @@ export function NotificationBell() {
   const fetchMessages = useCallback(async () => {
     setLoadingMsgs(true);
     try {
-      const res = await fetch("/api/messages/inbox?filter=unread");
+      const res = await apiFetch("/api/messages/inbox?folder=unread");
       if (!res.ok) throw new Error("Failed");
       const data = await res.json();
-      setMessages(data.messages ?? data ?? []);
+      const raw: any[] = data.messages ?? data ?? [];
+      setMessages(
+        raw.map((m) => ({
+          id: m.id,
+          sender_name: m.from_user?.name ?? m.sender_name ?? t("common.unknown"),
+          sender_avatar: m.from_user?.avatar_url ?? m.sender_avatar ?? undefined,
+          subject: m.subject ?? m.body_preview ?? "",
+          created_at: m.created_at,
+          read: m.is_read ?? m.read ?? false,
+        }))
+      );
     } catch {
-      toast.error("Failed to load messages");
+      toast.error(t("layout.bell.loadMessagesFailed"));
     } finally {
       setLoadingMsgs(false);
     }
@@ -193,11 +229,11 @@ export function NotificationBell() {
 
   const markAllRead = useCallback(async () => {
     try {
-      await fetch("/api/notifications/read-all", { method: "PUT" });
+      await apiFetch("/api/notifications/read-all", { method: "PUT" });
       setNotifCount(0);
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     } catch {
-      toast.error("Failed to mark as read");
+      toast.error(t("layout.bell.markReadFailed"));
     }
   }, []);
 
@@ -218,9 +254,8 @@ export function NotificationBell() {
 
   const handleNotifClick = useCallback(
     (notif: NotificationItem) => {
-      const link = notif.metadata?.link;
-      if (link) {
-        navigate(link);
+      if (notif.link) {
+        navigate(notif.link);
       }
       setOpen(false);
     },
@@ -246,17 +281,17 @@ export function NotificationBell() {
         onClick={handleBellClick}
         className={[
           "relative p-2 rounded-full transition-colors",
-          "hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-orange-400",
+          "hover:bg-muted focus:outline-none focus:ring-2 focus:ring-warning/30",
           flashing ? "animate-pulse" : "",
         ]
           .filter(Boolean)
           .join(" ")}
-        aria-label={`Notifications${totalCount > 0 ? `, ${totalCount} unread` : ""}`}
+        aria-label={totalCount > 0 ? t("layout.notificationsUnread", { count: totalCount }) : t("layout.notifications")}
       >
         <Bell
           className={[
             "w-6 h-6 transition-colors",
-            totalCount > 0 ? "text-gray-700" : "text-gray-400",
+            totalCount > 0 ? "text-foreground/80" : "text-muted-foreground",
           ].join(" ")}
         />
         {/* Orange badge */}
@@ -265,7 +300,7 @@ export function NotificationBell() {
             className={[
               "absolute top-0 right-0 min-w-[18px] h-[18px] px-[3px]",
               "flex items-center justify-center",
-              "bg-orange-500 text-white text-[10px] font-bold rounded-full",
+              "bg-warning text-warning-foreground text-[10px] font-bold rounded-full",
               "leading-none select-none pointer-events-none",
             ].join(" ")}
           >
@@ -279,38 +314,38 @@ export function NotificationBell() {
         <div
           ref={dropdownRef}
           className={[
-            "absolute right-0 mt-2 w-96 max-w-screen bg-white rounded-xl shadow-2xl border border-gray-200 z-50",
+            "absolute right-0 mt-2 w-96 max-w-screen bg-card rounded-xl shadow-2xl border border-border z-50",
             "flex flex-col overflow-hidden",
           ].join(" ")}
           style={{ maxHeight: "80vh" }}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-            <span className="font-semibold text-gray-900 text-base">
-              Notifications
+          <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+            <span className="font-semibold text-foreground text-base">
+              {t("layout.notifications")}
             </span>
             <button
               onClick={markAllRead}
-              className="text-sm text-orange-500 hover:text-orange-600 font-medium transition-colors"
+              className="text-sm text-warning hover:text-warning font-medium transition-colors"
             >
-              Mark all read
+              {t("layout.bell.markAllRead")}
             </button>
           </div>
 
           {/* Tabs */}
-          <div className="flex border-b border-gray-100">
+          <div className="flex border-b border-border">
             <button
               onClick={() => setActiveTab("notifications")}
               className={[
                 "flex-1 py-2 text-sm font-medium transition-colors",
                 activeTab === "notifications"
-                  ? "border-b-2 border-orange-500 text-orange-600"
-                  : "text-gray-500 hover:text-gray-700",
+                  ? "border-b-2 border-warning text-warning"
+                  : "text-muted-foreground hover:text-foreground/80",
               ].join(" ")}
             >
-              Notifications
+              {t("layout.notifications")}
               {notifCount > 0 && (
-                <span className="ml-1.5 px-1.5 py-0.5 bg-orange-100 text-orange-600 text-xs rounded-full">
+                <span className="ml-1.5 px-1.5 py-0.5 bg-warning/10 text-warning text-xs rounded-full">
                   {notifCount > 99 ? "99+" : notifCount}
                 </span>
               )}
@@ -320,13 +355,13 @@ export function NotificationBell() {
               className={[
                 "flex-1 py-2 text-sm font-medium transition-colors",
                 activeTab === "messages"
-                  ? "border-b-2 border-orange-500 text-orange-600"
-                  : "text-gray-500 hover:text-gray-700",
+                  ? "border-b-2 border-warning text-warning"
+                  : "text-muted-foreground hover:text-foreground/80",
               ].join(" ")}
             >
-              Messages
+              {t("layout.bell.messages")}
               {msgCount > 0 && (
-                <span className="ml-1.5 px-1.5 py-0.5 bg-orange-100 text-orange-600 text-xs rounded-full">
+                <span className="ml-1.5 px-1.5 py-0.5 bg-warning/10 text-warning text-xs rounded-full">
                   {msgCount > 99 ? "99+" : msgCount}
                 </span>
               )}
@@ -338,12 +373,12 @@ export function NotificationBell() {
             {activeTab === "notifications" && (
               <>
                 {loadingNotifs ? (
-                  <div className="py-8 text-center text-gray-400 text-sm">
-                    Loading...
+                  <div className="py-8 text-center text-muted-foreground text-sm">
+                    {t("common.loading")}
                   </div>
                 ) : notifications.length === 0 ? (
-                  <div className="py-8 text-center text-gray-400 text-sm">
-                    No notifications
+                  <div className="py-8 text-center text-muted-foreground text-sm">
+                    {t("layout.bell.noNotifications")}
                   </div>
                 ) : (
                   <ul>
@@ -353,8 +388,8 @@ export function NotificationBell() {
                           onClick={() => handleNotifClick(notif)}
                           className={[
                             "w-full text-left flex items-start gap-3 px-4 py-3 transition-colors",
-                            "hover:bg-orange-50 focus:outline-none focus:bg-orange-50",
-                            !notif.read ? "bg-orange-50/60" : "bg-white",
+                            "hover:bg-warning/20 focus:outline-none focus:bg-warning/10",
+                            !notif.read ? "bg-warning/10" : "bg-card",
                           ].join(" ")}
                         >
                           <span
@@ -364,28 +399,28 @@ export function NotificationBell() {
                             ].join(" ")}
                           />
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm text-gray-800 leading-snug">
+                            <p className="text-sm text-foreground leading-snug">
                               {notif.message}
                             </p>
-                            <p className="text-xs text-gray-400 mt-0.5">
+                            <p className="text-xs text-muted-foreground mt-0.5">
                               {timeAgo(notif.created_at)}
                             </p>
                           </div>
                           {!notif.read && (
-                            <span className="mt-1.5 w-2 h-2 rounded-full bg-orange-400 flex-shrink-0" />
+                            <span className="mt-1.5 w-2 h-2 rounded-full bg-warning flex-shrink-0" />
                           )}
                         </button>
                       </li>
                     ))}
                   </ul>
                 )}
-                <div className="border-t border-gray-100 px-4 py-2.5">
+                <div className="border-t border-border px-4 py-2.5">
                   <Link
                     href="/notifications"
-                    className="text-sm text-orange-500 hover:text-orange-600 font-medium"
+                    className="text-sm text-warning hover:text-warning font-medium"
                     onClick={() => setOpen(false)}
                   >
-                    View all notifications
+                    {t("layout.bell.viewAll")}
                   </Link>
                 </div>
               </>
@@ -394,12 +429,12 @@ export function NotificationBell() {
             {activeTab === "messages" && (
               <>
                 {loadingMsgs ? (
-                  <div className="py-8 text-center text-gray-400 text-sm">
-                    Loading...
+                  <div className="py-8 text-center text-muted-foreground text-sm">
+                    {t("common.loading")}
                   </div>
                 ) : messages.length === 0 ? (
-                  <div className="py-8 text-center text-gray-400 text-sm">
-                    No unread messages
+                  <div className="py-8 text-center text-muted-foreground text-sm">
+                    {t("layout.bell.noUnreadMessages")}
                   </div>
                 ) : (
                   <ul>
@@ -409,30 +444,31 @@ export function NotificationBell() {
                           onClick={() => handleMsgClick(msg)}
                           className={[
                             "w-full text-left flex items-start gap-3 px-4 py-3 transition-colors",
-                            "hover:bg-orange-50 focus:outline-none focus:bg-orange-50",
-                            !msg.read ? "bg-orange-50/60" : "bg-white",
+                            "hover:bg-warning/20 focus:outline-none focus:bg-warning/10",
+                            !msg.read ? "bg-warning/10" : "bg-card",
                           ].join(" ")}
                         >
                           {/* Sender avatar */}
-                          {msg.sender_avatar ? (
-                            <img
-                              src={msg.sender_avatar}
-                              alt={msg.sender_name}
-                              className="w-9 h-9 rounded-full object-cover flex-shrink-0"
-                            />
-                          ) : (
-                            <div className="w-9 h-9 rounded-full bg-orange-200 flex items-center justify-center flex-shrink-0 text-orange-700 font-semibold text-sm uppercase">
+                          <SafeImage
+                            src={msg.sender_avatar ?? undefined}
+                            alt=""
+                            width={36}
+                            height={36}
+                            className="w-9 h-9 rounded-full object-cover flex-shrink-0"
+                            fallback={
+                            <div className="w-9 h-9 rounded-full bg-warning/10 flex items-center justify-center flex-shrink-0 text-warning font-semibold text-sm uppercase">
                               {msg.sender_name?.[0] ?? "?"}
                             </div>
-                          )}
+                            }
+                          />
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-gray-800 truncate">
+                            <p className="text-sm font-medium text-foreground truncate">
                               {msg.sender_name}
                             </p>
-                            <p className="text-sm text-gray-600 truncate">
+                            <p className="text-sm text-muted-foreground truncate">
                               {msg.subject}
                             </p>
-                            <p className="text-xs text-gray-400 mt-0.5">
+                            <p className="text-xs text-muted-foreground mt-0.5">
                               {timeAgo(msg.created_at)}
                             </p>
                           </div>
@@ -441,13 +477,13 @@ export function NotificationBell() {
                     ))}
                   </ul>
                 )}
-                <div className="border-t border-gray-100 px-4 py-2.5">
+                <div className="border-t border-border px-4 py-2.5">
                   <Link
                     href="/messages"
-                    className="text-sm text-orange-500 hover:text-orange-600 font-medium"
+                    className="text-sm text-warning hover:text-warning font-medium"
                     onClick={() => setOpen(false)}
                   >
-                    Open inbox
+                    {t("layout.bell.openInbox")}
                   </Link>
                 </div>
               </>
@@ -455,13 +491,13 @@ export function NotificationBell() {
           </div>
 
           {/* Footer */}
-          <div className="border-t border-gray-100 px-4 py-2.5 bg-gray-50">
+          <div className="border-t border-border px-4 py-2.5 bg-muted/50">
             <Link
               href="/settings/notifications"
-              className="text-xs text-gray-500 hover:text-gray-700 transition-colors"
+              className="text-xs text-muted-foreground hover:text-foreground/80 transition-colors"
               onClick={() => setOpen(false)}
             >
-              Notification preferences
+              {t("layout.bell.preferences")}
             </Link>
           </div>
         </div>

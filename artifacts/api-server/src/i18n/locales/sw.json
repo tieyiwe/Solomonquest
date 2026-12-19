@@ -1,0 +1,591 @@
+{
+  "common": {
+    "and": "na",
+    "role": {
+      "teacher": "Mwalimu",
+      "student": "Mwanafunzi",
+      "parent": "Mzazi",
+      "admin": "Msimamizi",
+      "platform_supervisor": "Msimamizi wa jukwaa"
+    }
+  },
+  "email": {
+    "footer": {
+      "rights": "Haki zote zimehifadhiwa.",
+      "reason": "Unapokea barua pepe hii kwa sababu ya shughuli kwenye akaunti yako ya SolomonQuest."
+    },
+    "hi": "Habari {{name}},",
+    "hi_anon": "Habari,",
+    "label": {
+      "course": "Kozi",
+      "school": "Shule",
+      "resource": "Nyenzo",
+      "type": "Aina"
+    },
+    "smtp_test": {
+      "subject": "SolomonQuest: barua pepe ya majaribio ya SMTP",
+      "heading": "Barua pepe ya majaribio",
+      "body": "Hii ni barua pepe ya majaribio iliyotumwa kutoka ukurasa wa Super Admin → Mipangilio ya Jukwaa wa SolomonQuest ili kuthibitisha kuwa mipangilio yako ya SMTP inafanya kazi."
+    },
+    "teacher_invite": {
+      "subject": "Umealikwa kujiunga na {{school}} kwenye SolomonQuest",
+      "intro": "{{inviter}} amekualika kujiunga na {{school}} kama {{role}} kwenye SolomonQuest.",
+      "about": "SolomonQuest ni mfumo wa kisasa wa kusimamia masomo unaorahisisha kusimamia kozi, kuwashirikisha wanafunzi na kufuatilia maendeleo.",
+      "cta_intro": "Bofya kitufe hapa chini ili kukubali mwaliko wako na kufungua akaunti yako:",
+      "ignore": "Ikiwa hukutarajia mwaliko huu, unaweza kupuuza barua pepe hii — hakuna akaunti itakayofunguliwa bila hatua yako."
+    },
+    "invite": {
+      "subject": "Umealikwa kujiunga na {{school}} kwenye SolomonQuest",
+      "heading": "Umealikwa kujiunga na {{school}}!",
+      "intro": "{{inviter}} amekualika kujiunga na {{school}} kwenye SolomonQuest kama {{role}}.",
+      "about": "SolomonQuest ni mfumo wa kisasa wa kusimamia masomo kwa ajili ya kozi, kazi za wanafunzi na ushiriki wa wanafunzi.",
+      "steps_title": "Anza kwa hatua 3:",
+      "step1": {
+        "title": "Bofya kitufe hapa chini",
+        "desc": "Utapelekwa kwenye SolomonQuest ili kuweka akaunti yako."
+      },
+      "step2": {
+        "title": "Weka nenosiri lako",
+        "desc": "Chagua nenosiri salama kwa akaunti yako mpya."
+      },
+      "step3": {
+        "title": "Fungua dashibodi yako",
+        "desc": "Utafika moja kwa moja kwenye dashibodi yako ya {{role}}, tayari kuanza."
+      },
+      "accept": "Kubali mwaliko",
+      "expires_one": "Mwaliko huu utaisha baada ya siku {{count}}.",
+      "expires_other": "Mwaliko huu utaisha baada ya siku {{count}}.",
+      "expires_after": "Baada ya hapo, utahitaji kuomba mwaliko mpya kutoka kwa msimamizi wako.",
+      "ignore": "Ikiwa hukutarajia mwaliko huu, unaweza kupuuza barua pepe hii bila wasiwasi. Hakuna akaunti itakayofunguliwa bila hatua yako."
+    },
+    "course_assignment": {
+      "subject": "Umepangiwa kufundisha {{course}}",
+      "heading": "Umepangiwa kozi mpya",
+      "body": "Umepangiwa kufundisha {{course}} katika {{school}} kwenye SolomonQuest.",
+      "body2": "Sasa unaweza kufungua dashibodi ya kozi ili kupakia nyenzo, kusimamia kazi na kuwasiliana na wanafunzi wako.",
+      "outro": "Ingia kwenye akaunti yako ya SolomonQuest ili kuanza."
+    },
+    "application": {
+      "subject": "Ombi lako kwa {{school}} limesasishwa",
+      "heading": "Taarifa ya ombi: {{school}}",
+      "body": "Ombi lako kwa {{school}} kwenye SolomonQuest limekaguliwa na kusasishwa.",
+      "status_label": "Hali:",
+      "reason": "Sababu iliyotolewa:",
+      "welcome": "Karibu! Sasa unaweza kuingia kwenye SolomonQuest na kufungua kozi zako.",
+      "questions": "Ikiwa una maswali yoyote, tafadhali wasiliana na msimamizi wa shule yako.",
+      "status": {
+        "submitted": "Limetumwa",
+        "received": "Limepokelewa",
+        "under_review": "Linakaguliwa",
+        "finalizing": "Linakamilishwa",
+        "approved": "Limekubaliwa",
+        "rejected": "Limekataliwa"
+      },
+      "status_link_intro": "Unaweza kufuatilia ombi lako wakati wowote kwenye ukurasa wake:",
+      "view_status": "Tazama ombi langu"
+    },
+    "password_reset": {
+      "subject": "Badilisha nenosiri lako la SolomonQuest",
+      "heading": "Ombi la kubadilisha nenosiri",
+      "body": "Tumepokea ombi la kubadilisha nenosiri la akaunti yako ya SolomonQuest.",
+      "cta_intro": "Bofya kitufe hapa chini ili kuchagua nenosiri jipya:",
+      "button": "Badilisha nenosiri",
+      "note_label": "Kumbuka:",
+      "note": "Kiungo hiki kitaisha baada ya {{duration}}. Ikiwa hukuomba kubadilisha nenosiri, tafadhali puuza barua pepe hii &mdash; nenosiri lako halitabadilika.",
+      "one_hour": "saa 1"
+    },
+    "resource": {
+      "subject": "Nyenzo mpya imeongezwa kwenye {{course}}",
+      "heading": "Nyenzo mpya ya kozi inapatikana",
+      "body": "Nyenzo mpya imeongezwa kwenye kozi yako {{course}}:",
+      "outro": "Ingia kwenye SolomonQuest ili kuona nyenzo hii.",
+      "type": {
+        "document": "Hati",
+        "video": "Video",
+        "link": "Kiungo",
+        "file": "Faili",
+        "pdf": "PDF",
+        "image": "Picha",
+        "audio": "Sauti",
+        "presentation": "Wasilisho",
+        "worksheet": "Karatasi ya mazoezi"
+      }
+    },
+    "forum": {
+      "subject_comment": "Mtu ametoa maoni kwenye mada yako: {{topic}}",
+      "subject_reaction": "Mtu ameitikia mada yako: {{topic}}",
+      "heading": "Shughuli kwenye mada yako ya jukwaa",
+      "body_comment": "Mtu ameacha maoni kwenye mada yako ya jukwaa: {{topic}}.",
+      "body_reaction": "Mtu ameitikia mada yako ya jukwaa: {{topic}}.",
+      "outro": "Ingia kwenye SolomonQuest ili kuona shughuli za karibuni kwenye mada yako na kuendeleza mazungumzo.",
+      "why": "Unapokea arifa hii kwa sababu ulichapisha mada hii. Unaweza kudhibiti mapendeleo yako ya arifa katika mipangilio ya akaunti yako."
+    },
+    "welcome": {
+      "subject": "Karibu SolomonQuest! 🎉",
+      "subject_school": "Karibu SolomonQuest — {{school}}! 🎉",
+      "heading": "Karibu SolomonQuest, {{name}}! 🎉",
+      "heading_anon": "Karibu SolomonQuest! 🎉",
+      "joined": "Umejiunga na {{school}} kama {{role}}. Tunafurahi sana kuwa nawe.",
+      "ready": "Akaunti yako ya SolomonQuest iko tayari. Karibu!",
+      "what_you_can_do": "Haya ndiyo unayoweza kufanya kwenye SolomonQuest:",
+      "feature": {
+        "courses": {
+          "title": "Kozi",
+          "desc": "Fikia kozi zako zote na nyenzo za kujifunzia mahali pamoja."
+        },
+        "assignments": {
+          "title": "Kazi",
+          "desc": "Wasilisha kazi na ufuatilie maendeleo yako kwa urahisi."
+        },
+        "forum": {
+          "title": "Jukwaa",
+          "desc": "Wasiliana na wenzako na walimu kupitia jukwaa la jumuiya ya shule."
+        },
+        "notifications": {
+          "title": "Arifa",
+          "desc": "Pata taarifa papo hapo kuhusu alama na matangazo."
+        }
+      },
+      "button": "Nenda kwenye dashibodi yangu",
+      "help_title": "Unahitaji msaada?",
+      "help": "Tembelea Kituo cha Msaada ndani ya SolomonQuest au wasiliana na msimamizi wa shule yako.",
+      "not_you": "Ikiwa hukufungua akaunti hii, tafadhali wasiliana nasi mara moja."
+    },
+    "broadcast": {
+      "sent_by": "Imetumwa na {{sender}} kupitia {{school}} kwenye SolomonQuest."
+    },
+    "notification": {
+      "button": "Tazama kwenye SolomonQuest"
+    },
+    "platform_invite": {
+      "subject": "Umealikwa kusaidia kuendesha SolomonQuest",
+      "heading": "Wewe ni msimamizi wa jukwaa",
+      "intro": "{{inviter}} amekualika kwenye timu ya jukwaa la SolomonQuest kama {{role}}: msimamizi wa jukwaa mwenye ruhusa ambazo msimamizi mkuu anakupa.",
+      "set_up_intro": "Chagua nenosiri lako ili kufungua dashibodi ya jukwaa:",
+      "set_up_button": "Weka nenosiri lako",
+      "sign_in_intro": "Ingia kwa akaunti yako iliyopo ili kufungua dashibodi ya jukwaa:",
+      "sign_in_button": "Fungua dashibodi ya jukwaa",
+      "expires": "Kwa usalama wako kiungo hiki kinafanya kazi mara moja tu na kinaisha baada ya saa {{hours}}. Kikiisha, tumia \"Umesahau nenosiri?\" kwenye ukurasa wa kuingia.",
+      "ignore": "Kama hukutarajia barua pepe hii, unaweza kuipuuza.",
+      "role": "Msimamizi wa jukwaa"
+    },
+    "apply_code": {
+      "subject": "{{code}} ndiyo nambari yako ya kuomba kujiunga na {{school}}",
+      "heading": "Thibitisha anwani yako ya barua pepe",
+      "body": "Weka nambari hii kwenye ukurasa wa maombi ili kuthibitisha barua pepe yako na kuendelea na ombi lako kwa {{school}}.",
+      "expires": "Nambari hii inafanya kazi kwa dakika {{minutes}}.",
+      "ignore": "Hukuomba nambari hii? Unaweza kupuuza barua pepe hii: hakuna kinachotokea bila nambari hiyo."
+    },
+    "application_received": {
+      "subject": "Tumepokea ombi lako kwa {{school}}",
+      "heading": "Ombi limepokelewa",
+      "body": "Asante kwa kuomba kujiunga na {{school}}. Shule itakagua ombi lako na kukutumia barua pepe kukiwa na habari.",
+      "fee": "Shule hii inatoza ada ya maombi ya {{amount}}. Ukurasa wa ombi lako unaonyesha jinsi ya kuilipa.",
+      "status_intro": "Angalia hali ya ombi lako wakati wowote:",
+      "button": "Tazama ombi langu",
+      "no_account": "Bado huhitaji akaunti. Ukikubaliwa, tutakutumia kiungo cha kuweka nenosiri lako na kuingia.",
+      "private": "Kiungo hiki ni cha faragha: yeyote aliye nacho anaweza kuona hali ya ombi lako. Tafadhali usikishiriki."
+    }
+  },
+  "tuition": {
+    "plan_installment": "{{plan}}, awamu ya {{n}} kati ya {{total}}",
+    "installment_of": "awamu ya {{n}} kati ya {{total}}",
+    "overdue": "Imechelewa",
+    "was_due_date": "ilipaswa kulipwa {{date}}",
+    "due_date": "Inalipwa {{date}}",
+    "total_due": "Jumla inayodaiwa",
+    "note_from": "Ujumbe kutoka {{school}}",
+    "how_to_pay": "Jinsi ya kulipa",
+    "line": {
+      "item": "{{item}}: {{amount}}",
+      "due": "(inalipwa {{date}})",
+      "was_due": "(ilipaswa kulipwa {{date}})",
+      "was_due_overdue": "(ilipaswa kulipwa {{date}}, imechelewa)"
+    },
+    "reminder": {
+      "heading": "Kikumbusho cha salio la ada",
+      "subject_own": "{{school}}: salio la ada yako ni {{amount}}",
+      "subject_child": "{{school}}: salio la ada ya {{child}} ni {{amount}}",
+      "hi": "Habari {{name}},",
+      "hi_anon": "Habari,",
+      "balance_own": "salio lako ni {{amount}}.",
+      "balance_own_plans": "salio lako la {{plans}} ni {{amount}}.",
+      "balance_child": "salio la {{child}} ni {{amount}}.",
+      "balance_child_plans": "salio la {{child}} kwa {{plans}} ni {{amount}}.",
+      "installment_count_one": "(awamu {{count}})",
+      "installment_count_other": "(awamu {{count}})",
+      "next_due": "Malipo yajayo ya {{amount}} yanapaswa kulipwa tarehe {{date}}.",
+      "next_was_due": "Malipo yajayo ya {{amount}} yalipaswa kulipwa tarehe {{date}}.",
+      "next_no_date": "Malipo yajayo: {{amount}}.",
+      "overdue_one": "{{amounts}} imechelewa.",
+      "overdue_other": "{{amounts}} zimechelewa.",
+      "view_and_pay": "Tazama na ulipe",
+      "view_balance": "Tazama salio",
+      "outstanding": "Kinachodaiwa:",
+      "total_due_line": "Jumla inayodaiwa: {{amount}}",
+      "note_line": "Ujumbe kutoka {{school}}: {{note}}",
+      "how_to_pay_colon": "Jinsi ya kulipa:",
+      "already_paid": "Ikiwa tayari umelipa, asante, na tafadhali puuza kikumbusho hiki; malipo yanaweza kuchukua muda kidogo kuonekana.",
+      "your_student": "mwanafunzi wako"
+    },
+    "receipt": {
+      "title_payment": "Risiti ya malipo {{number}}",
+      "title_refund": "Risiti ya kurejeshewa pesa {{number}}",
+      "heading_payment": "Risiti ya malipo",
+      "heading_refund": "Risiti ya kurejeshewa pesa",
+      "voided": "Risiti hii imebatilishwa.",
+      "thanks_payment": "Asante. Hii inathibitisha kuwa {{school}} imepokea malipo yaliyo hapa chini.",
+      "thanks_refund": "Asante. Hii inathibitisha kuwa {{school}} imerejesha malipo yaliyo hapa chini.",
+      "number": "Namba ya risiti",
+      "date_received": "Tarehe ya kupokelewa",
+      "student": "Mwanafunzi",
+      "amount": "Kiasi",
+      "method": "Njia ya malipo",
+      "reference": "Kumbukumbu",
+      "for": "Kwa ajili ya",
+      "applied_to": "Imetumika kwa",
+      "remaining": "Salio lililobaki",
+      "credit": "(salio la ziada {{amount}})",
+      "view": "Tazama au chapisha risiti",
+      "subject": "{{school}}: risiti {{number}} ya {{amount}}",
+      "subject_received": "{{school}}: malipo yamepokelewa ({{amount}})",
+      "subject_received_numbered": "{{school}}: malipo yamepokelewa ({{amount}}), risiti {{number}}"
+    },
+    "method": {
+      "cash": "Pesa taslimu",
+      "bank_transfer": "Uhamisho wa benki",
+      "cheque": "Hundi",
+      "mobile_money": "Pesa kwa simu",
+      "card_in_person": "Kadi (ana kwa ana)",
+      "online": "Mtandaoni (kadi)",
+      "other": "Nyingine",
+      "zelle": "Zelle"
+    }
+  },
+  "admission": {
+    "subject": "Hongera! Umekubaliwa kujiunga na {{school}}",
+    "fallback": {
+      "student": "mwanafunzi",
+      "programme": "programu yako",
+      "start_date": "tarehe yako ya kuanza"
+    },
+    "account": {
+      "sign_in": "Nenda kwenye dashibodi yako ya mwanafunzi",
+      "set_up": "Weka nenosiri lako uanze",
+      "sign_in_hint": "Ingia kwa {{email}}. Umesahau nenosiri? Chagua \"Umesahau nenosiri?\" kwenye ukurasa wa kuingia.",
+      "sign_in_hint_generic": "Ingia kwa anwani ya barua pepe ambayo ujumbe huu ulitumwa. Umesahau nenosiri? Chagua \"Umesahau nenosiri?\" kwenye ukurasa wa kuingia.",
+      "set_up_hint_one": "Kwa usalama wako, kitufe hiki kinafanya kazi mara moja tu na kinaisha muda saa {{count}} baada ya barua pepe hii kutumwa.",
+      "set_up_hint_other": "Kwa usalama wako, kitufe hiki kinafanya kazi mara moja tu na kinaisha muda saa {{count}} baada ya barua pepe hii kutumwa.",
+      "fallback": "Ikiwa kitufe hakifanyi kazi, nakili kiungo hiki kwenye kivinjari chako:",
+      "expired": "Je, kiungo kimeisha muda?",
+      "new_link": "Pata kiungo kipya"
+    },
+    "label": {
+      "programme": "Programu",
+      "start": "Kuanza / utangulizi",
+      "tuition": "Ada",
+      "term": "Muhula"
+    },
+    "installments_one": "(awamu {{count}})",
+    "installments_other": "(awamu {{count}})",
+    "tuition_is": "Ada yako ya {{programme}} ni {{amount}}.",
+    "view_tuition": "Tazama ada",
+    "open_link": "Fungua kiungo",
+    "section": {
+      "next_steps": "Hatua zako zinazofuata",
+      "documents": "Hati za kuleta au kupakia",
+      "links": "Viungo muhimu",
+      "contact": "Una maswali? Wasiliana nasi"
+    },
+    "text": {
+      "documents": "Hati",
+      "contact": "Mawasiliano"
+    },
+    "default": {
+      "headline": "Hongera, {studentName}!",
+      "message": "Tunafurahi kukujulisha kuwa ombi lako kwa {schoolName} limekubaliwa. Karibu {programName}! Tunasubiri kwa hamu kukuona ukikua pamoja nasi.",
+      "step1": {
+        "title": "Ingia kwenye dashibodi yako ya mwanafunzi",
+        "description": "Kozi zako ziko tayari. Ingia ili kuona ratiba yako, nyenzo na matangazo."
+      },
+      "step2": {
+        "title": "Kamilisha wasifu wako",
+        "description": "Ongeza picha ya wasifu na uhakiki maelezo yako ya mawasiliano ili walimu wako waweze kukufikia."
+      },
+      "step1_setup": {
+        "title": "Weka nenosiri lako",
+        "description": "Tumia kitufe kilicho kwenye barua pepe hii kuchagua nenosiri lako. Kisha utaona kozi zako, ratiba na matangazo."
+      }
+    },
+    "term_value": "{{term}}, kuanzia {{date}}"
+  },
+  "digest": {
+    "period": {
+      "weekly": "wiki hii",
+      "biweekly": "katika wiki mbili zilizopita",
+      "monthly": "mwezi huu"
+    },
+    "your_child": "mtoto wako",
+    "your_child_cap": "Mtoto wako",
+    "no_due_date": "hakuna tarehe ya mwisho",
+    "headline_empty": "Taarifa yako ya maendeleo kutoka {{school}}",
+    "headline_one": "Hivi ndivyo {{names}} anavyoendelea {{period}}",
+    "headline_other": "Hivi ndivyo {{names}} wanavyoendelea {{period}}",
+    "tone": {
+      "green": "Anaendelea vizuri",
+      "amber": "Inafaa kuangalia",
+      "red": "Inahitaji uangalizi",
+      "below_target": "Chini ya lengo",
+      "close_to_target": "Karibu na lengo",
+      "doing_well": "Anafanya vizuri",
+      "few_absences": "Hakuhudhuria mara chache",
+      "great_attendance": "Mahudhurio mazuri sana"
+    },
+    "flag_label": {
+      "grade": "Wastani wa alama {{percent}}% (chini ya {{target}}%)",
+      "attendance": "Mahudhurio {{percent}}% (chini ya {{target}}%)",
+      "missing_late_one": "{{missing}} hazijawasilishwa, {{late}} zimechelewa katika siku {{count}} iliyopita",
+      "missing_late_other": "{{missing}} hazijawasilishwa, {{late}} zimechelewa katika siku {{count}} zilizopita",
+      "inactive_one": "Hajaingia kwa zaidi ya siku {{count}}",
+      "inactive_other": "Hajaingia kwa zaidi ya siku {{count}}",
+      "absences_one": "Kutohudhuria {{count}} mfululizo",
+      "absences_other": "Kutohudhuria mara {{count}} mfululizo",
+      "absences_course_one": "Kutohudhuria {{count}} mfululizo ({{course}})",
+      "absences_course_other": "Kutohudhuria mara {{count}} mfululizo ({{course}})"
+    },
+    "reason": {
+      "grade": "Wastani wa alama za {{name}} uko chini ya lengo la shule. {{label}}.",
+      "attendance": "{{name}} amekosa baadhi ya vipindi. {{label}}.",
+      "missing_late": "{{name}} ana kazi ambazo hazijawasilishwa au zilizochelewa. {{label}}.",
+      "inactive": "{{name}} hajaingia kwa muda. {{label}}.",
+      "absences": "{{name}} amekosa madarasa kadhaa mfululizo. {{label}}."
+    },
+    "inapp": {
+      "average_grade": "wastani wa alama {{percent}}",
+      "attendance": "mahudhurio {{percent}}",
+      "missing": "{{count}} hazijawasilishwa",
+      "upcoming": "{{count}} za kuwasilisha ndani ya siku 7 zijazo",
+      "message": "Ujumbe kutoka {{school}}: {{message}}",
+      "empty": "Taarifa yako kutoka {{school}}."
+    },
+    "email": {
+      "hi": "Habari {{name}}, hii ni taarifa yako ya maendeleo kutoka {{school}}.",
+      "hi_anon": "Habari, hii ni taarifa yako ya maendeleo kutoka {{school}}.",
+      "message_from": "Ujumbe kutoka {{school}}",
+      "nothing_to_report": "Hakuna cha kuripoti kwa sasa.",
+      "on_track": "{{name}} anaendelea vizuri. Kazi nzuri!",
+      "courses": "Kozi",
+      "no_courses": "{{name}} bado hajasajiliwa katika kozi yoyote.",
+      "col_course": "Kozi",
+      "col_grade": "Alama",
+      "col_completed": "Imekamilika",
+      "no_grades": "Bado hakuna alama",
+      "grades_by_course": "Alama kwa kila kozi",
+      "course_progress": "Maendeleo ya kozi",
+      "average": "Wastani wa kozi zote: {{percent}}",
+      "attendance": "Mahudhurio",
+      "no_attendance": "Mahudhurio bado hayajachukuliwa.",
+      "attendance_counts_one": "{{present}} amehudhuria · {{late}} amechelewa · {{absent}} hakuhudhuria (kipindi {{count}})",
+      "attendance_counts_other": "{{present}} amehudhuria · {{late}} amechelewa · {{absent}} hakuhudhuria (vipindi {{count}})",
+      "missing_late": "Kazi ambazo hazijawasilishwa na zilizochelewa",
+      "nothing_missing": "Hakuna kazi iliyokosekana wala iliyochelewa. Kazi nzuri!",
+      "missing_count": "Hazijawasilishwa ({{count}})",
+      "late_count": "Ziliwasilishwa kwa kuchelewa ({{count}})",
+      "was_due_date": "ilipaswa kuwasilishwa {{date}}",
+      "due_date": "inawasilishwa {{date}}",
+      "upcoming": "Zinazokuja ndani ya siku 7 zijazo",
+      "nothing_upcoming": "Hakuna cha kuwasilisha ndani ya siku 7 zijazo.",
+      "view_report": "Tazama ripoti kamili ya maendeleo ya {{name}}",
+      "announcements": "Matangazo ya karibuni",
+      "school_wide": "Shule nzima",
+      "no_announcements": "Hakuna matangazo mapya.",
+      "why": "Unapokea muhtasari huu kwa sababu {{school}} hutuma taarifa za maendeleo kwa wazazi. Ili kuusimamisha, zima \"Muhtasari wa maendeleo\" katika {{settings}}.",
+      "settings_link": "mipangilio yako ya arifa"
+    }
+  },
+  "notifications": {
+    "common": {
+      "your_school": "shule yako"
+    },
+    "payment_received": {
+      "title": "Malipo yamepokelewa: {{amount}}",
+      "body": "{{school}} imepokea malipo yako ya {{amount}}. {{remaining}}",
+      "remaining": "Salio lililobaki: {{amounts}}.",
+      "paid_in_full": "Ada yako sasa imelipwa yote."
+    },
+    "tuition_reminder": {
+      "title": "Salio la ada linadaiwa",
+      "title_parent": "Salio la ada ya mwanafunzi wako linadaiwa"
+    },
+    "application_approved": {
+      "title": "Hongera! Umekubaliwa kujiunga na {{school}}",
+      "body": "Ombi lako limekubaliwa. Angalia barua pepe yako kwa hatua zinazofuata.",
+      "body_tuition": "Ombi lako limekubaliwa. Angalia barua pepe yako kwa hatua zinazofuata, na ukurasa wako wa Ada kuona kinachodaiwa."
+    },
+    "application_fee_paid": {
+      "title": "Ada ya maombi imelipwa",
+      "body": "Mwombaji amelipa ada ya maombi. Ombi liko tayari kukaguliwa."
+    },
+    "application_received": {
+      "title": "Ombi jipya limepokelewa",
+      "body": "{{name}} ameomba kujiunga na shule yako"
+    },
+    "application_status": {
+      "title": "Hali ya ombi imesasishwa",
+      "body": "Hali ya ombi lako imebadilishwa kuwa: {{status}}"
+    },
+    "certificate": {
+      "title": "Umepata cheti",
+      "body": "Cheti chako \"{{certificate}}\" cha {{name}} kiko tayari kutazamwa na kupakuliwa."
+    },
+    "reminder": {
+      "title": "Kikumbusho"
+    },
+    "school_created": {
+      "title": "Shule mpya imefunguliwa",
+      "body": "{{school}} imefunguliwa sasa hivi na {{creator}}.",
+      "body_unknown": "{{school}} imefunguliwa sasa hivi na mtumiaji asiyejulikana."
+    },
+    "domain_request": {
+      "title": "Ombi jipya la kikoa maalum",
+      "body": "{{school}} imeomba kuunganisha {{domain}}"
+    },
+    "domain_approved": {
+      "title": "Kikoa chako maalum kiko tayari kuthibitishwa",
+      "body": "{{domain}} kimeidhinishwa. Nenda Mipangilio -> Chapa -> Kikoa maalum ili kuongeza rekodi za DNS na kukamilisha muunganisho."
+    },
+    "ownership": {
+      "title": "Umiliki wa shule umehamishwa",
+      "body_new": "Sasa wewe ndiye mmiliki wa {{school}}.",
+      "body_old": "Umehamisha umiliki wa {{school}} kwa {{name}}."
+    },
+    "school_deletion": {
+      "title": "Ombi la kufuta shule",
+      "body": "Shule \"{{school}}\" imetuma ombi la kufutwa."
+    },
+    "test_mode": {
+      "title": "Hali ya majaribio imewashwa kwa akaunti yako",
+      "body": "Msimamizi amekuwashia Hali ya majaribio — tafuta \"Badilisha wasifu\" ili kujaribu mionekano mingine ya akaunti."
+    },
+    "chat_message": {
+      "title": "Ujumbe mpya kutoka kwa {{name}}"
+    },
+    "school_request": {
+      "title": "Ombi jipya la shule",
+      "body": "{{name}} ({{email}}) ameomba shule mpya: \"{{school}}\".",
+      "body_no_email": "{{name}} (hana barua pepe kwenye kumbukumbu) ameomba shule mpya: \"{{school}}\"."
+    },
+    "school_request_approved": {
+      "title": "Shule yako imeidhinishwa!",
+      "body": "\"{{school}}\" iko tayari. Sasa wewe ni msimamizi — ingia ili uanze.",
+      "body_setup": "\"{{school}}\" iko tayari na wewe ni msimamizi wake. Ingia ili uiweke tayari: nembo na rangi, lugha, programu, mihula, udahili, kisha uwaalike walimu, wanafunzi na wazazi."
+    },
+    "school_request_rejected": {
+      "title": "Ombi lako la shule halikuidhinishwa",
+      "body": "Ombi lako la \"{{school}}\" limekataliwa.",
+      "body_notes": "Ombi lako la \"{{school}}\" limekataliwa: {{notes}}"
+    },
+    "program_enrolled": {
+      "title": "Umeongezwa kwenye programu",
+      "body": "Umeongezwa kwenye programu ya {{program}} na kusajiliwa katika kozi zake.",
+      "body_unnamed": "Umeongezwa kwenye programu na kusajiliwa katika kozi zake."
+    },
+    "program_deleted": {
+      "title": "Programu imefutwa",
+      "body": "{{actor}} amefuta programu ya {{program}}. Iko kwenye Programu zilizofutwa na itafutwa kabisa tarehe {{date}} isipokuwa msimamizi aiirejeshe."
+    },
+    "program_restored": {
+      "title": "Programu imerejeshwa",
+      "body": "{{actor}} amerejesha programu ya {{program}}. Wanafunzi na walimu wake wamepata tena ufikiaji."
+    },
+    "resource": {
+      "title": "Nyenzo mpya katika {{course}}",
+      "body": "{{resource}} imeongezwa"
+    },
+    "forum": {
+      "new_comment": "Maoni mapya kwenye: {{topic}}",
+      "mentioned_topic": "Umetajwa katika: {{topic}}",
+      "mentioned_comment": "Umetajwa katika maoni kwenye: {{topic}}",
+      "reacted_topic": "Mtu ameitikia mada yako: {{topic}}",
+      "reacted_comment": "Mtu ameitikia maoni yako"
+    },
+    "assignment_published": {
+      "title": "Kazi mpya",
+      "body": "Kazi mpya \"{{title}}\" imechapishwa."
+    },
+    "quiz_published": {
+      "title": "Jaribio jipya",
+      "body": "Jaribio jipya \"{{title}}\" sasa liko wazi."
+    },
+    "live_class_started": {
+      "title": "Darasa la moja kwa moja limeanza",
+      "body": "Darasa la moja kwa moja la {{course}} limeanza. Bofya ili ujiunge."
+    },
+    "live_class_scheduled": {
+      "title": "Darasa la moja kwa moja limepangwa",
+      "body": "Darasa la moja kwa moja limepangwa {{date}}"
+    },
+    "transcript": {
+      "title": "Ripoti ya matokeo inapatikana",
+      "title_semester": "Ripoti ya matokeo inapatikana - {{semester}}",
+      "body": "Ripoti yako ya matokeo ya muhula sasa inapatikana."
+    },
+    "extension": {
+      "title": "Muda umeongezwa: {{title}}",
+      "body": "Tarehe yako mpya ya mwisho ni {{date}}.",
+      "body_waived": "Tarehe yako mpya ya mwisho ni {{date}}. Adhabu ya kuchelewa imeondolewa."
+    },
+    "quiz_scores_released": {
+      "title": "Alama za jaribio zimetolewa: {{title}}",
+      "body": "Alama za jaribio hili sasa zinapatikana."
+    },
+    "quiz_completed": {
+      "title": "Jaribio limekamilika: {{title}}",
+      "title_untitled": "Jaribio limekamilika",
+      "body": "Alama: {{earned}} / {{total}} ({{percent}})."
+    },
+    "announcement": {
+      "title": "Tangazo jipya: {{title}}",
+      "title_course": "Tangazo jipya katika {{course}}: {{title}}"
+    },
+    "grade": {
+      "title": "Imesahihishwa: {{title}}",
+      "title_untitled": "Kazi imesahihishwa",
+      "score": "Alama: {{score}}",
+      "score_points": "Alama: {{score}} / {{points}}",
+      "penalty": "(ikijumuisha adhabu ya kuchelewa ya {{percent}}%)",
+      "feedback": "Mwalimu wako ameacha maoni."
+    },
+    "attendance_alert": {
+      "below_threshold": {
+        "title": "Tahadhari ya mahudhurio: {{name}}",
+        "body": "Mahudhurio ya {{name}} katika {{course}} ni {{value}}%, chini ya lengo la shule la {{target}}%."
+      },
+      "consecutive_absences": {
+        "title": "Tahadhari ya mahudhurio: {{name}}",
+        "body": "{{name}} amekosa vipindi {{value}} mfululizo katika {{course}}."
+      }
+    }
+  },
+  "zelle": {
+    "admin_reported": {
+      "title": "Malipo ya Zelle ya kuthibitisha: {{amount}}",
+      "body": "{{payer}} anasema ametuma {{amount}} kwa Zelle kwa ada ya masomo, akiwa na msimbo {{memo}} kwenye ujumbe. Angalia benki yako, kisha uthibitishe au uweke alama kuwa hayajapokelewa katika Uhasibu.",
+      "body_parent": "{{payer}} anasema ametuma {{amount}} kwa Zelle kwa ada ya masomo ya {{student}}, akiwa na msimbo {{memo}} kwenye ujumbe. Angalia benki yako, kisha uthibitishe au uweke alama kuwa hayajapokelewa katika Uhasibu.",
+      "body_fee": "{{payer}} anasema ametuma ada ya maombi ya {{amount}} kwa Zelle, akiwa na msimbo {{memo}} kwenye ujumbe. Angalia benki yako, kisha uthibitishe au uweke alama kuwa hayajapokelewa katika Uhasibu."
+    },
+    "payer_confirmed": {
+      "title": "Malipo ya Zelle yamethibitishwa: {{amount}}",
+      "body_child": "Shule imethibitisha malipo yako ya Zelle ya {{amount}} kwa {{student}} (msimbo {{memo}}). Risiti iko tayari.",
+      "body_fee": "Shule imethibitisha malipo yako ya Zelle ya {{amount}} kwa ada ya maombi (msimbo {{memo}}). Ombi lako sasa linaweza kukaguliwa."
+    },
+    "payer_rejected": {
+      "title": "Malipo ya Zelle hayajapokelewa",
+      "body": "{{school}} haikupata malipo yako ya Zelle ya {{amount}} (msimbo {{memo}}). Sababu: {{reason}} Kama uliyatuma, angalia programu ya benki yako na uwasiliane na shule."
+    },
+    "payer_reopened": {
+      "title": "Malipo ya Zelle yanakaguliwa tena: {{amount}}",
+      "body": "{{school}} imerudisha malipo yako ya Zelle ya {{amount}} (msimbo {{memo}}) kwenye \"yanasubiri shule kuthibitisha\". Sababu: {{reason}} Huhitaji kuyatuma tena."
+    }
+  }
+}

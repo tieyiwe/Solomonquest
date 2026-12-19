@@ -1,9 +1,13 @@
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StudentDetailDialog } from "@/components/StudentDetailDialog";
+import { TeacherDetailDialog } from "@/components/TeacherDetailDialog";
 import {
   useListUsers,
   useUpdateUserRole,
+  useListPrograms,
+  useListCourses,
   getListUsersQueryKey,
 } from "@workspace/api-client-react";
 import { supabase } from "@/lib/supabase";
@@ -22,12 +26,14 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import {
   Select,
@@ -59,12 +65,37 @@ import {
   GraduationCap,
   Briefcase,
   Send,
+  Eye,
+  Upload,
+  Download,
   Trash2,
   Archive,
   ArchiveRestore,
+  MoreHorizontal,
+  UserRound,
+  FileText,
+  BookOpen,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
+import { EmptyState } from "@/components/common/States";
+import { Rich } from "@/components/accounting/Rich";
+import { t } from "@/i18n";
+import { apiJson, ApiError } from "@/lib/apiClient";
+import { formatDate } from "@/i18n/format";
+import { isEnglish, roleText } from "./i18nHelpers";
+import { BackLink } from "@/components/layout/BackLink";
+import { useBulkSelection, type BulkSelection } from "@/components/bulk/useBulkSelection";
+import { BulkActionBar, BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
+import { BulkRunDialog, postBulk, type BulkItem } from "@/components/bulk/BulkRunDialog";
+import { downloadCsv } from "@/lib/authedApi";
 
 function getInitials(firstName?: string | null, lastName?: string | null) {
   return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase() || "U";
@@ -74,20 +105,27 @@ function roleBadge(role?: string | null) {
   switch (role) {
     case "admin":
     case "super_admin":
-      return <Badge className="bg-violet-100 text-violet-700 border-violet-200 border">{role?.replace("_", " ")}</Badge>;
+      return <Badge className="bg-chart-5/10 text-chart-5 border-chart-5/30 border">{isEnglish() ? role?.replace("_", " ") : roleText(role)}</Badge>;
     case "teacher":
-      return <Badge className="bg-blue-100 text-blue-700 border-blue-200 border">Teacher</Badge>;
+      return <Badge className="bg-primary/10 text-primary border-primary/30 border">{t("admin.users.teacher")}</Badge>;
     case "student":
-      return <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 border">Student</Badge>;
+      return <Badge className="bg-success/10 text-success border-success/30 border">{t("admin.users.student")}</Badge>;
     case "staff":
-      return <Badge className="bg-orange-100 text-orange-700 border-orange-200 border">Staff</Badge>;
+      return <Badge className="bg-warning/10 text-warning border-warning/30 border">{t("admin.users.staff")}</Badge>;
     default:
-      return <Badge variant="outline" className="capitalize">{role || "No role"}</Badge>;
+      return <Badge variant="outline" className="capitalize">{role ? roleText(role) : t("admin.users.noRole")}</Badge>;
   }
 }
 
-function PasswordResetButton({ userId, userName }: { userId: string; userName: string }) {
+interface ControlledProps {
+  /** Controlled open state (from the row's actions menu); no trigger button is drawn. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+function PasswordResetButton({ userId, userName, open, onOpenChange }: { userId: string; userName: string } & ControlledProps) {
   const [loading, setLoading] = useState(false);
+  const controlled = open !== undefined;
 
   const handleReset = async () => {
     setLoading(true);
@@ -97,39 +135,507 @@ function PasswordResetButton({ userId, userName }: { userId: string; userName: s
         method: "POST",
         headers: { Authorization: `Bearer ${session?.access_token}` },
       });
-      if (!res.ok) throw new Error("Failed to send reset email");
-      toast.success(`Password reset email sent to ${userName}`);
+      if (!res.ok) throw new Error(t("admin.users.resetFailed"));
+      toast.success(t("admin.users.resetSent", { name: userName }));
     } catch (err: any) {
-      toast.error(err.message || "Failed to send reset email");
+      toast.error(err.message || t("admin.users.resetFailed"));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-8 text-muted-foreground hover:text-gray-900">
-          <KeyRound className="h-3.5 w-3.5 mr-1.5" />
-          Reset Password
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog {...(controlled ? { open, onOpenChange } : {})}>
+      {!controlled && (
+        <AlertDialogTrigger asChild>
+          <Button variant="ghost" size="sm" className="h-8 text-muted-foreground hover:text-foreground">
+            <KeyRound className="h-3.5 w-3.5 mr-1.5" />
+            {t("admin.users.resetPassword")}
+          </Button>
+        </AlertDialogTrigger>
+      )}
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Send Password Reset?</AlertDialogTitle>
+          <AlertDialogTitle>{t("admin.users.resetTitle")}</AlertDialogTitle>
           <AlertDialogDescription>
-            This will send a password reset email to <strong>{userName}</strong>.
+            <Rich text={t("admin.users.resetDesc", { name: userName })} tags={{ b: (s) => <strong>{s}</strong> }} />
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
           <AlertDialogAction onClick={handleReset} disabled={loading}>
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Send Reset Email
+            {t("admin.users.sendResetEmail")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+function TestModeToggle({
+  userId,
+  userName,
+  enabled,
+  adminAccess,
+  onChanged,
+}: {
+  userId: string;
+  userName: string;
+  enabled: boolean;
+  adminAccess: boolean;
+  onChanged: (enabled: boolean, adminAccess: boolean) => void;
+}) {
+  const [loading, setLoading] = useState(false);
+
+  const patchTestMode = async (next: boolean, nextAdminAccess: boolean, successMessage: string) => {
+    setLoading(true);
+    onChanged(next, nextAdminAccess);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch(`/api/users/${userId}/test-mode`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session?.access_token}`,
+        },
+        body: JSON.stringify({ enabled: next, adminAccess: nextAdminAccess }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || t("admin.users.testModeFailed"));
+      }
+      toast.success(successMessage);
+    } catch (err: any) {
+      onChanged(enabled, adminAccess);
+      toast.error(err.message || t("admin.users.testModeFailed"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleToggle = (next: boolean) =>
+    patchTestMode(
+      next,
+      next ? adminAccess : false,
+      next ? t("admin.users.testModeOn", { name: userName }) : t("admin.users.testModeOff", { name: userName })
+    );
+
+  const handleAdminAccessToggle = (next: boolean) =>
+    patchTestMode(
+      enabled,
+      next,
+      next ? t("admin.users.adminAccessOn", { name: userName }) : t("admin.users.adminAccessOff", { name: userName })
+    );
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-1.5" title={t("admin.users.testModeTitle")}>
+        <Switch checked={enabled} onCheckedChange={handleToggle} disabled={loading} className="scale-75" aria-label={t("admin.users.testMode")} />
+        <span className="text-xs text-muted-foreground">{t("admin.users.testMode")}</span>
+      </div>
+      {enabled && (
+        <label
+          className="flex items-center gap-1.5 pl-0.5 cursor-pointer"
+          title={t("admin.users.adminAccessTitle")}
+        >
+          <input
+            type="checkbox"
+            checked={adminAccess}
+            onChange={(e) => handleAdminAccessToggle(e.target.checked)}
+            disabled={loading}
+            className="h-3 w-3"
+          />
+          <span className="text-[11px] text-muted-foreground">{t("admin.users.adminAccess")}</span>
+        </label>
+      )}
+    </div>
+  );
+}
+
+function ViewAsButton({ userId, userName, role, open, onOpenChange }: { userId: string; userName: string; role: string } & ControlledProps) {
+  const [loading, setLoading] = useState(false);
+  const controlled = open !== undefined;
+
+  const handleViewAs = async () => {
+    setLoading(true);
+    try {
+      const { startImpersonation } = await import("@/lib/impersonation");
+      await startImpersonation(userId);
+    } catch (err: any) {
+      toast.error(err.message || t("admin.users.viewAsFailed"));
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AlertDialog {...(controlled ? { open, onOpenChange } : {})}>
+      {!controlled && (
+        <AlertDialogTrigger asChild>
+          <Button variant="ghost" size="sm" className="h-8 text-muted-foreground hover:text-foreground">
+            <Eye className="h-3.5 w-3.5 mr-1.5" />
+            {t("admin.users.viewAs")}
+          </Button>
+        </AlertDialogTrigger>
+      )}
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("admin.users.viewAsTitle", { name: userName })}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {t("admin.users.viewAsDesc", { role: isEnglish() ? role : roleText(role).toLowerCase() })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+          <AlertDialogAction onClick={handleViewAs} disabled={loading}>
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {t("admin.users.viewAsName", { name: userName })}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function AddToProgramButton({
+  studentId,
+  studentName,
+  open: openProp,
+  onOpenChange,
+}: { studentId: string; studentName: string } & ControlledProps) {
+  const [openState, setOpenState] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openState;
+  const setOpen = (v: boolean) => (controlled ? onOpenChange?.(v) : setOpenState(v));
+  const [programId, setProgramId] = useState("");
+  const [loading, setLoading] = useState(false);
+  const { data: programs } = useListPrograms({ query: { enabled: open } });
+
+  const handleAdd = async () => {
+    if (!programId) return;
+    setLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch(`/api/programs/${programId}/enroll-student`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session?.access_token}`,
+        },
+        body: JSON.stringify({ studentId }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.code === "program_deleted" ? t("admin.programs.inBin") : err.error || t("admin.users.addToProgramFailed"));
+      }
+      toast.success(t("admin.users.enrolledInProgram", { name: studentName }));
+      setProgramId("");
+      setOpen(false);
+    } catch (err: any) {
+      toast.error(err.message || t("admin.users.addToProgramFailed"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      {!controlled && (
+        <DialogTrigger asChild>
+          <Button variant="ghost" size="sm" className="h-8 text-muted-foreground hover:text-foreground">
+            <GraduationCap className="h-3.5 w-3.5 mr-1.5" />
+            {t("admin.users.addToProgram")}
+          </Button>
+        </DialogTrigger>
+      )}
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{t("admin.users.addNameToProgram", { name: studentName })}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3 py-2">
+          <p className="text-sm text-muted-foreground">
+            {t("admin.users.addToProgramDesc")}
+          </p>
+          <Select value={programId} onValueChange={setProgramId}>
+            <SelectTrigger>
+              <SelectValue placeholder={t("admin.users.selectProgram")} />
+            </SelectTrigger>
+            <SelectContent>
+              {(programs ?? []).map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)} disabled={loading}>
+            {t("common.cancel")}
+          </Button>
+          <Button onClick={handleAdd} disabled={loading || !programId}>
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {t("admin.users.add")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type UserLike = { id: string; role?: string | null; firstName?: string | null; lastName?: string | null; email?: string | null };
+
+/** Permanently deletes a student, teacher, parent or staff member (type their name to confirm). */
+function DeleteUserDialog({ userId, userName, open, onOpenChange }: { userId: string; userName: string } & ControlledProps) {
+  const queryClient = useQueryClient();
+  const [typed, setTyped] = useState("");
+  const [loading, setLoading] = useState(false);
+  // A student with payments recorded in Accounting: the server asks before
+  // deleting them with the student (their count), and the admin confirms.
+  const [payments, setPayments] = useState<number | null>(null);
+  const matches = typed.trim().toLowerCase() === userName.trim().toLowerCase();
+  const handleDelete = async () => {
+    setLoading(true);
+    try {
+      await apiJson(`/api/users/${encodeURIComponent(userId)}`, {
+        method: "DELETE",
+        ...(payments !== null ? { json: { confirmPayments: true } } : {}),
+      });
+      toast.success(t("admin.users.deleteDone", { name: userName }));
+      queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
+      setPayments(null);
+      onOpenChange?.(false);
+    } catch (err: any) {
+      const body = err instanceof ApiError ? (err.body as { code?: string; count?: number } | undefined) : undefined;
+      if (body?.code === "has_payment_records") setPayments(Number(body.count) || 1);
+      else if (body?.code === "setup_missing") toast.error(t("admin.users.deleteSetupMissing"));
+      else if (body?.code === "blocked_by_database") toast.error(t("admin.users.deleteBlockedByDb"));
+      else toast.error(err.message || t("admin.users.deleteFailed"));
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <AlertDialog open={open} onOpenChange={(o) => { if (!loading) { setTyped(""); setPayments(null); onOpenChange?.(o); } }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("admin.users.deleteTitle", { name: userName })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("admin.users.deleteBody")}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <p className="text-sm font-medium text-destructive">{t("admin.users.deleteWarning")}</p>
+        <div className="space-y-1.5">
+          <Label htmlFor={`del-${userId}`}>{t("admin.users.deleteTypeName", { name: userName })}</Label>
+          <Input id={`del-${userId}`} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" data-testid="delete-user-confirm" />
+        </div>
+        {payments !== null && (
+          <p className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert" data-testid="delete-user-payments">
+            {t("admin.users.deleteHasPayments", { count: payments })}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={loading}>{t("common.cancel")}</AlertDialogCancel>
+          <Button variant="destructive" onClick={handleDelete} disabled={!matches || loading} data-testid="delete-user-button">
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {payments !== null ? t("admin.users.deleteWithPayments") : t("admin.users.deleteConfirm")}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** "⋯" menu with a row's actions; the dialogs live beside the menu so they stay open after it closes. */
+function RowActions({ user, onViewDetails }: { user: UserLike; onViewDetails?: () => void }) {
+  const [dialog, setDialog] = useState<null | "reset" | "viewAs" | "program" | "delete">(null);
+  const name = `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.user");
+  const canViewAs = user.role === "student" || user.role === "teacher" || user.role === "staff";
+  const canDelete = ["student", "teacher", "parent", "staff"].includes(String(user.role ?? ""));
+  const close = (o: boolean) => { if (!o) setDialog(null); };
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-muted-foreground hover:text-foreground" aria-label={t("admin.users.actionsFor", { name })}>
+            <MoreHorizontal className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          {onViewDetails && (
+            <DropdownMenuItem onSelect={onViewDetails} className="gap-2">
+              <UserRound className="h-4 w-4 text-muted-foreground" /> {t("admin.users.viewDetails")}
+            </DropdownMenuItem>
+          )}
+          {user.role === "student" && (
+            <DropdownMenuItem asChild className="gap-2">
+              <Link href={`/dashboard/admin/students/${user.id}/transcript`}>
+                <FileText className="h-4 w-4 text-muted-foreground" /> {t("admin.users.openTranscript")}
+              </Link>
+            </DropdownMenuItem>
+          )}
+          {user.role === "student" && (
+            <DropdownMenuItem onSelect={() => setDialog("program")} className="gap-2">
+              <GraduationCap className="h-4 w-4 text-muted-foreground" /> {t("admin.users.addToProgram")}
+            </DropdownMenuItem>
+          )}
+          {(onViewDetails || user.role === "student") && <DropdownMenuSeparator />}
+          <DropdownMenuItem onSelect={() => setDialog("reset")} className="gap-2">
+            <KeyRound className="h-4 w-4 text-muted-foreground" /> {t("admin.users.resetPassword")}
+          </DropdownMenuItem>
+          {canViewAs && (
+            <DropdownMenuItem onSelect={() => setDialog("viewAs")} className="gap-2">
+              <Eye className="h-4 w-4 text-muted-foreground" /> {t("admin.users.viewAs")}
+            </DropdownMenuItem>
+          )}
+          {canDelete && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setDialog("delete")} className="gap-2 text-destructive focus:text-destructive" data-testid="row-delete-user">
+                <Trash2 className="h-4 w-4" /> {t("admin.users.deleteUser")}
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <PasswordResetButton userId={user.id} userName={name} open={dialog === "reset"} onOpenChange={close} />
+      {canViewAs && <ViewAsButton userId={user.id} userName={name} role={user.role!} open={dialog === "viewAs"} onOpenChange={close} />}
+      {user.role === "student" && <AddToProgramButton studentId={user.id} studentName={name} open={dialog === "program"} onOpenChange={close} />}
+      {canDelete && <DeleteUserDialog userId={user.id} userName={name} open={dialog === "delete"} onOpenChange={close} />}
+    </>
+  );
+}
+
+type UserRow = UserLike & { uniqueStudentId?: string | null };
+type UserBulk = "role" | "program" | "course" | "delete";
+
+/** Bulk bar + dialogs for the people tables (role change, program, course, export, delete). */
+function UserBulkActions({ role, users, selection }: { role?: string; users: UserRow[]; selection: BulkSelection }) {
+  const queryClient = useQueryClient();
+  const [action, setAction] = useState<UserBulk | null>(null);
+  const [items, setItems] = useState<BulkItem[]>([]);
+  const [newRole, setNewRole] = useState("");
+  const [programId, setProgramId] = useState("");
+  const [courseId, setCourseId] = useState("");
+  const isStudents = role === "student";
+  // Loaded only when the dialog that needs them opens (the generated option
+  // types insist on a queryKey the hook fills in itself).
+  const { data: programs } = useListPrograms({ query: { enabled: action === "program" } as never });
+  const { data: courses } = useListCourses(undefined, { query: { enabled: action === "course" } as never });
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const label = (u: UserRow) => `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() || u.email || t("admin.users.user");
+
+  const open = (a: UserBulk) => {
+    setItems(selection.selectedIds.map((id) => ({ id, label: byId.get(id) ? label(byId.get(id)!) : id })));
+    setNewRole("");
+    setProgramId("");
+    setCourseId("");
+    setAction(a);
+  };
+  const finished = () => {
+    queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
+    selection.clear();
+  };
+  const exportSelected = () => {
+    downloadCsv(`${role ?? "users"}-selected.csv`, [
+      [t("admin.users.csvFirstName"), t("admin.users.csvLastName"), t("admin.users.csvEmail"), t("admin.users.csvRole"), t("admin.users.csvStudentId")],
+      ...selection.selectedIds.map((id) => byId.get(id)).filter((u): u is UserRow => !!u).map((u) => [u.firstName ?? "", u.lastName ?? "", u.email ?? "", u.role ?? "", u.uniqueStudentId ?? ""]),
+    ]);
+  };
+
+  const common = { open: action !== null, onOpenChange: (o: boolean) => !o && setAction(null), items, onFinished: finished };
+  return (
+    <>
+      <BulkActionBar
+        selection={selection}
+        label={t("bulk.users.barLabel")}
+        actions={[
+          ...(role !== "parent" ? [{ key: "role", label: t("bulk.users.changeRole"), icon: Users, onClick: () => open("role"), testId: "bulk-users-role" }] : []),
+          ...(isStudents
+            ? [
+                { key: "program", label: t("bulk.users.addToProgram"), icon: GraduationCap, onClick: () => open("program"), testId: "bulk-users-program" },
+                { key: "course", label: t("bulk.users.enrollInCourse"), icon: BookOpen, onClick: () => open("course"), testId: "bulk-users-course" },
+              ]
+            : []),
+          { key: "export", label: t("bulk.users.export"), icon: Download, onClick: exportSelected, testId: "bulk-users-export" },
+          { key: "delete", label: t("bulk.users.delete"), icon: Trash2, onClick: () => open("delete"), variant: "destructive" as const, testId: "bulk-users-delete" },
+        ]}
+      />
+
+      {action === "role" && (
+        <BulkRunDialog
+          {...common}
+          title={t("bulk.users.roleTitle", { count: items.length })}
+          description={t("bulk.users.roleDesc")}
+          confirmLabel={t("bulk.users.roleConfirm", { count: items.length })}
+          canRun={!!newRole}
+          run={postBulk("/bulk/users/role", { role: newRole })}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="bulk-role">{t("bulk.users.newRole")}</Label>
+            <Select value={newRole} onValueChange={setNewRole}>
+              <SelectTrigger id="bulk-role" data-testid="bulk-role-select"><SelectValue placeholder={t("admin.users.selectRole")} /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="student">{t("admin.users.student")}</SelectItem>
+                <SelectItem value="teacher">{t("admin.users.teacher")}</SelectItem>
+                <SelectItem value="staff">{t("admin.users.staff")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">{t("bulk.users.roleAdminNote")}</p>
+          </div>
+        </BulkRunDialog>
+      )}
+      {action === "program" && (
+        <BulkRunDialog
+          {...common}
+          title={t("bulk.users.programTitle", { count: items.length })}
+          description={t("admin.users.addToProgramDesc")}
+          confirmLabel={t("bulk.users.programConfirm", { count: items.length })}
+          canRun={!!programId}
+          run={postBulk("/bulk/users/program", { programId })}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="bulk-program">{t("bulk.users.program")}</Label>
+            <Select value={programId} onValueChange={setProgramId}>
+              <SelectTrigger id="bulk-program"><SelectValue placeholder={t("admin.users.selectProgram")} /></SelectTrigger>
+              <SelectContent>
+                {(programs ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </BulkRunDialog>
+      )}
+      {action === "course" && (
+        <BulkRunDialog
+          {...common}
+          title={t("bulk.users.courseTitle", { count: items.length })}
+          description={t("bulk.users.courseDesc")}
+          confirmLabel={t("bulk.users.courseConfirm", { count: items.length })}
+          canRun={!!courseId}
+          run={postBulk("/bulk/users/course", { courseId })}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="bulk-course">{t("bulk.users.course")}</Label>
+            <Select value={courseId} onValueChange={setCourseId}>
+              <SelectTrigger id="bulk-course"><SelectValue placeholder={t("bulk.users.chooseCourse")} /></SelectTrigger>
+              <SelectContent>
+                {(courses ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.code ? `${c.title} (${c.code})` : c.title}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </BulkRunDialog>
+      )}
+      {action === "delete" && (
+        <BulkRunDialog
+          {...common}
+          destructive
+          typeToConfirm
+          title={t("bulk.users.deleteTitle", { count: items.length })}
+          description={t("bulk.users.deleteDesc")}
+          confirmLabel={t("bulk.users.deleteConfirm", { count: items.length })}
+          doneLabel={t("bulk.users.deleted")}
+          run={(ids) => postBulk("/bulk/users/delete", { confirmCount: ids.length })(ids)}
+        />
+      )}
+    </>
   );
 }
 
@@ -143,21 +649,28 @@ function UserTable({
   const queryClient = useQueryClient();
   const { data: users, isLoading } = useListUsers(role ? { role } : undefined);
   const updateUserRole = useUpdateUserRole();
+  const [viewStudentId, setViewStudentId] = useState<string | null>(null);
+  const [viewTeacherId, setViewTeacherId] = useState<string | null>(null);
+  const [testModeOverrides, setTestModeOverrides] = useState<
+    Record<string, { enabled: boolean; adminAccess: boolean }>
+  >({});
 
   const filtered = (users ?? []).filter((u) => {
     const name = `${u.firstName ?? ""} ${u.lastName ?? ""} ${u.email ?? ""}`.toLowerCase();
     return name.includes(search.toLowerCase());
   });
+  const selection = useBulkSelection(filtered.map((u) => u.id));
 
   const handleRoleChange = (userId: string, newRole: string) => {
     updateUserRole.mutate(
       { id: userId, data: { role: newRole } },
       {
         onSuccess: () => {
-          toast.success("Role updated");
+          toast.success(t("admin.users.roleUpdated"));
           queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
         },
-        onError: (err: any) => toast.error(err.message || "Failed to update role"),
+        onError: (err: any) =>
+          toast.error(err?.data?.code === "owner_role" ? t("admin.users.ownerRoleLocked") : err.message || t("admin.users.roleFailed")),
       }
     );
   };
@@ -181,70 +694,226 @@ function UserTable({
   }
 
   if (filtered.length === 0) {
+    // The bulk dialog keeps its key here too, so its result stays on screen
+    // when the action (e.g. deleting everyone listed) empties the list.
     return (
-      <div className="text-center py-16 text-muted-foreground">
-        <Users className="h-10 w-10 mx-auto mb-3 opacity-30" />
-        <p className="text-sm">{search ? "No users match your search." : "No users found."}</p>
-      </div>
+      <>
+        <EmptyState
+          key="empty"
+          icon={Users}
+          title={search ? t("admin.users.noMatchTitle") : t("admin.users.noUsersTitle")}
+          description={search ? t("admin.users.noMatchDesc") : t("admin.users.noUsersDesc")}
+          className="m-4"
+        />
+        <UserBulkActions key="bulk" role={role} users={filtered as UserRow[]} selection={selection} />
+      </>
     );
   }
 
+  const handleExport = () => {
+    const headers = [
+      t("admin.users.csvFirstName"),
+      t("admin.users.csvLastName"),
+      t("admin.users.csvEmail"),
+      t("admin.users.csvRole"),
+      t("admin.users.csvStudentId"),
+    ];
+    const rows = filtered.map((u) => [
+      u.firstName ?? "",
+      u.lastName ?? "",
+      u.email ?? "",
+      u.role ?? "",
+      (u as any).uniqueStudentId ?? "",
+    ]);
+    // Guard against CSV/formula injection: a cell that starts with =, +, -,
+    // @, tab, or CR is interpreted as a formula by Excel/Sheets when the
+    // exported file is opened, and these values (first/last name especially)
+    // are attacker-controlled — any user can set their own profile name.
+    // Prefixing with a leading apostrophe neutralizes the formula while
+    // keeping the value visible.
+    const sanitizeCell = (value: unknown) => {
+      const str = String(value);
+      return /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+    };
+    const csv = [headers, ...rows]
+      .map((r) => r.map((cell) => `"${sanitizeCell(cell).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${role ?? "users"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const detailsFor = (u: UserLike) =>
+    u.role === "student" ? () => setViewStudentId(u.id) : u.role === "teacher" ? () => setViewTeacherId(u.id) : undefined;
+
+  const roleSelect = (user: (typeof filtered)[number], className = "h-8 w-32 text-xs") => (
+    <Select
+      defaultValue={user.role || ""}
+      onValueChange={(val) => handleRoleChange(user.id, val)}
+      disabled={updateUserRole.isPending}
+    >
+      <SelectTrigger
+        className={className}
+        aria-label={t("admin.users.changeRoleFor", { name: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || "" })}
+      >
+        <SelectValue placeholder={t("admin.users.selectRole")} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="student">{t("admin.users.student")}</SelectItem>
+        <SelectItem value="teacher">{t("admin.users.teacher")}</SelectItem>
+        <SelectItem value="staff">{t("admin.users.staff")}</SelectItem>
+        <SelectItem value="admin">{t("admin.users.adminRole")}</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+
   return (
-    <Table>
+    <>
+    <div className="flex items-center justify-between gap-3 px-4 pt-3 sm:px-5">
+      <p className="text-xs text-muted-foreground">{t("admin.users.showingCount", { count: filtered.length })}</p>
+      <Button size="sm" variant="outline" className="rounded-full" onClick={handleExport}>
+        <Download className="mr-2 h-4 w-4" />
+        {t("admin.users.exportCsv")}
+      </Button>
+    </div>
+
+    {/* Phones: one card per person instead of a sideways-scrolling table */}
+    <label className="sm:hidden mt-2 flex items-center gap-3 px-4 py-2 text-sm text-muted-foreground">
+      <BulkHeaderCheckbox selection={selection} />
+      {t("bulk.bar.selectAllShown")}
+    </label>
+    <ul className="sm:hidden divide-y divide-border/70 mt-2" data-testid="users-cards">
+      {filtered.map((user) => {
+        const name = `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.user");
+        const open = detailsFor(user);
+        return (
+          <li key={user.id} className="px-4 py-3.5 space-y-3">
+            <div className="flex items-center gap-3">
+              <BulkRowCheckbox selection={selection} id={user.id} name={name} />
+              <Avatar className="h-10 w-10 border shrink-0">
+                <AvatarImage src={user.avatarUrl || ""} />
+                <AvatarFallback className="text-xs bg-muted text-foreground/80 font-semibold">
+                  {getInitials(user.firstName, user.lastName)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 flex-1">
+                {open ? (
+                  <button className="block max-w-full truncate text-left text-sm font-medium text-foreground hover:underline underline-offset-2" onClick={open}>
+                    {name}
+                  </button>
+                ) : (
+                  <p className="truncate text-sm font-medium text-foreground">{name}</p>
+                )}
+                <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+              </div>
+              <RowActions user={user} onViewDetails={open} />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pl-[5rem]">
+              {roleSelect(user, "h-9 w-36 text-xs")}
+              <TestModeToggle
+                userId={user.id}
+                userName={name}
+                enabled={testModeOverrides[user.id]?.enabled ?? (user as any).testModeEnabled ?? false}
+                adminAccess={testModeOverrides[user.id]?.adminAccess ?? (user as any).testModeAdminAccess ?? false}
+                onChanged={(enabled, adminAccess) =>
+                  setTestModeOverrides((prev) => ({ ...prev, [user.id]: { enabled, adminAccess } }))
+                }
+              />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+
+    <div className="hidden sm:block">
+    <Table className="sq-sticky-head">
       <TableHeader>
-        <TableRow className="bg-gray-50/50">
-          <TableHead className="font-semibold">Name</TableHead>
-          <TableHead className="font-semibold">Email</TableHead>
-          <TableHead className="font-semibold">Role</TableHead>
-          <TableHead className="font-semibold">Change Role</TableHead>
-          <TableHead className="font-semibold">Actions</TableHead>
+        <TableRow className="bg-muted/30">
+          <TableHead className="w-10"><BulkHeaderCheckbox selection={selection} /></TableHead>
+          <TableHead className="font-semibold">{t("admin.users.colName")}</TableHead>
+          <TableHead className="font-semibold">{t("admin.users.colEmail")}</TableHead>
+          <TableHead className="font-semibold">{t("admin.users.colRole")}</TableHead>
+          <TableHead className="font-semibold">{t("admin.users.colChangeRole")}</TableHead>
+          <TableHead className="font-semibold">{t("admin.users.testMode")}</TableHead>
+          <TableHead className="font-semibold text-right"><span className="sr-only">{t("admin.users.colActions")}</span></TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {filtered.map((user) => (
-          <TableRow key={user.id} className="hover:bg-gray-50/50">
+          <TableRow key={user.id} className="hover:bg-muted/30" data-state={selection.isSelected(user.id) ? "selected" : undefined}>
+            <TableCell className="w-10">
+              <BulkRowCheckbox selection={selection} id={user.id} name={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.user")} />
+            </TableCell>
             <TableCell>
-              <div className="flex items-center gap-3">
-                <Avatar className="h-8 w-8 border">
-                  <AvatarImage src={user.avatarUrl || ""} />
-                  <AvatarFallback className="text-xs bg-primary/10 text-primary font-semibold">
-                    {getInitials(user.firstName, user.lastName)}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="font-medium text-gray-900 text-sm">
-                  {user.firstName} {user.lastName}
-                </span>
-              </div>
+              {user.role === "student" || user.role === "teacher" ? (
+                <button
+                  className="flex items-center gap-3 text-left hover:underline decoration-dotted underline-offset-2"
+                  onClick={() =>
+                    user.role === "student" ? setViewStudentId(user.id) : setViewTeacherId(user.id)
+                  }
+                >
+                  <Avatar className="h-8 w-8 border">
+                    <AvatarImage src={user.avatarUrl || ""} />
+                    <AvatarFallback className="text-xs bg-primary/10 text-primary font-semibold">
+                      {getInitials(user.firstName, user.lastName)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="font-medium text-foreground text-sm">
+                    {user.firstName} {user.lastName}
+                  </span>
+                </button>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <Avatar className="h-8 w-8 border">
+                    <AvatarImage src={user.avatarUrl || ""} />
+                    <AvatarFallback className="text-xs bg-primary/10 text-primary font-semibold">
+                      {getInitials(user.firstName, user.lastName)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="font-medium text-foreground text-sm">
+                    {user.firstName} {user.lastName}
+                  </span>
+                </div>
+              )}
             </TableCell>
             <TableCell className="text-muted-foreground text-sm">{user.email}</TableCell>
             <TableCell>{roleBadge(user.role)}</TableCell>
+            <TableCell>{roleSelect(user)}</TableCell>
             <TableCell>
-              <Select
-                defaultValue={user.role || ""}
-                onValueChange={(val) => handleRoleChange(user.id, val)}
-                disabled={updateUserRole.isPending}
-              >
-                <SelectTrigger className="h-8 w-32 text-xs">
-                  <SelectValue placeholder="Select role" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="student">Student</SelectItem>
-                  <SelectItem value="teacher">Teacher</SelectItem>
-                  <SelectItem value="staff">Staff</SelectItem>
-                  <SelectItem value="admin">Admin</SelectItem>
-                </SelectContent>
-              </Select>
-            </TableCell>
-            <TableCell>
-              <PasswordResetButton
+              <TestModeToggle
                 userId={user.id}
-                userName={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || "User"}
+                userName={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.user")}
+                enabled={testModeOverrides[user.id]?.enabled ?? (user as any).testModeEnabled ?? false}
+                adminAccess={testModeOverrides[user.id]?.adminAccess ?? (user as any).testModeAdminAccess ?? false}
+                onChanged={(enabled, adminAccess) =>
+                  setTestModeOverrides((prev) => ({ ...prev, [user.id]: { enabled, adminAccess } }))
+                }
               />
+            </TableCell>
+            <TableCell className="text-right">
+              <RowActions user={user} onViewDetails={detailsFor(user)} />
             </TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
+    </div>
+    <UserBulkActions key="bulk" role={role} users={filtered as UserRow[]} selection={selection} />
+    <StudentDetailDialog
+      studentId={viewStudentId}
+      open={!!viewStudentId}
+      onOpenChange={(v) => { if (!v) setViewStudentId(null); }}
+    />
+    <TeacherDetailDialog
+      teacherId={viewTeacherId}
+      open={!!viewTeacherId}
+      onOpenChange={(v) => { if (!v) setViewTeacherId(null); }}
+    />
+    </>
   );
 }
 
@@ -252,21 +921,48 @@ function InviteButton({
   role,
   onSent,
 }: {
-  role: "teacher" | "staff" | "student";
+  role: "teacher" | "staff" | "student" | "parent";
   onSent: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
+  const [programId, setProgramId] = useState("");
+  const [studentId, setStudentId] = useState("");
   const [loading, setLoading] = useState(false);
-  const roleLabel = role === "teacher" ? "Teacher" : role === "staff" ? "Staff Member" : "Student";
+  const inviteLabel =
+    role === "teacher"
+      ? t("admin.users.inviteTeacher")
+      : role === "staff"
+        ? t("admin.users.inviteStaff")
+        : role === "parent"
+          ? t("admin.users.inviteParent")
+          : t("admin.users.inviteStudent");
+  const joinAsText =
+    role === "teacher"
+      ? t("admin.users.joinAsTeacher")
+      : role === "staff"
+        ? t("admin.users.joinAsStaff")
+        : role === "parent"
+          ? t("admin.users.joinAsParent")
+          : t("admin.users.joinAsStudent");
   const placeholder =
-    role === "teacher" ? "teacher@school.edu" : role === "staff" ? "staff@school.edu" : "student@school.edu";
+    role === "teacher" ? "teacher@school.edu" : role === "staff" ? "staff@school.edu" : role === "parent" ? "parent@example.com" : "student@school.edu";
+  const { data: programs } = useListPrograms({ query: { enabled: role === "student" && open } });
+  const { data: students } = useListUsers({ role: "student" }, { query: { enabled: role === "parent" && open } });
 
   const handleSend = async () => {
     if (!email.trim()) return;
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email.trim())) {
-      toast.error("Please enter a valid email address");
+      toast.error(t("admin.users.invalidEmail"));
+      return;
+    }
+    if (role === "student" && !programId) {
+      toast.error(t("admin.users.needProgram"));
+      return;
+    }
+    if (role === "parent" && !studentId) {
+      toast.error(t("admin.users.needStudent"));
       return;
     }
     setLoading(true);
@@ -278,18 +974,25 @@ function InviteButton({
           "Content-Type": "application/json",
           Authorization: `Bearer ${session?.access_token}`,
         },
-        body: JSON.stringify({ email: email.trim(), role }),
+        body: JSON.stringify({
+          email: email.trim(),
+          role,
+          programId: role === "student" && programId ? programId : undefined,
+          studentId: role === "parent" && studentId ? studentId : undefined,
+        }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || err.message || "Failed to send invitation");
+        throw new Error(err.code === "program_deleted" ? t("admin.programs.inBin") : err.error || err.message || t("admin.users.inviteFailed"));
       }
       onSent();
-      toast.success(`Invitation sent to ${email.trim()}`);
+      toast.success(t("admin.users.invitationSent", { email: email.trim() }));
       setEmail("");
+      setProgramId("");
+      setStudentId("");
       setOpen(false);
     } catch (err: any) {
-      toast.error(err.message || "Failed to send invitation");
+      toast.error(err.message || t("admin.users.inviteFailed"));
     } finally {
       setLoading(false);
     }
@@ -298,19 +1001,19 @@ function InviteButton({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm">
+        <Button size="sm" data-sq-action="invite">
           <UserPlus className="mr-2 h-4 w-4" />
-          Invite {roleLabel}
+          {inviteLabel}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Invite {roleLabel}</DialogTitle>
+          <DialogTitle>{inviteLabel}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 mt-2">
           <div className="space-y-1.5">
-            <Label>Email Address</Label>
-            <Input
+            <Label htmlFor="adminusers-email-address">{t("admin.users.emailAddress")}</Label>
+            <Input id="adminusers-email-address"
               type="email"
               placeholder={placeholder}
               value={email}
@@ -319,17 +1022,265 @@ function InviteButton({
               autoFocus
             />
           </div>
+          {role === "student" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="adminusers-program">{t("admin.users.programRequired")}</Label>
+              <Select value={programId} onValueChange={setProgramId}>
+                <SelectTrigger id="adminusers-program">
+                  <SelectValue placeholder={t("admin.users.selectProgram")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {(programs ?? []).map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {t("admin.users.programAutoEnroll")}
+              </p>
+            </div>
+          )}
+          {role === "parent" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="adminusers-student">{t("admin.users.studentRequired")}</Label>
+              <Select value={studentId} onValueChange={setStudentId}>
+                <SelectTrigger id="adminusers-student">
+                  <SelectValue placeholder={t("admin.users.selectStudent")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {(students ?? []).map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.firstName} {s.lastName}
+                      {(s as any).uniqueStudentId ? ` (${(s as any).uniqueStudentId})` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {t("admin.users.parentLinked")}
+              </p>
+            </div>
+          )}
           <p className="text-xs text-muted-foreground">
-            They'll receive an email to create their account and join your school as a{" "}
-            {roleLabel.toLowerCase()}.
+            {joinAsText}
           </p>
-          <Button className="w-full" onClick={handleSend} disabled={loading || !email.trim()}>
+          <Button
+            className="w-full"
+            onClick={handleSend}
+            disabled={
+              loading ||
+              !email.trim() ||
+              (role === "student" && !programId) ||
+              (role === "parent" && !studentId)
+            }
+          >
             {loading ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
               <Send className="mr-2 h-4 w-4" />
             )}
-            Send Invitation
+            {t("admin.users.sendInvitation")}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface BulkImportRowResult {
+  email: string;
+  success: boolean;
+  code?: string;
+  error?: string;
+}
+
+/**
+ * CSV bulk roster import. Parsed entirely client-side (a spreadsheet export
+ * is trivially malformed in ways a strict server-side CSV parser would
+ * choke on — easier and safer to be lenient here and only send well-formed
+ * JSON rows to the API) and sent to POST /invitations/bulk, which creates
+ * one invitation per row through the exact same path as a single invite.
+ * Expected header row: email, role, program (program only used/required
+ * for student rows, matched by name against this school's programs).
+ */
+function BulkImportButton({ onImported }: { onImported: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [fileName, setFileName] = useState("");
+  const [rows, setRows] = useState<
+    { email: string; role: string; programName?: string; studentIdentifier?: string }[]
+  >([]);
+  const [parseError, setParseError] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [results, setResults] = useState<BulkImportRowResult[] | null>(null);
+  const { data: programs } = useListPrograms({ query: { enabled: open } });
+  const { data: students } = useListUsers({ role: "student" }, { query: { enabled: open } });
+
+  const parseCsv = (text: string) => {
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length === 0) {
+      setParseError(t("admin.users.fileEmpty"));
+      setRows([]);
+      return;
+    }
+    const header = lines[0].split(",").map((h) => h.trim().toLowerCase());
+    const emailIdx = header.indexOf("email");
+    const roleIdx = header.indexOf("role");
+    const programIdx = header.indexOf("program");
+    const studentIdx = header.indexOf("student");
+    if (emailIdx === -1) {
+      setParseError(t("admin.users.needEmailColumn"));
+      setRows([]);
+      return;
+    }
+
+    const parsed = lines.slice(1).map((line) => {
+      const cols = line.split(",").map((c) => c.trim());
+      return {
+        email: cols[emailIdx] ?? "",
+        role: (roleIdx !== -1 ? cols[roleIdx] : "") || "student",
+        programName: programIdx !== -1 ? cols[programIdx] : undefined,
+        studentIdentifier: studentIdx !== -1 ? cols[studentIdx] : undefined,
+      };
+    }).filter((r) => r.email);
+
+    if (parsed.length === 0) {
+      setParseError(t("admin.users.noEmailRows"));
+      setRows([]);
+      return;
+    }
+    if (parsed.length > 500) {
+      setParseError(t("admin.users.tooManyRows", { count: parsed.length }));
+      setRows([]);
+      return;
+    }
+    setParseError("");
+    setRows(parsed);
+  };
+
+  const handleFile = (file: File) => {
+    setFileName(file.name);
+    setResults(null);
+    const reader = new FileReader();
+    reader.onload = () => parseCsv(String(reader.result ?? ""));
+    reader.readAsText(file);
+  };
+
+  const handleImport = async () => {
+    setImporting(true);
+    try {
+      const programByName = new Map((programs ?? []).map((p) => [p.name.toLowerCase(), p.id]));
+      // Matched by unique student ID first (unambiguous), falling back to
+      // full name (works for most rosters but can collide on common names —
+      // the unique ID column is the more reliable option when available).
+      const studentById = new Map(
+        (students ?? [])
+          .filter((s) => !!(s as any).uniqueStudentId)
+          .map((s): [string, string] => [String((s as any).uniqueStudentId).toLowerCase(), s.id])
+      );
+      const studentByName = new Map(
+        (students ?? []).map((s) => [`${s.firstName ?? ""} ${s.lastName ?? ""}`.trim().toLowerCase(), s.id])
+      );
+      const payloadRows = rows.map((r) => {
+        const identifier = r.studentIdentifier?.toLowerCase();
+        return {
+          email: r.email,
+          role: r.role,
+          programId: r.programName ? programByName.get(r.programName.toLowerCase()) : undefined,
+          studentId:
+            r.role === "parent" && identifier
+              ? studentById.get(identifier) ?? studentByName.get(identifier)
+              : undefined,
+        };
+      });
+
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch("/api/invitations/bulk", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session?.access_token}`,
+        },
+        body: JSON.stringify({ rows: payloadRows }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || t("admin.users.bulkFailed"));
+
+      setResults(body.results ?? []);
+      onImported();
+      if (body.failed === 0) {
+        toast.success(t("admin.users.invitedAll", { count: body.succeeded }));
+      } else {
+        toast.warning(t("admin.users.invitedSome", { succeeded: body.succeeded, total: body.total, failed: body.failed }));
+      }
+    } catch (err: any) {
+      toast.error(err.message || t("admin.users.bulkFailed"));
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const reset = () => {
+    setFileName("");
+    setRows([]);
+    setParseError("");
+    setResults(null);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline">
+          <Upload className="mr-2 h-4 w-4" />
+          {t("admin.users.importCsv")}
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("admin.users.bulkTitle")}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 mt-2">
+          <p className="text-xs text-muted-foreground">
+            <Rich text={t("admin.users.bulkHelp")} tags={{ c: (s) => <code className="bg-muted px-1 rounded">{s}</code> }} />
+          </p>
+          <Input
+            type="file"
+            aria-label={t("admin.users.importCsv")}
+            accept=".csv,text/csv"
+            onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
+          />
+          {fileName && !parseError && rows.length > 0 && !results && (
+            <p className="text-sm text-muted-foreground">
+              {t("admin.users.rowsReady", { file: fileName, count: rows.length })}
+            </p>
+          )}
+          {parseError && <p className="text-sm text-destructive">{parseError}</p>}
+
+          {results && (
+            <div className="max-h-56 overflow-y-auto space-y-1 border rounded-lg p-2">
+              {results.map((r) => (
+                <div key={r.email} className="flex items-center justify-between text-xs gap-2">
+                  <span className="truncate">{r.email}</span>
+                  {r.success ? (
+                    <Badge variant="outline" className="text-success border-success/30 bg-success/10 shrink-0">{t("admin.users.invited")}</Badge>
+                  ) : (
+                    <Badge variant="outline" className="text-destructive border-destructive/30 bg-destructive/5 shrink-0" title={r.code === "program_deleted" ? t("admin.programs.inBin") : r.error}>
+                      {t("admin.users.failed")}
+                    </Badge>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <Button
+            className="w-full"
+            onClick={handleImport}
+            disabled={importing || rows.length === 0 || !!parseError || !!results}
+          >
+            {importing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {results ? t("admin.users.done") : rows.length ? t("admin.users.importN", { count: rows.length }) : t("admin.users.importPeople")}
           </Button>
         </div>
       </DialogContent>
@@ -345,30 +1296,46 @@ interface Invitation {
   created_at: string;
   expires_at: string;
   accepted_at?: string | null;
+  programName?: string | null;
   archived?: boolean;
+  /** prior-grades.sql: "held" = imported without emailing it yet. */
+  email_status?: string | null;
 }
 
-function statusBadge(status: string) {
+function statusBadge(status: string, emailStatus?: string | null) {
+  if (status === "pending" && emailStatus === "held") {
+    return <Badge variant="outline" className="border-primary/40 text-primary" data-testid="invite-held">{t("onboard.invites.notSent")}</Badge>;
+  }
   switch (status) {
     case "accepted":
-      return <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 border">Accepted</Badge>;
+      return <Badge className="bg-success/10 text-success border-success/30 border">{t("admin.users.accepted")}</Badge>;
     case "expired":
-      return <Badge className="bg-red-100 text-red-700 border-red-200 border">Expired</Badge>;
+      return <Badge className="bg-destructive/10 text-destructive border-destructive/30 border">{t("admin.users.expired")}</Badge>;
     default:
-      return <Badge className="bg-yellow-100 text-yellow-700 border-yellow-200 border">Pending</Badge>;
+      return <Badge className="bg-warning/10 text-warning border-warning/30 border">{t("admin.users.pending")}</Badge>;
   }
 }
 
-function InvitationsTab({ refreshKey }: { refreshKey: number }) {
+function InvitationsTab({
+  refreshKey,
+  roleFilter,
+  hideAccepted,
+}: {
+  refreshKey: number;
+  roleFilter?: string;
+  hideAccepted?: boolean;
+}) {
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const load = () => {
+  // `quiet`: refresh in place (after a bulk action) without the loading
+  // skeleton, which would unmount the open result dialog.
+  const load = (quiet = false) => {
     let cancelled = false;
-    setLoading(true);
+    if (!quiet) setLoading(true);
     setFetchError("");
     supabase.auth.getSession().then(({ data: { session } }) => {
       fetch("/api/invitations", {
@@ -381,7 +1348,7 @@ function InvitationsTab({ refreshKey }: { refreshKey: number }) {
             else setInvitations(data.invitations ?? []);
           }
         })
-        .catch(() => { if (!cancelled) setFetchError("Failed to load invitations"); })
+        .catch(() => { if (!cancelled) setFetchError(t("admin.users.loadInvitationsFailed")); })
         .finally(() => { if (!cancelled) setLoading(false); });
     });
     return () => { cancelled = true; };
@@ -401,13 +1368,13 @@ function InvitationsTab({ refreshKey }: { refreshKey: number }) {
         },
         body: JSON.stringify({ archived: !inv.archived }),
       });
-      if (!res.ok) throw new Error("Failed to update invitation");
+      if (!res.ok) throw new Error(t("admin.users.updateInvitationFailed"));
       setInvitations((prev) =>
         prev.map((i) => (i.id === inv.id ? { ...i, archived: !inv.archived } : i))
       );
-      toast.success(inv.archived ? "Invitation unarchived" : "Invitation archived");
+      toast.success(inv.archived ? t("admin.users.unarchived") : t("admin.users.archived"));
     } catch (err: any) {
-      toast.error(err.message || "Failed to update invitation");
+      toast.error(err.message || t("admin.users.updateInvitationFailed"));
     } finally {
       setBusyId(null);
     }
@@ -421,15 +1388,33 @@ function InvitationsTab({ refreshKey }: { refreshKey: number }) {
         method: "DELETE",
         headers: { Authorization: `Bearer ${session?.access_token}` },
       });
-      if (!res.ok) throw new Error("Failed to delete invitation");
+      if (!res.ok) throw new Error(t("admin.users.deleteInvitationFailed"));
       setInvitations((prev) => prev.filter((i) => i.id !== inv.id));
-      toast.success("Invitation deleted");
+      toast.success(t("admin.users.invitationDeleted"));
     } catch (err: any) {
-      toast.error(err.message || "Failed to delete invitation");
+      toast.error(err.message || t("admin.users.deleteInvitationFailed"));
     } finally {
       setBusyId(null);
     }
   };
+
+  const visible = invitations
+    .filter((inv) => !roleFilter || inv.role === roleFilter)
+    .filter((inv) => !hideAccepted || inv.status !== "accepted");
+  // Archived invitations only show in the main Invitations tab's "View
+  // Archived" mode; the role-filtered lists embedded in the Teachers /
+  // Students / Staff tabs always show active ones.
+  const showingArchived = !roleFilter && showArchived;
+  const shown = visible.filter((inv) => !!inv.archived === showingArchived);
+  const selection = useBulkSelection(shown.map((inv) => inv.id));
+  const [bulk, setBulk] = useState<null | "archive" | "delete" | "send">(null);
+  const [bulkItems, setBulkItems] = useState<BulkItem[]>([]);
+  const openBulk = (a: "archive" | "delete" | "send", ids: string[] = selection.selectedIds) => {
+    const emailById = new Map(shown.map((inv) => [inv.id, inv.email]));
+    setBulkItems(ids.map((id) => ({ id, label: emailById.get(id) ?? id })));
+    setBulk(a);
+  };
+  const held = shown.filter((inv) => inv.status === "pending" && inv.email_status === "held");
 
   if (loading) {
     return (
@@ -442,88 +1427,143 @@ function InvitationsTab({ refreshKey }: { refreshKey: number }) {
   if (fetchError) {
     return (
       <div className="text-center py-12 text-muted-foreground">
-        <p className="text-sm text-red-500">{fetchError}</p>
+        <p className="text-sm text-destructive">{fetchError}</p>
       </div>
     );
   }
 
-  const visibleInvitations = invitations.filter((inv) => !!inv.archived === showArchived);
+  const bulkDialog = (
+    <BulkRunDialog
+      key="bulk-dialog"
+      open={bulk !== null}
+      onOpenChange={(o) => !o && setBulk(null)}
+      items={bulkItems}
+      destructive={bulk === "delete"}
+      title={
+        bulk === "send"
+          ? t("onboard.invites.sendTitle", { count: bulkItems.length })
+          : bulk === "delete"
+          ? t("bulk.invitations.deleteTitle", { count: bulkItems.length })
+          : showingArchived
+            ? t("bulk.invitations.unarchiveTitle", { count: bulkItems.length })
+            : t("bulk.invitations.archiveTitle", { count: bulkItems.length })
+      }
+      description={bulk === "send" ? t("onboard.invites.sendDesc") : bulk === "delete" ? t("bulk.invitations.deleteDesc") : showingArchived ? t("bulk.invitations.unarchiveDesc") : t("bulk.invitations.archiveDesc")}
+      confirmLabel={
+        bulk === "send"
+          ? t("onboard.invites.sendConfirm", { count: bulkItems.length })
+          : bulk === "delete"
+          ? t("bulk.invitations.deleteConfirm", { count: bulkItems.length })
+          : showingArchived
+            ? t("bulk.invitations.unarchiveConfirm", { count: bulkItems.length })
+            : t("bulk.invitations.archiveConfirm", { count: bulkItems.length })
+      }
+      run={bulk === "send" ? postBulk("/bulk/invitations/send", {}) : bulk === "delete" ? postBulk("/bulk/invitations/delete", {}) : postBulk("/bulk/invitations/archive", { archived: !showingArchived })}
+      onFinished={() => {
+        selection.clear();
+        load(true);
+      }}
+    />
+  );
+
+  // Kept mounted (same key) when an action empties this list, so its result stays on screen.
+  if (shown.length === 0 && roleFilter) return <div>{bulkDialog}</div>;
 
   return (
     <div>
-      <div className="flex items-center justify-between px-4 py-3 border-b">
-        <p className="text-sm text-muted-foreground">
-          {showArchived ? "Archived invitations." : "Invitations sent to prospective users."}
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setShowArchived((v) => !v)}
-        >
-          {showArchived ? (
-            <><ArchiveRestore className="mr-2 h-3.5 w-3.5" />View Active</>
-          ) : (
-            <><Archive className="mr-2 h-3.5 w-3.5" />View Archived</>
-          )}
-        </Button>
-      </div>
-
-      {visibleInvitations.length === 0 ? (
-        <div className="text-center py-16 text-muted-foreground">
-          <Mail className="h-10 w-10 mx-auto mb-3 opacity-30" />
-          <p className="text-sm">
-            {showArchived
-              ? "No archived invitations."
-              : "No invitations sent yet. Use the Invite buttons in the Teachers, Students, or Staff tabs."}
+      {!roleFilter && (
+        <div className="flex items-center justify-between px-4 py-3 border-b">
+          <p className="text-sm text-muted-foreground">
+            {showArchived ? t("admin.users.archivedInvitations") : t("admin.users.sentInvitations")}
           </p>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+          {!showArchived && held.length > 0 && (
+            <Button size="sm" onClick={() => openBulk("send", held.map((inv) => inv.id))} data-testid="send-held-invitations">
+              <Send className="mr-2 h-3.5 w-3.5" />{t("onboard.invites.sendAllHeld", { count: held.length })}
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={() => setShowArchived((v) => !v)}>
+            {showArchived ? (
+              <><ArchiveRestore className="mr-2 h-3.5 w-3.5" />{t("admin.users.viewActive")}</>
+            ) : (
+              <><Archive className="mr-2 h-3.5 w-3.5" />{t("admin.users.viewArchived")}</>
+            )}
+          </Button>
+          </div>
         </div>
+      )}
+
+      {shown.length === 0 ? (
+        <EmptyState
+          compact
+          icon={Mail}
+          title={showingArchived ? t("admin.users.noArchived") : t("admin.users.noInvitations")}
+          className="m-4"
+        />
       ) : (
         <Table>
           <TableHeader>
-            <TableRow className="bg-gray-50/50">
-              <TableHead className="font-semibold">Email</TableHead>
-              <TableHead className="font-semibold">Role</TableHead>
-              <TableHead className="font-semibold">Status</TableHead>
-              <TableHead className="font-semibold">Sent</TableHead>
-              <TableHead className="font-semibold">Accepted / Expires</TableHead>
-              <TableHead className="font-semibold text-right">Actions</TableHead>
+            <TableRow className="bg-muted/30">
+              <TableHead className="w-10"><BulkHeaderCheckbox selection={selection} label={t("bulk.invitations.selectAll")} /></TableHead>
+              <TableHead className="font-semibold">{t("admin.users.colEmail")}</TableHead>
+              <TableHead className="font-semibold">{t("admin.users.colRole")}</TableHead>
+              <TableHead className="font-semibold hidden sm:table-cell">{t("admin.users.colStatus")}</TableHead>
+              <TableHead className="font-semibold hidden md:table-cell">{t("admin.users.colSent")}</TableHead>
+              <TableHead className="font-semibold hidden sm:table-cell">{t("admin.users.colAcceptedExpires")}</TableHead>
+              <TableHead className="font-semibold text-right">{t("admin.users.colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {visibleInvitations.map((inv) => (
-              <TableRow key={inv.id}>
-                <TableCell className="font-medium text-sm">{inv.email}</TableCell>
+            {shown.map((inv) => (
+              <TableRow key={inv.id} data-state={selection.isSelected(inv.id) ? "selected" : undefined}>
+                <TableCell className="w-10 pr-0">
+                  <BulkRowCheckbox selection={selection} id={inv.id} name={inv.email} />
+                </TableCell>
+                <TableCell className="font-medium text-sm max-w-[9rem] sm:max-w-none">
+                  <span className="block truncate">{inv.email}</span>
+                  <span className="mt-1 block sm:hidden">{statusBadge(inv.status, inv.email_status)}</span>
+                </TableCell>
                 <TableCell>
-                  {inv.role === "teacher" ? (
-                    <Badge className="bg-blue-100 text-blue-700 border-blue-200 border">Teacher</Badge>
-                  ) : inv.role === "staff" ? (
-                    <Badge className="bg-orange-100 text-orange-700 border-orange-200 border">Staff</Badge>
-                  ) : inv.role === "student" ? (
-                    <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 border">Student</Badge>
-                  ) : (
-                    <Badge variant="outline" className="capitalize">{inv.role}</Badge>
-                  )}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {inv.role === "teacher" ? (
+                      <Badge className="bg-primary/10 text-primary border-primary/30 border">{t("admin.users.teacher")}</Badge>
+                    ) : inv.role === "staff" ? (
+                      <Badge className="bg-warning/10 text-warning border-warning/30 border">{t("admin.users.staff")}</Badge>
+                    ) : inv.role === "student" ? (
+                      <Badge className="bg-success/10 text-success border-success/30 border">{t("admin.users.student")}</Badge>
+                    ) : (
+                      <Badge variant="outline" className="capitalize">{roleText(inv.role)}</Badge>
+                    )}
+                    {inv.programName && (
+                      <Badge className="bg-primary/10 text-primary border-primary/30 border text-xs">
+                        {inv.programName}
+                      </Badge>
+                    )}
+                  </div>
                 </TableCell>
-                <TableCell>{statusBadge(inv.status)}</TableCell>
-                <TableCell className="text-sm text-muted-foreground">
-                  {new Date(inv.created_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
+                <TableCell className="hidden sm:table-cell">{statusBadge(inv.status, inv.email_status)}</TableCell>
+                <TableCell className="text-sm text-muted-foreground hidden md:table-cell">
+                  {formatDate(inv.created_at)}
                 </TableCell>
-                <TableCell className="text-sm text-muted-foreground">
+                <TableCell className="text-sm text-muted-foreground hidden sm:table-cell">
                   {inv.status === "accepted" && inv.accepted_at
-                    ? new Date(inv.accepted_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+                    ? formatDate(inv.accepted_at)
                     : inv.status === "expired"
                     ? "—"
-                    : `Expires ${new Date(inv.expires_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
+                    : inv.email_status === "held"
+                    ? t("onboard.invites.waiting")
+                    : t("admin.users.expires", { date: formatDate(inv.expires_at, { month: "short", day: "numeric" }) })}
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex items-center justify-end gap-1">
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-gray-900"
+                      className="h-8 w-8 text-muted-foreground hover:text-foreground"
                       disabled={busyId === inv.id}
                       onClick={() => handleArchive(inv)}
-                      title={inv.archived ? "Unarchive" : "Archive"}
+                      title={inv.archived ? t("admin.users.unarchive") : t("admin.users.archive")}
+                      aria-label={inv.archived ? t("admin.users.unarchiveFor", { email: inv.email }) : t("admin.users.archiveFor", { email: inv.email })}
                     >
                       {inv.archived ? <ArchiveRestore className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
                     </Button>
@@ -532,27 +1572,28 @@ function InvitationsTab({ refreshKey }: { refreshKey: number }) {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-red-600"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
                           disabled={busyId === inv.id}
-                          title="Delete"
+                          title={t("common.delete")}
+                          aria-label={t("admin.users.deleteFor", { email: inv.email })}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </AlertDialogTrigger>
                       <AlertDialogContent>
                         <AlertDialogHeader>
-                          <AlertDialogTitle>Delete Invitation?</AlertDialogTitle>
+                          <AlertDialogTitle>{t("admin.users.deleteInvitationTitle")}</AlertDialogTitle>
                           <AlertDialogDescription>
-                            This will permanently delete the invitation sent to <strong>{inv.email}</strong>. This cannot be undone.
+                            <Rich text={t("admin.users.deleteInvitationDesc", { email: inv.email })} tags={{ b: (s) => <strong>{s}</strong> }} />
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                           <AlertDialogAction
                             onClick={() => handleDelete(inv)}
-                            className="bg-red-600 hover:bg-red-700"
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                           >
-                            Delete
+                            {t("common.delete")}
                           </AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
@@ -564,63 +1605,77 @@ function InvitationsTab({ refreshKey }: { refreshKey: number }) {
           </TableBody>
         </Table>
       )}
+      <BulkActionBar
+        selection={selection}
+        label={t("bulk.invitations.barLabel")}
+        actions={[
+          { key: "send", label: t("onboard.invites.send"), icon: Send, onClick: () => openBulk("send"), testId: "bulk-invitations-send" },
+          {
+            key: "archive",
+            label: showingArchived ? t("bulk.invitations.unarchive") : t("bulk.invitations.archive"),
+            icon: showingArchived ? ArchiveRestore : Archive,
+            onClick: () => openBulk("archive"),
+            testId: "bulk-invitations-archive",
+          },
+          { key: "delete", label: t("bulk.invitations.delete"), icon: Trash2, onClick: () => openBulk("delete"), variant: "destructive", testId: "bulk-invitations-delete" },
+        ]}
+      />
+      {bulkDialog}
     </div>
   );
 }
 
 export default function AdminUsers() {
   const [search, setSearch] = useState("");
-  const [activeTab, setActiveTab] = useState("teachers");
+  // ?tab=students opens that tab (e.g. "Invite a walk-in student" from Admissions).
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    return tab && ["teachers", "students", "staff", "parents", "invitations"].includes(tab) ? tab : "teachers";
+  });
   const [inviteRefreshKey, setInviteRefreshKey] = useState(0);
   const addInvite = () => setInviteRefreshKey((k) => k + 1);
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin">
-          <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin" label={t("admin.users.backToDashboard")} />
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-gray-900">User Management</h1>
-            <p className="text-muted-foreground mt-0.5">
-              Manage all users, roles, and invitations.
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <h1>{t("admin.users.title")}</h1>
+            <p className="text-muted-foreground">
+              {t("admin.users.subtitle")}
             </p>
           </div>
-        </div>
-
-        {/* Search */}
-        <div className="relative max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            className="pl-9"
-            placeholder="Search by name or email..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          {/* Search */}
+          <div className="relative w-full lg:max-w-sm">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <Input
+              className="h-11 rounded-full pl-10 bg-card"
+              placeholder={t("admin.users.search")}
+              aria-label={t("admin.users.search")}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
         </div>
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="border-b rounded-none bg-transparent p-0 h-auto gap-0">
+          <TabsList className="w-full justify-start overflow-x-auto no-scrollbar border-b rounded-none bg-transparent p-0 h-auto gap-0">
             {[
-              { value: "teachers", label: "Teachers", icon: Users },
-              { value: "students", label: "Students", icon: GraduationCap },
-              { value: "staff", label: "Staff", icon: Briefcase },
-              { value: "invitations", label: "Invitations", icon: Mail },
+              { value: "teachers", label: t("admin.users.tabTeachers"), icon: Users },
+              { value: "students", label: t("admin.users.tabStudents"), icon: GraduationCap },
+              { value: "staff", label: t("admin.users.tabStaff"), icon: Briefcase },
+              { value: "parents", label: t("admin.users.tabParents"), icon: Users },
+              { value: "invitations", label: t("admin.users.tabInvitations"), icon: Mail },
             ].map((tab) => {
               const Icon = tab.icon;
               return (
                 <TabsTrigger
                   key={tab.value}
                   value={tab.value}
-                  className="flex items-center gap-1.5 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-2.5 text-sm font-medium"
+                  className="flex shrink-0 items-center gap-1.5 rounded-none border-b-2 border-transparent text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-gold data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-sm font-medium"
                 >
                   <Icon className="h-4 w-4" />
                   {tab.label}
@@ -629,43 +1684,93 @@ export default function AdminUsers() {
             })}
           </TabsList>
 
-          <TabsContent value="teachers" className="mt-0">
+          <TabsContent value="teachers" className="mt-5 space-y-5">
             <Card className="border-0 shadow-sm">
-              <div className="flex items-center justify-between px-4 py-3 border-b">
-                <p className="text-sm text-muted-foreground">Teachers enrolled in your school.</p>
-                <InviteButton role="teacher" onSent={() => { addInvite(); setActiveTab("invitations"); }} />
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-4 border-b sm:px-5">
+                <p className="text-sm text-muted-foreground">{t("admin.users.teachersDesc")}</p>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <BulkImportButton onImported={addInvite} />
+                  <InviteButton role="teacher" onSent={addInvite} />
+                </div>
               </div>
               <CardContent className="p-0">
                 <UserTable role="teacher" search={search} />
               </CardContent>
             </Card>
+            <Card className="border-0 shadow-sm overflow-hidden">
+              <div className="px-4 py-3 border-b sm:px-5">
+                <p className="sq-label text-muted-foreground">{t("admin.users.pendingInvitations")}</p>
+              </div>
+              <InvitationsTab refreshKey={inviteRefreshKey} roleFilter="teacher" hideAccepted />
+            </Card>
           </TabsContent>
 
-          <TabsContent value="students" className="mt-0">
+          <TabsContent value="students" className="mt-5 space-y-5">
             <Card className="border-0 shadow-sm">
-              <div className="flex items-center justify-between px-4 py-3 border-b">
-                <p className="text-sm text-muted-foreground">Students enrolled in your school.</p>
-                <InviteButton role="student" onSent={() => { addInvite(); setActiveTab("invitations"); }} />
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-4 border-b sm:px-5">
+                <p className="text-sm text-muted-foreground">
+                  {t("admin.users.studentsDesc")}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <BulkImportButton onImported={addInvite} />
+                  <InviteButton role="student" onSent={addInvite} />
+                </div>
               </div>
               <CardContent className="p-0">
                 <UserTable role="student" search={search} />
               </CardContent>
             </Card>
+            <Card className="border-0 shadow-sm overflow-hidden">
+              <div className="px-4 py-3 border-b sm:px-5">
+                <p className="sq-label text-muted-foreground">{t("admin.users.pendingInvitations")}</p>
+              </div>
+              <InvitationsTab refreshKey={inviteRefreshKey} roleFilter="student" hideAccepted />
+            </Card>
           </TabsContent>
 
-          <TabsContent value="staff" className="mt-0">
+          <TabsContent value="staff" className="mt-5 space-y-5">
             <Card className="border-0 shadow-sm">
-              <div className="flex items-center justify-between px-4 py-3 border-b">
-                <p className="text-sm text-muted-foreground">Staff members associated with your school.</p>
-                <InviteButton role="staff" onSent={() => { addInvite(); setActiveTab("invitations"); }} />
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-4 border-b sm:px-5">
+                <p className="text-sm text-muted-foreground">{t("admin.users.staffDesc")}</p>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <BulkImportButton onImported={addInvite} />
+                  <InviteButton role="staff" onSent={addInvite} />
+                </div>
               </div>
               <CardContent className="p-0">
                 <UserTable role="staff" search={search} />
               </CardContent>
             </Card>
+            <Card className="border-0 shadow-sm overflow-hidden">
+              <div className="px-4 py-3 border-b sm:px-5">
+                <p className="sq-label text-muted-foreground">{t("admin.users.pendingInvitations")}</p>
+              </div>
+              <InvitationsTab refreshKey={inviteRefreshKey} roleFilter="staff" hideAccepted />
+            </Card>
           </TabsContent>
 
-          <TabsContent value="invitations" className="mt-0">
+          <TabsContent value="parents" className="mt-5 space-y-5">
+            <Card className="border-0 shadow-sm">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-4 border-b sm:px-5">
+                <p className="text-sm text-muted-foreground">{t("admin.users.parentsDesc")}</p>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <BulkImportButton onImported={addInvite} />
+                  <InviteButton role="parent" onSent={addInvite} />
+                </div>
+              </div>
+              <CardContent className="p-0">
+                <UserTable role="parent" search={search} />
+              </CardContent>
+            </Card>
+            <Card className="border-0 shadow-sm overflow-hidden">
+              <div className="px-4 py-3 border-b sm:px-5">
+                <p className="sq-label text-muted-foreground">{t("admin.users.pendingInvitations")}</p>
+              </div>
+              <InvitationsTab refreshKey={inviteRefreshKey} roleFilter="parent" hideAccepted />
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="invitations" className="mt-5">
             <Card className="border-0 shadow-sm">
               <CardContent className="p-0">
                 <InvitationsTab refreshKey={inviteRefreshKey} />

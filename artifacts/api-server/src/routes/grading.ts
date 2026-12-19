@@ -1,13 +1,70 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { recipientLocales, t } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { gradeSubmission, computeCourseGrade, computeCourseGrades, percentToLetterGrade } from "../lib/gradingEngine";
+import { loadArchivedCourseGrades } from "../lib/archivedGrades";
+import { loadPriorGrades, priorTranscriptEntry, summarizeTranscript } from "../lib/priorGrades";
+import { schoolRoleOf, type SchoolRole } from "../lib/tenant";
 
 const router: IRouter = Router();
+
+/** Verifies the caller teaches/administers this course before exposing grades for it. */
+async function assertCourseTeacherOrAdmin(
+  req: AuthenticatedRequest,
+  courseId: string
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  if (req.userRole !== "admin" && req.userRole !== "super_admin" && req.userRole !== "teacher") {
+    return { ok: false, status: 403, error: "Forbidden" };
+  }
+
+  const { data: course, error } = await supabaseAdmin
+    .from("courses")
+    .select("id, school_id, teacher_id")
+    .eq("id", courseId)
+    .single();
+
+  if (error || !course) {
+    return { ok: false, status: 404, error: "Course not found" };
+  }
+
+  if (req.userRole === "teacher" && course.teacher_id !== req.userId) {
+    return { ok: false, status: 403, error: "You do not teach this course" };
+  }
+
+  if (req.userRole !== "super_admin" && course.school_id !== req.schoolId) {
+    return { ok: false, status: 403, error: "Forbidden" };
+  }
+
+  return { ok: true };
+}
 
 // GET /grading/submissions?course_id=X&assignment_id=Y
 router.get("/submissions", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { course_id, assignment_id } = req.query;
+    // Optional, all backward compatible:
+    //   course_ids=a,b,c  several courses in one request (each access-checked)
+    //   ungraded=1        only submissions without a grade
+    //   limit=N           newest N (by submitted_at), 1-1000
+    const courseIds =
+      typeof req.query.course_ids === "string" && !course_id
+        ? Array.from(new Set(req.query.course_ids.split(",").map((x) => x.trim()).filter(Boolean))).slice(0, 100)
+        : course_id
+          ? [course_id as string]
+          : [];
+
+    if (courseIds.length === 0) {
+      res.status(400).json({ error: "course_id is required" });
+      return;
+    }
+
+    const checks = await Promise.all(courseIds.map((id) => assertCourseTeacherOrAdmin(req, id)));
+    const denied = checks.find((c) => !c.ok);
+    if (denied && !denied.ok) {
+      res.status(denied.status).json({ error: denied.error });
+      return;
+    }
 
     let query = supabaseAdmin
       .from("submissions")
@@ -22,21 +79,33 @@ router.get("/submissions", requireAuth, async (req: AuthenticatedRequest, res) =
         assignment_id,
         profiles:student_id (
           id,
-          full_name,
+          first_name,
+          last_name,
           email
         ),
-        assignments:assignment_id (
+        assignments:assignment_id!inner (
           id,
           title,
           course_id
         )
       `);
 
-    if (course_id) {
-      query = query.eq("assignments.course_id", course_id as string);
-    }
+    // `!inner` is load-bearing: filtering on an embedded resource without
+    // it doesn't drop non-matching parent rows in PostgREST — it just nulls
+    // the embed. So this returned EVERY submission on the platform (with
+    // student names and emails) to any teacher/admin, for any course_id.
+    query = courseIds.length === 1
+      ? query.eq("assignments.course_id", courseIds[0])
+      : query.in("assignments.course_id", courseIds);
     if (assignment_id) {
       query = query.eq("assignment_id", assignment_id as string);
+    }
+    if (req.query.ungraded === "1" || req.query.ungraded === "true") {
+      query = query.is("grade", null);
+    }
+    const parsedLimit = parseInt(String(req.query.limit ?? ""), 10);
+    if (Number.isFinite(parsedLimit)) {
+      query = query.order("submitted_at", { ascending: false }).limit(Math.min(Math.max(parsedLimit, 1), 1000));
     }
 
     const { data, error } = await query;
@@ -51,129 +120,23 @@ router.get("/submissions", requireAuth, async (req: AuthenticatedRequest, res) =
       graded_at: s.graded_at,
       graded_by: s.graded_by,
       student_id: s.student_id,
-      student_name: s.profiles?.full_name ?? null,
+      student_name: s.profiles ? [s.profiles.first_name, s.profiles.last_name].filter(Boolean).join(" ") || null : null,
       student_email: s.profiles?.email ?? null,
       assignment_id: s.assignment_id,
       assignment_title: s.assignments?.title ?? null,
     }));
 
     res.json({ submissions });
+    return;
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
 });
 
-// PUT /grading/submissions/:id
-router.put("/submissions/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  try {
-    const { id } = req.params;
-    const { grade, feedback } = req.body;
-    const userId = req.user?.id;
-    const userRole = req.userRole;
-
-    // Fetch submission joined through assignments to courses so we can check ownership
-    const { data: submission, error: fetchError } = await supabaseAdmin
-      .from("submissions")
-      .select(`
-        id,
-        student_id,
-        assignment_id,
-        assignments:assignment_id (
-          id,
-          title,
-          course_id,
-          school_id,
-          courses:course_id (
-            id,
-            teacher_id
-          )
-        )
-      `)
-      .eq("id", id)
-      .single();
-
-    if (fetchError) throw fetchError;
-    if (!submission) {
-      res.status(404).json({ error: "Submission not found" });
-      return;
-    }
-
-    const assignment = (submission as any).assignments;
-    const course = assignment?.courses;
-
-    // Security: verify teacher owns the course, or requester is admin/super_admin
-    if (userRole !== "admin" && userRole !== "super_admin") {
-      if (userRole !== "teacher" || course?.teacher_id !== userId) {
-        res.status(403).json({ error: "Access denied: you do not own this course" });
-        return;
-      }
-    }
-
-    const graded_at = new Date().toISOString();
-
-    // Update submission
-    const { data: updatedSubmission, error: updateError } = await supabaseAdmin
-      .from("submissions")
-      .update({
-        grade,
-        feedback,
-        graded_by: userId,
-        graded_at,
-      })
-      .eq("id", id)
-      .select()
-      .single();
-
-    if (updateError) throw updateError;
-
-    // Upsert into transcripts
-    const { error: transcriptError } = await supabaseAdmin
-      .from("transcripts")
-      .upsert({
-        student_id: submission.student_id,
-        school_id: assignment?.school_id ?? null,
-        course_id: assignment?.course_id ?? null,
-        assignment_id: submission.assignment_id,
-        submission_id: submission.id,
-        grade,
-        feedback,
-        graded_at,
-      }, {
-        onConflict: "submission_id",
-      });
-
-    if (transcriptError) throw transcriptError;
-
-    // Send notification to student
-    const assignmentTitle = assignment?.title ?? "assignment";
-    const { error: notifError } = await supabaseAdmin
-      .from("notifications")
-      .insert({
-        user_id: submission.student_id,
-        type: "grade",
-        title: "Assignment Graded",
-        message: `Your ${assignmentTitle} has been graded. Grade: ${grade}`,
-        data: {
-          submission_id: id,
-          assignment_id: submission.assignment_id,
-          grade,
-        },
-        read: false,
-        created_at: new Date().toISOString(),
-      });
-
-    if (notifError) {
-      console.error("Failed to send notification:", notifError.message);
-    }
-
-    res.json({ submission: updatedSubmission });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-});
+// PUT /submissions/:id: removed (alias; the web app grades with PATCH /submissions/:id/grade).
 
 // GET /grading/transcript/:student_id
-router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { student_id } = req.params;
     const userId = req.user?.id;
@@ -190,29 +153,27 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
           .single();
 
         if (studentProfileError || !studentProfile) {
-          res.status(404).json({ error: "Student not found" });
-          return;
+          return res.status(404).json({ error: "Student not found" });
         }
 
-        const { data: callerProfile, error: callerProfileError } = await supabaseAdmin
-          .from("profiles")
-          .select("school_id")
-          .eq("id", userId)
-          .single();
-
-        if (callerProfileError || !callerProfile) {
-          res.status(403).json({ error: "Access denied" });
-          return;
-        }
-
-        if (studentProfile.school_id !== callerProfile.school_id) {
-          res.status(403).json({ error: "Access denied: different school" });
-          return;
+        // A school admin: a member of their school (a student of several
+        // schools may have another one active; the records shown below are
+        // this school's only). A super admin: anyone.
+        if (userRole === "admin") {
+          let roleHere: SchoolRole | null;
+          try {
+            roleHere = await schoolRoleOf(String(student_id), req.schoolId);
+          } catch {
+            return res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+          }
+          if (!roleHere) {
+            return res.status(403).json({ error: "Access denied: different school" });
+          }
         }
       } else if (userRole === "teacher") {
         // Teacher must be the teacher of at least one course the student is enrolled in
         const { data: sharedCourses, error: sharedCoursesError } = await supabaseAdmin
-          .from("enrollments")
+          .from("course_enrollments")
           .select(`
             course_id,
             courses:course_id (
@@ -228,16 +189,24 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
         );
 
         if (!teachesStudent) {
-          res.status(403).json({ error: "Access denied: you do not teach this student" });
-          return;
+          return res.status(403).json({ error: "Access denied: you do not teach this student" });
         }
       } else {
-        res.status(403).json({ error: "Access denied" });
-        return;
+        return res.status(403).json({ error: "Access denied" });
       }
     }
 
-    const { data: transcripts, error } = await supabaseAdmin
+    const { data: studentProfile } = await supabaseAdmin
+      .from("profiles")
+      .select("first_name, last_name")
+      .eq("id", student_id)
+      .single();
+
+    const studentName =
+      [studentProfile?.first_name, studentProfile?.last_name].filter(Boolean).join(" ") ||
+      "Student";
+
+    const { data: transcriptRows, error } = await supabaseAdmin
       .from("transcripts")
       .select(`
         id,
@@ -251,17 +220,16 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
         assignments:assignment_id (
           id,
           title,
-          max_grade,
+          points_possible,
           due_date
         ),
         courses:course_id (
           id,
-          name,
-          code
-        ),
-        submissions:submission_id (
-          id,
-          submitted_at
+          title,
+          code,
+          term,
+          teacher_id,
+          school_id
         )
       `)
       .eq("student_id", student_id)
@@ -269,67 +237,173 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
 
     if (error) throw error;
 
-    // Organize by course and calculate GPA
+    // Someone else's transcript (admin, teacher) shows only the caller's
+    // school: a student of several schools has records in each, and one
+    // school's staff must not read another school's grades. The student
+    // sees all of their own; a super admin sees everything.
+    const scopeSchoolId = userId !== student_id && userRole !== "super_admin" ? req.schoolId ?? "" : null;
+    const inScope = (schoolId: unknown) => scopeSchoolId === null || schoolId === scopeSchoolId;
+    const transcripts = (transcriptRows ?? []).filter((t: any) => inScope(t.courses?.school_id ?? t.school_id));
+
+    // transcripts.submission_id has no foreign key (it is only UNIQUE), so
+    // PostgREST cannot embed submissions from it: the embed made this whole
+    // route fail with "Could not find a relationship". Fetched separately.
+    const submissionIds = Array.from(
+      new Set((transcripts ?? []).map((t: any) => t.submission_id as string | null).filter((id): id is string => !!id))
+    );
+    const submissionById = new Map<string, { submitted_at: string | null; status: string | null }>();
+    for (let i = 0; i < submissionIds.length; i += 200) {
+      const { data: subs } = await supabaseAdmin
+        .from("submissions")
+        .select("id, submitted_at, status")
+        .in("id", submissionIds.slice(i, i + 200));
+      for (const s of subs ?? []) submissionById.set(s.id as string, s as { submitted_at: string | null; status: string | null });
+    }
+
+    // Look up teacher names for any courses involved
+    const teacherIds = Array.from(
+      new Set(
+        (transcripts || [])
+          .map((t: any) => t.courses?.teacher_id)
+          .filter((id: unknown): id is string => !!id)
+      )
+    );
+    const teacherMap = new Map<string, string>();
+    if (teacherIds.length > 0) {
+      const { data: teacherProfiles } = await supabaseAdmin
+        .from("profiles")
+        .select("id, first_name, last_name")
+        .in("id", teacherIds);
+      for (const p of teacherProfiles ?? []) {
+        teacherMap.set(p.id, [p.first_name, p.last_name].filter(Boolean).join(" ") || "Teacher");
+      }
+    }
+
+    // Organize by course
     const courseMap: Record<string, any> = {};
 
     for (const t of transcripts || []) {
       const course: any = (t as any).courses;
       const assignment: any = (t as any).assignments;
+      const submission = t.submission_id ? submissionById.get(t.submission_id as string) ?? null : null;
       const courseId = t.course_id ?? "unknown";
 
       if (!courseMap[courseId]) {
         courseMap[courseId] = {
-          course_id: courseId,
-          course_name: course?.name ?? null,
-          course_code: course?.code ?? null,
+          id: courseId,
+          title: course?.title ?? "Unknown Course",
+          code: course?.code ?? null,
+          term: course?.term ?? null,
+          teacherName: course?.teacher_id ? teacherMap.get(course.teacher_id) ?? null : null,
           assignments: [],
-          total_grade: 0,
-          graded_count: 0,
-          course_average: null,
+          courseAverage: null,
         };
       }
 
-      const numGrade = parseFloat(t.grade);
-      if (!isNaN(numGrade)) {
-        courseMap[courseId].total_grade += numGrade;
-        courseMap[courseId].graded_count += 1;
-      }
-
       courseMap[courseId].assignments.push({
-        transcript_id: t.id,
-        assignment_id: t.assignment_id,
-        assignment_title: assignment?.title ?? null,
-        max_grade: assignment?.max_grade ?? null,
-        due_date: assignment?.due_date ?? null,
-        grade: t.grade,
-        feedback: t.feedback,
-        graded_at: t.graded_at,
-        submission_id: t.submission_id,
-        submitted_at: (t as any).submissions?.submitted_at ?? null,
+        id: t.assignment_id ?? t.id,
+        title: assignment?.title ?? "Assignment",
+        grade: t.grade != null ? parseFloat(t.grade) : null,
+        pointsPossible: assignment?.points_possible ?? null,
+        submittedAt: submission?.submitted_at ?? null,
+        status: submission?.status ?? (t.grade != null ? "graded" : "pending"),
       });
     }
 
-    // Calculate course averages and GPA
-    let totalAverage = 0;
-    let courseCount = 0;
-
-    const courses = Object.values(courseMap).map((c: any) => {
-      if (c.graded_count > 0) {
-        c.course_average = parseFloat((c.total_grade / c.graded_count).toFixed(2));
-        totalAverage += c.course_average;
-        courseCount += 1;
+    // Courses graded only through quizzes have no transcripts rows (those are
+    // written per graded assignment) and were missing from the transcript
+    // although the gradebook counts them. Add the student's other courses;
+    // the ones with no grade at all are dropped again below.
+    const { data: enrolled } = await supabaseAdmin
+      .from("course_enrollments")
+      .select("course_id")
+      .eq("student_id", student_id)
+      .eq("status", "active");
+    const extraIds = (enrolled ?? []).map((e: any) => e.course_id as string).filter((id) => id && !courseMap[id]);
+    if (extraIds.length > 0) {
+      const { data: extraCourses } = await supabaseAdmin
+        .from("courses")
+        .select("id, title, code, term, teacher_id, school_id")
+        .in("id", extraIds);
+      const missingTeachers = (extraCourses ?? []).map((c: any) => c.teacher_id as string).filter((id) => id && !teacherMap.has(id));
+      if (missingTeachers.length > 0) {
+        const { data: tp } = await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", missingTeachers);
+        for (const p of tp ?? []) teacherMap.set(p.id, [p.first_name, p.last_name].filter(Boolean).join(" ") || "Teacher");
       }
-      delete c.total_grade;
-      delete c.graded_count;
-      return c;
-    });
+      for (const c of extraCourses ?? []) {
+        if (!inScope(c.school_id)) continue;
+        courseMap[c.id as string] = {
+          id: c.id,
+          title: c.title ?? "Unknown Course",
+          code: c.code ?? null,
+          term: c.term ?? null,
+          teacherName: c.teacher_id ? teacherMap.get(c.teacher_id as string) ?? null : null,
+          assignments: [],
+          courseAverage: null,
+          quizOnly: true,
+        };
+      }
+    }
 
-    const gpa = courseCount > 0 ? parseFloat((totalAverage / courseCount).toFixed(2)) : null;
+    // Per-course grade — the shared engine, so this matches the gradebook
+    // and every other grade display exactly, including quiz scores and
+    // (where a course has set one) an attendance weighting.
+    const courses = await Promise.all(
+      Object.values(courseMap).map(async (c: any) => {
+        // The student's own transcript: quiz scores the teacher holds back don't count yet.
+        const breakdown = await computeCourseGrade(c.id, student_id as string, { heldQuizScores: userId === student_id ? "exclude" : "include" });
+        c.courseAverage = breakdown.overallPercent;
+        c.academicPercent = breakdown.academicPercent;
+        c.attendancePercent = breakdown.attendancePercent;
+        c.attendanceWeightPercent = breakdown.attendanceWeightPercent;
+        c.letterGrade = percentToLetterGrade(breakdown.overallPercent);
+        return c;
+      })
+    );
+
+    const listed = courses.filter((c: any) => !c.quizOnly || c.courseAverage !== null);
+    for (const c of listed) delete (c as any).quizOnly;
+
+    // Courses that were permanently deleted (e.g. their program was purged
+    // from Deleted programs): the grade kept at that moment, read-only.
+    const archived = await loadArchivedCourseGrades(student_id as string, {
+      schoolId: scopeSchoolId,
+      excludeCourseIds: Object.keys(courseMap),
+    });
+    for (const a of archived) {
+      listed.push({
+        // Not the old course id: that id may still be in the deleted-programs
+        // index for a few seconds after a purge, and the list scrub would
+        // drop the entry.
+        id: `archived-${a.id}`,
+        title: a.title,
+        code: a.code,
+        term: a.term,
+        teacherName: a.teacherName,
+        assignments: a.assignments,
+        courseAverage: a.finalPercent,
+        academicPercent: a.academicPercent,
+        attendancePercent: a.attendancePercent,
+        attendanceWeightPercent: a.attendanceWeightPercent,
+        letterGrade: a.letterGrade ?? percentToLetterGrade(a.finalPercent),
+        archived: true,
+        programName: a.programName,
+        archivedAt: a.archivedAt,
+      });
+    }
+    // Grades from before the school used SolomonQuest (prior-grades.sql):
+    // listed first, oldest term first, and counted by the same rules.
+    const prior = (await loadPriorGrades(student_id as string, { schoolId: scopeSchoolId })).map(priorTranscriptEntry);
+    const all: any[] = [...prior, ...listed];
+    const { overallPercent, gpa, creditsEarned } = summarizeTranscript(all);
 
     res.json({
-      student_id,
+      studentName,
+      studentId: student_id,
+      courses: all,
+      overallPercent,
       gpa,
-      courses,
+      creditsEarned,
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -337,19 +411,23 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
 });
 
 // GET /grading/gradebook?course_id=X
-router.get("/gradebook", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+router.get("/gradebook", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { course_id } = req.query;
 
     if (!course_id) {
-      res.status(400).json({ error: "course_id is required" });
-      return;
+      return res.status(400).json({ error: "course_id is required" });
+    }
+
+    const access = await assertCourseTeacherOrAdmin(req, course_id as string);
+    if (!access.ok) {
+      return res.status(access.status).json({ error: access.error });
     }
 
     // Get all assignments for the course
     const { data: assignments, error: assignmentsError } = await supabaseAdmin
       .from("assignments")
-      .select("id, title, max_grade, due_date")
+      .select("id, title, points_possible, due_date")
       .eq("course_id", course_id as string)
       .order("due_date", { ascending: true });
 
@@ -357,24 +435,27 @@ router.get("/gradebook", requireAuth, async (req: AuthenticatedRequest, res): Pr
 
     // Get all enrollments for the course with student profiles
     const { data: enrollments, error: enrollmentsError } = await supabaseAdmin
-      .from("enrollments")
+      .from("course_enrollments")
       .select(`
         student_id,
         profiles:student_id (
           id,
-          full_name,
+          first_name,
+          last_name,
           email
         )
       `)
-      .eq("course_id", course_id as string);
+      .eq("course_id", course_id as string)
+      // Dropped students left the class; the course roster, at-risk report
+      // and every other list only show active enrollments.
+      .eq("status", "active");
 
     if (enrollmentsError) throw enrollmentsError;
 
     const studentIds = (enrollments || []).map((e: any) => e.student_id);
 
     if (studentIds.length === 0) {
-      res.json({ course_id, assignments, students: [] });
-      return;
+      return res.json({ course_id, assignments, students: [] });
     }
 
     // Get all submissions for these students and assignments in the course
@@ -394,44 +475,40 @@ router.get("/gradebook", requireAuth, async (req: AuthenticatedRequest, res): Pr
       submissionMap[`${s.student_id}:${s.assignment_id}`] = s;
     }
 
-    // Build gradebook rows
-    const students = (enrollments || []).map((enrollment: any) => {
-      const profile = enrollment.profiles;
-      const studentId = enrollment.student_id;
+    // Build gradebook rows — course_average uses the shared grading engine
+    // (percentage-of-points, blending quizzes and any attendance weight
+    // the course has set), not a plain mean of raw grade values.
+    const breakdowns = await computeCourseGrades(course_id as string, studentIds);
+    const students = await Promise.all(
+      (enrollments || []).map(async (enrollment: any) => {
+        const profile = enrollment.profiles;
+        const studentId = enrollment.student_id;
 
-      const grades: any[] = (assignments || []).map((assignment: any) => {
-        const sub = submissionMap[`${studentId}:${assignment.id}`] ?? null;
+        const grades: any[] = (assignments || []).map((assignment: any) => {
+          const sub = submissionMap[`${studentId}:${assignment.id}`] ?? null;
+          return {
+            assignment_id: assignment.id,
+            assignment_title: assignment.title,
+            points_possible: assignment.points_possible,
+            submission_id: sub?.id ?? null,
+            submitted_at: sub?.submitted_at ?? null,
+            grade: sub?.grade ?? null,
+            feedback: sub?.feedback ?? null,
+            graded_at: sub?.graded_at ?? null,
+          };
+        });
+
+        const breakdown = breakdowns.get(studentId) ?? (await computeCourseGrade(course_id as string, studentId));
+
         return {
-          assignment_id: assignment.id,
-          assignment_title: assignment.title,
-          max_grade: assignment.max_grade,
-          submission_id: sub?.id ?? null,
-          submitted_at: sub?.submitted_at ?? null,
-          grade: sub?.grade ?? null,
-          feedback: sub?.feedback ?? null,
-          graded_at: sub?.graded_at ?? null,
+          student_id: studentId,
+          student_name: profile ? [profile.first_name, profile.last_name].filter(Boolean).join(" ") || null : null,
+          student_email: profile?.email ?? null,
+          course_average: breakdown.overallPercent,
+          grades,
         };
-      });
-
-      // Calculate course average for this student
-      const gradedItems = grades.filter((g) => g.grade !== null && !isNaN(parseFloat(g.grade)));
-      const courseAverage =
-        gradedItems.length > 0
-          ? parseFloat(
-              (
-                gradedItems.reduce((sum, g) => sum + parseFloat(g.grade), 0) / gradedItems.length
-              ).toFixed(2)
-            )
-          : null;
-
-      return {
-        student_id: studentId,
-        student_name: profile?.full_name ?? null,
-        student_email: profile?.email ?? null,
-        course_average: courseAverage,
-        grades,
-      };
-    });
+      })
+    );
 
     res.json({
       course_id,
@@ -457,11 +534,15 @@ router.post("/transcripts/release", requireAuth, async (req: AuthenticatedReques
     .from("profiles").select("id").eq("school_id", req.schoolId).eq("role", "student");
 
   if (students && students.length > 0) {
+    const locales = await recipientLocales(students.map((s: { id: string }) => s.id));
     const notifications = students.map((s: { id: string }) => ({
       user_id: s.id,
-      type: "transcript_available",
-      title: `Transcript Available${semester ? ` - ${semester}` : ""}`,
-      message: message || "Your transcript for the semester is now available. Use your platform email and unique ID to access it.",
+      title: semester
+        ? t(locales.get(s.id), "notifications.transcript.title_semester", { semester })
+        : t(locales.get(s.id), "notifications.transcript.title"),
+      // The admin's own message is sent as written.
+      body: message || t(locales.get(s.id), "notifications.transcript.body"),
+      link: "/dashboard/student/transcript",
       is_read: false,
     }));
     await supabaseAdmin.from("notifications").insert(notifications);
@@ -470,39 +551,37 @@ router.post("/transcripts/release", requireAuth, async (req: AuthenticatedReques
   res.json({ success: true, notified: students?.length ?? 0 });
 });
 
-// POST /transcripts/verify — public endpoint; verifies internal_email + unique_student_id and returns transcript
-router.post("/transcripts/verify", async (req, res): Promise<void> => {
-  const { internal_email, unique_student_id } = req.body;
-  if (!internal_email || !unique_student_id) {
-    res.status(400).json({ error: "internal_email and unique_student_id are required" }); return;
+// POST /transcripts/verify (public) lives in transcript-shares.ts: it takes a
+// share code the student handed out, not their email + student ID.
+
+// ─── GET /grades/recent — the caller's own most recently graded work ────────
+router.get("/grades/recent", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const limit = Math.min(20, Math.max(1, parseInt(String(req.query.limit ?? "5"), 10) || 5));
+
+  const { data, error } = await supabaseAdmin
+    .from("submissions")
+    .select("id, grade, graded_at, assignments:assignment_id ( title, points_possible, courses:course_id ( title ) )")
+    .eq("student_id", req.userId ?? "")
+    .eq("status", "graded")
+    .not("grade", "is", null)
+    .order("graded_at", { ascending: false, nullsFirst: false })
+    .limit(limit);
+
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
   }
 
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("id, first_name, last_name, unique_student_id, internal_email, school_id, role")
-    .eq("internal_email", (internal_email as string).toLowerCase())
-    .eq("unique_student_id", unique_student_id)
-    .single();
-
-  if (!profile) {
-    res.status(404).json({ error: "No student found with those credentials" }); return;
-  }
-
-  // Get transcript data
-  const { data: transcript } = await supabaseAdmin
-    .from("transcripts")
-    .select("*, courses(title)")
-    .eq("student_id", profile.id)
-    .order("created_at", { ascending: false });
-
-  res.json({
-    student: {
-      name: `${profile.first_name} ${profile.last_name}`,
-      uniqueId: profile.unique_student_id,
-      internalEmail: profile.internal_email,
-    },
-    transcript: transcript ?? [],
-  });
+  res.json(
+    (data ?? []).map((s: any) => ({
+      id: s.id,
+      assignmentTitle: s.assignments?.title ?? "Assignment",
+      courseTitle: s.assignments?.courses?.title ?? null,
+      score: s.grade != null ? Number(s.grade) : null,
+      maxScore: s.assignments?.points_possible ?? 100,
+      gradedAt: s.graded_at,
+    }))
+  );
 });
 
 export default router;

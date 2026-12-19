@@ -1,5 +1,7 @@
+import { downloadCsv } from "@/lib/csv";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Link } from "wouter";
+import { fetchSubmissionFileUrl, fileNameFromUrl, openFreshLink, urlPathname } from "@/lib/privateFiles";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
 import {
   useGetMyCourses,
@@ -7,7 +9,11 @@ import {
   useGetCourseStudents,
   useListSubmissions,
   useGradeSubmission,
+  getListSubmissionsQueryKey,
+  getGetTeacherStatsQueryKey,
 } from "@workspace/api-client-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { authedApi } from "@/lib/authedApi";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -54,8 +60,18 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/common/States";
+import { HelpLink } from "@/help/components/HelpLink";
+import { isScheduled, formatScheduleDate } from "@/components/assignments/Schedule";
+import { t } from "@/i18n";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
+
+interface RubricCriterion {
+  id: string;
+  name: string;
+  maxPoints: number;
+}
 
 interface CellSelection {
   studentId: string;
@@ -68,6 +84,12 @@ interface CellSelection {
   currentFeedback: string | null;
   content: string | null;
   fileUrl: string | null;
+  rubric: RubricCriterion[] | null;
+  currentRubricScores: Record<string, { score: number }> | null;
+  /** Late-work info: the grade input edits the raw (pre-penalty) score. */
+  submittedLate?: boolean;
+  daysLate?: number;
+  latePenaltyPercent?: number;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -78,10 +100,10 @@ function getInitials(firstName?: string | null, lastName?: string | null) {
 
 function gradeColor(pct: number | null) {
   if (pct == null) return "text-muted-foreground";
-  if (pct >= 90) return "text-green-600 font-semibold";
-  if (pct >= 70) return "text-blue-600 font-semibold";
-  if (pct >= 60) return "text-amber-600 font-semibold";
-  return "text-red-600 font-semibold";
+  if (pct >= 90) return "text-success font-semibold";
+  if (pct >= 70) return "text-primary font-semibold";
+  if (pct >= 60) return "text-warning font-semibold";
+  return "text-destructive font-semibold";
 }
 
 function calcAverage(grades: (number | null)[], maxPoints: (number | null)[]): number | null {
@@ -95,15 +117,15 @@ function calcAverage(grades: (number | null)[], maxPoints: (number | null)[]): n
 function exportCSV(
   students: { id: string; firstName?: string | null; lastName?: string | null; email?: string | null }[],
   assignments: { id: string; title: string; pointsPossible?: number | null }[],
-  submissionMap: Record<string, Record<string, { grade: number | null }>>
+  submissionMap: Record<string, Record<string, { grade: number | null }>>,
+  courseAverages: Map<string, number | null>
 ) {
-  const headers = ["Student", "Email", ...assignments.map((a) => a.title), "Average (%)"];
+  const headers = [t("common.roles.student"), t("teacher.gradebook.email"), ...assignments.map((a) => a.title), t("teacher.gradebook.averagePct")];
   const rows = students.map((s) => {
     const grades = assignments.map((a) => submissionMap[s.id]?.[a.id]?.grade ?? null);
-    const avg = calcAverage(
-      grades,
-      assignments.map((a) => a.pointsPossible ?? null)
-    );
+    const avg = courseAverages.has(s.id)
+      ? courseAverages.get(s.id) ?? null
+      : calcAverage(grades, assignments.map((a) => a.pointsPossible ?? null));
     return [
       `${s.firstName || ""} ${s.lastName || ""}`.trim(),
       s.email || "",
@@ -117,17 +139,7 @@ function exportCSV(
     ];
   });
 
-  const csv = [headers, ...rows]
-    .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
-    .join("\n");
-
-  const blob = new Blob([csv], { type: "text/csv" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "gradebook.csv";
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadCsv("gradebook.csv", [headers, ...rows]);
 }
 
 // ── Side Panel ────────────────────────────────────────────────────────────────
@@ -143,8 +155,10 @@ function GradingPanel({
 }) {
   const [grade, setGrade] = useState<string>("");
   const [feedback, setFeedback] = useState<string>("");
+  const [rubricInputs, setRubricInputs] = useState<Record<string, string>>({});
   const [converting, setConverting] = useState(false);
   const gradeSubmission = useGradeSubmission();
+  const hasRubric = !!selection?.rubric && selection.rubric.length > 0;
 
   const convertPdfToDocx = async () => {
     if (!selection?.fileUrl) return;
@@ -152,10 +166,15 @@ function GradingPanel({
     try {
       const { supabase } = await import("@/lib/supabase");
       const { data: { session } } = await supabase.auth.getSession();
-      const pdfResp = await fetch(selection.fileUrl);
-      if (!pdfResp.ok) throw new Error("Could not fetch PDF file");
+      // The file link is a signed URL that expires after an hour; get a
+      // fresh one so a panel left open still converts.
+      const freshUrl = selection.submissionId
+        ? await fetchSubmissionFileUrl(selection.submissionId).catch(() => selection.fileUrl!)
+        : selection.fileUrl;
+      const pdfResp = await fetch(freshUrl);
+      if (!pdfResp.ok) throw new Error(t("teacher.gradebook.fetchPdfError"));
       const pdfBlob = await pdfResp.blob();
-      const filename = selection.fileUrl.split("/").pop() || "submission.pdf";
+      const filename = fileNameFromUrl(freshUrl, "submission.pdf");
       const formData = new FormData();
       formData.append("file", pdfBlob, filename);
       const resp = await fetch("/api/convert/pdf-to-docx", {
@@ -165,7 +184,7 @@ function GradingPanel({
       });
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({}));
-        throw new Error(err.error || "Conversion failed");
+        throw new Error(err.error || t("teacher.gradebook.conversionFailed"));
       }
       const blob = await resp.blob();
       const url = URL.createObjectURL(blob);
@@ -174,38 +193,77 @@ function GradingPanel({
       a.download = filename.replace(/\.pdf$/i, ".docx");
       a.click();
       URL.revokeObjectURL(url);
-      toast.success("Converted! Download started.");
+      toast.success(t("teacher.gradebook.converted"));
     } catch (err: any) {
-      toast.error(err.message || "Failed to convert PDF");
+      toast.error(err.message || t("teacher.gradebook.convertError"));
     } finally {
       setConverting(false);
     }
   };
 
-  // Reset grade/feedback whenever the selected submission changes
+  // Reset grade/feedback/rubric inputs whenever the selected submission changes
   useEffect(() => {
     setGrade(selection?.currentGrade != null ? String(selection.currentGrade) : "");
     setFeedback(selection?.currentFeedback || "");
+    const scores = selection?.currentRubricScores;
+    setRubricInputs(
+      scores
+        ? Object.fromEntries(Object.entries(scores).map(([id, v]) => [id, String(v.score)]))
+        : {}
+    );
   }, [selection?.submissionId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const rubricTotal = hasRubric
+    ? selection!.rubric!.reduce((sum, c) => sum + (Number(rubricInputs[c.id]) || 0), 0)
+    : null;
+  const rubricMax = hasRubric ? selection!.rubric!.reduce((sum, c) => sum + c.maxPoints, 0) : null;
 
   const handleSave = () => {
     if (!selection?.submissionId) {
-      toast.error("No submission to grade");
+      toast.error(t("teacher.gradebook.noSubmissionToGrade"));
       return;
     }
+
+    if (hasRubric) {
+      const rubricScores: Record<string, number> = {};
+      for (const c of selection!.rubric!) {
+        const score = Number(rubricInputs[c.id]);
+        if (!Number.isFinite(score) || score < 0 || score > c.maxPoints) {
+          toast.error(t("teacher.gradebook.scoreRange", { name: c.name, max: c.maxPoints }));
+          return;
+        }
+        rubricScores[c.id] = score;
+      }
+      gradeSubmission.mutate(
+        { id: selection.submissionId, data: { rubricScores, feedback } as any },
+        {
+          onSuccess: () => {
+            toast.success(t("teacher.gradebook.gradeSaved"));
+            onSaved();
+          },
+          onError: () => toast.error(t("teacher.gradebook.gradeSaveError")),
+        }
+      );
+      return;
+    }
+
     const numGrade = parseFloat(grade);
     if (isNaN(numGrade)) {
-      toast.error("Enter a valid grade");
+      toast.error(t("teacher.gradebook.enterValidGrade"));
+      return;
+    }
+    if (numGrade < 0 || (selection.pointsPossible != null && numGrade > selection.pointsPossible)) {
+      toast.error(t("teacher.gradebook.gradeRange", { max: selection.pointsPossible ?? "∞" }));
       return;
     }
     gradeSubmission.mutate(
       { id: selection.submissionId, data: { grade: numGrade, feedback } },
       {
         onSuccess: () => {
-          toast.success("Grade saved");
+          toast.success(t("teacher.gradebook.gradeSaved"));
           onSaved();
         },
-        onError: () => toast.error("Failed to save grade"),
+        onError: () => toast.error(t("teacher.gradebook.gradeSaveError")),
       }
     );
   };
@@ -227,7 +285,7 @@ function GradingPanel({
               <SheetDescription className="mt-0.5">
                 {selection?.studentName}
                 {selection?.pointsPossible != null && (
-                  <span className="ml-2 text-xs">({selection.pointsPossible} pts possible)</span>
+                  <span className="ml-2 text-xs">{t("teacher.gradebook.ptsPossible", { count: selection.pointsPossible })}</span>
                 )}
               </SheetDescription>
             </div>
@@ -238,7 +296,7 @@ function GradingPanel({
           {/* Submission content */}
           <div>
             <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2 block">
-              Submission
+              {t("teacher.gradebook.submission")}
             </Label>
             {selection?.content ? (
               <div className="rounded-lg border bg-muted/30 p-4 text-sm whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto">
@@ -248,20 +306,31 @@ function GradingPanel({
               <div className="rounded-lg border border-dashed p-6 text-center">
                 <FileText className="h-6 w-6 mx-auto text-muted-foreground/50 mb-2" />
                 <p className="text-sm text-muted-foreground">
-                  {selection?.submissionId ? "No text content available" : "No submission yet"}
+                  {selection?.submissionId ? t("teacher.gradebook.noTextContent") : t("teacher.gradebook.noSubmissionYet")}
                 </p>
               </div>
             )}
-            {selection?.fileUrl && /\.pdf$/i.test(selection.fileUrl) && (
+            {selection?.fileUrl && (
               <div className="mt-3 flex items-center gap-2">
                 <a
                   href={selection.fileUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs text-blue-600 hover:underline flex items-center gap-1"
+                  onClick={(e) => {
+                    // Signed links expire; always open a fresh one.
+                    const sid = selection.submissionId;
+                    if (!sid) return;
+                    e.preventDefault();
+                    void openFreshLink(() => fetchSubmissionFileUrl(sid), selection.fileUrl);
+                  }}
+                  className="text-xs text-primary hover:underline flex items-center gap-1"
                 >
-                  <FileText className="h-3.5 w-3.5" /> View PDF
+                  <FileText className="h-3.5 w-3.5" />{" "}
+                  {/\.pdf$/i.test(urlPathname(selection.fileUrl)) ? t("teacher.gradebook.viewPdf") : t("teacher.gradebook.openFile")}
                 </a>
+                {/* Every uploaded file opens; only PDFs convert to Word. Before,
+                    a .docx/.jpg/.png hand-in had no link at all here. */}
+                {/\.pdf$/i.test(urlPathname(selection.fileUrl)) && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -270,48 +339,91 @@ function GradingPanel({
                   className="ml-auto text-xs h-7 gap-1.5"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  {converting ? "Converting…" : "Convert to Word"}
+                  {converting ? t("teacher.gradebook.converting") : t("teacher.gradebook.convertToWord")}
                 </Button>
+                )}
               </div>
             )}
           </div>
 
-          {/* Grade input */}
-          <div className="space-y-2">
-            <Label htmlFor="grade-input" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Grade
-            </Label>
-            <div className="flex items-center gap-3">
-              <Input
-                id="grade-input"
-                type="number"
-                value={grade}
-                onChange={(e) => setGrade(e.target.value)}
-                placeholder="0"
-                className="w-24"
-                min={0}
-                max={selection?.pointsPossible ?? undefined}
-                disabled={!selection?.submissionId}
-              />
-              {selection?.pointsPossible != null && (
-                <span className="text-sm text-muted-foreground">/ {selection.pointsPossible}</span>
-              )}
-              {pct != null && (
-                <span className={cn("text-sm ml-auto", gradeColor(pct))}>{pct}%</span>
-              )}
+          {selection?.submittedLate && (
+            <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground">
+              <span className="font-semibold">{t("teacher.gradebook.submittedLate")}</span>
+              {selection.daysLate ? ` (${t("teacher.gradebook.days", { count: selection.daysLate })})` : ""}.{" "}
+              {selection.latePenaltyPercent
+                ? t("teacher.gradebook.latePenaltyHint", { pct: selection.latePenaltyPercent })
+                : t("teacher.gradebook.latePenaltyAny")}
             </div>
-          </div>
+          )}
+
+          {/* Grade input — rubric-based when this assignment has one, else a single value */}
+          {hasRubric ? (
+            <div className="space-y-2">
+              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {t("teacher.gradebook.rubric")}
+              </Label>
+              <div className="space-y-2">
+                {selection!.rubric!.map((c) => (
+                  <div key={c.id} className="flex items-center gap-3">
+                    <span className="text-sm flex-1 truncate">{c.name}</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={c.maxPoints}
+                      value={rubricInputs[c.id] ?? ""}
+                      onChange={(e) => setRubricInputs((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                      placeholder="0"
+                      className="w-20"
+                      disabled={!selection?.submissionId}
+                    />
+                    <span className="text-xs text-muted-foreground w-16 shrink-0">/ {t("quiz.pts", { count: c.maxPoints })}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center justify-between pt-1 border-t">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("teacher.gradebook.total")}</span>
+                <span className={cn("text-sm", gradeColor(rubricMax ? Math.round((rubricTotal! / rubricMax) * 100) : null))}>
+                  {rubricTotal} / {rubricMax}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Label htmlFor="grade-input" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {t("teacher.gradebook.gradeNoun")}
+              </Label>
+              <div className="flex items-center gap-3">
+                <Input
+                  id="grade-input"
+                  type="number"
+                  value={grade}
+                  onChange={(e) => setGrade(e.target.value)}
+                  placeholder="0"
+                  className="w-24"
+                  min={0}
+                  max={selection?.pointsPossible ?? undefined}
+                  disabled={!selection?.submissionId}
+                />
+                {selection?.pointsPossible != null && (
+                  <span className="text-sm text-muted-foreground">/ {selection.pointsPossible}</span>
+                )}
+                {pct != null && (
+                  <span className={cn("text-sm ml-auto", gradeColor(pct))}>{pct}%</span>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Feedback */}
           <div className="space-y-2">
             <Label htmlFor="feedback-input" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Feedback
+              {t("teacher.gradebook.feedback")}
             </Label>
             <Textarea
               id="feedback-input"
               value={feedback}
               onChange={(e) => setFeedback(e.target.value)}
-              placeholder="Write feedback for the student..."
+              placeholder={t("teacher.gradebook.feedbackPlaceholder")}
               rows={5}
               disabled={!selection?.submissionId}
             />
@@ -321,13 +433,13 @@ function GradingPanel({
         <div className="border-t px-6 py-4 flex gap-3">
           <Button
             onClick={handleSave}
-            disabled={!selection?.submissionId || grade === "" || gradeSubmission.isPending}
+            disabled={!selection?.submissionId || (!hasRubric && grade === "") || gradeSubmission.isPending}
             className="flex-1"
           >
-            {gradeSubmission.isPending ? "Saving..." : "Save Grade"}
+            {gradeSubmission.isPending ? t("common.saving") : t("teacher.gradebook.saveGrade")}
           </Button>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </Button>
         </div>
       </SheetContent>
@@ -352,11 +464,25 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
   // by fetching the first assignment and iterating. The existing API only exposes per-assignment.
   // We'll accumulate submission data keyed by [studentId][assignmentId].
   const [submissionCache, setSubmissionCache] = useState<
-    Record<string, Record<string, { id: string; grade: number | null; feedback: string | null; content: string | null; fileUrl: string | null; status: string }>>
+    Record<string, Record<string, { id: string; grade: number | null; rawGrade: number | null; submittedLate: boolean; daysLate: number; latePenaltyPercent: number; feedback: string | null; content: string | null; fileUrl: string | null; status: string; rubricScores: Record<string, { score: number }> | null }>>
   >({});
 
   const [selectedCell, setSelectedCell] = useState<CellSelection | null>(null);
   const [loadedAssignments, setLoadedAssignments] = useState<Set<string>>(new Set());
+
+  // Course averages from the server's grade engine (points-weighted, with
+  // quizzes and any attendance weighting) — the same number the transcript,
+  // progress report and certificates use. The page used to show its own
+  // mean-of-percentages, which disagreed with all of them.
+  const { data: serverGradebook } = useQuery({
+    queryKey: ["gradebook-averages", courseId],
+    queryFn: () =>
+      authedApi<{ students: { student_id: string; course_average: number | null }[] }>(
+        `/gradebook?course_id=${encodeURIComponent(courseId)}`
+      ),
+    enabled: !!courseId,
+  });
+  const courseAverages = new Map((serverGradebook?.students ?? []).map((r) => [r.student_id, r.course_average]));
 
   // Fetch submissions for all assignments on mount once assignments load
   // We use useListSubmissions per-assignment by rendering a hidden fetcher component
@@ -366,7 +492,7 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
     (
       studentId: string,
       studentName: string,
-      assignment: { id: string; title: string; pointsPossible?: number | null }
+      assignment: { id: string; title: string; pointsPossible?: number | null; rubric?: RubricCriterion[] | null }
     ) => {
       const sub = submissionCache[studentId]?.[assignment.id];
       setSelectedCell({
@@ -376,18 +502,33 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
         assignmentTitle: assignment.title,
         pointsPossible: assignment.pointsPossible ?? null,
         submissionId: sub?.id ?? null,
-        currentGrade: sub?.grade ?? null,
+        // Edit the raw score: `grade` already has any late penalty applied,
+        // and re-saving it would apply the penalty twice.
+        currentGrade: sub?.rawGrade ?? sub?.grade ?? null,
+        submittedLate: sub?.submittedLate ?? false,
+        daysLate: sub?.daysLate ?? 0,
+        latePenaltyPercent: sub?.latePenaltyPercent ?? 0,
         currentFeedback: sub?.feedback ?? null,
         content: sub?.content ?? null,
         fileUrl: sub?.fileUrl ?? null,
+        rubric: assignment.rubric ?? null,
+        currentRubricScores: sub?.rubricScores ?? null,
       });
     },
     [submissionCache]
   );
 
+  const queryClient = useQueryClient();
   const handleGradeSaved = useCallback(() => {
-    // Optimistic update will be handled by react-query invalidation
-  }, []);
+    // Refetch the graded assignment's submissions so the cell (and any other
+    // page showing them) picks up the new grade — queries are cached for a
+    // minute now, so nothing else would refresh them.
+    if (selectedCell?.assignmentId) {
+      queryClient.invalidateQueries({ queryKey: getListSubmissionsQueryKey(selectedCell.assignmentId) });
+    }
+    queryClient.invalidateQueries({ queryKey: getGetTeacherStatsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: ["gradebook-averages", courseId] });
+  }, [queryClient, selectedCell?.assignmentId, courseId]);
 
   if (isLoadingStudents || isLoadingAssignments) {
     return (
@@ -411,7 +552,8 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
           sid,
           Object.fromEntries(Object.entries(amap).map(([aid, sub]) => [aid, { grade: sub.grade }])),
         ])
-      )
+      ),
+      courseAverages
     );
   };
 
@@ -430,10 +572,17 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
                 next[sub.studentId][a.id] = {
                   id: sub.id,
                   grade: sub.grade ?? null,
+                  rawGrade: (sub as any).rawGrade ?? null,
+                  submittedLate: (sub as any).submittedLate === true,
+                  daysLate: (sub as any).daysLate ?? 0,
+                  latePenaltyPercent: (sub as any).latePenaltyPercent ?? 0,
                   feedback: (sub as any).feedback ?? null,
                   content: (sub as any).content ?? null,
                   fileUrl: (sub as any).fileUrl ?? (sub as any).file_url ?? null,
                   status: sub.status,
+                  // Kept so reopening a rubric-graded cell shows the saved
+                  // per-criterion scores instead of a blank rubric.
+                  rubricScores: (sub as any).rubricScores ?? null,
                 };
               }
               return next;
@@ -452,12 +601,12 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
         {/* Toolbar */}
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
-            {studentList.length} student{studentList.length !== 1 ? "s" : ""} •{" "}
-            {assignmentList.length} assignment{assignmentList.length !== 1 ? "s" : ""}
+            {t("teacher.gradebook.students", { count: studentList.length })} •{" "}
+            {t("teacher.gradebook.assignments", { count: assignmentList.length })}
           </p>
           <Button variant="outline" size="sm" onClick={handleExportCSV}>
             <Download className="h-3.5 w-3.5 mr-1.5" />
-            Export CSV
+            {t("teacher.gradebook.exportCsv")}
           </Button>
         </div>
 
@@ -465,7 +614,7 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
         {studentList.length === 0 ? (
           <div className="text-center py-10 border border-dashed rounded-lg">
             <Users className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
-            <p className="text-sm text-muted-foreground">No students enrolled yet.</p>
+            <EmptyState compact icon={Users} title={t("teacher.gradebook.noStudentsTitle")} description={t("teacher.gradebook.noStudentsBody")} />
           </div>
         ) : (
           <div className="rounded-lg border overflow-x-auto">
@@ -473,18 +622,27 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
               <TableHeader>
                 <TableRow className="bg-muted/30">
                   <TableHead className="min-w-[180px] sticky left-0 bg-muted/30 z-10">
-                    Student
+                    {t("common.roles.student")}
                   </TableHead>
                   {assignmentList.map((a) => (
-                    <TableHead key={a.id} className="min-w-[130px] text-center text-xs">
+                    <TableHead
+                      key={a.id}
+                      className={cn("min-w-[130px] text-center text-xs", isScheduled((a as any).availableFrom) && "bg-muted/60")}
+                    >
                       <div className="font-medium line-clamp-2">{a.title}</div>
                       {a.pointsPossible != null && (
-                        <div className="text-muted-foreground font-normal">{a.pointsPossible} pts</div>
+                        <div className="text-muted-foreground font-normal">{t("quiz.pts", { count: a.pointsPossible })}</div>
+                      )}
+                      {/* Not open yet: nothing can be missing or late here. */}
+                      {isScheduled((a as any).availableFrom) && (
+                        <div className="text-primary font-normal" data-testid="gradebook-not-open">
+                          {t("assignment.schedule.opens", { date: formatScheduleDate((a as any).availableFrom) })}
+                        </div>
                       )}
                     </TableHead>
                   ))}
                   <TableHead className="min-w-[90px] text-center text-xs font-semibold">
-                    Average
+                    {t("course.progress.average")}
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -492,10 +650,13 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
                 {studentList.map((student) => {
                   const studentSubs = submissionCache[student.id] || {};
                   const grades = assignmentList.map((a) => studentSubs[a.id]?.grade ?? null);
-                  const avg = calcAverage(
-                    grades,
-                    assignmentList.map((a) => a.pointsPossible ?? null)
-                  );
+                  const serverAvg = courseAverages.get(student.id);
+                  const avg =
+                    serverAvg !== undefined
+                      ? serverAvg === null
+                        ? null
+                        : Math.round(serverAvg * 10) / 10
+                      : calcAverage(grades, assignmentList.map((a) => a.pointsPossible ?? null));
 
                   return (
                     <TableRow key={student.id} className="hover:bg-muted/10">
@@ -541,12 +702,21 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
                                 {pct != null && (
                                   <span className={cn("text-xs", gradeColor(pct))}>{pct}%</span>
                                 )}
+                                {sub!.latePenaltyPercent > 0 && (
+                                  <span className="text-[11px] font-medium text-warning" title={t("teacher.gradebook.rawScore", { score: sub!.rawGrade ?? "?" })}>
+                                    {t("teacher.gradebook.lateMinus", { pct: sub!.latePenaltyPercent })}
+                                  </span>
+                                )}
                               </div>
                             ) : sub ? (
                               <Badge variant="secondary" className="text-xs">
                                 <Clock className="h-2.5 w-2.5 mr-1" />
-                                Pending
+                                {t("teacher.reminders.pending")}
                               </Badge>
+                            ) : isScheduled((a as any).availableFrom) ? (
+                              <span className="text-xs text-muted-foreground" title={t("assignment.schedule.notOpenYet")}>
+                                {t("assignment.schedule.notOpenYet")}
+                              </span>
                             ) : (
                               <span className="text-xs text-muted-foreground">—</span>
                             )}
@@ -571,12 +741,12 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
 
         {/* Legend */}
         <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <span>Click any grade cell to open the grading panel.</span>
+          <span>{t("teacher.gradebook.legendClick")}</span>
           <div className="flex items-center gap-1">
-            <span className="inline-block w-2.5 h-2.5 rounded-full bg-green-500" /> Graded
+            <span className="inline-block w-2.5 h-2.5 rounded-full bg-success" /> {t("teacher.gradebook.graded")}
           </div>
           <div className="flex items-center gap-1">
-            <span className="inline-block w-2.5 h-2.5 rounded-full bg-muted-foreground/40" /> Pending
+            <span className="inline-block w-2.5 h-2.5 rounded-full bg-muted-foreground/40" /> {t("teacher.reminders.pending")}
           </div>
         </div>
       </div>
@@ -599,12 +769,13 @@ function SubmissionFetcher({
   });
 
   // Call onData whenever data arrives — use a ref so this doesn't trigger re-renders
-  const calledKeyRef = useRef<string | null>(null);
+  // (keyed on the data object itself, so a refetch after grading — same
+  // length, new grade — still reaches the table)
+  const calledKeyRef = useRef<unknown>(null);
   useEffect(() => {
     if (!data) return;
-    const key = assignmentId + data.length;
-    if (calledKeyRef.current !== key) {
-      calledKeyRef.current = key;
+    if (calledKeyRef.current !== data) {
+      calledKeyRef.current = data;
       onData(data);
     }
   }, [assignmentId, data, onData]);
@@ -622,11 +793,11 @@ export default function TeacherGradebook() {
 
   return (
     <TeacherLayout>
-      <div className="px-6 pt-4 pb-0">
+      <div className="hidden md:block px-6 pt-4 pb-0">
         <Link href="/dashboard/teacher">
-          <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("teacher.backToDashboard")}
           </button>
         </Link>
       </div>
@@ -634,9 +805,12 @@ export default function TeacherGradebook() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Gradebook</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight">{t("teacher.gradebook.title")}</h1>
+              <HelpLink slug="teacher-gradebook-rubrics" label={t("teacher.gradebook.helpLabel")} />
+            </div>
             <p className="text-muted-foreground mt-1">
-              View and manage student grades across all your courses.
+              {t("teacher.gradebook.description")}
             </p>
           </div>
         </div>
@@ -651,13 +825,13 @@ export default function TeacherGradebook() {
           <div className="space-y-6">
             {/* Course selector */}
             <div className="flex items-center gap-3">
-              <label className="text-sm font-medium whitespace-nowrap">Course:</label>
+              <label className="text-sm font-medium whitespace-nowrap">{t("teacher.gradebook.courseLabel")}</label>
               <Select
                 value={selectedCourseId || ""}
                 onValueChange={(v) => setSelectedCourseId(v || null)}
               >
                 <SelectTrigger className="w-72">
-                  <SelectValue placeholder="Select a course..." />
+                  <SelectValue placeholder={t("teacher.attendance.selectCoursePlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
                   {courses.map((c) => (
@@ -709,7 +883,7 @@ export default function TeacherGradebook() {
                       </div>
                       <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
                         <Users className="h-3 w-3" />
-                        {(course as any).studentCount || 0} students
+                        {t("teacher.gradebook.students", { count: (course as any).studentCount || 0 })}
                       </div>
                     </div>
                   </div>
@@ -734,7 +908,7 @@ export default function TeacherGradebook() {
                     </div>
                     <Button variant="outline" size="sm" asChild>
                       <Link href={`/dashboard/teacher/courses/${selectedCourseId}`}>
-                        Course Detail
+                        {t("teacher.gradebook.courseDetail")}
                         <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                       </Link>
                     </Button>
@@ -751,9 +925,9 @@ export default function TeacherGradebook() {
               <Card className="border-dashed">
                 <CardContent className="text-center py-12">
                   <TrendingUp className="h-10 w-10 mx-auto text-muted-foreground/50 mb-3" />
-                  <p className="text-base font-medium mb-1">Select a course to view grades</p>
+                  <p className="text-base font-medium mb-1">{t("teacher.gradebook.selectCourse")}</p>
                   <p className="text-sm text-muted-foreground">
-                    Pick a course above or use the dropdown.
+                    {t("teacher.gradebook.pickCourse")}
                   </p>
                 </CardContent>
               </Card>
@@ -763,9 +937,9 @@ export default function TeacherGradebook() {
           <Card className="border-dashed">
             <CardContent className="text-center py-16">
               <AlertCircle className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
-              <h3 className="text-lg font-semibold mb-2">No courses assigned</h3>
+              <h3 className="text-lg font-semibold mb-2">{t("teacher.overview.noCourses")}</h3>
               <p className="text-sm text-muted-foreground">
-                You are not assigned to any courses yet. Contact your administrator.
+                {t("teacher.gradebook.notAssigned")}
               </p>
             </CardContent>
           </Card>

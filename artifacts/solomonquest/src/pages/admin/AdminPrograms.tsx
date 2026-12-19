@@ -1,0 +1,786 @@
+import { useState, useEffect } from "react";
+import { Link } from "wouter";
+import { AdminLayout } from "@/components/layout/AdminLayout";
+import { supabase } from "@/lib/supabase";
+import { apiJson } from "@/lib/apiClient";
+import { StudentDetailDialog } from "@/components/StudentDetailDialog";
+import {
+  useListPrograms,
+  useCreateProgram,
+  useUpdateProgram,
+  useListCourses,
+  getListProgramsQueryKey,
+  getListCoursesQueryKey,
+} from "@workspace/api-client-react";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { ArrowLeft, Layers, Plus, Search, Pencil, Trash2, Loader2, BookOpen } from "lucide-react";
+import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
+import type { Program } from "@workspace/api-client-react";
+import { LoadingRows } from "@/components/common/States";
+import { CURRENCIES, formatMoney } from "@/lib/admissions";
+import { useQuery } from "@tanstack/react-query";
+import { t } from "@/i18n";
+import { BackLink } from "@/components/layout/BackLink";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DeleteProgramDialog, DeletedProgramsList, useDeletedPrograms, type DeletedProgram } from "@/components/admin/DeleteProgramDialog";
+
+interface ProgramFormData {
+  name: string;
+  code: string;
+  level: string;
+  description: string;
+  isActive: boolean;
+}
+
+const defaultForm: ProgramFormData = {
+  name: "",
+  code: "",
+  level: "",
+  description: "",
+  isActive: true,
+};
+
+interface ProgramRosterStudent {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  avatarUrl: string | null;
+  courses: { id: string; title: string; code: string | null }[];
+}
+
+function ProgramRosterTab({ programId }: { programId: string }) {
+  const [students, setStudents] = useState<ProgramRosterStudent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [viewStudentId, setViewStudentId] = useState<string | null>(null);
+
+  useEffect(() => {
+    apiFetch(`/api/programs/${programId}/students`)
+      .then((r) => r.json())
+      .then((data) => setStudents(Array.isArray(data) ? data : []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [programId]);
+
+  if (loading) return <LoadingRows rows={3} />;
+
+  return (
+    <div>
+      {students.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("admin.programs.noRoster")}</p>
+      ) : (
+        <ul className="divide-y rounded-lg border">
+          {students.map((s) => (
+            <li key={s.id}>
+              <button
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-muted/50"
+                onClick={() => setViewStudentId(s.id)}
+              >
+                <div className="h-7 w-7 rounded-full bg-primary/10 text-primary text-xs font-semibold flex items-center justify-center shrink-0">
+                  {`${s.firstName?.[0] ?? ""}${s.lastName?.[0] ?? ""}`.toUpperCase() || "S"}
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-foreground">
+                    {s.firstName} {s.lastName}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {s.courses.map((c) => c.title).join(", ")}
+                  </p>
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <StudentDetailDialog
+        studentId={viewStudentId}
+        open={!!viewStudentId}
+        onOpenChange={(v) => { if (!v) setViewStudentId(null); }}
+      />
+    </div>
+  );
+}
+
+async function apiFetch(path: string, options: RequestInit = {}) {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  return fetch(path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session?.access_token}`,
+      ...(options.headers ?? {}),
+    },
+  });
+}
+
+interface TuitionPlan {
+  id: string;
+  programId?: string | null;
+  amountCents: number;
+  currency?: string | null;
+  allowFullPayment: boolean;
+  allowInstallments: boolean;
+  installmentCount: number;
+  pricingNote?: string | null;
+}
+
+/**
+ * The one place a program's price is set: Free, or an amount + currency with
+ * full payment and/or installments, plus an optional short note. Saved as
+ * the program's tuition plan (POST /tuition-plans); "Free" removes the plan.
+ */
+function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?: () => void }) {
+  const [paid, setPaid] = useState(false);
+  const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState("usd");
+  const [note, setNote] = useState("");
+  const [allowFull, setAllowFull] = useState(true);
+  const [allowInstallments, setAllowInstallments] = useState(false);
+  const [installmentCount, setInstallmentCount] = useState("2");
+  const [existingPlanId, setExistingPlanId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    apiFetch(`/api/tuition-plans?programId=${programId}`)
+      .then((r) => r.json())
+      .then((plans: TuitionPlan[]) => {
+        const plan = Array.isArray(plans) ? plans[0] : undefined;
+        if (plan) {
+          setExistingPlanId(plan.id);
+          setPaid(plan.amountCents > 0);
+          setAmount(plan.amountCents > 0 ? (plan.amountCents / 100).toFixed(2) : "");
+          setCurrency((plan.currency || "usd").toLowerCase());
+          setNote(plan.pricingNote ?? "");
+          setAllowFull(plan.allowFullPayment);
+          setAllowInstallments(plan.allowInstallments);
+          setInstallmentCount(String(Math.max(2, plan.installmentCount)));
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [programId]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      if (!paid) {
+        // Free = amount 0 on the existing plan, never a delete: deleting a
+        // plan cascades to students' past tuition records.
+        if (existingPlanId) {
+          const res = await apiFetch("/api/tuition-plans", {
+            method: "POST",
+            body: JSON.stringify({ programId, amountCents: 0, currency, pricingNote: null, allowFullPayment: true, allowInstallments: false, installmentCount: 1 }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || t("admin.programs.updatePriceFailed"));
+          }
+        }
+        toast.success(t("admin.programs.isFree"));
+        onSaved?.();
+        return;
+      }
+      const value = parseFloat(amount);
+      if (!amount.trim() || !Number.isFinite(value) || value <= 0) {
+        toast.error(t("admin.programs.priceAboveZero"));
+        return;
+      }
+      if (!allowFull && !allowInstallments) {
+        toast.error(t("admin.programs.enableOption"));
+        return;
+      }
+      const res = await apiFetch("/api/tuition-plans", {
+        method: "POST",
+        body: JSON.stringify({
+          programId,
+          amountCents: Math.round(value * 100),
+          currency,
+          pricingNote: note.trim() || null,
+          allowFullPayment: allowFull,
+          allowInstallments,
+          installmentCount: Math.max(2, parseInt(installmentCount, 10) || 2),
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || t("admin.programs.savePriceFailed"));
+      }
+      const data = await res.json();
+      setExistingPlanId(data.id);
+      toast.success(t("admin.programs.priceSaved"));
+      onSaved?.();
+    } catch (err: any) {
+      toast.error(err.message || t("admin.programs.savePriceFailed"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <LoadingRows rows={3} />;
+
+  return (
+    <div className="space-y-4" data-testid="program-price-form">
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("admin.programs.programPrice")}>
+        {[
+          { v: false, label: t("admin.programs.free"), hint: t("admin.programs.noTuition") },
+          { v: true, label: t("admin.programs.paid"), hint: t("admin.programs.setPrice") },
+        ].map((o) => (
+          <button
+            key={o.label}
+            type="button"
+            role="radio"
+            aria-checked={paid === o.v}
+            onClick={() => setPaid(o.v)}
+            className={`rounded-lg border p-3 text-left transition-colors ${paid === o.v ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:border-primary/40"}`}
+          >
+            <p className="text-sm font-medium">{o.label}</p>
+            <p className="text-xs text-muted-foreground">{o.hint}</p>
+          </button>
+        ))}
+      </div>
+
+      {paid && (
+        <>
+          <div className="grid grid-cols-[1fr_110px] gap-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="adminprograms-tuition-amount">{t("admin.programs.price")}</Label>
+              <Input id="adminprograms-tuition-amount" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="adminprograms-tuition-currency">{t("admin.programs.currency")}</Label>
+              <select
+                id="adminprograms-tuition-currency"
+                className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+              >
+                {CURRENCIES.map((c) => (
+                  <option key={c} value={c}>{c.toUpperCase()}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="adminprograms-pricing-note">{t("admin.programs.pricingNote")}</Label>
+            <Input id="adminprograms-pricing-note" maxLength={200} placeholder={t("admin.programs.pricingNotePlaceholder")} value={note} onChange={(e) => setNote(e.target.value)} />
+          </div>
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div>
+              <p className="text-sm font-medium">{t("admin.programs.allowFull")}</p>
+              <p className="text-xs text-muted-foreground">{t("admin.programs.allowFullHint")}</p>
+            </div>
+            <Switch checked={allowFull} onCheckedChange={setAllowFull} aria-label={t("admin.programs.allowFull")} />
+          </div>
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div>
+              <p className="text-sm font-medium">{t("admin.programs.allowInstallments")}</p>
+              <p className="text-xs text-muted-foreground">{t("admin.programs.allowInstallmentsHint")}</p>
+            </div>
+            <Switch checked={allowInstallments} onCheckedChange={setAllowInstallments} aria-label={t("admin.programs.allowInstallments")} />
+          </div>
+          {allowInstallments && (
+            <div className="space-y-1.5 pl-3 border-l-2">
+              <Label htmlFor="adminprograms-number-of-installments">{t("admin.programs.installmentCount")}</Label>
+              <Input id="adminprograms-number-of-installments" type="number" min="2" value={installmentCount} onChange={(e) => setInstallmentCount(e.target.value)} className="max-w-[120px]" />
+            </div>
+          )}
+        </>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {t("admin.programs.priceShownNote")}
+      </p>
+      <Button onClick={handleSave} disabled={saving} size="sm">
+        {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {t("admin.programs.savePrice")}
+      </Button>
+    </div>
+  );
+}
+
+/** Price shown in the Programs list; opens the price editor. */
+function ProgramPriceCell({ plan, onClick }: { plan: TuitionPlan | undefined; onClick: () => void }) {
+  const label = plan && plan.amountCents > 0 ? formatMoney(plan.amountCents, plan.currency) : t("admin.programs.free");
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex flex-col items-start rounded-md px-2 py-1 -mx-2 text-left hover:bg-muted"
+      aria-label={t("admin.programs.priceAria", { label })}
+    >
+      <span className={`text-sm font-medium ${plan && plan.amountCents > 0 ? "text-foreground" : "text-success"}`}>{label}</span>
+      {plan && plan.amountCents > 0 && plan.allowInstallments && (
+        <span className="text-[11px] text-muted-foreground">{plan.allowFullPayment ? t("admin.programs.orInstallments", { count: plan.installmentCount }) : t("admin.programs.installments", { count: plan.installmentCount })}</span>
+      )}
+      {plan?.pricingNote && <span className="text-[11px] text-muted-foreground line-clamp-1 max-w-[160px]">{plan.pricingNote}</span>}
+    </button>
+  );
+}
+
+function ProgramFormDialog({
+  mode,
+  program,
+  open,
+  onOpenChange,
+  onPriceSaved,
+}: {
+  mode: "create" | "edit";
+  program?: Program;
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  onPriceSaved?: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const createProgram = useCreateProgram();
+  const updateProgram = useUpdateProgram();
+
+  const [form, setForm] = useState<ProgramFormData>(() =>
+    program
+      ? {
+          name: program.name || "",
+          code: program.code || "",
+          level: program.level || "",
+          description: program.description || "",
+          isActive: program.isActive ?? true,
+        }
+      : defaultForm
+  );
+
+  const set = (key: keyof ProgramFormData, value: string | boolean) =>
+    setForm((f) => ({ ...f, [key]: value }));
+
+  const handleSubmit = () => {
+    if (!form.name.trim()) {
+      toast.error(t("admin.programs.nameRequired"));
+      return;
+    }
+
+    const payload = {
+      name: form.name,
+      code: form.code || undefined,
+      level: form.level || undefined,
+      description: form.description || undefined,
+      isActive: form.isActive,
+    };
+
+    if (mode === "create") {
+      createProgram.mutate(
+        { data: payload },
+        {
+          onSuccess: () => {
+            toast.success(t("admin.programs.created"));
+            queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
+            onOpenChange(false);
+            setForm(defaultForm);
+          },
+          onError: (err: any) => toast.error(err.message || t("admin.programs.createFailed")),
+        }
+      );
+    } else if (program) {
+      updateProgram.mutate(
+        { id: program.id, data: payload },
+        {
+          onSuccess: () => {
+            toast.success(t("admin.programs.updated"));
+            queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
+            onOpenChange(false);
+          },
+          onError: (err: any) => toast.error(err.message || t("admin.programs.updateFailed")),
+        }
+      );
+    }
+  };
+
+  const isPending = createProgram.isPending || updateProgram.isPending;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{mode === "create" ? t("admin.programs.createTitle") : t("admin.programs.editTitle")}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="adminprograms-program-name">{t("admin.programs.programName")}</Label>
+            <Input id="adminprograms-program-name"
+              placeholder={t("admin.programs.namePlaceholder")}
+              value={form.name}
+              onChange={(e) => set("name", e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="adminprograms-description">{t("admin.programs.description")}</Label>
+            <Textarea id="adminprograms-description"
+              placeholder={t("admin.programs.descriptionPlaceholder")}
+              rows={3}
+              value={form.description}
+              onChange={(e) => set("description", e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="adminprograms-program-code">{t("admin.programs.code")}</Label>
+            <Input id="adminprograms-program-code"
+              placeholder="BSN"
+              value={form.code}
+              onChange={(e) => set("code", e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="adminprograms-level">{t("admin.programs.level")}</Label>
+            <Input id="adminprograms-level"
+              placeholder={t("admin.programs.levelPlaceholder")}
+              value={form.level}
+              onChange={(e) => set("level", e.target.value)}
+            />
+          </div>
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div>
+              <p className="text-sm font-medium">{t("admin.programs.active")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("admin.programs.activeHint")}
+              </p>
+            </div>
+            <Switch checked={form.isActive} onCheckedChange={(v) => set("isActive", v)} />
+          </div>
+
+          {mode === "edit" && program && (
+            <>
+              <div className="space-y-2 pt-2 border-t">
+                <Label className="text-sm font-semibold">{t("admin.programs.enrolledStudents")}</Label>
+                <ProgramRosterTab programId={program.id} />
+              </div>
+              <div className="space-y-2 pt-2 border-t">
+                <Label className="text-sm font-semibold">{t("admin.programs.price")}</Label>
+                <ProgramTuitionTab programId={program.id} onSaved={onPriceSaved} />
+              </div>
+            </>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
+            {t("common.cancel")}
+          </Button>
+          <Button onClick={handleSubmit} disabled={isPending}>
+            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {mode === "create" ? t("admin.programs.createProgram") : t("admin.programs.saveChanges")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default function AdminPrograms() {
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editProgram, setEditProgram] = useState<Program | null>(null);
+  const [priceProgram, setPriceProgram] = useState<Program | null>(null);
+
+  // Every program plan for the school, to show each program's price in the list.
+  const { data: plans, refetch: refetchPlans } = useQuery<TuitionPlan[]>({
+    queryKey: ["program-tuition-plans"],
+    queryFn: async () => {
+      const res = await apiFetch("/api/tuition-plans");
+      if (!res.ok) return [];
+      const rows = await res.json();
+      return Array.isArray(rows) ? rows : [];
+    },
+  });
+  const planByProgram = new Map((plans ?? []).filter((p) => p.programId).map((p) => [p.programId as string, p]));
+
+  const { data: programs, isLoading } = useListPrograms();
+  const { data: courses } = useListCourses();
+  const updateArchive = useUpdateProgram();
+
+  const courseCountByProgram = (courses ?? []).reduce<Record<string, number>>((acc, c) => {
+    const pid = (c as any).programId as string | null;
+    if (pid) acc[pid] = (acc[pid] ?? 0) + 1;
+    return acc;
+  }, {});
+
+  const filtered = (programs ?? []).filter((p) =>
+    `${p.name} ${p.code}`.toLowerCase().includes(search.toLowerCase())
+  );
+
+  // Deleting: DeleteProgramDialog asks the API what deleting would do (empty
+  // -> at once; people/records -> password, then 10 days in Deleted programs).
+  const [toDelete, setToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [tab, setTab] = useState<"programs" | "deleted">("programs");
+  const { data: bin, refetch: refetchBin } = useDeletedPrograms();
+  const binCount = bin?.programs.length ?? 0;
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+
+  const refreshAll = () => {
+    queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
+    void refetchBin();
+  };
+
+  const onDeleted = (result: "deleted" | "scheduled") => {
+    const name = toDelete?.name ?? "";
+    setToDelete(null);
+    if (result === "scheduled") toast.success(t("admin.programs.del.scheduled", { name }));
+    else toast.success(t("admin.programs.deleted", { name }));
+    refreshAll();
+  };
+
+  const restore = async (p: DeletedProgram) => {
+    setRestoringId(p.id);
+    try {
+      await apiJson(`/api/programs/${p.id}/restore`, { method: "POST" });
+      toast.success(t("admin.programs.bin.restored", { name: p.name }));
+      refreshAll();
+    } catch (err: any) {
+      toast.error(err?.message || t("admin.programs.bin.restoreFailed"));
+    } finally {
+      setRestoringId(null);
+    }
+  };
+
+  const archiveProgram = (id: string, name: string) => {
+    updateArchive.mutate(
+      { id, data: { isActive: false } as any },
+      {
+        onSuccess: () => {
+          toast.success(t("admin.programs.archived", { name }));
+          setToDelete(null);
+          queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
+        },
+        onError: (err: any) => toast.error(err?.message || t("admin.programs.updateFailed")),
+      }
+    );
+  };
+
+  return (
+    <AdminLayout>
+      <BackLink href="/dashboard/admin" label={t("admin.programs.backToDashboard")} />
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1>{t("admin.programs.title")}</h1>
+            <p className="text-muted-foreground mt-0.5">
+              {t("admin.programs.subtitle")}
+            </p>
+          </div>
+          <Button onClick={() => setCreateOpen(true)} data-sq-action="new-program">
+            <Plus className="mr-2 h-4 w-4" />
+            {t("admin.programs.createProgram")}
+          </Button>
+        </div>
+
+        <Tabs value={tab} onValueChange={(v) => setTab(v as "programs" | "deleted")}>
+          <TabsList className="max-w-full overflow-x-auto justify-start">
+            <TabsTrigger value="programs">{t("admin.programs.tabPrograms")}</TabsTrigger>
+            <TabsTrigger value="deleted" data-testid="deleted-programs-tab">
+              {t("admin.programs.tabDeleted")}
+              {binCount > 0 && (
+                <span className="ml-1.5 rounded-full bg-destructive/10 text-destructive text-xs px-1.5 tabular-nums">{binCount}</span>
+              )}
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="deleted" className="mt-4">
+            <DeletedProgramsList onRestore={restore} restoringId={restoringId} />
+          </TabsContent>
+
+          <TabsContent value="programs" className="mt-4 space-y-6">
+        <div className="relative max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            className="pl-9"
+            placeholder={t("admin.programs.search")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-0">
+            {isLoading ? (
+              <div className="space-y-0 divide-y">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-4 p-4">
+                    <Skeleton className="h-10 w-10 rounded-xl" />
+                    <div className="flex-1">
+                      <Skeleton className="h-4 w-40 mb-1.5" />
+                      <Skeleton className="h-3 w-24" />
+                    </div>
+                    <Skeleton className="h-8 w-16" />
+                  </div>
+                ))}
+              </div>
+            ) : filtered.length === 0 ? (
+              <div className="text-center py-20 text-muted-foreground">
+                <Layers className="h-10 w-10 mx-auto mb-3 opacity-30" />
+                <p className="font-medium">{t("admin.programs.noneFound")}</p>
+                <p className="text-sm mt-1">
+                  {search ? t("admin.programs.tryDifferent") : t("admin.programs.createFirst")}
+                </p>
+                {!search && (
+                  <Button className="mt-4" size="sm" onClick={() => setCreateOpen(true)}>
+                    <Plus className="mr-2 h-4 w-4" /> {t("admin.programs.createProgram")}
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/30">
+                    <TableHead className="font-semibold">{t("admin.programs.colProgram")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.programs.colCodeLevel")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.programs.colCourses")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.programs.price")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.programs.colStatus")}</TableHead>
+                    <TableHead className="font-semibold text-right">{t("admin.programs.colActions")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((program) => (
+                    <TableRow key={program.id} className="hover:bg-muted/30">
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                            <Layers className="h-4 w-4 text-primary" />
+                          </div>
+                          <div>
+                            <p className="font-medium text-foreground text-sm">{program.name}</p>
+                            {program.description && (
+                              <p className="text-xs text-muted-foreground line-clamp-1 max-w-xs">
+                                {program.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {program.code && (
+                            <Badge variant="outline" className="text-xs font-mono">
+                              {program.code}
+                            </Badge>
+                          )}
+                          {program.level && (
+                            <span className="text-xs text-muted-foreground">{program.level}</span>
+                          )}
+                          {!program.code && !program.level && (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                          <BookOpen className="h-3.5 w-3.5" />
+                          <span>{courseCountByProgram[program.id] ?? 0}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <ProgramPriceCell plan={planByProgram.get(program.id)} onClick={() => setPriceProgram(program)} />
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          className={
+                            program.isActive
+                              ? "bg-success/10 text-success border-success/30 border"
+                              : "bg-muted text-muted-foreground border-border border"
+                          }
+                        >
+                          {program.isActive ? t("admin.programs.active") : t("admin.programs.inactive")}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0"
+                            aria-label={t("admin.programs.editLabel", { name: program.name })}
+                            onClick={() => setEditProgram(program)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/20"
+                            aria-label={t("admin.programs.deleteLabel", { name: program.name })}
+                            onClick={() => setToDelete({ id: program.id, name: program.name })}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+
+      <ProgramFormDialog mode="create" open={createOpen} onOpenChange={setCreateOpen} />
+
+      {editProgram && (
+        <ProgramFormDialog
+          mode="edit"
+          program={editProgram}
+          open={!!editProgram}
+          onOpenChange={(v) => {
+            if (!v) setEditProgram(null);
+          }}
+          onPriceSaved={() => refetchPlans()}
+        />
+      )}
+
+      <Dialog open={!!priceProgram} onOpenChange={(v) => { if (!v) setPriceProgram(null); }}>
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{t("admin.programs.priceTitle", { name: priceProgram?.name })}</DialogTitle>
+          </DialogHeader>
+          {priceProgram && (
+            <ProgramTuitionTab
+              programId={priceProgram.id}
+              onSaved={() => {
+                refetchPlans();
+                setPriceProgram(null);
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+      <DeleteProgramDialog
+        program={toDelete}
+        onClose={() => setToDelete(null)}
+        onDone={onDeleted}
+        onArchive={archiveProgram}
+      />
+    </AdminLayout>
+  );
+}

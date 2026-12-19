@@ -1,0 +1,76 @@
+# Tests
+
+## Real-stack security suites (`tests/realstack`)
+
+The API uses Supabase's service role, so every route does its own
+authorization and the database does not protect it. These suites run the
+**real** API (built from this checkout, real supabase-js, real token
+checks) against a **real** Postgres 16 database with every migration applied
+and real PostgREST in front of it, through a small Supabase-shaped gateway.
+Only outgoing e-mail, PDF parsing and the logger are stubbed.
+
+```bash
+pnpm install
+pnpm test:security                 # every suite (CI runs exactly this)
+tests/realstack/run.sh rc tenant   # some suites
+RS_SKIP_SETUP=1 tests/realstack/run.sh join   # reuse the database from the last run
+node tests/realstack/suites/tenant/run.mjs "teacher card"   # one check (after a run built the app)
+```
+
+### What you need
+
+| | default | |
+|---|---|---|
+| Postgres 16 | `PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres` (+ `PGPASSWORD`) | a socket directory works for `PGHOST` |
+| test database | `RS_DB=sq_realstack` | dropped and re-created by every run |
+| PostgREST 12.2.3 | `POSTGREST_BIN=postgrest` (on `PATH`) | listens on `RS_PGRST_PORT=54721` |
+| in-process gateways | random port in `RS_GW_PORT_BASE=57100` … +800 | |
+| `psql`, `curl`, Node 22 | | |
+
+Use your own `RS_DB` and ports when several people (or sessions) share one
+Postgres cluster: a run truncates every table of its database before each check.
+
+### Suites
+
+| suite | checks |
+|---|---|
+| `rc` | the release-candidate audit findings (each failed before its fix), the platform-supervisor sweep (every route as a supervisor with only the default permission), supervisor revoke/suspend timing, the multi-school member sweep and the orphan sweep (accounts with a role but no school) over every GET route, account states, races |
+| `join` | apply-first join: codes, guest applications, status links, approval, invitations, open sign-up, multi-school apply |
+| `delete-users`, `delete-errors` | who may delete whom; the real cause of a failed delete reaches the admin |
+| `rls` | direct PostgREST with the anon key and user JWTs: table reads/writes per role, privilege escalation, rpc reachability, forged JWT |
+| `attacks` | attack simulation: forged tokens, IDOR, injection, SSRF, XSS in e-mails, rate limits, headers |
+| `tenant` | the shared tenant check with the **awkward accounts**: a person with several roles across two schools, a parent of a child in another school, a platform supervisor with only default permissions, an account with a role but no school; a write sweep and a cross-tenant GET sweep |
+
+`suites/seed-core.mjs` is the common world: schools Alpha (`sA`) and Beta
+(`sB`), their admins, teachers, students and parents, courses and enrolments.
+A check seeds it afresh; alias ids (`"sA"`, `"s1"`) become fresh uuids, and
+`call(method, path, "s1", body)` signs a real JWT for that user.
+
+### Pieces
+
+| file | what |
+|---|---|
+| `config.mjs` | every connection setting, from the environment |
+| `setup-db.sh` | fresh database: `bootstrap.sql`, then the root migrations in `order.txt`, then `verify-migrations.sql` (all rows true). Fails when a root `*.sql` file is missing from `order.txt`. |
+| `bootstrap.sql` | the Supabase base: roles, `auth.users`, `auth.uid()`, `storage`, `realtime`, default grants |
+| `run.sh` | the entry point: database, PostgREST, routes list, app bundle, suites, summary (exit 1 on any failure) |
+| `gateway.mjs` | `/rest/v1` → PostgREST, a small GoTrue on `auth.users` (`/auth/v1`), metadata-only `/storage/v1` |
+| `build-app.mjs`, `stubs/` | bundles `artifacts/api-server/src/app.ts` with e-mail/PDF/logger stubbed |
+| `harness.mjs`, `realctx.mjs` | seeding, `db.<table>` access, `call()`, `check()` |
+| `gen-routes.mjs` | `routes.txt`, the route list the sweeps walk |
+
+Logs: `tests/realstack/logs/<suite>.out` (and `<suite>.app.log` for the API's own log).
+
+### Adding to it
+
+* A new route is not done until the awkward accounts in `suites/tenant` have tried it.
+* A new root migration goes into `order.txt` (setup fails otherwise) and gets a row in `verify-migrations.sql`.
+* Keep checks independent: each one starts from the seed.
+
+## Static checks (run in CI)
+
+* `node artifacts/api-server/scripts/tenant-check.mjs` — a person's school or role must come from `src/lib/tenant.ts`, not their profile row.
+* `node artifacts/api-server/scripts/unused-routes-check.mjs` — no API route the web app never calls (allow-list for webhooks, cron, health), and no web app call to a route that doesn't exist.
+* `node scripts/typecheck-baseline.mjs`, `node scripts/verify-coverage-check.mjs`, the i18n / help / SOP / video-link checks.
+
+`.github/workflows/checks.yml` runs all of it on every push and pull request.

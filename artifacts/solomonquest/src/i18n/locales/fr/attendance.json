@@ -1,0 +1,126 @@
+{
+  "status": { "present": "Présent", "late": "En retard", "absent": "Absent", "excused": "Excusé", "unmarked": "Non noté" },
+  "source": { "teacher": "Noté par l'enseignant", "self": "Pointage de l'élève", "call": "A rejoint l'appel", "video": "A rejoint le cours en direct" },
+  "hint": {
+    "checkedIn": "Pointé à {{time}}",
+    "joinedCall": "A rejoint l'appel à {{time}}",
+    "joinedLive": "A rejoint le cours en direct à {{time}}",
+    "rejoined_one": "Connecté {{count}} fois, dernière à {{time}}",
+    "rejoined_other": "Connecté {{count}} fois, dernière à {{time}}",
+    "markedBy": "Noté par {{name}} à {{time}}",
+    "marked": "Noté à {{time}}"
+  },
+  "page": {
+    "title": "Présences",
+    "description": "Faites l'appel d'une séance. Chaque choix est enregistré automatiquement.",
+    "course": "Cours",
+    "selectCourse": "Choisissez un cours",
+    "date": "Date de la séance",
+    "today": "Aujourd'hui",
+    "prevDay": "Jour précédent",
+    "nextDay": "Jour suivant",
+    "loadError": "Impossible de charger l'appel",
+    "noCourses": "Aucun cours pour lequel faire l'appel",
+    "noCoursesDesc": "Les cours que vous enseignez (ou, pour les administrateurs, ceux de l'école) apparaissent ici.",
+    "noStudents": "Aucun élève inscrit",
+    "noStudentsDesc": "Les élèves apparaissent ici une fois inscrits au cours.",
+    "rollLabel": "Élèves",
+    "definition": "Présent et en retard comptent comme présence. Les absences excusées sont exclues du taux, et les jours non notés ne comptent pas."
+  },
+  "tabs": { "roll": "Appel", "summary": "Résumé", "changes": "Modifications" },
+  "markAll": "Tout le monde présent",
+  "markRest_one": "Marquer {{count}} autre élève présent",
+  "markRest_other": "Marquer les {{count}} autres présents",
+  "clearMark": "Effacer",
+  "note": {
+    "toggle": "Remarque pour {{name}}",
+    "label": "Remarque pour {{name}}",
+    "placeholder": "Ajouter une remarque (ex. parti plus tôt, parent a appelé)",
+    "needsStatus": "Notez d'abord l'élève, puis ajoutez une remarque"
+  },
+  "save": {
+    "autosave": "Les modifications sont enregistrées automatiquement",
+    "saving": "Enregistrement…",
+    "saved": "Toutes les modifications sont enregistrées",
+    "savedAt": "Toutes les modifications enregistrées à {{time}}",
+    "error_one": "{{count}} modification n'a pas encore pu être enregistrée. Elle est conservée sur cet appareil et sera renvoyée.",
+    "error_other": "{{count}} modifications n'ont pas encore pu être enregistrées. Elles sont conservées sur cet appareil et seront renvoyées.",
+    "retry": "Réessayer",
+    "pendingRow": "(enregistrement)"
+  },
+  "session": {
+    "todayTitle": "Séance d'aujourd'hui",
+    "onDate": "Séance du {{date}}",
+    "startsAt": "début à {{time}}",
+    "inSession": "en cours",
+    "notScheduled": "aucune séance prévue",
+    "lateAfter": "Les élèves qui arrivent après {{time}} ({{minutes}} min de tolérance) sont notés en retard automatiquement.",
+    "autoCapture": "Les élèves qui pointent, rejoignent le cours en direct ou l'appel du chat du cours sont notés présents automatiquement. Votre choix l'emporte toujours.",
+    "start": "Démarrer la séance du jour",
+    "started": "Séance démarrée. Les élèves peuvent maintenant pointer."
+  },
+  "schedule": {
+    "button": "Horaire hebdomadaire",
+    "title": "Horaire hebdomadaire des cours",
+    "desc": "Ces jours-là, on vous rappellera de faire l'appel et les élèves pourront pointer.",
+    "days": "Jours de cours",
+    "time": "Heure de début",
+    "tz": "Fuseau horaire : {{tz}}",
+    "saved": "Horaire enregistré",
+    "failed": "Impossible d'enregistrer l'horaire"
+  },
+  "summary": {
+    "title": "Présences par élève",
+    "definition": "Taux = (présents + retards) ÷ séances notées, hors absences excusées. Alerte sous {{target}} % ou après {{streak}} absences d'affilée.",
+    "export": "Exporter en CSV",
+    "exportFailed": "Impossible d'exporter les présences",
+    "noneYet": "Aucune présence enregistrée pour l'instant.",
+    "overall": "Présence de la classe : {{percent}} % sur {{sessions}} séances.",
+    "counts": "{{present}} présents · {{late}} retards · {{absent}} absences · {{excused}} excusées",
+    "streak_one": "{{count}} absence d'affilée",
+    "streak_other": "{{count}} absences d'affilée",
+    "sessions": "Séances",
+    "sessionCounts": "{{marked}}/{{total}} notés · {{present}} présents · {{absent}} absents"
+  },
+  "changes": {
+    "title": "Modifications du {{date}}",
+    "none": "Aucune modification enregistrée pour ce jour.",
+    "by": "{{name}} · {{time}}",
+    "auto": "{{source}} · {{time}}"
+  },
+  "card": {
+    "title": "Faire l'appel",
+    "subtitle_one": "{{count}} cours a lieu aujourd'hui",
+    "subtitle_other": "{{count}} cours ont lieu aujourd'hui",
+    "take": "Faire l'appel",
+    "review": "Revoir",
+    "progress": "{{marked}} sur {{total}} notés",
+    "done": "Terminé · {{present}} sur {{total}} présents",
+    "noStudents": "Aucun élève inscrit",
+    "live": "En direct",
+    "none": "Aucun cours prévu aujourd'hui.",
+    "noneCourse": "Ce cours n'a pas de séance aujourd'hui.",
+    "anyway": "Faire l'appel quand même"
+  },
+  "history": {
+    "title": "Présences",
+    "none": "Aucune présence enregistrée pour l'instant.",
+    "overall": "{{percent}} % de présence · {{present}} présents, {{late}} retards, {{absent}} absences, {{excused}} excusées",
+    "empty": "Aucune séance notée pour l'instant.",
+    "showAll": "Tout afficher ({{count}})",
+    "showLess": "Afficher moins"
+  },
+  "risk": {
+    "ruleAbsences": "Absences d'affilée",
+    "ruleAbsencesText_one": "{{count}}+ absence d'affilée dans un cours",
+    "ruleAbsencesText_other": "{{count}}+ absences d'affilée dans un cours",
+    "maxAbsences": "Absences d'affilée",
+    "graceMinutes": "Retard après (minutes)",
+    "graceHint": "Arriver aussi longtemps après le début de la séance compte comme un retard. Par défaut : 10.",
+    "flagAbsences_one": "{{count}} absence d'affilée",
+    "flagAbsences_other": "{{count}} absences d'affilée",
+    "flagAbsencesCourse_one": "{{count}} absence d'affilée ({{course}})",
+    "flagAbsencesCourse_other": "{{count}} absences d'affilée ({{course}})"
+  },
+  "parent": { "rate": "{{percent}} % de présence" }
+}

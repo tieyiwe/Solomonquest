@@ -1,4 +1,5 @@
 import nodemailer, { Transporter } from 'nodemailer';
+import { bcp47, has, t, DEFAULT_LOCALE, type Locale } from '../i18n/core';
 
 let transporter: Transporter | null = null;
 
@@ -28,14 +29,33 @@ function getTransporter(): Transporter | null {
 
 const FROM = process.env.SMTP_FROM ?? 'SolomonQuest <solomonquest@tilogics.com>';
 
-const PRIMARY = '#1a1a2e';
-const ACCENT = '#e94560';
+// Brand colors (match the web app theme). PRIMARY = midnight navy hsl(222 44% 14%).
+// ACCENT = the champagne gold, deepened to #84602a so white button text on it
+// passes WCAG AA (5.7:1); the UI gold #c9a054 is too light for white text.
+const PRIMARY = '#141d33';
+const ACCENT = '#84602a';
 
-function baseLayout(
+// Every template below interpolates user-controlled text (names, school and
+// course titles, forum topic titles, broadcast messages, notification
+// bodies) into HTML. Unescaped, anyone who could set e.g. their name or a
+// forum topic title could inject links/markup into emails sent under the
+// platform's From address (phishing). Each exported sender escapes its
+// inputs AFTER building the plain-text subject line.
+export function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function baseLayout(
   title: string,
   body: string,
-  options?: { confetti?: boolean; headerTitle?: string; headerLogoUrl?: string }
+  options?: { confetti?: boolean; headerTitle?: string; headerLogoUrl?: string; locale?: Locale }
 ): string {
+  const l = options?.locale ?? DEFAULT_LOCALE;
   const confettiRow = options?.confetti
     ? `
           <!-- Confetti -->
@@ -46,11 +66,29 @@ function baseLayout(
           </tr>`
     : "";
 
+  // headerTitle is expected to arrive already HTML-escaped (callers escape
+  // schoolName before passing it). The logo URL is raw school-controlled
+  // data, so only allow http(s) and escape it for the attribute context.
   const headerTitle = options?.headerTitle ?? "SolomonQuest";
-  const headerContent = options?.headerLogoUrl
+  const headerLogoUrl =
+    options?.headerLogoUrl && /^https?:\/\//i.test(options.headerLogoUrl)
+      ? escapeHtml(options.headerLogoUrl)
+      : undefined;
+  // Platform emails (no school branding) use the SolomonQuest wordmark image,
+  // served by the web app at /email-header-logo.png. Only when APP_URL is set,
+  // so a missing or wrong domain can't produce a broken image; the alt text
+  // keeps the name readable when a mail client blocks images.
+  const appUrl = (process.env.APP_URL ?? process.env.FRONTEND_URL ?? "").replace(/\/+$/, "");
+  const platformLogo =
+    !headerLogoUrl && !options?.headerTitle && /^https?:\/\//i.test(appUrl)
+      ? `<img src="${escapeHtml(`${appUrl}/email-header-logo.png`)}" alt="SolomonQuest" width="224" height="40" style="width:224px;height:40px;display:inline-block;border:0;" />`
+      : null;
+  const headerContent = platformLogo
+    ? platformLogo
+    : headerLogoUrl
     ? `<table cellpadding="0" cellspacing="0"><tr>
         <td style="padding-right:12px;vertical-align:middle;">
-          <img src="${options.headerLogoUrl}" alt="${headerTitle}" height="36" style="height:36px;max-width:120px;display:block;object-fit:contain;" />
+          <img src="${headerLogoUrl}" alt="${headerTitle}" height="36" style="height:36px;max-width:120px;display:block;object-fit:contain;" />
         </td>
         <td style="vertical-align:middle;">
           <p style="margin:0;color:#ffffff;font-size:22px;font-weight:bold;letter-spacing:1px;">${headerTitle}</p>
@@ -59,11 +97,11 @@ function baseLayout(
     : `<p style="margin:0;color:#ffffff;font-size:22px;font-weight:bold;letter-spacing:1px;">${headerTitle}</p>`;
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${bcp47(l)}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${title}</title>
+  <title>${escapeHtml(title)}</title>
 </head>
 <body style="margin:0;padding:0;background:#f4f4f4;font-family:Arial,Helvetica,sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4;padding:32px 0;">
@@ -86,8 +124,8 @@ function baseLayout(
           <tr>
             <td style="background:#f9f9f9;padding:20px 40px;border-top:1px solid #eeeeee;">
               <p style="margin:0;color:#999999;font-size:12px;text-align:center;">
-                &copy; ${new Date().getFullYear()} SolomonQuest &mdash; Tilogics. All rights reserved.<br/>
-                You are receiving this email because of activity on your SolomonQuest account.
+                &copy; ${new Date().getFullYear()} SolomonQuest &mdash; Tilogics. ${t(l, 'email.footer.rights')}<br/>
+                ${t(l, 'email.footer.reason')}
               </p>
             </td>
           </tr>
@@ -111,20 +149,76 @@ function paragraph(text: string): string {
   return `<p style="margin:0 0 12px;color:#444444;font-size:15px;line-height:1.6;">${text}</p>`;
 }
 
+// Translation helpers. Catalog text is ours and inserted as-is; every value
+// interpolated into it is escaped by the caller first (escapeHtml), exactly
+// as before.
+const strong = (html: string) => `<strong>${html}</strong>`;
+
+/** "Hi <strong>Name</strong>," or, with no name, "Hi <strong>there</strong>," (en) / a nameless greeting. */
+function greeting(l: Locale, nameHtml: string | null | undefined): string {
+  if (nameHtml) return t(l, 'email.hi', { name: strong(nameHtml) });
+  return l === 'en' ? 'Hi <strong>there</strong>,' : t(l, 'email.hi_anon');
+}
+
+/** Role name for display ("Teacher"); unknown roles are capitalised as before. Plain text. */
+function roleName(l: Locale, role: string): string {
+  const key = `common.role.${role.toLowerCase()}`;
+  return has(l, key) ? t(l, key) : role.charAt(0).toUpperCase() + role.slice(1);
+}
+
 async function send(to: string, subject: string, html: string): Promise<void> {
-  const t = getTransporter();
-  if (!t) return;
+  const tr = getTransporter();
+  if (!tr) return;
 
   try {
-    await t.sendMail({ from: FROM, to, subject, html });
+    await tr.sendMail({ from: FROM, to, subject, html });
   } catch (err) {
-    console.error(`[email] Failed to send email to ${to} (subject: "${subject}"):`, err);
+    // Recipient domain only: full addresses and subjects (names, grades)
+    // don't belong in the logs.
+    const domain = String(to).split("@").pop() ?? "?";
+    const reason = err instanceof Error ? err.message.replace(/[^\s<>"']+@[^\s<>"']+/g, "<address>") : "unknown error";
+    console.error(`[email] Failed to send an email to a ${domain} address: ${reason}`);
   }
+}
+
+/**
+ * Sends one already-rendered email and THROWS on failure (unlike `send`,
+ * which logs and swallows), so the parent digest can count failures in its
+ * send history. A missing SMTP config is also an error here; callers check
+ * isSmtpConfigured() first.
+ */
+export async function sendRenderedEmail(to: string, subject: string, html: string): Promise<void> {
+  const tr = getTransporter();
+  if (!tr) throw new Error("SMTP is not configured");
+  await tr.sendMail({ from: FROM, to, subject, html });
+}
+
+export function isSmtpConfigured(): boolean {
+  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+}
+
+// Used by Super Admin -> Platform Settings' "Send test email" button so an
+// admin can confirm SMTP creds actually work without digging through
+// server logs. Throws (rather than swallowing, like `send` does) so the
+// route can report the real error back to the UI.
+export async function sendTestEmail(to: string, locale: Locale = DEFAULT_LOCALE): Promise<void> {
+  const l = locale;
+  const tr = getTransporter();
+  if (!tr) {
+    throw new Error("SMTP is not configured (missing SMTP_HOST/SMTP_USER/SMTP_PASS)");
+  }
+  const body = `
+    ${heading(t(l, 'email.smtp_test.heading'))}
+    ${paragraph(t(l, 'email.smtp_test.body'))}
+  `;
+  await tr.sendMail({ from: FROM, to, subject: t(l, 'email.smtp_test.subject'), html: baseLayout(t(l, 'email.smtp_test.heading'), body, { locale: l }) });
 }
 
 // ─── 1. Teacher Invite ───────────────────────────────────────────────────────
 
 export interface TeacherInviteParams {
+  /** Recipient language (default English). */
+  locale?: Locale;
   to: string;
   schoolName: string;
   schoolLogoUrl?: string;
@@ -140,32 +234,38 @@ export async function sendTeacherInvite({
   inviterName,
   inviteUrl,
   role = 'teacher',
+  locale: l = DEFAULT_LOCALE,
 }: TeacherInviteParams): Promise<void> {
-  const subject = `You've been invited to join ${schoolName} on SolomonQuest`;
-  const roleLabel = role.charAt(0).toUpperCase() + role.slice(1);
+  const subject = t(l, 'email.teacher_invite.subject', { school: schoolName });
+  schoolName = escapeHtml(schoolName);
+  inviterName = escapeHtml(inviterName);
+  inviteUrl = escapeHtml(inviteUrl);
+  const roleLabel = escapeHtml(roleName(l, role));
 
   const body = `
-    ${heading(`You've been invited to join ${schoolName}!`)}
-    ${paragraph(`<strong>${inviterName}</strong> has invited you to join <strong>${schoolName}</strong> as a <strong>${roleLabel}</strong> on SolomonQuest.`)}
-    ${paragraph('SolomonQuest is a modern learning management system that makes it easy to manage courses, engage students, and track progress.')}
-    ${paragraph('Click the button below to accept your invitation and create your account:')}
+    ${heading(t(l, 'email.invite.heading', { school: schoolName }))}
+    ${paragraph(t(l, 'email.teacher_invite.intro', { inviter: strong(inviterName), school: strong(schoolName), role: strong(roleLabel) }))}
+    ${paragraph(t(l, 'email.teacher_invite.about'))}
+    ${paragraph(t(l, 'email.teacher_invite.cta_intro'))}
     <div style="text-align:center;margin:32px 0;">
-      <a href="${inviteUrl}" style="display:inline-block;padding:16px 40px;background:${ACCENT};color:#ffffff;text-decoration:none;border-radius:6px;font-size:16px;font-weight:bold;letter-spacing:0.3px;">Accept Invitation</a>
+      <a href="${inviteUrl}" style="display:inline-block;padding:16px 40px;background:${ACCENT};color:#ffffff;text-decoration:none;border-radius:6px;font-size:16px;font-weight:bold;letter-spacing:0.3px;">${t(l, 'email.invite.accept')}</a>
     </div>
     <div style="margin:24px 0;padding:16px;background:#fff8e1;border-left:4px solid #f59e0b;border-radius:0 4px 4px 0;">
       <p style="margin:0;color:#444444;font-size:13px;">
-        <strong>This invitation expires in 7 days.</strong> After that, you'll need to request a new one from your administrator.
+        <strong>${t(l, 'email.invite.expires', { count: 7 })}</strong> ${t(l, 'email.invite.expires_after')}
       </p>
     </div>
-    ${paragraph(`<span style="color:#999999;font-size:13px;">If you didn't expect this invitation, you can ignore this email — no account will be created without your action.</span>`)}
+    ${paragraph(`<span style="color:#999999;font-size:13px;">${t(l, 'email.teacher_invite.ignore')}</span>`)}
   `;
 
-  await send(to, subject, baseLayout(subject, body, { confetti: true, headerTitle: schoolName, headerLogoUrl: schoolLogoUrl }));
+  await send(to, subject, baseLayout(subject, body, { confetti: true, headerTitle: schoolName, headerLogoUrl: schoolLogoUrl, locale: l }));
 }
 
 // ─── 2. Course Assignment Notification ───────────────────────────────────────
 
 export interface CourseAssignmentParams {
+  /** Recipient language (default English). */
+  locale?: Locale;
   to: string;
   teacherName: string;
   courseTitle: string;
@@ -177,38 +277,46 @@ export async function sendCourseAssignmentNotification({
   teacherName,
   courseTitle,
   schoolName,
+  locale: l = DEFAULT_LOCALE,
 }: CourseAssignmentParams): Promise<void> {
-  const subject = `You've been assigned to teach ${courseTitle}`;
+  const subject = t(l, 'email.course_assignment.subject', { course: courseTitle });
+  teacherName = escapeHtml(teacherName);
+  courseTitle = escapeHtml(courseTitle);
+  schoolName = escapeHtml(schoolName);
 
   const body = `
-    ${heading('New Course Assignment')}
-    ${paragraph(`Hi <strong>${teacherName}</strong>,`)}
-    ${paragraph(`You have been assigned to teach <strong>${courseTitle}</strong> at <strong>${schoolName}</strong> on SolomonQuest.`)}
-    ${paragraph('You can now access the course dashboard to upload resources, manage assignments, and engage with your students.')}
+    ${heading(t(l, 'email.course_assignment.heading'))}
+    ${paragraph(greeting(l, teacherName))}
+    ${paragraph(t(l, 'email.course_assignment.body', { course: strong(courseTitle), school: strong(schoolName) }))}
+    ${paragraph(t(l, 'email.course_assignment.body2'))}
     <table width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;border:1px solid #e8e8e8;border-radius:6px;overflow:hidden;">
       <tr style="background:#f9f9f9;">
-        <td style="padding:12px 16px;color:#666666;font-size:13px;font-weight:bold;width:40%;">Course</td>
+        <td style="padding:12px 16px;color:#666666;font-size:13px;font-weight:bold;width:40%;">${t(l, 'email.label.course')}</td>
         <td style="padding:12px 16px;color:#333333;font-size:13px;">${courseTitle}</td>
       </tr>
       <tr>
-        <td style="padding:12px 16px;color:#666666;font-size:13px;font-weight:bold;">School</td>
+        <td style="padding:12px 16px;color:#666666;font-size:13px;font-weight:bold;">${t(l, 'email.label.school')}</td>
         <td style="padding:12px 16px;color:#333333;font-size:13px;">${schoolName}</td>
       </tr>
     </table>
-    ${paragraph('Log in to your SolomonQuest account to get started.')}
+    ${paragraph(t(l, 'email.course_assignment.outro'))}
   `;
 
-  await send(to, subject, baseLayout(subject, body));
+  await send(to, subject, baseLayout(subject, body, { locale: l }));
 }
 
 // ─── 3. Application Status Update ────────────────────────────────────────────
 
 export interface ApplicationStatusParams {
+  /** Recipient language (default English). */
+  locale?: Locale;
   to: string;
   studentName: string;
   schoolName: string;
   status: string;
   reason?: string;
+  /** A guest applicant's private status page (apply-first-join.sql). */
+  statusUrl?: string;
 }
 
 export async function sendApplicationStatusUpdate({
@@ -217,10 +325,18 @@ export async function sendApplicationStatusUpdate({
   schoolName,
   status,
   reason,
+  statusUrl,
+  locale: l = DEFAULT_LOCALE,
 }: ApplicationStatusParams): Promise<void> {
-  const subject = `Your application to ${schoolName} has been updated`;
+  const subject = t(l, 'email.application.subject', { school: schoolName });
+  studentName = escapeHtml(studentName);
+  schoolName = escapeHtml(schoolName);
+  reason = reason ? escapeHtml(reason) : reason;
 
-  const statusUpper = status.toUpperCase();
+  const statusKey = `email.application.status.${status.toLowerCase()}`;
+  const statusUpper = escapeHtml(
+    l !== 'en' && has(l, statusKey) ? t(l, statusKey).toLocaleUpperCase(bcp47(l)) : status.toUpperCase()
+  );
   const isApproved = /approved|accepted/i.test(status);
   const isRejected = /rejected|declined|denied/i.test(status);
 
@@ -234,28 +350,98 @@ export async function sendApplicationStatusUpdate({
 
   const reasonBlock = reason
     ? `<div style="margin:16px 0;padding:16px;background:#fff3f3;border-left:4px solid #ef4444;border-radius:0 4px 4px 0;">
-        <p style="margin:0;color:#666666;font-size:13px;font-weight:bold;">Reason provided:</p>
+        <p style="margin:0;color:#666666;font-size:13px;font-weight:bold;">${t(l, 'email.application.reason')}</p>
         <p style="margin:6px 0 0;color:#444444;font-size:14px;">${reason}</p>
       </div>`
     : '';
 
   const body = `
-    ${heading(`Application Update: ${schoolName}`)}
-    ${paragraph(`Hi <strong>${studentName}</strong>,`)}
-    ${paragraph(`Your application to <strong>${schoolName}</strong> on SolomonQuest has been reviewed and updated.`)}
-    <p style="margin:8px 0 4px;color:#666666;font-size:13px;">Status:</p>
+    ${heading(t(l, 'email.application.heading', { school: schoolName }))}
+    ${paragraph(greeting(l, studentName))}
+    ${paragraph(t(l, 'email.application.body', { school: strong(schoolName) }))}
+    <p style="margin:8px 0 4px;color:#666666;font-size:13px;">${t(l, 'email.application.status_label')}</p>
     ${statusBadge}
     ${reasonBlock}
-    ${isApproved ? paragraph('Welcome aboard! You can now log in to SolomonQuest and access your courses.') : ''}
-    ${paragraph('If you have any questions, please contact your school administrator.')}
+    ${isApproved ? paragraph(t(l, 'email.application.welcome')) : ''}
+    ${statusUrl ? `${paragraph(t(l, 'email.application.status_link_intro'))}<div style="text-align:center;margin-bottom:16px;">${button(escapeHtml(statusUrl), t(l, 'email.application.view_status'))}</div>` : ''}
+    ${paragraph(t(l, 'email.application.questions'))}
   `;
 
-  await send(to, subject, baseLayout(subject, body));
+  await send(to, subject, baseLayout(subject, body, { locale: l }));
+}
+
+// ─── 3b. Applying without an account (apply-first-join.sql) ─────────────────
+
+export interface ApplicationCodeParams {
+  locale?: Locale;
+  to: string;
+  code: string;
+  schoolName: string;
+  expiresInMinutes: number;
+}
+
+/** The 6-digit code that confirms a guest applicant's email. Throws when it can't be sent. */
+export async function sendApplicationCodeEmail({ to, code, schoolName, expiresInMinutes, locale: l = DEFAULT_LOCALE }: ApplicationCodeParams): Promise<void> {
+  const tr = getTransporter();
+  if (!tr) throw new Error("Email is not set up on this platform (SMTP is not configured)");
+  const subject = t(l, 'email.apply_code.subject', { code, school: schoolName });
+  const school = escapeHtml(schoolName);
+  const body = `
+    ${heading(t(l, 'email.apply_code.heading'))}
+    ${paragraph(t(l, 'email.apply_code.body', { school: strong(school) }))}
+    <div style="margin:24px 0;text-align:center;">
+      <span style="display:inline-block;padding:14px 28px;background:#f4f1ea;border:1px solid #e4dccb;border-radius:8px;font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:bold;letter-spacing:8px;color:${PRIMARY};">${escapeHtml(code)}</span>
+    </div>
+    ${paragraph(t(l, 'email.apply_code.expires', { minutes: String(expiresInMinutes) }))}
+    ${paragraph(t(l, 'email.apply_code.ignore'))}
+  `;
+  const text = [
+    t(l, 'email.apply_code.heading'),
+    '',
+    t(l, 'email.apply_code.body', { school: schoolName }),
+    '',
+    code,
+    '',
+    t(l, 'email.apply_code.expires', { minutes: String(expiresInMinutes) }),
+    t(l, 'email.apply_code.ignore'),
+  ].join('\n');
+  await tr.sendMail({ from: FROM, to, subject, html: baseLayout(subject, body, { locale: l }), text });
+}
+
+export interface ApplicationReceivedParams {
+  locale?: Locale;
+  to: string;
+  studentName: string;
+  schoolName: string;
+  statusUrl: string;
+  /** Set when the school charges an application fee that is still due, e.g. "$25.00". */
+  feeAmount?: string | null;
+}
+
+/** "We received your application" with the private status link (guest applicants). */
+export async function sendApplicationReceivedEmail({ to, studentName, schoolName, statusUrl, feeAmount, locale: l = DEFAULT_LOCALE }: ApplicationReceivedParams): Promise<void> {
+  const subject = t(l, 'email.application_received.subject', { school: schoolName });
+  const school = escapeHtml(schoolName);
+  const body = `
+    ${heading(t(l, 'email.application_received.heading'))}
+    ${paragraph(greeting(l, studentName ? escapeHtml(studentName) : null))}
+    ${paragraph(t(l, 'email.application_received.body', { school: strong(school) }))}
+    ${feeAmount ? paragraph(t(l, 'email.application_received.fee', { amount: strong(escapeHtml(feeAmount)) })) : ''}
+    ${paragraph(t(l, 'email.application_received.status_intro'))}
+    <div style="text-align:center;margin-bottom:20px;">${button(escapeHtml(statusUrl), t(l, 'email.application_received.button'))}</div>
+    ${paragraph(t(l, 'email.application_received.no_account'))}
+    <div style="margin-top:20px;padding:14px 16px;background:#fff8e1;border-left:4px solid #f59e0b;border-radius:0 4px 4px 0;">
+      <p style="margin:0;color:#444444;font-size:13px;">${t(l, 'email.application_received.private')}</p>
+    </div>
+  `;
+  await send(to, subject, baseLayout(subject, body, { locale: l, headerTitle: school }));
 }
 
 // ─── 4. Password Reset ───────────────────────────────────────────────────────
 
 export interface PasswordResetParams {
+  /** Recipient language (default English). */
+  locale?: Locale;
   to: string;
   resetUrl: string;
 }
@@ -263,27 +449,30 @@ export interface PasswordResetParams {
 export async function sendPasswordResetEmail({
   to,
   resetUrl,
+  locale: l = DEFAULT_LOCALE,
 }: PasswordResetParams): Promise<void> {
-  const subject = 'Reset your SolomonQuest password';
+  const subject = t(l, 'email.password_reset.subject');
 
   const body = `
-    ${heading('Password Reset Request')}
-    ${paragraph('We received a request to reset the password for your SolomonQuest account.')}
-    ${paragraph('Click the button below to choose a new password:')}
-    <div style="text-align:center;">${button(resetUrl, 'Reset Password')}</div>
+    ${heading(t(l, 'email.password_reset.heading'))}
+    ${paragraph(t(l, 'email.password_reset.body'))}
+    ${paragraph(t(l, 'email.password_reset.cta_intro'))}
+    <div style="text-align:center;">${button(escapeHtml(resetUrl), t(l, 'email.password_reset.button'))}</div>
     <div style="margin-top:28px;padding:16px;background:#fff8e1;border-left:4px solid #f59e0b;border-radius:0 4px 4px 0;">
       <p style="margin:0;color:#444444;font-size:13px;">
-        <strong>Note:</strong> This link will expire in <strong>1 hour</strong>. If you did not request a password reset, please ignore this email &mdash; your password will not change.
+        <strong>${t(l, 'email.password_reset.note_label')}</strong> ${t(l, 'email.password_reset.note', { duration: strong(t(l, 'email.password_reset.one_hour')) })}
       </p>
     </div>
   `;
 
-  await send(to, subject, baseLayout(subject, body));
+  await send(to, subject, baseLayout(subject, body, { locale: l }));
 }
 
 // ─── 5. Resource Notification ─────────────────────────────────────────────────
 
 export interface ResourceNotificationParams {
+  /** Recipient language (default English). */
+  locale?: Locale;
   to: string;
   studentName: string;
   courseTitle: string;
@@ -297,40 +486,49 @@ export async function sendResourceNotification({
   courseTitle,
   resourceTitle,
   resourceType,
+  locale: l = DEFAULT_LOCALE,
 }: ResourceNotificationParams): Promise<void> {
-  const subject = `New resource added to ${courseTitle}`;
+  const subject = t(l, 'email.resource.subject', { course: courseTitle });
+  studentName = escapeHtml(studentName);
+  courseTitle = escapeHtml(courseTitle);
+  resourceTitle = escapeHtml(resourceTitle);
 
-  const typeLabel = resourceType.charAt(0).toUpperCase() + resourceType.slice(1).toLowerCase();
+  const typeKey = `email.resource.type.${resourceType.toLowerCase()}`;
+  const typeLabel = escapeHtml(
+    l !== 'en' && has(l, typeKey) ? t(l, typeKey) : resourceType.charAt(0).toUpperCase() + resourceType.slice(1).toLowerCase()
+  );
 
   const body = `
-    ${heading('New Course Resource Available')}
-    ${paragraph(`Hi <strong>${studentName}</strong>,`)}
-    ${paragraph(`A new resource has been added to your course <strong>${courseTitle}</strong>:`)}
+    ${heading(t(l, 'email.resource.heading'))}
+    ${paragraph(greeting(l, studentName))}
+    ${paragraph(t(l, 'email.resource.body', { course: strong(courseTitle) }))}
     <table width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;border:1px solid #e8e8e8;border-radius:6px;overflow:hidden;">
       <tr style="background:#f9f9f9;">
-        <td style="padding:12px 16px;color:#666666;font-size:13px;font-weight:bold;width:40%;">Resource</td>
+        <td style="padding:12px 16px;color:#666666;font-size:13px;font-weight:bold;width:40%;">${t(l, 'email.label.resource')}</td>
         <td style="padding:12px 16px;color:#333333;font-size:13px;">${resourceTitle}</td>
       </tr>
       <tr>
-        <td style="padding:12px 16px;color:#666666;font-size:13px;font-weight:bold;">Type</td>
+        <td style="padding:12px 16px;color:#666666;font-size:13px;font-weight:bold;">${t(l, 'email.label.type')}</td>
         <td style="padding:12px 16px;">
           <span style="display:inline-block;padding:3px 10px;background:${PRIMARY};color:#ffffff;border-radius:12px;font-size:12px;">${typeLabel}</span>
         </td>
       </tr>
       <tr style="background:#f9f9f9;">
-        <td style="padding:12px 16px;color:#666666;font-size:13px;font-weight:bold;">Course</td>
+        <td style="padding:12px 16px;color:#666666;font-size:13px;font-weight:bold;">${t(l, 'email.label.course')}</td>
         <td style="padding:12px 16px;color:#333333;font-size:13px;">${courseTitle}</td>
       </tr>
     </table>
-    ${paragraph('Log in to SolomonQuest to view this resource.')}
+    ${paragraph(t(l, 'email.resource.outro'))}
   `;
 
-  await send(to, subject, baseLayout(subject, body));
+  await send(to, subject, baseLayout(subject, body, { locale: l }));
 }
 
 // ─── 6. Forum Notification ───────────────────────────────────────────────────
 
 export interface ForumNotificationParams {
+  /** Recipient language (default English). */
+  locale?: Locale;
   to: string;
   userName: string;
   topicTitle: string;
@@ -342,32 +540,36 @@ export async function sendForumNotification({
   userName,
   topicTitle,
   notificationType,
+  locale: l = DEFAULT_LOCALE,
 }: ForumNotificationParams): Promise<void> {
   const isComment = notificationType === 'comment';
   const subject = isComment
-    ? `Someone commented on your topic: ${topicTitle}`
-    : `Someone reacted to your topic: ${topicTitle}`;
+    ? t(l, 'email.forum.subject_comment', { topic: topicTitle })
+    : t(l, 'email.forum.subject_reaction', { topic: topicTitle });
+  userName = escapeHtml(userName);
+  topicTitle = escapeHtml(topicTitle);
 
-  const actionLabel = isComment ? 'left a comment on' : 'reacted to';
   const icon = isComment ? '&#128172;' : '&#128077;';
 
   const body = `
-    ${heading(`Forum Activity on Your Topic`)}
-    ${paragraph(`Hi <strong>${userName}</strong>,`)}
-    ${paragraph(`Someone ${actionLabel} your forum topic: <strong>${topicTitle}</strong>. ${icon}`)}
-    ${paragraph('Log in to SolomonQuest to see the latest activity on your topic and continue the conversation.')}
+    ${heading(t(l, 'email.forum.heading'))}
+    ${paragraph(greeting(l, userName))}
+    ${paragraph(`${t(l, isComment ? 'email.forum.body_comment' : 'email.forum.body_reaction', { topic: strong(topicTitle) })} ${icon}`)}
+    ${paragraph(t(l, 'email.forum.outro'))}
     <div style="margin:20px 0;padding:16px;background:#f0f4ff;border-left:4px solid ${PRIMARY};border-radius:0 4px 4px 0;">
       <p style="margin:0;color:#444444;font-size:14px;font-style:italic;">"${topicTitle}"</p>
     </div>
-    ${paragraph(`<span style="color:#999999;font-size:13px;">You are receiving this notification because you posted this topic. You can manage your notification preferences in your account settings.</span>`)}
+    ${paragraph(`<span style="color:#999999;font-size:13px;">${t(l, 'email.forum.why')}</span>`)}
   `;
 
-  await send(to, subject, baseLayout(subject, body));
+  await send(to, subject, baseLayout(subject, body, { locale: l }));
 }
 
 // ─── 7. Welcome Email ─────────────────────────────────────────────────────────
 
 export interface WelcomeEmailParams {
+  /** Recipient language (default English). */
+  locale?: Locale;
   to: string;
   firstName: string;
   schoolName?: string;
@@ -381,15 +583,19 @@ export async function sendWelcomeEmail({
   schoolName,
   role = 'student',
   loginUrl,
+  locale: l = DEFAULT_LOCALE,
 }: WelcomeEmailParams): Promise<void> {
-  const roleLabel = role.charAt(0).toUpperCase() + role.slice(1);
-  const subject = `Welcome to SolomonQuest${schoolName ? ` — ${schoolName}` : ''}! 🎉`;
+  const roleLabel = escapeHtml(roleName(l, role));
+  const subject = schoolName ? t(l, 'email.welcome.subject_school', { school: schoolName }) : t(l, 'email.welcome.subject');
+  firstName = escapeHtml(firstName);
+  schoolName = schoolName ? escapeHtml(schoolName) : schoolName;
+  loginUrl = escapeHtml(loginUrl);
 
   const featureRows = [
-    ['📚', 'Courses', 'Access all your enrolled courses and learning materials in one place.'],
-    ['📝', 'Assignments', 'Submit assignments and track your progress effortlessly.'],
-    ['💬', 'Forum', 'Connect with peers and teachers through the school community forum.'],
-    ['🔔', 'Notifications', 'Stay updated with real-time alerts for grades and announcements.'],
+    ['📚', t(l, 'email.welcome.feature.courses.title'), t(l, 'email.welcome.feature.courses.desc')],
+    ['📝', t(l, 'email.welcome.feature.assignments.title'), t(l, 'email.welcome.feature.assignments.desc')],
+    ['💬', t(l, 'email.welcome.feature.forum.title'), t(l, 'email.welcome.feature.forum.desc')],
+    ['🔔', t(l, 'email.welcome.feature.notifications.title'), t(l, 'email.welcome.feature.notifications.desc')],
   ];
 
   const featuresHtml = featureRows.map(([icon, title, desc]) => `
@@ -403,29 +609,37 @@ export async function sendWelcomeEmail({
   `).join('');
 
   const body = `
-    ${heading(`Welcome to SolomonQuest, ${firstName}! 🎉`)}
-    ${schoolName ? paragraph(`You've successfully joined <strong>${schoolName}</strong> as a <strong>${roleLabel}</strong>. We're thrilled to have you on board.`) : paragraph(`Your SolomonQuest account is ready. Welcome aboard!`)}
-    ${paragraph('Here\'s what you can do on SolomonQuest:')}
+    ${heading(
+      firstName
+        ? t(l, 'email.welcome.heading', { name: firstName })
+        : l === 'en'
+        ? t(l, 'email.welcome.heading', { name: 'there' })
+        : t(l, 'email.welcome.heading_anon')
+    )}
+    ${schoolName ? paragraph(t(l, 'email.welcome.joined', { school: strong(schoolName), role: strong(roleLabel) })) : paragraph(t(l, 'email.welcome.ready'))}
+    ${paragraph(t(l, 'email.welcome.what_you_can_do'))}
     <table width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;">
       ${featuresHtml}
     </table>
     <div style="text-align:center;margin:32px 0;">
-      <a href="${loginUrl}" style="display:inline-block;padding:16px 40px;background:${PRIMARY};color:#ffffff;text-decoration:none;border-radius:6px;font-size:16px;font-weight:bold;letter-spacing:0.3px;">Go to My Dashboard &rarr;</a>
+      <a href="${loginUrl}" style="display:inline-block;padding:16px 40px;background:${PRIMARY};color:#ffffff;text-decoration:none;border-radius:6px;font-size:16px;font-weight:bold;letter-spacing:0.3px;">${t(l, 'email.welcome.button')} &rarr;</a>
     </div>
     <div style="margin:24px 0;padding:16px;background:#f0f4ff;border-left:4px solid ${PRIMARY};border-radius:0 4px 4px 0;">
       <p style="margin:0;color:#444444;font-size:13px;">
-        <strong>Need help?</strong> Visit the Help Center inside SolomonQuest or reach out to your school administrator.
+        <strong>${t(l, 'email.welcome.help_title')}</strong> ${t(l, 'email.welcome.help')}
       </p>
     </div>
-    ${paragraph('<span style="color:#999999;font-size:13px;">If you didn\'t create this account, please contact us immediately.</span>')}
+    ${paragraph(`<span style="color:#999999;font-size:13px;">${t(l, 'email.welcome.not_you')}</span>`)}
   `;
 
-  await send(to, subject, baseLayout(subject, body));
+  await send(to, subject, baseLayout(subject, body, { locale: l }));
 }
 
 // ─── 8. Enhanced Invitation (with step-by-step accept flow) ──────────────────
 
 export interface EnhancedInviteParams {
+  /** Recipient language (default English). */
+  locale?: Locale;
   to: string;
   schoolName: string;
   schoolLogoUrl?: string;
@@ -443,14 +657,18 @@ export async function sendEnhancedInvite({
   inviteUrl,
   role = 'teacher',
   expiresInDays = 7,
+  locale: l = DEFAULT_LOCALE,
 }: EnhancedInviteParams): Promise<void> {
-  const roleLabel = role.charAt(0).toUpperCase() + role.slice(1);
-  const subject = `You're invited to join ${schoolName} on SolomonQuest`;
+  const roleLabel = escapeHtml(roleName(l, role));
+  const subject = t(l, 'email.invite.subject', { school: schoolName });
+  schoolName = escapeHtml(schoolName);
+  inviterName = escapeHtml(inviterName);
+  inviteUrl = escapeHtml(inviteUrl);
 
   const steps = [
-    ['1', 'Click the button below', `You'll be taken to SolomonQuest to set up your account.`],
-    ['2', 'Create your password', 'Choose a secure password for your new account.'],
-    ['3', 'Access your dashboard', `You'll land directly in your ${roleLabel} dashboard, ready to go.`],
+    ['1', t(l, 'email.invite.step1.title'), t(l, 'email.invite.step1.desc')],
+    ['2', t(l, 'email.invite.step2.title'), t(l, 'email.invite.step2.desc')],
+    ['3', t(l, 'email.invite.step3.title'), t(l, 'email.invite.step3.desc', { role: roleLabel })],
   ];
 
   const stepsHtml = steps.map(([num, title, desc]) => `
@@ -466,30 +684,32 @@ export async function sendEnhancedInvite({
   `).join('');
 
   const body = `
-    ${heading(`You've been invited to join ${schoolName}!`)}
-    ${paragraph(`<strong>${inviterName}</strong> has invited you to join <strong>${schoolName}</strong> on SolomonQuest as a <strong>${roleLabel}</strong>.`)}
-    ${paragraph('SolomonQuest is a modern learning management system for managing courses, assignments, and student engagement.')}
-    <p style="margin:20px 0 8px;color:${PRIMARY};font-size:15px;font-weight:bold;">How to get started in 3 steps:</p>
+    ${heading(t(l, 'email.invite.heading', { school: schoolName }))}
+    ${paragraph(t(l, 'email.invite.intro', { inviter: strong(inviterName), school: strong(schoolName), role: strong(roleLabel) }))}
+    ${paragraph(t(l, 'email.invite.about'))}
+    <p style="margin:20px 0 8px;color:${PRIMARY};font-size:15px;font-weight:bold;">${t(l, 'email.invite.steps_title')}</p>
     <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
       ${stepsHtml}
     </table>
     <div style="text-align:center;margin:32px 0;">
-      <a href="${inviteUrl}" style="display:inline-block;padding:16px 40px;background:${ACCENT};color:#ffffff;text-decoration:none;border-radius:6px;font-size:16px;font-weight:bold;letter-spacing:0.3px;">Accept Invitation &rarr;</a>
+      <a href="${inviteUrl}" style="display:inline-block;padding:16px 40px;background:${ACCENT};color:#ffffff;text-decoration:none;border-radius:6px;font-size:16px;font-weight:bold;letter-spacing:0.3px;">${t(l, 'email.invite.accept')} &rarr;</a>
     </div>
     <div style="margin:24px 0;padding:16px;background:#fff8e1;border-left:4px solid #f59e0b;border-radius:0 4px 4px 0;">
       <p style="margin:0;color:#444444;font-size:13px;">
-        <strong>This invitation expires in ${expiresInDays} days.</strong> After that, you'll need to request a new one from your administrator.
+        <strong>${t(l, 'email.invite.expires', { count: expiresInDays })}</strong> ${t(l, 'email.invite.expires_after')}
       </p>
     </div>
-    ${paragraph('<span style="color:#999999;font-size:13px;">If you weren\'t expecting this invitation, you can safely ignore this email. No account will be created without your action.</span>')}
+    ${paragraph(`<span style="color:#999999;font-size:13px;">${t(l, 'email.invite.ignore')}</span>`)}
   `;
 
-  await send(to, subject, baseLayout(subject, body, { confetti: true, headerTitle: schoolName, headerLogoUrl: schoolLogoUrl }));
+  await send(to, subject, baseLayout(subject, body, { confetti: true, headerTitle: schoolName, headerLogoUrl: schoolLogoUrl, locale: l }));
 }
 
 // ─── 9. Broadcast Message ─────────────────────────────────────────────────────
 
 export interface BroadcastEmailParams {
+  /** Recipient language (default English). */
+  locale?: Locale;
   to: string;
   recipientName: string;
   subject: string;
@@ -505,17 +725,106 @@ export async function sendBroadcastEmail({
   message,
   senderName,
   schoolName,
+  locale: l = DEFAULT_LOCALE,
 }: BroadcastEmailParams): Promise<void> {
   const body = `
-    ${heading(subject)}
-    ${paragraph(`Hi <strong>${recipientName}</strong>,`)}
-    ${paragraph(message.replace(/\n/g, '<br/>'))}
+    ${heading(escapeHtml(subject))}
+    ${paragraph(greeting(l, escapeHtml(recipientName)))}
+    ${paragraph(escapeHtml(message).replace(/\n/g, '<br/>'))}
     <div style="margin:24px 0;padding:16px;background:#f0f4ff;border-left:4px solid ${PRIMARY};border-radius:0 4px 4px 0;">
       <p style="margin:0;color:#666666;font-size:13px;">
-        Sent by <strong>${senderName}</strong> via ${schoolName} on SolomonQuest.
+        ${t(l, 'email.broadcast.sent_by', { sender: strong(escapeHtml(senderName)), school: escapeHtml(schoolName) })}
       </p>
     </div>
   `;
 
-  await send(to, subject, baseLayout(subject, body));
+  await send(to, subject, baseLayout(subject, body, { locale: l }));
+}
+
+// ─── 10. Generic Notification (fallback for any notifications row) ───────────
+// Used by lib/notifications.ts so any notification type (new chat message,
+// grade posted, etc.) can reach a user even when they're offline / the app
+// tab isn't open, without needing a bespoke template per event type.
+
+export interface GenericNotificationEmailParams {
+  /** Recipient language (default English). */
+  locale?: Locale;
+  to: string;
+  recipientName: string;
+  title: string;
+  body: string;
+  link?: string | null;
+  appUrl: string;
+}
+
+export async function sendGenericNotificationEmail({
+  to,
+  recipientName,
+  title,
+  body: message,
+  link,
+  appUrl,
+  locale: l = DEFAULT_LOCALE,
+}: GenericNotificationEmailParams): Promise<void> {
+  const url = link ? `${appUrl}${link}` : appUrl;
+  const body = `
+    ${heading(escapeHtml(title))}
+    ${paragraph(greeting(l, escapeHtml(recipientName)))}
+    ${paragraph(escapeHtml(message).replace(/\n/g, '<br/>'))}
+    ${button(escapeHtml(url), t(l, 'email.notification.button'))}
+  `;
+
+  await send(to, title, baseLayout(title, body, { locale: l }));
+}
+
+// baseLayout and escapeHtml (exported above) are also used by templates kept
+// in their own files, e.g. lib/admissionEmail.ts.
+
+/**
+ * Like `send`, but reports failure instead of swallowing it, for emails whose
+ * delivery the UI tracks (the admission congratulations email shows
+ * "could not be sent" with a Resend button; tuition reminders and receipts
+ * report sent / failed counts).
+ */
+export async function sendEmailOrThrow(to: string, subject: string, html: string, text?: string): Promise<void> {
+  const tr = getTransporter();
+  if (!tr) throw new Error("Email is not set up on this platform (SMTP is not configured)");
+  await tr.sendMail({ from: FROM, to, subject, html, ...(text ? { text } : {}) });
+}
+
+/** Alias kept for the tuition ledger code. */
+export const sendEmailStrict = sendEmailOrThrow;
+
+// ─── Platform supervisor invitation ───────────────────────────────────────────
+
+export interface PlatformInviteParams {
+  locale?: Locale;
+  to: string;
+  inviterName: string;
+  /** A one-time password set-up link (new account) or the sign-in page (existing account). */
+  url: string;
+  kind: 'set_up' | 'sign_in';
+  expiresInHours?: number;
+}
+
+/** Sent by Platform team > Invite supervisor (routes/platform-team.ts). Throws when it can't be sent. */
+export async function sendPlatformSupervisorInvite({
+  to,
+  inviterName,
+  url,
+  kind,
+  expiresInHours = 24,
+  locale: l = DEFAULT_LOCALE,
+}: PlatformInviteParams): Promise<void> {
+  const subject = t(l, 'email.platform_invite.subject');
+  const safeUrl = escapeHtml(url);
+  const body = `
+    ${heading(t(l, 'email.platform_invite.heading'))}
+    ${paragraph(t(l, 'email.platform_invite.intro', { inviter: strong(escapeHtml(inviterName)), role: strong(escapeHtml(t(l, 'email.platform_invite.role'))) }))}
+    ${paragraph(t(l, kind === 'set_up' ? 'email.platform_invite.set_up_intro' : 'email.platform_invite.sign_in_intro'))}
+    <div style="text-align:center;">${button(safeUrl, t(l, kind === 'set_up' ? 'email.platform_invite.set_up_button' : 'email.platform_invite.sign_in_button'))}</div>
+    ${kind === 'set_up' ? paragraph(`<span style="color:#666666;font-size:13px;">${t(l, 'email.platform_invite.expires', { hours: String(expiresInHours) })}</span>`) : ''}
+    ${paragraph(`<span style="color:#999999;font-size:13px;">${t(l, 'email.platform_invite.ignore')}</span>`)}
+  `;
+  await sendEmailOrThrow(to, subject, baseLayout(subject, body, { locale: l }));
 }

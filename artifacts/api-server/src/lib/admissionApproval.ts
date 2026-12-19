@@ -1,0 +1,778 @@
+import type Stripe from "stripe";
+import { supabaseAdmin } from "./supabase";
+import { logger } from "./logger";
+import { enrollStudentInCourse } from "./enrollment";
+import { upsertMembership } from "./memberships";
+import { invalidateCachedProfile } from "./profileCache";
+import { isFeatureEnabled } from "./featureFlags";
+import { escapeHtml, sendEmailOrThrow } from "./email";
+import { logPlatformAction } from "./auditLog";
+import { recipientLocale, recipientLocales, t } from "../i18n";
+import { renderAdmissionEmail, type RenderedEmail } from "./admissionEmail";
+import {
+  applyProgramOverride,
+  detailsFromRow,
+  evaluateApplicationFeeSession,
+  type AdmissionDetails,
+  type AdmissionProfilePlan,
+  type NextStep,
+  type SchoolFeeConfig,
+} from "./admissions";
+import { ensureProgramTuitionPayment, type EnsureTuitionResult, type PlanRow, type TuitionRepo } from "./programTuition";
+import { ensureRegistrationCharge } from "./enrollmentCharges";
+import { syncStudentStatuses } from "./tuitionLedger";
+
+/**
+ * Database-side admissions work: what happens when an application is
+ * approved (enrolment, tuition, the congratulations email, the bell
+ * notification) and when Stripe reports an application fee paid. The rules
+ * themselves live in ./admissions.ts and ./programTuition.ts.
+ */
+
+export const APP_URL = (process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com").replace(/\/+$/, "");
+
+// ─── Settings loaders ────────────────────────────────────────────────────────
+
+/** The school's admission settings row, or null (never configured, or the migration hasn't run). */
+export async function loadSchoolAdmissionSettings(schoolId: string): Promise<Record<string, unknown> | null> {
+  const { data, error } = await supabaseAdmin
+    .from("school_admission_settings")
+    .select("*")
+    .eq("school_id", schoolId)
+    .maybeSingle();
+  if (error) {
+    logger.warn({ err: error }, "[admissions] could not read school_admission_settings (run admissions-pricing.sql?)");
+    return null;
+  }
+  return (data as Record<string, unknown>) ?? null;
+}
+
+export async function loadProgramOverride(programId: string | null | undefined, schoolId: string): Promise<Record<string, unknown> | null> {
+  if (!programId) return null;
+  const { data, error } = await supabaseAdmin
+    .from("program_admission_settings")
+    .select("*")
+    .eq("program_id", programId)
+    .eq("school_id", schoolId)
+    .maybeSingle();
+  if (error) return null;
+  return (data as Record<string, unknown>) ?? null;
+}
+
+export function feeConfigFromRow(row: Record<string, unknown> | null): SchoolFeeConfig | null {
+  if (!row) return null;
+  return {
+    enabled: row.application_fee_enabled === true,
+    amountCents: Number(row.application_fee_cents ?? 0),
+    currency: String(row.application_fee_currency ?? "usd"),
+  };
+}
+
+export async function loadProgramPlan(schoolId: string, programId: string): Promise<PlanRow | null> {
+  const { data } = await supabaseAdmin
+    .from("tuition_plans")
+    .select("*")
+    .eq("school_id", schoolId)
+    .eq("program_id", programId)
+    .maybeSingle();
+  return (data as PlanRow | null) ?? null;
+}
+
+export async function loadCoursePlan(schoolId: string, courseId: string): Promise<PlanRow | null> {
+  const { data } = await supabaseAdmin
+    .from("tuition_plans")
+    .select("*")
+    .eq("school_id", schoolId)
+    .eq("course_id", courseId)
+    .maybeSingle();
+  return (data as PlanRow | null) ?? null;
+}
+
+// Ids from our own rows; checked anyway since they go into a PostgREST or() filter.
+const ID_RE = /^[A-Za-z0-9_-]+$/;
+
+export const supabaseTuitionRepo: TuitionRepo = {
+  findProgramPlan: loadProgramPlan,
+  findCoursePlan: loadCoursePlan,
+  async findPayment(studentId, planId, scope) {
+    // Same plan, or the same program / course under an earlier plan (a
+    // replaced plan must not bill an enrolled student twice).
+    const ors = [`tuition_plan_id.eq.${planId}`];
+    if (scope?.programId && ID_RE.test(scope.programId)) ors.push(`program_id.eq.${scope.programId}`);
+    else if (scope?.courseId && ID_RE.test(scope.courseId)) ors.push(`course_id.eq.${scope.courseId}`);
+    const { data } = await supabaseAdmin
+      .from("tuition_payments")
+      .select("id, amount_cents, currency")
+      .eq("student_id", studentId)
+      .or(ors.join(","))
+      .neq("status", "failed")
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    return (data as { id: string; amount_cents: number; currency: string | null } | null) ?? null;
+  },
+  async insertPayment(row) {
+    const { data, error } = await supabaseAdmin.from("tuition_payments").insert(row).select("id").single();
+    if (error) logger.error({ err: error }, "[admissions] failed to create tuition payment");
+    return (data as { id: string } | null) ?? null;
+  },
+  async insertInstallments(rows) {
+    const { error } = await supabaseAdmin.from("tuition_installments").insert(rows);
+    if (error) logger.error({ err: error }, "[admissions] failed to create tuition installments");
+    return !error;
+  },
+  async deletePayment(id) {
+    await supabaseAdmin.from("tuition_payments").delete().eq("id", id);
+  },
+};
+
+// ─── Congratulations email ──────────────────────────────────────────────────
+
+function overrideFromRow(row: Record<string, unknown> | null): { congratsMessage: string | null; nextSteps: NextStep[] | null } | null {
+  if (!row) return null;
+  return {
+    congratsMessage: (row.congrats_message as string | null) ?? null,
+    nextSteps: Array.isArray(row.next_steps) ? (row.next_steps as NextStep[]) : null,
+  };
+}
+
+/** The details used for one program: the school's, with that program's overrides on top. */
+export async function effectiveDetails(schoolId: string, programId: string | null | undefined): Promise<AdmissionDetails> {
+  const [settings, override] = await Promise.all([loadSchoolAdmissionSettings(schoolId), loadProgramOverride(programId, schoolId)]);
+  return applyProgramOverride(detailsFromRow(settings), overrideFromRow(override));
+}
+
+// ─── The account link in the email (the invitation) ─────────────────────────
+
+/** Where an admitted student lands once signed in (their school's student dashboard). */
+export const STUDENT_HOME = "/dashboard/student";
+
+/**
+ * How long a password set-up link lasts. Supabase sets this ("Email OTP
+ * expiration", 1 hour by default, at most 24); set ACCOUNT_LINK_EXPIRY_HOURS
+ * to the same value so the email states it correctly.
+ */
+export const ACCOUNT_LINK_EXPIRY_HOURS = Math.min(24 * 7, Math.max(1, Math.round(Number(process.env.ACCOUNT_LINK_EXPIRY_HOURS) || 1)));
+
+export function signInUrl(): string {
+  return `${APP_URL}/auth/login?redirect=${encodeURIComponent(STUDENT_HOME)}`;
+}
+
+/** The sign-in page opened on "Forgot password?": always works, never expires. */
+export function newLinkUrl(): string {
+  return `${APP_URL}/auth/login?reset=1&redirect=${encodeURIComponent(STUDENT_HOME)}`;
+}
+
+export interface AccountLink {
+  kind: "sign_in" | "set_up";
+  url: string;
+  /** set_up only: where to get a new link once this one expires. */
+  fallbackUrl: string | null;
+  expiresInHours: number | null;
+  /** Set when a set-up link was needed but couldn't be made (the sign-in link is used instead). */
+  warning?: string;
+}
+
+const signInLink = (warning?: string): AccountLink => ({
+  kind: "sign_in",
+  url: signInUrl(),
+  fallbackUrl: null,
+  expiresInHours: null,
+  ...(warning ? { warning } : {}),
+});
+
+/**
+ * The account step for an applicant. Someone who has signed in before with a
+ * confirmed email gets "Go to your student dashboard" (the sign-in page,
+ * which then opens their dashboard). Someone who never signed in, or whose
+ * email isn't confirmed (an account made for them, by invite or magic link),
+ * gets a one-time Supabase recovery link to choose a password; opening it
+ * also confirms their email. It lands on /auth/reset-password, which sends
+ * them on to their student dashboard.
+ *
+ * Generating a recovery link replaces any earlier one for that account, so
+ * each call (approval, Resend, Copy link) makes the previous link stop
+ * working. `allowSetUp: false` never makes one (sign-in link only).
+ */
+export async function accountLinkFor(applicantId: string, email: string, opts: { allowSetUp?: boolean } = {}): Promise<AccountLink> {
+  type AuthInfo = { email?: string | null; email_confirmed_at?: string | null; last_sign_in_at?: string | null };
+  let authUser = null as AuthInfo | null;
+  try {
+    const { data, error } = await supabaseAdmin.auth.admin.getUserById(applicantId);
+    if (error) throw error;
+    authUser = (data?.user as unknown as AuthInfo | null) ?? null;
+  } catch (err) {
+    logger.warn({ err }, "[admissions] could not check the applicant's sign-in state; using the sign-in link");
+    return signInLink();
+  }
+  if (!authUser) return signInLink();
+  const needsSetUp = !authUser.email_confirmed_at || !authUser.last_sign_in_at;
+  if (!needsSetUp || opts.allowSetUp === false) return signInLink();
+
+  try {
+    const { data, error } = await supabaseAdmin.auth.admin.generateLink({
+      type: "recovery",
+      email: authUser.email || email,
+      options: { redirectTo: `${APP_URL}/auth/reset-password?next=${encodeURIComponent(STUDENT_HOME)}` },
+    });
+    if (error) throw error;
+    const url = data?.properties?.action_link;
+    if (!url || !/^https:\/\//i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)[:/]/i.test(url)) throw new Error("Supabase returned no usable link");
+    return { kind: "set_up", url, fallbackUrl: newLinkUrl(), expiresInHours: ACCOUNT_LINK_EXPIRY_HOURS };
+  } catch (err: any) {
+    logger.error({ err }, "[admissions] could not create a password set-up link; using the sign-in link");
+    return signInLink(`Could not create a password set-up link (${String(err?.message ?? err).slice(0, 200)}). The student was sent the sign-in link; they can use "Forgot password?" there.`);
+  }
+}
+
+// ─── Congratulations email ──────────────────────────────────────────────────
+
+export interface CongratsEmailResult {
+  status: "sent" | "failed";
+  error?: string;
+  sentAt?: string;
+  /** Where it went (or would have gone). */
+  to?: string | null;
+  /** The language it was written in. */
+  locale?: string;
+  /** The account step it carried. */
+  accountKind?: "sign_in" | "set_up";
+  /** e.g. a set-up link couldn't be made, so the sign-in link was sent. */
+  warning?: string;
+}
+
+interface BuiltEmail {
+  rendered: RenderedEmail;
+  to: string | null;
+  locale: string;
+  account: AccountLink;
+}
+
+/** The courses an application is about: the ones picked, else the program's. */
+async function applicationCourseIds(app: Record<string, unknown>): Promise<string[]> {
+  const { data: selections } = await supabaseAdmin
+    .from("application_course_selections")
+    .select("course_id")
+    .eq("application_id", app.id as string);
+  const ids = (selections ?? []).map((s) => s.course_id as string);
+  if (ids.length === 0 && app.program_id) {
+    const { data: programCourses } = await supabaseAdmin
+      .from("courses")
+      .select("id")
+      .eq("program_id", app.program_id as string)
+      .eq("school_id", app.school_id as string);
+    return (programCourses ?? []).map((c) => c.id as string);
+  }
+  return ids;
+}
+
+/** The earliest current or upcoming term the application's courses belong to. */
+async function termFor(schoolId: string, courseIds: string[]): Promise<{ name: string; startDate: string | null } | null> {
+  if (courseIds.length === 0) return null;
+  try {
+    const { data: courses, error } = await supabaseAdmin.from("courses").select("term_id").eq("school_id", schoolId).in("id", courseIds);
+    if (error) return null;
+    const termIds = Array.from(new Set((courses ?? []).map((c) => (c as { term_id?: string | null }).term_id).filter(Boolean))) as string[];
+    if (termIds.length === 0) return null;
+    const { data: terms } = await supabaseAdmin
+      .from("terms")
+      .select("name, start_date, status")
+      .eq("school_id", schoolId)
+      .in("id", termIds)
+      .order("start_date", { ascending: true });
+    const current = (terms ?? []).filter((x) => x.status === "active" || x.status === "upcoming");
+    const term = current[0] ?? null;
+    return term ? { name: term.name as string, startDate: (term.start_date as string | null) ?? null } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Builds the email for an approved application. `account: "preview"` never
+ * creates a sign-in credential: it shows the step the student got, with a
+ * link that is safe to display.
+ */
+async function buildCongratsEmail(app: Record<string, unknown>, opts: { account?: AccountLink | "preview" } = {}): Promise<BuiltEmail> {
+  const schoolId = app.school_id as string;
+  const programId = (app.program_id as string | null) ?? null;
+
+  const [{ data: profile }, locale, { data: school }, { data: program }, details, plan, courseIds] = await Promise.all([
+    supabaseAdmin.from("profiles").select("id, email, first_name, last_name").eq("id", app.applicant_id as string).maybeSingle(),
+    recipientLocale(app.applicant_id as string),
+    supabaseAdmin.from("schools").select("name, logo_url").eq("id", schoolId).maybeSingle(),
+    programId
+      ? supabaseAdmin.from("programs").select("name").eq("id", programId).maybeSingle()
+      : Promise.resolve({ data: null as { name: string } | null }),
+    effectiveDetails(schoolId, programId),
+    programId ? loadProgramPlan(schoolId, programId) : Promise.resolve(null),
+    applicationCourseIds(app),
+  ]);
+  const term = await termFor(schoolId, courseIds);
+
+  // Empty name: the template greets them without one, in their language.
+  const studentName = profile ? [profile.first_name, profile.last_name].filter(Boolean).join(" ") : "";
+  const email = ((profile?.email as string | null) ?? "").trim() || null;
+
+  let tuition: Parameters<typeof renderAdmissionEmail>[0]["tuition"] = null;
+  if (plan && plan.amount_cents > 0) {
+    tuition = {
+      amountCents: plan.amount_cents,
+      currency: plan.currency || "usd",
+      installmentCount: plan.allow_full_payment || !plan.allow_installments ? 1 : plan.installment_count,
+      pricingNote: ((plan as unknown as Record<string, unknown>).pricing_note as string | null) ?? null,
+      url: `${APP_URL}/dashboard/student/tuition`,
+    };
+  }
+
+  let account: AccountLink;
+  if (opts.account === "preview") {
+    const kind = app.congrats_email_account_kind === "set_up" ? "set_up" : "sign_in";
+    account =
+      kind === "set_up"
+        ? { kind, url: newLinkUrl(), fallbackUrl: newLinkUrl(), expiresInHours: ACCOUNT_LINK_EXPIRY_HOURS }
+        : signInLink();
+  } else {
+    account = opts.account ?? (email ? await accountLinkFor(app.applicant_id as string, email) : signInLink());
+  }
+
+  const rendered = renderAdmissionEmail({
+    details,
+    studentName,
+    programName: (program?.name as string | undefined) ?? null,
+    school: { name: (school?.name as string) ?? "Your school", logoUrl: (school?.logo_url as string | null) ?? null },
+    tuition,
+    term,
+    account: {
+      kind: account.kind,
+      url: account.url,
+      fallbackUrl: account.fallbackUrl,
+      expiresInHours: account.expiresInHours ?? undefined,
+      email,
+    },
+    locale,
+  });
+  return { rendered, to: email, locale, account };
+}
+
+/** Replaces a one-time link with the always-safe "get a new link" page before the email is stored. */
+function redactLink(text: string, url: string, replacement: string): string {
+  if (!url) return text;
+  return text.split(escapeHtml(url)).join(escapeHtml(replacement)).split(url).join(replacement);
+}
+
+/**
+ * Sends the congratulations email for an approved application and records
+ * the outcome on the application. Never throws: approval must not fail
+ * because email did. Each call makes a fresh account link.
+ */
+export async function sendCongratulationsEmail(app: Record<string, unknown>): Promise<CongratsEmailResult> {
+  let result: CongratsEmailResult;
+  let built: BuiltEmail | null = null;
+  try {
+    built = await buildCongratsEmail(app);
+    if (!built.to) throw new Error("The applicant has no email address on file");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(built.to)) throw new Error(`"${built.to}" is not a valid email address`);
+    await sendEmailOrThrow(built.to, built.rendered.subject, built.rendered.html, built.rendered.text);
+    result = { status: "sent", sentAt: new Date().toISOString() };
+  } catch (err: any) {
+    const message = String(err?.message ?? err ?? "Unknown error").slice(0, 500);
+    logger.error({ err, applicationId: app.id }, "[admissions] congratulations email could not be sent");
+    result = { status: "failed", error: message };
+  }
+  if (built) {
+    result.to = built.to;
+    result.locale = built.locale;
+    result.accountKind = built.account.kind;
+    if (built.account.warning) result.warning = built.account.warning;
+  }
+
+  const { error } = await supabaseAdmin
+    .from("student_applications")
+    .update({
+      congrats_email_status: result.status,
+      congrats_email_sent_at: result.sentAt ?? null,
+      congrats_email_error: result.error ?? null,
+    })
+    .eq("id", app.id as string);
+  if (error) logger.warn({ err: error }, "[admissions] could not record congratulations email status");
+
+  // What was sent, for the admin's "Preview email" (admissions-flow.sql). A
+  // one-time set-up link is never stored: it's swapped for the "get a new
+  // link" page. Separate update, so a database without these columns still
+  // records the status above.
+  if (built) {
+    const safe = built.account.kind === "set_up" ? newLinkUrl() : built.account.url;
+    const { error: storeError } = await supabaseAdmin
+      .from("student_applications")
+      .update({
+        congrats_email_to: built.to,
+        congrats_email_locale: built.locale,
+        congrats_email_account_kind: built.account.kind,
+        congrats_email_subject: built.rendered.subject,
+        congrats_email_html: redactLink(built.rendered.html, built.account.url, safe),
+      })
+      .eq("id", app.id as string);
+    if (storeError) logger.info({ err: storeError }, "[admissions] email copy not stored (run admissions-flow.sql)");
+  }
+
+  return result;
+}
+
+/** The email as the student got it (stored copy), or re-rendered when no copy was stored. */
+export async function congratulationsEmailPreview(app: Record<string, unknown>): Promise<{ subject: string; html: string; stored: boolean; to: string | null; locale: string | null; accountKind: "sign_in" | "set_up" | null }> {
+  if (typeof app.congrats_email_html === "string" && app.congrats_email_html) {
+    return {
+      subject: (app.congrats_email_subject as string | null) ?? "",
+      html: app.congrats_email_html,
+      stored: true,
+      to: (app.congrats_email_to as string | null) ?? null,
+      locale: (app.congrats_email_locale as string | null) ?? null,
+      accountKind: (app.congrats_email_account_kind as "sign_in" | "set_up" | null) ?? null,
+    };
+  }
+  const built = await buildCongratsEmail(app, { account: "preview" });
+  return { subject: built.rendered.subject, html: built.rendered.html, stored: false, to: built.to, locale: built.locale, accountKind: null };
+}
+
+// ─── Approval side effects ──────────────────────────────────────────────────
+
+/** What an admin sees after approving: who, where, and what happened. */
+export interface AdmissionSummary {
+  applicationId: string;
+  status: string;
+  student: { id: string; name: string; email: string | null; role: string | null };
+  school: { id: string; name: string };
+  program: { id: string; name: string } | null;
+  enrolment: { courseCount: number; courses: { id: string; title: string }[] };
+  tuition: { amountCents: number; currency: string; installmentCount: number | null } | null;
+  email: {
+    status: "sent" | "failed" | null;
+    sentAt: string | null;
+    error: string | null;
+    to: string | null;
+    locale: string | null;
+    accountKind: "sign_in" | "set_up" | null;
+  };
+}
+
+export interface ApprovalOutcome {
+  tuition: EnsureTuitionResult;
+  congratsEmail: CongratsEmailResult;
+  profile: { action: "make_student" | "keep_role"; role: string | null; movedFromOtherSchool: boolean };
+  admission: AdmissionSummary;
+}
+
+/**
+ * Reads where an approved applicant stands now (no side effects): the
+ * courses of this application they're actively enrolled in, the tuition
+ * record, and the congratulations email.
+ */
+export async function describeAdmission(app: Record<string, unknown>): Promise<AdmissionSummary> {
+  const schoolId = app.school_id as string;
+  const applicantId = (app.applicant_id as string | null) ?? null;
+  const programId = (app.program_id as string | null) ?? null;
+  const picked = await applicationCourseIds(app);
+
+  // The application's courses, plus the rest of their programs (enrolment cascades).
+  const { data: pickedCourses } = picked.length
+    ? await supabaseAdmin.from("courses").select("id, program_id").eq("school_id", schoolId).in("id", picked)
+    : { data: [] as { id: string; program_id: string | null }[] };
+  const programIds = Array.from(
+    new Set([programId, ...(pickedCourses ?? []).map((c) => (c as { program_id?: string | null }).program_id ?? null)].filter(Boolean))
+  ) as string[];
+  const { data: programCourses } = programIds.length
+    ? await supabaseAdmin.from("courses").select("id").eq("school_id", schoolId).in("program_id", programIds)
+    : { data: [] as { id: string }[] };
+  const candidateIds = Array.from(new Set([...picked, ...(programCourses ?? []).map((c) => c.id as string)]));
+
+  // A guest application (apply-first-join.sql) gets its account on approval:
+  // until it is attached, the applicant is who the application names.
+  const noAccount = Promise.resolve({ data: null });
+  const [{ data: enrolled }, { data: profile }, { data: school }, { data: program }, { data: payment }] = await Promise.all([
+    candidateIds.length && applicantId
+      ? supabaseAdmin.from("course_enrollments").select("course_id").eq("student_id", applicantId).eq("status", "active").in("course_id", candidateIds)
+      : Promise.resolve({ data: [] as { course_id: string }[] }),
+    applicantId ? supabaseAdmin.from("profiles").select("id, first_name, last_name, email, role").eq("id", applicantId).maybeSingle() : noAccount,
+    supabaseAdmin.from("schools").select("id, name").eq("id", schoolId).maybeSingle(),
+    programId ? supabaseAdmin.from("programs").select("id, name").eq("id", programId).maybeSingle() : Promise.resolve({ data: null }),
+    app.tuition_payment_id
+      ? supabaseAdmin.from("tuition_payments").select("amount_cents, currency, installment_count").eq("id", app.tuition_payment_id as string).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  const enrolledIds = (enrolled ?? []).map((e) => e.course_id as string);
+  const { data: courseRows } = enrolledIds.length
+    ? await supabaseAdmin.from("courses").select("id, title").in("id", enrolledIds).order("title")
+    : { data: [] as { id: string; title: string }[] };
+
+  const p = profile as Record<string, unknown> | null;
+  const pay = payment as Record<string, unknown> | null;
+  return {
+    applicationId: app.id as string,
+    status: app.status as string,
+    student: {
+      id: applicantId ?? "",
+      name: p ? [p.first_name, p.last_name].filter(Boolean).join(" ") : [app.applicant_first_name, app.applicant_last_name].filter(Boolean).join(" "),
+      email: (p?.email as string | null) ?? (app.applicant_email as string | null | undefined) ?? null,
+      role: (p?.role as string | null) ?? null,
+    },
+    school: { id: schoolId, name: (school?.name as string | undefined) ?? "" },
+    program: program ? { id: (program as { id: string }).id, name: (program as { name: string }).name } : null,
+    enrolment: {
+      courseCount: enrolledIds.length,
+      courses: (courseRows ?? []).slice(0, 50).map((c) => ({ id: c.id as string, title: c.title as string })),
+    },
+    tuition: pay
+      ? {
+          amountCents: Number(pay.amount_cents ?? 0),
+          currency: ((pay.currency as string | null) || "usd").toLowerCase(),
+          installmentCount: (pay.installment_count as number | null) ?? null,
+        }
+      : null,
+    email: {
+      status: (app.congrats_email_status as "sent" | "failed" | null) ?? null,
+      sentAt: (app.congrats_email_sent_at as string | null) ?? null,
+      error: (app.congrats_email_error as string | null) ?? null,
+      to: (app.congrats_email_to as string | null) ?? (p?.email as string | null) ?? (app.applicant_email as string | null | undefined) ?? null,
+      locale: (app.congrats_email_locale as string | null) ?? null,
+      accountKind: (app.congrats_email_account_kind as "sign_in" | "set_up" | null) ?? null,
+    },
+  };
+}
+
+/**
+ * Runs once per approval (the caller makes sure the status actually changed
+ * and has already checked the profile plan): enrols the student, makes them
+ * a student of the school (never demoting staff), creates the program's
+ * tuition record, notifies them in-app and emails them.
+ */
+export async function runApprovalSideEffects(app: Record<string, unknown>, plan: AdmissionProfilePlan): Promise<ApprovalOutcome> {
+  const applicationId = app.id as string;
+  const applicantId = app.applicant_id as string;
+  const schoolId = app.school_id as string;
+
+  // 1. Make them a student of this school first, so their language falls
+  // back to this school's and the enrolments below sit in their school.
+  let profileOutcome: ApprovalOutcome["profile"] = { action: "keep_role", role: null, movedFromOtherSchool: false };
+  if (plan.action === "make_student") {
+    // Guarded: only an account that is a student or has no role is changed,
+    // whatever happened since the plan was made.
+    const { data: changed, error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .update({ role: "student", school_id: schoolId })
+      .eq("id", applicantId)
+      .or("role.is.null,role.eq.student")
+      // PostgREST re-applies an or=() filter to the RETURNING rows, so the
+      // column it tests must be selected (or the update fails with 42703).
+      .select("id, role")
+      .maybeSingle();
+    if (profileError) logger.error({ err: profileError }, "[applications] Failed to update student profile");
+    // A student of another school keeps that membership too (they can
+    // switch back); this school becomes their active one.
+    if (changed) await upsertMembership(applicantId, schoolId, "student");
+    invalidateCachedProfile(applicantId);
+    profileOutcome = { action: changed ? "make_student" : "keep_role", role: changed ? "student" : null, movedFromOtherSchool: !!changed && plan.movedFromOtherSchool };
+    if (changed && plan.movedFromOtherSchool) {
+      logPlatformAction({
+        action: "applications.student_moved_school",
+        performedBy: (app.reviewed_by as string | undefined) ?? undefined,
+        targetType: "user",
+        targetId: applicantId,
+        metadata: { applicationId, toSchoolId: schoolId },
+      });
+    }
+  } else if (plan.action === "keep_role") {
+    profileOutcome = { action: "keep_role", role: plan.role, movedFromOtherSchool: false };
+  }
+
+  // 2. Tuition for a priced program + the registration fee (idempotent).
+  // Before enrolment, so the enrolment step finds these charges in place.
+  const tuition = await ensureTuitionForApplication(app);
+
+  // 3. Enrol in the selected courses (each cascades to its program's other
+  // courses; a stand-alone course's own price is charged there).
+  const courseIds = await applicationCourseIds(app);
+  for (const courseId of courseIds) {
+    try {
+      await enrollStudentInCourse(courseId, applicantId);
+    } catch (err: any) {
+      logger.error({ err }, "[applications] Failed to enroll student in course");
+    }
+  }
+
+  // 4. In-app notification.
+  const [{ data: school }, locale] = await Promise.all([
+    supabaseAdmin.from("schools").select("name").eq("id", schoolId).maybeSingle(),
+    recipientLocale(applicantId),
+  ]);
+  const schoolName = (school?.name as string) ?? t(locale, "notifications.common.your_school");
+  const { error: notifyError } = await supabaseAdmin.from("notifications").insert({
+    user_id: applicantId,
+    type: "application_approved",
+    title: t(locale, "notifications.application_approved.title", { school: schoolName }),
+    body:
+      tuition.outcome === "created" || tuition.outcome === "existing"
+        ? t(locale, "notifications.application_approved.body_tuition")
+        : t(locale, "notifications.application_approved.body"),
+    link: tuition.outcome === "created" || tuition.outcome === "existing" ? "/dashboard/student/tuition" : "/dashboard/student",
+    metadata: { applicationId },
+    is_read: false,
+  });
+  if (notifyError) logger.warn({ err: notifyError }, "[applications] Failed to create approval notification");
+
+  // 5. The school's congratulations email (with the account link).
+  const congratsEmail = await sendCongratulationsEmail(app);
+
+  const { data: refreshed } = await supabaseAdmin.from("student_applications").select("*").eq("id", applicationId).maybeSingle();
+  const admission = await describeAdmission((refreshed as Record<string, unknown> | null) ?? app);
+  return { tuition, congratsEmail, profile: profileOutcome, admission };
+}
+
+export async function ensureTuitionForApplication(app: Record<string, unknown>): Promise<EnsureTuitionResult> {
+  const schoolId = app.school_id as string;
+  if (!(await isFeatureEnabled(schoolId, "tuition"))) return { outcome: "free" };
+  const result = await ensureProgramTuitionPayment(supabaseTuitionRepo, {
+    schoolId,
+    studentId: app.applicant_id as string,
+    programId: (app.program_id as string | null) ?? null,
+  });
+  if ((result.outcome === "created" || result.outcome === "existing") && app.tuition_payment_id !== result.paymentId) {
+    await supabaseAdmin.from("student_applications").update({ tuition_payment_id: result.paymentId }).eq("id", app.id as string);
+  }
+  if (result.outcome === "error") logger.error({ applicationId: app.id, message: result.message }, "[applications] tuition not created");
+  // The one-time registration fee (once per school; a no-op when none is set
+  // or fees-and-tuition.sql hasn't run).
+  const registration = await ensureRegistrationCharge({
+    schoolId,
+    studentId: app.applicant_id as string,
+    programId: (app.program_id as string | null) ?? null,
+  }).catch((err) => {
+    logger.error({ err, applicationId: app.id }, "[applications] registration fee not created");
+    return null;
+  });
+  if (result.outcome === "created" || registration?.outcome === "created") {
+    await syncStudentStatuses(schoolId, app.applicant_id as string);
+  }
+  return result;
+}
+
+// ─── Application fee webhook ────────────────────────────────────────────────
+
+/**
+ * Handles a Checkout Session tagged `type: application_fee`. Returns a short
+ * description of what happened (for logs/tests); never throws for a bad or
+ * foreign session -- those are acknowledged and ignored.
+ */
+export async function handleApplicationFeeSession(
+  eventAccount: string | null | undefined,
+  session: Stripe.Checkout.Session
+): Promise<string> {
+  const applicationId = session.metadata?.applicationId;
+  if (!applicationId) return "ignored: missing applicationId";
+
+  const { data: application } = await supabaseAdmin
+    .from("student_applications")
+    .select("id, school_id, fee_status, fee_amount_cents, fee_currency")
+    .eq("id", applicationId)
+    .maybeSingle();
+
+  const schoolId = (application?.school_id as string | undefined) ?? null;
+  const { data: school } = schoolId
+    ? await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", schoolId).maybeSingle()
+    : { data: null };
+
+  const decision = evaluateApplicationFeeSession({
+    eventAccount,
+    session: {
+      id: session.id,
+      payment_status: session.payment_status,
+      amount_total: session.amount_total,
+      currency: session.currency,
+      metadata: (session.metadata as Record<string, string>) ?? null,
+    },
+    application: application as never,
+    schoolAccountId: (school?.stripe_connect_account_id as string | null) ?? null,
+  });
+
+  if (decision.action !== "mark_paid") {
+    logger.warn({ applicationId, sessionId: session.id, reason: decision.reason }, "[stripe] application fee session ignored");
+    return `ignored: ${decision.reason}`;
+  }
+
+  // Conditional on still awaiting payment, so two concurrent deliveries of
+  // the same event can't both "pay" it (and paid_at never moves forward).
+  const updated = await markApplicationFeePaid(applicationId, {
+    method: "stripe",
+    stripeSessionId: session.id,
+    stripePaymentIntentId:
+      typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null,
+  });
+  if (!updated) return "ignored: replay";
+
+  logger.info({ applicationId, sessionId: session.id }, "[stripe] application fee recorded");
+  return "paid";
+}
+
+/**
+ * The one "application fee paid" path, shared by the Stripe webhook and a
+ * school admin confirming a Zelle payment: a conditional update (only while
+ * the fee is still awaiting payment, so two deliveries / two admins can't
+ * both pay it), then the school's admins are told a paid application is
+ * ready to review. Returns the updated row, or null when the fee was no
+ * longer awaiting payment (already paid, waived, or not required).
+ */
+export async function markApplicationFeePaid(
+  applicationId: string,
+  opts: {
+    method: "stripe" | "zelle";
+    paidAt?: string;
+    reference?: string | null;
+    stripeSessionId?: string | null;
+    stripePaymentIntentId?: string | null;
+    /** Skip telling admins (e.g. an admin is the one confirming it). */
+    notifyAdmins?: boolean;
+  }
+): Promise<{ id: string; applicant_id: string; school_id: string } | null> {
+  const patch: Record<string, unknown> = { fee_status: "paid", fee_paid_at: opts.paidAt ?? new Date().toISOString() };
+  if (opts.stripeSessionId) patch.fee_stripe_session_id = opts.stripeSessionId;
+  if (opts.method === "stripe") patch.fee_stripe_payment_intent_id = opts.stripePaymentIntentId ?? null;
+  // zelle-payments.sql adds these; the Stripe path keeps working without it.
+  const methodCols = { fee_payment_method: opts.method, fee_payment_reference: opts.reference ?? null };
+  const run = (values: Record<string, unknown>) =>
+    supabaseAdmin
+      .from("student_applications")
+      .update(values)
+      .eq("id", applicationId)
+      .eq("fee_status", "awaiting_payment")
+      .select("id, applicant_id, school_id")
+      .maybeSingle();
+  let { data: updated, error } = await run({ ...patch, ...methodCols });
+  if (error && /fee_payment_(method|reference)/.test(error.message ?? "") && opts.method === "stripe") {
+    ({ data: updated, error } = await run(patch));
+  }
+  if (error) throw error;
+  if (!updated) return null;
+
+  if (opts.notifyAdmins !== false) {
+    const { data: admins } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .eq("school_id", updated.school_id as string)
+      .eq("role", "admin");
+    if (admins && admins.length) {
+      const locales = await recipientLocales(admins.map((a) => a.id as string));
+      await supabaseAdmin.from("notifications").insert(
+        admins.map((a) => ({
+          user_id: a.id,
+          type: "application_fee_paid",
+          title: t(locales.get(a.id as string), "notifications.application_fee_paid.title"),
+          body: t(locales.get(a.id as string), "notifications.application_fee_paid.body"),
+          link: "/dashboard/admin/admissions",
+          metadata: { applicationId },
+          is_read: false,
+        }))
+      );
+    }
+  }
+  return updated as { id: string; applicant_id: string; school_id: string };
+}

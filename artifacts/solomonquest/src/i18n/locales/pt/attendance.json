@@ -1,0 +1,126 @@
+{
+  "status": { "present": "Presente", "late": "Atrasado", "absent": "Falta", "excused": "Justificada", "unmarked": "Não marcado" },
+  "source": { "teacher": "Marcado pelo professor", "self": "Check-in do aluno", "call": "Entrou na chamada", "video": "Entrou na aula ao vivo" },
+  "hint": {
+    "checkedIn": "Check-in às {{time}}",
+    "joinedCall": "Entrou na chamada às {{time}}",
+    "joinedLive": "Entrou na aula ao vivo às {{time}}",
+    "rejoined_one": "Entrou {{count}} vez, última às {{time}}",
+    "rejoined_other": "Entrou {{count}} vezes, última às {{time}}",
+    "markedBy": "Marcado por {{name}} às {{time}}",
+    "marked": "Marcado às {{time}}"
+  },
+  "page": {
+    "title": "Frequência",
+    "description": "Faça a chamada de uma aula. Cada toque é salvo automaticamente.",
+    "course": "Curso",
+    "selectCourse": "Selecione um curso",
+    "date": "Data da aula",
+    "today": "Hoje",
+    "prevDay": "Dia anterior",
+    "nextDay": "Próximo dia",
+    "loadError": "Não foi possível carregar a chamada",
+    "noCourses": "Nenhum curso para registrar frequência",
+    "noCoursesDesc": "Os cursos que você leciona (ou, para administradores, os cursos da escola) aparecem aqui.",
+    "noStudents": "Nenhum aluno matriculado",
+    "noStudentsDesc": "Os alunos aparecem aqui depois de matriculados no curso.",
+    "rollLabel": "Alunos",
+    "definition": "Presente e atrasado contam como presença. Faltas justificadas ficam fora da taxa, e dias sem marcação não contam."
+  },
+  "tabs": { "roll": "Chamada", "summary": "Resumo", "changes": "Alterações" },
+  "markAll": "Marcar todos presentes",
+  "markRest_one": "Marcar o outro {{count}} como presente",
+  "markRest_other": "Marcar os outros {{count}} como presentes",
+  "clearMark": "Limpar marcação",
+  "note": {
+    "toggle": "Observação sobre {{name}}",
+    "label": "Observação sobre {{name}}",
+    "placeholder": "Adicione uma observação (ex.: saiu mais cedo, responsável ligou)",
+    "needsStatus": "Marque o aluno primeiro e depois adicione uma observação"
+  },
+  "save": {
+    "autosave": "As alterações são salvas automaticamente",
+    "saving": "Salvando…",
+    "saved": "Todas as alterações salvas",
+    "savedAt": "Todas as alterações salvas às {{time}}",
+    "error_one": "Ainda não foi possível salvar {{count}} alteração. Ela fica guardada neste dispositivo e será reenviada.",
+    "error_other": "Ainda não foi possível salvar {{count}} alterações. Elas ficam guardadas neste dispositivo e serão reenviadas.",
+    "retry": "Tentar agora",
+    "pendingRow": "(salvando)"
+  },
+  "session": {
+    "todayTitle": "Aula de hoje",
+    "onDate": "Aula de {{date}}",
+    "startsAt": "começa às {{time}}",
+    "inSession": "em andamento",
+    "notScheduled": "nenhuma aula agendada",
+    "lateAfter": "Alunos que entrarem depois das {{time}} ({{minutes}} min de tolerância) são marcados como atrasados automaticamente.",
+    "autoCapture": "Alunos que fazem check-in, entram na aula ao vivo ou na chamada do chat do curso são marcados presentes automaticamente. Sua marcação sempre prevalece.",
+    "start": "Iniciar a aula de hoje",
+    "started": "Aula iniciada. Os alunos já podem fazer check-in."
+  },
+  "schedule": {
+    "button": "Horário semanal",
+    "title": "Horário semanal das aulas",
+    "desc": "Nesses dias você será lembrado de fazer a chamada, e os alunos podem fazer check-in.",
+    "days": "Dias de aula",
+    "time": "Horário de início",
+    "tz": "Fuso horário: {{tz}}",
+    "saved": "Horário salvo",
+    "failed": "Não foi possível salvar o horário"
+  },
+  "summary": {
+    "title": "Frequência por aluno",
+    "definition": "Taxa = (presentes + atrasados) ÷ aulas marcadas, sem as justificadas. Alerta abaixo de {{target}}% ou após {{streak}} faltas seguidas.",
+    "export": "Exportar CSV",
+    "exportFailed": "Não foi possível exportar a frequência",
+    "noneYet": "Nenhuma frequência registrada ainda.",
+    "overall": "Frequência da turma: {{percent}}% em {{sessions}} aulas.",
+    "counts": "{{present}} presentes · {{late}} atrasos · {{absent}} faltas · {{excused}} justificadas",
+    "streak_one": "{{count}} falta seguida",
+    "streak_other": "{{count}} faltas seguidas",
+    "sessions": "Aulas",
+    "sessionCounts": "{{marked}}/{{total}} marcados · {{present}} presentes · {{absent}} faltas"
+  },
+  "changes": {
+    "title": "Alterações em {{date}}",
+    "none": "Nenhuma alteração registrada para este dia.",
+    "by": "{{name}} · {{time}}",
+    "auto": "{{source}} · {{time}}"
+  },
+  "card": {
+    "title": "Fazer a chamada",
+    "subtitle_one": "{{count}} turma tem aula hoje",
+    "subtitle_other": "{{count}} turmas têm aula hoje",
+    "take": "Fazer a chamada",
+    "review": "Revisar",
+    "progress": "{{marked}} de {{total}} marcados",
+    "done": "Concluída · {{present}} de {{total}} presentes",
+    "noStudents": "Nenhum aluno matriculado",
+    "live": "Ao vivo agora",
+    "none": "Nenhuma aula agendada para hoje.",
+    "noneCourse": "Este curso não tem aula hoje.",
+    "anyway": "Fazer a chamada mesmo assim"
+  },
+  "history": {
+    "title": "Frequência",
+    "none": "Nenhuma frequência registrada ainda.",
+    "overall": "{{percent}}% de presença · {{present}} presentes, {{late}} atrasos, {{absent}} faltas, {{excused}} justificadas",
+    "empty": "Nenhuma aula marcada ainda.",
+    "showAll": "Mostrar todas ({{count}})",
+    "showLess": "Mostrar menos"
+  },
+  "risk": {
+    "ruleAbsences": "Faltas seguidas",
+    "ruleAbsencesText_one": "{{count}}+ falta seguida em um curso",
+    "ruleAbsencesText_other": "{{count}}+ faltas seguidas em um curso",
+    "maxAbsences": "Faltas seguidas",
+    "graceMinutes": "Atraso após (minutos)",
+    "graceHint": "Entrar depois desse tempo do início da aula conta como atraso. Padrão: 10.",
+    "flagAbsences_one": "{{count}} falta seguida",
+    "flagAbsences_other": "{{count}} faltas seguidas",
+    "flagAbsencesCourse_one": "{{count}} falta seguida ({{course}})",
+    "flagAbsencesCourse_other": "{{count}} faltas seguidas ({{course}})"
+  },
+  "parent": { "rate": "{{percent}}% de presença" }
+}

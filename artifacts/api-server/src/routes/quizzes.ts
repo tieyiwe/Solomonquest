@@ -1,11 +1,410 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { lockedItemError } from "../lib/courseProgress";
+import { maybeIssueCertificate } from "../lib/certificates";
+import { dispatchNotifications, studentAndParentRecipients, parentsOfStudents, parentLinkForChild } from "../lib/notifyAudience";
+import { formatNumberL, formatPercentL, msg, t } from "../i18n";
+import { logger } from "../lib/logger";
+import { logPlatformAction } from "../lib/auditLog";
+
+/**
+ * Scores on a quiz that held them back (release_scores_immediately=false)
+ * were just released: notify every student with a submitted attempt, plus
+ * their linked parents. Runs in the background.
+ */
+async function notifyQuizScoresReleased(quizId: string, quizTitle: string, actorId: string | undefined): Promise<void> {
+  const { data: attempts } = await supabaseAdmin
+    .from("quiz_attempts")
+    .select("student_id")
+    .eq("quiz_id", quizId)
+    .in("status", ["submitted", "graded"]);
+  const studentIds = Array.from(new Set((attempts ?? []).map((a) => a.student_id as string).filter(Boolean)));
+  if (studentIds.length === 0) return;
+  const recipients = await studentAndParentRecipients(studentIds, () => "/dashboard/student/quizzes");
+  dispatchNotifications({
+    recipients,
+    type: "quiz_scores_released",
+    category: "grades",
+    title: msg("notifications.quiz_scores_released.title", { title: quizTitle }),
+    body: msg("notifications.quiz_scores_released.body"),
+    excludeUserId: actorId ?? null,
+    metadata: { quizId },
+  });
+}
+import { drawQuestionsForQuiz, drawnIdsOf, loadBankQuestionsAsQuizRows } from "../lib/questionBanks";
+import {
+  isNotOpenYet,
+  notOpenRefusal,
+  parseAvailableFromInput,
+  parseDueDateInput,
+  scheduleError,
+  resetOpenNoticeIfNeeded,
+  announceIfOpen,
+  lockQuizRow,
+} from "../lib/availability";
+
+/** Columns added by assignment-start-dates.sql (quizzes had no due date). */
+const QUIZ_SCHEDULE_COLUMNS = ["available_from", "due_date", "open_notified_at"];
+
+/**
+ * Writes a quiz row. Before assignment-start-dates.sql the schedule columns
+ * don't exist: the write is retried without them when they are empty, and
+ * refused (instead of silently dropping a start or due date) when not.
+ */
+async function writeQuiz(
+  op: (row: Record<string, unknown>) => PromiseLike<{ data: any; error: { message: string } | null }>,
+  row: Record<string, unknown>
+): Promise<{ data: any; error: { message: string } | null; code?: string }> {
+  const result = await op(row);
+  if (result.error && /available_from|open_notified_at|due_date/.test(result.error.message)) {
+    if (row.available_from || row.due_date) {
+      return { data: null, error: { message: "Start and due dates need the assignment-start-dates.sql migration; ask your administrator to run it" }, code: "start_dates_unavailable" };
+    }
+    const rest = Object.fromEntries(Object.entries(row).filter(([k]) => !QUIZ_SCHEDULE_COLUMNS.includes(k)));
+    if (Object.keys(rest).length === 0) return { data: null, error: null };
+    return op(rest);
+  }
+  return result;
+}
+
+/** Start / due dates from a quiz create or update body. */
+function parseQuizSchedule(body: Record<string, unknown>): { row: Record<string, unknown>; error?: string } {
+  const row: Record<string, unknown> = {};
+  const start = parseAvailableFromInput(body);
+  if (start.error) return { row, error: start.error };
+  if (start.value !== undefined) row.available_from = start.value;
+  const due = parseDueDateInput(body);
+  if (due.error) return { row, error: due.error };
+  if (due.value !== undefined) row.due_date = due.value;
+  return { row };
+}
 
 const router: IRouter = Router();
 
 function isTeacherOrAdmin(role?: string): boolean {
   return role === "teacher" || role === "admin" || role === "super_admin";
+}
+
+/**
+ * Confirms the caller may manage the quiz's course: a teacher must own it,
+ * an admin must be in the same school, super_admin always passes. Every
+ * mutation route in this file previously checked only the caller's ROLE
+ * ("is this a teacher or admin?"), never that the quiz's course actually
+ * belonged to them — any teacher/admin account in any school could edit
+ * questions (including correct_answer), delete, or publish/unpublish any
+ * OTHER school's quiz just by knowing/guessing its id.
+ */
+export async function assertCanManageQuiz(
+  quizIdParam: string | string[],
+  userId: string | undefined,
+  role: string | undefined
+): Promise<{ ok: true; courseId: string } | { ok: false; status: number; error: string }> {
+  const quizId = Array.isArray(quizIdParam) ? quizIdParam[0] : quizIdParam;
+  const { data: quiz } = await supabaseAdmin
+    .from("quizzes")
+    .select("course_id")
+    .eq("id", quizId)
+    .single();
+  if (!quiz) return { ok: false, status: 404, error: "Quiz not found" };
+
+  const { data: course } = await supabaseAdmin
+    .from("courses")
+    .select("teacher_id, school_id")
+    .eq("id", quiz.course_id as string)
+    .single();
+  if (!course) return { ok: false, status: 404, error: "Course not found" };
+
+  if (role === "super_admin") return { ok: true, courseId: quiz.course_id as string };
+  if (role === "admin") {
+    const { data: caller } = await supabaseAdmin
+      .from("profiles")
+      .select("school_id")
+      .eq("id", userId ?? "")
+      .single();
+    return caller?.school_id === course.school_id
+      ? { ok: true, courseId: quiz.course_id as string }
+      : { ok: false, status: 403, error: "Forbidden" };
+  }
+  return course.teacher_id === userId
+    ? { ok: true, courseId: quiz.course_id as string }
+    : { ok: false, status: 403, error: "You do not teach this course" };
+}
+
+/**
+ * Course-level access check for the two GET routes below (list quizzes for
+ * a course, fetch a single quiz to take/edit) — neither previously checked
+ * that the caller has any relationship to the course at all, so any
+ * authenticated user in any school could list or fetch any other school's
+ * quizzes, including the raw correct_answer on every question, just by
+ * supplying/guessing a course_id or quiz id.
+ */
+async function assertCourseAccess(
+  courseId: string,
+  userId: string | undefined,
+  role: string | undefined
+): Promise<{ ok: true; isManager: boolean } | { ok: false; status: number; error: string }> {
+  const { data: course } = await supabaseAdmin
+    .from("courses")
+    .select("teacher_id, school_id")
+    .eq("id", courseId)
+    .single();
+  if (!course) return { ok: false, status: 404, error: "Course not found" };
+
+  if (role === "super_admin") return { ok: true, isManager: true };
+
+  if (role === "admin") {
+    const { data: caller } = await supabaseAdmin.from("profiles").select("school_id").eq("id", userId ?? "").single();
+    if (caller?.school_id === course.school_id) return { ok: true, isManager: true };
+    return { ok: false, status: 403, error: "Forbidden" };
+  }
+
+  if (role === "teacher") {
+    if (course.teacher_id === userId) return { ok: true, isManager: true };
+    return { ok: false, status: 403, error: "You do not teach this course" };
+  }
+
+  // Student/staff: must be actively enrolled in the course.
+  const { data: enrollment } = await supabaseAdmin
+    .from("course_enrollments")
+    .select("course_id")
+    .eq("course_id", courseId)
+    .eq("student_id", userId ?? "")
+    .eq("status", "active")
+    .maybeSingle();
+
+  if (!enrollment) return { ok: false, status: 403, error: "You are not enrolled in this course" };
+  return { ok: true, isManager: false };
+}
+
+/** Strips answer keys from questions for non-managers (students taking the quiz).
+ *  The quiz builder also marks the right choice inside `options`
+ *  ({ id, text, is_correct }), so stripping only `correct_answer` still
+ *  handed every student the answer key in the options array. */
+export function sanitizeQuestionsForStudent(questions: Record<string, unknown>[]): Record<string, unknown>[] {
+  return questions.map(({ correct_answer, ...rest }) => ({
+    ...rest,
+    options: Array.isArray(rest.options)
+      ? (rest.options as unknown[]).map((o) => {
+          if (o && typeof o === "object") {
+            const { is_correct, isCorrect, ...opt } = o as Record<string, unknown>;
+            return opt;
+          }
+          return o;
+        })
+      : rest.options ?? null,
+  }));
+}
+
+const QUIZ_QUESTION_TYPES = new Set(["multiple_choice", "true_false", "short_answer", "essay", "fill_blank"]);
+const AUTO_GRADE_TYPES = new Set(["multiple_choice", "true_false", "fill_blank"]);
+/** Answers submitted this long after the time limit still count (network lag, a slow last save). */
+const TIME_LIMIT_GRACE_MS = 2 * 60 * 1000;
+
+/** Positive whole number up to `max`, or null for "none"; undefined when absent. */
+function optionalLimit(v: unknown, max: number): { value?: number | null; error?: boolean } {
+  if (v === undefined) return {};
+  if (v === null || v === "" || v === 0) return { value: null };
+  const n = typeof v === "number" ? v : Number(v);
+  if (!Number.isInteger(n) || n < 1 || n > max) return { error: true };
+  return { value: n };
+}
+
+/** Validates a question body; returns the columns to write or an error. */
+function parseQuestionInput(body: Record<string, unknown>, mode: "create" | "update"): { row: Record<string, unknown>; error?: string } {
+  const row: Record<string, unknown> = {};
+  const { type, question, options, correct_answer, points, order_index } = body;
+  if (type !== undefined || mode === "create") {
+    if (typeof type !== "string" || !QUIZ_QUESTION_TYPES.has(type)) return { row, error: "type must be one of multiple_choice, true_false, short_answer, essay, fill_blank" };
+    row.type = type;
+  }
+  // The builder saves a blank question first and fills it in as the teacher
+  // types, so text and answer may be empty here; publishing checks them.
+  if (question !== undefined || mode === "create") {
+    if (question !== undefined && question !== null && typeof question !== "string") return { row, error: "question must be text" };
+    row.question = typeof question === "string" ? question.slice(0, 5000) : "";
+  }
+  if (options !== undefined) {
+    if (options !== null && !Array.isArray(options)) return { row, error: "options must be a list" };
+    row.options = options ?? null;
+  }
+  if (correct_answer !== undefined) row.correct_answer = correct_answer ?? null;
+  if (points !== undefined || mode === "create") {
+    const n = points === undefined || points === null || points === "" ? 1 : Number(points);
+    if (!Number.isInteger(n) || n < 0 || n > 1000) return { row, error: "points must be a whole number between 0 and 1000" };
+    row.points = n;
+  }
+  // No order_index on create: the route puts the question last.
+  if (order_index !== undefined && order_index !== null) {
+    const n = Number(order_index);
+    if (!Number.isInteger(n)) return { row, error: "order_index must be a whole number" };
+    row.order_index = n;
+  }
+  return { row };
+}
+
+/**
+ * Why this quiz can't be published yet, or null. Publishing used to accept a
+ * quiz with no questions, blank questions, or auto-graded questions with no
+ * correct answer marked (every student then scored 0 on them).
+ */
+async function publishProblem(quizId: string): Promise<{ code: string; error: string } | null> {
+  const { data: questions } = await supabaseAdmin.from("quiz_questions").select("*").eq("quiz_id", quizId);
+  const { data: draws, error: drawsError } = await supabaseAdmin.from("quiz_bank_draws").select("id").eq("quiz_id", quizId);
+  const hasDraws = !drawsError && (draws ?? []).length > 0;
+  if ((questions ?? []).length === 0 && !hasDraws) return { code: "no_questions", error: "Add at least one question before publishing" };
+  for (const q of questions ?? []) {
+    const text = String(q.question ?? q.question_text ?? "").trim();
+    if (!text) return { code: "blank_question", error: "Every question needs text before publishing" };
+    const type = String(q.type ?? q.question_type ?? "");
+    const answer = q.correct_answer;
+    if (AUTO_GRADE_TYPES.has(type) && (answer === null || answer === undefined || String(answer).trim() === "")) {
+      return { code: "missing_answer", error: `Mark the correct answer for "${text.slice(0, 60)}" before publishing` };
+    }
+    if (type === "multiple_choice") {
+      const opts = Array.isArray(q.options) ? (q.options as Record<string, unknown>[]) : [];
+      if (opts.filter((o) => String(o?.text ?? "").trim()).length < 2) {
+        return { code: "missing_options", error: `"${text.slice(0, 60)}" needs at least two answer choices` };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Whether students may see their scores on this quiz yet. Only
+ * release_scores_immediately counts: the legacy show_results_immediately
+ * column (supabase-schema-extended.sql, default true, never written by the
+ * app) is missing on most databases and would otherwise release held scores.
+ */
+function scoresReleased(quiz: Record<string, unknown> | null | undefined): boolean {
+  return quiz?.release_scores_immediately === true;
+}
+
+/** A student's view of their own attempt: scores and per-question marks only once released. */
+function studentAttemptView(attempt: Record<string, unknown>, released: boolean): Record<string, unknown> {
+  const { graded_answers, score, earned_points, total_points, passed, drawn_question_ids, ...rest } = attempt;
+  void drawn_question_ids;
+  return released
+    ? { ...rest, graded_answers, score, earned_points, total_points, passed, scores_released: true }
+    : { ...rest, score: null, earned_points: null, total_points: null, passed: null, scores_released: false };
+}
+
+/** The questions of one attempt (fixed + bank-drawn), with answer keys. */
+async function attemptQuestions(quizId: string, attempt: Record<string, unknown>): Promise<Record<string, unknown>[]> {
+  const { data: fixed } = await supabaseAdmin
+    .from("quiz_questions")
+    .select("*")
+    .eq("quiz_id", quizId)
+    .order("order_index", { ascending: true })
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+  return [...(fixed ?? []), ...(await loadBankQuestionsAsQuizRows(drawnIdsOf(attempt), quizId))];
+}
+
+/** Deadline of a timed attempt (ms), or null when the quiz has no time limit. */
+function attemptDeadline(quiz: Record<string, unknown>, attempt: Record<string, unknown>): number | null {
+  const mins = Number(quiz.time_limit_minutes);
+  const started = Date.parse(String(attempt.started_at ?? ""));
+  if (!Number.isFinite(mins) || mins <= 0 || !Number.isFinite(started)) return null;
+  return started + mins * 60 * 1000;
+}
+
+/**
+ * Grades answers against the attempt's questions. Objective questions are
+ * marked automatically; essay / short-answer keep any score a teacher has
+ * already given (`manual`), else stay ungraded (score null).
+ */
+function gradeAnswers(
+  questions: Record<string, unknown>[],
+  answers: Record<string, unknown>,
+  manual: Map<string, number> = new Map()
+): { gradedAnswers: Record<string, unknown>[]; earned: number; total: number; pendingManual: number } {
+  let total = 0;
+  let earned = 0;
+  let pendingManual = 0;
+  const gradedAnswers: Record<string, unknown>[] = [];
+  for (const q of questions) {
+    const qid = q.id as string;
+    const qPoints = Number(q.points ?? 1) || 0;
+    const qType = String(q.type ?? q.question_type ?? "");
+    const submitted = answers[qid];
+    total += qPoints;
+    let score: number | null = null;
+    let is_correct: boolean | null = null;
+    if (AUTO_GRADE_TYPES.has(qType)) {
+      if (submitted !== undefined && submitted !== null && submitted !== "") {
+        const correct = q.correct_answer;
+        is_correct =
+          qType === "fill_blank"
+            ? String(submitted).trim().toLowerCase() === String(correct ?? "").trim().toLowerCase()
+            : String(submitted) === String(correct);
+      } else {
+        is_correct = false;
+      }
+      score = is_correct ? qPoints : 0;
+      earned += score;
+    } else if (manual.has(qid)) {
+      score = manual.get(qid)!;
+      earned += score;
+    } else if (submitted === undefined || submitted === null || String(submitted).trim() === "") {
+      // Left blank: nothing to read, so it scores 0 without waiting for a teacher.
+      score = 0;
+    } else {
+      pendingManual += 1;
+    }
+    gradedAnswers.push({
+      question_id: qid,
+      submitted_answer: submitted ?? null,
+      is_correct,
+      score,
+      max_score: qPoints,
+      manual: !AUTO_GRADE_TYPES.has(qType),
+    });
+  }
+  return { gradedAnswers, earned, total, pendingManual };
+}
+
+/** Finalises an in-progress attempt (submit, or auto-submit at the deadline). */
+async function finalizeAttempt(
+  quizId: string,
+  attempt: Record<string, unknown>,
+  answers: Record<string, unknown>
+): Promise<{ attempt: Record<string, unknown> | null; error?: string; questions: Record<string, unknown>[]; earned: number; total: number; percent: number }> {
+  const questions = await attemptQuestions(quizId, attempt);
+  const { gradedAnswers, earned, total, pendingManual } = gradeAnswers(questions, answers);
+  const percent = total > 0 ? (earned / total) * 100 : 0;
+  const { data, error } = await supabaseAdmin
+    .from("quiz_attempts")
+    .update({
+      submitted_at: new Date().toISOString(),
+      answers,
+      graded_answers: gradedAnswers,
+      score: Math.round(percent * 100) / 100,
+      earned_points: earned,
+      total_points: total,
+      // "submitted" = waiting for a teacher to mark essay / short answers;
+      // "graded" = every question has a mark.
+      status: pendingManual > 0 ? "submitted" : "graded",
+    })
+    .eq("id", attempt.id as string)
+    // Guards the race between two concurrent submits of the same
+    // attempt — only the first one to flip in_progress wins.
+    .eq("status", "in_progress")
+    .select()
+    .maybeSingle();
+  if (data) checkCertificateAfterQuiz(quizId, data.student_id as string);
+  return { attempt: data ?? null, error: error?.message, questions, earned, total, percent };
+}
+
+/** A quiz result can complete a course (module items, course grade):
+ *  give "issue automatically" certificates a chance, in the background. */
+function checkCertificateAfterQuiz(quizId: string, studentId: string | null | undefined): void {
+  if (!studentId) return;
+  (async () => {
+    const { data: quiz } = await supabaseAdmin.from("quizzes").select("course_id").eq("id", quizId).maybeSingle();
+    if (quiz?.course_id) await maybeIssueCertificate(studentId, quiz.course_id as string);
+  })().catch((err) => logger.warn({ err }, "certificate check after quiz failed"));
 }
 
 // ---------------------------------------------------------------------------
@@ -20,18 +419,30 @@ router.get("/quizzes", requireAuth, async (req: AuthenticatedRequest, res): Prom
   }
 
   try {
-    const { data, error } = await supabaseAdmin
+    const access = await assertCourseAccess(course_id as string, req.userId, req.userRole);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+
+    let query = supabaseAdmin
       .from("quizzes")
       .select("*")
       .eq("course_id", course_id as string)
       .order("created_at", { ascending: true });
+
+    // Students/staff only ever see published quizzes in the list.
+    if (!access.isManager) query = query.eq("is_published", true);
+
+    const { data, error } = await query;
 
     if (error) {
       res.status(500).json({ error: error.message });
       return;
     }
 
-    res.json(data ?? []);
+    // Students see a quiz that hasn't opened yet by title and dates only.
+    res.json(access.isManager ? data ?? [] : (data ?? []).map((q) => (isNotOpenYet(q) ? lockQuizRow(q) : q)));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -55,29 +466,59 @@ router.post("/quizzes", requireAuth, async (req: AuthenticatedRequest, res): Pro
     release_scores_immediately,
   } = req.body;
 
-  if (!course_id || !title) {
+  if (!course_id || typeof title !== "string" || !title.trim()) {
     res.status(400).json({ error: "course_id and title are required" });
+    return;
+  }
+  const timeLimit = optionalLimit(time_limit_minutes, 600);
+  const attemptLimit = optionalLimit(attempt_limit, 100);
+  if (timeLimit.error || attemptLimit.error) {
+    res.status(400).json({ error: "Time limit (minutes, up to 600) and attempts (up to 100) must be whole numbers" });
+    return;
+  }
+  const schedule = parseQuizSchedule(req.body ?? {});
+  if (schedule.error) {
+    res.status(400).json({ error: schedule.error });
+    return;
+  }
+  const badSchedule = scheduleError(schedule.row, null);
+  if (badSchedule) {
+    res.status(400).json(badSchedule);
+    return;
+  }
+
+  // Every other write route here checks the caller manages the quiz's
+  // course; creation only checked the caller's role, so a teacher/admin
+  // in any school could plant a quiz on any other school's course_id.
+  const access = await assertCourseAccess(String(course_id), req.userId, req.userRole);
+  if (!access.ok) {
+    res.status(access.status).json({ error: access.error });
+    return;
+  }
+  if (!access.isManager) {
+    res.status(403).json({ error: "Forbidden" });
     return;
   }
 
   try {
-    const { data, error } = await supabaseAdmin
+    const { data, error, code } = await writeQuiz((row) => supabaseAdmin
       .from("quizzes")
-      .insert({
+      .insert(row)
+      .select()
+      .single(), {
         course_id,
-        title,
+        title: title.trim(),
         description: description ?? null,
-        time_limit_minutes: time_limit_minutes ?? null,
-        attempt_limit: attempt_limit ?? null,
-        release_scores_immediately: release_scores_immediately ?? true,
+        time_limit_minutes: timeLimit.value ?? null,
+        attempt_limit: attemptLimit.value ?? null,
+        release_scores_immediately: release_scores_immediately !== false,
         is_published: false,
         created_by: req.userId,
-      })
-      .select()
-      .single();
+        ...schedule.row,
+      });
 
     if (error) {
-      res.status(500).json({ error: error.message });
+      res.status(code ? 409 : 500).json({ error: error.message, ...(code ? { code } : {}) });
       return;
     }
 
@@ -105,18 +546,56 @@ router.get("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
       return;
     }
 
+    const access = await assertCourseAccess(quiz.course_id as string, req.userId, req.userRole);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+
+    // A student/staff caller may only ever fetch a published quiz — an
+    // unpublished one isn't meant to be visible to them at all, let alone
+    // its questions.
+    if (!access.isManager && quiz.is_published !== true) {
+      res.status(404).json({ error: "Quiz not found" });
+      return;
+    }
+
+    // Before its start date a student gets the opening time, not the questions.
+    if (!access.isManager && isNotOpenYet(quiz)) {
+      const refusal = notOpenRefusal(quiz);
+      res.status(refusal.status).json({ error: refusal.error, code: refusal.code, opensAt: refusal.opensAt, title: quiz.title, due_date: quiz.due_date ?? null });
+      return;
+    }
+
     const { data: questions, error: qError } = await supabaseAdmin
       .from("quiz_questions")
       .select("*")
       .eq("quiz_id", id)
-      .order("order_index", { ascending: true });
+      .order("order_index", { ascending: true })
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true });
 
     if (qError) {
       res.status(500).json({ error: qError.message });
       return;
     }
 
-    res.json({ ...quiz, questions: questions ?? [] });
+    const safeQuestions = access.isManager
+      ? questions ?? []
+      : sanitizeQuestionsForStudent(questions ?? []);
+
+    // Random-draw rules (question banks): students get their drawn questions
+    // when they start an attempt; here they only learn how many to expect.
+    let randomQuestionCount = 0;
+    const { data: draws, error: drawsError } = await supabaseAdmin
+      .from("quiz_bank_draws")
+      .select("draw_count")
+      .eq("quiz_id", id);
+    if (!drawsError) {
+      randomQuestionCount = (draws ?? []).reduce((sum, d) => sum + (Number(d.draw_count) || 0), 0);
+    }
+
+    res.json({ ...quiz, questions: safeQuestions, random_question_count: randomQuestionCount });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -132,38 +611,98 @@ router.put("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
   }
 
   const { id } = req.params;
+
+  const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+  if (!access.ok) {
+    res.status(access.status).json({ error: access.error });
+    return;
+  }
+
   const {
     title,
     description,
     time_limit_minutes,
     attempt_limit,
     release_scores_immediately,
-  } = req.body;
+    is_published,
+  } = req.body ?? {};
 
-  const updates: Record<string, unknown> = {};
-  if (title !== undefined) updates.title = title;
+  const { data: before } = await supabaseAdmin
+    .from("quizzes")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  // Start / due dates (assignment-start-dates.sql added quizzes.due_date).
+  const schedule = parseQuizSchedule(req.body ?? {});
+  if (schedule.error) {
+    res.status(400).json({ error: schedule.error });
+    return;
+  }
+  const updates: Record<string, unknown> = { ...schedule.row };
+  const badSchedule = scheduleError(updates, before ?? null);
+  if (badSchedule) {
+    res.status(400).json(badSchedule);
+    return;
+  }
+  if (title !== undefined) {
+    if (typeof title !== "string" || !title.trim()) {
+      res.status(400).json({ error: "title is required" });
+      return;
+    }
+    updates.title = title.trim();
+  }
   if (description !== undefined) updates.description = description;
-  if (time_limit_minutes !== undefined) updates.time_limit_minutes = time_limit_minutes;
-  if (attempt_limit !== undefined) updates.attempt_limit = attempt_limit;
+  const timeLimit = optionalLimit(time_limit_minutes, 600);
+  const attemptLimit = optionalLimit(attempt_limit, 100);
+  if (timeLimit.error || attemptLimit.error) {
+    res.status(400).json({ error: "Time limit (minutes, up to 600) and attempts (up to 100) must be whole numbers" });
+    return;
+  }
+  if (timeLimit.value !== undefined) updates.time_limit_minutes = timeLimit.value;
+  if (attemptLimit.value !== undefined) updates.attempt_limit = attemptLimit.value;
   if (release_scores_immediately !== undefined)
-    updates.release_scores_immediately = release_scores_immediately;
+    updates.release_scores_immediately = release_scores_immediately === true;
+  if (is_published !== undefined) updates.is_published = is_published === true;
+  if (updates.is_published === true) {
+    const problem = await publishProblem(String(id));
+    if (problem) {
+      res.status(400).json(problem);
+      return;
+    }
+  }
+  if (Object.keys(updates).length === 0) {
+    res.status(400).json({ error: "Nothing to update" });
+    return;
+  }
+  if (before) resetOpenNoticeIfNeeded(updates, before);
 
   try {
-    const { data, error } = await supabaseAdmin
+    const { data, error, code } = await writeQuiz((row) => supabaseAdmin
       .from("quizzes")
-      .update(updates)
+      .update(row)
       .eq("id", id)
       .select()
-      .single();
+      .single(), updates);
 
     if (error) {
-      res.status(500).json({ error: error.message });
+      res.status(code ? 409 : 500).json({ error: error.message, ...(code ? { code } : {}) });
       return;
     }
 
     if (!data) {
       res.status(404).json({ error: "Quiz not found" });
       return;
+    }
+
+    // Students hear about it once it is published and open (now, or when
+    // its start date passes — the scheduled job sends that one).
+    await announceIfOpen("quiz", data, { justPublished: data.is_published === true && before?.is_published !== true });
+
+    if (release_scores_immediately === true && before && before.release_scores_immediately !== true) {
+      notifyQuizScoresReleased(String(id), String(data.title ?? "Quiz"), req.userId).catch((err) =>
+        logger.error({ err }, "quiz release notification failed")
+      );
     }
 
     res.json(data);
@@ -183,7 +722,17 @@ router.delete("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res
 
   const { id } = req.params;
 
+  const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+  if (!access.ok) {
+    res.status(access.status).json({ error: access.error });
+    return;
+  }
+
   try {
+    const [{ data: quizRow }, { count: attempts }] = await Promise.all([
+      supabaseAdmin.from("quizzes").select("title, course_id").eq("id", id).maybeSingle(),
+      supabaseAdmin.from("quiz_attempts").select("id", { count: "exact", head: true }).eq("quiz_id", id),
+    ]);
     const { error } = await supabaseAdmin.from("quizzes").delete().eq("id", id);
 
     if (error) {
@@ -191,6 +740,15 @@ router.delete("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res
       return;
     }
 
+    // Admin > Audit log: deleting a quiz deletes every attempt and score on it.
+    void logPlatformAction({
+      action: "quiz.deleted",
+      performedBy: req.userId,
+      targetType: "quiz",
+      targetId: String(id),
+      targetName: (quizRow?.title as string | undefined) ?? undefined,
+      metadata: { courseId: quizRow?.course_id ?? null, attemptsDeleted: attempts ?? 0 },
+    });
     res.sendStatus(204);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -210,24 +768,40 @@ router.post(
     }
 
     const { id } = req.params;
-    const { type, question, options, correct_answer, points, order_index } = req.body;
 
-    if (!type || !question) {
-      res.status(400).json({ error: "type and question are required" });
+    const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+
+    const parsed = parseQuestionInput(req.body ?? {}, "create");
+    if (parsed.error) {
+      res.status(400).json({ error: parsed.error });
       return;
     }
 
     try {
+      // A new question goes last. Every question used to be saved at
+      // order_index 0, so one added after questions copied from a bank
+      // (numbered 1, 2, ...) jumped above them.
+      if (parsed.row.order_index === undefined) {
+        const { data: last } = await supabaseAdmin
+          .from("quiz_questions")
+          .select("order_index")
+          .eq("quiz_id", id)
+          .order("order_index", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        parsed.row.order_index = last ? Number(last.order_index ?? 0) + 1 : 0;
+      }
       const { data, error } = await supabaseAdmin
         .from("quiz_questions")
         .insert({
+          options: null,
+          correct_answer: null,
+          ...parsed.row,
           quiz_id: id,
-          type,
-          question,
-          options: options ?? null,
-          correct_answer: correct_answer ?? null,
-          points: points ?? 1,
-          order_index: order_index ?? 0,
         })
         .select()
         .single();
@@ -245,6 +819,54 @@ router.post(
 );
 
 // ---------------------------------------------------------------------------
+// PUT /quizzes/:id/questions/order - save the builder's up/down arrows
+// body: { questionIds: [...] }, every question of the quiz exactly once.
+// (Registered before /questions/:qid, which would take "order" as an id.)
+// ---------------------------------------------------------------------------
+router.put(
+  "/quizzes/:id/questions/order",
+  requireAuth,
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    if (!isTeacherOrAdmin(req.userRole)) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+    const { id } = req.params;
+    const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+    const ids = (req.body ?? {}).questionIds;
+    if (!Array.isArray(ids) || ids.some((x) => typeof x !== "string")) {
+      res.status(400).json({ error: "questionIds must be a list of question ids" });
+      return;
+    }
+    const { data: rows, error: loadErr } = await supabaseAdmin.from("quiz_questions").select("id").eq("quiz_id", id);
+    if (loadErr) {
+      res.status(500).json({ error: loadErr.message });
+      return;
+    }
+    const own = new Set((rows ?? []).map((r) => r.id as string));
+    if (ids.length !== own.size || new Set(ids).size !== ids.length || ids.some((qid: string) => !own.has(qid))) {
+      res.status(400).json({ error: "questionIds must list every question of this quiz exactly once" });
+      return;
+    }
+    const results = await Promise.all(
+      (ids as string[]).map((qid, idx) =>
+        supabaseAdmin.from("quiz_questions").update({ order_index: idx }).eq("id", qid).eq("quiz_id", id)
+      )
+    );
+    const failed = results.find((r) => r.error);
+    if (failed?.error) {
+      res.status(500).json({ error: failed.error.message });
+      return;
+    }
+    res.json({ ok: true, questionIds: ids });
+  }
+);
+
+// ---------------------------------------------------------------------------
 // PUT /quizzes/:id/questions/:qid - update question
 // ---------------------------------------------------------------------------
 router.put(
@@ -257,15 +879,19 @@ router.put(
     }
 
     const { id, qid } = req.params;
-    const { type, question, options, correct_answer, points, order_index } = req.body;
 
-    const updates: Record<string, unknown> = {};
-    if (type !== undefined) updates.type = type;
-    if (question !== undefined) updates.question = question;
-    if (options !== undefined) updates.options = options;
-    if (correct_answer !== undefined) updates.correct_answer = correct_answer;
-    if (points !== undefined) updates.points = points;
-    if (order_index !== undefined) updates.order_index = order_index;
+    const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+
+    const parsed = parseQuestionInput(req.body ?? {}, "update");
+    if (parsed.error) {
+      res.status(400).json({ error: parsed.error });
+      return;
+    }
+    const updates = parsed.row;
 
     try {
       const { data, error } = await supabaseAdmin
@@ -307,6 +933,12 @@ router.delete(
 
     const { id, qid } = req.params;
 
+    const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+
     try {
       const { error } = await supabaseAdmin
         .from("quiz_questions")
@@ -340,10 +972,25 @@ router.post(
 
     const { id } = req.params;
 
+    const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+
+    const problem = await publishProblem(String(id));
+    if (problem) {
+      res.status(400).json(problem);
+      return;
+    }
+
     try {
+      const { data: before } = await supabaseAdmin.from("quizzes").select("*").eq("id", id).maybeSingle();
+      const updates: Record<string, unknown> = { is_published: true };
+      if (before) resetOpenNoticeIfNeeded(updates, before);
       const { data, error } = await supabaseAdmin
         .from("quizzes")
-        .update({ is_published: true })
+        .update(updates)
         .eq("id", id)
         .select()
         .single();
@@ -358,6 +1005,7 @@ router.post(
         return;
       }
 
+      await announceIfOpen("quiz", data, { justPublished: before?.is_published !== true });
       res.json(data);
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -366,17 +1014,23 @@ router.post(
 );
 
 // ---------------------------------------------------------------------------
-// POST /quizzes/:id/attempts - start attempt (student)
+// POST /quizzes/:id/attempts - start (or resume) an attempt (student)
+//
+// An attempt that is still in progress is RESUMED (same questions, the
+// answers saved so far, the original start time so the timer keeps
+// running), instead of starting a new one: a reload or a dropped
+// connection used to burn one of the student's attempts each time, so a
+// one-attempt quiz was lost for good. A timed attempt whose time is up is
+// submitted with its saved answers first.
 // ---------------------------------------------------------------------------
 router.post(
   "/quizzes/:id/attempts",
   requireAuth,
   async (req: AuthenticatedRequest, res): Promise<void> => {
-    const { id } = req.params;
+    const id = String(req.params.id);
     const userId = req.userId!;
 
     try {
-      // Verify quiz exists and is published
       const { data: quiz, error: quizError } = await supabaseAdmin
         .from("quizzes")
         .select("*")
@@ -393,12 +1047,14 @@ router.post(
         return;
       }
 
-      // Security: verify the student is enrolled in the quiz's course
+      // Security: only a student actively enrolled in the quiz's course
+      // (a dropped student could still start attempts).
       const { data: enrollment, error: enrollmentError } = await supabaseAdmin
-        .from("enrollments")
-        .select("id")
+        .from("course_enrollments")
+        .select("student_id")
         .eq("course_id", quiz.course_id)
         .eq("student_id", userId)
+        .eq("status", "active")
         .maybeSingle();
 
       if (enrollmentError) {
@@ -411,21 +1067,71 @@ router.post(
         return;
       }
 
-      // Check attempt limit before allowing a new attempt
-      if (quiz.attempt_limit !== null && quiz.attempt_limit !== undefined) {
-        const { count, error: countError } = await supabaseAdmin
-          .from("quiz_attempts")
-          .select("id", { count: "exact", head: true })
-          .eq("quiz_id", id)
-          .eq("student_id", userId);
+      // Start date (assignment-start-dates.sql): no attempt before it opens.
+      if (isNotOpenYet(quiz)) {
+        const refusal = notOpenRefusal(quiz);
+        res.status(refusal.status).json({ error: refusal.error, code: refusal.code, opensAt: refusal.opensAt });
+        return;
+      }
 
-        if (countError) {
-          res.status(500).json({ error: countError.message });
+      // Module prerequisites / sequential items (course-modules.sql).
+      const lockError = await lockedItemError(quiz.course_id as string, userId, { type: "quiz", id });
+      if (lockError) {
+        res.status(403).json({ error: lockError });
+        return;
+      }
+
+      const { data: existing, error: existingError } = await supabaseAdmin
+        .from("quiz_attempts")
+        .select("*")
+        .eq("quiz_id", id)
+        .eq("student_id", userId)
+        .order("started_at", { ascending: false });
+      if (existingError) {
+        res.status(500).json({ error: existingError.message });
+        return;
+      }
+
+      const open = (existing ?? []).find((a) => a.status === "in_progress");
+      if (open) {
+        const deadline = attemptDeadline(quiz, open);
+        if (deadline === null || Date.now() <= deadline + TIME_LIMIT_GRACE_MS) {
+          const questions = sanitizeQuestionsForStudent(await attemptQuestions(id, open));
+          res.status(200).json({
+            ...studentAttemptView(open, false),
+            answers: (open.answers as Record<string, unknown> | null) ?? {},
+            questions,
+            resumed: true,
+            deadline: deadline !== null ? new Date(deadline).toISOString() : null,
+          });
           return;
         }
+        // Time ran out while away: hand in what was saved.
+        await finalizeAttempt(id, open, (open.answers as Record<string, unknown> | null) ?? {});
+      }
 
-        if ((count ?? 0) >= quiz.attempt_limit) {
+      // Attempt limit (every attempt counts, including an expired one).
+      if (quiz.attempt_limit !== null && quiz.attempt_limit !== undefined) {
+        if ((existing ?? []).length >= Number(quiz.attempt_limit)) {
           res.status(400).json({ error: "Attempt limit reached" });
+          return;
+        }
+      }
+
+      // Random draws from question banks are resolved HERE, server-side, and
+      // stored on the attempt so grading uses exactly these questions.
+      const drawnIds = await drawQuestionsForQuiz(id);
+
+      // Nothing to answer: publishing checks for questions, but a quiz whose
+      // questions all came from a bank that was deleted afterwards had none
+      // left, and students started (and used up attempts on) an empty quiz.
+      if (drawnIds.length === 0) {
+        const { count: fixedCount } = await supabaseAdmin
+          .from("quiz_questions")
+          .select("id", { count: "exact", head: true })
+          .eq("quiz_id", id);
+        if (!fixedCount) {
+          res.status(409).json({ code: "no_questions", error: "This quiz has no questions yet" });
           return;
         }
       }
@@ -437,6 +1143,9 @@ router.post(
           student_id: userId,
           started_at: new Date().toISOString(),
           status: "in_progress",
+          attempt_number: (existing ?? []).length + 1,
+          answers: {},
+          ...(drawnIds.length > 0 ? { drawn_question_ids: drawnIds } : {}),
         })
         .select()
         .single();
@@ -446,10 +1155,87 @@ router.post(
         return;
       }
 
-      res.status(201).json(data);
+      // The attempt's full question set (fixed + drawn), answer keys stripped.
+      const attemptQs = sanitizeQuestionsForStudent(await attemptQuestions(id, data));
+      const deadline = attemptDeadline(quiz, data);
+
+      res.status(201).json({
+        ...studentAttemptView(data, false),
+        answers: {},
+        questions: attemptQs,
+        resumed: false,
+        deadline: deadline !== null ? new Date(deadline).toISOString() : null,
+      });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
+  }
+);
+
+/** Loads an attempt and checks it is the caller's own, still in progress. */
+async function loadOwnOpenAttempt(
+  quizId: string,
+  attemptId: string,
+  userId: string
+): Promise<{ ok: true; attempt: Record<string, unknown>; quiz: Record<string, unknown> } | { ok: false; status: number; error: string }> {
+  const { data: attempt } = await supabaseAdmin
+    .from("quiz_attempts")
+    .select("*")
+    .eq("id", attemptId)
+    .eq("quiz_id", quizId)
+    .maybeSingle();
+  if (!attempt || attempt.student_id !== userId) return { ok: false, status: 404, error: "Attempt not found" };
+  if (attempt.status !== "in_progress") return { ok: false, status: 409, error: "This attempt has already been submitted" };
+  const { data: quiz } = await supabaseAdmin.from("quizzes").select("*").eq("id", quizId).maybeSingle();
+  if (!quiz) return { ok: false, status: 404, error: "Quiz not found" };
+  return { ok: true, attempt, quiz };
+}
+
+function answersFromBody(body: unknown): Record<string, unknown> | null {
+  const answers = (body as { answers?: unknown } | null)?.answers;
+  if (answers === undefined || answers === null) return {};
+  if (typeof answers !== "object" || Array.isArray(answers)) return null;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(answers as Record<string, unknown>)) {
+    if (typeof v === "string") out[k] = v.slice(0, 20000);
+    else if (typeof v === "number" || typeof v === "boolean") out[k] = String(v);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// PATCH /quizzes/:id/attempts/:aid/answers - autosave (student, in progress)
+// ---------------------------------------------------------------------------
+router.patch(
+  "/quizzes/:id/attempts/:aid/answers",
+  requireAuth,
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const quizId = String(req.params.id);
+    const loaded = await loadOwnOpenAttempt(quizId, String(req.params.aid), req.userId ?? "");
+    if (!loaded.ok) {
+      res.status(loaded.status).json({ error: loaded.error });
+      return;
+    }
+    const answers = answersFromBody(req.body);
+    if (!answers) {
+      res.status(400).json({ error: "answers must be an object of question id to answer" });
+      return;
+    }
+    const deadline = attemptDeadline(loaded.quiz, loaded.attempt);
+    if (deadline !== null && Date.now() > deadline + TIME_LIMIT_GRACE_MS) {
+      res.status(409).json({ error: "Time is up for this attempt" });
+      return;
+    }
+    const { error } = await supabaseAdmin
+      .from("quiz_attempts")
+      .update({ answers })
+      .eq("id", loaded.attempt.id as string)
+      .eq("status", "in_progress");
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+    res.json({ saved: true, savedAt: new Date().toISOString() });
   }
 );
 
@@ -460,12 +1246,11 @@ router.put(
   "/quizzes/:id/attempts/:aid",
   requireAuth,
   async (req: AuthenticatedRequest, res): Promise<void> => {
-    const { id, aid } = req.params;
+    const id = String(req.params.id);
+    const aid = String(req.params.aid);
     const userId = req.userId!;
-    const { answers } = req.body; // { [questionId]: answerValue }
 
     try {
-      // Fetch attempt
       const { data: attempt, error: attemptError } = await supabaseAdmin
         .from("quiz_attempts")
         .select("*")
@@ -478,90 +1263,110 @@ router.put(
         return;
       }
 
-      // Students can only submit their own attempts
-      if (!isTeacherOrAdmin(req.userRole) && attempt.student_id !== userId) {
-        res.status(403).json({ error: "Forbidden" });
-        return;
-      }
-
-      // Fetch all questions for this quiz
-      const { data: questions, error: qError } = await supabaseAdmin
-        .from("quiz_questions")
-        .select("*")
-        .eq("quiz_id", id);
-
-      if (qError) {
-        res.status(500).json({ error: qError.message });
-        return;
-      }
-
-      const AUTO_GRADE_TYPES = new Set(["multiple_choice", "true_false", "fill_blank"]);
-      let totalPoints = 0;
-      let earnedPoints = 0;
-      const gradedAnswers: Record<string, unknown>[] = [];
-
-      for (const q of questions ?? []) {
-        const qid = q.id as string;
-        const qPoints = (q.points as number) ?? 1;
-        const qType = q.type as string;
-        const submittedAnswer = answers ? answers[qid] : undefined;
-
-        totalPoints += qPoints;
-
-        let score: number | null = null;
-        let is_correct: boolean | null = null;
-
-        if (AUTO_GRADE_TYPES.has(qType) && submittedAnswer !== undefined) {
-          const correctAnswer = q.correct_answer;
-          // Case-insensitive comparison for fill_blank, exact for others
-          if (qType === "fill_blank") {
-            is_correct =
-              String(submittedAnswer).trim().toLowerCase() ===
-              String(correctAnswer).trim().toLowerCase();
-          } else {
-            is_correct = String(submittedAnswer) === String(correctAnswer);
-          }
-          score = is_correct ? qPoints : 0;
-          earnedPoints += score;
+      // Someone other than the student may only submit an attempt for a
+      // quiz they manage (its course's teacher, an admin of its school,
+      // super_admin). This used to accept any teacher/admin on the
+      // platform, who could then finalize another school's in-progress
+      // attempt with whatever answers they sent.
+      if (attempt.student_id !== userId) {
+        const manage = isTeacherOrAdmin(req.userRole)
+          ? await assertCanManageQuiz(id, userId, req.userRole)
+          : null;
+        if (!manage?.ok) {
+          res.status(403).json({ error: "Forbidden" });
+          return;
         }
-        // essay and short_answer: score stays null (manual grading)
-
-        gradedAnswers.push({
-          question_id: qid,
-          submitted_answer: submittedAnswer ?? null,
-          is_correct,
-          score,
-        });
       }
 
-      const totalQPoints = (questions ?? []).reduce(
-        (sum: number, q: Record<string, unknown>) => sum + ((q.points as number) ?? 1),
-        0
-      );
-      const scorePercent = totalQPoints > 0 ? (earnedPoints / totalQPoints) * 100 : 0;
-
-      // Update attempt
-      const { data: updatedAttempt, error: updateError } = await supabaseAdmin
-        .from("quiz_attempts")
-        .update({
-          submitted_at: new Date().toISOString(),
-          answers: answers ?? {},
-          graded_answers: gradedAnswers,
-          score: scorePercent,
-          earned_points: earnedPoints,
-          total_points: totalPoints,
-          status: "submitted",
-        })
-        .eq("id", aid)
-        .select()
-        .single();
-
-      if (updateError) {
-        res.status(500).json({ error: updateError.message });
+      // An attempt can only be submitted once. Without this a student could
+      // re-PUT the same attempt id with new answers indefinitely — the
+      // auto-grader re-ran every time and overwrote the score, which made
+      // attempt_limit meaningless (one "attempt" = unlimited retries).
+      if (attempt.status !== "in_progress") {
+        res.status(409).json({ error: "This attempt has already been submitted" });
         return;
       }
 
-      res.json(updatedAttempt);
+      const sent = answersFromBody(req.body);
+      if (!sent) {
+        res.status(400).json({ error: "answers must be an object of question id to answer" });
+        return;
+      }
+
+      const { data: quizSettings } = await supabaseAdmin
+        .from("quizzes")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
+
+      // The time limit used to be a browser countdown only: answers sent
+      // after it ran out were accepted. Past the deadline (plus a short
+      // grace) only the answers autosaved in time count.
+      const deadline = quizSettings ? attemptDeadline(quizSettings, attempt) : null;
+      const late = deadline !== null && Date.now() > deadline + TIME_LIMIT_GRACE_MS;
+      const answers = late ? ((attempt.answers as Record<string, unknown> | null) ?? {}) : sent;
+
+      const done = await finalizeAttempt(id, attempt, answers);
+      if (done.error) {
+        res.status(500).json({ error: done.error });
+        return;
+      }
+      if (!done.attempt) {
+        res.status(409).json({ error: "This attempt has already been submitted" });
+        return;
+      }
+      const updatedAttempt = done.attempt;
+      const earnedPoints = done.earned;
+      const totalPoints = done.total;
+      const scorePercent = done.percent;
+      const questions = done.questions;
+
+      // The take-quiz page renders the result from this response: it needs
+      // the quiz's release settings and a per-question breakdown. Scores and
+      // correct answers are only included once the quiz releases them.
+      const releaseNow = scoresReleased(quizSettings);
+      const correctById = new Map((questions ?? []).map((q) => [q.id as string, q.correct_answer ?? null]));
+
+      if (releaseNow && attempt.student_id) {
+        const studentId = attempt.student_id as string;
+        (async () => {
+          const links = await parentsOfStudents([studentId]);
+          if (links.length === 0) return;
+          dispatchNotifications({
+            recipients: links.map((l) => ({ userId: l.parentId, link: parentLinkForChild(studentId) })),
+            type: "quiz_scores_released",
+            category: "grades",
+            title: quizSettings?.title
+              ? msg("notifications.quiz_completed.title", { title: quizSettings.title as string })
+              : msg("notifications.quiz_completed.title_untitled"),
+            body: (l) =>
+              t(l, "notifications.quiz_completed.body", {
+                earned: formatNumberL(earnedPoints, l),
+                total: formatNumberL(totalPoints, l),
+                percent: formatPercentL(Math.round(scorePercent), l),
+              }),
+            metadata: { quizId: id, attemptId: aid, studentId },
+          });
+        })().catch((err) => logger.error({ err }, "quiz attempt parent notification failed"));
+      }
+
+      res.json({
+        ...studentAttemptView(updatedAttempt, releaseNow),
+        submitted_late: late,
+        needs_manual_grading: updatedAttempt.status === "submitted",
+        max_score: releaseNow ? totalPoints : null,
+        percentage: releaseNow ? Math.round(scorePercent) : null,
+        passing_score: quizSettings?.passing_score ?? null,
+        release_scores_immediately: quizSettings?.release_scores_immediately === true,
+        show_results_immediately: quizSettings?.release_scores_immediately === true,
+        question_results: releaseNow
+          ? ((updatedAttempt.graded_answers as Record<string, unknown>[]) ?? []).map((g) => ({
+              question_id: g.question_id,
+              is_correct: g.is_correct,
+              correct_answer: g.manual ? null : correctById.get(g.question_id as string) ?? null,
+            }))
+          : [],
+      });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
@@ -576,42 +1381,20 @@ router.get(
   "/quizzes/:id/attempts",
   requireAuth,
   async (req: AuthenticatedRequest, res): Promise<void> => {
-    const { id } = req.params;
+    const id = String(req.params.id);
     const userId = req.userId!;
 
     try {
       if (isTeacherOrAdmin(req.userRole)) {
-        // Teachers/admins: verify they own the course before seeing all attempts
-        if (req.userRole === "teacher") {
-          const { data: quiz, error: quizError } = await supabaseAdmin
-            .from("quizzes")
-            .select("course_id")
-            .eq("id", id)
-            .single();
-
-          if (quizError || !quiz) {
-            res.status(404).json({ error: "Quiz not found" });
-            return;
-          }
-
-          const { data: course, error: courseError } = await supabaseAdmin
-            .from("courses")
-            .select("teacher_id")
-            .eq("id", quiz.course_id)
-            .single();
-
-          if (courseError || !course) {
-            res.status(404).json({ error: "Course not found" });
-            return;
-          }
-
-          if (course.teacher_id !== userId) {
-            res.status(403).json({ error: "You do not own this course" });
-            return;
-          }
+        // Teacher of the quiz's course, an admin of its school, or
+        // super_admin. Admins used to skip this check and could read every
+        // student's answers and scores on any school's quiz.
+        const access = await assertCanManageQuiz(id, userId, req.userRole);
+        if (!access.ok) {
+          res.status(access.status).json({ error: access.error });
+          return;
         }
 
-        // Admin or verified teacher: return all attempts
         const { data, error } = await supabaseAdmin
           .from("quiz_attempts")
           .select("*")
@@ -623,9 +1406,46 @@ router.get(
           return;
         }
 
-        res.json(data ?? []);
+        // Names for the grading screen.
+        const studentIds = Array.from(new Set((data ?? []).map((a) => a.student_id as string)));
+        const { data: profiles } = studentIds.length
+          ? await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", studentIds)
+          : { data: [] as Record<string, unknown>[] };
+        const nameById = new Map((profiles ?? []).map((p) => [p.id as string, [p.first_name, p.last_name].filter(Boolean).join(" ") || null]));
+
+        // Question text for the grading screen (fixed questions plus any
+        // drawn from a bank for each attempt).
+        const { data: fixed } = await supabaseAdmin.from("quiz_questions").select("*").eq("quiz_id", id);
+        const drawnIds = Array.from(new Set((data ?? []).flatMap((a) => drawnIdsOf(a))));
+        const qById = new Map<string, Record<string, unknown>>();
+        for (const q of [...(fixed ?? []), ...(await loadBankQuestionsAsQuizRows(drawnIds, id))]) qById.set(q.id as string, q);
+
+        res.json(
+          (data ?? []).map((a) => ({
+            ...a,
+            answers_detail: ((a.graded_answers as Record<string, unknown>[] | null) ?? []).map((g) => {
+              const q = qById.get(g.question_id as string);
+              // A multiple-choice answer is stored as the option id; show its text.
+              const opt = Array.isArray(q?.options)
+                ? (q!.options as Record<string, unknown>[]).find((o) => o && String(o.id) === String(g.submitted_answer))
+                : undefined;
+              return {
+                ...g,
+                submitted_text: opt ? String(opt.text ?? "") : g.submitted_answer ?? null,
+                question: q ? String(q.question ?? q.question_text ?? "") : "",
+                type: q ? String(q.type ?? q.question_type ?? "") : "",
+                max_score: g.max_score ?? (q ? Number(q.points ?? 1) : null),
+              };
+            }),
+            student_name: nameById.get(a.student_id as string) ?? null,
+            needs_manual_grading:
+              a.status === "submitted" &&
+              ((a.graded_answers as Record<string, unknown>[] | null) ?? []).some((g) => g.manual === true && g.score === null),
+          }))
+        );
       } else {
-        // Students: only return their own attempts
+        // Students: an attempt summary (used/limit/remaining) plus their own
+        // attempts. Scores stay hidden until the quiz releases them.
         const { data, error } = await supabaseAdmin
           .from("quiz_attempts")
           .select("*")
@@ -638,11 +1458,142 @@ router.get(
           return;
         }
 
-        res.json(data ?? []);
+        const { data: quiz } = await supabaseAdmin
+          .from("quizzes")
+          .select("*")
+          .eq("id", id)
+          .maybeSingle();
+
+        const released = scoresReleased(quiz);
+        const attemptsUsed = (data ?? []).length;
+        const attemptLimit = quiz?.attempt_limit ?? null;
+        const remainingAttempts = attemptLimit != null ? Math.max(0, attemptLimit - attemptsUsed) : null;
+        const open = (data ?? []).find((a) => a.status === "in_progress");
+
+        res.json({
+          attempts_used: attemptsUsed,
+          attempt_limit: attemptLimit,
+          remaining_attempts: remainingAttempts,
+          // An unfinished attempt can always be resumed, even with no attempts left.
+          in_progress_attempt_id: open?.id ?? null,
+          scores_released: released,
+          attempts: (data ?? []).map((a) => studentAttemptView(a, released)),
+        });
       }
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
+  }
+);
+
+// ---------------------------------------------------------------------------
+// PATCH /quizzes/:id/attempts/:aid/grade - teacher marks essay / short
+// answer questions ({ scores: { [questionId]: points } }). The attempt's
+// total is recomputed; once every question has a mark it becomes "graded".
+// ---------------------------------------------------------------------------
+router.patch(
+  "/quizzes/:id/attempts/:aid/grade",
+  requireAuth,
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const id = String(req.params.id);
+    const aid = String(req.params.aid);
+    if (!isTeacherOrAdmin(req.userRole)) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+    const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+    const { data: attempt } = await supabaseAdmin
+      .from("quiz_attempts")
+      .select("*")
+      .eq("id", aid)
+      .eq("quiz_id", id)
+      .maybeSingle();
+    if (!attempt) {
+      res.status(404).json({ error: "Attempt not found" });
+      return;
+    }
+    if (attempt.status === "in_progress") {
+      res.status(409).json({ error: "The student has not submitted this attempt yet" });
+      return;
+    }
+    const scores = (req.body ?? {}).scores;
+    if (!scores || typeof scores !== "object" || Array.isArray(scores)) {
+      res.status(400).json({ error: "scores must be an object of question id to points" });
+      return;
+    }
+
+    const questions = await attemptQuestions(id, attempt);
+    const qById = new Map(questions.map((q) => [q.id as string, q]));
+    const manual = new Map<string, number>();
+    for (const g of (attempt.graded_answers as Record<string, unknown>[] | null) ?? []) {
+      if (g.manual === true && typeof g.score === "number") manual.set(g.question_id as string, g.score);
+    }
+    for (const [qid, raw] of Object.entries(scores as Record<string, unknown>)) {
+      const q = qById.get(qid);
+      if (!q) {
+        res.status(400).json({ error: "That question is not part of this attempt" });
+        return;
+      }
+      if (AUTO_GRADE_TYPES.has(String(q.type ?? q.question_type ?? ""))) {
+        res.status(400).json({ error: "Only essay and short-answer questions are marked by hand" });
+        return;
+      }
+      const max = Number(q.points ?? 1) || 0;
+      const n = typeof raw === "number" ? raw : Number(raw);
+      if (!Number.isFinite(n) || n < 0 || n > max) {
+        res.status(400).json({ error: `Points must be between 0 and ${max}` });
+        return;
+      }
+      manual.set(qid, n);
+    }
+
+    const { gradedAnswers, earned, total, pendingManual } = gradeAnswers(
+      questions,
+      (attempt.answers as Record<string, unknown> | null) ?? {},
+      manual
+    );
+    const percent = total > 0 ? (earned / total) * 100 : 0;
+    const { data: updated, error } = await supabaseAdmin
+      .from("quiz_attempts")
+      .update({
+        graded_answers: gradedAnswers,
+        earned_points: earned,
+        total_points: total,
+        score: Math.round(percent * 100) / 100,
+        status: pendingManual > 0 ? "submitted" : "graded",
+      })
+      .eq("id", aid)
+      .select()
+      .single();
+    if (error || !updated) {
+      res.status(500).json({ error: error?.message ?? "Failed to save marks" });
+      return;
+    }
+
+    const { data: quiz } = await supabaseAdmin.from("quizzes").select("title, release_scores_immediately").eq("id", id).maybeSingle();
+    if (pendingManual === 0 && attempt.status !== "graded" && scoresReleased(quiz)) {
+      const studentId = attempt.student_id as string;
+      studentAndParentRecipients([studentId], () => `/dashboard/student/quiz/${id}`)
+        .then((recipients) =>
+          dispatchNotifications({
+            recipients,
+            type: "quiz_graded",
+            category: "grades",
+            title: msg("notifications.quiz_scores_released.title", { title: String(quiz?.title ?? "") }),
+            body: msg("notifications.quiz_scores_released.body"),
+            excludeUserId: req.userId ?? null,
+            metadata: { quizId: id, attemptId: aid, studentId },
+          })
+        )
+        .catch((err) => logger.error({ err }, "quiz graded notification failed"));
+    }
+
+    if (pendingManual === 0) checkCertificateAfterQuiz(id, attempt.student_id as string);
+    res.json({ ...updated, needs_manual_grading: pendingManual > 0 });
   }
 );
 
@@ -660,13 +1611,19 @@ router.get(
 
     const { id } = req.params;
 
+    const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+
     try {
       // Fetch all submitted attempts
       const { data: attempts, error: attemptsError } = await supabaseAdmin
         .from("quiz_attempts")
         .select("*")
         .eq("quiz_id", id)
-        .eq("status", "submitted");
+        .in("status", ["submitted", "graded"]);
 
       if (attemptsError) {
         res.status(500).json({ error: attemptsError.message });
@@ -689,7 +1646,9 @@ router.get(
         .from("quiz_questions")
         .select("*")
         .eq("quiz_id", id)
-        .order("order_index", { ascending: true });
+        .order("order_index", { ascending: true })
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true });
 
       if (qError) {
         res.status(500).json({ error: qError.message });

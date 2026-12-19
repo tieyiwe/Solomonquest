@@ -1,11 +1,19 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { computeCourseGrade } from "../lib/gradingEngine";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { hiddenIndex } from "../lib/deletedPrograms";
 
 const router: IRouter = Router();
 
 // Admin stats
 router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  // Had no role check: any signed-in student/parent/teacher could read the
+  // school's admin dashboard figures and recent admissions activity.
+  if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
   const schoolId = req.schoolId ?? "";
 
   const [
@@ -52,12 +60,26 @@ router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedReque
     })),
   ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 5);
 
+  // Programs in "Deleted programs" and their courses don't count.
+  let hiddenCourses = 0;
+  let hiddenPrograms = 0;
+  const hidden = await hiddenIndex();
+  if (hidden.programIds.size > 0) {
+    const ids = Array.from(hidden.programIds);
+    const [{ count: hc }, { count: hp }] = await Promise.all([
+      supabaseAdmin.from("courses").select("id", { count: "exact", head: true }).eq("school_id", schoolId).in("program_id", ids),
+      supabaseAdmin.from("programs").select("id", { count: "exact", head: true }).eq("school_id", schoolId).eq("is_active", true).in("id", ids),
+    ]);
+    hiddenCourses = hc ?? 0;
+    hiddenPrograms = hp ?? 0;
+  }
+
   res.json({
     totalStudents: totalStudents ?? 0,
     totalTeachers: totalTeachers ?? 0,
-    totalCourses: totalCourses ?? 0,
+    totalCourses: Math.max(0, (totalCourses ?? 0) - hiddenCourses),
     pendingApplications: pendingApplications ?? 0,
-    activePrograms: activePrograms ?? 0,
+    activePrograms: Math.max(0, (activePrograms ?? 0) - hiddenPrograms),
     recentActivity,
   });
 });
@@ -76,6 +98,7 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
 
   let totalStudents = 0;
   let pendingGrading = 0;
+  let dueThisWeek = 0;
 
   if (courseIds.length > 0) {
     const { count: studentCount } = await supabaseAdmin
@@ -102,26 +125,37 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
 
       pendingGrading = pendingCount ?? 0;
     }
+
+    const now = new Date();
+    const weekAhead = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const { count: dueCount } = await supabaseAdmin
+      .from("assignments")
+      .select("id", { count: "exact", head: true })
+      .in("course_id", courseIds)
+      .gte("due_date", now.toISOString())
+      .lte("due_date", weekAhead.toISOString());
+
+    dueThisWeek = dueCount ?? 0;
   }
 
   // Recent activity
   const recentActivity = courseIds.length > 0 ? await (async () => {
     const { data: subs } = await supabaseAdmin
       .from("submissions")
-      .select("id, status, created_at")
+      .select("id, status, submitted_at")
       .in("assignment_id",
         courseIds.length > 0
           ? ((await supabaseAdmin.from("assignments").select("id").in("course_id", courseIds)).data ?? []).map((a: Record<string, unknown>) => a.id as string)
           : ["__none__"]
       )
-      .order("created_at", { ascending: false })
+      .order("submitted_at", { ascending: false })
       .limit(5);
 
     return (subs ?? []).map((s: Record<string, unknown>) => ({
       id: s.id as string,
       type: "submission",
       description: `New submission (${s.status})`,
-      createdAt: s.created_at as string,
+      createdAt: s.submitted_at as string,
     }));
   })() : [];
 
@@ -129,6 +163,7 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
     totalCourses,
     totalStudents,
     pendingGrading,
+    dueThisWeek,
     recentActivity,
   });
 });
@@ -168,29 +203,32 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
       const submittedIds = new Set((submitted ?? []).map((s: Record<string, unknown>) => s.assignment_id as string));
       pendingAssignments = assignmentIds.filter((id) => !submittedIds.has(id)).length;
 
-      const grades = (submitted ?? [])
-        .map((s: Record<string, unknown>) => s.grade as number | null)
-        .filter((g): g is number => g !== null);
+    }
 
-      if (grades.length > 0) {
-        averageGrade = grades.reduce((sum, g) => sum + g, 0) / grades.length;
-      }
+    // The mean of the courses' grades from the shared engine — the same
+    // overall figure as the transcript. This used to average raw scores
+    // (9/10 and 20/30 showed as "14.5%").
+    // Held quiz scores don't count until the teacher releases them.
+    const perCourse = await Promise.all(courseIds.map((cid) => computeCourseGrade(cid, userId, { heldQuizScores: "exclude" })));
+    const pcts = perCourse.map((g) => g.overallPercent).filter((p): p is number => p !== null);
+    if (pcts.length > 0) {
+      averageGrade = Math.round((pcts.reduce((sum, p) => sum + p, 0) / pcts.length) * 10) / 10;
     }
   }
 
   // Recent activity
   const { data: mySubmissions } = await supabaseAdmin
     .from("submissions")
-    .select("id, status, created_at")
+    .select("id, status, submitted_at")
     .eq("student_id", userId)
-    .order("created_at", { ascending: false })
+    .order("submitted_at", { ascending: false })
     .limit(5);
 
   const recentActivity = (mySubmissions ?? []).map((s: Record<string, unknown>) => ({
     id: s.id as string,
     type: "submission",
     description: `Assignment ${s.status}`,
-    createdAt: s.created_at as string,
+    createdAt: s.submitted_at as string,
   }));
 
   res.json({

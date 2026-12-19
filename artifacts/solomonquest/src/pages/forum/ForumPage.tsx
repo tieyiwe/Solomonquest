@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
+import { RoleLayout } from "@/components/layout/RoleLayout";
+import { SafeImage } from "@/components/common/SafeImage";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
@@ -40,6 +42,9 @@ import {
   User,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MentionTextarea } from "@/components/forum/MentionTextarea";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
 
 // ─── API helper ──────────────────────────────────────────────────────────────
 
@@ -68,6 +73,7 @@ interface ForumTopic {
   id: string;
   title: string;
   content: string;
+  coverImage?: string | null;
   author_id: string;
   author_name: string;
   author_avatar_url?: string | null;
@@ -77,6 +83,8 @@ interface ForumTopic {
   reaction_counts: ReactionCounts;
   course_id: string | null;
   course_name?: string | null;
+  program_id: string | null;
+  program_name?: string | null;
   is_pinned: boolean;
   school_id: string;
 }
@@ -86,9 +94,48 @@ interface Course {
   name: string;
 }
 
+interface Program {
+  id: string;
+  name: string;
+}
+
+/** Translates the API's camelCase response into the shape this page renders. */
+function normalizeTopic(
+  raw: any,
+  courseById: Map<string, string>,
+  programById: Map<string, string>
+): ForumTopic {
+  const authorName =
+    [raw.postedByProfile?.first_name, raw.postedByProfile?.last_name].filter(Boolean).join(" ") ||
+    t("common.unknown");
+  return {
+    id: raw.id,
+    title: raw.title,
+    content: raw.content ?? "",
+    coverImage: raw.coverImage ?? null,
+    author_id: raw.postedBy,
+    author_name: authorName,
+    author_avatar_url: raw.postedByProfile?.avatar_url ?? null,
+    created_at: raw.createdAt,
+    updated_at: raw.updatedAt,
+    comment_count: raw.commentCount ?? 0,
+    reaction_counts: {
+      like: raw.reactionCounts?.like ?? 0,
+      heart: raw.reactionCounts?.heart ?? 0,
+      celebrate: raw.reactionCounts?.celebrate ?? 0,
+    },
+    course_id: raw.courseId ?? null,
+    course_name: raw.courseId ? courseById.get(raw.courseId) ?? null : null,
+    program_id: raw.programId ?? null,
+    program_name: raw.programId ? programById.get(raw.programId) ?? null : null,
+    is_pinned: !!raw.isPinned,
+    school_id: raw.schoolId,
+  };
+}
+
 // ─── Utilities ────────────────────────────────────────────────────────────────
 
-function formatDate(dateStr: string) {
+function relativeDate(dateStr: string) {
   const date = new Date(dateStr);
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -96,11 +143,11 @@ function formatDate(dateStr: string) {
   const diffHours = Math.floor(diffMins / 60);
   const diffDays = Math.floor(diffHours / 24);
 
-  if (diffMins < 1) return "just now";
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  if (diffMins < 1) return t("forum.time.justNow");
+  if (diffMins < 60) return t("forum.time.minutesAgo", { count: diffMins });
+  if (diffHours < 24) return t("forum.time.hoursAgo", { count: diffHours });
+  if (diffDays < 7) return t("forum.time.daysAgo", { count: diffDays });
+  return formatDate(date, { month: "short", day: "numeric", year: "numeric" });
 }
 
 function getInitials(name: string) {
@@ -132,17 +179,8 @@ function Avatar({
   url?: string | null;
   size?: "sm" | "md";
 }) {
-  const dim = size === "sm" ? "w-7 h-7 text-[10px]" : "w-9 h-9 text-xs";
-  if (url) {
-    return (
-      <img
-        src={url}
-        alt={name}
-        className={cn("rounded-full object-cover shrink-0 border border-border", dim)}
-      />
-    );
-  }
-  return (
+  const dim = size === "sm" ? "w-7 h-7 text-[11px]" : "w-9 h-9 text-xs";
+  const initials = (
     <div
       className={cn(
         "rounded-full bg-primary/10 text-primary font-semibold flex items-center justify-center shrink-0 select-none",
@@ -151,6 +189,15 @@ function Avatar({
     >
       {getInitials(name)}
     </div>
+  );
+  // A dead avatar URL shows the initials instead of a broken-image icon.
+  return (
+    <SafeImage
+      src={url || undefined}
+      alt=""
+      className={cn("rounded-full object-cover shrink-0 border border-border", dim)}
+      fallback={initials}
+    />
   );
 }
 
@@ -187,8 +234,8 @@ function TopicCard({ topic, onClick }: { topic: ForumTopic; onClick: () => void 
 
       {/* Cover image thumbnail */}
       {topic.coverImage && (
-        <div className="hidden sm:block shrink-0 w-20 h-14 rounded-md overflow-hidden border border-border self-center">
-          <img src={topic.coverImage} alt="" className="w-full h-full object-cover" />
+        <div className="hidden sm:has-[img]:block shrink-0 w-20 h-14 rounded-md overflow-hidden border border-border bg-muted self-center">
+          <SafeImage src={topic.coverImage} alt="" loading="lazy" className="w-full h-full object-cover" />
         </div>
       )}
 
@@ -196,16 +243,16 @@ function TopicCard({ topic, onClick }: { topic: ForumTopic; onClick: () => void 
       <div className="flex-1 min-w-0 flex flex-col gap-1.5">
         {/* Cover image on mobile */}
         {topic.coverImage && (
-          <div className="sm:hidden w-full h-28 rounded-md overflow-hidden border border-border mb-1">
-            <img src={topic.coverImage} alt="" className="w-full h-full object-cover" />
+          <div className="hidden has-[img]:block sm:has-[img]:hidden w-full h-28 rounded-md overflow-hidden border border-border bg-muted mb-1">
+            <SafeImage src={topic.coverImage} alt="" loading="lazy" className="w-full h-full object-cover" />
           </div>
         )}
         {/* Title row */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
             {topic.is_pinned && (
-              <span title="Pinned">
-                <Pin size={13} className="text-amber-500 shrink-0" />
+              <span title={t("forum.pinned")}>
+                <Pin size={13} className="text-warning shrink-0" />
               </span>
             )}
             <span className="font-semibold text-foreground leading-snug group-hover:text-primary transition-colors">
@@ -214,19 +261,24 @@ function TopicCard({ topic, onClick }: { topic: ForumTopic; onClick: () => void 
           </div>
           <div className="flex shrink-0 items-center gap-1.5 mt-0.5">
             {topic.is_pinned && (
-              <Badge variant="outline" className="text-amber-600 border-amber-300 text-[10px] px-1.5 py-0">
-                Pinned
+              <Badge variant="outline" className="text-warning border-warning/30 text-[11px] px-1.5 py-0">
+                {t("forum.pinned")}
               </Badge>
             )}
             {topic.course_id ? (
-              <Badge className="bg-primary/10 text-primary hover:bg-primary/20 text-[10px] px-1.5 py-0 border-0">
+              <Badge className="bg-primary/10 text-primary hover:bg-primary/20 text-[11px] px-1.5 py-0 border-0">
                 <BookOpen size={10} className="mr-1" />
-                {topic.course_name ?? "Course"}
+                {topic.course_name ?? t("forum.course")}
+              </Badge>
+            ) : topic.program_id ? (
+              <Badge className="bg-primary/10 text-primary text-[11px] px-1.5 py-0 border-0">
+                <BookOpen size={10} className="mr-1" />
+                {topic.program_name ?? t("forum.program")}
               </Badge>
             ) : (
-              <Badge className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-[10px] px-1.5 py-0 border-0 hover:bg-green-100">
+              <Badge className="bg-success/10 text-success text-[11px] px-1.5 py-0 border-0 hover:bg-success/20">
                 <School size={10} className="mr-1" />
-                School-wide
+                {t("forum.schoolWide")}
               </Badge>
             )}
           </div>
@@ -238,7 +290,7 @@ function TopicCard({ topic, onClick }: { topic: ForumTopic; onClick: () => void 
           <span className="font-medium text-foreground/70">{topic.author_name}</span>
           <span>&middot;</span>
           <Clock size={11} />
-          <span>{formatDate(topic.created_at)}</span>
+          <span>{relativeDate(topic.created_at)}</span>
         </div>
 
         {/* Excerpt */}
@@ -250,7 +302,7 @@ function TopicCard({ topic, onClick }: { topic: ForumTopic; onClick: () => void 
         <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
           <span className="flex items-center gap-1">
             <MessageSquare size={12} />
-            {topic.comment_count} {topic.comment_count === 1 ? "reply" : "replies"}
+            {t("forum.replies", { count: topic.comment_count })}
           </span>
           <ReactionStrip counts={topic.reaction_counts} />
         </div>
@@ -265,45 +317,51 @@ function NewTopicModal({
   open,
   onClose,
   courses,
-  schoolId,
+  programs,
   onCreated,
 }: {
   open: boolean;
   onClose: () => void;
   courses: Course[];
-  schoolId: string;
+  programs: Program[];
   onCreated: () => void;
 }) {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [mentionedUserIds, setMentionedUserIds] = useState<string[]>([]);
   const [coverImage, setCoverImage] = useState("");
-  const [scope, setScope] = useState<"school-wide" | "course">("school-wide");
+  const [scope, setScope] = useState<"school-wide" | "course" | "program">("school-wide");
   const [courseId, setCourseId] = useState<string>("");
+  const [programId, setProgramId] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
 
   function reset() {
     setTitle("");
     setContent("");
+    setMentionedUserIds([]);
     setCoverImage("");
     setScope("school-wide");
     setCourseId("");
+    setProgramId("");
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return toast.error("Title is required.");
+    if (!title.trim()) return toast.error(t("forum.new.titleRequired"));
     if (content.trim().length < 20)
-      return toast.error("Content must be at least 20 characters.");
-    if (scope === "course" && !courseId) return toast.error("Please select a course.");
+      return toast.error(t("forum.new.contentMin"));
+    if (scope === "course" && !courseId) return toast.error(t("forum.new.selectCourse"));
+    if (scope === "program" && !programId) return toast.error(t("forum.new.selectProgram"));
 
     setSubmitting(true);
     try {
-      const body: Record<string, string> = {
-        school_id: schoolId,
+      const body: Record<string, unknown> = {
         title: title.trim(),
         content: content.trim(),
+        mentionedUserIds,
       };
-      if (scope === "course" && courseId) body.course_id = courseId;
+      if (scope === "course" && courseId) body.courseId = courseId;
+      if (scope === "program" && programId) body.programId = programId;
       if (coverImage.trim()) body.coverImage = coverImage.trim();
 
       const res = await apiFetch("/api/forum/topics", {
@@ -312,17 +370,18 @@ function NewTopicModal({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error((err as any).error ?? (err as any).message ?? "Failed to create topic");
+        throw new Error((err as any).error ?? (err as any).message ?? t("forum.new.createFailed"));
       }
-      toast.success("Topic created!");
+      toast.success(t("forum.new.created"));
       reset();
       onClose();
       onCreated();
     } catch (err: any) {
-      toast.error(err?.message ?? "Could not create topic.");
+      toast.error(err?.message ?? t("forum.new.createError"));
     } finally {
       setSubmitting(false);
     }
+    return;
   }
 
   return (
@@ -331,27 +390,39 @@ function NewTopicModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <MessageSquare size={18} className="text-primary" />
-            New Discussion Topic
+            {t("forum.new.title")}
           </DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 mt-1">
           {/* Scope */}
           <div className="grid gap-1.5">
-            <Label htmlFor="new-scope">Visibility</Label>
-            <Select value={scope} onValueChange={(v) => { setScope(v as typeof scope); setCourseId(""); }}>
+            <Label htmlFor="new-scope">{t("forum.new.visibility")}</Label>
+            <Select
+              value={scope}
+              onValueChange={(v) => {
+                setScope(v as typeof scope);
+                setCourseId("");
+                setProgramId("");
+              }}
+            >
               <SelectTrigger id="new-scope">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="school-wide">
                   <span className="flex items-center gap-2">
-                    <School size={14} /> School-wide
+                    <School size={14} /> {t("forum.schoolWide")}
                   </span>
                 </SelectItem>
                 <SelectItem value="course">
                   <span className="flex items-center gap-2">
-                    <BookOpen size={14} /> Specific course
+                    <BookOpen size={14} /> {t("forum.new.specificClass")}
+                  </span>
+                </SelectItem>
+                <SelectItem value="program">
+                  <span className="flex items-center gap-2">
+                    <BookOpen size={14} /> {t("forum.new.specificProgram")}
                   </span>
                 </SelectItem>
               </SelectContent>
@@ -361,29 +432,55 @@ function NewTopicModal({
           {/* Course selector */}
           {scope === "course" && (
             <div className="grid gap-1.5">
-              <Label htmlFor="new-course">Course</Label>
+              <Label htmlFor="new-course">{t("forum.new.class")}</Label>
               <Select value={courseId} onValueChange={setCourseId}>
                 <SelectTrigger id="new-course">
-                  <SelectValue placeholder="Select a course…" />
+                  <SelectValue placeholder={t("forum.new.selectClassPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
                   {courses.length === 0 && (
-                    <SelectItem value="__none" disabled>No courses found</SelectItem>
+                    <SelectItem value="__none" disabled>{t("forum.new.noClasses")}</SelectItem>
                   )}
                   {courses.map((c) => (
                     <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              <p className="text-xs text-muted-foreground">
+                {t("forum.new.classHint")}
+              </p>
+            </div>
+          )}
+
+          {/* Program selector */}
+          {scope === "program" && (
+            <div className="grid gap-1.5">
+              <Label htmlFor="new-program">{t("forum.program")}</Label>
+              <Select value={programId} onValueChange={setProgramId}>
+                <SelectTrigger id="new-program">
+                  <SelectValue placeholder={t("forum.new.selectProgramPlaceholder")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {programs.length === 0 && (
+                    <SelectItem value="__none" disabled>{t("forum.new.noPrograms")}</SelectItem>
+                  )}
+                  {programs.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {t("forum.new.programHint")}
+              </p>
             </div>
           )}
 
           {/* Title */}
           <div className="grid gap-1.5">
-            <Label htmlFor="new-title">Title</Label>
+            <Label htmlFor="new-title">{t("forum.new.titleLabel")}</Label>
             <Input
               id="new-title"
-              placeholder="What's on your mind?"
+              placeholder={t("forum.new.titlePlaceholder")}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
@@ -394,24 +491,26 @@ function NewTopicModal({
 
           {/* Content */}
           <div className="grid gap-1.5">
-            <Label htmlFor="new-content">Content</Label>
-            <Textarea
+            <Label htmlFor="new-content">{t("forum.new.content")}</Label>
+            <MentionTextarea
               id="new-content"
-              placeholder="Share details, questions, or announcements… (min. 20 characters)"
+              placeholder={t("forum.new.contentPlaceholder")}
               value={content}
-              onChange={(e) => setContent(e.target.value)}
+              onChange={setContent}
+              mentionedUserIds={mentionedUserIds}
+              onMentionedUserIdsChange={setMentionedUserIds}
               required
               minLength={20}
               className="min-h-[140px] resize-y"
             />
             <p className="text-xs text-muted-foreground">
-              {content.length} chars{content.length < 20 && ` — ${20 - content.length} more needed`}
+              {t("forum.new.chars", { count: content.length })}{content.length < 20 && t("forum.new.moreNeeded", { count: 20 - content.length })}
             </p>
           </div>
 
           {/* Cover image */}
           <div className="grid gap-1.5">
-            <Label htmlFor="new-cover">Cover Image URL <span className="text-muted-foreground font-normal">(optional)</span></Label>
+            <Label htmlFor="new-cover">{t("forum.new.coverUrl")} <span className="text-muted-foreground font-normal">{t("forum.new.optional")}</span></Label>
             <Input
               id="new-cover"
               placeholder="https://example.com/image.jpg"
@@ -422,7 +521,7 @@ function NewTopicModal({
               <div className="relative rounded-md overflow-hidden h-32 border border-border mt-1">
                 <img
                   src={coverImage}
-                  alt="Cover preview"
+                  alt={t("forum.new.coverPreview")}
                   className="w-full h-full object-cover"
                   onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
                 />
@@ -432,10 +531,10 @@ function NewTopicModal({
 
           <DialogFooter className="pt-1">
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? "Creating…" : "Create Topic"}
+              {submitting ? t("forum.new.creating") : t("forum.new.create")}
             </Button>
           </DialogFooter>
         </form>
@@ -459,7 +558,7 @@ function FilterPill({
     <button
       onClick={onClick}
       className={cn(
-        "px-3 py-1 rounded-full text-sm font-medium transition-all whitespace-nowrap",
+        "shrink-0 px-3 py-2 min-h-10 sm:min-h-0 sm:py-1 rounded-full text-sm font-medium transition-all whitespace-nowrap max-w-[16rem] truncate",
         active
           ? "bg-primary text-primary-foreground shadow-sm"
           : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -472,12 +571,22 @@ function FilterPill({
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
+/** Inside the viewer's role layout (sidebar, app bar, phone tab bar). */
 export default function ForumPage() {
+  return (
+    <RoleLayout>
+      <ForumPageContent />
+    </RoleLayout>
+  );
+}
+
+function ForumPageContent() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
 
   const [topics, setTopics] = useState<ForumTopic[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [programs, setPrograms] = useState<Program[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -489,61 +598,86 @@ export default function ForumPage() {
     user?.role === "super_admin";
   const schoolId = (user?.schoolId ?? (user as any)?.school_id) as string | undefined;
 
-  const fetchTopics = useCallback(async () => {
-    if (!schoolId) return;
-    setIsLoading(true);
+  const fetchCourses = useCallback(async () => {
+    if (!schoolId) return [] as Course[];
     try {
-      const res = await apiFetch(`/api/forum/topics?school_id=${schoolId}`);
-      if (!res.ok) throw new Error("Failed to load topics");
+      const res = await apiFetch("/api/courses");
+      if (!res.ok) return [] as Course[];
       const data = await res.json();
-      setTopics(data);
-    } catch (err: any) {
-      toast.error(err?.message ?? "Could not load forum topics.");
-    } finally {
-      setIsLoading(false);
+      const mapped: Course[] = (data ?? []).map((c: any) => ({ id: c.id, name: c.title }));
+      setCourses(mapped);
+      return mapped;
+    } catch {
+      return [] as Course[];
     }
   }, [schoolId]);
 
-  const fetchCourses = useCallback(async () => {
-    if (!schoolId) return;
+  const fetchPrograms = useCallback(async () => {
+    if (!schoolId) return [] as Program[];
     try {
-      const { data, error } = await supabase
-        .from("courses")
-        .select("id, name")
-        .eq("school_id", schoolId)
-        .order("name");
-      if (error) throw error;
-      setCourses(data ?? []);
+      const res = await apiFetch("/api/programs");
+      if (!res.ok) return [] as Program[];
+      const data = await res.json();
+      const mapped: Program[] = (data ?? []).map((p: any) => ({ id: p.id, name: p.name }));
+      setPrograms(mapped);
+      return mapped;
     } catch {
-      // non-critical
+      return [] as Program[];
     }
   }, [schoolId]);
+
+  const fetchTopics = useCallback(
+    async (courseList?: Course[], programList?: Program[]) => {
+      if (!schoolId) return;
+      setIsLoading(true);
+      try {
+        const res = await apiFetch("/api/forum/topics");
+        if (!res.ok) throw new Error(t("forum.loadFailed"));
+        const data = await res.json();
+        const courseById = new Map((courseList ?? courses).map((c) => [c.id, c.name]));
+        const programById = new Map((programList ?? programs).map((p) => [p.id, p.name]));
+        setTopics((data ?? []).map((raw: any) => normalizeTopic(raw, courseById, programById)));
+      } catch (err: any) {
+        toast.error(err?.message ?? t("forum.loadError"));
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [schoolId]
+  );
 
   useEffect(() => {
-    fetchTopics();
-    fetchCourses();
-  }, [fetchTopics, fetchCourses]);
+    (async () => {
+      const [courseList, programList] = await Promise.all([fetchCourses(), fetchPrograms()]);
+      fetchTopics(courseList, programList);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [schoolId]);
 
   // ── Filtering ──
   const filterTabs = [
-    { key: "all", label: "All Topics" },
-    { key: "school-wide", label: "School-wide" },
-    ...courses.map((c) => ({ key: c.id, label: c.name })),
+    { key: "all", label: t("forum.allTopics") },
+    { key: "school-wide", label: t("forum.schoolWide") },
+    ...courses.map((c) => ({ key: `course:${c.id}`, label: c.name })),
+    ...programs.map((p) => ({ key: `program:${p.id}`, label: p.name })),
   ];
 
   const displayedTopics = topics
-    .filter((t) => {
+    .filter((tp) => {
       if (activeFilter === "all") return true;
-      if (activeFilter === "school-wide") return t.course_id === null;
-      return t.course_id === activeFilter;
+      if (activeFilter === "school-wide") return tp.course_id === null && tp.program_id === null;
+      if (activeFilter.startsWith("course:")) return tp.course_id === activeFilter.slice(7);
+      if (activeFilter.startsWith("program:")) return tp.program_id === activeFilter.slice(8);
+      return true;
     })
-    .filter((t) => {
+    .filter((tp) => {
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase();
       return (
-        t.title.toLowerCase().includes(q) ||
-        t.content.toLowerCase().includes(q) ||
-        t.author_name.toLowerCase().includes(q)
+        tp.title.toLowerCase().includes(q) ||
+        tp.content.toLowerCase().includes(q) ||
+        tp.author_name.toLowerCase().includes(q)
       );
     })
     // pinned first, then by date desc
@@ -553,22 +687,22 @@ export default function ForumPage() {
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
 
-  const pinnedCount = displayedTopics.filter((t) => t.is_pinned).length;
+  const pinnedCount = displayedTopics.filter((tp) => tp.is_pinned).length;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
+    <div className="max-w-4xl mx-auto md:py-2 space-y-6">
       {/* ── Header ── */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">School Forum</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t("forum.title")}</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Ask questions, share updates, and discuss course topics.
+            {t("forum.subtitle")}
           </p>
         </div>
         {isTeacherOrAdmin && (
           <Button onClick={() => setModalOpen(true)} className="gap-2 shrink-0">
             <Plus size={16} />
-            New Topic
+            {t("forum.newTopic")}
           </Button>
         )}
       </div>
@@ -579,10 +713,10 @@ export default function ForumPage() {
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
           <input
             type="search"
-            placeholder="Search topics…"
+            placeholder={t("forum.searchPlaceholder")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border bg-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-0"
+            className="w-full pl-9 pr-4 py-2 min-h-10 text-base sm:text-sm rounded-lg border bg-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-0"
           />
         </div>
 
@@ -634,27 +768,27 @@ export default function ForumPage() {
         <div className="rounded-xl border bg-card py-20 flex flex-col items-center gap-3 text-muted-foreground">
           <MessageSquare size={40} className="opacity-30" />
           <p className="font-semibold text-base">
-            {searchQuery ? "No topics match your search" : "No topics yet"}
+            {searchQuery ? t("forum.noMatch") : t("forum.noTopics")}
           </p>
           {!searchQuery && isTeacherOrAdmin && (
             <Button variant="outline" size="sm" onClick={() => setModalOpen(true)}>
               <Plus size={14} className="mr-1.5" />
-              Create the first topic
+              {t("forum.createFirst")}
             </Button>
           )}
           {searchQuery && (
             <Button variant="ghost" size="sm" onClick={() => setSearchQuery("")}>
-              Clear search
+              {t("forum.clearSearch")}
             </Button>
           )}
         </div>
       ) : (
         <div className="rounded-xl border bg-card overflow-hidden divide-y">
           {pinnedCount > 0 && (
-            <div className="px-5 py-2 bg-amber-50/60 dark:bg-amber-900/10 flex items-center gap-2">
-              <Pin size={12} className="text-amber-500" />
-              <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                {pinnedCount} pinned {pinnedCount === 1 ? "topic" : "topics"}
+            <div className="px-5 py-2 bg-warning/10 flex items-center gap-2">
+              <Pin size={12} className="text-warning" />
+              <span className="text-xs font-medium text-warning ">
+                {t("forum.pinnedCount", { count: pinnedCount })}
               </span>
             </div>
           )}
@@ -675,7 +809,7 @@ export default function ForumPage() {
       {/* ── Stats footer ── */}
       {!isLoading && displayedTopics.length > 0 && (
         <p className="text-xs text-muted-foreground text-center">
-          Showing {displayedTopics.length} of {topics.length} topic{topics.length !== 1 ? "s" : ""}
+          {t("forum.showing", { shown: displayedTopics.length, count: topics.length })}
         </p>
       )}
 
@@ -685,8 +819,8 @@ export default function ForumPage() {
           open={modalOpen}
           onClose={() => setModalOpen(false)}
           courses={courses}
-          schoolId={schoolId}
-          onCreated={fetchTopics}
+          programs={programs}
+          onCreated={() => fetchTopics()}
         />
       )}
     </div>

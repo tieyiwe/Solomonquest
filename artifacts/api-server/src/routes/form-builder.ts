@@ -4,6 +4,20 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
+/**
+ * Every admin write route below keyed its row scoping on the raw
+ * :schoolId path param and only checked the caller's ROLE — an admin of
+ * school A could add, edit, delete, or reorder the application form fields
+ * of any school B just by putting B's id in the URL. A non-super_admin
+ * caller's :schoolId must be their own school.
+ */
+function assertOwnSchool(req: AuthenticatedRequest, schoolIdParam: string | string[]): string | null {
+  const schoolId = Array.isArray(schoolIdParam) ? schoolIdParam[0] : schoolIdParam;
+  if (req.userRole !== "admin" && req.userRole !== "super_admin") return null;
+  if (req.userRole !== "super_admin" && req.schoolId !== schoolId) return null;
+  return schoolId;
+}
+
 // ─── GET /schools/:schoolId/application-form ─────────────────────────────────
 // Public: get form fields for a school ordered by sort_order
 router.get(
@@ -43,9 +57,8 @@ router.post(
   "/schools/:schoolId/application-form/fields",
   requireAuth,
   async (req: AuthenticatedRequest, res): Promise<void> => {
-    const schoolId = req.params.schoolId;
-
-    if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    const schoolId = assertOwnSchool(req, req.params.schoolId);
+    if (!schoolId) {
       res.status(403).json({ error: "Forbidden" });
       return;
     }
@@ -104,9 +117,9 @@ router.patch(
   "/schools/:schoolId/application-form/fields/:fieldId",
   requireAuth,
   async (req: AuthenticatedRequest, res): Promise<void> => {
-    const { schoolId, fieldId } = req.params;
-
-    if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    const { fieldId } = req.params;
+    const schoolId = assertOwnSchool(req, req.params.schoolId);
+    if (!schoolId) {
       res.status(403).json({ error: "Forbidden" });
       return;
     }
@@ -157,9 +170,9 @@ router.delete(
   "/schools/:schoolId/application-form/fields/:fieldId",
   requireAuth,
   async (req: AuthenticatedRequest, res): Promise<void> => {
-    const { schoolId, fieldId } = req.params;
-
-    if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    const { fieldId } = req.params;
+    const schoolId = assertOwnSchool(req, req.params.schoolId);
+    if (!schoolId) {
       res.status(403).json({ error: "Forbidden" });
       return;
     }
@@ -179,45 +192,6 @@ router.delete(
   }
 );
 
-// ─── PATCH /schools/:schoolId/application-form/reorder ───────────────────────
-// Admin: reorder fields — body: { fieldIds: string[] }
-router.patch(
-  "/schools/:schoolId/application-form/reorder",
-  requireAuth,
-  async (req: AuthenticatedRequest, res): Promise<void> => {
-    const schoolId = req.params.schoolId;
-
-    if (req.userRole !== "admin" && req.userRole !== "super_admin") {
-      res.status(403).json({ error: "Forbidden" });
-      return;
-    }
-
-    const { fieldIds } = req.body as { fieldIds?: string[] };
-
-    if (!Array.isArray(fieldIds) || fieldIds.length === 0) {
-      res.status(400).json({ error: "fieldIds must be a non-empty array" });
-      return;
-    }
-
-    // Update sort_order for each field based on array position (1-indexed)
-    const updates = fieldIds.map((id, index) =>
-      supabaseAdmin
-        .from("application_form_fields")
-        .update({ sort_order: index + 1 })
-        .eq("id", id)
-        .eq("school_id", schoolId)
-    );
-
-    const results = await Promise.all(updates);
-
-    const firstError = results.find((r) => r.error);
-    if (firstError?.error) {
-      res.status(500).json({ error: firstError.error.message });
-      return;
-    }
-
-    res.json({ success: true, reordered: fieldIds.length });
-  }
-);
+// PATCH /schools/:schoolId/application-form/reorder: removed (never called by the web app).
 
 export default router;

@@ -27,7 +27,8 @@ export const GetMeResponse = zod.object({
   "lastName": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
   "bio": zod.string().nullish(),
-  "email": zod.string().nullish()
+  "email": zod.string().nullish(),
+  "platformPermissions": zod.array(zod.string()).optional()
 })
 
 

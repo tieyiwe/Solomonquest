@@ -1,0 +1,47 @@
+{
+  "nav": {
+    "group": "Shule zako"
+  },
+  "switcher": {
+    "switched": "Sasa uko katika {{school}}.",
+    "failed": "Imeshindikana kubadilisha shule. Tafadhali jaribu tena.",
+    "owner": "Mmiliki",
+    "suspended": "Imesimamishwa",
+    "current": "Ya sasa",
+    "open": "Badilisha shule (ya sasa: {{school}})",
+    "yourSchools": "Shule zako",
+    "overviewHint": "Takwimu za shule zako {{count}}",
+    "addSchool": "Ongeza shule nyingine",
+    "otherAccounts": "Akaunti nyingine kwenye kifaa hiki"
+  },
+  "overview": {
+    "title": "Shule zangu zote",
+    "acrossSchools": "Katika shule zako zote {{count}}",
+    "currencyNote": "Kiasi katika sarafu tofauti kinaonyeshwa kando na hakijumlishwi pamoja.",
+    "transferOwnership": "Hamisha umiliki",
+    "goToDashboard": "Nenda kwenye dashibodi",
+    "open": "Fungua {{school}}",
+    "description": "Takwimu muhimu za shule {{count}} unazoendesha, zilisasishwa saa {{time}}. Uchambuzi, Shughuli na Uhasibu wa kila shule vinabaki tofauti.",
+    "descriptionShort": "Takwimu muhimu za kila shule unayoendesha.",
+    "notEligibleTitle": "Ukurasa huu ni wa wanaoendesha shule kadhaa",
+    "notEligibleBody": "Ukishakuwa msimamizi wa shule mbili au zaidi, takwimu zake zitaonekana hapa kando kwa kando. Unaweza kuomba shule nyingine wakati wowote.",
+    "loadFailed": "Imeshindikana kupakia muhtasari.",
+    "retry": "Jaribu tena",
+    "activityUnavailable": "Takwimu za watumiaji hai zitaonekana baada ya ufuatiliaji wa shughuli kuwekwa kwenye jukwaa.",
+    "perSchool": "Shule kwa shule"
+  },
+  "figures": {
+    "students": "Wanafunzi",
+    "teachers": "Walimu",
+    "activeCourses": "Kozi hai",
+    "active7d": "Hai, siku 7 zilizopita",
+    "activeSub": "Leo {{today}} · siku 30 {{month}}",
+    "onlineNow": "Mtandaoni sasa",
+    "pendingApplications": "Maombi ya kukagua",
+    "atRisk": "Wanafunzi walio hatarini",
+    "newEnrolments": "Usajili mpya mwezi huu",
+    "collectedThisMonth": "Ada iliyokusanywa mwezi huu",
+    "outstanding": "Salio linalodaiwa",
+    "newEnrolmentsShort": "Mpya mwezi huu"
+  }
+}

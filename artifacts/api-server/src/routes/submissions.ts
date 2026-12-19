@@ -1,14 +1,214 @@
 import { Router, type IRouter } from "express";
+import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { gradeSubmission } from "../lib/gradingEngine";
+import { scanFile } from "../lib/fileScan";
+import { lockedItemError } from "../lib/courseProgress";
+import { isNotOpenYet, notOpenRefusal } from "../lib/availability";
+import {
+  SUBMISSIONS_BUCKET,
+  SIGNED_URL_TTL_SECONDS,
+  ensurePrivateBucket,
+  signPath,
+  signPaths,
+  storedPathIn,
+} from "../lib/privateFiles";
+import {
+  getExtension,
+  submissionRefusal,
+  hasLateColumns,
+  effectiveDueDate,
+  minutesLate,
+  submissionLateFields,
+  getExtensionsForAssignments,
+} from "../lib/lateWork";
 
 const router: IRouter = Router();
 
+// 10 MB (was 25 MB): enforced here by multer, and as the bucket limit when
+// this server creates the bucket.
+const MAX_SUBMISSION_FILE_BYTES = ATTACHMENT_MAX_BYTES;
+
+/** Lazily creates the (private) submission-files bucket, so no manual
+ *  storage setup is needed. private-files.sql makes an existing one private. */
+function ensureSubmissionsBucket(): Promise<void> {
+  return ensurePrivateBucket(SUBMISSIONS_BUCKET, MAX_SUBMISSION_FILE_BYTES);
+}
+
+/** Where a submission's uploaded file must live: "<assignmentId>/<studentId>/". */
+function submissionFilePrefix(s: { assignment_id?: unknown; student_id?: unknown }): string | null {
+  if (typeof s.assignment_id !== "string" || typeof s.student_id !== "string") return null;
+  return `${s.assignment_id}/${s.student_id}/`;
+}
+
+/** Object path of a submission row's file (stored path or an older public URL), validated to be that submission's own upload. */
+function submissionFilePath(s: Record<string, unknown>): string | null {
+  const prefix = submissionFilePrefix(s);
+  if (!prefix) return null;
+  return storedPathIn(s.file_url, SUBMISSIONS_BUCKET, prefix);
+}
+
+/**
+ * Who may open a submission's file: the submitting student, the course's
+ * teacher, admins of the course's school, a parent linked to the student,
+ * and super admins.
+ */
+async function canViewSubmission(req: AuthenticatedRequest, sub: { student_id: string; assignment_id: string }): Promise<boolean> {
+  const role = req.userRole;
+  const userId = req.userId;
+  if (!userId) return false;
+  if (role === "super_admin") return true;
+  if (sub.student_id === userId) return true;
+
+  if (role === "parent") {
+    const { data } = await supabaseAdmin
+      .from("parent_student_links")
+      .select("id")
+      .eq("parent_id", userId)
+      .eq("student_id", sub.student_id)
+      .maybeSingle();
+    return !!data;
+  }
+
+  if (role === "teacher" || role === "admin") {
+    const access = await assertAssignmentTeacherOrAdmin(req, sub.assignment_id);
+    return access.ok;
+  }
+  return false;
+}
+
+/** The caller may hand in work for this assignment: a student, actively
+ *  enrolled in its course, the assignment published, and not already graded. */
+async function assertStudentCanSubmit(
+  req: AuthenticatedRequest,
+  assignmentId: string
+): Promise<
+  | { ok: true; lateFields: Record<string, unknown>; assignment: Record<string, unknown> }
+  | { ok: false; status: number; error: string; code: string; opensAt?: string }
+> {
+  if (req.userRole !== "student") {
+    return { ok: false, status: 403, error: "Only students can submit assignments", code: "not_student" };
+  }
+
+  // "*" so the late-policy columns come along once late-work-and-alerts.sql
+  // is applied (and are simply absent before).
+  const { data: assignment } = await supabaseAdmin
+    .from("assignments")
+    .select("*")
+    .eq("id", assignmentId)
+    .single();
+
+  if (!assignment) return { ok: false, status: 404, error: "Assignment not found", code: "not_found" };
+  if (!assignment.is_published) return { ok: false, status: 403, error: "This assignment is not yet published", code: "not_published" };
+  // Start date (assignment-start-dates.sql): nothing can be handed in before it.
+  if (isNotOpenYet(assignment)) {
+    const r = notOpenRefusal(assignment);
+    return { ok: false, status: r.status, error: r.error, code: r.code, opensAt: r.opensAt };
+  }
+
+  // "Must watch the full video" used to be enforced only by the browser
+  // hiding the submit form, so a direct API call could submit unwatched.
+  // The server's watch record (rate-limited in POST /watch-progress) is the
+  // source of truth.
+  if (assignment.assignment_type === "video" && assignment.require_full_watch === true) {
+    const { data: progress } = await supabaseAdmin
+      .from("video_watch_progress")
+      .select("completed")
+      .eq("assignment_id", assignmentId)
+      .eq("student_id", req.userId ?? "")
+      .maybeSingle();
+    if (progress?.completed !== true) {
+      return { ok: false, status: 403, error: "Watch the full video before submitting this assignment", code: "watch_video" };
+    }
+  }
+
+  const { data: enrollment } = await supabaseAdmin
+    .from("course_enrollments")
+    .select("course_id")
+    .eq("course_id", assignment.course_id as string)
+    .eq("student_id", req.userId ?? "")
+    .eq("status", "active")
+    .maybeSingle();
+
+  if (!enrollment) return { ok: false, status: 403, error: "You are not enrolled in this course", code: "not_enrolled" };
+
+  // Module prerequisites / sequential items (course-modules.sql).
+  const lockError = await lockedItemError(assignment.course_id as string, req.userId ?? "", { type: "assignment", id: assignmentId });
+  if (lockError) return { ok: false, status: 403, error: lockError, code: "locked" };
+
+  // The upsert below overwrote content (and reset status to "submitted") on
+  // an already-graded submission while keeping its grade, so a student
+  // could swap in different work after seeing their mark and the grade
+  // would silently attach to it.
+  const { data: prior } = await supabaseAdmin
+    .from("submissions")
+    .select("id, grade, graded_at")
+    .eq("assignment_id", assignmentId)
+    .eq("student_id", req.userId ?? "")
+    .maybeSingle();
+  if (prior && (prior.grade != null || prior.graded_at)) {
+    return { ok: false, status: 409, error: "This submission has already been graded and can no longer be changed", code: "already_graded" };
+  }
+
+  // Late-work rules: refuse after the (extension-adjusted) cutoff, or after
+  // the due date when the assignment doesn't accept late work. Otherwise
+  // record how late this hand-in is against the student's effective due date.
+  let lateFields: Record<string, unknown> = {};
+  if (hasLateColumns(assignment)) {
+    const ext = await getExtension(assignmentId, req.userId ?? "");
+    const refusal = submissionRefusal(assignment, ext);
+    if (refusal) return { ok: false, status: 403, error: refusal, code: /cutoff|closed|deadline/i.test(refusal) ? "deadline_passed" : "late_not_accepted" };
+    const mins = minutesLate(new Date(), effectiveDueDate(assignment.due_date as string | null, ext));
+    lateFields = { submitted_late: mins > 0, minutes_late: mins };
+  }
+
+  return { ok: true, lateFields, assignment };
+}
+
+/** Verifies the caller may see/grade submissions for this assignment's course. */
+async function assertAssignmentTeacherOrAdmin(
+  req: AuthenticatedRequest,
+  assignmentId: string
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  if (req.userRole !== "admin" && req.userRole !== "super_admin" && req.userRole !== "teacher") {
+    return { ok: false, status: 403, error: "Forbidden" };
+  }
+
+  const { data: assignment, error } = await supabaseAdmin
+    .from("assignments")
+    .select("id, course_id, courses(school_id, teacher_id)")
+    .eq("id", assignmentId)
+    .single();
+
+  if (error || !assignment) {
+    return { ok: false, status: 404, error: "Assignment not found" };
+  }
+
+  const course = (assignment as any).courses as { school_id: string; teacher_id: string } | null;
+
+  if (req.userRole === "teacher" && course?.teacher_id !== req.userId) {
+    return { ok: false, status: 403, error: "You do not teach this course" };
+  }
+
+  if (req.userRole !== "super_admin" && course?.school_id !== req.schoolId) {
+    return { ok: false, status: 403, error: "Forbidden" };
+  }
+
+  return { ok: true };
+}
+
 // List submissions for an assignment
-router.get("/assignments/:assignmentId/submissions", requireAuth, async (req, res): Promise<void> => {
+router.get("/assignments/:assignmentId/submissions", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const assignmentId = Array.isArray(req.params.assignmentId)
     ? req.params.assignmentId[0]
     : req.params.assignmentId;
+
+  const access = await assertAssignmentTeacherOrAdmin(req, assignmentId);
+  if (!access.ok) {
+    res.status(access.status).json({ error: access.error });
+    return;
+  }
 
   const { data, error } = await supabaseAdmin
     .from("submissions")
@@ -20,7 +220,7 @@ router.get("/assignments/:assignmentId/submissions", requireAuth, async (req, re
     return;
   }
 
-  const submissions = await Promise.all((data ?? []).map(enrichSubmission));
+  const submissions = await enrichSubmissions(data ?? []);
   res.json(submissions);
 });
 
@@ -30,7 +230,55 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
     ? req.params.assignmentId[0]
     : req.params.assignmentId;
 
-  const { content } = req.body;
+  // Security: this previously had NO check at all — any authenticated user
+  // (any role, any school) could upsert a "submission" against any
+  // assignment id, including ones in other schools or not yet published,
+  // polluting gradebooks/analytics with fake rows. Only the enrolled
+  // student themselves may submit, and only against a published
+  // assignment they're actively enrolled in.
+  const allowed = await assertStudentCanSubmit(req, assignmentId);
+  if (!allowed.ok) {
+    // `code` lets the page show the reason in the student's language.
+    res.status(allowed.status).json({ error: allowed.error, code: allowed.code, ...(allowed.opensAt ? { opensAt: allowed.opensAt } : {}) });
+    return;
+  }
+
+  const { content, fileUrl, filePath, fileName } = req.body as {
+    content?: string;
+    fileUrl?: string | null;
+    filePath?: string | null;
+    fileName?: string | null;
+  };
+
+  // Only accept files that the upload route below produced (our own
+  // bucket, under this assignment + this student's folder), so a submission
+  // can't point the teacher at an arbitrary link dressed up as an attached
+  // file. Pasted links still go in `content`. The storage PATH is stored
+  // (the bucket is private); `filePath` is what the upload route returns,
+  // and `fileUrl` (the signed/older public URL) is still accepted from
+  // older clients.
+  const fileRef = filePath !== undefined ? filePath : fileUrl;
+  let storedFilePath: string | null = null;
+  if (typeof fileRef === "string" && fileRef) {
+    storedFilePath = storedPathIn(fileRef, SUBMISSIONS_BUCKET, `${assignmentId}/${req.userId}/`);
+    if (!storedFilePath) {
+      res.status(400).json({ error: "The file must come from the submission upload endpoint" });
+      return;
+    }
+  }
+
+  // An empty hand-in (no text, no file) used to be accepted and showed up
+  // as "submitted" in the gradebook. A video assignment is the exception:
+  // watching it is the work.
+  const hasText = typeof content === "string" && content.trim().length > 0;
+  if (!hasText && !storedFilePath && allowed.assignment.assignment_type !== "video") {
+    res.status(400).json({ error: "Write an answer or attach a file before submitting", code: "empty" });
+    return;
+  }
+  if (typeof content === "string" && content.length > 100_000) {
+    res.status(400).json({ error: "Your answer is too long (at most 100,000 characters)" });
+    return;
+  }
 
   // Upsert submission
   const { data, error } = await supabaseAdmin
@@ -40,7 +288,17 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
         assignment_id: assignmentId,
         student_id: req.userId,
         content: content ?? null,
+        // Only touch the file columns when the client sent a file, so plain
+        // text/link submissions keep working even before submission-files.sql
+        // has been applied.
+        ...(fileRef !== undefined
+          ? { file_url: storedFilePath, file_name: storedFilePath && typeof fileName === "string" ? fileName.slice(0, 255) : null }
+          : {}),
+        ...allowed.lateFields,
         status: "submitted",
+        // The column default only fires on insert — a resubmission kept the
+        // first attempt's timestamp, so late resubmits looked on time.
+        submitted_at: new Date().toISOString(),
       },
       { onConflict: "assignment_id,student_id" }
     )
@@ -52,36 +310,172 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
     return;
   }
 
+  // A required-watch video is graded full credit once the server has seen it
+  // watched in full. watch-progress only did this when the video was
+  // finished AFTER a submission existed, but the submit button only appears
+  // once the video is finished, so in the normal flow it never graded.
+  const a = allowed.assignment;
+  if (a.assignment_type === "video" && a.require_full_watch === true) {
+    const graded = await gradeSubmission({
+      submissionId: data.id as string,
+      grade: typeof a.points_possible === "number" ? a.points_possible : 100,
+      gradedBy: undefined,
+    });
+    if (graded.ok) {
+      res.status(201).json(await enrichSubmission(graded.submission));
+      return;
+    }
+  }
+
   res.status(201).json(await enrichSubmission(data));
 });
 
-// Grade a submission
-router.patch("/submissions/:id/grade", requireAuth, async (req, res): Promise<void> => {
-  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const { grade } = req.body;
+// Upload a file for a submission. Goes through the API (not client-direct
+// to storage) so it can be virus-scanned first, like chat attachments.
+// Returns the stored path plus a short-lived signed URL for immediate
+// display; the client then submits with { content, filePath, fileName }.
+router.post(
+  "/assignments/:assignmentId/submissions/upload",
+  requireAuth,
+  singleAttachment("file"),
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const assignmentId = Array.isArray(req.params.assignmentId)
+      ? req.params.assignmentId[0]
+      : req.params.assignmentId;
 
-  if (grade === undefined || grade === null) {
-    res.status(400).json({ error: "grade is required" });
+    const allowed = await assertStudentCanSubmit(req, assignmentId);
+    if (!allowed.ok) {
+      res.status(allowed.status).json({ error: allowed.error, code: allowed.code, ...(allowed.opensAt ? { opensAt: allowed.opensAt } : {}) });
+      return;
+    }
+
+    if (!req.file) {
+      res.status(400).json({ error: "No file uploaded" });
+      return;
+    }
+
+    const scan = await scanFile(req.file.buffer, req.file.originalname);
+    if (!scan.allowed) {
+      res.status(422).json({ error: scan.reason ?? "This file could not be uploaded.", flagged: true });
+      return;
+    }
+
+    await ensureSubmissionsBucket();
+
+    const safeName = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const path = `${assignmentId}/${req.userId}/${Date.now()}-${safeName}`;
+    // Client-claimed mimetype: never serve active content
+    // (HTML/SVG/XML/JS) inline from it.
+    // Any "+xml" type (e.g. application/rss+xml) is rendered as a document
+    // too, so it is caught along with the named ones; the type is the
+    // client's claim, not the file's.
+    const ACTIVE_CONTENT = /^(text\/html|application\/xhtml\+xml|image\/svg|text\/xml|application\/xml|text\/xsl|text\/javascript|application\/(x-)?javascript|application\/ecmascript|text\/ecmascript)|\+xml\b/i;
+    const contentType = ACTIVE_CONTENT.test(req.file.mimetype) ? "application/octet-stream" : req.file.mimetype;
+
+    const { error: uploadError } = await supabaseAdmin.storage
+      .from(SUBMISSIONS_BUCKET)
+      .upload(path, req.file.buffer, { contentType, upsert: false });
+    if (uploadError) {
+      res.status(500).json({ error: uploadError.message });
+      return;
+    }
+
+    const signedUrl = await signPath(SUBMISSIONS_BUCKET, path);
+    res.status(201).json({
+      filePath: path,
+      fileUrl: signedUrl,
+      fileUrlExpiresIn: SIGNED_URL_TTL_SECONDS,
+      fileName: req.file.originalname,
+      fileSize: req.file.size,
+      fileType: req.file.mimetype,
+    });
+  }
+);
+
+// Grade a submission
+router.patch("/submissions/:id/grade", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const { grade, rubricScores, feedback } = req.body as {
+    grade?: number;
+    rubricScores?: Record<string, number>;
+    feedback?: string;
+  };
+
+  if ((grade === undefined || grade === null) && !rubricScores) {
+    res.status(400).json({ error: "grade (or rubricScores) is required" });
     return;
   }
 
-  const { data, error } = await supabaseAdmin
+  const { data: existing, error: fetchError } = await supabaseAdmin
     .from("submissions")
-    .update({ grade, status: "graded" })
+    .select("assignment_id")
     .eq("id", id)
-    .select()
     .single();
 
-  if (error || !data) {
+  if (fetchError || !existing) {
     res.status(404).json({ error: "Submission not found" });
     return;
   }
 
-  res.json(await enrichSubmission(data));
+  const access = await assertAssignmentTeacherOrAdmin(req, existing.assignment_id as string);
+  if (!access.ok) {
+    res.status(access.status).json({ error: access.error });
+    return;
+  }
+
+  const result = await gradeSubmission({
+    submissionId: id,
+    grade,
+    rubricScores,
+    feedback,
+    gradedBy: req.userId,
+  });
+
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+
+  res.json(await enrichSubmission(result.submission));
+});
+
+// GET /submissions/:id/file — a fresh short-lived signed URL for a
+// submission's uploaded file, after checking the caller may see that
+// submission. Resolved by submission id: the client never supplies a path.
+router.get("/submissions/:id/file", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+  const { data: sub } = await supabaseAdmin
+    .from("submissions")
+    .select("id, assignment_id, student_id, file_url, file_name")
+    .eq("id", id)
+    .maybeSingle();
+
+  // Same answer for "no such submission" and "not yours", so ids can't be probed.
+  if (!sub || !(await canViewSubmission(req, sub as { student_id: string; assignment_id: string }))) {
+    res.status(404).json({ error: "Submission not found" });
+    return;
+  }
+
+  const path = submissionFilePath(sub as Record<string, unknown>);
+  if (!path) {
+    res.status(404).json({ error: "This submission has no attached file" });
+    return;
+  }
+
+  const url = await signPath(SUBMISSIONS_BUCKET, path);
+  if (!url) {
+    res.status(502).json({ error: "Could not create a download link. Please try again." });
+    return;
+  }
+
+  res.json({ url, fileName: sub.file_name ?? null, expiresIn: SIGNED_URL_TTL_SECONDS });
 });
 
 async function enrichSubmission(s: Record<string, unknown>) {
   let studentName: string | null = null;
+  const filePath = submissionFilePath(s);
+  const fileUrl = filePath ? await signPath(SUBMISSIONS_BUCKET, filePath) : null;
 
   if (s.student_id) {
     const { data: profile } = await supabaseAdmin
@@ -100,9 +494,65 @@ async function enrichSubmission(s: Record<string, unknown>) {
     studentId: s.student_id,
     content: s.content,
     grade: s.grade,
+    rubricScores: s.rubric_scores ?? null,
+    feedback: s.feedback ?? null,
+    gradedAt: s.graded_at ?? null,
+    submittedAt: s.submitted_at ?? null,
+    // A fresh signed URL (the bucket is private); GET /submissions/:id/file
+    // issues a new one once it has expired.
+    fileUrl,
+    fileName: s.file_name ?? null,
+    hasFile: !!filePath,
     status: s.status,
+    ...submissionLateFields(s),
     studentName,
   };
+}
+
+async function enrichSubmissions(rows: Record<string, unknown>[]) {
+  if (rows.length === 0) return [];
+
+  const studentIds = Array.from(
+    new Set(rows.filter((s) => s.student_id).map((s) => s.student_id as string))
+  );
+
+  const { data: profiles } = studentIds.length
+    ? await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", studentIds)
+    : { data: [] as { id: string; first_name: string | null; last_name: string | null }[] };
+
+  const nameById = new Map(
+    (profiles ?? []).map((p) => [p.id, [p.first_name, p.last_name].filter(Boolean).join(" ") || null])
+  );
+
+  const assignmentIds = Array.from(new Set(rows.map((s) => s.assignment_id as string).filter(Boolean)));
+  const pathById = new Map<unknown, string>();
+  for (const s of rows) {
+    const p = submissionFilePath(s);
+    if (p) pathById.set(s.id, p);
+  }
+  const [extensions, signed] = await Promise.all([
+    getExtensionsForAssignments(assignmentIds),
+    signPaths(SUBMISSIONS_BUCKET, Array.from(pathById.values())),
+  ]);
+
+  return rows.map((s) => ({
+    id: s.id,
+    assignmentId: s.assignment_id,
+    studentId: s.student_id,
+    content: s.content,
+    grade: s.grade,
+    rubricScores: s.rubric_scores ?? null,
+    feedback: s.feedback ?? null,
+    gradedAt: s.graded_at ?? null,
+    submittedAt: s.submitted_at ?? null,
+    fileUrl: pathById.has(s.id) ? signed.get(pathById.get(s.id)!) ?? null : null,
+    fileName: s.file_name ?? null,
+    hasFile: pathById.has(s.id),
+    status: s.status,
+    ...submissionLateFields(s),
+    extension: extensions.get(`${s.assignment_id}:${s.student_id}`) ?? null,
+    studentName: s.student_id ? nameById.get(s.student_id as string) ?? null : null,
+  }));
 }
 
 export default router;

@@ -1,0 +1,93 @@
+{
+  "noEmailToVerify": "Your account has no email address to verify against",
+  "currentPassword": "Current password",
+  "password": {
+    "tooShort": "New password must be at least 8 characters",
+    "mismatch": "New passwords do not match",
+    "currentIncorrect": "Current password is incorrect",
+    "changed": "Password changed",
+    "failed": "Failed to change password",
+    "title": "Change Password",
+    "hint": "Use at least 8 characters.",
+    "new": "New password",
+    "confirm": "Confirm new password"
+  },
+  "email": {
+    "invalid": "Enter a valid email address",
+    "same": "That is already your email address",
+    "passwordIncorrect": "Password is incorrect",
+    "checkInbox": "Check your inbox to confirm the change",
+    "failed": "Failed to change email",
+    "title": "Change Email",
+    "description": "You sign in with this address. We'll send confirmation links before anything changes.",
+    "pending": "Change to {{pending}} is waiting for confirmation. Open the links sent to {{current}} and {{pending}}. Until then, keep signing in with your current email.",
+    "new": "New email"
+  },
+  "loadFailed": "Failed to load your profile",
+  "picture": {
+    "tooBig": "Image must be under 2 MB",
+    "saveFailed": "Failed to save avatar",
+    "updated": "Profile picture updated",
+    "uploadFailed": "Failed to upload picture",
+    "title": "Profile Picture",
+    "hint": "Defaults to your initials until you upload a photo (max 2 MB).",
+    "change": "Change profile picture"
+  },
+  "saveFailedShort": "Failed to save",
+  "updated": "Profile updated",
+  "saveFailed": "Failed to save profile",
+  "user": "User",
+  "title": "My Profile",
+  "subtitle": "Manage your personal information and profile picture.",
+  "personal": "Personal Information",
+  "firstName": "First Name",
+  "lastName": "Last Name",
+  "emailLabel": "Email",
+  "phone": "Phone",
+  "bio": "Bio",
+  "bioPlaceholder": "Tell us a little about yourself...",
+  "saveChanges": "Save Changes",
+  "language": {
+    "title": "Language",
+    "description": "Choose the language you see SolomonQuest in. Emails we send you will use it too.",
+    "saveFailed": "Couldn't save your language to your account. It still applies in this browser."
+  },
+  "student": {
+    "requestFailed": "Request failed: {{status}}",
+    "loadFailed": "Failed to load profile",
+    "idCopied": "Unique ID copied!",
+    "notFound": "Profile not found.",
+    "uniqueId": "Unique Student ID",
+    "enrolledCourses": "Enrolled Courses",
+    "noCourses": "No courses enrolled yet.",
+    "applicationStatuses": "Application Statuses",
+    "application": "Application",
+    "courseStatus": {
+      "active": "active",
+      "completed": "completed",
+      "draft": "draft",
+      "archived": "archived",
+      "published": "published",
+      "enrolled": "enrolled",
+      "dropped": "dropped"
+    }
+  },
+  "avatar": {
+    "alt": "Avatar",
+    "selectOne": "Please select a default avatar or enter an image URL.",
+    "error": "An error occurred",
+    "title": "Change Profile Picture",
+    "chooseDefault": "Choose a Default Avatar",
+    "defaultN": "Default avatar {{n}}",
+    "customUrl": "Custom Image URL",
+    "customHint": "Upload your image to Supabase Storage and paste the public URL here.",
+    "preview": "Preview",
+    "saving": "Saving..."
+  },
+  "languageWelcome": {
+    "title": "Choose your language",
+    "body": "SolomonQuest, your notifications and your emails will use this language.",
+    "later": "You can change it any time from your account menu.",
+    "continue": "Continue"
+  }
+}

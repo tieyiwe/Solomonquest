@@ -1,23 +1,79 @@
 import { Router, type IRouter } from "express";
+import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { requireSchoolFeature } from "../lib/featureFlags";
+import { getCachedProfile } from "../lib/profileCache";
+import { logUsageEvent } from "../lib/usageTracking";
+import { scanFile } from "../lib/fileScan";
+import { logger } from "../lib/logger";
+import { notifyUsers } from "../lib/notifications";
+import { msg } from "../i18n";
+import {
+  CHAT_ATTACHMENTS_BUCKET,
+  SIGNED_URL_TTL_SECONDS,
+  ensurePrivateBucket,
+  signPath,
+  signPaths,
+  storedPathIn,
+} from "../lib/privateFiles";
 
 const router: IRouter = Router();
 
+const ATTACHMENTS_BUCKET = CHAT_ATTACHMENTS_BUCKET;
+
+/** Lazily ensures the (private) storage bucket exists — created on first use
+ * rather than requiring a manual dashboard step. private-files.sql makes an
+ * existing public one private. */
+function ensureAttachmentsBucket(): Promise<void> {
+  return ensurePrivateBucket(ATTACHMENTS_BUCKET, ATTACHMENT_MAX_BYTES);
+}
+
 // ─── helpers ────────────────────────────────────────────────────────────────
 
-async function assertChannelMember(
+/** The user's current school and role (from requireAuth's short cache when warm). */
+async function currentSchoolOf(userId: string): Promise<{ schoolId: string | null; role: string | null }> {
+  const cached = getCachedProfile(userId);
+  if (cached) return { schoolId: cached.schoolId, role: cached.role };
+  const { data } = await supabaseAdmin.from("profiles").select("school_id, role").eq("id", userId).maybeSingle();
+  return { schoolId: (data?.school_id as string | null) ?? null, role: (data?.role as string | null) ?? null };
+}
+
+/**
+ * A channel that belongs to a school is only open to people currently in
+ * that school. Memberships are not removed when someone moves to another
+ * school (accepting another school's invitation, an approved application),
+ * so without this a transferred student or teacher kept reading, posting in
+ * and getting notified about their old school's channels and DMs.
+ * Channels without a school (a super admin's DMs) keep the plain rule.
+ */
+export function channelOpenTo(channelSchoolId: string | null | undefined, user: { schoolId: string | null; role: string | null }): boolean {
+  if (!channelSchoolId) return true;
+  if (user.role === "super_admin") return true;
+  return user.schoolId === channelSchoolId;
+}
+
+export async function assertChannelMember(
   channelId: string,
   userId: string
 ): Promise<boolean> {
   const { data } = await supabaseAdmin
     .from("chat_channel_members")
-    .select("id")
+    .select("channel_id, chat_channels(school_id)")
     .eq("channel_id", channelId)
     .eq("user_id", userId)
     .maybeSingle();
-  return data !== null;
+  if (data === null) return false;
+  const rel = (data as { chat_channels?: unknown }).chat_channels as { school_id?: string | null } | { school_id?: string | null }[] | null | undefined;
+  const channelSchoolId = (Array.isArray(rel) ? rel[0]?.school_id : rel?.school_id) ?? null;
+  return channelOpenTo(channelSchoolId, await currentSchoolOf(userId));
 }
+
+/** Longest chat message accepted (a long essay pasted in is still fine). */
+const MAX_MESSAGE_CHARS = 10_000;
+const MAX_CHANNEL_NAME_CHARS = 100;
+const MAX_CHANNEL_MEMBERS = 500;
+const MAX_EMOJI_CHARS = 32;
 
 /** Validate that a value looks like a UUID v4. */
 function isUUID(value: unknown): value is string {
@@ -27,12 +83,99 @@ function isUUID(value: unknown): value is string {
   );
 }
 
+/** True when `messageId` is a message of `channelId` (thread replies must stay in their channel). */
+async function isMessageInChannel(messageId: unknown, channelId: string): Promise<boolean> {
+  if (!isUUID(messageId)) return false;
+  const { data } = await supabaseAdmin.from("chat_messages").select("channel_id").eq("id", messageId).maybeSingle();
+  return !!data && data.channel_id === channelId;
+}
+
+// ─── Soft delete (chat-message-delete.sql) ─────────────────────────────────
+// Deleted messages keep their row (thread_parent_id is `on delete set null`,
+// so a hard delete would turn a thread's replies into top-level messages);
+// content and attachment are blanked and deleted_at/deleted_by are set.
+// Message reads use `select *` so they keep working before the migration has
+// been run; filters on deleted_at are only added once the column exists.
+
+let deletedColumnCheck: { at: number; ok: Promise<boolean> } | null = null;
+function hasDeletedAtColumn(): Promise<boolean> {
+  const now = Date.now();
+  // Cache a positive answer for good; re-probe a negative one every minute so
+  // running the migration takes effect without a restart.
+  if (deletedColumnCheck && (now - deletedColumnCheck.at < 60_000)) return deletedColumnCheck.ok;
+  const ok = Promise.resolve(
+    supabaseAdmin
+      .from("chat_messages")
+      .select("deleted_at")
+      .limit(1)
+      .then(({ error }) => !error, () => false)
+  );
+  deletedColumnCheck = { at: now, ok };
+  ok.then((v) => {
+    if (v && deletedColumnCheck) deletedColumnCheck.at = Number.POSITIVE_INFINITY;
+  });
+  return ok;
+}
+
+function isDeletedRow(m: Record<string, unknown> | null | undefined): boolean {
+  return !!m && m.deleted_at != null;
+}
+
+/** What lists and threads return in place of a deleted message, so a thread
+ * keeps its parent and the list keeps its order — nothing of the content. */
+function deletedPlaceholder(m: Record<string, unknown>, channelId: string, replyCount: number) {
+  return {
+    id: m.id,
+    deleted: true,
+    deletedAt: m.deleted_at ?? null,
+    senderId: m.sender_id ?? null,
+    createdAt: m.created_at,
+    threadReplyCount: replyCount,
+    channelId,
+    threadParentId: m.thread_parent_id ?? null,
+  };
+}
+
+/**
+ * The object path inside the chat-attachments bucket for a stored
+ * attachment value — the storage path (stored from now on) or an older
+ * public URL on this project's storage host — or null when it isn't one of
+ * ours. Only paths under the message's own channel folder (how uploads are
+ * named) are ever returned.
+ */
+function chatAttachmentPath(stored: unknown, channelId: string): string | null {
+  return storedPathIn(stored, ATTACHMENTS_BUCKET, `${channelId}/`);
+}
+
+/**
+ * Signed URLs for the attachments of a page of messages (one storage call),
+ * keyed by message id. The bucket is private, so lists hand out these
+ * short-lived links in place of the stored value;
+ * GET /chat/messages/:id/attachment issues a fresh one later.
+ */
+async function signMessageAttachments(rows: Record<string, unknown>[], channelId: string): Promise<Map<string, string>> {
+  const pathByMessage = new Map<string, string>();
+  for (const m of rows) {
+    if (isDeletedRow(m)) continue;
+    const p = chatAttachmentPath(m.attachment_url, channelId);
+    if (p) pathByMessage.set(m.id as string, p);
+  }
+  const signed = await signPaths(ATTACHMENTS_BUCKET, Array.from(pathByMessage.values()));
+  const out = new Map<string, string>();
+  for (const [id, p] of pathByMessage) {
+    const url = signed.get(p);
+    if (url) out.set(id, url);
+  }
+  return out;
+}
+
 // ─── GET /chat/channels ──────────────────────────────────────────────────────
 
 router.get(
   "/chat/channels",
-  requireAuth,
+  requireAuth, requireSchoolFeature("chat"),
   async (req: AuthenticatedRequest, res): Promise<void> => {
+    const includeArchived = req.query.archived === "true";
     // Self-heal: make sure the current user is a member of every public
     // channel in their school. Covers users who joined before their role's
     // enrollment path existed (e.g. a founding admin from before this fix),
@@ -50,41 +193,281 @@ router.get(
       .from("chat_channel_members")
       .select(
         `
-        id,
-        last_seen,
+        last_read_at,
+        joined_at,
         chat_channels (
           id,
           name,
           type,
           course_id,
-          created_at
+          school_id,
+          created_at,
+          created_by,
+          is_archived
         )
       `
       )
       .eq("user_id", req.userId ?? "");
+    const viewer = { schoolId: req.schoolId ?? null, role: req.userRole ?? null };
 
     if (error) {
       res.status(500).json({ error: error.message });
       return;
     }
 
-    const channels = (memberships ?? [])
+    const baseChannels = (memberships ?? [])
       .map((m: Record<string, unknown>) => {
         const channel = m.chat_channels as Record<string, unknown> | null;
         if (!channel) return null;
+        // Channels of a school the user has since left stay hidden.
+        if (!channelOpenTo(channel.school_id as string | null, viewer)) return null;
         return {
           id: channel.id,
           name: channel.name,
           type: channel.type,
           courseId: channel.course_id,
           createdAt: channel.created_at,
-          lastSeen: m.last_seen,
-          unreadCount: 0,
+          createdBy: (channel.created_by as string | null) ?? null,
+          isArchived: channel.is_archived ?? false,
+          lastReadAt: (m.last_read_at as string | null) ?? null,
+          // Unread counting starts from the last read mark, or from when the
+          // member joined if they've never opened the conversation.
+          _unreadSince: ((m.last_read_at ?? m.joined_at) as string | null) ?? null,
         };
       })
-      .filter(Boolean);
+      .filter((c): c is NonNullable<typeof c> => c !== null)
+      .filter((c) => includeArchived || !c.isArchived);
 
-    res.json(channels);
+    // Unread count, last message preview and member count for the channel
+    // list. Every query is scoped to channels this user is a member of (the
+    // membership rows above), so nothing outside their conversations leaks.
+    const channelIds = baseChannels.map((c) => c.id as string);
+    const memberCountByChannel = new Map<string, number>();
+    if (channelIds.length > 0) {
+      const { data: memberRows } = await supabaseAdmin
+        .from("chat_channel_members")
+        .select("channel_id")
+        .in("channel_id", channelIds);
+      for (const r of (memberRows ?? []) as Array<{ channel_id: string }>) {
+        memberCountByChannel.set(r.channel_id, (memberCountByChannel.get(r.channel_id) ?? 0) + 1);
+      }
+    }
+
+    const softDelete = await hasDeletedAtColumn();
+    const summaries = await Promise.all(
+      baseChannels.map(async (c) => {
+        const channelId = c.id as string;
+        const [lastRes, unreadRes] = await Promise.all([
+          supabaseAdmin
+            .from("chat_messages")
+            // `*` (not a column list) so this works before deleted_at exists.
+            .select("*, profiles:sender_id ( first_name, last_name )")
+            .eq("channel_id", channelId)
+            .is("thread_parent_id", null)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+          (() => {
+            let q = supabaseAdmin
+              .from("chat_messages")
+              .select("id", { count: "exact", head: true })
+              .eq("channel_id", channelId)
+              .is("thread_parent_id", null)
+              .neq("sender_id", req.userId ?? "");
+            // A message deleted before it was read no longer counts as unread.
+            if (softDelete) q = q.is("deleted_at", null);
+            if (c._unreadSince) q = q.gt("created_at", c._unreadSince);
+            return q;
+          })(),
+        ]);
+        const last = lastRes.data as Record<string, unknown> | null;
+        const profile = (last?.profiles ?? null) as Record<string, unknown> | null;
+        const lastDeleted = isDeletedRow(last);
+        const content = lastDeleted ? "" : ((last?.content as string | undefined) ?? "");
+        return {
+          unreadCount: unreadRes.count ?? 0,
+          lastMessage: last
+            ? {
+                id: last.id,
+                content: content.length > 140 ? `${content.slice(0, 140)}…` : content,
+                createdAt: last.created_at,
+                senderId: last.sender_id,
+                senderName: [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || null,
+                attachmentName: lastDeleted ? null : (last.attachment_name ?? null),
+                deleted: lastDeleted,
+              }
+            : null,
+        };
+      })
+    );
+
+    const channels = baseChannels.map(({ _unreadSince, ...c }, i) => ({
+      ...c,
+      unreadCount: summaries[i].unreadCount,
+      lastMessage: summaries[i].lastMessage,
+      memberCount: memberCountByChannel.get(c.id as string) ?? null,
+    }));
+
+    // For direct (1:1) channels, surface the other participant's presence
+    // and read-receipt state so the DM header can show "Online"/"Last seen"
+    // and messages can show a seen/double-check indicator.
+    const directChannelIds = channels.filter((c) => c.type === "direct").map((c) => c.id as string);
+    const otherUserByChannel = new Map<string, { id: string; name: string; role: string | null; onlineAt: string | null; lastReadAt: string | null }>();
+    if (directChannelIds.length > 0) {
+      const { data: allMembers } = await supabaseAdmin
+        .from("chat_channel_members")
+        .select("channel_id, user_id, last_read_at")
+        .in("channel_id", directChannelIds);
+
+      const otherMemberRows = (allMembers ?? []).filter((m) => m.user_id !== req.userId);
+      const otherUserIds = Array.from(new Set(otherMemberRows.map((m) => m.user_id as string)));
+      const { data: profiles } = otherUserIds.length
+        ? await supabaseAdmin.from("profiles").select("id, first_name, last_name, online_at, role").in("id", otherUserIds)
+        : { data: [] as Record<string, unknown>[] };
+      const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
+
+      for (const m of otherMemberRows) {
+        const profile = profileById.get(m.user_id as string) as Record<string, unknown> | undefined;
+        otherUserByChannel.set(m.channel_id as string, {
+          id: m.user_id as string,
+          name: profile ? [profile.first_name, profile.last_name].filter(Boolean).join(" ") || "Unknown" : "Unknown",
+          role: (profile?.role as string) ?? null,
+          onlineAt: (profile?.online_at as string) ?? null,
+          lastReadAt: (m.last_read_at as string) ?? null,
+        });
+      }
+    }
+
+    res.json(
+      channels.map((c) => ({
+        ...c,
+        otherUser: otherUserByChannel.get(c.id as string) ?? null,
+      }))
+    );
+  }
+);
+
+// ─── POST /chat/channels/:channelId/read — mark read up to now ──────────────
+
+router.post(
+  "/chat/channels/:channelId/read",
+  requireAuth, requireSchoolFeature("chat"),
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const channelId = Array.isArray(req.params.channelId) ? req.params.channelId[0] : req.params.channelId;
+
+    const isMember = await assertChannelMember(channelId, req.userId!);
+    if (!isMember) {
+      res.status(403).json({ error: "Not a member of this channel" });
+      return;
+    }
+
+    const { error } = await supabaseAdmin
+      .from("chat_channel_members")
+      .update({ last_read_at: new Date().toISOString() })
+      .eq("channel_id", channelId)
+      .eq("user_id", req.userId!);
+
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+
+    res.sendStatus(204);
+  }
+);
+
+// ─── PUT /chat/channels/:channelId/archive ───────────────────────────────────
+
+router.put(
+  "/chat/channels/:channelId/archive",
+  requireAuth, requireSchoolFeature("chat"),
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const channelId = Array.isArray(req.params.channelId) ? req.params.channelId[0] : req.params.channelId;
+    const { archived } = req.body as { archived?: boolean };
+
+    const isMember = await assertChannelMember(channelId, req.userId!);
+    if (!isMember) {
+      res.status(403).json({ error: "Not a member of this channel" });
+      return;
+    }
+
+    // is_archived is on the channel itself, so archiving hides it for every
+    // member. Same rule as deleting: anyone in a DM; for a group, school or
+    // program channel only its creator or an admin (any member, e.g. a
+    // student, could archive the school-wide General channel before).
+    const { data: channel } = await supabaseAdmin
+      .from("chat_channels")
+      .select("type, created_by")
+      .eq("id", channelId)
+      .maybeSingle();
+    if (!channel) {
+      res.status(404).json({ error: "Channel not found" });
+      return;
+    }
+    const isAdmin = req.userRole === "admin" || req.userRole === "super_admin";
+    if (channel.type !== "direct" && channel.created_by !== req.userId && !isAdmin) {
+      res.status(403).json({ error: "Only the channel's creator or an admin can archive it" });
+      return;
+    }
+
+    const { data, error } = await supabaseAdmin
+      .from("chat_channels")
+      .update({ is_archived: archived !== false })
+      .eq("id", channelId)
+      .select("id, is_archived")
+      .single();
+
+    if (error || !data) {
+      res.status(404).json({ error: error?.message ?? "Channel not found" });
+      return;
+    }
+
+    res.json({ id: data.id, isArchived: data.is_archived });
+  }
+);
+
+// ─── DELETE /chat/channels/:channelId ────────────────────────────────────────
+
+router.delete(
+  "/chat/channels/:channelId",
+  requireAuth, requireSchoolFeature("chat"),
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const channelId = Array.isArray(req.params.channelId) ? req.params.channelId[0] : req.params.channelId;
+
+    const { data: channel, error: fetchError } = await supabaseAdmin
+      .from("chat_channels")
+      .select("id, type, created_by")
+      .eq("id", channelId)
+      .single();
+
+    if (fetchError || !channel) {
+      res.status(404).json({ error: "Channel not found" });
+      return;
+    }
+
+    const isMember = await assertChannelMember(channelId, req.userId!);
+    const isOwner = channel.created_by === req.userId;
+    const isAdmin = req.userRole === "admin" || req.userRole === "super_admin";
+    // Anyone in a DM can delete it (there's no single "owner" of a direct
+    // message); private/public channels require the creator or an admin.
+    const canDelete = channel.type === "direct" ? isMember : isMember && (isOwner || isAdmin);
+
+    if (!canDelete) {
+      res.status(403).json({ error: "You do not have permission to delete this channel" });
+      return;
+    }
+
+    const { error: deleteError } = await supabaseAdmin
+      .from("chat_channels")
+      .delete()
+      .eq("id", channelId);
+
+    if (deleteError) {
+      res.status(500).json({ error: deleteError.message });
+      return;
+    }
+
+    res.sendStatus(204);
   }
 );
 
@@ -92,7 +475,7 @@ router.get(
 
 router.post(
   "/chat/channels",
-  requireAuth,
+  requireAuth, requireSchoolFeature("chat"),
   async (req: AuthenticatedRequest, res): Promise<void> => {
     const { name, type, memberIds } = req.body as {
       name?: string;
@@ -100,8 +483,12 @@ router.post(
       memberIds?: string[];
     };
 
-    if (!name) {
+    if (!name || typeof name !== "string" || !name.trim()) {
       res.status(400).json({ error: "name is required" });
+      return;
+    }
+    if (name.length > MAX_CHANNEL_NAME_CHARS) {
+      res.status(400).json({ error: `name must be at most ${MAX_CHANNEL_NAME_CHARS} characters` });
       return;
     }
 
@@ -114,6 +501,10 @@ router.post(
       res.status(400).json({ error: "memberIds must be an array" });
       return;
     }
+    if (memberIds.length > MAX_CHANNEL_MEMBERS) {
+      res.status(400).json({ error: `A channel can have at most ${MAX_CHANNEL_MEMBERS} members` });
+      return;
+    }
 
     // Validate all memberIds are UUID strings
     for (const mid of memberIds) {
@@ -124,11 +515,15 @@ router.post(
     }
 
     // Validate that all provided memberIds correspond to existing profiles
+    // IN THE CALLER'S SCHOOL. This only checked existence before, so any
+    // user could add any profile id on the platform to a channel or DM —
+    // a cross-tenant conversation with someone in a different school.
     if (memberIds.length > 0) {
-      const { data: existingProfiles, error: profilesError } = await supabaseAdmin
-        .from("profiles")
-        .select("id")
-        .in("id", memberIds);
+      let profilesQuery = supabaseAdmin.from("profiles").select("id").in("id", memberIds);
+      if (req.userRole !== "super_admin") {
+        profilesQuery = profilesQuery.eq("school_id", req.schoolId ?? "");
+      }
+      const { data: existingProfiles, error: profilesError } = await profilesQuery;
 
       if (profilesError) {
         res.status(500).json({ error: profilesError.message });
@@ -138,7 +533,7 @@ router.post(
       const foundIds = new Set((existingProfiles ?? []).map((p: { id: string }) => p.id));
       const missingId = memberIds.find((mid) => !foundIds.has(mid));
       if (missingId) {
-        res.status(400).json({ error: `Member not found: ${missingId}` });
+        res.status(400).json({ error: `Member not found in your school: ${missingId}` });
         return;
       }
     }
@@ -192,6 +587,18 @@ router.post(
       }
     }
 
+    // A channel is a group conversation — the creator plus at least 2 others
+    // (3 people total). Anything smaller should be a direct message instead.
+    if (type === "private") {
+      const otherMembers = new Set(memberIds.filter((mid) => mid !== req.userId));
+      if (otherMembers.size < 2) {
+        res.status(400).json({
+          error: "A channel needs at least 3 people. Use a direct message for just one other person.",
+        });
+        return;
+      }
+    }
+
     // Insert channel
     const { data: channel, error: channelError } = await supabaseAdmin
       .from("chat_channels")
@@ -241,7 +648,7 @@ router.post(
 
 router.get(
   "/chat/channels/:channelId/messages",
-  requireAuth,
+  requireAuth, requireSchoolFeature("chat"),
   async (req: AuthenticatedRequest, res): Promise<void> => {
     const channelId = Array.isArray(req.params.channelId) ? req.params.channelId[0] : req.params.channelId;
 
@@ -251,21 +658,20 @@ router.get(
       return;
     }
 
-    const limit = Math.min(
-      parseInt((req.query.limit as string) ?? "50", 10) || 50,
-      100
+    // Lower bound too: a negative ?limit= passed straight to .limit().
+    const limit = Math.max(
+      1,
+      Math.min(parseInt((req.query.limit as string) ?? "50", 10) || 50, 100)
     );
     const before = req.query.before as string | undefined;
 
     let query = supabaseAdmin
       .from("chat_messages")
+      // `*` rather than a column list: picks up deleted_at once
+      // chat-message-delete.sql has run, without failing before it has.
       .select(
         `
-        id,
-        content,
-        thread_parent_id,
-        created_at,
-        sender_id,
+        *,
         profiles:sender_id (
           first_name,
           last_name,
@@ -275,7 +681,11 @@ router.get(
       )
       .eq("channel_id", channelId)
       .is("thread_parent_id", null)
-      .order("created_at", { ascending: true })
+      // Newest first so `limit` keeps the most recent page (ascending + limit
+      // returned the channel's oldest messages, so busy channels never showed
+      // their latest ones). Reversed back to oldest-first below, so the
+      // response order is unchanged.
+      .order("created_at", { ascending: false })
       .limit(limit);
 
     if (before) {
@@ -284,6 +694,7 @@ router.get(
         .from("chat_messages")
         .select("created_at")
         .eq("id", before)
+        .eq("channel_id", channelId)
         .maybeSingle();
 
       if (cursorMsg) {
@@ -291,12 +702,13 @@ router.get(
       }
     }
 
-    const { data: messages, error } = await query;
+    const { data: newestFirst, error } = await query;
 
     if (error) {
       res.status(500).json({ error: error.message });
       return;
     }
+    const messages = (newestFirst ?? []).slice().reverse();
 
     // Fetch reply counts for each top-level message
     const messageIds = (messages ?? []).map(
@@ -318,17 +730,32 @@ router.get(
       }
     }
 
+    const [reactionsByMessage, attachmentUrls] = await Promise.all([
+      fetchReactions(messageIds),
+      signMessageAttachments(messages as Record<string, unknown>[], channelId),
+    ]);
+
     const result = (messages ?? []).map((m: Record<string, unknown>) => {
+      if (isDeletedRow(m)) return deletedPlaceholder(m, channelId, replyCounts[m.id as string] ?? 0);
       const profile = m.profiles as Record<string, unknown> | null;
       return {
         id: m.id,
         channelId,
         content: m.content,
         threadParentId: m.thread_parent_id,
+        isEdited: m.is_edited ?? false,
+        editedAt: m.edited_at ?? null,
         replyCount: replyCounts[m.id as string] ?? 0,
         createdAt: m.created_at,
+        attachmentUrl: attachmentUrls.get(m.id as string) ?? null,
+        attachmentName: m.attachment_name ?? null,
+        attachmentType: m.attachment_type ?? null,
+        attachmentSize: m.attachment_size ?? null,
+        reactions: reactionsByMessage[m.id as string] ?? [],
         sender: {
           id: m.sender_id,
+          name:
+            [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Unknown",
           firstName: profile?.first_name ?? null,
           lastName: profile?.last_name ?? null,
           avatarUrl: profile?.avatar_url ?? null,
@@ -340,11 +767,40 @@ router.get(
   }
 );
 
+// ─── Reactions helpers ────────────────────────────────────────────────────────
+
+type ReactionSummary = { emoji: string; count: number; userIds: string[] };
+
+async function fetchReactions(
+  messageIds: string[]
+): Promise<Record<string, ReactionSummary[]>> {
+  if (messageIds.length === 0) return {};
+
+  const { data: rows } = await supabaseAdmin
+    .from("chat_message_reactions")
+    .select("message_id, user_id, emoji")
+    .in("message_id", messageIds);
+
+  const byMessage: Record<string, Record<string, ReactionSummary>> = {};
+  for (const row of (rows ?? []) as Array<{ message_id: string; user_id: string; emoji: string }>) {
+    const forMessage = (byMessage[row.message_id] ??= {});
+    const summary = (forMessage[row.emoji] ??= { emoji: row.emoji, count: 0, userIds: [] });
+    summary.count += 1;
+    summary.userIds.push(row.user_id);
+  }
+
+  const result: Record<string, ReactionSummary[]> = {};
+  for (const [messageId, byEmoji] of Object.entries(byMessage)) {
+    result[messageId] = Object.values(byEmoji);
+  }
+  return result;
+}
+
 // ─── POST /chat/channels/:channelId/messages ─────────────────────────────────
 
 router.post(
   "/chat/channels/:channelId/messages",
-  requireAuth,
+  requireAuth, requireSchoolFeature("chat"),
   async (req: AuthenticatedRequest, res): Promise<void> => {
     const channelId = Array.isArray(req.params.channelId) ? req.params.channelId[0] : req.params.channelId;
 
@@ -355,13 +811,22 @@ router.post(
       return;
     }
 
-    const { content, threadParentId } = req.body as {
+    const { content, threadParentId: rawThreadParentId } = req.body as {
       content?: string;
       threadParentId?: string;
     };
+    const threadParentId = rawThreadParentId || undefined;
 
-    if (!content || content.trim() === "") {
+    if (typeof content !== "string" || content.trim() === "") {
       res.status(400).json({ error: "content is required" });
+      return;
+    }
+    if (content.length > MAX_MESSAGE_CHARS) {
+      res.status(400).json({ error: `Messages can be at most ${MAX_MESSAGE_CHARS.toLocaleString("en")} characters` });
+      return;
+    }
+    if (threadParentId != null && !(await isMessageInChannel(threadParentId, channelId))) {
+      res.status(400).json({ error: "threadParentId must be a message in this channel" });
       return;
     }
 
@@ -379,6 +844,8 @@ router.post(
         content,
         thread_parent_id,
         created_at,
+        is_edited,
+        edited_at,
         sender_id,
         profiles:sender_id (
           first_name,
@@ -395,20 +862,211 @@ router.post(
     }
 
     const profile = message.profiles as unknown as Record<string, unknown> | null;
+    const senderName =
+      [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Someone";
+
+    logUsageEvent({ schoolId: req.schoolId!, userId: req.userId, eventType: "chat_message" });
 
     res.status(201).json({
       id: message.id,
       channelId,
       content: message.content,
       threadParentId: message.thread_parent_id,
+      isEdited: message.is_edited ?? false,
+      editedAt: message.edited_at ?? null,
       createdAt: message.created_at,
+      reactions: [],
       sender: {
         id: message.sender_id,
+        name: senderName,
         firstName: profile?.first_name ?? null,
         lastName: profile?.last_name ?? null,
         avatarUrl: profile?.avatar_url ?? null,
       },
     });
+
+    // Notify every other channel member — in-app row now, email if they're
+    // not around to see it. Fire-and-forget: don't block the send on this.
+    notifyOtherChannelMembers(channelId, req.userId!, senderName, content.trim()).catch((err) =>
+      logger.error({ err }, "Failed to notify channel members of new chat message")
+    );
+  }
+);
+
+async function notifyOtherChannelMembers(
+  channelId: string,
+  senderId: string,
+  senderName: string,
+  content: string
+): Promise<void> {
+  const [{ data: members }, { data: channel }] = await Promise.all([
+    supabaseAdmin.from("chat_channel_members").select("user_id").eq("channel_id", channelId),
+    supabaseAdmin.from("chat_channels").select("school_id").eq("id", channelId).maybeSingle(),
+  ]);
+
+  let recipientIds = (members ?? [])
+    .map((m: Record<string, unknown>) => m.user_id as string)
+    .filter((id) => id !== senderId);
+
+  // Members who have moved to another school no longer get this channel's
+  // messages (title + preview) as notifications or emails.
+  const channelSchoolId = (channel?.school_id as string | null | undefined) ?? null;
+  if (channelSchoolId && recipientIds.length > 0) {
+    const { data: profiles } = await supabaseAdmin.from("profiles").select("id, school_id, role").in("id", recipientIds);
+    const open = new Set(
+      (profiles ?? [])
+        .filter((p) => channelOpenTo(channelSchoolId, { schoolId: (p.school_id as string | null) ?? null, role: (p.role as string | null) ?? null }))
+        .map((p) => p.id as string)
+    );
+    recipientIds = recipientIds.filter((id) => open.has(id));
+  }
+
+  if (recipientIds.length === 0) return;
+
+  const preview = content.length > 140 ? `${content.slice(0, 140)}…` : content;
+
+  await notifyUsers({
+    userIds: recipientIds,
+    type: "chat_message",
+    category: "chat",
+    title: msg("notifications.chat_message.title", { name: senderName }),
+    body: preview,
+    link: `/chat`,
+  });
+}
+
+// ─── POST /chat/channels/:channelId/attachments ──────────────────────────────
+// Uploads pass through this server (not client-direct-to-storage, unlike the
+// rest of the app) specifically so the file can be scanned before it's ever
+// stored or shown to anyone.
+
+router.post(
+  "/chat/channels/:channelId/attachments",
+  requireAuth, requireSchoolFeature("chat"),
+  singleAttachment("file"), // 10 MB (was 25 MB)
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const { channelId } = req.params;
+
+    const isMember = await assertChannelMember(channelId, req.userId!);
+    if (!isMember) {
+      res.status(403).json({ error: "Not a member of this channel" });
+      return;
+    }
+
+    if (!req.file) {
+      res.status(400).json({ error: "No file uploaded" });
+      return;
+    }
+
+    const threadParentId = (req.body as { threadParentId?: string }).threadParentId || undefined;
+    if (threadParentId != null && !(await isMessageInChannel(threadParentId, String(channelId)))) {
+      res.status(400).json({ error: "threadParentId must be a message in this channel" });
+      return;
+    }
+
+    const scan = await scanFile(req.file.buffer, req.file.originalname);
+    if (!scan.allowed) {
+      res.status(422).json({ error: scan.reason ?? "This file could not be sent.", flagged: true });
+      return;
+    }
+
+    await ensureAttachmentsBucket();
+
+    const safeName = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const path = `${channelId}/${Date.now()}-${safeName}`;
+
+    // The mimetype is client-claimed: storing an
+    // HTML/SVG/XML/JS upload under its own type made the attachment link
+    // render active content when opened. Serve those as opaque downloads.
+    // Any "+xml" type (e.g. application/rss+xml) is rendered as a document
+    // too, so it is caught along with the named ones; the type is the
+    // client's claim, not the file's.
+    const ACTIVE_CONTENT = /^(text\/html|application\/xhtml\+xml|image\/svg|text\/xml|application\/xml|text\/xsl|text\/javascript|application\/(x-)?javascript|application\/ecmascript|text\/ecmascript)|\+xml\b/i;
+    const storedContentType = ACTIVE_CONTENT.test(req.file.mimetype) ? "application/octet-stream" : req.file.mimetype;
+
+    const { error: uploadError } = await supabaseAdmin.storage
+      .from(ATTACHMENTS_BUCKET)
+      .upload(path, req.file.buffer, { contentType: storedContentType, upsert: false });
+
+    if (uploadError) {
+      res.status(500).json({ error: uploadError.message });
+      return;
+    }
+
+    const { data: message, error } = await supabaseAdmin
+      .from("chat_messages")
+      .insert({
+        channel_id: channelId,
+        sender_id: req.userId,
+        content: req.file.originalname,
+        thread_parent_id: threadParentId ?? null,
+        // The storage path, not a URL: the bucket is private, and readers
+        // get short-lived signed URLs (lists, GET /chat/messages/:id/attachment).
+        attachment_url: path,
+        attachment_name: req.file.originalname,
+        attachment_type: req.file.mimetype,
+        attachment_size: req.file.size,
+      })
+      .select(
+        `
+        id,
+        content,
+        thread_parent_id,
+        created_at,
+        is_edited,
+        edited_at,
+        sender_id,
+        attachment_url,
+        attachment_name,
+        attachment_type,
+        attachment_size,
+        profiles:sender_id (
+          first_name,
+          last_name,
+          avatar_url
+        )
+      `
+      )
+      .single();
+
+    if (error) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+
+    const profile = message.profiles as unknown as Record<string, unknown> | null;
+    const signedUrl = await signPath(ATTACHMENTS_BUCKET, path);
+
+    res.status(201).json({
+      id: message.id,
+      channelId,
+      content: message.content,
+      threadParentId: message.thread_parent_id,
+      isEdited: message.is_edited ?? false,
+      editedAt: message.edited_at ?? null,
+      createdAt: message.created_at,
+      attachmentUrl: signedUrl,
+      attachmentPath: path,
+      attachmentUrlExpiresIn: SIGNED_URL_TTL_SECONDS,
+      attachmentName: message.attachment_name,
+      attachmentType: message.attachment_type,
+      attachmentSize: message.attachment_size,
+      reactions: [],
+      sender: {
+        id: message.sender_id,
+        name:
+          [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Unknown",
+        firstName: profile?.first_name ?? null,
+        lastName: profile?.last_name ?? null,
+        avatarUrl: profile?.avatar_url ?? null,
+      },
+    });
+
+    const senderName =
+      [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Someone";
+    notifyOtherChannelMembers(channelId, req.userId!, senderName, `Sent an attachment: ${req.file.originalname}`).catch(
+      (err) => logger.error({ err }, "Failed to notify channel members of new chat attachment")
+    );
   }
 );
 
@@ -416,7 +1074,7 @@ router.post(
 
 router.get(
   "/chat/channels/:channelId/messages/:messageId/thread",
-  requireAuth,
+  requireAuth, requireSchoolFeature("chat"),
   async (req: AuthenticatedRequest, res): Promise<void> => {
     const channelId = Array.isArray(req.params.channelId) ? req.params.channelId[0] : req.params.channelId;
     const messageId = Array.isArray(req.params.messageId) ? req.params.messageId[0] : req.params.messageId;
@@ -431,11 +1089,7 @@ router.get(
       .from("chat_messages")
       .select(
         `
-        id,
-        content,
-        thread_parent_id,
-        created_at,
-        sender_id,
+        *,
         profiles:sender_id (
           first_name,
           last_name,
@@ -452,16 +1106,32 @@ router.get(
       return;
     }
 
+    const replyIds = (replies ?? []).map((m: Record<string, unknown>) => m.id as string);
+    const [reactionsByMessage, attachmentUrls] = await Promise.all([
+      fetchReactions(replyIds),
+      signMessageAttachments((replies ?? []) as Record<string, unknown>[], channelId),
+    ]);
+
     const result = (replies ?? []).map((m: Record<string, unknown>) => {
+      if (isDeletedRow(m)) return deletedPlaceholder(m, channelId, 0);
       const profile = m.profiles as Record<string, unknown> | null;
       return {
         id: m.id,
         channelId,
         content: m.content,
         threadParentId: m.thread_parent_id,
+        isEdited: m.is_edited ?? false,
+        editedAt: m.edited_at ?? null,
         createdAt: m.created_at,
+        attachmentUrl: attachmentUrls.get(m.id as string) ?? null,
+        attachmentName: m.attachment_name ?? null,
+        attachmentType: m.attachment_type ?? null,
+        attachmentSize: m.attachment_size ?? null,
+        reactions: reactionsByMessage[m.id as string] ?? [],
         sender: {
           id: m.sender_id,
+          name:
+            [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Unknown",
           firstName: profile?.first_name ?? null,
           lastName: profile?.last_name ?? null,
           avatarUrl: profile?.avatar_url ?? null,
@@ -473,113 +1143,400 @@ router.get(
   }
 );
 
-// ─── POST /chat/channels/setup-school ────────────────────────────────────────
+// ─── GET /chat/messages/:messageId/attachment ────────────────────────────────
+// A fresh short-lived signed URL for a message's attachment, for members of
+// the message's channel only. Realtime-delivered messages carry the stored
+// storage path (not a usable URL), and signed URLs from the message list
+// expire after an hour, so the chat UI calls this to (re)open a file.
 
-router.post(
-  "/chat/channels/setup-school",
-  requireAuth,
+router.get(
+  "/chat/messages/:messageId/attachment",
+  requireAuth, requireSchoolFeature("chat"),
   async (req: AuthenticatedRequest, res): Promise<void> => {
-    if (req.userRole !== "admin" && req.userRole !== "super_admin") {
-      res.status(403).json({ error: "Admin access required" });
+    const messageId = Array.isArray(req.params.messageId) ? req.params.messageId[0] : req.params.messageId;
+    if (!isUUID(messageId)) {
+      res.status(404).json({ error: "Attachment not found" });
       return;
     }
 
-    const schoolId = req.schoolId;
-    if (!schoolId) {
-      res.status(400).json({ error: "No school associated with this account" });
+    const { data: message } = await supabaseAdmin
+      .from("chat_messages")
+      .select("*")
+      .eq("id", messageId)
+      .maybeSingle();
+
+    // One answer for "no such message" and "not a member", so ids can't be probed.
+    if (!message || !(await assertChannelMember(message.channel_id as string, req.userId!))) {
+      res.status(404).json({ error: "Attachment not found" });
       return;
     }
 
-    // Create General channel
-    const { data: channel, error: channelError } = await supabaseAdmin
-      .from("chat_channels")
-      .insert({
-        name: "General",
-        type: "public",
-        school_id: schoolId,
-        created_by: req.userId,
-      })
-      .select()
-      .single();
-
-    if (channelError) {
-      res.status(400).json({ error: channelError.message });
+    const path = isDeletedRow(message) ? null : chatAttachmentPath(message.attachment_url, message.channel_id as string);
+    if (!path) {
+      res.status(404).json({ error: "Attachment not found" });
       return;
     }
 
-    // Fetch all school members
-    const { data: members, error: membersError } = await supabaseAdmin
-      .from("profiles")
-      .select("id")
-      .eq("school_id", schoolId);
-
-    if (membersError) {
-      res.status(500).json({ error: membersError.message });
+    const url = await signPath(ATTACHMENTS_BUCKET, path);
+    if (!url) {
+      res.status(502).json({ error: "Could not create a download link. Please try again." });
       return;
     }
 
-    const memberRows = (members ?? []).map((p: { id: string }) => ({
-      channel_id: channel.id,
-      user_id: p.id,
-    }));
-
-    if (memberRows.length > 0) {
-      const { error: insertError } = await supabaseAdmin
-        .from("chat_channel_members")
-        .insert(memberRows);
-
-      if (insertError) {
-        res.status(400).json({ error: insertError.message });
-        return;
-      }
-    }
-
-    res.status(201).json({
-      id: channel.id,
-      name: channel.name,
-      type: channel.type,
-      schoolId: channel.school_id,
-      createdBy: channel.created_by,
-      createdAt: channel.created_at,
-      membersAdded: memberRows.length,
+    res.json({
+      url,
+      name: message.attachment_name ?? null,
+      type: message.attachment_type ?? null,
+      expiresIn: SIGNED_URL_TTL_SECONDS,
     });
   }
 );
 
-// ─── GET /chat/users — list school members for DM creation ──────────────────
+// ─── GET /chat/messages/:messageId/reactions ─────────────────────────────────
 
 router.get(
-  "/chat/users",
-  requireAuth,
+  "/chat/messages/:messageId/reactions",
+  requireAuth, requireSchoolFeature("chat"),
   async (req: AuthenticatedRequest, res): Promise<void> => {
-    const schoolId = req.schoolId;
-    if (!schoolId) {
-      res.status(400).json({ error: "No school associated with this account" });
+    const { messageId } = req.params;
+
+    // Security: this had no scoping at all, so any authenticated user could
+    // read the reactions (and the reacting users' ids) on any message in any
+    // channel of any school just by guessing/leaking a message id. The POST
+    // sibling below already gated on channel membership; do the same here.
+    const { data: message } = await supabaseAdmin
+      .from("chat_messages")
+      .select("channel_id")
+      .eq("id", messageId as string)
+      .maybeSingle();
+
+    if (!message) {
+      res.status(404).json({ error: "Message not found" });
       return;
     }
 
-    const { data: profiles, error } = await supabaseAdmin
-      .from("profiles")
-      .select("id, first_name, last_name, role, avatar_url")
-      .eq("school_id", schoolId)
-      .neq("id", req.userId!);
+    const isMember = await assertChannelMember(message.channel_id as string, req.userId!);
+    if (!isMember) {
+      res.status(403).json({ error: "You are not a member of this channel" });
+      return;
+    }
+
+    const reactionsByMessage = await fetchReactions([messageId as string]);
+    res.json({ reactions: reactionsByMessage[messageId as string] ?? [] });
+  }
+);
+
+// ─── POST /chat/messages/:messageId/reactions ────────────────────────────────
+// Toggle: if the caller already reacted with this emoji, remove it; otherwise add it.
+
+router.post(
+  "/chat/messages/:messageId/reactions",
+  requireAuth, requireSchoolFeature("chat"),
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const { messageId } = req.params;
+    const { emoji } = req.body as { emoji?: string };
+
+    if (typeof emoji !== "string" || emoji.trim() === "") {
+      res.status(400).json({ error: "emoji is required" });
+      return;
+    }
+    if (emoji.length > MAX_EMOJI_CHARS) {
+      res.status(400).json({ error: "emoji is too long" });
+      return;
+    }
+
+    const { data: message } = await supabaseAdmin
+      .from("chat_messages")
+      .select("*")
+      .eq("id", messageId)
+      .maybeSingle();
+
+    if (!message) {
+      res.status(404).json({ error: "Message not found" });
+      return;
+    }
+
+    const isMember = await assertChannelMember(message.channel_id as string, req.userId!);
+    if (!isMember) {
+      res.status(403).json({ error: "Not a member of this channel" });
+      return;
+    }
+
+    if (isDeletedRow(message)) {
+      res.status(409).json({ error: "This message was deleted" });
+      return;
+    }
+
+    const { data: existing } = await supabaseAdmin
+      .from("chat_message_reactions")
+      .select("id")
+      .eq("message_id", messageId)
+      .eq("user_id", req.userId!)
+      .eq("emoji", emoji)
+      .maybeSingle();
+
+    if (existing) {
+      await supabaseAdmin.from("chat_message_reactions").delete().eq("id", existing.id);
+    } else {
+      await supabaseAdmin
+        .from("chat_message_reactions")
+        .insert({ message_id: messageId, user_id: req.userId!, emoji });
+    }
+
+    const reactionsByMessage = await fetchReactions([messageId as string]);
+    res.json({ reactions: reactionsByMessage[messageId as string] ?? [] });
+  }
+);
+
+// ─── Edit history ─────────────────────────────────────────────────────────────
+// Messages can be edited after sending, but only within a short window — and
+// every prior version is kept, not overwritten.
+
+const EDIT_WINDOW_MS = 3 * 60 * 1000;
+
+// ─── PATCH /chat/messages/:messageId ───────────────────────────────────────────
+
+router.patch(
+  "/chat/messages/:messageId",
+  requireAuth, requireSchoolFeature("chat"),
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const { messageId } = req.params;
+    const { content } = req.body as { content?: string };
+
+    if (typeof content !== "string" || content.trim() === "") {
+      res.status(400).json({ error: "content is required" });
+      return;
+    }
+    if (content.length > MAX_MESSAGE_CHARS) {
+      res.status(400).json({ error: `Messages can be at most ${MAX_MESSAGE_CHARS.toLocaleString("en")} characters` });
+      return;
+    }
+
+    const { data: message } = await supabaseAdmin
+      .from("chat_messages")
+      .select("*")
+      .eq("id", messageId)
+      .maybeSingle();
+
+    if (!message) {
+      res.status(404).json({ error: "Message not found" });
+      return;
+    }
+
+    if (isDeletedRow(message)) {
+      res.status(409).json({ error: "This message was deleted and can't be edited" });
+      return;
+    }
+
+    if (message.sender_id !== req.userId || !(await assertChannelMember(message.channel_id as string, req.userId!))) {
+      res.status(403).json({ error: "You can only edit your own messages" });
+      return;
+    }
+
+    const ageMs = Date.now() - new Date(message.created_at as string).getTime();
+    if (ageMs > EDIT_WINDOW_MS) {
+      res.status(403).json({ error: "This message is too old to edit" });
+      return;
+    }
+
+    const trimmed = content.trim();
+    if (trimmed === message.content) {
+      res.json({ id: message.id, content: message.content, isEdited: false, editedAt: null });
+      return;
+    }
+
+    const { error: historyError } = await supabaseAdmin.from("chat_message_edits").insert({
+      message_id: messageId,
+      previous_content: message.content,
+      edited_by: req.userId!,
+    });
+
+    if (historyError) {
+      // Don't silently drop the previous version — if the history row can't
+      // be saved, refuse the edit rather than let "(edited)" show up with a
+      // gap in the history.
+      logger.error({ err: historyError, messageId }, "Failed to record chat message edit history");
+      res.status(500).json({ error: "Failed to save edit history" });
+      return;
+    }
+
+    const editedAt = new Date().toISOString();
+    const { error } = await supabaseAdmin
+      .from("chat_messages")
+      .update({ content: trimmed, is_edited: true, edited_at: editedAt })
+      .eq("id", messageId);
 
     if (error) {
       res.status(500).json({ error: error.message });
       return;
     }
 
-    res.json(
-      (profiles ?? []).map((p: Record<string, unknown>) => ({
-        id: p.id,
-        firstName: p.first_name,
-        lastName: p.last_name,
-        role: p.role,
-        avatarUrl: p.avatar_url,
-      }))
-    );
+    res.json({ id: messageId, content: trimmed, isEdited: true, editedAt });
   }
 );
+
+// ─── DELETE /chat/messages/:messageId ──────────────────────────────────────────
+// Soft delete. Allowed for: the sender (while still a member of the
+// channel); the channel's creator for group channels (the same "owner" the
+// channel DELETE route recognises — there are no per-member roles); a school
+// admin of the channel's school; a super_admin.
+
+router.delete(
+  "/chat/messages/:messageId",
+  requireAuth, requireSchoolFeature("chat"),
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const messageId = Array.isArray(req.params.messageId) ? req.params.messageId[0] : req.params.messageId;
+    if (!isUUID(messageId)) {
+      res.status(404).json({ error: "Message not found" });
+      return;
+    }
+
+    const { data: message } = await supabaseAdmin
+      .from("chat_messages")
+      .select("*")
+      .eq("id", messageId)
+      .maybeSingle();
+
+    if (!message) {
+      res.status(404).json({ error: "Message not found" });
+      return;
+    }
+
+    const channelId = message.channel_id as string;
+    const [{ data: channel }, isMember] = await Promise.all([
+      supabaseAdmin.from("chat_channels").select("id, type, school_id, created_by").eq("id", channelId).maybeSingle(),
+      assertChannelMember(channelId, req.userId!),
+    ]);
+
+    if (!channel) {
+      res.status(404).json({ error: "Message not found" });
+      return;
+    }
+
+    const isSender = message.sender_id === req.userId && isMember;
+    const isChannelOwner = channel.type !== "direct" && channel.created_by === req.userId && isMember;
+    const isSchoolAdmin =
+      req.userRole === "super_admin" ||
+      (req.userRole === "admin" && !!req.schoolId && channel.school_id === req.schoolId);
+
+    if (!isSender && !isChannelOwner && !isSchoolAdmin) {
+      // Don't confirm the message exists to someone outside the channel.
+      res.status(isMember ? 403 : 404).json({
+        error: isMember ? "You can only delete your own messages" : "Message not found",
+      });
+      return;
+    }
+
+    const replyCountRes = await supabaseAdmin
+      .from("chat_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("thread_parent_id", messageId);
+    const replyCount = replyCountRes.count ?? 0;
+
+    if (isDeletedRow(message)) {
+      res.json(deletedPlaceholder(message, channelId, replyCount));
+      return;
+    }
+
+    const deletedAt = new Date().toISOString();
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from("chat_messages")
+      .update({
+        content: "",
+        attachment_url: null,
+        attachment_name: null,
+        attachment_type: null,
+        attachment_size: null,
+        deleted_at: deletedAt,
+        deleted_by: req.userId,
+      })
+      .eq("id", messageId)
+      .select("*")
+      .single();
+
+    if (updateError || !updated) {
+      const missingColumn = /deleted_(at|by)/i.test(updateError?.message ?? "");
+      logger.error({ err: updateError, messageId }, "Failed to delete chat message");
+      res.status(missingColumn ? 503 : 500).json({
+        error: missingColumn
+          ? "Message deletion isn't set up yet (run chat-message-delete.sql)"
+          : "Failed to delete message",
+      });
+      return;
+    }
+
+    // Old versions and reactions go with it. Failures are logged, not
+    // surfaced: the message itself is already blanked.
+    const [editsRes, reactionsRes] = await Promise.all([
+      supabaseAdmin.from("chat_message_edits").delete().eq("message_id", messageId),
+      supabaseAdmin.from("chat_message_reactions").delete().eq("message_id", messageId),
+    ]);
+    if (editsRes.error) logger.error({ err: editsRes.error, messageId }, "Failed to remove edit history of deleted chat message");
+    if (reactionsRes.error) logger.error({ err: reactionsRes.error, messageId }, "Failed to remove reactions of deleted chat message");
+
+    const storagePath = chatAttachmentPath(message.attachment_url, channelId);
+    if (storagePath) {
+      const { error: storageError } = await supabaseAdmin.storage.from(ATTACHMENTS_BUCKET).remove([storagePath]);
+      if (storageError) logger.error({ err: storageError, messageId }, "Failed to remove deleted chat attachment from storage");
+    }
+
+    res.json(deletedPlaceholder(updated as Record<string, unknown>, channelId, replyCount));
+  }
+);
+
+// ─── GET /chat/messages/:messageId/edits ───────────────────────────────────────
+
+router.get(
+  "/chat/messages/:messageId/edits",
+  requireAuth, requireSchoolFeature("chat"),
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const { messageId } = req.params;
+
+    const { data: message } = await supabaseAdmin
+      .from("chat_messages")
+      .select("*")
+      .eq("id", messageId)
+      .maybeSingle();
+
+    if (!message) {
+      res.status(404).json({ error: "Message not found" });
+      return;
+    }
+
+    const isMember = await assertChannelMember(message.channel_id as string, req.userId!);
+    if (!isMember) {
+      res.status(403).json({ error: "Not a member of this channel" });
+      return;
+    }
+
+    // Deleting a message removes its history too; never serve old versions.
+    if (isDeletedRow(message)) {
+      res.json({ history: [] });
+      return;
+    }
+
+    const { data: edits, error } = await supabaseAdmin
+      .from("chat_message_edits")
+      .select("previous_content, edited_at")
+      .eq("message_id", messageId)
+      .order("edited_at", { ascending: true });
+
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+
+    const history = [
+      ...(edits ?? []).map((e) => ({ content: e.previous_content as string, editedAt: e.edited_at as string })),
+      { content: message.content as string, editedAt: null },
+    ];
+
+    res.json({ history });
+  }
+);
+
+// POST /chat/channels/setup-school and GET /chat/users: removed (never
+// called by the web app; it finds people with GET /users/search).
 
 export default router;
 
@@ -653,7 +1610,7 @@ export async function enrollUserInSchoolChannels(
   if (creatorId && creatorId !== userId) {
     const { data: adminMembership } = await supabaseAdmin
       .from("chat_channel_members")
-      .select("id")
+      .select("channel_id")
       .eq("channel_id", general.id)
       .eq("user_id", creatorId)
       .maybeSingle();

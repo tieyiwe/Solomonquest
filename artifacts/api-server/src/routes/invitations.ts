@@ -3,8 +3,258 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendEnhancedInvite, sendWelcomeEmail } from "../lib/email";
 import { enrollUserInSchoolChannels } from "./chat";
+import { enrollStudentInCourse } from "../lib/enrollment";
+import { notifyUsers } from "../lib/notifications";
+import { localeForEmail, msg, recipientLocale } from "../i18n";
+import { logPlatformAction } from "../lib/auditLog";
+import { ensureMembership, getMembership, isMembershipRole, upsertMembership } from "../lib/memberships";
+import { schoolRoleOf } from "../lib/tenant";
+import { invalidateCachedProfile } from "../lib/profileCache";
+import { isHiddenProgram, PROGRAM_DELETED } from "../lib/deletedPrograms";
+import { claimPendingPriorGrades } from "../lib/priorGrades";
 
 const router: IRouter = Router();
+
+/** One plain address: no spaces, commas, semicolons, angle brackets or quotes. */
+const SINGLE_EMAIL_RX = /^[^\s@,;<>"'()]+@[^\s@,;<>"'()]+\.[^\s@,;<>"'()]+$/;
+
+interface CreateInviteParams {
+  email: string;
+  role: string;
+  programId?: string | null;
+  studentId?: string | null;
+  schoolId: string;
+  invitedBy: string;
+  /** CSV bulk import (routes/bulk-import.ts): pre-fills the accept form. */
+  firstName?: string | null;
+  lastName?: string | null;
+  /** CSV bulk import: courses (already validated to this school) to enrol in on accept. */
+  courseIds?: string[] | null;
+  /** CSV bulk import lets a student be invited with courses but no program. */
+  programOptional?: boolean;
+  /**
+   * false = create the invitation without emailing it yet (prior-grades.sql
+   * invitations.email_status = 'held'); Send invitations emails it later
+   * (POST /invitations/:id/send). Default true.
+   */
+  sendEmail?: boolean;
+  /** CSV students import: parent/guardian emails to link or invite when the student accepts. */
+  parentEmails?: string[] | null;
+}
+
+const INVITE_DAYS = 7;
+// A held invitation isn't emailed yet; it gets the usual 7 days from when it
+// is sent. Until then it must not expire (or be pruned by retention).
+const HELD_DAYS = 365;
+
+export type CreateInviteResult =
+  | { ok: true; invitation: Record<string, unknown> }
+  | { ok: false; email: string; error: string; code?: string };
+
+/**
+ * Shared by the single-invite route and the CSV bulk-import route — same
+ * validation, same invitation row, same email. Kept as one function so the
+ * two entry points can't drift (e.g. bulk-import silently skipping the
+ * program-required-for-students check a one-off invite enforces).
+ */
+export async function createInvitation(params: CreateInviteParams): Promise<CreateInviteResult> {
+  const { role, programId, studentId, schoolId, invitedBy, firstName, lastName, courseIds, programOptional, parentEmails } = params;
+  const sendEmail = params.sendEmail !== false;
+  const email = typeof params.email === "string" ? params.email.trim().toLowerCase() : "";
+
+  // Exactly one address. A value like "a@x.org, b@y.org" used to pass the
+  // old "contains @" check and the mailer sent the invitation to every
+  // address in it.
+  if (!email || email.length > 254 || !SINGLE_EMAIL_RX.test(email)) {
+    return { ok: false, email, error: "Missing or invalid email" };
+  }
+
+  const validRoles = ["teacher", "staff", "student", "parent"];
+  if (!validRoles.includes(role)) {
+    return { ok: false, email, error: `Invalid role "${role}"` };
+  }
+
+  if (programId && role !== "student") {
+    return { ok: false, email, error: "programId only applies to student invitations" };
+  }
+
+  if (role === "student" && !programId && !programOptional) {
+    return { ok: false, email, error: "A program is required to invite a student" };
+  }
+
+  if (studentId && role !== "parent") {
+    return { ok: false, email, error: "studentId only applies to parent invitations" };
+  }
+
+  if (role === "parent" && !studentId) {
+    return { ok: false, email, error: "A student must be selected to invite a parent/guardian" };
+  }
+
+  if (programId) {
+    const { data: program } = await supabaseAdmin
+      .from("programs")
+      .select("id")
+      .eq("id", programId)
+      .eq("school_id", schoolId)
+      .maybeSingle();
+    if (!program) {
+      return { ok: false, email, error: "Program not found" };
+    }
+    if (await isHiddenProgram(programId)) {
+      return { ok: false, email, ...PROGRAM_DELETED };
+    }
+  }
+
+  if (studentId) {
+    const { data: student } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .eq("id", studentId)
+      .eq("school_id", schoolId)
+      .eq("role", "student")
+      .maybeSingle();
+    if (!student) {
+      return { ok: false, email, error: "Student not found" };
+    }
+  }
+
+  const expiresAt = new Date(Date.now() + (sendEmail ? INVITE_DAYS : HELD_DAYS) * 24 * 60 * 60 * 1000).toISOString();
+
+  const { data: invitation, error: insertError } = await supabaseAdmin
+    .from("invitations")
+    .insert({
+      email,
+      role,
+      school_id: schoolId,
+      invited_by: invitedBy,
+      status: "pending",
+      expires_at: expiresAt,
+      program_id: programId ?? null,
+      student_id: studentId ?? null,
+      // Only sent when set, so single invites keep working before
+      // bulk-import.sql has added these columns.
+      ...(firstName ? { first_name: firstName } : {}),
+      ...(lastName ? { last_name: lastName } : {}),
+      ...(courseIds && courseIds.length > 0 ? { course_ids: courseIds } : {}),
+      // prior-grades.sql: only sent when used, like the columns above.
+      ...(!sendEmail ? { email_status: "held" } : {}),
+      ...(parentEmails && parentEmails.length > 0 ? { parent_emails: parentEmails } : {}),
+    })
+    .select()
+    .single();
+
+  if (insertError || !invitation) {
+    return { ok: false, email, error: insertError?.message ?? "Failed to create invitation" };
+  }
+
+  if (sendEmail) await sendInvitationEmail(invitation, invitedBy);
+
+  logPlatformAction({
+    action: sendEmail ? "invitation.sent" : "invitation.created_held",
+    performedBy: invitedBy,
+    targetType: "invitation",
+    targetId: invitation.id as string,
+    targetName: email,
+    metadata: { role, ...(sendEmail ? {} : { held: true }) },
+  });
+
+  return { ok: true, invitation };
+}
+
+/** Emails an invitation's link (never throws: the invitation row exists either way). */
+export async function sendInvitationEmail(invitation: Record<string, unknown>, invitedBy: string): Promise<boolean> {
+  const schoolId = invitation.school_id as string;
+  const email = invitation.email as string;
+  const role = invitation.role as string;
+  const [schoolResult, profileResult] = await Promise.all([
+    supabaseAdmin.from("schools").select("name, logo_url").eq("id", schoolId).single(),
+    supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", invitedBy).single(),
+  ]);
+
+  const schoolName = schoolResult.data?.name ?? "SolomonQuest School";
+  const schoolLogoUrl = schoolResult.data?.logo_url ?? undefined;
+  const inviterName = profileResult.data
+    ? `${profileResult.data.first_name ?? ""} ${profileResult.data.last_name ?? ""}`.trim() || "An administrator"
+    : "An administrator";
+
+  const inviteUrl = `${process.env.APP_URL ?? ""}/invite/${invitation.token}`;
+
+  try {
+    // The invitee may not have an account yet: their profile's language if
+    // they do, else the school's default.
+    const locale = await localeForEmail(email, schoolId);
+    await sendEnhancedInvite({ to: email, schoolName, schoolLogoUrl, inviterName, inviteUrl, role, locale });
+    return true;
+  } catch (emailError) {
+    console.error("[invitations] email send error:", emailError);
+    return false;
+  }
+}
+
+/**
+ * Parent/guardian emails from the students import, for a student who now
+ * has an account: an existing parent of the school is linked at once; anyone
+ * else gets a parent invitation for this student (emailed unless held).
+ * Returns what was done per email.
+ */
+export async function linkOrInviteParents(opts: {
+  studentId: string;
+  schoolId: string;
+  emails: string[];
+  invitedBy: string;
+  sendEmail: boolean;
+}): Promise<{ email: string; outcome: "linked" | "invited" | "already" | "skipped"; error?: string }[]> {
+  const out: { email: string; outcome: "linked" | "invited" | "already" | "skipped"; error?: string }[] = [];
+  for (const raw of opts.emails) {
+    const email = raw.trim().toLowerCase();
+    if (!email || !SINGLE_EMAIL_RX.test(email)) { out.push({ email, outcome: "skipped", error: "invalid email" }); continue; }
+    const { data: parent } = await supabaseAdmin
+      .from("profiles")
+      .select("id, role, school_id")
+      .eq("email", email)
+      .maybeSingle();
+    // Their role in THIS school (they may be working in another of their schools right now).
+    const roleHere = parent ? await schoolRoleOf(parent.id as string, opts.schoolId) : null;
+    if (parent && roleHere === "parent") {
+      const { data: link } = await supabaseAdmin
+        .from("parent_student_links")
+        .select("id")
+        .eq("parent_id", parent.id as string)
+        .eq("student_id", opts.studentId)
+        .maybeSingle();
+      if (link) { out.push({ email, outcome: "already" }); continue; }
+      const { error } = await supabaseAdmin
+        .from("parent_student_links")
+        .upsert({ parent_id: parent.id, student_id: opts.studentId }, { onConflict: "parent_id,student_id" });
+      out.push(error ? { email, outcome: "skipped", error: error.message } : { email, outcome: "linked" });
+      continue;
+    }
+    if (parent && roleHere && roleHere !== "parent") {
+      out.push({ email, outcome: "skipped", error: "already a member of the school with another role" });
+      continue;
+    }
+    const { data: pending } = await supabaseAdmin
+      .from("invitations")
+      .select("id")
+      .eq("school_id", opts.schoolId)
+      .eq("email", email)
+      .eq("role", "parent")
+      .eq("student_id", opts.studentId)
+      .eq("status", "pending")
+      .limit(1);
+    if ((pending ?? []).length > 0) { out.push({ email, outcome: "already" }); continue; }
+    const r = await createInvitation({
+      email,
+      role: "parent",
+      studentId: opts.studentId,
+      schoolId: opts.schoolId,
+      invitedBy: opts.invitedBy,
+      sendEmail: opts.sendEmail,
+    });
+    out.push(r.ok ? { email, outcome: "invited" } : { email, outcome: "skipped", error: r.error });
+  }
+  return out;
+}
 
 // ─── POST /invitations — admin creates invite ─────────────────────────────────
 
@@ -20,10 +270,60 @@ router.post(
         return;
       }
 
-      const { email, role = "teacher" } = req.body as { email?: string; role?: string };
+      const { email, role = "teacher", programId, studentId } = req.body as {
+        email?: string;
+        role?: string;
+        programId?: string;
+        studentId?: string;
+      };
 
-      if (!email) {
-        res.status(400).json({ error: "email is required" });
+      if (!schoolId) {
+        res.status(400).json({ error: "No school associated with this account" });
+        return;
+      }
+
+      const result = await createInvitation({
+        email: email ?? "",
+        role,
+        programId,
+        studentId,
+        schoolId,
+        invitedBy: userId ?? "",
+      });
+
+      if (!result.ok) {
+        if (result.code === PROGRAM_DELETED.code) {
+          res.status(409).json(PROGRAM_DELETED);
+          return;
+        }
+        const status = result.error === "Program not found" || result.error === "Student not found" ? 404 : 400;
+        res.status(status).json({ error: result.error });
+        return;
+      }
+
+      res.status(201).json({ invitation: result.invitation });
+    } catch (err: any) {
+      console.error("[invitations] Unhandled error in POST /invitations:", err);
+      res.status(500).json({ error: err?.message ?? "Internal server error" });
+    }
+  }
+);
+
+// ─── POST /invitations/bulk — admin bulk-imports a roster (CSV parsed client-side) ───
+// Accepts rows already parsed into JSON on the client (simpler and safer
+// than parsing arbitrary uploaded CSV server-side) and creates one
+// invitation per row via the same createInvitation() path as a single
+// invite, so behavior can't drift between the two. Capped at 500 rows per
+// request — this is a roster import, not a bulk-mail tool.
+router.post(
+  "/invitations/bulk",
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const { userRole, schoolId, userId } = req;
+
+      if (userRole !== "admin" && userRole !== "super_admin") {
+        res.status(403).json({ error: "Forbidden: admin access required" });
         return;
       }
 
@@ -32,51 +332,49 @@ router.post(
         return;
       }
 
-      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const { rows } = req.body as {
+        rows?: { email?: string; role?: string; programId?: string; studentId?: string }[];
+      };
 
-      const { data: invitation, error: insertError } = await supabaseAdmin
-        .from("invitations")
-        .insert({
-          email,
-          role,
-          school_id: schoolId,
-          invited_by: userId,
-          status: "pending",
-          expires_at: expiresAt,
-        })
-        .select()
-        .single();
-
-      if (insertError) {
-        console.error("[invitations] insert error:", insertError);
-        res.status(500).json({ error: insertError.message ?? "Failed to create invitation" });
+      if (!Array.isArray(rows) || rows.length === 0) {
+        res.status(400).json({ error: "rows (a non-empty array) is required" });
+        return;
+      }
+      if (rows.length > 500) {
+        res.status(400).json({ error: "A single import is capped at 500 rows — split it into smaller batches" });
         return;
       }
 
-      // Fetch school name/logo and inviter name for the email
-      const [schoolResult, profileResult] = await Promise.all([
-        supabaseAdmin.from("schools").select("name, logo_url").eq("id", schoolId).single(),
-        supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", userId).single(),
-      ]);
+      const results: { email: string; success: boolean; error?: string }[] = [];
 
-      const schoolName = schoolResult.data?.name ?? "SolomonQuest School";
-      const schoolLogoUrl = schoolResult.data?.logo_url ?? undefined;
-      const inviterName = profileResult.data
-        ? `${profileResult.data.first_name ?? ""} ${profileResult.data.last_name ?? ""}`.trim() || "An administrator"
-        : "An administrator";
-
-      const inviteUrl = `${process.env.APP_URL ?? ""}/invite/${invitation.token}`;
-
-      try {
-        await sendEnhancedInvite({ to: email, schoolName, schoolLogoUrl, inviterName, inviteUrl, role });
-      } catch (emailError) {
-        console.error("[invitations] email send error:", emailError);
-        // Do not fail the request — invitation is already created
+      // Sequential, not parallel — this can be dozens to hundreds of rows,
+      // each doing its own inserts and sending an email; a burst of
+      // concurrent sends is more likely to trip an email-provider rate
+      // limit than a plain create-user route ever would.
+      for (const row of rows) {
+        const email = (row.email ?? "").trim().toLowerCase();
+        const result = await createInvitation({
+          email,
+          role: row.role ?? "student",
+          programId: row.programId,
+          studentId: row.studentId,
+          schoolId,
+          invitedBy: userId ?? "",
+        });
+        results.push(
+          result.ok ? { email, success: true } : { email, success: false, error: result.error, ...(result.code ? { code: result.code } : {}) }
+        );
       }
 
-      res.status(201).json({ invitation });
+      const succeeded = results.filter((r) => r.success).length;
+      res.status(207).json({
+        total: results.length,
+        succeeded,
+        failed: results.length - succeeded,
+        results,
+      });
     } catch (err: any) {
-      console.error("[invitations] Unhandled error in POST /invitations:", err);
+      console.error("[invitations] Unhandled error in POST /invitations/bulk:", err);
       res.status(500).json({ error: err?.message ?? "Internal server error" });
     }
   }
@@ -101,11 +399,16 @@ router.get(
         return;
       }
 
-      const { data: invitations, error } = await supabaseAdmin
-        .from("invitations")
-        .select("id, email, role, status, created_at, expires_at, accepted_at, archived")
-        .eq("school_id", schoolId)
-        .order("created_at", { ascending: false });
+      const list = (cols: string) =>
+        supabaseAdmin
+          .from("invitations")
+          .select(cols)
+          .eq("school_id", schoolId)
+          .order("created_at", { ascending: false });
+      const base = "id, email, role, status, created_at, expires_at, accepted_at, archived, program_id, programs(name)";
+      // email_status (prior-grades.sql): 'held' = imported, not emailed yet.
+      let { data: invitations, error } = await list(`${base}, email_status`);
+      if (error && /email_status/.test(error.message ?? "")) ({ data: invitations, error } = await list(base));
 
       if (error) {
         console.error("[invitations] list error:", error);
@@ -113,9 +416,75 @@ router.get(
         return;
       }
 
-      res.json({ invitations });
+      res.json({
+        invitations: ((invitations ?? []) as unknown as Record<string, unknown>[]).map((inv) => ({
+          ...inv,
+          programName: (inv.programs as Record<string, unknown> | null)?.name ?? null,
+          programs: undefined,
+        })),
+      });
     } catch (err: any) {
       console.error("[invitations] Unhandled error in GET /invitations:", err);
+      res.status(500).json({ error: err?.message ?? "Internal server error" });
+    }
+  }
+);
+
+// ─── POST /invitations/:id/send — email a held (or re-send a pending) invitation ─
+// Imported students can be created without emailing them (Bulk import ->
+// "Send invitations later"); this sends one. A fresh 7-day expiry starts
+// now. Accepted invitations are refused. Bulk: POST /bulk/invitations/send.
+router.post(
+  "/invitations/:id/send",
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const { userRole, schoolId, userId } = req;
+      if (userRole !== "admin" && userRole !== "super_admin") {
+        res.status(403).json({ error: "Forbidden: admin access required" });
+        return;
+      }
+      if (!schoolId) {
+        res.status(400).json({ error: "No school associated with this account" });
+        return;
+      }
+      const { data: invitation } = await supabaseAdmin
+        .from("invitations")
+        .select("*")
+        .eq("id", req.params.id)
+        .eq("school_id", schoolId)
+        .maybeSingle();
+      if (!invitation) {
+        res.status(404).json({ error: "Invitation not found" });
+        return;
+      }
+      if (invitation.status !== "pending") {
+        res.status(409).json({ error: "This invitation has already been accepted", code: "already_accepted" });
+        return;
+      }
+      const expiresAt = new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60 * 1000).toISOString();
+      const wasHeld = (invitation as Record<string, unknown>).email_status === "held";
+      const { error: upError } = await supabaseAdmin
+        .from("invitations")
+        .update({ expires_at: expiresAt, ...(wasHeld ? { email_status: "sent" } : {}) })
+        .eq("id", invitation.id)
+        .eq("school_id", schoolId);
+      if (upError) {
+        res.status(500).json({ error: "Failed to update the invitation" });
+        return;
+      }
+      const sent = await sendInvitationEmail(invitation, userId ?? "");
+      logPlatformAction({
+        action: wasHeld ? "invitation.sent" : "invitation.resent",
+        performedBy: userId,
+        targetType: "invitation",
+        targetId: invitation.id as string,
+        targetName: invitation.email as string,
+        metadata: { role: invitation.role, held: wasHeld, emailed: sent },
+      });
+      res.json({ success: true, emailed: sent, expiresAt });
+    } catch (err: any) {
+      console.error("[invitations] Unhandled error in POST /invitations/:id/send:", err);
       res.status(500).json({ error: err?.message ?? "Internal server error" });
     }
   }
@@ -130,10 +499,14 @@ router.patch(
     try {
       const { userRole, schoolId } = req;
       const { id } = req.params;
-      const { archived = true } = req.body as { archived?: boolean };
+      const { archived = true } = (req.body ?? {}) as { archived?: unknown };
 
       if (userRole !== "admin" && userRole !== "super_admin") {
         res.status(403).json({ error: "Forbidden: admin access required" });
+        return;
+      }
+      if (typeof archived !== "boolean") {
+        res.status(400).json({ error: "archived must be true or false" });
         return;
       }
 
@@ -148,7 +521,9 @@ router.patch(
         .eq("id", id)
         .eq("school_id", schoolId)
         .select("id, archived")
-        .single();
+        // An unknown id or another school's invitation matches no row: 404,
+        // not a 500 ("JSON object requested, multiple (or no) rows returned").
+        .maybeSingle();
 
       if (error) {
         console.error("[invitations] archive error:", error);
@@ -224,7 +599,7 @@ router.get(
 
       const { data: invitation, error } = await supabaseAdmin
         .from("invitations")
-        .select("id, email, role, status, expires_at, school_id")
+        .select("*")
         .eq("token", token)
         .single();
 
@@ -253,6 +628,8 @@ router.get(
         email: invitation.email,
         role: invitation.role,
         schoolName: school?.name ?? null,
+        firstName: (invitation as Record<string, unknown>).first_name ?? null,
+        lastName: (invitation as Record<string, unknown>).last_name ?? null,
       });
     } catch (err: any) {
       console.error("[invitations] Unhandled error in GET /invitations/accept/:token:", err);
@@ -273,7 +650,7 @@ router.post(
 
       const { data: invitation, error } = await supabaseAdmin
         .from("invitations")
-        .select("id, email, role, status, expires_at, school_id, invited_by")
+        .select("*")
         .eq("token", token)
         .single();
 
@@ -292,7 +669,62 @@ router.post(
         return;
       }
 
-      // Update the invitee's profile with the role and school from the invitation
+      // Security: this endpoint grants the invitation's role + school to
+      // whatever account is currently authenticated. If that ever isn't the
+      // actual invited person — e.g. someone already signed in (an admin
+      // testing/previewing an invite link, a stale session, a forged
+      // request) hits this with someone else's token — their OWN account
+      // would silently be overwritten with the invite's role and school.
+      // Require the caller's email to match the invited email.
+      const { data: callerProfile } = await supabaseAdmin
+        .from("profiles")
+        .select("email")
+        .eq("id", userId!)
+        .maybeSingle();
+      const callerEmail = (callerProfile?.email as string | null)?.toLowerCase().trim();
+      if (!callerEmail || callerEmail !== invitation.email.toLowerCase().trim()) {
+        res.status(403).json({
+          error: "This invitation was sent to a different email address than the account you're signed in as.",
+        });
+        return;
+      }
+
+      // An invitation can't demote a platform super admin.
+      const { data: callerRole } = await supabaseAdmin
+        .from("profiles")
+        .select("role, school_id")
+        .eq("id", userId!)
+        .maybeSingle();
+      if (callerRole?.role === "super_admin" || callerRole?.role === "platform_supervisor") {
+        res.status(409).json({
+          error: "A platform admin account can't join a school. Sign up with a different email address.",
+        });
+        return;
+      }
+
+      // Joining another school ADDS a membership (school-memberships.sql):
+      // someone who already belongs to a school (an owner, a teacher who
+      // teaches at two schools) keeps it and can switch back from the
+      // school switcher. The invited school becomes their active one.
+      const current = await getMembership(userId!, invitation.school_id).catch(() => null);
+      if (current?.role === "admin" && invitation.role !== "admin") {
+        res.status(409).json({ error: "You're already an admin of this school, so this invitation isn't needed." });
+        return;
+      }
+      // Make sure the school they're in now is kept as a membership too.
+      if (callerRole?.school_id && callerRole.school_id !== invitation.school_id && isMembershipRole(callerRole.role)) {
+        await ensureMembership(userId!, callerRole.school_id as string, callerRole.role);
+      }
+      const membershipSaved = await upsertMembership(userId!, invitation.school_id, invitation.role);
+      // Without the memberships table (school-memberships.sql not run yet)
+      // the person's current school can't be kept, so moving them would
+      // silently take them out of it (e.g. another school's admin). Refuse.
+      if (!membershipSaved && callerRole?.school_id && callerRole.school_id !== invitation.school_id) {
+        res.status(409).json({
+          error: "This account already belongs to another school. Ask the school to invite a different email address.",
+        });
+        return;
+      }
       const { error: profileError } = await supabaseAdmin
         .from("profiles")
         .update({
@@ -307,10 +739,100 @@ router.post(
         return;
       }
 
+      invalidateCachedProfile(userId!);
+
       // Auto-enroll user in school's public chat channels (non-blocking)
       enrollUserInSchoolChannels(userId!, invitation.school_id, invitation.invited_by).catch((e) =>
         console.warn("[invitations] chat enroll error:", e)
       );
+
+      // A transferring student invited straight into a program gets enrolled
+      // in every course of that program, same as the normal cascade-enroll
+      // path (non-blocking; the account is still created either way).
+      if (invitation.role === "student" && invitation.program_id) {
+        supabaseAdmin
+          .from("courses")
+          .select("id")
+          .eq("program_id", invitation.program_id)
+          .eq("school_id", invitation.school_id)
+          .then(async ({ data: programCourses }) => {
+            for (const course of programCourses ?? []) {
+              await enrollStudentInCourse(course.id as string, userId!).catch((e) =>
+                console.warn("[invitations] program enroll error:", e)
+              );
+            }
+
+            const { data: program } = await supabaseAdmin
+              .from("programs")
+              .select("name")
+              .eq("id", invitation.program_id)
+              .maybeSingle();
+
+            notifyUsers({
+              userIds: [userId!],
+              type: "program_enrolled",
+              category: "enrollment",
+              title: msg("notifications.program_enrolled.title"),
+              body: program?.name
+                ? msg("notifications.program_enrolled.body", { program: program.name })
+                : msg("notifications.program_enrolled.body_unnamed"),
+              link: "/dashboard/student",
+            }).catch((e) => console.warn("[invitations] program notify error:", e));
+          });
+      }
+
+      // A CSV-imported student invitation can name specific courses
+      // (bulk-import.sql's invitations.course_ids). Ids were validated against
+      // the school at import time; re-check here in case a course moved.
+      const inviteCourseIds = (invitation as Record<string, unknown>).course_ids;
+      if (invitation.role === "student" && Array.isArray(inviteCourseIds) && inviteCourseIds.length > 0) {
+        supabaseAdmin
+          .from("courses")
+          .select("id")
+          .eq("school_id", invitation.school_id)
+          .in("id", (inviteCourseIds as unknown[]).map(String))
+          .then(async ({ data: inviteCourses }) => {
+            for (const course of inviteCourses ?? []) {
+              await enrollStudentInCourse(course.id as string, userId!).catch((e) =>
+                console.warn("[invitations] course enroll error:", e)
+              );
+            }
+          });
+      }
+
+      // Past grades imported for this email while the invitation was
+      // pending (prior-grades.sql) now belong to the account, and the parent
+      // emails from the import are linked or invited.
+      if (invitation.role === "student") {
+        claimPendingPriorGrades(userId!, invitation.email, [invitation.school_id]).catch((e) =>
+          console.warn("[invitations] prior grades claim error:", e)
+        );
+        const parentEmails = (invitation as Record<string, unknown>).parent_emails;
+        if (Array.isArray(parentEmails) && parentEmails.length > 0) {
+          linkOrInviteParents({
+            studentId: userId!,
+            schoolId: invitation.school_id,
+            emails: (parentEmails as unknown[]).map(String),
+            invitedBy: invitation.invited_by ?? "",
+            sendEmail: true,
+          }).catch((e) => console.warn("[invitations] parent invite error:", e));
+        }
+      }
+
+      // A parent invitation links the new account to the student it was
+      // sent for. Non-blocking, same pattern as the program-enroll cascade
+      // above — the parent account is still created either way.
+      if (invitation.role === "parent" && invitation.student_id) {
+        supabaseAdmin
+          .from("parent_student_links")
+          .upsert(
+            { parent_id: userId, student_id: invitation.student_id },
+            { onConflict: "parent_id,student_id" }
+          )
+          .then(({ error: linkError }) => {
+            if (linkError) console.warn("[invitations] parent link error:", linkError);
+          });
+      }
 
       // Mark invitation as accepted
       const { error: inviteUpdateError } = await supabaseAdmin
@@ -324,17 +846,19 @@ router.post(
 
       // Send welcome email (non-blocking)
       try {
-        const [profileRes, schoolRes, authUserRes] = await Promise.all([
+        const [profileRes, schoolRes] = await Promise.all([
           supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", userId!).single(),
           supabaseAdmin.from("schools").select("name").eq("id", invitation.school_id).single(),
-          supabaseAdmin.auth.admin.getUserById(userId!),
         ]);
-        const firstName = (profileRes.data as any)?.first_name ?? "there";
+        // No name: the email greets them without one (in their language).
+        const firstName = (profileRes.data as any)?.first_name ?? "";
         const schoolName = (schoolRes.data as any)?.name;
-        const email = authUserRes.data?.user?.email ?? invitation.email;
+        const email = invitation.email;
         const appUrl = process.env.APP_URL ?? "https://solomonquest.com";
         if (email) {
-          sendWelcomeEmail({ to: email, firstName, schoolName, role: invitation.role, loginUrl: `${appUrl}/auth/login` });
+          recipientLocale(userId!)
+            .then((locale) => sendWelcomeEmail({ to: email, firstName, schoolName, role: invitation.role, loginUrl: `${appUrl}/auth/login`, locale }))
+            .catch((e) => console.warn("[invitations] welcome email error:", e));
         }
       } catch (e) {
         console.warn("[invitations] Could not send welcome email:", e);

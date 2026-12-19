@@ -1,0 +1,11 @@
+# Routes the web app never calls that are reachable on purpose (scripts/unused-routes-check.mjs).
+#   <METHOD> <path>   # who calls it
+# Anything else the web app doesn't call is deleted (CLAUDE.md rule 4).
+
+GET /   # hosting health check (Replit probes /api)
+GET /healthz   # health check for monitors and deploy scripts
+POST /internal/run-scheduled   # scheduled jobs (CRON_SECRET): ops/supabase-backups/.github/workflows/scheduled-jobs.yml
+POST /stripe/webhook   # Stripe webhooks (signature-checked)
+POST /courses/:id/enroll   # run in-process by POST /bulk/users/course (lib/bulkInvoke lazyRoute)
+PUT /users/me/join-school   # retired: answers 410 with what to do now to web apps cached before apply-first-join.sql; changes nothing
+POST /super-admin/storage/orphans   # super admin maintenance tool, API only by design (dry run, then confirm "DELETE"); super admin token required

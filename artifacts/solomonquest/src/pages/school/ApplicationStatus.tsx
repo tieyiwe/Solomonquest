@@ -1,0 +1,299 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useParams, useSearch } from "wouter";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { PublicLayout } from "@/components/layout/PublicLayout";
+import { SchoolShell } from "@/components/public/SchoolTheme";
+import { getGetMeQueryKey, getGetSchoolBySlugQueryKey, useGetSchoolBySlug } from "@workspace/api-client-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "sonner";
+import { AlertCircle, CheckCircle2, Clock, CreditCard, Layers, Loader2, XCircle } from "lucide-react";
+import { api, type ApplicationSummary } from "@/lib/admissions";
+import { installmentText, priceText } from "@/components/admissions/pricingText";
+import { t } from "@/i18n";
+import { useAuth } from "@/contexts/AuthContext";
+import { dashboardPathForRole } from "@/lib/roleHome";
+import { formatMoneyCents } from "@/i18n/format";
+import { ZellePayPanel } from "@/components/payments/zelle/ZellePayPanel";
+
+// Labels are schoolSite.status.statuses.<status>, translated at render.
+const STATUS_TEXT: Record<string, { tone: string; icon: React.ElementType }> = {
+  submitted: { tone: "text-primary", icon: Clock },
+  received: { tone: "text-primary", icon: Clock },
+  under_review: { tone: "text-primary", icon: Clock },
+  finalizing: { tone: "text-primary", icon: Clock },
+  approved: { tone: "text-success", icon: CheckCircle2 },
+  rejected: { tone: "text-destructive", icon: XCircle },
+};
+
+/**
+ * An applicant's own application: status, program and price, and the
+ * application fee with "Pay now" while it's unpaid. Stripe Checkout returns
+ * here (?checkout=success|cancelled).
+ */
+export default function ApplicationStatus() {
+  const params = useParams<{ id: string }>();
+  const id = params.id ?? "";
+  const { user } = useAuth();
+  // An admin opening an applicant's status page goes back to their own dashboard.
+  const role = (user as { role?: string | null } | null)?.role ?? null;
+  const dashboardPath = dashboardPathForRole(role);
+  const search = useSearch();
+  const queryClient = useQueryClient();
+  const [paying, setPaying] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const handledReturn = useRef(false);
+
+  const {
+    data: app,
+    isLoading,
+    isError,
+    error,
+  } = useQuery<ApplicationSummary>({
+    queryKey: ["application-summary", id],
+    queryFn: () => api<ApplicationSummary>(`/applications/${id}/summary`),
+    enabled: !!id,
+    retry: false,
+  });
+  // The school's public record, for its logo and colours on this page.
+  const schoolSlug = app?.schoolSlug ?? "";
+  const { data: schoolData } = useGetSchoolBySlug(schoolSlug, {
+    query: { queryKey: getGetSchoolBySlugQueryKey(schoolSlug), enabled: !!schoolSlug },
+  });
+  const schoolRecord = (schoolData ??
+    (app ? { name: app.schoolName ?? t("schoolSite.status.yourSchool"), slug: app.schoolSlug } : null)) as
+    | (Record<string, unknown> & { name?: string; slug?: string })
+    | null;
+
+  // Approved since the profile was loaded: the account is a student now, so
+  // reload it (their dashboard link and access depend on it).
+  const approvedNow = app?.status === "approved";
+  useEffect(() => {
+    if (approvedNow && !role) queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+  }, [approvedNow, role, queryClient]);
+
+  // Back from Stripe: ask the server to check the session (the webhook may
+  // not have arrived yet), then poll briefly until it reads "paid".
+  useEffect(() => {
+    if (handledReturn.current) return;
+    const checkout = new URLSearchParams(search).get("checkout");
+    if (!checkout) return;
+    handledReturn.current = true;
+    if (checkout === "cancelled") {
+      toast.info(t("schoolSite.status.cancelledToast"));
+      return;
+    }
+    if (checkout !== "success") return;
+    setConfirming(true);
+    let tries = 0;
+    const tick = async () => {
+      tries++;
+      try {
+        const r = await api<{ feeStatus: string }>(`/applications/${id}/fee-checkout/confirm`, { method: "POST" });
+        // The page's first load may still be in flight with the pre-payment
+        // status; an invalidate would just reuse it. Cancel it, then reload.
+        await queryClient.cancelQueries({ queryKey: ["application-summary", id] });
+        await queryClient.invalidateQueries({ queryKey: ["application-summary", id] });
+        if (r.feeStatus === "paid" || tries >= 5) {
+          setConfirming(false);
+          if (r.feeStatus === "paid") toast.success(t("schoolSite.status.paidToast"));
+          return;
+        }
+      } catch {
+        if (tries >= 5) {
+          setConfirming(false);
+          return;
+        }
+      }
+      setTimeout(tick, 2000);
+    };
+    tick();
+  }, [search, id, queryClient]);
+
+  const payNow = async () => {
+    setPaying(true);
+    try {
+      const { url } = await api<{ url: string | null }>(`/applications/${id}/fee-checkout`, { method: "POST" });
+      if (url) {
+        window.location.href = url;
+        return;
+      }
+      toast.error(t("schoolSite.status.openFailedRetry"));
+    } catch (err: any) {
+      toast.error(err?.message || t("schoolSite.status.openFailed"));
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <PublicLayout>
+        <div className="container mx-auto px-4 py-12 max-w-2xl space-y-4">
+          <Skeleton className="h-10 w-2/3" />
+          <Skeleton className="h-40 w-full rounded-xl" />
+        </div>
+      </PublicLayout>
+    );
+  }
+
+  if (isError || !app) {
+    return (
+      <PublicLayout>
+        <div className="container mx-auto px-4 py-24 text-center max-w-md">
+          <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+          <h1 className="text-xl font-bold mb-2">{t("schoolSite.status.notFoundTitle")}</h1>
+          <p className="text-muted-foreground mb-6">
+            {(error as Error)?.message || t("schoolSite.status.notFoundBody")}
+          </p>
+          <Button asChild variant="outline">
+            <Link href={dashboardPath}>{t("schoolSite.status.goToDashboard")}</Link>
+          </Button>
+        </div>
+      </PublicLayout>
+    );
+  }
+
+  const statusKey = STATUS_TEXT[app.status] ? app.status : "submitted";
+  const st = STATUS_TEXT[statusKey];
+  const StatusIcon = st.icon;
+  const fee = app.fee;
+  const feeAmount = fee.amountCents != null ? formatMoneyCents(fee.amountCents, fee.currency ?? undefined) : null;
+  // Card checkout unless the server says only Zelle is available.
+  const cardOk = app.paymentOptions ? app.paymentOptions.card || !app.paymentOptions.zelle : true;
+
+  return (
+    <SchoolShell school={schoolRecord}>
+      <div className="container mx-auto px-4 py-10 sm:py-14 max-w-2xl space-y-5">
+        <div className="pb-3">
+          <p className="sq-eyebrow text-ink-soft">{t("schoolSite.status.eyebrow")}</p>
+          <h1 className="sq-h2 mt-3 text-[color:var(--school-heading)]">{app.schoolName ?? t("schoolSite.status.theSchool")}</h1>
+        </div>
+
+        <Card>
+          <CardContent className="p-5 flex items-center gap-3">
+            <StatusIcon className={`h-6 w-6 shrink-0 ${st.tone}`} />
+            <div>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">{t("schoolSite.status.label")}</p>
+              <p className={`text-lg font-semibold ${st.tone}`} data-testid="application-status">
+                {t(`schoolSite.status.statuses.${statusKey}`)}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {fee.status !== "not_required" && (
+          <Card className={fee.status === "awaiting_payment" ? "border-warning/50" : ""} data-testid="fee-card">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-primary" />
+                {t("schoolSite.apply.applicationFee")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0 space-y-3">
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-medium">{feeAmount}</span>
+                {fee.status === "paid" && (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2.5 py-0.5 text-xs font-medium text-success"
+                    data-testid="fee-status"
+                  >
+                    <CheckCircle2 className="h-3 w-3" /> {t("schoolSite.apply.tuition.paid")}
+                  </span>
+                )}
+                {fee.status === "waived" && (
+                  <span
+                    className="rounded-full border px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+                    data-testid="fee-status"
+                  >
+                    {t("schoolSite.status.waived")}
+                  </span>
+                )}
+                {fee.status === "awaiting_payment" && (
+                  <span
+                    className="rounded-full border border-warning/30 bg-warning/10 px-2.5 py-0.5 text-xs font-medium text-warning"
+                    data-testid="fee-status"
+                  >
+                    {confirming ? t("schoolSite.status.checking") : t("schoolSite.status.awaiting")}
+                  </span>
+                )}
+              </div>
+              {fee.status === "awaiting_payment" && (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    {cardOk ? t("schoolSite.status.savedBody") : t("zelle.fee.savedBodyZelle")}
+                  </p>
+                  {cardOk && (
+                  <>
+                  <Button onClick={payNow} disabled={paying || confirming} className="w-full sm:w-auto">
+                    {paying || confirming ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <CreditCard className="h-4 w-4 mr-2" />
+                    )}
+                    {t("schoolSite.status.payNow")}
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    {t("schoolSite.status.stripeNote")}
+                  </p>
+                  </>
+                  )}
+                </>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {fee.status !== "not_required" && app.paymentOptions?.zelle !== false && (
+          <ZellePayPanel
+            purpose="application_fee"
+            applicationId={app.id}
+            onChanged={() => queryClient.invalidateQueries({ queryKey: ["application-summary", id] })}
+          />
+        )}
+
+        {(app.programName || app.courses.length > 0) && (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Layers className="h-4 w-4 text-primary" />
+                {app.programName ? t("schoolSite.pricing.program") : t("schoolSite.status.courses")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0 space-y-2">
+              {app.programName && (
+                <div className="flex items-start justify-between gap-3">
+                  <p className="font-medium">{app.programName}</p>
+                  <div className="text-right">
+                    <p className="font-semibold">{t("schoolSite.apply.tuitionLine", { price: priceText(app.price) })}</p>
+                    {installmentText(app.price) && (
+                      <p className="text-xs text-muted-foreground">{installmentText(app.price)}</p>
+                    )}
+                  </div>
+                </div>
+              )}
+              {app.courses.length > 0 && (
+                <p className="text-sm text-muted-foreground">{app.courses.map((c) => c.title).join(", ")}</p>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          {app.schoolSlug && (
+            <Button asChild variant="outline">
+              <Link href={`/${app.schoolSlug}`}>{t("schoolSite.apply.backTo", { school: app.schoolName ?? "" })}</Link>
+            </Button>
+          )}
+          {/* An applicant without a role has no dashboard yet (it would bounce them home). */}
+          {role && (
+            <Button asChild variant="ghost">
+              <Link href={dashboardPath}>{t("schoolSite.status.yourDashboard")}</Link>
+            </Button>
+          )}
+        </div>
+      </div>
+    </SchoolShell>
+  );
+}

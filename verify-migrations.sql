@@ -1,0 +1,535 @@
+-- Run in the Supabase SQL editor to verify every migration from this
+-- session actually landed. Each row should show `ok = true`. Any row with
+-- `ok = false` means that migration file still needs to be (re-)run.
+
+select * from (values
+  ('supabase-schema-additions.sql: tuition_installments.payment_id',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='tuition_installments' and column_name='payment_id')),
+
+  ('tuition-ledger.sql: tuition_ledger_entries + tuition_reminders + schools.payment_instructions',
+    exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='tuition_ledger_entries')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='tuition_ledger_entries' and column_name='void_reason')
+    and exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='tuition_reminders')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='schools' and column_name='payment_instructions')
+    and exists (select 1 from pg_constraint
+      where conname='tuition_installments_status_check' and pg_get_constraintdef(oid) like '%partial%')),
+
+  ('supabase-perf-denormalize-email.sql: profiles.email index + trigger fn',
+    exists (select 1 from pg_indexes where schemaname='public' and indexname='profiles_email_idx')
+    and exists (select 1 from pg_proc where proname='handle_new_user_email')),
+
+  ('test-mode-admin-access.sql: profiles.test_mode_admin_access',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='profiles' and column_name='test_mode_admin_access')),
+
+  ('rubric-grading.sql: assignments.rubric + submissions.rubric_scores',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='assignments' and column_name='rubric')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='submissions' and column_name='rubric_scores')),
+
+  ('stripe-tuition.sql: tuition_installments.stripe_checkout_session_id',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='tuition_installments' and column_name='stripe_checkout_session_id')),
+
+  ('parent-portal.sql: parent_student_links table',
+    exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='parent_student_links')),
+
+  ('course-audit-log.sql: course_audit_log table',
+    exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='course_audit_log')),
+
+  ('forum-scoping-mentions.sql: forum_mentions table',
+    exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='forum_mentions')),
+
+  ('foreign-key-indexes.sql: tuition_installments_payment_id_idx',
+    exists (select 1 from pg_indexes where schemaname='public' and indexname='tuition_installments_payment_id_idx')),
+
+  ('terms.sql: terms table + courses.term_id',
+    exists (select 1 from information_schema.tables where table_schema='public' and table_name='terms')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='courses' and column_name='term_id')),
+
+  ('forum-reaction-indexes.sql: partial unique indexes',
+    exists (select 1 from pg_indexes where schemaname='public' and indexname='forum_reactions_topic_user_idx')
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='forum_reactions_comment_user_idx')),
+
+  ('grading-engine.sql: submissions.feedback/graded_at/graded_by',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='submissions' and column_name='feedback')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='submissions' and column_name='graded_at')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='submissions' and column_name='graded_by')),
+
+  ('grading-engine.sql: courses.attendance_weight_percent',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='courses' and column_name='attendance_weight_percent')),
+
+  ('grading-engine.sql / video-watch-verification.sql: video_watch_progress table',
+    exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='video_watch_progress')),
+
+  ('video-watch-progress-atomic-upsert.sql: upsert_video_watch_progress() function',
+    exists (select 1 from pg_proc where proname='upsert_video_watch_progress')),
+
+  ('school-creation-requests.sql: school_creation_requests table',
+    exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='school_creation_requests')),
+
+  ('profile-suspension.sql: profiles.is_suspended',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='profiles' and column_name='is_suspended')),
+
+  ('schema-drift-fixes.sql: assignments.assignment_type + require_full_watch',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='assignments' and column_name='assignment_type')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='assignments' and column_name='require_full_watch')),
+
+  ('schema-drift-fixes.sql: attendance.checked_in_at',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='attendance' and column_name='checked_in_at')),
+
+  ('schema-drift-fixes.sql: courses.is_live + class_date',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='courses' and column_name='is_live')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='courses' and column_name='class_date')),
+
+  ('schema-drift-fixes.sql: courses.class_end_time',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='courses' and column_name='class_end_time')),
+
+  ('schema-drift-fixes.sql: schools.applications_open + assignment_routing',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='schools' and column_name='applications_open')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='schools' and column_name='assignment_routing')),
+
+  ('schema-drift-fixes.sql: role_permissions.feature + is_enabled',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='role_permissions' and column_name='feature')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='role_permissions' and column_name='is_enabled')),
+
+  ('schema-drift-fixes.sql: video_sessions.is_active',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='video_sessions' and column_name='is_active')),
+
+  ('schema-drift-fixes.sql: student_applications.updated_at',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='updated_at')),
+
+  ('schema-drift-fixes.sql: quizzes.attempt_limit + release_scores_immediately',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quizzes' and column_name='attempt_limit')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quizzes' and column_name='release_scores_immediately')),
+
+  ('schema-drift-fixes.sql: quiz_questions.order_index + question + type',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quiz_questions' and column_name='order_index')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quiz_questions' and column_name='question')),
+
+  ('schema-drift-fixes.sql: quiz_attempts.status/earned_points/answers',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quiz_attempts' and column_name='status')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quiz_attempts' and column_name='earned_points')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quiz_attempts' and column_name='answers')),
+
+  ('schools-deleted-at.sql: schools.deleted_at',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='schools' and column_name='deleted_at')),
+
+  ('usage-tracking.sql: usage_events table',
+    exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='usage_events')),
+
+  ('stripe-connect.sql: schools.stripe_connect_account_id',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='schools' and column_name='stripe_connect_account_id')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='schools' and column_name='stripe_connect_status')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='schools' and column_name='stripe_connect_charges_enabled')),
+
+  ('accounting-suite.sql: expenses table',
+    exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='expenses')),
+
+  ('supabase-schema-additions.sql: invitations.archived',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='invitations' and column_name='archived')),
+
+  ('resource-download-count.sql: school_resources.download_count + increment fn',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='school_resources' and column_name='download_count')
+    and exists (select 1 from information_schema.routines
+      where routine_schema='public' and routine_name='increment_school_resource_download')),
+
+  ('submission-files.sql: submissions.file_url + file_name',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='submissions' and column_name='file_url')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='submissions' and column_name='file_name')),
+
+  ('storage-buckets.sql: school-assets + course-resources buckets and upload policies',
+    exists (select 1 from storage.buckets where id='school-assets')
+    and exists (select 1 from storage.buckets where id='course-resources')
+    and exists (select 1 from pg_policies where schemaname='storage' and tablename='objects'
+      and policyname='course-resources insert')),
+
+  ('rls-lockdown.sql: permissive using(true) policies dropped + narrow ones added',
+    not exists (select 1 from pg_policies where schemaname='public'
+      and policyname in ('submissions_all', 'Allow all on quiz_questions', 'profiles_read', 'profiles_update'))
+    and not exists (select 1 from pg_policies where schemaname='public'
+      and (qual = 'true' or with_check = 'true'))
+    and exists (select 1 from pg_policies where schemaname='public'
+      and policyname='lockdown_notifications_select_own')),
+
+  ('course-modules.sql: course_modules, course_lessons, course_module_items, lesson_completions',
+    exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='course_modules')
+    and exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='course_lessons')
+    and exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='course_module_items')
+    and exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='lesson_completions')),
+
+  ('late-work-and-alerts.sql: late policy columns + assignment_extensions + school_risk_settings',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='assignments' and column_name='late_cutoff_at')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='submissions' and column_name='raw_grade')
+    and exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='assignment_extensions')
+    and exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='school_risk_settings')),
+
+  ('certificates.sql: certificate_settings + certificates tables',
+    exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='certificate_settings')
+    and exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='certificates')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='certificates' and column_name='verification_code')),
+
+  ('question-banks.sql: question_banks, question_bank_questions, quiz_bank_draws + quiz_attempts.drawn_question_ids',
+    exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='question_banks')
+    and exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='question_bank_questions')
+    and exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='quiz_bank_draws')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quiz_attempts' and column_name='drawn_question_ids')),
+
+  ('bulk-import.sql: invitations.first_name + last_name + course_ids',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='invitations' and column_name='first_name')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='invitations' and column_name='last_name')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='invitations' and column_name='course_ids')),
+
+  ('school-branding.sql: schools.branding + tagline + logo_url',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='schools' and column_name='branding')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='schools' and column_name='tagline')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='schools' and column_name='logo_url')),
+
+  ('chat-message-delete.sql: chat_messages.deleted_at + deleted_by',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='chat_messages' and column_name='deleted_at')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='chat_messages' and column_name='deleted_by')),
+
+  ('chat-typing.sql: realtime.messages typing policies',
+    exists (select 1 from pg_policies
+      where schemaname='realtime' and tablename='messages' and policyname='chat_typing_select_member')
+    and exists (select 1 from pg_policies
+      where schemaname='realtime' and tablename='messages' and policyname='chat_typing_insert_member')),
+
+  ('parent-digest.sql: school_digest_settings + digest_runs',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='school_digest_settings' and column_name='next_run_at')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='school_digest_settings' and column_name='audience_course_ids')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='digest_runs' and column_name='emails_failed')),
+
+  ('admissions-pricing.sql: school/program admission settings + application fee columns + pricing_note',
+    exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='school_admission_settings')
+    and exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='program_admission_settings')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='fee_status')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='congrats_email_status')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='tuition_plans' and column_name='pricing_note')),
+
+  ('admissions-flow.sql: stored copy of the congratulations email (to, language, account step, html)',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='congrats_email_html')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='congrats_email_account_kind')),
+
+  ('question-bank-order.sql: question_bank_questions.position',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='question_bank_questions' and column_name='position')),
+
+  ('video-duration.sql: assignments.video_duration_seconds',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='assignments' and column_name='video_duration_seconds')),
+
+  ('retention.sql: scheduled_job_runs (RLS on) + claim_scheduled_job + run_retention_cleanup',
+    exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='scheduled_job_runs' and c.relrowsecurity)
+    and exists (select 1 from pg_proc where proname='claim_scheduled_job')
+    and exists (select 1 from pg_proc where proname='run_retention_cleanup')
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='notifications_read_created_idx')),
+
+  ('i18n.sql: profiles.locale + schools.default_locale',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='profiles' and column_name='locale')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='schools' and column_name='default_locale')),
+
+  ('chat-translations.sql: chat_message_translations (RLS on) + chat_messages.lang + profiles.chat_auto_translate',
+    exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='chat_message_translations' and c.relrowsecurity)
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='chat_messages' and column_name='lang')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='profiles' and column_name='chat_auto_translate')),
+
+  ('transcript-shares.sql: transcript_shares (RLS on, code_hash unique)',
+    exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='transcript_shares' and c.relrowsecurity)
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='transcript_shares_code_hash_key')),
+
+  ('private-files.sql: submission-files + chat-attachments buckets private',
+    (select count(*) from storage.buckets
+      where id in ('submission-files', 'chat-attachments') and not public) = 2),
+
+  ('purge-tools.sql: purge_school + purge_test_users + purge_user (delete a user) + sq_purge_rows(regclass, text, int, text)',
+    exists (select 1 from pg_proc where proname='purge_school')
+    and exists (select 1 from pg_proc where proname='purge_test_users')
+    and to_regprocedure('public.purge_user(uuid)') is not null
+    and to_regprocedure('public.sq_purge_rows(regclass, text, integer, text)') is not null),
+
+  ('user-activity.sql: user_activity_days (RLS on) + touch_user_activity()/activity_*() + profiles online_at index',
+    exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='user_activity_days' and c.relrowsecurity)
+    and exists (select 1 from pg_proc where proname='touch_user_activity')
+    and exists (select 1 from pg_proc where proname='activity_people')
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='profiles_school_online_at_idx')),
+
+  ('launch-hardening.sql: chat realtime follows the reader''s current school; newer tables revoked',
+    exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname='public' and p.proname='is_channel_member' and p.prosrc like '%current_user_school_id%')
+    and not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace,
+        aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+      where n.nspname='public'
+        and c.relname in ('certificates', 'certificate_settings', 'school_admission_settings', 'program_admission_settings')
+        and a.grantee in (select oid from pg_roles where rolname in ('anon', 'authenticated')))),
+
+  ('scheduled-work.sql: scheduled_work_due + run_db_maintenance',
+    exists (select 1 from pg_proc where proname='scheduled_work_due')
+    and exists (select 1 from pg_proc where proname='run_db_maintenance')),
+
+  ('school-memberships.sql: school_memberships (RLS on) + sync triggers + school_overview_counts()/school_overview_activity() + request details',
+    exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='school_memberships' and c.relrowsecurity)
+    and exists (select 1 from pg_trigger where tgname='sq_membership_from_profile')
+    and exists (select 1 from pg_trigger where tgname='sq_membership_from_owner')
+    and exists (select 1 from pg_trigger where tgname='sq_membership_removed')
+    and exists (select 1 from pg_proc where proname='school_overview_counts')
+    and exists (select 1 from pg_proc where proname='school_overview_activity')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='school_creation_requests' and column_name='requested_slug')),
+  ('zelle-payments.sql: school_payment_methods + manual_payment_reports (RLS on, memo unique per school) + ledger method zelle',
+    exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='school_payment_methods' and c.relrowsecurity)
+    and exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='manual_payment_reports' and c.relrowsecurity)
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='manual_payment_reports_school_memo_key')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='fee_payment_method')
+    and exists (select 1 from pg_constraint where conname='tuition_ledger_entries_method_check'
+      and pg_get_constraintdef(oid) like '%zelle%')),
+
+  ('attendance-sessions.sql: attendance excused/marked_by/note + attendance_sessions/_audit/_alerts (RLS on) + course schedule + absence setting',
+    exists (select 1 from pg_constraint where conname='attendance_status_check'
+      and pg_get_constraintdef(oid) like '%excused%')
+    and exists (select 1 from pg_constraint where conname='attendance_checkin_method_check'
+      and pg_get_constraintdef(oid) like '%call%')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='attendance' and column_name='marked_by')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='attendance' and column_name='join_count')
+    and (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relrowsecurity
+        and c.relname in ('attendance_sessions', 'attendance_audit', 'attendance_alerts')) = 3
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='attendance_alerts_open_key')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='courses' and column_name='meeting_days')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='school_risk_settings' and column_name='max_consecutive_absences')),
+  ('fees-and-tuition.sql: registration_fees (RLS on) + tuition_payments.charge_kind + one registration per student + plan FK set null',
+    exists (select 1 from information_schema.tables
+      where table_schema='public' and table_name='registration_fees')
+    and exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='registration_fees' and c.relrowsecurity)
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='tuition_payments' and column_name='charge_kind')
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='tuition_payments_one_registration')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='tuition_payments' and column_name='tuition_plan_id' and is_nullable='YES')
+    and exists (select 1 from pg_constraint where conname='tuition_payments_tuition_plan_id_fkey'
+      and pg_get_constraintdef(oid) like '%ON DELETE SET NULL%')),
+  ('assignment-start-dates.sql: assignments/quizzes.available_from + quizzes.due_date + start-before-due checks + scheduled_work_due counts openings',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='assignments' and column_name='available_from')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='assignments' and column_name='open_notified_at')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quizzes' and column_name='available_from')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quizzes' and column_name='due_date')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='quizzes' and column_name='open_notified_at')
+    and exists (select 1 from pg_constraint where conname='assignments_available_before_due' and convalidated)
+    and exists (select 1 from pg_constraint where conname='quizzes_available_before_due' and convalidated)
+    and exists (select 1 from pg_proc where proname='scheduled_work_due' and prosrc like '%open_notified_at%')),
+
+  ('program-soft-delete.sql: programs.deleted_at/deleted_by/purge_after + applications.program_name_snapshot + purge_deleted_programs() in run_db_maintenance',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='programs' and column_name='deleted_at')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='programs' and column_name='purge_after')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='programs' and column_name='deleted_by')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='program_name_snapshot')
+    and exists (select 1 from pg_constraint where conname='tuition_plans_target_check')
+    and not exists (select 1 from pg_constraint where conname='tuition_plans_check')
+    and exists (select 1 from pg_proc where proname='purge_program')
+    and exists (select 1 from pg_proc where proname='run_db_maintenance' and prosrc like '%purge_deleted_programs%')
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.purge_deleted_programs()'), 'execute'), true)),
+
+  ('schema-drift-fixes-2.sql: forum posted_by + resource file_url/external_url/section/category/visible_to + video_sessions.started_by',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='forum_topics' and column_name='posted_by')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='forum_comments' and column_name='posted_by')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='course_resources' and column_name='section')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='school_resources' and column_name='visible_to')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='video_sessions' and column_name='started_by')
+    and exists (select 1 from pg_constraint where conname='school_resources_resource_type_check'
+      and pg_get_constraintdef(oid) like '%image%')),
+
+  ('storage-cleanup.sql: find_orphan_storage (service role only) + run_retention_cleanup prunes expired invitations/shares/reminders/calls/digest runs',
+    exists (select 1 from pg_proc where proname='find_orphan_storage' and prosecdef)
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.find_orphan_storage(boolean, integer, integer)'), 'execute'), true)
+    and not coalesce(has_function_privilege('anon', to_regprocedure('public.find_orphan_storage(boolean, integer, integer)'), 'execute'), true)
+    and exists (select 1 from pg_proc where proname='run_retention_cleanup' and prosrc like '%invitations_deleted%')),
+  ('school-archive-expiry.sql: purge_expired_school_archives (service role only) called from run_db_maintenance',
+    exists (select 1 from pg_proc where proname='purge_expired_school_archives' and prosecdef)
+    and exists (select 1 from pg_proc where proname='run_db_maintenance' and prosrc like '%purge_expired_school_archives%')),
+
+  ('final-fixes.sql: archived_course_grades (server only) + grades kept before any course delete + purge_program keeps them',
+    exists (select 1 from information_schema.tables where table_schema='public' and table_name='archived_course_grades')
+    and not has_table_privilege('authenticated', 'public.archived_course_grades', 'select')
+    and not has_table_privilege('anon', 'public.archived_course_grades', 'select')
+    and exists (select 1 from pg_trigger where tgname='courses_keep_grades' and tgrelid=to_regclass('public.courses'))
+    and exists (select 1 from pg_proc where proname='purge_program' and prosrc like '%archive_course_grades%')),
+
+  ('final-fixes.sql: one tuition charge per student and plan (if this is false, see the NOTICE the file printed)',
+    exists (select 1 from pg_indexes where schemaname='public' and indexname='tuition_payments_one_per_plan')),
+  ('platform-supervisor.sql: platform_supervisor role + platform_supervisor_permissions (server only) + purge/membership functions keep supervisors',
+    exists (select 1 from pg_constraint where conname='profiles_role_check'
+      and pg_get_constraintdef(oid) like '%platform_supervisor%')
+    and exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname='platform_supervisor_permissions' and c.relrowsecurity)
+    and not has_table_privilege('authenticated', 'public.platform_supervisor_permissions', 'select')
+    and not has_table_privilege('anon', 'public.platform_supervisor_permissions', 'select')
+    and exists (select 1 from pg_proc where proname='purge_test_users' and prosrc like '%platform_supervisor%')
+    and exists (select 1 from pg_proc where proname='sq_membership_removed' and prosrc like '%platform_supervisor%')),
+
+  ('prior-grades.sql: prior_course_grades (server only, one row per student+course+term) + invitations.email_status / parent_emails',
+    exists (select 1 from information_schema.tables where table_schema='public' and table_name='prior_course_grades')
+    and not has_table_privilege('authenticated', 'public.prior_course_grades', 'select')
+    and not has_table_privilege('anon', 'public.prior_course_grades', 'select')
+    and exists (select 1 from pg_constraint where conname='prior_course_grades_one_per_term')
+    and exists (select 1 from pg_trigger where tgname='prior_course_grades_keys' and tgrelid=to_regclass('public.prior_course_grades'))
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='invitations' and column_name='email_status')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='invitations' and column_name='parent_emails')),
+
+  ('rc-security-fixes.sql: expiry purge re-checks each school before purging + SECURITY DEFINER functions pin search_path (pg_temp last), sign-up triggers not callable by clients',
+    exists (select 1 from pg_proc where proname='purge_expired_school_archives' and prosrc like '%for update%')
+    and not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname='public' and p.prosecdef
+        and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%pg_temp'))
+    and not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname='public' and p.proname in ('handle_new_user', 'handle_new_user_email', 'handle_auth_user_email_update', 'handle_role_change_id', 'generate_internal_email')
+        and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')))),
+  ('rc-functional-fixes.sql: applicant message kept + answers keep their question when it is removed from the form',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='applicant_message')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='application_form_responses' and column_name='field_label')
+    and exists (select 1 from pg_constraint
+      where conrelid=to_regclass('public.application_form_responses') and contype='f'
+        and confrelid=to_regclass('public.application_form_fields') and confdeltype='n')),
+  ('chat-typing.sql: chat_typing_channel_id()',
+    exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='chat_typing_channel_id')),
+  ('final-fixes.sql: courses_keep_grades_before_delete() trigger function (grades kept when a course is deleted)',
+    exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='courses_keep_grades_before_delete')),
+  ('launch-hardening.sql + rls-lockdown.sql: can_view_chat_message(), can_view_forum_topic(), current_user_role()',
+    exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='can_view_chat_message')
+    and exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='can_view_forum_topic')
+    and exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='current_user_role')),
+  ('supabase-keepalive.sql: keepalive table + keepalive_ping()',
+    to_regclass('public.keepalive') is not null
+    and exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='keepalive_ping')),
+  ('user-activity.sql: activity_daily_counts(), activity_unique_counts()',
+    exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='activity_daily_counts')
+    and exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='activity_unique_counts')),
+
+  ('apply-first-join.sql: guest applications (verified email, hashed status link) + application_email_codes (server only)',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='applicant_email')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='status_token_hash')
+    and exists (select 1 from pg_constraint
+      where conrelid=to_regclass('public.student_applications') and conname='student_applications_guest_verified_check')
+    and to_regclass('public.student_applications_status_token_key') is not null
+    and to_regclass('public.application_email_codes') is not null
+    and exists (select 1 from pg_class where oid=to_regclass('public.application_email_codes') and relrowsecurity)
+    and coalesce(not has_table_privilege('anon', to_regclass('public.application_email_codes'), 'select'), false)
+    and coalesce(not has_table_privilege('authenticated', to_regclass('public.application_email_codes'), 'select'), false))
+
+) as checks(migration, ok)
+order by ok asc, migration;

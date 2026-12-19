@@ -8,6 +8,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
 import { Copy, BookOpen, ClipboardList } from "lucide-react";
 import { Link } from "wouter";
+import { t, hasKey } from "@/i18n";
+import { formatDate } from "@/i18n/format";
 
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const { data: { session } } = await supabase.auth.getSession();
@@ -22,7 +24,7 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).message ?? `Request failed: ${res.status}`);
+    throw new Error((err as any).message ?? t("profile.student.requestFailed", { status: String(res.status) }));
   }
   return res.json() as Promise<T>;
 }
@@ -47,11 +49,13 @@ interface Course {
   status?: string;
 }
 
+// GET /api/applications returns the caller's own applications (camelCase)
+// when the caller isn't an admin.
 interface Application {
   id: string;
-  school_id?: string;
+  schoolId?: string;
   status?: string;
-  created_at?: string;
+  createdAt?: string;
 }
 
 export default function StudentProfilePage() {
@@ -65,20 +69,25 @@ export default function StudentProfilePage() {
     if (!user) return;
     Promise.all([
       apiFetch<Profile>(`/api/users/${user.id}`),
-      apiFetch<Course[]>("/api/courses"),
-      apiFetch<Application[]>("/api/applications/my").catch(() => []),
+      // /courses/my = the courses this student is actually enrolled in
+      // (/courses lists every course in the school).
+      apiFetch<Course[]>("/api/courses/my"),
+      // There is no /applications/my route — it fell through to
+      // /applications/:id with id "my" and always 404'd, so this card never
+      // showed. Plain /applications is already scoped to the caller.
+      apiFetch<Application[]>("/api/applications").catch(() => []),
     ]).then(([prof, courseList, apps]) => {
       setProfile(prof);
       setCourses(courseList ?? []);
       setApplications(apps ?? []);
     }).catch((e) => {
-      toast.error(e.message ?? "Failed to load profile");
+      toast.error(e.message ?? t("profile.student.loadFailed"));
     }).finally(() => setLoading(false));
   }, [user]);
 
   function copyUniqueId() {
     const uid = profile?.uniqueStudentId ?? profile?.id ?? "";
-    navigator.clipboard.writeText(uid).then(() => toast.success("Unique ID copied!"));
+    navigator.clipboard.writeText(uid).then(() => toast.success(t("profile.student.idCopied")));
   }
 
   if (loading) {
@@ -92,7 +101,7 @@ export default function StudentProfilePage() {
   if (!profile) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-muted-foreground">Profile not found.</p>
+        <p className="text-muted-foreground">{t("profile.student.notFound")}</p>
       </div>
     );
   }
@@ -131,7 +140,7 @@ export default function StudentProfilePage() {
 
                 {profile.role && (
                   <Badge variant={roleBadgeVariant[profile.role] ?? "secondary"} className="capitalize">
-                    {profile.role}
+                    {hasKey(`common.roles.${profile.role}`) ? t(`common.roles.${profile.role}`) : profile.role}
                   </Badge>
                 )}
 
@@ -149,12 +158,12 @@ export default function StudentProfilePage() {
             {uniqueId && (
               <div className="mt-6 flex items-center gap-3 bg-muted rounded-lg p-4">
                 <div className="flex-1">
-                  <p className="text-xs text-muted-foreground mb-1">Unique Student ID</p>
+                  <p className="text-xs text-muted-foreground mb-1">{t("profile.student.uniqueId")}</p>
                   <p className="text-lg font-mono font-bold tracking-wider">{uniqueId}</p>
                 </div>
                 <Button variant="outline" size="sm" onClick={copyUniqueId} className="shrink-0">
                   <Copy className="h-4 w-4 mr-1" />
-                  Copy
+                  {t("common.copy")}
                 </Button>
               </div>
             )}
@@ -166,12 +175,12 @@ export default function StudentProfilePage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <BookOpen className="h-4 w-4" />
-              Enrolled Courses
+              {t("profile.student.enrolledCourses")}
             </CardTitle>
           </CardHeader>
           <CardContent>
             {courses.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4">No courses enrolled yet.</p>
+              <p className="text-sm text-muted-foreground text-center py-4">{t("profile.student.noCourses")}</p>
             ) : (
               <div className="space-y-2">
                 {courses.map((c) => (
@@ -179,7 +188,7 @@ export default function StudentProfilePage() {
                     <div className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted transition-colors cursor-pointer">
                       <span className="font-medium text-sm">{c.title}</span>
                       {c.status && (
-                        <Badge variant="outline" className="text-xs capitalize">{c.status}</Badge>
+                        <Badge variant="outline" className="text-xs capitalize">{hasKey(`profile.student.courseStatus.${c.status}`) ? t(`profile.student.courseStatus.${c.status}`) : c.status}</Badge>
                       )}
                     </div>
                   </Link>
@@ -195,7 +204,7 @@ export default function StudentProfilePage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <ClipboardList className="h-4 w-4" />
-                Application Statuses
+                {t("profile.student.applicationStatuses")}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -203,17 +212,17 @@ export default function StudentProfilePage() {
                 {applications.map((app) => (
                   <div key={app.id} className="flex items-center justify-between p-3 rounded-lg border">
                     <span className="text-sm text-muted-foreground">
-                      {app.created_at ? new Date(app.created_at).toLocaleDateString() : "Application"}
+                      {app.createdAt ? formatDate(app.createdAt, {}) : t("profile.student.application")}
                     </span>
                     <Badge
                       variant={
-                        app.status === "accepted" ? "default" :
+                        app.status === "approved" ? "default" :
                         app.status === "rejected" ? "destructive" :
                         "secondary"
                       }
                       className="capitalize"
                     >
-                      {app.status ?? "pending"}
+                      {hasKey(`student.overview.appStatuses.${app.status ?? "pending"}`) ? t(`student.overview.appStatuses.${app.status ?? "pending"}`) : app.status}
                     </Badge>
                   </div>
                 ))}

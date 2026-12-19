@@ -1,6 +1,14 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { enrollStudentInCourse } from "../lib/enrollment";
+import { notifyUsers } from "../lib/notifications";
+import { msg, t, formatLongDateL } from "../i18n";
+import { logger } from "../lib/logger";
+import { logPlatformAction } from "../lib/auditLog";
+import { invalidateHiddenIndex, isMissingSoftDeleteColumn, PROGRAM_DELETED } from "../lib/deletedPrograms";
+import { accountHasPassword, reauthRetryAfterSeconds, verifyCurrentPassword } from "../lib/reauth";
 
 const router: IRouter = Router();
 
@@ -16,10 +24,16 @@ router.get("/programs", requireAuth, async (req: AuthenticatedRequest, res): Pro
     return;
   }
 
-  res.json((data ?? []).map(mapProgram));
+  // Programs in "Deleted programs" are listed by GET /programs/deleted only.
+  res.json((data ?? []).filter((p) => !p.deleted_at).map(mapProgram));
 });
 
 router.post("/programs", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
   const { name, code, description, level } = req.body;
 
   if (!name) {
@@ -48,16 +62,79 @@ router.post("/programs", requireAuth, async (req: AuthenticatedRequest, res): Pr
   res.status(201).json(mapProgram(data));
 });
 
-router.get("/programs/:id", requireAuth, async (req, res): Promise<void> => {
-  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-
+// ─── GET /programs/deleted — the school's "Deleted programs" bin ────────────
+// Each with who deleted it, when, when it will be permanently deleted, and
+// how many courses/students it holds. `now` lets the page count down from
+// the server's clock.
+router.get("/programs/deleted", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
   const { data, error } = await supabaseAdmin
     .from("programs")
     .select("*")
-    .eq("id", id)
-    .single();
+    .eq("school_id", req.schoolId ?? "")
+    .not("deleted_at", "is", null)
+    .order("purge_after", { ascending: true });
+  if (error) {
+    if (isMissingSoftDeleteColumn(error.message)) {
+      res.json({ available: false, now: new Date().toISOString(), programs: [] });
+      return;
+    }
+    res.status(500).json({ error: error.message });
+    return;
+  }
+  const rows = (data ?? []) as Record<string, unknown>[];
+  const programIds = rows.map((r) => r.id as string);
+  const deleterIds = Array.from(new Set(rows.map((r) => r.deleted_by as string).filter(Boolean)));
+  const [{ data: deleters }, { data: courses }] = await Promise.all([
+    deleterIds.length
+      ? supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", deleterIds)
+      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    programIds.length
+      ? supabaseAdmin.from("courses").select("id, program_id").in("program_id", programIds)
+      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+  ]);
+  const courseIds = (courses ?? []).map((c) => c.id as string);
+  const { data: enrollments } = courseIds.length
+    ? await supabaseAdmin.from("course_enrollments").select("course_id, student_id").in("course_id", courseIds).eq("status", "active")
+    : { data: [] as Record<string, unknown>[] };
+  const programOfCourse = new Map((courses ?? []).map((c) => [c.id as string, c.program_id as string]));
+  const studentsByProgram = new Map<string, Set<string>>();
+  for (const e of enrollments ?? []) {
+    const pid = programOfCourse.get(e.course_id as string);
+    if (!pid) continue;
+    if (!studentsByProgram.has(pid)) studentsByProgram.set(pid, new Set());
+    studentsByProgram.get(pid)!.add(e.student_id as string);
+  }
+  const nameById = new Map((deleters ?? []).map((p) => [p.id as string, [p.first_name, p.last_name].filter(Boolean).join(" ") || null]));
+  res.json({
+    available: true,
+    now: new Date().toISOString(),
+    programs: rows.map((r) => ({
+      ...mapProgram(r),
+      deletedAt: r.deleted_at,
+      purgeAfter: r.purge_after,
+      deletedBy: (r.deleted_by as string | null) ?? null,
+      deletedByName: r.deleted_by ? nameById.get(r.deleted_by as string) ?? null : null,
+      courses: (courses ?? []).filter((c) => c.program_id === r.id).length,
+      students: studentsByProgram.get(r.id as string)?.size ?? 0,
+    })),
+  });
+});
 
-  if (error || !data) {
+router.get("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+  let query = supabaseAdmin.from("programs").select("*").eq("id", id);
+  if (req.userRole !== "super_admin") {
+    query = query.eq("school_id", req.schoolId ?? "");
+  }
+
+  const { data, error } = await query.single();
+
+  if (error || !data || data.deleted_at) {
     res.status(404).json({ error: "Program not found" });
     return;
   }
@@ -65,7 +142,78 @@ router.get("/programs/:id", requireAuth, async (req, res): Promise<void> => {
   res.json(mapProgram(data));
 });
 
-router.patch("/programs/:id", requireAuth, async (req, res): Promise<void> => {
+// ─── GET /programs/:id/students — every student enrolled in any of the
+// program's courses, deduplicated, with a per-course breakdown ──────────────
+router.get("/programs/:id/students", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+  let programQuery = supabaseAdmin.from("programs").select("*").eq("id", id);
+  if (req.userRole !== "super_admin") {
+    programQuery = programQuery.eq("school_id", req.schoolId ?? "");
+  }
+  const { data: program } = await programQuery.maybeSingle();
+  if (!program || program.deleted_at) {
+    res.status(404).json({ error: "Program not found" });
+    return;
+  }
+
+  const { data: courses } = await supabaseAdmin
+    .from("courses")
+    .select("id, title, code")
+    .eq("program_id", id)
+    .eq("school_id", program.school_id as string);
+
+  const courseIds = (courses ?? []).map((c) => c.id as string);
+  if (courseIds.length === 0) {
+    res.json([]);
+    return;
+  }
+
+  const { data: enrollments, error } = await supabaseAdmin
+    .from("course_enrollments")
+    .select("student_id, course_id")
+    .in("course_id", courseIds)
+    .eq("status", "active");
+
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+
+  const courseById = new Map((courses ?? []).map((c) => [c.id, c]));
+  const studentMap = new Map<string, { studentId: string; courses: { id: string; title: string; code: string | null }[] }>();
+  for (const e of enrollments ?? []) {
+    const entry = studentMap.get(e.student_id as string) ?? { studentId: e.student_id as string, courses: [] };
+    const c = courseById.get(e.course_id as string);
+    if (c) entry.courses.push({ id: c.id as string, title: c.title as string, code: (c.code as string) ?? null });
+    studentMap.set(e.student_id as string, entry);
+  }
+
+  const studentIds = Array.from(studentMap.keys());
+  if (studentIds.length === 0) {
+    res.json([]);
+    return;
+  }
+
+  const { data: profiles } = await supabaseAdmin.from("profiles").select("*").in("id", studentIds);
+
+  res.json(
+    (profiles ?? []).map((p) => ({
+      id: p.id,
+      firstName: p.first_name,
+      lastName: p.last_name,
+      avatarUrl: p.avatar_url,
+      courses: studentMap.get(p.id as string)?.courses ?? [],
+    }))
+  );
+});
+
+router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const { name, code, description, level, isActive } = req.body;
 
@@ -76,12 +224,19 @@ router.patch("/programs/:id", requireAuth, async (req, res): Promise<void> => {
   if (level !== undefined) updates.level = level;
   if (isActive !== undefined) updates.is_active = isActive;
 
-  const { data, error } = await supabaseAdmin
-    .from("programs")
-    .update(updates)
-    .eq("id", id)
-    .select()
-    .single();
+  // A program in "Deleted programs" is restored first, never edited there.
+  const current = await findProgram(req, id).catch(() => null);
+  if (!current || isDeleted(current)) {
+    res.status(404).json({ error: "Program not found" });
+    return;
+  }
+
+  let query = supabaseAdmin.from("programs").update(updates).eq("id", id);
+  if (req.userRole !== "super_admin") {
+    query = query.eq("school_id", req.schoolId ?? "");
+  }
+
+  const { data, error } = await query.select().single();
 
   if (error || !data) {
     res.status(404).json({ error: "Program not found" });
@@ -91,21 +246,439 @@ router.patch("/programs/:id", requireAuth, async (req, res): Promise<void> => {
   res.json(mapProgram(data));
 });
 
-router.delete("/programs/:id", requireAuth, async (req, res): Promise<void> => {
-  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+// ─── Deleting a program ──────────────────────────────────────────────────────
+//
+// GET  /programs/:id/delete-preview  what deleting would do, with real counts
+// DELETE /programs/:id               { password?, confirmName? }
+// GET  /programs/deleted             the school's "Deleted programs" bin
+// POST /programs/:id/restore         take a program out of the bin
+//
+// "Activity" = anything a person did or holds in the program: an enrollment
+// (any status) in one of its courses, a course teacher, a submission, quiz
+// attempt, attendance record or grade in its courses, an application, a
+// tuition charge, a chat message (program or course channels), a
+// certificate, a forum topic, or a pending invitation into it.
+//
+//   * No activity: deleted at once after a single confirm. Its courses (no
+//     students in them) are kept as standalone courses, never deleted.
+//   * Activity: the admin must re-enter their password (lib/reauth.ts; for
+//     an account with no password, type the program's name). The program
+//     then goes to the bin for RETENTION_DAYS (programs.deleted_at /
+//     purge_after); nothing is removed, and lib/deletedPrograms.ts hides it
+//     and its courses from everyone. Restore brings it all back. After the
+//     window, purge_deleted_programs() (program-soft-delete.sql) deletes it
+//     for good, keeping money and admissions records.
+//   * program-soft-delete.sql not run: the old safe behaviour (409, archive
+//     instead) applies to programs with activity.
 
-  const { error } = await supabaseAdmin
-    .from("programs")
-    .delete()
-    .eq("id", id);
+const RETENTION_DAYS = 10;
 
-  if (error) {
-    res.status(404).json({ error: "Program not found" });
+type ProgramRow = Record<string, unknown> & { id: string; school_id: string; name: string };
+
+/** The caller's program (any state), or null. Super admins reach any school. */
+async function findProgram(req: AuthenticatedRequest, id: string): Promise<ProgramRow | null> {
+  let q = supabaseAdmin.from("programs").select("*").eq("id", id);
+  if (req.userRole !== "super_admin") q = q.eq("school_id", req.schoolId ?? "");
+  const { data, error } = await q.maybeSingle();
+  if (error && !/invalid input syntax/i.test(error.message ?? "")) throw error;
+  return (data as ProgramRow | null) ?? null;
+}
+
+const isDeleted = (p: Record<string, unknown> | null | undefined) => !!p?.deleted_at;
+
+export interface ProgramImpact {
+  courses: number;
+  students: number;
+  formerStudents: number;
+  teachers: number;
+  applications: number;
+  tuitionRecords: number;
+  chatMessages: number;
+  submissions: number;
+  quizAttempts: number;
+  attendanceRecords: number;
+  grades: number;
+  certificates: number;
+  pendingInvitations: number;
+  forumTopics: number;
+}
+
+/** Real counts of what a program holds (see "Activity" above). */
+async function programImpact(programId: string): Promise<{ impact: ProgramImpact; hasActivity: boolean; courseIds: string[] }> {
+  const count = async (q: PromiseLike<{ count: number | null; error: { message?: string } | null }>) => {
+    const { count: n, error } = await q;
+    if (error) throw error;
+    return n ?? 0;
+  };
+  const rows = async <T,>(q: PromiseLike<{ data: T[] | null; error: { message?: string } | null }>) => {
+    const { data, error } = await q;
+    if (error) throw error;
+    return data ?? [];
+  };
+  const head = { count: "exact" as const, head: true };
+
+  const courses = await rows<{ id: string; teacher_id: string | null }>(
+    supabaseAdmin.from("courses").select("id, teacher_id").eq("program_id", programId)
+  );
+  const courseIds = courses.map((c) => c.id);
+  const none = Promise.resolve(0);
+  const inCourses = courseIds.length > 0;
+
+  const [enrollments, plans, channels, assignments, quizzes] = await Promise.all([
+    inCourses ? rows<{ student_id: string; status: string | null }>(supabaseAdmin.from("course_enrollments").select("student_id, status").in("course_id", courseIds)) : Promise.resolve([]),
+    rows<{ id: string }>(
+      inCourses
+        ? supabaseAdmin.from("tuition_plans").select("id").or(`program_id.eq.${programId},course_id.in.(${courseIds.join(",")})`)
+        : supabaseAdmin.from("tuition_plans").select("id").eq("program_id", programId)
+    ),
+    rows<{ id: string }>(
+      inCourses
+        ? supabaseAdmin.from("chat_channels").select("id").or(`program_id.eq.${programId},course_id.in.(${courseIds.join(",")})`)
+        : supabaseAdmin.from("chat_channels").select("id").eq("program_id", programId)
+    ),
+    inCourses ? rows<{ id: string }>(supabaseAdmin.from("assignments").select("id").in("course_id", courseIds)) : Promise.resolve([]),
+    inCourses ? rows<{ id: string }>(supabaseAdmin.from("quizzes").select("id").in("course_id", courseIds)) : Promise.resolve([]),
+  ]);
+  const planIds = plans.map((p) => p.id);
+  const channelIds = channels.map((c) => c.id);
+  const assignmentIds = assignments.map((a) => a.id);
+  const quizIds = quizzes.map((q) => q.id);
+
+  const tuitionOr = [`program_id.eq.${programId}`];
+  if (inCourses) tuitionOr.push(`course_id.in.(${courseIds.join(",")})`);
+  if (planIds.length) tuitionOr.push(`tuition_plan_id.in.(${planIds.join(",")})`);
+  const scopedOr = inCourses ? `program_id.eq.${programId},course_id.in.(${courseIds.join(",")})` : `program_id.eq.${programId}`;
+
+  const [applications, tuitionRecords, chatMessages, submissions, quizAttempts, attendanceRecords, grades, certificates, pendingInvitations, forumTopics] =
+    await Promise.all([
+      count(supabaseAdmin.from("student_applications").select("id", head).eq("program_id", programId)),
+      count(supabaseAdmin.from("tuition_payments").select("id", head).or(tuitionOr.join(","))),
+      channelIds.length ? count(supabaseAdmin.from("chat_messages").select("id", head).in("channel_id", channelIds)) : none,
+      assignmentIds.length ? count(supabaseAdmin.from("submissions").select("id", head).in("assignment_id", assignmentIds)) : none,
+      quizIds.length ? count(supabaseAdmin.from("quiz_attempts").select("id", head).in("quiz_id", quizIds)) : none,
+      inCourses ? count(supabaseAdmin.from("attendance").select("id", head).in("course_id", courseIds)) : none,
+      inCourses ? count(supabaseAdmin.from("transcripts").select("id", head).in("course_id", courseIds)) : none,
+      count(supabaseAdmin.from("certificates").select("id", head).or(scopedOr)),
+      count(supabaseAdmin.from("invitations").select("id", head).eq("program_id", programId).eq("status", "pending")),
+      count(supabaseAdmin.from("forum_topics").select("id", head).or(scopedOr)),
+    ]);
+
+  const impact: ProgramImpact = {
+    courses: courseIds.length,
+    students: new Set(enrollments.filter((e) => e.status === "active").map((e) => e.student_id)).size,
+    formerStudents: new Set(enrollments.filter((e) => e.status !== "active").map((e) => e.student_id)).size,
+    teachers: new Set(courses.map((c) => c.teacher_id).filter(Boolean)).size,
+    applications,
+    tuitionRecords,
+    chatMessages,
+    submissions,
+    quizAttempts,
+    attendanceRecords,
+    grades,
+    certificates,
+    pendingInvitations,
+    forumTopics,
+  };
+  const hasActivity = enrollments.length > 0 || Object.entries(impact).some(([k, v]) => k !== "courses" && v > 0);
+  return { impact, hasActivity, courseIds };
+}
+
+/** Whether program-soft-delete.sql has been run (the program row carries the column). */
+const softDeleteAvailable = (p: Record<string, unknown>) => "deleted_at" in p;
+
+router.get("/programs/:id/delete-preview", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    res.status(403).json({ error: "Forbidden" });
     return;
   }
-
-  res.sendStatus(204);
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  try {
+    const program = await findProgram(req, id);
+    if (!program || isDeleted(program)) {
+      res.status(404).json({ error: "Program not found" });
+      return;
+    }
+    const { impact, hasActivity } = await programImpact(id);
+    const { hasPassword } = hasActivity ? await accountHasPassword(req.userId ?? "") : { hasPassword: true };
+    res.json({
+      programId: id,
+      name: program.name,
+      impact,
+      hasActivity,
+      // What DELETE will do.
+      mode: !hasActivity ? "delete_now" : softDeleteAvailable(program) ? "soft_delete" : "blocked",
+      confirmWith: !hasActivity ? "none" : hasPassword ? "password" : "program_name",
+      retentionDays: RETENTION_DAYS,
+    });
+  } catch (err) {
+    logger.error({ err: (err as { message?: string })?.message ?? String(err), programId: id }, "[programs] delete preview failed");
+    res.status(500).json({ error: "Couldn't check this program. Try again." });
+  }
 });
+
+router.delete("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  // Never log the body: it carries the password.
+  const body = (req.body ?? {}) as { password?: unknown; confirmName?: unknown };
+
+  try {
+    const program = await findProgram(req, id);
+    if (!program) {
+      res.status(404).json({ error: "Program not found" });
+      return;
+    }
+    const schoolId = program.school_id;
+
+    // Already in the bin: deleting again changes nothing.
+    if (isDeleted(program)) {
+      res.json({ status: "scheduled", deletedAt: program.deleted_at, purgeAfter: program.purge_after ?? null });
+      return;
+    }
+
+    const { impact, hasActivity } = await programImpact(id);
+
+    if (!hasActivity) {
+      // Empty: delete now. Its courses have nobody in them and are kept as
+      // standalone courses (never deleted here).
+      if (impact.courses > 0) {
+        const { error: detachErr } = await supabaseAdmin.from("courses").update({ program_id: null }).eq("program_id", id).eq("school_id", schoolId);
+        if (detachErr) throw detachErr;
+      }
+      const { error } = await supabaseAdmin.from("programs").delete().eq("id", id).eq("school_id", schoolId);
+      if (error) throw error;
+      void logPlatformAction({
+        action: "program_deleted",
+        performedBy: req.userId,
+        targetType: "program",
+        targetId: id,
+        targetName: program.name,
+        metadata: { schoolId, mode: "immediate", coursesKept: impact.courses },
+      });
+      res.json({ status: "deleted", coursesKept: impact.courses });
+      return;
+    }
+
+    if (!softDeleteAvailable(program)) {
+      res.status(409).json({
+        code: "program_has_history",
+        error: "This program has people or records in it, so it can't be deleted yet. Archive it instead to hide it.",
+        impact,
+      });
+      return;
+    }
+
+    // People or records: confirm it's really the admin.
+    const check = await verifyCurrentPassword(req.userId ?? "", body.password);
+    if (check === "no_password") {
+      const typed = typeof body.confirmName === "string" ? body.confirmName.trim().toLowerCase() : "";
+      if (!typed || typed !== String(program.name).trim().toLowerCase()) {
+        res.status(403).json({ code: "confirm_name_mismatch", error: "Type the program's name exactly to confirm." });
+        return;
+      }
+    } else if (check === "rate_limited") {
+      res.setHeader("Retry-After", String(reauthRetryAfterSeconds(req.userId ?? "")));
+      res.status(429).json({ code: "too_many_attempts", error: "Too many wrong passwords. Wait 15 minutes and try again." });
+      return;
+    } else if (check === "unavailable") {
+      res.status(503).json({ code: "password_check_unavailable", error: "Couldn't check your password right now. Try again in a minute." });
+      return;
+    } else if (check === "incorrect") {
+      const missing = typeof body.password !== "string" || body.password.length === 0;
+      res.status(missing ? 401 : 403).json({
+        code: missing ? "password_required" : "password_incorrect",
+        error: missing ? "Enter your password to delete this program." : "Password incorrect.",
+      });
+      return;
+    }
+
+    const now = new Date();
+    const purgeAfter = new Date(now.getTime() + RETENTION_DAYS * 86_400_000);
+    const { data: updated, error: updErr } = await supabaseAdmin
+      .from("programs")
+      .update({ deleted_at: now.toISOString(), deleted_by: req.userId ?? null, purge_after: purgeAfter.toISOString() })
+      .eq("id", id)
+      .eq("school_id", schoolId)
+      .is("deleted_at", null)
+      .select("*");
+    if (updErr) throw updErr;
+    invalidateHiddenIndex();
+    const row = (updated ?? [])[0] as ProgramRow | undefined;
+    if (!row) {
+      // Someone else deleted it a moment ago.
+      const again = await findProgram(req, id);
+      res.json({ status: "scheduled", deletedAt: again?.deleted_at ?? null, purgeAfter: again?.purge_after ?? null });
+      return;
+    }
+
+    void logPlatformAction({
+      action: "program_deleted",
+      performedBy: req.userId,
+      targetType: "program",
+      targetId: id,
+      targetName: program.name,
+      metadata: { schoolId, mode: "soft_delete", purgeAfter: row.purge_after, impact },
+    });
+    void notifyOtherAdmins(req, schoolId, "program_deleted", program.name, String(row.purge_after ?? purgeAfter.toISOString()));
+
+    res.json({ status: "scheduled", deletedAt: row.deleted_at, purgeAfter: row.purge_after, impact });
+  } catch (err) {
+    logger.error({ err: (err as { message?: string })?.message ?? String(err), programId: id }, "[programs] delete failed");
+    res.status(500).json({ error: "Couldn't delete the program. Try again, or archive it instead." });
+  }
+});
+
+/** In-app note to the school's other admins when a program is deleted or restored. */
+async function notifyOtherAdmins(
+  req: AuthenticatedRequest,
+  schoolId: string,
+  kind: "program_deleted" | "program_restored",
+  programName: string,
+  purgeAfter?: string
+): Promise<void> {
+  try {
+    const [{ data: admins }, { data: actor }] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id").eq("school_id", schoolId).eq("role", "admin"),
+      supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", req.userId ?? "").maybeSingle(),
+    ]);
+    const ids = (admins ?? []).map((a) => a.id as string).filter((a) => a !== req.userId);
+    if (ids.length === 0) return;
+    const actorName = [actor?.first_name, actor?.last_name].filter(Boolean).join(" ") || "An admin";
+    const day = (purgeAfter ?? "").slice(0, 10);
+    await notifyUsers({
+      userIds: ids,
+      type: kind,
+      category: "platform",
+      title: msg(`notifications.${kind}.title`),
+      body: (locale) => t(locale, `notifications.${kind}.body`, { actor: actorName, program: programName, date: day ? formatLongDateL(day, locale) : "" }),
+      link: "/dashboard/admin/programs",
+    });
+  } catch (err) {
+    logger.error({ err: (err as { message?: string })?.message ?? String(err) }, "[programs] admin notice failed");
+  }
+}
+
+router.post("/programs/:id/restore", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  try {
+    const program = await findProgram(req, id);
+    if (!program) {
+      res.status(404).json({ error: "Program not found" });
+      return;
+    }
+    if (!isDeleted(program)) {
+      // Not in the bin (already restored): nothing to do.
+      res.json(mapProgram(program));
+      return;
+    }
+    const { data: updated, error } = await supabaseAdmin
+      .from("programs")
+      .update({ deleted_at: null, deleted_by: null, purge_after: null })
+      .eq("id", id)
+      .eq("school_id", program.school_id)
+      .select("*");
+    if (error) throw error;
+    invalidateHiddenIndex();
+    const row = ((updated ?? [])[0] as ProgramRow | undefined) ?? program;
+    void logPlatformAction({
+      action: "program_restored",
+      performedBy: req.userId,
+      targetType: "program",
+      targetId: id,
+      targetName: program.name,
+      metadata: { schoolId: program.school_id, deletedAt: program.deleted_at, deletedBy: program.deleted_by ?? null },
+    });
+    void notifyOtherAdmins(req, program.school_id, "program_restored", program.name);
+    res.json(mapProgram(row));
+  } catch (err) {
+    logger.error({ err: (err as { message?: string })?.message ?? String(err), programId: id }, "[programs] restore failed");
+    res.status(500).json({ error: "Couldn't restore the program. Try again." });
+  }
+});
+
+// ─── POST /programs/:id/enroll-student ────────────────────────────────────────
+// Retroactively places a student into a program -- e.g. a transferring
+// student invited without a program picked at invite time. Enrolls them in
+// every course currently in the program via the normal cascade helper.
+router.post(
+  "/programs/:id/enroll-student",
+  requireAuth,
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    if (req.userRole !== "admin" && req.userRole !== "super_admin" && req.userRole !== "teacher") {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+
+    const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const { studentId } = req.body as { studentId?: string };
+
+    if (!studentId) {
+      res.status(400).json({ error: "studentId is required" });
+      return;
+    }
+
+    const { data: program } = await supabaseAdmin
+      .from("programs")
+      .select("*")
+      .eq("id", id)
+      .eq("school_id", req.schoolId ?? "")
+      .maybeSingle();
+    if (program?.deleted_at) {
+      res.status(409).json(PROGRAM_DELETED);
+      return;
+    }
+    if (!program) {
+      res.status(404).json({ error: "Program not found" });
+      return;
+    }
+
+    // A student of this school (they may be working in another of their schools right now).
+    let roleHere: SchoolRole | null;
+    try {
+      roleHere = await schoolRoleOf(studentId, req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    if (roleHere !== "student") {
+      res.status(404).json({ error: "Student not found in your school" });
+      return;
+    }
+
+    const { data: courses, error: coursesError } = await supabaseAdmin
+      .from("courses")
+      .select("id")
+      .eq("program_id", id)
+      .eq("school_id", req.schoolId ?? "");
+
+    if (coursesError) {
+      res.status(500).json({ error: coursesError.message });
+      return;
+    }
+
+    for (const course of courses ?? []) {
+      await enrollStudentInCourse(course.id as string, studentId);
+    }
+
+    notifyUsers({
+      userIds: [studentId],
+      type: "program_enrolled",
+      category: "enrollment",
+      title: msg("notifications.program_enrolled.title"),
+      body: msg("notifications.program_enrolled.body", { program: program.name }),
+      link: "/dashboard/student",
+    }).catch((err) => logger.error({ err }, "Failed to notify student of program enrollment"));
+
+    res.json({ success: true, enrolledCourses: (courses ?? []).length });
+  }
+);
 
 function mapProgram(p: Record<string, unknown>) {
   return {

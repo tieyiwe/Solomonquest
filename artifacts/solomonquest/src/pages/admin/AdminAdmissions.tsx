@@ -1,13 +1,109 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import {
   useListApplications,
-  useUpdateApplicationStatus,
   getListApplicationsQueryKey,
   useGetMySchool,
 } from "@workspace/api-client-react";
-import type { Application } from "@workspace/api-client-react";
+import type { Application as BaseApplication } from "@workspace/api-client-react";
 import { supabase } from "@/lib/supabase";
+import { api, ApiError, formatMoney, type FeeStatus } from "@/lib/admissions";
+import {
+  AdmissionConfirmedDialog,
+  type AdmissionResult,
+  type AdmissionSummary,
+  type CongratsEmailResult,
+} from "@/components/admissions/AdmissionConfirmedDialog";
+import { StudentDetailDialog } from "@/components/StudentDetailDialog";
+import { AdmissionsBulkActions } from "@/components/admissions/AdmissionsBulkActions";
+import { useBulkSelection } from "@/components/bulk/useBulkSelection";
+import { BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { t } from "@/i18n";
+import { formatDistance } from "@/i18n/format";
+
+// Fee + approval-email fields GET /applications adds for admins.
+type Application = BaseApplication & {
+  feeStatus?: FeeStatus;
+  feeAmountCents?: number | null;
+  feeCurrency?: string | null;
+  feePaidAt?: string | null;
+  feeWaivedAt?: string | null;
+  feeWaiverReason?: string | null;
+  congratsEmailStatus?: "sent" | "failed" | null;
+  congratsEmailSentAt?: string | null;
+  congratsEmailError?: string | null;
+  applicantEmail?: string | null;
+  /** Applied without an account (apply-first-join.sql): the account is made on approval. */
+  guestApplicant?: boolean;
+  /** When the applicant proved they own applicantEmail (guest applications). */
+  emailVerifiedAt?: string | null;
+  /** The application form's questions and the applicant's answers, in the form's order. */
+  answers?: { fieldId: string | null; question: string; type: string | null; value: string }[];
+  /** The optional message from the apply page. */
+  applicantMessage?: string | null;
+  courseTitles?: string[];
+};
+
+/** A stored answer as the admin reads it (checkboxes are stored as "true"/"false"). */
+function answerText(a: { type: string | null; value: string }): string {
+  if (a.type === "checkbox" && (a.value === "true" || a.value === "false")) return a.value === "true" ? t("common.yes") : t("common.no");
+  return a.value;
+}
+
+interface StatusChangeOptions {
+  waiveFee?: boolean;
+  waiverReason?: string;
+  /** The admin confirmed moving a student of another school to this one. */
+  transferStudent?: boolean;
+}
+
+/** PATCH /applications/:id/status when approving. */
+type StatusChangeResult = Application & {
+  congratsEmail?: CongratsEmailResult | null;
+  admission?: AdmissionSummary;
+  profile?: AdmissionResult["profile"];
+  tuition?: { outcome: string } | null;
+  alreadyApproved?: boolean;
+};
+
+function FeeBadge({ app, testId = "fee-badge" }: { app: Application; testId?: string }) {
+  const st = app.feeStatus ?? "not_required";
+  if (st === "not_required") return <span className="text-xs text-muted-foreground">{t("admin.admissions.free")}</span>;
+  const amount = app.feeAmountCents != null ? formatMoney(app.feeAmountCents, app.feeCurrency) : "";
+  const cls =
+    st === "paid"
+      ? "bg-success/10 text-success border-success/30"
+      : st === "waived"
+      ? "bg-muted text-muted-foreground border-border"
+      : "bg-warning/10 text-warning border-warning/40";
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${cls}`} data-testid={testId}>
+      {t(`admin.admissions.fee.${st}`)}
+      {amount && <span className="opacity-80">· {amount}</span>}
+    </span>
+  );
+}
+
+/** "Applied without an account · email verified" (guest applications). */
+function GuestBadge({ app }: { app: Application }) {
+  if (!app.guestApplicant) return null;
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-primary/25 bg-primary/5 text-primary" data-testid="guest-badge">
+      <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+      {app.emailVerifiedAt ? t("admin.admissions.guest.verified") : t("admin.admissions.guest.label")}
+    </span>
+  );
+}
 
 async function apiFetch(url: string, options: RequestInit = {}): Promise<Response> {
   const { data: { session } } = await supabase.auth.getSession();
@@ -56,12 +152,20 @@ import {
   Globe,
   Lock,
   ArrowLeft,
+  CreditCard,
+  Mail,
+  RefreshCw,
+  Settings2,
+  ShieldCheck,
+  Landmark,
 } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { formatDistanceToNow } from "date-fns";
+import { BackLink } from "@/components/layout/BackLink";
 
+
+// Labels below are translation keys; render them with t().
 const STATUS_PIPELINE = ["received", "under_review", "finalizing", "approved"];
 
 const STATUS_CONFIG: Record<
@@ -69,33 +173,33 @@ const STATUS_CONFIG: Record<
   { label: string; color: string; badgeClass: string; icon: React.ElementType }
 > = {
   received: {
-    label: "Received",
-    color: "text-yellow-700",
-    badgeClass: "bg-yellow-50 text-yellow-700 border-yellow-200",
+    label: "admin.admissions.status.received",
+    color: "text-warning",
+    badgeClass: "bg-warning/10 text-warning border-warning/30",
     icon: Clock,
   },
   under_review: {
-    label: "Under Review",
-    color: "text-blue-700",
-    badgeClass: "bg-blue-50 text-blue-700 border-blue-200",
+    label: "admin.admissions.status.under_review",
+    color: "text-primary",
+    badgeClass: "bg-primary/10 text-primary border-primary/30",
     icon: AlertCircle,
   },
   finalizing: {
-    label: "Finalizing",
-    color: "text-purple-700",
-    badgeClass: "bg-purple-50 text-purple-700 border-purple-200",
+    label: "admin.admissions.status.finalizing",
+    color: "text-foreground/70",
+    badgeClass: "bg-muted text-foreground/80 border-border",
     icon: FileText,
   },
   approved: {
-    label: "Approved",
-    color: "text-green-700",
-    badgeClass: "bg-green-50 text-green-700 border-green-200",
+    label: "admin.admissions.status.approved",
+    color: "text-success",
+    badgeClass: "bg-success/10 text-success border-success/30",
     icon: CheckCircle2,
   },
   rejected: {
-    label: "Rejected",
-    color: "text-red-700",
-    badgeClass: "bg-red-50 text-red-700 border-red-200",
+    label: "admin.admissions.status.rejected",
+    color: "text-destructive",
+    badgeClass: "bg-destructive/10 text-destructive border-destructive/30",
     icon: XCircle,
   },
 };
@@ -108,13 +212,19 @@ function StatusBadge({ status }: { status: string }) {
       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${cfg.badgeClass}`}
     >
       <Icon className="h-3 w-3" />
-      {cfg.label}
+      {t(cfg.label)}
     </span>
   );
 }
 
+// New applications arrive as "submitted": the same stage as "received".
+function stageOf(status: string | null | undefined): string {
+  const s = (status ?? "").toLowerCase();
+  return s === "submitted" ? "received" : s;
+}
+
 function getNextStatus(current: string): string | null {
-  const idx = STATUS_PIPELINE.indexOf(current?.toLowerCase());
+  const idx = STATUS_PIPELINE.indexOf(stageOf(current));
   if (idx === -1 || idx === STATUS_PIPELINE.length - 1) return null;
   return STATUS_PIPELINE[idx + 1];
 }
@@ -125,26 +235,83 @@ function ApplicationDetailPanel({
   onClose,
   onStatusChange,
   updating,
+  onChanged,
+  onShowAdmission,
+  keepOpen = () => false,
 }: {
   app: Application | null;
   open: boolean;
   onClose: () => void;
-  onStatusChange: (id: string, status: string, notes?: string) => void;
+  onStatusChange: (id: string, status: string, notes?: string, opts?: StatusChangeOptions) => void;
   updating: boolean;
+  onChanged: (patch: Partial<Application>) => void;
+  onShowAdmission: (id: string) => Promise<void>;
+  /** A dialog opened over this panel is showing (or just closed): clicks in it mustn't close the panel. */
+  keepOpen?: () => boolean;
 }) {
   const [notes, setNotes] = useState("");
+  const [waiveOpen, setWaiveOpen] = useState<null | "waive" | "approve">(null);
+  const [waiverReason, setWaiverReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loadingSummary, setLoadingSummary] = useState(false);
+  const [receivedOpen, setReceivedOpen] = useState(false);
+  const [receivedRef, setReceivedRef] = useState("");
 
   if (!app) return null;
+  const feeUnpaid = app.feeStatus === "awaiting_payment";
+
+  const waiveOnly = async () => {
+    setBusy(true);
+    try {
+      await api(`/applications/${app.id}/waive-fee`, { method: "POST", body: JSON.stringify({ reason: waiverReason }) });
+      toast.success(t("admin.admissions.feeWaived"));
+      onChanged({ feeStatus: "waived", feeWaivedAt: new Date().toISOString(), feeWaiverReason: waiverReason || null });
+      setWaiveOpen(null);
+    } catch (err) {
+      toast.error((err as Error).message || t("admin.admissions.waiveFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // A fee paid by Zelle outside the app (guests can't file a Zelle report): the school records it.
+  const markReceived = async () => {
+    setBusy(true);
+    try {
+      await api(`/applications/${app.id}/fee-received`, { method: "POST", body: JSON.stringify({ reference: receivedRef.trim() || undefined }) });
+      toast.success(t("admin.admissions.feeReceived.done"));
+      onChanged({ feeStatus: "paid", feePaidAt: new Date().toISOString() });
+      setReceivedOpen(false);
+    } catch (err) {
+      toast.error((err as Error).message || t("admin.admissions.feeReceived.failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resend = async () => {
+    setBusy(true);
+    try {
+      await api(`/applications/${app.id}/resend-congratulations`, { method: "POST" });
+      toast.success(t("admin.admissions.congratsSent"));
+      onChanged({ congratsEmailStatus: "sent", congratsEmailError: null, congratsEmailSentAt: new Date().toISOString() });
+    } catch (err) {
+      toast.error(t("admin.admissions.emailFailed", { error: (err as Error).message }));
+      onChanged({ congratsEmailStatus: "failed", congratsEmailError: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const nextStatus = getNextStatus(app.status);
   const isRejected = app.status?.toLowerCase() === "rejected";
   const isApproved = app.status?.toLowerCase() === "approved";
 
   return (
-    <Sheet open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
+    <Sheet open={open} onOpenChange={(v) => { if (!v && !keepOpen()) onClose(); }}>
       <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
         <SheetHeader>
-          <SheetTitle>Application Details</SheetTitle>
+          <SheetTitle>{t("admin.admissions.details")}</SheetTitle>
         </SheetHeader>
 
         <div className="mt-6 space-y-6">
@@ -154,12 +321,19 @@ function ApplicationDetailPanel({
               {(app.applicantName || "?")[0].toUpperCase()}
             </div>
             <div>
-              <h3 className="font-semibold text-gray-900 text-lg">
-                {app.applicantName || "Unknown Applicant"}
+              <h3 className="font-semibold text-foreground text-lg">
+                {app.applicantName || t("admin.admissions.unknownApplicant")}
               </h3>
-              <p className="text-sm text-muted-foreground">Application ID: {app.id.slice(0, 8)}...</p>
-              <div className="mt-1">
+              {app.applicantEmail && (
+                <a href={`mailto:${app.applicantEmail}`} className="text-sm text-primary hover:underline break-all" data-testid="applicant-email">
+                  {app.applicantEmail}
+                </a>
+              )}
+              <p className="text-sm text-muted-foreground">{t("admin.admissions.applicationId", { id: app.id.slice(0, 8) })}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <StatusBadge status={app.status} />
+                <FeeBadge app={app} />
+                <GuestBadge app={app} />
               </div>
             </div>
           </div>
@@ -170,46 +344,172 @@ function ApplicationDetailPanel({
           <div className="space-y-4">
             <div>
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Program / Course
+                {t("admin.admissions.programCourse")}
               </Label>
               <div className="mt-1.5 flex items-center gap-2">
                 <BookOpen className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm">{app.programName || "General Admission"}</span>
+                <span className="text-sm">{app.programName || t("admin.admissions.generalAdmission")}</span>
               </div>
             </div>
 
+            {(app.courseTitles?.length ?? 0) > 0 && app.programId && (
+              <div>
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  {t("admin.admissions.coursesChosen")}
+                </Label>
+                <p className="mt-1.5 text-sm">{app.courseTitles!.join(", ")}</p>
+              </div>
+            )}
+
             <div>
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Applicant ID
+                {t("admin.admissions.applicantId")}
               </Label>
               <div className="mt-1.5 flex items-center gap-2">
                 <User className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm font-mono text-xs">
-                  {app.applicantId || "Not linked to a user account"}
-                </span>
+                {!app.applicantId && app.guestApplicant ? (
+                  <span className="text-sm text-muted-foreground">{t("admin.admissions.guest.noAccountYet")}</span>
+                ) : (
+                  <span className="text-sm font-mono text-xs">
+                    {app.applicantId || t("admin.admissions.notLinked")}
+                  </span>
+                )}
               </div>
             </div>
           </div>
 
+          {/* What the applicant wrote: answers to the school's application questions, and their message */}
+          {((app.answers?.length ?? 0) > 0 || app.applicantMessage) && (
+            <div className="space-y-3" data-testid="application-answers">
+              <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {t("admin.admissions.answers")}
+              </Label>
+              <dl className="space-y-3">
+                {(app.answers ?? []).map((a, i) => (
+                  <div key={a.fieldId ?? `removed-${i}`} className="rounded-lg border bg-muted/20 px-3 py-2">
+                    <dt className="text-xs font-medium text-muted-foreground">{a.question || t("admin.admissions.removedQuestion")}</dt>
+                    <dd className="text-sm whitespace-pre-wrap break-words">{answerText(a) || "—"}</dd>
+                  </div>
+                ))}
+                {app.applicantMessage && (
+                  <div className="rounded-lg border bg-muted/20 px-3 py-2">
+                    <dt className="text-xs font-medium text-muted-foreground">{t("admin.admissions.applicantMessage")}</dt>
+                    <dd className="text-sm whitespace-pre-wrap break-words">{app.applicantMessage}</dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+          )}
+
+          {/* Application fee */}
+          {app.feeStatus && app.feeStatus !== "not_required" && (
+            <div className={`rounded-lg border p-3 space-y-2 ${feeUnpaid ? "border-warning/50 bg-warning/5" : ""}`} data-testid="fee-panel">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium flex items-center gap-1.5">
+                  <CreditCard className="h-4 w-4 text-muted-foreground" /> {t("admin.admissions.applicationFee")}
+                  {app.feeAmountCents != null && <span className="text-muted-foreground font-normal">{formatMoney(app.feeAmountCents, app.feeCurrency)}</span>}
+                </p>
+                <FeeBadge app={app} />
+              </div>
+              {feeUnpaid && (
+                <>
+                  <p className="text-xs text-muted-foreground">
+                    {t("admin.admissions.notPaidYet")}
+                  </p>
+                  {waiveOpen ? (
+                    <div className="space-y-2">
+                      <Label htmlFor="adminadmissions-waiver-reason" className="text-xs">{t("admin.admissions.waiverReason")}</Label>
+                      <Textarea id="adminadmissions-waiver-reason" rows={2} maxLength={500} value={waiverReason} onChange={(e) => setWaiverReason(e.target.value)} placeholder={t("admin.admissions.waiverPlaceholder")} />
+                      <div className="flex flex-wrap gap-2">
+                        {waiveOpen === "approve" ? (
+                          <Button
+                            size="sm"
+                            disabled={updating}
+                            onClick={() => {
+                              onStatusChange(app.id, "approved", notes, { waiveFee: true, waiverReason });
+                              setWaiveOpen(null);
+                            }}
+                          >
+                            {t("admin.admissions.waiveAndApprove")}
+                          </Button>
+                        ) : (
+                          <Button size="sm" disabled={busy} onClick={waiveOnly}>
+                            {busy && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
+                            {t("admin.admissions.waiveFee")}
+                          </Button>
+                        )}
+                        <Button size="sm" variant="ghost" onClick={() => setWaiveOpen(null)}>{t("common.cancel")}</Button>
+                      </div>
+                    </div>
+                  ) : receivedOpen ? (
+                    <div className="space-y-2" data-testid="fee-received-form">
+                      <Label htmlFor="adminadmissions-received-ref" className="text-xs">{t("admin.admissions.feeReceived.reference")}</Label>
+                      <input
+                        id="adminadmissions-received-ref"
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                        maxLength={64}
+                        value={receivedRef}
+                        onChange={(e) => setReceivedRef(e.target.value)}
+                        placeholder={app.id.slice(0, 8).toUpperCase()}
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <Button size="sm" disabled={busy} onClick={markReceived}>
+                          {busy && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
+                          {t("admin.admissions.feeReceived.confirm")}
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setReceivedOpen(false)}>{t("common.cancel")}</Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="outline" onClick={() => setWaiveOpen("waive")}>{t("admin.admissions.waiveFee")}</Button>
+                      <Button size="sm" variant="outline" onClick={() => setReceivedOpen(true)} data-testid="fee-received">
+                        <Landmark className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
+                        {t("admin.admissions.feeReceived.button")}
+                      </Button>
+                    </div>
+                  )}
+                  {app.guestApplicant && (
+                    <p className="text-xs text-muted-foreground">{t("admin.admissions.feeReceived.guestHint", { reference: app.id.slice(0, 8).toUpperCase() })}</p>
+                  )}
+                </>
+              )}
+              {app.feeStatus === "waived" && (
+                <p className="text-xs text-muted-foreground">
+                  {app.feeWaivedAt
+                    ? app.feeWaiverReason
+                      ? t("admin.admissions.waivedWhenReason", { when: formatDistance(app.feeWaivedAt, { addSuffix: true }), reason: app.feeWaiverReason })
+                      : t("admin.admissions.waivedWhen", { when: formatDistance(app.feeWaivedAt, { addSuffix: true }) })
+                    : app.feeWaiverReason
+                      ? t("admin.admissions.waivedReason", { reason: app.feeWaiverReason })
+                      : t("admin.admissions.waived")}
+                </p>
+              )}
+              {app.feeStatus === "paid" && app.feePaidAt && (
+                <p className="text-xs text-muted-foreground">{t("admin.admissions.paidWhen", { when: formatDistance(app.feePaidAt, { addSuffix: true }) })}</p>
+              )}
+            </div>
+          )}
+
           {/* Status Pipeline */}
           <div>
             <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Status Progress
+              {t("admin.admissions.statusProgress")}
             </Label>
             <div className="mt-3 flex items-center gap-1">
               {STATUS_PIPELINE.map((s, i) => {
-                const currentIdx = STATUS_PIPELINE.indexOf(app.status?.toLowerCase());
+                const currentIdx = STATUS_PIPELINE.indexOf(stageOf(app.status));
                 const isDone = i <= currentIdx;
                 const cfg = STATUS_CONFIG[s];
                 return (
                   <div key={s} className="flex items-center gap-1 flex-1">
                     <div
                       className={`h-2 flex-1 rounded-full ${
-                        isDone ? "bg-primary" : "bg-gray-200"
+                        isDone ? "bg-primary" : "bg-muted"
                       }`}
                     />
                     {i < STATUS_PIPELINE.length - 1 && (
-                      <ChevronRight className="h-3 w-3 text-gray-300 shrink-0" />
+                      <ChevronRight className="h-3 w-3 text-muted-foreground/60 shrink-0" />
                     )}
                   </div>
                 );
@@ -220,7 +520,7 @@ function ApplicationDetailPanel({
                 const cfg = STATUS_CONFIG[s];
                 return (
                   <span key={s} className="text-xs text-muted-foreground">
-                    {cfg.label}
+                    {t(cfg.label)}
                   </span>
                 );
               })}
@@ -231,9 +531,9 @@ function ApplicationDetailPanel({
 
           {/* Notes */}
           <div className="space-y-1.5">
-            <Label>Add Notes</Label>
-            <Textarea
-              placeholder="Internal notes about this application..."
+            <Label htmlFor="adminadmissions-add-notes">{t("admin.admissions.addNotes")}</Label>
+            <Textarea id="adminadmissions-add-notes"
+              placeholder={t("admin.admissions.notesPlaceholder")}
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -250,43 +550,83 @@ function ApplicationDetailPanel({
                   disabled={updating}
                 >
                   {updating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Advance to "{STATUS_CONFIG[nextStatus]?.label}"
+                  {t("admin.admissions.advanceTo", { status: t(STATUS_CONFIG[nextStatus].label) })}
                   <ChevronRight className="ml-2 h-4 w-4" />
                 </Button>
               )}
               <Button
                 variant="outline"
-                className="w-full border-green-300 text-green-700 hover:bg-green-50"
-                onClick={() => onStatusChange(app.id, "approved", notes)}
+                className="w-full border-success/30 text-success hover:bg-success/20"
+                onClick={() => (feeUnpaid ? setWaiveOpen("approve") : onStatusChange(app.id, "approved", notes))}
                 disabled={updating}
               >
                 <CheckCircle2 className="mr-2 h-4 w-4" />
-                Approve Application
+                {feeUnpaid ? t("admin.admissions.approveFeeUnpaid") : t("admin.admissions.approveApplication")}
               </Button>
               <Button
                 variant="outline"
-                className="w-full border-red-300 text-red-700 hover:bg-red-50"
+                className="w-full border-destructive/30 text-destructive hover:bg-destructive/20"
                 onClick={() => onStatusChange(app.id, "rejected", notes)}
                 disabled={updating}
               >
                 <XCircle className="mr-2 h-4 w-4" />
-                Reject Application
+                {t("admin.admissions.rejectApplication")}
               </Button>
             </div>
           )}
 
           {isApproved && (
-            <div className="rounded-lg bg-green-50 border border-green-200 p-4 text-center">
-              <CheckCircle2 className="h-6 w-6 text-green-600 mx-auto mb-1" />
-              <p className="text-sm font-medium text-green-700">Application Approved</p>
+            <div className="space-y-2">
+              <div className="rounded-lg bg-success/10 border border-success/30 p-4 text-center">
+                <CheckCircle2 className="h-6 w-6 text-success mx-auto mb-1" />
+                <p className="text-sm font-medium text-success">{t("admin.admissions.applicationApproved")}</p>
+              </div>
+              <div className={`rounded-lg border p-3 text-sm ${app.congratsEmailStatus === "failed" ? "border-destructive/40 bg-destructive/5" : ""}`} data-testid="congrats-email">
+                <p className="flex items-center gap-1.5 font-medium">
+                  <Mail className="h-4 w-4 text-muted-foreground" /> {t("admin.admissions.congratsEmail")}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {app.congratsEmailStatus === "sent"
+                    ? app.congratsEmailSentAt
+                      ? t("admin.admissions.sentWhen", { when: formatDistance(app.congratsEmailSentAt, { addSuffix: true }) })
+                      : t("admin.admissions.sent")
+                    : app.congratsEmailStatus === "failed"
+                    ? app.congratsEmailError
+                      ? t("admin.admissions.couldNotSendError", { error: app.congratsEmailError })
+                      : t("admin.admissions.couldNotSend")
+                    : t("admin.admissions.noRecord")}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={resend} disabled={busy}>
+                    {busy ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-1.5" />}
+                    {t("admin.admissions.resendCongrats")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={async () => {
+                      setLoadingSummary(true);
+                      try {
+                        await onShowAdmission(app.id);
+                      } finally {
+                        setLoadingSummary(false);
+                      }
+                    }}
+                    disabled={loadingSummary}
+                  >
+                    {loadingSummary ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <ClipboardList className="h-3.5 w-3.5 mr-1.5" />}
+                    {t("admin.admissions.confirm.showSummary")}
+                  </Button>
+                </div>
+              </div>
             </div>
           )}
 
           {isRejected && (
             <div className="space-y-2">
-              <div className="rounded-lg bg-red-50 border border-red-200 p-4 text-center">
-                <XCircle className="h-6 w-6 text-red-600 mx-auto mb-1" />
-                <p className="text-sm font-medium text-red-700">Application Rejected</p>
+              <div className="rounded-lg bg-destructive/10 border border-destructive/30 p-4 text-center">
+                <XCircle className="h-6 w-6 text-destructive mx-auto mb-1" />
+                <p className="text-sm font-medium text-destructive">{t("admin.admissions.applicationRejected")}</p>
               </div>
               <Button
                 variant="outline"
@@ -294,7 +634,7 @@ function ApplicationDetailPanel({
                 onClick={() => onStatusChange(app.id, "received", notes)}
                 disabled={updating}
               >
-                Reopen Application
+                {t("admin.admissions.reopen")}
               </Button>
             </div>
           )}
@@ -305,12 +645,12 @@ function ApplicationDetailPanel({
 }
 
 const FILTER_TABS = [
-  { value: "all", label: "All" },
-  { value: "received", label: "Received" },
-  { value: "under_review", label: "Under Review" },
-  { value: "finalizing", label: "Finalizing" },
-  { value: "approved", label: "Approved" },
-  { value: "rejected", label: "Rejected" },
+  { value: "all", label: "admin.admissions.status.all" },
+  { value: "received", label: "admin.admissions.status.received" },
+  { value: "under_review", label: "admin.admissions.status.under_review" },
+  { value: "finalizing", label: "admin.admissions.status.finalizing" },
+  { value: "approved", label: "admin.admissions.status.approved" },
+  { value: "rejected", label: "admin.admissions.status.rejected" },
 ];
 
 export default function AdminAdmissions() {
@@ -326,77 +666,193 @@ export default function AdminAdmissions() {
     if (!school?.id) return;
     setPublishing(true);
     try {
-      await apiFetch(`/api/schools/${school.id}`, {
+      const res = await apiFetch(`/api/schools/${school.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ applicationsOpen: !isOpen }),
       });
+      // A refused change used to show "live"/"closed" all the same.
+      if (!res.ok) throw new Error(String(res.status));
       await refetchSchool();
-      toast.success(isOpen ? "Applications closed." : "Applications are now live!");
+      toast.success(isOpen ? t("admin.admissions.closed") : t("admin.admissions.live"));
     } catch {
-      toast.error("Failed to update application status.");
+      toast.error(t("admin.admissions.toggleFailed"));
     } finally {
       setPublishing(false);
     }
   };
 
-  const { data: applications, isLoading } = useListApplications(
-    statusFilter !== "all" ? { status: statusFilter } : undefined
-  );
-  const updateStatus = useUpdateApplicationStatus();
+  // All of the school's applications (GET /applications has no status
+  // filter); the tabs filter here, and the counts are over all of them.
+  const { data: applications, isLoading } = useListApplications();
+  const [updating, setUpdating] = useState(false);
+  // After an approval: the confirmation dialog, and the student it opens.
+  const [admitted, setAdmitted] = useState<AdmissionResult | null>(null);
+  const [admittedOpen, setAdmittedOpenState] = useState(false);
+  // The dialogs below open over the application panel. Closing one (a click
+  // or the focus going back) reads as "outside the panel" to it, so the
+  // panel ignores close requests while they're open and just after.
+  const holdPanelUntil = useRef(0);
+  const setAdmittedOpen = (v: boolean) => {
+    if (!v) holdPanelUntil.current = Date.now() + 500;
+    setAdmittedOpenState(v);
+  };
+  const [viewStudentId, setViewStudentId] = useState<string | null>(null);
+  // A student of another school: confirm moving them before approving.
+  const [transferAsk, setTransferAsk] = useState<null | { id: string; notes?: string; opts?: StatusChangeOptions; name: string }>(null);
 
-  const handleStatusChange = (id: string, status: string, notes?: string) => {
-    updateStatus.mutate(
-      { id, data: { status } },
-      {
-        onSuccess: () => {
-          toast.success(`Status updated to "${STATUS_CONFIG[status]?.label || status}"`);
-          queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
-          if (selectedApp?.id === id) {
-            setSelectedApp((prev) => prev ? { ...prev, status } : null);
+  const syncEmailToPanel = (applicationId: string, r: AdmissionResult) => {
+    const e = r.congratsEmail;
+    const status = e?.status ?? r.admission.email.status;
+    setSelectedApp((prev) =>
+      prev && prev.id === applicationId
+        ? {
+            ...prev,
+            congratsEmailStatus: status ?? prev.congratsEmailStatus,
+            congratsEmailError: status === "failed" ? e?.error ?? r.admission.email.error ?? null : null,
+            congratsEmailSentAt: r.admission.email.sentAt ?? prev.congratsEmailSentAt,
           }
-        },
-        onError: (err: any) => toast.error(err.message || "Failed to update status"),
-      }
+        : prev
     );
   };
 
-  const apps = applications ?? [];
+  const showAdmission = async (id: string) => {
+    try {
+      const { admission } = await api<{ admission: AdmissionSummary }>(`/applications/${id}/admission`);
+      setAdmitted({ admission });
+      setAdmittedOpen(true);
+    } catch (err) {
+      toast.error((err as Error).message || t("admin.admissions.confirm.summaryFailed"));
+    }
+  };
+
+  // PATCH /applications/:id/status directly (not the generated hook) so the
+  // fee gate's 409 code and the approval email result come through.
+  const handleStatusChange = async (id: string, status: string, notes?: string, opts?: StatusChangeOptions) => {
+    setUpdating(true);
+    try {
+      const result = await api<StatusChangeResult>(
+        `/applications/${id}/status`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            status,
+            ...(notes ? { notes } : {}),
+            ...(opts?.waiveFee ? { waiveFee: true, waiverReason: opts.waiverReason } : {}),
+            ...(opts?.transferStudent ? { transferStudent: true } : {}),
+          }),
+        }
+      );
+      if (status === "approved" && result.admission) {
+        // What just happened, with the follow-ups (copy link, resend, preview).
+        setAdmitted({
+          admission: result.admission,
+          congratsEmail: result.congratsEmail ?? null,
+          profile: result.profile ?? null,
+          tuitionOutcome: result.tuition?.outcome ?? null,
+          alreadyApproved: result.alreadyApproved === true,
+        });
+        setAdmittedOpen(true);
+      }
+      if (status === "approved" && result.congratsEmail?.status === "failed") {
+        toast.warning(t("admin.admissions.approvedEmailFailed"), {
+          description: t("admin.admissions.openToResend"),
+        });
+      } else if (status === "approved") {
+        toast.success(t("admin.admissions.approvedToast"));
+      } else {
+        toast.success(t("admin.admissions.statusUpdated", { status: STATUS_CONFIG[status] ? t(STATUS_CONFIG[status].label) : status }));
+      }
+      queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
+      if (selectedApp?.id === id) {
+        setSelectedApp((prev) =>
+          prev
+            ? {
+                ...prev,
+                status,
+                feeStatus: (result.feeStatus as FeeStatus | undefined) ?? prev.feeStatus,
+                congratsEmailStatus: result.congratsEmail?.status ?? result.congratsEmailStatus ?? prev.congratsEmailStatus,
+                congratsEmailError: result.congratsEmail?.error ?? result.congratsEmailError ?? null,
+                congratsEmailSentAt: result.congratsEmailSentAt ?? prev.congratsEmailSentAt,
+                feeWaivedAt: result.feeWaivedAt ?? prev.feeWaivedAt,
+                feeWaiverReason: result.feeWaiverReason ?? prev.feeWaiverReason,
+              }
+            : null
+        );
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "fee_unpaid") {
+        toast.error(t("admin.admissions.feeUnpaid"), { description: t("admin.admissions.feeUnpaidDesc") });
+        const app = (applications as Application[] | undefined)?.find((a) => a.id === id);
+        if (app) setSelectedApp(app);
+      } else if (err instanceof ApiError && err.code === "applicant_in_other_school") {
+        const app = (applications as Application[] | undefined)?.find((a) => a.id === id);
+        setTransferAsk({ id, notes, opts, name: app?.applicantName || t("admin.admissions.confirm.theStudent") });
+      } else if (err instanceof ApiError && (err.code === "applicant_is_staff_elsewhere" || err.code === "applicant_missing" || err.code === "already_approved" || err.code === "program_deleted" || err.code === "account_create_failed")) {
+        toast.error(t(`admin.admissions.blocked.${err.code}`));
+      } else {
+        toast.error((err as Error).message || t("admin.admissions.updateFailed"));
+      }
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const allApps = (applications ?? []) as Application[];
+  const apps = statusFilter === "all" ? allApps : allApps.filter((a) => stageOf(a.status) === statusFilter);
+  const selection = useBulkSelection(apps.map((a) => a.id));
+
+  // Deep link from the dashboard: /dashboard/admin/admissions?review=<id>
+  const [reviewHandled, setReviewHandled] = useState(false);
+  useEffect(() => {
+    if (reviewHandled || !applications) return;
+    const id = new URLSearchParams(window.location.search).get("review");
+    setReviewHandled(true);
+    if (!id) return;
+    const app = (applications as Application[]).find((a) => a.id === id);
+    if (app) setSelectedApp(app);
+  }, [applications, reviewHandled]);
 
   const counts = {
-    all: apps.length,
-    received: apps.filter((a) => a.status === "received").length,
-    under_review: apps.filter((a) => a.status === "under_review").length,
-    finalizing: apps.filter((a) => a.status === "finalizing").length,
-    approved: apps.filter((a) => a.status === "approved").length,
-    rejected: apps.filter((a) => a.status === "rejected").length,
+    all: allApps.length,
+    received: allApps.filter((a) => stageOf(a.status) === "received").length,
+    under_review: allApps.filter((a) => a.status === "under_review").length,
+    finalizing: allApps.filter((a) => a.status === "finalizing").length,
+    approved: allApps.filter((a) => a.status === "approved").length,
+    rejected: allApps.filter((a) => a.status === "rejected").length,
   };
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin">
-          <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin" label={t("admin.admissions.backToDashboard")} />
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-gray-900">Admissions</h1>
-            <p className="text-muted-foreground mt-0.5">
-              Review and manage student applications.
+            <h1>{t("admin.admissions.title")}</h1>
+            <p className="text-muted-foreground">
+              {t("admin.admissions.subtitle")}
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground" data-testid="walk-in-hint">
+              {t("admin.admissions.walkIn")}{" "}
+              <Link href="/dashboard/admin/users?tab=students" className="font-medium text-foreground underline underline-offset-4 decoration-gold/70 hover:decoration-foreground">
+                {t("admin.admissions.walkInLink")}
+              </Link>
             </p>
           </div>
-          <div className="flex flex-col items-end gap-1">
+          <div className="flex flex-col items-start gap-1.5 lg:items-end">
+            <div className="flex flex-wrap gap-2 lg:justify-end">
+            <Button asChild variant="outline" className="rounded-full">
+              <Link href="/dashboard/admin/admissions/settings">
+                <Settings2 className="h-4 w-4 mr-2" />
+                {t("admin.admissions.settings")}
+              </Link>
+            </Button>
             <Button
               onClick={togglePublish}
               disabled={publishing}
               variant={isOpen ? "outline" : "default"}
-              className={isOpen ? "border-green-300 text-green-700 hover:bg-green-50" : ""}
+              className={isOpen ? "rounded-full" : "rounded-full"}
             >
               {publishing ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -405,63 +861,46 @@ export default function AdminAdmissions() {
               ) : (
                 <Globe className="h-4 w-4 mr-2" />
               )}
-              {isOpen ? "Close Applications" : "Publish Now"}
+              {isOpen ? t("admin.admissions.closeApplications") : t("admin.admissions.publishNow")}
             </Button>
-            <span className={`text-xs font-medium ${isOpen ? "text-green-600" : "text-muted-foreground"}`}>
-              {isOpen ? "Applications are LIVE" : "Applications are closed"}
+            </div>
+            <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${isOpen ? "text-success" : "text-muted-foreground"}`}>
+              <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${isOpen ? "bg-success" : "bg-muted-foreground/50"}`} />
+              {isOpen ? t("admin.admissions.isLive") : t("admin.admissions.isClosed")}
             </span>
           </div>
         </div>
 
         {/* Summary cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3" role="group" aria-label={t("admin.admissions.filterByStatus")}>
           {FILTER_TABS.map((tab) => {
-            const cfg = STATUS_CONFIG[tab.value] || { badgeClass: "bg-gray-50 text-gray-700 border-gray-200", icon: ClipboardList };
+            const cfg = STATUS_CONFIG[tab.value] || { badgeClass: "bg-muted/50 text-foreground/80 border-border", icon: ClipboardList, color: "text-muted-foreground" };
             const Icon = cfg.icon || ClipboardList;
             const count = counts[tab.value as keyof typeof counts] ?? 0;
             return (
               <button
                 key={tab.value}
                 onClick={() => setStatusFilter(tab.value)}
-                className={`text-left p-3 rounded-xl border transition-all ${
+                aria-pressed={statusFilter === tab.value}
+                className={`group min-w-0 text-left px-3 py-2.5 sm:px-4 sm:py-3.5 rounded-xl sm:rounded-2xl border transition-colors ${
                   statusFilter === tab.value
-                    ? "border-primary bg-primary/5 ring-1 ring-primary"
-                    : "border-gray-200 bg-white hover:border-gray-300"
+                    ? "border-foreground/30 bg-card shadow-sm"
+                    : "border-border bg-card/60 hover:bg-card hover:border-foreground/20"
                 }`}
               >
-                <p className="text-2xl font-bold text-gray-900">{count}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{tab.label}</p>
+                <p className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-medium text-muted-foreground">
+                  <span className="truncate">{t(tab.label)}</span>
+                  <Icon className={`hidden sm:block h-3.5 w-3.5 shrink-0 ${cfg.color ?? ""}`} aria-hidden="true" />
+                </p>
+                <p className="sq-numeral mt-1.5 sm:mt-2 text-[1.6rem] sm:text-[2rem] text-foreground">{count}</p>
+                <span aria-hidden="true" className={`mt-2 block h-0.5 rounded-full transition-colors ${statusFilter === tab.value ? "bg-gold" : "bg-transparent"}`} />
               </button>
             );
           })}
         </div>
 
-        {/* Filter tabs */}
-        <div className="flex gap-1 border-b overflow-x-auto">
-          {FILTER_TABS.map((tab) => (
-            <button
-              key={tab.value}
-              onClick={() => setStatusFilter(tab.value)}
-              className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
-                statusFilter === tab.value
-                  ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:text-gray-700"
-              }`}
-            >
-              {tab.label}
-              <span
-                className={`ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold ${
-                  statusFilter === tab.value ? "bg-primary text-white" : "bg-gray-100 text-gray-600"
-                }`}
-              >
-                {counts[tab.value as keyof typeof counts] ?? 0}
-              </span>
-            </button>
-          ))}
-        </div>
-
         {/* Table */}
-        <Card className="border-0 shadow-sm">
+        <Card className="border-0 shadow-sm overflow-hidden">
           <CardContent className="p-0">
             {isLoading ? (
               <div className="divide-y">
@@ -478,24 +917,68 @@ export default function AdminAdmissions() {
                 ))}
               </div>
             ) : apps.length === 0 ? (
-              <div className="text-center py-20 text-muted-foreground">
-                <ClipboardList className="h-10 w-10 mx-auto mb-3 opacity-30" />
-                <p className="font-medium">No applications found</p>
-                <p className="text-sm mt-1">
+              <div className="flex flex-col items-center px-6 py-16 text-center">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <ClipboardList className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <p className="mt-4 font-serif text-xl font-semibold text-foreground">{t("admin.admissions.noneFound")}</p>
+                <p className="mt-1 max-w-sm text-sm text-muted-foreground">
                   {statusFilter !== "all"
-                    ? `No applications with status "${STATUS_CONFIG[statusFilter]?.label || statusFilter}".`
-                    : "No applications have been submitted yet."}
+                    ? t("admin.admissions.noneWithStatus", { status: STATUS_CONFIG[statusFilter] ? t(STATUS_CONFIG[statusFilter].label) : statusFilter })
+                    : isOpen
+                    ? t("admin.admissions.noneSubmitted")
+                    : t("admin.admissions.noneClosedNext")}
                 </p>
+                {statusFilter === "all" && !isOpen && (
+                  <Button className="mt-5 rounded-full" onClick={togglePublish} disabled={publishing}>
+                    <Globe className="h-4 w-4 mr-2" aria-hidden="true" />
+                    {t("admin.admissions.publishNow")}
+                  </Button>
+                )}
               </div>
             ) : (
+              <>
+              <label className="sm:hidden flex items-center gap-3 border-b px-4 py-2.5 text-sm text-muted-foreground">
+                <BulkHeaderCheckbox selection={selection} />
+                {t("bulk.bar.selectAllShown")}
+              </label>
+              <ul className="sm:hidden divide-y divide-border/70" data-testid="admissions-cards">
+                {apps.map((app) => (
+                  <li key={app.id} className="flex items-center pl-4">
+                    <BulkRowCheckbox selection={selection} id={app.id} name={app.applicantName || t("admin.admissions.unknown")} />
+                    <button
+                      type="button"
+                      onClick={() => setSelectedApp(app)}
+                      className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3.5 text-left hover:bg-muted/40"
+                    >
+                      <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-foreground/80">
+                        {(app.applicantName || "?")[0].toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-foreground">{app.applicantName || t("admin.admissions.unknown")}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{app.programName || t("admin.admissions.generalAdmission")}</span>
+                        <span className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <StatusBadge status={app.status} />
+                          <FeeBadge app={app} testId="fee-badge-card" />
+                          <GuestBadge app={app} />
+                        </span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden sm:block">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-gray-50/50">
-                    <TableHead className="font-semibold">Applicant</TableHead>
-                    <TableHead className="font-semibold">Program</TableHead>
-                    <TableHead className="font-semibold">Status</TableHead>
-                    <TableHead className="font-semibold">Quick Actions</TableHead>
-                    <TableHead className="font-semibold text-right">Details</TableHead>
+                  <TableRow className="bg-muted/30">
+                    <TableHead className="w-10"><BulkHeaderCheckbox selection={selection} /></TableHead>
+                    <TableHead className="font-semibold">{t("admin.admissions.applicant")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.admissions.program")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.admissions.statusCol")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.admissions.feeCol")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.admissions.quickActions")}</TableHead>
+                    <TableHead className="font-semibold text-right">{t("admin.admissions.detailsCol")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -504,24 +987,38 @@ export default function AdminAdmissions() {
                     return (
                       <TableRow
                         key={app.id}
-                        className="hover:bg-gray-50/50 cursor-pointer"
+                        className="hover:bg-muted/30 cursor-pointer"
                         onClick={() => setSelectedApp(app)}
+                        data-state={selection.isSelected(app.id) ? "selected" : undefined}
                       >
+                        <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>
+                          <BulkRowCheckbox selection={selection} id={app.id} name={app.applicantName || t("admin.admissions.unknown")} />
+                        </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-3">
                             <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-xs shrink-0">
                               {(app.applicantName || "?")[0].toUpperCase()}
                             </div>
-                            <span className="font-medium text-sm text-gray-900">
-                              {app.applicantName || "Unknown"}
+                            <span className="min-w-0">
+                              <span className="block font-medium text-sm text-foreground">
+                                {app.applicantName || t("admin.admissions.unknown")}
+                              </span>
+                              {app.guestApplicant && (
+                                <span className="mt-0.5 block">
+                                  <GuestBadge app={app} />
+                                </span>
+                              )}
                             </span>
                           </div>
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">
-                          {app.programName || "General Admission"}
+                          {app.programName || t("admin.admissions.generalAdmission")}
                         </TableCell>
                         <TableCell>
                           <StatusBadge status={app.status} />
+                        </TableCell>
+                        <TableCell>
+                          <FeeBadge app={app} />
                         </TableCell>
                         <TableCell onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center gap-1">
@@ -531,26 +1028,26 @@ export default function AdminAdmissions() {
                                 variant="outline"
                                 className="h-7 text-xs"
                                 onClick={() => handleStatusChange(app.id, nextStatus)}
-                                disabled={updateStatus.isPending}
+                                disabled={updating}
                               >
-                                {updateStatus.isPending ? (
+                                {updating ? (
                                   <Loader2 className="h-3 w-3 animate-spin" />
                                 ) : (
                                   <ChevronRight className="h-3 w-3 mr-1" />
                                 )}
-                                {STATUS_CONFIG[nextStatus]?.label}
+                                {t(STATUS_CONFIG[nextStatus].label)}
                               </Button>
                             )}
                             {app.status !== "approved" && app.status !== "rejected" && (
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="h-7 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+                                className="h-7 text-xs text-destructive hover:text-destructive hover:bg-destructive/20"
                                 onClick={() => handleStatusChange(app.id, "rejected")}
-                                disabled={updateStatus.isPending}
+                                disabled={updating}
                               >
                                 <XCircle className="h-3 w-3 mr-1" />
-                                Reject
+                                {t("admin.admissions.reject")}
                               </Button>
                             )}
                           </div>
@@ -562,7 +1059,7 @@ export default function AdminAdmissions() {
                             className="h-7 text-xs gap-1"
                             onClick={() => setSelectedApp(app)}
                           >
-                            View
+                            {t("admin.admissions.view")}
                             <ChevronRight className="h-3 w-3" />
                           </Button>
                         </TableCell>
@@ -571,9 +1068,16 @@ export default function AdminAdmissions() {
                   })}
                 </TableBody>
               </Table>
+              </div>
+              </>
             )}
           </CardContent>
         </Card>
+        <AdmissionsBulkActions
+          apps={apps}
+          selection={selection}
+          onFinished={() => queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() })}
+        />
       </div>
 
       {/* Detail Panel */}
@@ -582,8 +1086,69 @@ export default function AdminAdmissions() {
         open={!!selectedApp}
         onClose={() => setSelectedApp(null)}
         onStatusChange={handleStatusChange}
-        updating={updateStatus.isPending}
+        updating={updating}
+        onChanged={(patch) => {
+          setSelectedApp((prev) => (prev ? { ...prev, ...patch } : prev));
+          queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
+        }}
+        onShowAdmission={showAdmission}
+        keepOpen={() => admittedOpen || !!viewStudentId || !!transferAsk || Date.now() < holdPanelUntil.current}
       />
+
+      <AdmissionConfirmedDialog
+        result={admitted}
+        open={admittedOpen}
+        onOpenChange={setAdmittedOpen}
+        onUpdated={(r) => {
+          setAdmitted(r);
+          syncEmailToPanel(r.admission.applicationId, r);
+          queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
+        }}
+        onViewStudent={(studentId) => {
+          setAdmittedOpen(false);
+          setViewStudentId(studentId);
+        }}
+      />
+      <StudentDetailDialog
+        studentId={viewStudentId}
+        open={!!viewStudentId}
+        onOpenChange={(v) => {
+          if (!v) {
+            holdPanelUntil.current = Date.now() + 500;
+            setViewStudentId(null);
+          }
+        }}
+      />
+
+      <AlertDialog
+        open={!!transferAsk}
+        onOpenChange={(v) => {
+          if (!v) {
+            holdPanelUntil.current = Date.now() + 500;
+            setTransferAsk(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-serif text-xl font-medium">{t("admin.admissions.transfer.title", { name: transferAsk?.name ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("admin.admissions.transfer.body")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const ask = transferAsk;
+                holdPanelUntil.current = Date.now() + 500;
+                setTransferAsk(null);
+                if (ask) handleStatusChange(ask.id, "approved", ask.notes, { ...ask.opts, transferStudent: true });
+              }}
+            >
+              {t("admin.admissions.transfer.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AdminLayout>
   );
 }

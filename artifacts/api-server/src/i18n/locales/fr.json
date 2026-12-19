@@ -1,0 +1,593 @@
+{
+  "common": {
+    "and": "et",
+    "role": {
+      "teacher": "Enseignant",
+      "student": "Élève",
+      "parent": "Parent",
+      "admin": "Administrateur",
+      "platform_supervisor": "Superviseur de la plateforme"
+    }
+  },
+  "email": {
+    "footer": {
+      "rights": "Tous droits réservés.",
+      "reason": "Vous recevez cet e-mail en raison d'une activité sur votre compte SolomonQuest."
+    },
+    "hi": "Bonjour {{name}},",
+    "hi_anon": "Bonjour,",
+    "label": {
+      "course": "Cours",
+      "school": "École",
+      "resource": "Ressource",
+      "type": "Type"
+    },
+    "smtp_test": {
+      "subject": "SolomonQuest : e-mail de test SMTP",
+      "heading": "E-mail de test",
+      "body": "Ceci est un e-mail de test envoyé depuis la page Super Admin → Paramètres de la plateforme de SolomonQuest pour confirmer que votre configuration SMTP fonctionne."
+    },
+    "teacher_invite": {
+      "subject": "Vous êtes invité(e) à rejoindre {{school}} sur SolomonQuest",
+      "intro": "{{inviter}} vous invite à rejoindre {{school}} en tant que {{role}} sur SolomonQuest.",
+      "about": "SolomonQuest est une plateforme d'apprentissage moderne qui facilite la gestion des cours, l'implication des élèves et le suivi des progrès.",
+      "cta_intro": "Cliquez sur le bouton ci-dessous pour accepter votre invitation et créer votre compte :",
+      "ignore": "Si vous n'attendiez pas cette invitation, vous pouvez ignorer cet e-mail — aucun compte ne sera créé sans votre action."
+    },
+    "invite": {
+      "subject": "Vous êtes invité(e) à rejoindre {{school}} sur SolomonQuest",
+      "heading": "Vous êtes invité(e) à rejoindre {{school}} !",
+      "intro": "{{inviter}} vous invite à rejoindre {{school}} sur SolomonQuest en tant que {{role}}.",
+      "about": "SolomonQuest est une plateforme d'apprentissage moderne pour gérer les cours, les devoirs et l'implication des élèves.",
+      "steps_title": "Pour commencer, 3 étapes :",
+      "step1": {
+        "title": "Cliquez sur le bouton ci-dessous",
+        "desc": "Vous serez redirigé(e) vers SolomonQuest pour configurer votre compte."
+      },
+      "step2": {
+        "title": "Créez votre mot de passe",
+        "desc": "Choisissez un mot de passe sûr pour votre nouveau compte."
+      },
+      "step3": {
+        "title": "Accédez à votre tableau de bord",
+        "desc": "Vous arriverez directement sur votre tableau de bord {{role}}, prêt à l'emploi."
+      },
+      "accept": "Accepter l'invitation",
+      "expires_one": "Cette invitation expire dans {{count}} jour.",
+      "expires_other": "Cette invitation expire dans {{count}} jours.",
+      "expires_after": "Passé ce délai, vous devrez en demander une nouvelle à votre administrateur.",
+      "ignore": "Si vous n'attendiez pas cette invitation, vous pouvez ignorer cet e-mail en toute sécurité. Aucun compte ne sera créé sans votre action."
+    },
+    "course_assignment": {
+      "subject": "Vous avez été désigné(e) pour enseigner {{course}}",
+      "heading": "Nouvelle attribution de cours",
+      "body": "Vous avez été désigné(e) pour enseigner {{course}} à {{school}} sur SolomonQuest.",
+      "body2": "Vous pouvez désormais accéder au tableau de bord du cours pour ajouter des ressources, gérer les devoirs et échanger avec vos élèves.",
+      "outro": "Connectez-vous à votre compte SolomonQuest pour commencer."
+    },
+    "application": {
+      "subject": "Votre candidature à {{school}} a été mise à jour",
+      "heading": "Mise à jour de candidature : {{school}}",
+      "body": "Votre candidature à {{school}} sur SolomonQuest a été examinée et mise à jour.",
+      "status_label": "Statut :",
+      "reason": "Motif indiqué :",
+      "welcome": "Bienvenue ! Vous pouvez maintenant vous connecter à SolomonQuest et accéder à vos cours.",
+      "questions": "Pour toute question, contactez l'administrateur de votre école.",
+      "status": {
+        "submitted": "Envoyée",
+        "received": "Reçue",
+        "under_review": "En cours d'examen",
+        "finalizing": "En finalisation",
+        "approved": "Acceptée",
+        "rejected": "Refusée"
+      },
+      "status_link_intro": "Vous pouvez suivre votre candidature à tout moment sur sa page :",
+      "view_status": "Voir ma candidature"
+    },
+    "password_reset": {
+      "subject": "Réinitialisez votre mot de passe SolomonQuest",
+      "heading": "Demande de réinitialisation du mot de passe",
+      "body": "Nous avons reçu une demande de réinitialisation du mot de passe de votre compte SolomonQuest.",
+      "cta_intro": "Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe :",
+      "button": "Réinitialiser le mot de passe",
+      "note_label": "Remarque :",
+      "note": "Ce lien expirera dans {{duration}}. Si vous n'avez pas demandé de réinitialisation, ignorez cet e-mail &mdash; votre mot de passe ne changera pas.",
+      "one_hour": "1 heure"
+    },
+    "resource": {
+      "subject": "Nouvelle ressource ajoutée à {{course}}",
+      "heading": "Nouvelle ressource disponible",
+      "body": "Une nouvelle ressource a été ajoutée à votre cours {{course}} :",
+      "outro": "Connectez-vous à SolomonQuest pour consulter cette ressource.",
+      "type": {
+        "document": "Document",
+        "video": "Vidéo",
+        "link": "Lien",
+        "file": "Fichier",
+        "pdf": "PDF",
+        "image": "Image",
+        "audio": "Audio",
+        "presentation": "Présentation",
+        "worksheet": "Fiche d'exercices"
+      }
+    },
+    "forum": {
+      "subject_comment": "Quelqu'un a commenté votre sujet : {{topic}}",
+      "subject_reaction": "Quelqu'un a réagi à votre sujet : {{topic}}",
+      "heading": "Activité sur votre sujet du forum",
+      "body_comment": "Quelqu'un a laissé un commentaire sur votre sujet du forum : {{topic}}.",
+      "body_reaction": "Quelqu'un a réagi à votre sujet du forum : {{topic}}.",
+      "outro": "Connectez-vous à SolomonQuest pour voir les dernières activités sur votre sujet et poursuivre la conversation.",
+      "why": "Vous recevez cette notification parce que vous avez publié ce sujet. Vous pouvez gérer vos préférences de notification dans les paramètres de votre compte."
+    },
+    "welcome": {
+      "subject": "Bienvenue sur SolomonQuest ! 🎉",
+      "subject_school": "Bienvenue sur SolomonQuest — {{school}} ! 🎉",
+      "heading": "Bienvenue sur SolomonQuest, {{name}} ! 🎉",
+      "heading_anon": "Bienvenue sur SolomonQuest ! 🎉",
+      "joined": "Vous avez rejoint {{school}} en tant que {{role}}. Nous sommes ravis de vous compter parmi nous.",
+      "ready": "Votre compte SolomonQuest est prêt. Bienvenue !",
+      "what_you_can_do": "Voici ce que vous pouvez faire sur SolomonQuest :",
+      "feature": {
+        "courses": {
+          "title": "Cours",
+          "desc": "Retrouvez tous vos cours et supports d'apprentissage au même endroit."
+        },
+        "assignments": {
+          "title": "Devoirs",
+          "desc": "Rendez vos devoirs et suivez vos progrès en toute simplicité."
+        },
+        "forum": {
+          "title": "Forum",
+          "desc": "Échangez avec vos camarades et vos enseignants sur le forum de l'école."
+        },
+        "notifications": {
+          "title": "Notifications",
+          "desc": "Restez informé(e) grâce aux alertes en temps réel sur les notes et les annonces."
+        }
+      },
+      "button": "Accéder à mon tableau de bord",
+      "help_title": "Besoin d'aide ?",
+      "help": "Consultez le centre d'aide dans SolomonQuest ou contactez l'administrateur de votre école.",
+      "not_you": "Si vous n'avez pas créé ce compte, contactez-nous immédiatement."
+    },
+    "broadcast": {
+      "sent_by": "Envoyé par {{sender}} via {{school}} sur SolomonQuest."
+    },
+    "notification": {
+      "button": "Voir dans SolomonQuest"
+    },
+    "platform_invite": {
+      "subject": "Vous êtes invité à aider à gérer SolomonQuest",
+      "heading": "Vous êtes superviseur de la plateforme",
+      "intro": "{{inviter}} vous a invité dans l'équipe de la plateforme SolomonQuest en tant que {{role}} : un administrateur de la plateforme avec les autorisations qu'un super administrateur vous accorde.",
+      "set_up_intro": "Choisissez votre mot de passe pour ouvrir la console de la plateforme :",
+      "set_up_button": "Choisir votre mot de passe",
+      "sign_in_intro": "Connectez-vous avec votre compte existant pour ouvrir la console de la plateforme :",
+      "sign_in_button": "Ouvrir la console de la plateforme",
+      "expires": "Pour votre sécurité, ce lien ne fonctionne qu'une fois et expire dans {{hours}} heures. S'il a expiré, utilisez « Mot de passe oublié ? » sur la page de connexion.",
+      "ignore": "Si vous n'attendiez pas ce message, vous pouvez l'ignorer.",
+      "role": "Superviseur de la plateforme"
+    },
+    "apply_code": {
+      "subject": "{{code}} est votre code pour postuler à {{school}}",
+      "heading": "Confirmez votre adresse e-mail",
+      "body": "Saisissez ce code sur la page de candidature pour confirmer votre adresse e-mail et poursuivre votre candidature à {{school}}.",
+      "expires": "Le code est valable {{minutes}} minutes.",
+      "ignore": "Vous n'avez pas demandé ce code ? Ignorez cet e-mail : rien ne se passe sans lui."
+    },
+    "application_received": {
+      "subject": "Nous avons reçu votre candidature à {{school}}",
+      "heading": "Candidature reçue",
+      "body": "Merci d'avoir postulé à {{school}}. L'établissement va étudier votre candidature et vous écrira dès qu'il y aura du nouveau.",
+      "fee": "Cet établissement demande des frais de candidature de {{amount}}. La page de votre candidature explique comment les payer.",
+      "status_intro": "Consultez l'état de votre candidature à tout moment :",
+      "button": "Voir ma candidature",
+      "no_account": "Vous n'avez pas encore besoin de compte. Si vous êtes accepté, nous vous enverrons un lien pour créer votre mot de passe et vous connecter.",
+      "private": "Ce lien est personnel : toute personne qui l'a peut voir l'état de votre candidature. Ne le partagez pas."
+    }
+  },
+  "tuition": {
+    "plan_installment": "{{plan}}, échéance {{n}} sur {{total}}",
+    "installment_of": "échéance {{n}} sur {{total}}",
+    "overdue": "En retard",
+    "was_due_date": "dû le {{date}}",
+    "due_date": "À régler le {{date}}",
+    "total_due": "Total dû",
+    "note_from": "Un mot de {{school}}",
+    "how_to_pay": "Comment payer",
+    "line": {
+      "item": "{{item}} : {{amount}}",
+      "due": "(à régler le {{date}})",
+      "was_due": "(dû le {{date}})",
+      "was_due_overdue": "(dû le {{date}}, en retard)"
+    },
+    "reminder": {
+      "heading": "Rappel de solde des frais de scolarité",
+      "subject_own": "{{school}} : votre solde de frais de scolarité est de {{amount}}",
+      "subject_child": "{{school}} : le solde des frais de scolarité de {{child}} est de {{amount}}",
+      "hi": "Bonjour {{name}},",
+      "hi_anon": "Bonjour,",
+      "balance_own": "votre solde est de {{amount}}.",
+      "balance_own_plans": "votre solde pour {{plans}} est de {{amount}}.",
+      "balance_child": "le solde de {{child}} est de {{amount}}.",
+      "balance_child_plans": "le solde de {{child}} pour {{plans}} est de {{amount}}.",
+      "installment_count_one": "({{count}} échéance)",
+      "installment_count_other": "({{count}} échéances)",
+      "next_due": "Le prochain paiement de {{amount}} est à régler le {{date}}.",
+      "next_was_due": "Le prochain paiement de {{amount}} était à régler le {{date}}.",
+      "next_no_date": "Prochain paiement : {{amount}}.",
+      "overdue_one": "{{amounts}} est en retard.",
+      "overdue_other": "{{amounts}} sont en retard.",
+      "view_and_pay": "Voir et payer",
+      "view_balance": "Voir le solde",
+      "outstanding": "Restant dû :",
+      "total_due_line": "Total dû : {{amount}}",
+      "note_line": "Un mot de {{school}} : {{note}}",
+      "how_to_pay_colon": "Comment payer :",
+      "already_paid": "Si vous avez déjà payé, merci, et ne tenez pas compte de ce rappel ; un paiement peut mettre un peu de temps à apparaître.",
+      "your_student": "votre enfant"
+    },
+    "receipt": {
+      "title_payment": "Reçu de paiement {{number}}",
+      "title_refund": "Reçu de remboursement {{number}}",
+      "heading_payment": "Reçu de paiement",
+      "heading_refund": "Reçu de remboursement",
+      "voided": "Ce reçu a été annulé.",
+      "thanks_payment": "Merci. Ce reçu confirme que {{school}} a reçu le paiement ci-dessous.",
+      "thanks_refund": "Merci. Ce reçu confirme que {{school}} a remboursé le paiement ci-dessous.",
+      "number": "Numéro de reçu",
+      "date_received": "Date de réception",
+      "student": "Élève",
+      "amount": "Montant",
+      "method": "Mode de paiement",
+      "reference": "Référence",
+      "for": "Objet",
+      "applied_to": "Imputé à",
+      "remaining": "Solde restant",
+      "credit": "(avoir de {{amount}})",
+      "view": "Voir ou imprimer le reçu",
+      "subject": "{{school}} : reçu {{number}} de {{amount}}",
+      "subject_received": "{{school}} : paiement reçu ({{amount}})",
+      "subject_received_numbered": "{{school}} : paiement reçu ({{amount}}), reçu {{number}}"
+    },
+    "method": {
+      "cash": "Espèces",
+      "bank_transfer": "Virement bancaire",
+      "cheque": "Chèque",
+      "mobile_money": "Paiement mobile",
+      "card_in_person": "Carte (sur place)",
+      "online": "En ligne (carte)",
+      "other": "Autre",
+      "zelle": "Zelle"
+    }
+  },
+  "admission": {
+    "subject": "Félicitations ! Vous êtes admis(e) à {{school}}",
+    "fallback": {
+      "student": "cher élève",
+      "programme": "votre programme",
+      "start_date": "votre date de rentrée"
+    },
+    "account": {
+      "sign_in": "Accéder à votre tableau de bord étudiant",
+      "set_up": "Choisir votre mot de passe et commencer",
+      "sign_in_hint": "Connectez-vous avec {{email}}. Mot de passe oublié ? Choisissez « Mot de passe oublié ? » sur la page de connexion.",
+      "sign_in_hint_generic": "Connectez-vous avec l’adresse e-mail à laquelle ce message a été envoyé. Mot de passe oublié ? Choisissez « Mot de passe oublié ? » sur la page de connexion.",
+      "set_up_hint_one": "Pour votre sécurité, ce bouton ne fonctionne qu’une fois et expire {{count}} heure après l’envoi de cet e-mail.",
+      "set_up_hint_other": "Pour votre sécurité, ce bouton ne fonctionne qu’une fois et expire {{count}} heures après l’envoi de cet e-mail.",
+      "fallback": "Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :",
+      "expired": "Le lien a expiré ?",
+      "new_link": "Recevoir un nouveau lien"
+    },
+    "label": {
+      "programme": "Programme",
+      "start": "Rentrée / orientation",
+      "tuition": "Frais de scolarité",
+      "term": "Trimestre"
+    },
+    "installments_one": "({{count}} échéance)",
+    "installments_other": "({{count}} échéances)",
+    "tuition_is": "Vos frais de scolarité pour {{programme}} s'élèvent à {{amount}}.",
+    "view_tuition": "Voir les frais de scolarité",
+    "open_link": "Ouvrir le lien",
+    "section": {
+      "next_steps": "Vos prochaines étapes",
+      "documents": "Documents à apporter ou à envoyer",
+      "links": "Liens utiles",
+      "contact": "Des questions ? Contactez-nous"
+    },
+    "text": {
+      "documents": "Documents",
+      "contact": "Contact"
+    },
+    "default": {
+      "headline": "Félicitations, {studentName} !",
+      "message": "Nous avons le plaisir de vous annoncer que votre candidature à {schoolName} a été acceptée. Bienvenue dans {programName} ! Nous avons hâte de vous voir progresser avec nous.",
+      "step1": {
+        "title": "Accédez à votre tableau de bord élève",
+        "description": "Vos cours sont prêts. Connectez-vous pour voir votre emploi du temps, vos supports et les annonces."
+      },
+      "step2": {
+        "title": "Complétez votre profil",
+        "description": "Ajoutez une photo de profil et vérifiez vos coordonnées pour que vos enseignants puissent vous joindre."
+      },
+      "step1_setup": {
+        "title": "Choisissez votre mot de passe",
+        "description": "Utilisez le bouton de cet e-mail pour choisir votre mot de passe. Vous verrez ensuite vos cours, votre emploi du temps et les annonces."
+      }
+    },
+    "term_value": "{{term}}, à partir du {{date}}"
+  },
+  "digest": {
+    "period": {
+      "weekly": "cette semaine",
+      "biweekly": "ces deux dernières semaines",
+      "monthly": "ce mois-ci"
+    },
+    "your_child": "votre enfant",
+    "your_child_cap": "Votre enfant",
+    "no_due_date": "sans date limite",
+    "headline_empty": "Votre point sur les progrès de {{school}}",
+    "headline_one": "Voici comment {{names}} s'en sort {{period}}",
+    "headline_other": "Voici comment {{names}} s'en sortent {{period}}",
+    "tone": {
+      "green": "En bonne voie",
+      "amber": "À surveiller",
+      "red": "Demande de l'attention",
+      "below_target": "Sous l'objectif",
+      "close_to_target": "Proche de l'objectif",
+      "doing_well": "Bons résultats",
+      "few_absences": "Quelques absences",
+      "great_attendance": "Excellente assiduité"
+    },
+    "flag_label": {
+      "grade": "Moyenne {{percent}} % (sous {{target}} %)",
+      "attendance": "Assiduité {{percent}} % (sous {{target}} %)",
+      "missing_late_one": "{{missing}} manquant(s), {{late}} en retard sur le dernier jour",
+      "missing_late_other": "{{missing}} manquant(s), {{late}} en retard sur les {{count}} derniers jours",
+      "inactive_one": "Aucune connexion depuis plus de {{count}} jour",
+      "inactive_other": "Aucune connexion depuis plus de {{count}} jours",
+      "absences_one": "{{count}} absence d'affilée",
+      "absences_many": "{{count}} absences d'affilée",
+      "absences_other": "{{count}} absences d'affilée",
+      "absences_course_one": "{{count}} absence d'affilée ({{course}})",
+      "absences_course_many": "{{count}} absences d'affilée ({{course}})",
+      "absences_course_other": "{{count}} absences d'affilée ({{course}})"
+    },
+    "reason": {
+      "grade": "La moyenne de {{name}} est sous l'objectif fixé par l'école. {{label}}.",
+      "attendance": "{{name}} a manqué quelques cours. {{label}}.",
+      "missing_late": "{{name}} a des devoirs manquants ou rendus en retard. {{label}}.",
+      "inactive": "{{name}} ne s'est pas connecté(e) depuis un moment. {{label}}.",
+      "absences": "{{name}} a manqué plusieurs cours d'affilée. {{label}}."
+    },
+    "inapp": {
+      "average_grade": "moyenne {{percent}}",
+      "attendance": "assiduité {{percent}}",
+      "missing": "{{count}} manquant(s)",
+      "upcoming": "{{count}} à rendre dans les 7 prochains jours",
+      "message": "Message de {{school}} : {{message}}",
+      "empty": "Votre point de {{school}}."
+    },
+    "email": {
+      "hi": "Bonjour {{name}}, voici votre point sur les progrès de la part de {{school}}.",
+      "hi_anon": "Bonjour, voici votre point sur les progrès de la part de {{school}}.",
+      "message_from": "Un message de {{school}}",
+      "nothing_to_report": "Rien à signaler pour le moment.",
+      "on_track": "{{name}} est en bonne voie. Bravo !",
+      "courses": "Cours",
+      "no_courses": "{{name}} n'est encore inscrit(e) à aucun cours.",
+      "col_course": "Cours",
+      "col_grade": "Note",
+      "col_completed": "Terminé",
+      "no_grades": "Pas encore de notes",
+      "grades_by_course": "Notes par cours",
+      "course_progress": "Progression par cours",
+      "average": "Moyenne sur l'ensemble des cours : {{percent}}",
+      "attendance": "Assiduité",
+      "no_attendance": "Aucune présence n'a encore été relevée.",
+      "attendance_counts_one": "{{present}} présent · {{late}} en retard · {{absent}} absent ({{count}} séance)",
+      "attendance_counts_other": "{{present}} présent · {{late}} en retard · {{absent}} absent ({{count}} séances)",
+      "missing_late": "Devoirs manquants et en retard",
+      "nothing_missing": "Aucun devoir manquant ou en retard. Bravo !",
+      "missing_count": "Manquants ({{count}})",
+      "late_count": "Rendus en retard ({{count}})",
+      "was_due_date": "était à rendre le {{date}}",
+      "due_date": "à rendre le {{date}}",
+      "upcoming": "Dans les 7 prochains jours",
+      "nothing_upcoming": "Rien à rendre dans les 7 prochains jours.",
+      "view_report": "Voir le bilan complet de {{name}}",
+      "announcements": "Annonces récentes",
+      "school_wide": "Toute l'école",
+      "no_announcements": "Aucune nouvelle annonce.",
+      "why": "Vous recevez ce bilan parce que {{school}} envoie des points de progression aux parents. Pour ne plus le recevoir, désactivez « Bilan de progression » dans vos {{settings}}.",
+      "settings_link": "paramètres de notification"
+    }
+  },
+  "notifications": {
+    "common": {
+      "your_school": "votre école"
+    },
+    "payment_received": {
+      "title": "Paiement reçu : {{amount}}",
+      "body": "{{school}} a bien reçu votre paiement de {{amount}}. {{remaining}}",
+      "remaining": "Solde restant : {{amounts}}.",
+      "paid_in_full": "Vos frais de scolarité sont désormais entièrement réglés."
+    },
+    "tuition_reminder": {
+      "title": "Solde de frais de scolarité à régler",
+      "title_parent": "Solde de frais de scolarité à régler pour votre enfant"
+    },
+    "application_approved": {
+      "title": "Félicitations ! Vous êtes admis(e) à {{school}}",
+      "body": "Votre candidature a été acceptée. Consultez vos e-mails pour connaître les prochaines étapes.",
+      "body_tuition": "Votre candidature a été acceptée. Consultez vos e-mails pour connaître les prochaines étapes, et votre page Frais de scolarité pour ce qui est à régler."
+    },
+    "application_fee_paid": {
+      "title": "Frais de candidature payés",
+      "body": "Un candidat a payé ses frais de candidature. La candidature est prête à être examinée."
+    },
+    "application_received": {
+      "title": "Nouvelle candidature reçue",
+      "body": "{{name}} a postulé dans votre école"
+    },
+    "application_status": {
+      "title": "Statut de candidature mis à jour",
+      "body": "Le statut de votre candidature est maintenant : {{status}}"
+    },
+    "certificate": {
+      "title": "Vous avez obtenu un certificat",
+      "body": "Votre « {{certificate}} » pour {{name}} est prêt à être consulté et téléchargé."
+    },
+    "reminder": {
+      "title": "Rappel"
+    },
+    "school_created": {
+      "title": "Nouvelle école créée",
+      "body": "{{school}} vient d'être créée par {{creator}}.",
+      "body_unknown": "{{school}} vient d'être créée par un utilisateur inconnu."
+    },
+    "domain_request": {
+      "title": "Nouvelle demande de domaine personnalisé",
+      "body": "{{school}} demande à connecter {{domain}}"
+    },
+    "domain_approved": {
+      "title": "Votre domaine personnalisé est prêt à être vérifié",
+      "body": "{{domain}} a été approuvé. Allez dans Paramètres -> Image de marque -> Domaine personnalisé pour ajouter les enregistrements DNS et terminer la connexion."
+    },
+    "ownership": {
+      "title": "Propriété de l'école transférée",
+      "body_new": "Vous êtes désormais propriétaire de {{school}}.",
+      "body_old": "Vous avez transféré la propriété de {{school}} à {{name}}."
+    },
+    "school_deletion": {
+      "title": "Demande de suppression d'école",
+      "body": "L'école « {{school}} » a envoyé une demande de suppression."
+    },
+    "test_mode": {
+      "title": "Mode test activé pour votre compte",
+      "body": "Un administrateur a activé le mode test pour vous — utilisez « Changer de profil » pour essayer d'autres vues de compte."
+    },
+    "chat_message": {
+      "title": "Nouveau message de {{name}}"
+    },
+    "school_request": {
+      "title": "Nouvelle demande d'école",
+      "body": "{{name}} ({{email}}) a demandé une nouvelle école : « {{school}} ».",
+      "body_no_email": "{{name}} (aucun e-mail enregistré) a demandé une nouvelle école : « {{school}} »."
+    },
+    "school_request_approved": {
+      "title": "Votre école a été approuvée !",
+      "body": "« {{school}} » est prête. Vous en êtes maintenant l'administrateur — connectez-vous pour commencer.",
+      "body_setup": "« {{school}} » est prête et vous en êtes l'administrateur. Connectez-vous pour la configurer : logo et couleurs, langue, programmes, périodes, admissions, puis invitez vos enseignants, élèves et parents."
+    },
+    "school_request_rejected": {
+      "title": "Votre demande d'école n'a pas été approuvée",
+      "body": "Votre demande pour « {{school}} » a été refusée.",
+      "body_notes": "Votre demande pour « {{school}} » a été refusée : {{notes}}"
+    },
+    "program_enrolled": {
+      "title": "Vous avez été ajouté(e) à un programme",
+      "body": "Vous avez été ajouté(e) au programme {{program}} et inscrit(e) à ses cours.",
+      "body_unnamed": "Vous avez été ajouté(e) à un programme et inscrit(e) à ses cours."
+    },
+    "program_deleted": {
+      "title": "Un programme a été supprimé",
+      "body": "{{actor}} a supprimé le programme {{program}}. Il se trouve dans Programmes supprimés et sera définitivement supprimé le {{date}}, sauf si un administrateur le restaure."
+    },
+    "program_restored": {
+      "title": "Un programme a été restauré",
+      "body": "{{actor}} a restauré le programme {{program}}. Ses élèves et enseignants y ont de nouveau accès."
+    },
+    "resource": {
+      "title": "Nouvelle ressource dans {{course}}",
+      "body": "{{resource}} a été ajouté"
+    },
+    "forum": {
+      "new_comment": "Nouveau commentaire sur : {{topic}}",
+      "mentioned_topic": "Vous avez été mentionné(e) dans : {{topic}}",
+      "mentioned_comment": "Vous avez été mentionné(e) dans un commentaire sur : {{topic}}",
+      "reacted_topic": "Quelqu'un a réagi à votre sujet : {{topic}}",
+      "reacted_comment": "Quelqu'un a réagi à votre commentaire"
+    },
+    "assignment_published": {
+      "title": "Nouveau devoir",
+      "body": "Un nouveau devoir, « {{title}} », a été publié."
+    },
+    "quiz_published": {
+      "title": "Nouveau quiz",
+      "body": "Le quiz « {{title}} » est maintenant ouvert."
+    },
+    "live_class_started": {
+      "title": "Cours en direct commencé",
+      "body": "Le cours en direct de {{course}} a commencé. Cliquez pour rejoindre."
+    },
+    "live_class_scheduled": {
+      "title": "Cours en direct programmé",
+      "body": "Cours en direct programmé pour le {{date}}"
+    },
+    "transcript": {
+      "title": "Relevé de notes disponible",
+      "title_semester": "Relevé de notes disponible - {{semester}}",
+      "body": "Votre relevé de notes du semestre est maintenant disponible."
+    },
+    "extension": {
+      "title": "Délai accordé : {{title}}",
+      "body": "Votre nouvelle date limite est le {{date}}.",
+      "body_waived": "Votre nouvelle date limite est le {{date}}. La pénalité de retard est levée."
+    },
+    "quiz_scores_released": {
+      "title": "Résultats du quiz publiés : {{title}}",
+      "body": "Les résultats de ce quiz sont maintenant disponibles."
+    },
+    "quiz_completed": {
+      "title": "Quiz terminé : {{title}}",
+      "title_untitled": "Quiz terminé",
+      "body": "Score : {{earned}} / {{total}} ({{percent}})."
+    },
+    "announcement": {
+      "title": "Nouvelle annonce : {{title}}",
+      "title_course": "Nouvelle annonce dans {{course}} : {{title}}"
+    },
+    "grade": {
+      "title": "Noté : {{title}}",
+      "title_untitled": "Devoir noté",
+      "score": "Note : {{score}}",
+      "score_points": "Note : {{score}} / {{points}}",
+      "penalty": "(pénalité de retard de {{percent}} % incluse)",
+      "feedback": "Votre enseignant a laissé un commentaire."
+    },
+    "attendance_alert": {
+      "below_threshold": {
+        "title": "Alerte d'assiduité : {{name}}",
+        "body": "L'assiduité de {{name}} en {{course}} est de {{value}} %, sous l'objectif de {{target}} % de l'école."
+      },
+      "consecutive_absences": {
+        "title": "Alerte d'assiduité : {{name}}",
+        "body": "{{name}} a manqué {{value}} séances d'affilée en {{course}}."
+      }
+    }
+  },
+  "zelle": {
+    "admin_reported": {
+      "title": "Paiement Zelle à confirmer : {{amount}}",
+      "body": "{{payer}} indique avoir envoyé {{amount}} par Zelle pour les frais de scolarité, avec le code {{memo}} en mémo. Vérifiez votre banque, puis confirmez-le ou indiquez qu'il n'a pas été reçu dans Comptabilité.",
+      "body_parent": "{{payer}} indique avoir envoyé {{amount}} par Zelle pour les frais de scolarité de {{student}}, avec le code {{memo}} en mémo. Vérifiez votre banque, puis confirmez-le ou indiquez qu'il n'a pas été reçu dans Comptabilité.",
+      "body_fee": "{{payer}} indique avoir envoyé les frais de candidature de {{amount}} par Zelle, avec le code {{memo}} en mémo. Vérifiez votre banque, puis confirmez-le ou indiquez qu'il n'a pas été reçu dans Comptabilité."
+    },
+    "payer_confirmed": {
+      "title": "Paiement Zelle confirmé : {{amount}}",
+      "body_child": "L'établissement a confirmé votre paiement Zelle de {{amount}} pour {{student}} (code {{memo}}). Le reçu est disponible.",
+      "body_fee": "L'établissement a confirmé votre paiement Zelle de {{amount}} pour les frais de candidature (code {{memo}}). Votre candidature peut maintenant être examinée."
+    },
+    "payer_rejected": {
+      "title": "Paiement Zelle non reçu",
+      "body": "{{school}} n'a pas trouvé votre paiement Zelle de {{amount}} (code {{memo}}). Motif : {{reason}} Si vous l'avez bien envoyé, vérifiez l'application de votre banque et contactez l'établissement."
+    },
+    "payer_reopened": {
+      "title": "Paiement Zelle de nouveau en vérification : {{amount}}",
+      "body": "{{school}} a remis votre paiement Zelle de {{amount}} (code {{memo}}) en « en attente de confirmation par l'école ». Motif : {{reason}} Vous n'avez pas besoin de l'envoyer à nouveau."
+    }
+  }
+}

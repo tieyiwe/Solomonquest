@@ -1,0 +1,12 @@
+# Reviewed exceptions for scripts/tenant-check.mjs. One per line:
+#   <file>:<rule>:<flagged expression, as the check prints it>   # why it is right
+# Keep this short: prefer src/lib/tenant.ts (schoolRoleOf, otherSchoolsOf, callerHasSchoolRole).
+
+src/routes/users.ts:profile-school:target.school_id === req.schoolId   # DELETE /users/:id: someone not active here is only removed from this school (never purged); access was decided by schoolRoleOf above
+src/routes/users.ts:profile-school:targetProfile.school_id === req.schoolId   # PATCH /users/:id/role: picks the row to change (active role on the profile vs this school's membership); access by schoolRoleOf
+src/routes/admissions.ts:profile-school:applicant.school_id !== app.school_id   # account link: only for an account still active in the school that admitted it (a sign-in or set-up link for how the account is NOW)
+src/routes/admissions.ts:profile-role:applicant.role === "student"   # set-up link only for a student account, and only with otherSchoolsOf() empty
+src/routes/transcript-shares.ts:profile-role:student.role !== "student"   # super admin branch only (not scoped to a school); school admins use schoolRoleOf
+src/lib/parentDigest.ts:profile-role:p.role === "parent"   # digest recipients: the child's linked parent accounts; which children and courses are in it is decided by schoolRolesOf
+src/lib/priorGrades.ts:profile-role:p.role === "student"   # studentSchoolIds(): the active profile school counts as a membership, then every student membership is added (the same rule as schoolRoleOf)
+src/routes/admin-activity.ts:other-school:GET /admin/activity   # the school is the caller's own (req.schoolId); only a super admin may pick another one

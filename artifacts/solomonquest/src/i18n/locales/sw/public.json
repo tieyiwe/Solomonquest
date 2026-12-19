@@ -1,0 +1,308 @@
+{
+  "cta": {
+    "createSchool": "Unda shule yako",
+    "joinSchool": "Jiunge na shule yako",
+    "signIn": "Ingia",
+    "goToDashboard": "Nenda kwenye dashibodi",
+    "verifyCertificate": "Thibitisha cheti",
+    "backToHome": "Rudi mwanzo"
+  },
+  "nav": {
+    "features": "Inachofanya",
+    "roles": "Ni kwa nani",
+    "trust": "Uaminifu",
+    "faq": "Maswali",
+    "help": "Msaada",
+    "main": "Kuu",
+    "mobile": "Menyu ya simu",
+    "footer": "Sehemu ya chini",
+    "home": "Mwanzo wa SolomonQuest",
+    "skipToContent": "Ruka hadi maudhui",
+    "openMenu": "Fungua menyu",
+    "closeMenu": "Funga menyu"
+  },
+  "footer": {
+    "tagline": "Mahali pamoja pa kuendesha shule: udahili, ufundishaji, kumbukumbu, ada na mawasiliano na familia, kwa jina la shule yenyewe.",
+    "byline": "Jukwaa la Harvest School of Ministries and Missions (HSMM).",
+    "start": "Anza",
+    "checkRecord": "Kagua kumbukumbu",
+    "viewTranscript": "Tazama nakala ya matokeo yako",
+    "support": "Msaada",
+    "helpCenter": "Kituo cha msaada",
+    "poweredBy": "Inaendeshwa na TIBLOGICS",
+    "appearance": "Mwonekano",
+    "light": "Mwanga",
+    "dark": "Giza",
+    "system": "Mfumo"
+  },
+  "seo": {
+    "defaultDescription": "SolomonQuest — Jukwaa la kisasa la kujifunzia kwa shule. Kozi, majaribio, gumzo na zaidi."
+  },
+  "illustration": {
+    "label": "Mchoro wa dashibodi ya shule katika SolomonQuest",
+    "caption": "Mfano wa mwonekano wa msimamizi: maombi pamoja na hali zake, chati ya alama na maendeleo ya ada, pamoja na beji ya cheti kilichothibitishwa.",
+    "approved": "Yamekubaliwa",
+    "inReview": "Yanakaguliwa",
+    "new": "Mapya",
+    "admissions": "Udahili",
+    "applications": "Maombi ya muhula huu",
+    "fallTerm": "Muhula wa tatu",
+    "gradebook": "Alama",
+    "tuition": "Ada",
+    "receiptSent": "Risiti imetumwa",
+    "certificateVerified": "Cheti kimethibitishwa"
+  },
+  "home": {
+    "metaTitle": "Jukwaa la shule",
+    "metaDescription": "SolomonQuest inaleta pamoja udahili, kozi, alama, ada na mawasiliano na familia mahali pamoja, kwa jina la shule yako.",
+    "hero": {
+      "eyebrow": "Jukwaa la shule",
+      "title": "Shule yako yote, mahali pamoja <em>patulivu</em>.",
+      "lead": "SolomonQuest inaleta pamoja udahili, kozi, alama, ada na mawasiliano na familia, kwa jina la shule yako. Viongozi, walimu, wanafunzi na wazazi kila mmoja anaona kinachomhusu, na si zaidi.",
+      "haveAccount": "Tayari una akaunti? <link>Ingia</link>"
+    },
+    "glance": {
+      "label": "Kwa ufupi",
+      "roles": {
+        "title": "Ufikiaji kwa jukumu",
+        "body": "Wasimamizi, walimu, wanafunzi, wazazi"
+      },
+      "separate": {
+        "title": "Kila shule peke yake",
+        "body": "Hakuna shule inayoona kumbukumbu za nyingine"
+      },
+      "encrypted": {
+        "title": "Imesimbwa njiani",
+        "body": "HTTPS kwenye kila ukurasa"
+      },
+      "verifiable": {
+        "title": "Vyeti vinavyothibitishika",
+        "body": "Hukaguliwa mtandaoni kwa namba"
+      }
+    },
+    "features": {
+      "eyebrow": "Inachofanya",
+      "title": "Kila kitu shule inachohitaji, kuanzia ombi la kwanza hadi cheti cha mwisho.",
+      "lead": "Hakuna tena mchanganyiko wa majedwali, viungo vya malipo na magrupu ya gumzo. Mfumo mmoja unaowajua wanafunzi wako, kozi zako na fedha zako.",
+      "admissions": {
+        "title": "Udahili",
+        "body": "Fomu ya maombi mtandaoni unayoiunda mwenyewe, bei za programu zinazoonekana wazi, na ada ya maombi ya hiari inayolipwa kupitia Stripe kwenye akaunti ya shule yako."
+      },
+      "courses": {
+        "title": "Kozi na ufundishaji",
+        "body": "Masomo, kazi, majaribio yenye benki za maswali, mahudhurio na madarasa ya video mubashara, yakipangwa kwa programu na muhula."
+      },
+      "grades": {
+        "title": "Alama na kumbukumbu",
+        "body": "Daftari la alama kwa walimu, nakala za matokeo kwa wanafunzi, na vyeti vyenye namba ambayo mtu yeyote anaweza kuikagua mtandaoni."
+      },
+      "tuition": {
+        "title": "Ada",
+        "body": "Rekodi malipo kamili au kwa awamu, tuma risiti na wakumbushe wazazi salio, ukiwa na au bila malipo ya kadi mtandaoni."
+      },
+      "community": {
+        "title": "Jumuiya",
+        "body": "Matangazo, gumzo, jukwaa la majadiliano na ujumbe wa moja kwa moja, ili mazungumzo kuhusu kujifunza yabaki mahali pamoja."
+      },
+      "brand": {
+        "title": "Jina lako, mwonekano wako",
+        "body": "Nembo na rangi zako ndani ya programu, na ukurasa wa umma wenye fonti na programu zako kwenye solomonquest.com/shule-yako."
+      }
+    },
+    "roles": {
+      "eyebrow": "Ni kwa ajili ya nani",
+      "title": "Shule moja, mionekano minne. Kila mmoja uko wazi.",
+      "lead": "Kila mtu anaingia kwenye shule ileile, na kila mmoja anaona zana za sehemu yake.",
+      "leaders": {
+        "who": "Viongozi wa shule",
+        "lead": "Ione shule nzima na uiendeshe ukiwa mahali pamoja.",
+        "p1": "Kagua maombi na uyakubali kwa barua pepe ya kukaribisha",
+        "p2": "Weka programu, mihula, kozi na wafanyakazi",
+        "p3": "Fuatilia ada, risiti na hesabu za shule",
+        "p4": "Alika watu mmoja mmoja au uwaingize kwa wingi"
+      },
+      "teachers": {
+        "who": "Walimu",
+        "lead": "Tumia muda kufundisha, si kwenye makaratasi.",
+        "p1": "Chapisha masomo, kazi na majaribio",
+        "p2": "Toa alama kwenye daftari moja na utoe maoni",
+        "p3": "Chukua mahudhurio na ufundishe madarasa mubashara",
+        "p4": "Tuma ujumbe kwa wanafunzi na uchapishe matangazo"
+      },
+      "students": {
+        "who": "Wanafunzi",
+        "lead": "Jua daima kinachofuata na unavyoendelea.",
+        "p1": "Kozi, tarehe za mwisho na alama mahali pamoja",
+        "p2": "Wasilisha kazi na ufanye majaribio mtandaoni",
+        "p3": "Nakala ya matokeo na vyeti vyako, tayari kushiriki",
+        "p4": "Omba kujiunga na shule na ulipe ada mtandaoni"
+      },
+      "parents": {
+        "who": "Wazazi",
+        "lead": "Kaa karibu na maendeleo ya mtoto wako.",
+        "p1": "Mwonekano wa mzazi wa alama na ripoti za maendeleo",
+        "p2": "Salio la ada na risiti",
+        "p3": "Taarifa za maendeleo kwa barua pepe, shule ikiziwasha",
+        "p4": "Watoto wako wote waliounganishwa kwa kuingia mara moja"
+      }
+    },
+    "trust": {
+      "eyebrow": "Je, ninaweza kuiamini?",
+      "title": "Kumbukumbu za wanafunzi zinastahili makao salama.",
+      "lead": "Alama, malipo na taarifa binafsi ni miongoni mwa mambo ya siri zaidi ambayo shule inahifadhi. Hivi ndivyo SolomonQuest inavyozitunza.",
+      "separate": {
+        "title": "Data ya kila shule inabaki peke yake",
+        "body": "Kila shule ina nafasi yake. Watu wa shule moja hawawezi kuona wanafunzi, kozi au kumbukumbu za shule nyingine."
+      },
+      "roles": {
+        "title": "Watu wanaona kile jukumu lao linaruhusu",
+        "body": "Wasimamizi, walimu, wanafunzi na wazazi kila mmoja ana mwonekano wake. Mzazi anaona watoto wake; mwanafunzi anaona kazi yake."
+      },
+      "encrypted": {
+        "title": "Miunganisho iliyosimbwa",
+        "body": "Kila ukurasa na kila kuingia hupitia HTTPS. Malipo ya kadi hupitia Stripe Checkout, hivyo namba za kadi hazipiti kamwe kwenye SolomonQuest."
+      },
+      "records": {
+        "title": "Kumbukumbu ambazo wengine wanaweza kuziamini",
+        "body": "Kila cheti kina namba ambayo mtu yeyote, kama mwajiri au shule nyingine, anaweza kuikagua kwenye ukurasa wetu wa uthibitishaji."
+      }
+    },
+    "start": {
+      "eyebrow": "Jinsi ya kuanza",
+      "title": "Hatua tatu hadi makao mapya ya shule yako.",
+      "stepLabel": "Hatua ya {{n}}:",
+      "tell": {
+        "title": "Tueleze kuhusu shule yako",
+        "body": "Fungua akaunti na utume ombi fupi lenye jina la shule yako na lengo lake."
+      },
+      "review": {
+        "title": "Tunalikagua",
+        "body": "Msimamizi wa jukwaa hukagua kila shule mpya kabla haijaanza kutumika. Utajibiwa kwa barua pepe."
+      },
+      "make": {
+        "title": "Ifanye iwe yako",
+        "body": "Ongeza nembo na rangi zako, weka programu na kozi, kisha uwaalike wafanyakazi, wanafunzi na wazazi."
+      },
+      "joinTitle": "Unajiunga na shule badala yake?",
+      "joinBody": "Tumia kiungo cha mwaliko ambacho shule yako ilikutumia kwa barua pepe, au tafuta shule yako na ufungue akaunti."
+    },
+    "schools": {
+      "eyebrow": "Shule",
+      "title": "Shule zilizo kwenye SolomonQuest",
+      "lead": "Tembelea ukurasa wa shule kuona programu zake na kutuma ombi.",
+      "cardSub": "Programu na maombi",
+      "emptyTitle": "Bado hakuna shule zilizoorodheshwa",
+      "emptyBody": "Shule zinazochapisha ukurasa wa umma zitaonekana hapa."
+    },
+    "faq": {
+      "eyebrow": "Maswali",
+      "title": "Maswali mazuri, majibu ya wazi.",
+      "lead": "Una jambo jingine? <link>Kituo cha msaada</link> kina miongozo ya hatua kwa hatua kwa kila jukumu.",
+      "who": {
+        "q": "SolomonQuest ni kwa ajili ya nani?",
+        "a": "Kwa shule yoyote inayotaka mahali pamoja pa udahili, ufundishaji, kumbukumbu, ada na mawasiliano: kuanzia shule ndogo ya huduma au chuo cha mafunzo hadi shule ya msingi au sekondari."
+      },
+      "start": {
+        "q": "Nitaanzishaje shule?",
+        "a": "Fungua akaunti, kisha utume ombi lenye jina la shule yako. Msimamizi wa jukwaa hukagua kila shule mpya kabla haijaanza kutumika, na utaarifiwa kwa barua pepe shule yako ikiwa tayari."
+      },
+      "join": {
+        "q": "Mimi ni mwanafunzi, mwalimu au mzazi. Nitaingiaje?",
+        "a": "Watu wengi hujiunga kupitia kiungo cha mwaliko ambacho shule yao hutuma kwa barua pepe. Wanafunzi wanaweza pia kutafuta shule yao kwenye ukurasa wa \"Jiunge na shule yako\" na kufungua akaunti hapo."
+      },
+      "records": {
+        "q": "Nani anaweza kuona kumbukumbu za wanafunzi?",
+        "a": "Watu wa shule hiyo tu, na kile tu jukumu lao linaruhusu: wafanyakazi wa shule, mwanafunzi mwenyewe, na wazazi walioungwa na mwanafunzi huyo. Shule haziwezi kuona data za shule nyingine."
+      },
+      "payments": {
+        "q": "Malipo yanashughulikiwaje?",
+        "a": "Ada za maombi na malipo ya ada mtandaoni hupitia Stripe, moja kwa moja kwenye akaunti ya Stripe ya shule yenyewe. Shule zinaweza pia kurekodi malipo ya taslimu, ya benki au ya pesa kwa simu, na kutuma risiti, bila Stripe."
+      },
+      "brand": {
+        "q": "Je, shule yetu inaweza kutumia jina na rangi zake?",
+        "a": "Ndiyo. Shule yako inapata ukurasa wa umma wenye nembo, rangi, fonti, programu na fomu ya maombi, na programu yenyewe inachukua rangi zako kwa wafanyakazi na wanafunzi wako."
+      },
+      "verify": {
+        "q": "Mtu anawezaje kuhakikisha kuwa cheti ni halali?",
+        "a": "Kila cheti kina namba ya kipekee. Mtu yeyote anaweza kuiingiza kwenye ukurasa wa uthibitishaji kuona kilitolewa kwa nani, na shule gani, na kama bado ni halali."
+      },
+      "maker": {
+        "q": "Nani anatengeneza SolomonQuest?",
+        "a": "SolomonQuest ni jukwaa la Harvest School of Ministries and Missions (HSMM), lililojengwa na kuendeshwa pamoja na TIBLOGICS."
+      }
+    },
+    "about": {
+      "eyebrow": "Kuhusu",
+      "title": "Imetengenezwa na shule, kwa ajili ya shule.",
+      "body": "SolomonQuest ni jukwaa la Harvest School of Ministries and Missions (HSMM), ambayo huendesha kozi na udahili wake yenyewe juu yake. Limepewa jina la Sulemani, aliyeomba hekima:",
+      "quote": "“Bora hekima, basi jipatie hekima.”",
+      "reference": "(Mithali 4:7)",
+      "visitHsmm": "Tembelea HSMM kwenye SolomonQuest"
+    },
+    "closing": {
+      "eyebrow": "Anza",
+      "title": "Ipe shule yako makao inayostahili.",
+      "lead": "Tuma ombi lako leo. Likishakubaliwa, unaweza kuongeza utambulisho, programu na watu wako kwa kasi yako mwenyewe."
+    }
+  },
+  "slides": {
+    "label": "SolomonQuest inavyoonekana",
+    "choose": "Chagua slaidi",
+    "previous": "Slaidi iliyotangulia",
+    "next": "Slaidi inayofuata",
+    "position": "Slaidi {{n}} kati ya {{total}}: {{name}}",
+    "names": {
+      "dashboard": "Dashibodi ya udahili",
+      "attendance": "Mahudhurio ya mwalimu",
+      "phone": "Mwanafunzi kwenye simu"
+    },
+    "hsmm": {
+      "label": "SolomonQuest kutoka Harvest School of Ministries and Missions",
+      "eyebrow": "Imetengenezwa na shule",
+      "body": "HSMM ilitengeneza SolomonQuest na huitumia kila siku kwa udahili, kozi, nakala za alama na ada zake yenyewe.",
+      "admissions": "Udahili",
+      "courses": "Kozi",
+      "transcripts": "Nakala za alama",
+      "tuition": "Ada ya masomo",
+      "byline": "Jukwaa la HSMM",
+      "visit": "Tembelea HSMM"
+    },
+    "attendance": {
+      "label": "Mchoro wa mwalimu akichukua mahudhurio",
+      "eyebrow": "Mahudhurio",
+      "title": "Mahudhurio ya leo",
+      "live": "Darasa la moja kwa moja",
+      "present": "Yupo",
+      "late": "Amechelewa",
+      "absent": "Hayupo",
+      "joined": "Alijiunga na simu saa {{time}}",
+      "checkedIn": "Aliingia saa {{time}}",
+      "notMarked": "Bado hajawekwa alama",
+      "atRisk": "Mahudhurio yanaingia kwenye orodha ya walio hatarini kiotomatiki"
+    },
+    "phone": {
+      "label": "Mchoro wa programu ya mwanafunzi kwenye simu",
+      "eyebrow": "Mwanafunzi",
+      "upNext": "Inayofuata",
+      "dueTomorrow": "Inatakiwa kesho",
+      "dueFriday": "Inatakiwa Ijumaa",
+      "handIn": "Wasilisha",
+      "payZelle": "Lipa kwa Zelle",
+      "copy": "Nakili"
+    },
+    "school": {
+      "label": "Shule maalum: {{name}}",
+      "eyebrow": "Kwenye SolomonQuest",
+      "new": "Mpya",
+      "fallback": "Udahili, kozi na mawasiliano na familia mahali pamoja.",
+      "applyOnline": "Omba na usome mtandaoni",
+      "visit": "Tembelea shule"
+    },
+    "moreSchools": {
+      "label": "Shule zaidi kwenye SolomonQuest",
+      "eyebrow": "Shule",
+      "title": "Na shule {{count}} zaidi",
+      "seeAll": "Tazama shule zote"
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "sidebar": "Barre latérale",
+  "sidebarDescription": "Affiche la barre latérale mobile.",
+  "toggleSidebar": "Afficher/masquer la barre latérale",
+  "loading": "Chargement",
+  "previousSlide": "Diapositive précédente",
+  "nextSlide": "Diapositive suivante",
+  "breadcrumb": "fil d'Ariane",
+  "more": "Plus",
+  "pagination": "pagination",
+  "previousPage": "Aller à la page précédente",
+  "nextPage": "Aller à la page suivante",
+  "morePages": "Plus de pages",
+  "lib": {
+    "notSignedIn": "Non connecté",
+    "schoolNotLinked": "Cette école n'est pas encore liée",
+    "savedLoginExpired": "Votre connexion enregistrée pour cette école a expiré. Veuillez vous reconnecter.",
+    "invalidCredentials": "E-mail ou mot de passe incorrect",
+    "accountDetailsFailed": "Impossible de charger les informations du compte",
+    "joinFailed": "Impossible de rejoindre l'école ({{status}})",
+    "acceptInviteFailed": "Impossible d'accepter l'invitation ({{status}})",
+    "requestFailed": "La requête a échoué ({{status}})"
+  },
+  "pwa": {
+    "updatesAvailable": "De nouvelles mises à jour sont disponibles",
+    "refresh": "Actualiser",
+    "updated": "Mis à jour"
+  },
+  "branding": {
+    "primaryLightened": "La couleur principale a été éclaircie en {{color}} en mode sombre pour que les boutons et liens restent lisibles.",
+    "primaryDarkened": "La couleur principale a été assombrie en {{color}} en mode clair pour que les boutons et liens restent lisibles.",
+    "accentAdjusted": "La couleur d'accent a été ajustée en {{color}} pour que le texte reste lisible."
+  }
+}
