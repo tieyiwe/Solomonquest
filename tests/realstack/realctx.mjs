@@ -1,0 +1,92 @@
+// Builds the scenario ctx (call/check/expect/ok/show/seed/db/emails/...) on the real stack.
+import fs from "node:fs";
+import path from "node:path";
+import { HERE, db, applySeed, makeG, tokenFor, translatePath, toDb, fromDb, seedWarnings, A, sql } from "./harness.mjs";
+import { SERVICE_KEY, ANON_KEY } from "./keys.mjs";
+import { startGateway, gw } from "./gateway.mjs";
+import { GW_PORT_BASE } from "./config.mjs";
+
+export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name = "suite", afterSeed = null }) {
+  const GW_PORT = GW_PORT_BASE + Math.floor(Math.random() * 800);
+  const gwServer = startGateway(GW_PORT);
+  process.env.SUPABASE_URL = `http://127.0.0.1:${GW_PORT}`;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_KEY;
+  process.env.SUPABASE_ANON_KEY = ANON_KEY;
+  process.env.ALLOWED_ORIGINS ??= "http://localhost:3000";
+  process.env.SMTP_HOST = "smtp.test"; process.env.SMTP_USER = "u"; process.env.SMTP_PASS = "p";
+  process.env.APP_URL ??= "https://app.test";
+  process.env.CRON_SECRET ??= "cron-secret-test";
+  process.env.APP_LOG ??= path.join(HERE, `logs/${name}.app.log`);
+  fs.mkdirSync(path.join(HERE, "logs"), { recursive: true });
+  fs.writeFileSync(process.env.APP_LOG, "");
+  const mod = await import(process.env.APP_OUT || path.join(HERE, "out/app.mjs"));
+  const app = mod.app;
+  const emails = (globalThis.__emails ??= []);
+  const G = makeG(gw);
+  globalThis.__fake = G;
+  const schemaErrors = [];
+  const server = app.listen(0);
+  server.keepAliveTimeout = 120000; // the sync psql proxy can block the loop; don't let idle sockets race-close
+  const base = `http://127.0.0.1:${server.address().port}/api`;
+
+  const seen = new Set();
+  function seed(extra) {
+    for (const id of seen) mod.invalidateCachedProfile(id);
+    seen.clear();
+    mod.invalidateSchoolCaches();
+    emails.length = 0; gw.storageLog.length = 0; gw.generatedLinks.length = 0; gw.generateLinkFails = false;
+    applySeed(seedObject(extra));
+    afterSeed?.();
+  }
+  let ipSeq = 1;
+  const serverErrors = [];
+  async function call(method, p, user, body, extraHeaders = {}) {
+    const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+    const headers = { "X-Forwarded-For": `10.9.${Math.floor(ipSeq / 250)}.${ipSeq % 250}`, ...extraHeaders };
+    if (user) {
+      const raw = String(user);
+      headers.Authorization = `Bearer ${tokenFor(raw)}`;
+      seen.add(A.toU.get(raw) ?? raw);
+    }
+    if (body && !isForm) headers["Content-Type"] = "application/json";
+    const r = await fetch(base + translatePath(p), { method, headers, body: body ? (isForm ? body : JSON.stringify(toDb(body))) : undefined });
+    const text = await r.text();
+    let json = null;
+    try { json = fromDb(JSON.parse(text)); } catch {}
+    // fire-and-forget side effects (notifications, audit log) land a few ms after the response
+    if (method !== "GET") await new Promise((res) => setTimeout(res, Number(process.env.POST_SETTLE_MS ?? 80)));
+    if (r.status >= 500) serverErrors.push(`${method} ${p} -> ${r.status} ${text.slice(0, 200)}`);
+    return { status: r.status, json, text: fromDb(text), headers: r.headers };
+  }
+  async function callText(method, p, user) { const r = await call(method, p, user); return { status: r.status, text: r.text, type: r.headers.get("content-type") }; }
+  const settle = (ms = 250) => new Promise((r) => setTimeout(r, ms));
+  const results = [];
+  async function check(nm, fn) {
+    if (filter && !nm.includes(filter)) return;
+    try { seed(); } catch (e) { results.push(["FAIL", `${nm}: SEED ERROR ${e.message}`]); return; }
+    ipSeq++;
+    serverErrors.length = 0;
+    try {
+      await fn();
+      await settle();
+      results.push(["ok  ", nm + (serverErrors.length ? `  [5xx seen: ${serverErrors.join(" | ")}]` : "")]);
+    } catch (e) {
+      results.push(["FAIL", `${nm}: ${e.message}${serverErrors.length ? `  [5xx: ${serverErrors.join(" | ")}]` : ""}`]);
+    }
+  }
+  const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
+  const show = (r) => `${r.status} ${JSON.stringify(r.json)?.slice(0, 300)}`;
+  const ok = (r, what, code) => { expect(code ? r.status === code : r.status < 300, `${what}: ${show(r)}`); return r.json; };
+  const DAY = 86400000;
+  const iso = (ms) => new Date(Date.now() + ms).toISOString();
+  function finish() {
+    server.close(); gwServer.close();
+    for (const [s, n] of results) console.log(s, n);
+    const failed = results.filter((r) => r[0] === "FAIL").length;
+    const warn = [...new Set(seedWarnings)];
+    if (warn.length) console.log("\nseed warnings:\n  " + warn.slice(0, 40).join("\n  "));
+    console.log(`\n${results.length - failed}/${results.length} passed`);
+    return failed;
+  }
+  return { callText, call, check, expect, ok, show, seed, db, iso, DAY, settle, emails, storageLog: gw.storageLog, schemaErrors, results, G, F: G, finish, base, sql, A, createAssignment: (u, c, b) => call("POST", `/courses/${c}/assignments`, u, b) };
+}

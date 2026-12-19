@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { recipientLocale, t } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
 
 const router: IRouter = Router();
 

@@ -1,0 +1,106 @@
+name: checks
+
+# Every push and pull request: build, typecheck (no new errors), the
+# repository checks, the tenant and unused-route checks, and the real-stack
+# security suites (Postgres 16 + PostgREST + the real API). See tests/README.md.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+  PNPM_VERSION: "10.28.0"
+  POSTGREST_VERSION: "12.2.3"
+
+jobs:
+  build-and-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build the shared libraries
+        run: npx tsc -b lib/api-client-react lib/api-zod
+      - name: Typecheck (fails only if the error count rises above the baseline)
+        run: node scripts/typecheck-baseline.mjs
+      - name: Build
+        run: pnpm run build
+      - name: i18n, help, SOP and video-link checks
+        run: |
+          (cd artifacts/api-server && node scripts/i18n-check.mjs && node scripts/sop-check.mjs)
+          (cd artifacts/solomonquest && node scripts/i18n-check.mjs && node scripts/help-i18n-check.mjs && node scripts/video-url-check.mjs)
+      - name: Every migration object is checked by verify-migrations.sql
+        run: node scripts/verify-coverage-check.mjs
+      - name: Tenant check (a person's school comes from memberships, not the profile row)
+        run: node artifacts/api-server/scripts/tenant-check.mjs
+      - name: No unused API routes
+        run: node artifacts/api-server/scripts/unused-routes-check.mjs
+
+  security-suites:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      RS_DB: sq_realstack
+      POSTGREST_BIN: ${{ github.workspace }}/.postgrest/postgrest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: psql
+        run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+      - name: PostgREST ${{ env.POSTGREST_VERSION }}
+        run: |
+          mkdir -p .postgrest
+          curl -fsSL -o .postgrest/postgrest.tar.xz \
+            "https://github.com/PostgREST/postgrest/releases/download/v${POSTGREST_VERSION}/postgrest-v${POSTGREST_VERSION}-linux-static-x64.tar.xz"
+          tar -xJf .postgrest/postgrest.tar.xz -C .postgrest
+          .postgrest/postgrest --version | grep -q "PostgREST ${POSTGREST_VERSION}"
+      - name: Real-stack security suites
+        run: pnpm test:security
+      - name: Logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: realstack-logs
+          path: tests/realstack/logs/
+          retention-days: 7

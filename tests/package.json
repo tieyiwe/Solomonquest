@@ -1,0 +1,13 @@
+{
+  "name": "@workspace/tests",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Real-stack security suites (Postgres + PostgREST + the real API). See tests/README.md.",
+  "scripts": {
+    "test:security": "bash realstack/run.sh"
+  },
+  "devDependencies": {
+    "pg": "8.13.1"
+  }
+}

@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Real-stack security suites: a fresh Postgres database with every migration,
+# real PostgREST, and the real API (built from this checkout) in-process.
+#
+#   pnpm test:security                       everything (from the repo root)
+#   tests/realstack/run.sh rc tenant         some suites
+#   RS_SKIP_SETUP=1 tests/realstack/run.sh   reuse the database from the last run
+#
+# Needs: psql, a Postgres 16 cluster (PGHOST/PGPORT/PGUSER/PGPASSWORD), the
+# PostgREST binary (POSTGREST_BIN, default `postgrest` on PATH; CI downloads
+# a pinned release), `pnpm install` done. See tests/README.md.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+REPO=$(cd "$HERE/../.." && pwd)
+cd "$HERE"
+export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postgres}
+export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-54721}
+export API_ROOT="$REPO/artifacts/api-server"
+POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
+ALL="rc join delete-users delete-errors rls attacks tenant"
+SUITES=${*:-$ALL}
+mkdir -p logs out
+
+if ! command -v psql >/dev/null; then echo "psql not found"; exit 1; fi
+if ! command -v "$POSTGREST_BIN" >/dev/null && [ ! -x "$POSTGREST_BIN" ]; then echo "PostgREST not found (set POSTGREST_BIN)"; exit 1; fi
+
+if [ -z "${RS_SKIP_SETUP:-}" ]; then
+  ./setup-db.sh || { echo "database setup failed (logs/migrations.log)"; exit 1; }
+fi
+
+# PostgREST for this database, stopped when the run ends.
+if [[ "$PGHOST" == /* ]]; then DB_URI="postgres://authenticator:authpw@/$RS_DB?host=$PGHOST&port=$PGPORT"; else DB_URI="postgres://authenticator:authpw@$PGHOST:$PGPORT/$RS_DB"; fi
+cat > out/pgrst.conf <<EOF
+db-uri = "$DB_URI"
+db-schemas = "public"
+db-anon-role = "anon"
+db-max-rows = 1000
+db-pool = 20
+db-extra-search-path = "public, extensions"
+jwt-secret = "$(node -e 'import("./config.mjs").then((c) => console.log(c.JWT_SECRET))')"
+server-port = $RS_PGRST_PORT
+server-host = "127.0.0.1"
+log-level = "error"
+EOF
+"$POSTGREST_BIN" out/pgrst.conf > logs/postgrest.log 2>&1 &
+PGRST_PID=$!
+trap 'kill $PGRST_PID 2>/dev/null; wait $PGRST_PID 2>/dev/null' EXIT
+for _ in $(seq 1 60); do curl -sf -o /dev/null "http://127.0.0.1:$RS_PGRST_PORT/" && break; sleep 0.5; done
+if ! curl -sf -o /dev/null "http://127.0.0.1:$RS_PGRST_PORT/"; then echo "PostgREST did not start:"; tail -20 logs/postgrest.log; exit 1; fi
+
+node gen-routes.mjs "$REPO" > /dev/null || exit 1
+node build-app.mjs "$REPO" > logs/build.log 2>&1 || { echo "API build failed:"; tail -20 logs/build.log; exit 1; }
+
+failed=0
+for s in $SUITES; do
+  case $s in
+    rc)            cmd=(timeout 1800 node suites/rc/run.mjs) ;;
+    join)          cmd=(timeout 900 node suites/join/run.mjs) ;;
+    delete-users)  cmd=(env NODE_ENV=production timeout 600 node suites/delete/users.mjs) ;;
+    delete-errors) cmd=(env NODE_ENV=production timeout 600 node suites/delete/errors.mjs) ;;
+    rls)           cmd=(timeout 600 node suites/rls/run.mjs) ;;
+    attacks)       cmd=(timeout 1200 node suites/attacks/run.mjs) ;;
+    tenant)        cmd=(timeout 1800 node suites/tenant/run.mjs) ;;
+    *) echo "unknown suite: $s (known: $ALL)"; failed=1; continue ;;
+  esac
+  "${cmd[@]}" > "logs/$s.out" 2>&1
+  code=$?
+  summary=$(grep -E "[0-9]+/[0-9]+ .*passed" "logs/$s.out" | tail -1)
+  if [ $code -ne 0 ] || [ -z "$summary" ]; then
+    failed=1
+    echo "== $s: FAILED (exit $code) ${summary}"
+    grep -E "^FAIL" "logs/$s.out" | cut -c1-400
+    [ -z "$summary" ] && tail -15 "logs/$s.out"
+  else
+    echo "== $s: $summary"
+  fi
+done
+exit $failed

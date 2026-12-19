@@ -12,22 +12,26 @@ SolomonQuest is a multi-school LMS: pnpm monorepo, `artifacts/api-server` (Expre
 
 ## Security rules (learned from the release-candidate audit)
 
-1. **One shared tenant check.** An account can belong to several schools (`school_memberships`). Never decide access from `profiles.school_id` or `profiles.role` alone. Use the shared helpers in `artifacts/api-server/src/lib/` to ask "is this user a <role> of *this* school?", and scope every query by the school the request is about.
-2. **Test with awkward accounts.** Test suites must include a person with several roles across two schools, a parent of a child in another school, a platform supervisor with only default permissions, and an account with a role but no school. A new route is not done until it has been tried by each of these.
+1. **One shared tenant check.** An account can belong to several schools (`school_memberships`). Never decide access from `profiles.school_id` or `profiles.role` alone. Use `artifacts/api-server/src/lib/tenant.ts`: `schoolRoleOf` / `schoolRolesOf` / `otherSchoolsOf` for another person ("is this user a <role> of *this* school?"), `callerHasSchoolRole` / `requireSchoolRole` / `assertSameSchool` for the caller, and scope every query by the school the request is about. `artifacts/api-server/scripts/tenant-check.mjs` flags new code that doesn't (reviewed exceptions: `scripts/tenant-check-allow.txt`, keep it short).
+2. **Test with awkward accounts.** Test suites must include a person with several roles across two schools, a parent of a child in another school, a platform supervisor with only default permissions, and an account with a role but no school. A new route is not done until it has been tried by each of these: they live in `tests/realstack/suites/tenant` (`pnpm test:security`, see `tests/README.md`).
 3. **A change to who can belong where requires a review of every route it affects**, in the same change (membership, roles, impersonation/View-as, Test Mode, invitations, admissions).
-4. **No unused routes.** If the UI doesn't call an endpoint, delete it rather than leaving it reachable.
-5. **Security review before every launch or large feature**, including the "attacker who belongs to two schools" case, rate-limit/lockout abuse, and owner/admin escalation.
+4. **No unused routes.** If the UI doesn't call an endpoint, delete it rather than leaving it reachable. `artifacts/api-server/scripts/unused-routes-check.mjs` enforces it (allow-list only for real non-UI callers: cron, webhooks, health checks, maintenance tools).
+5. **Security review before every launch or large feature**, including the "attacker who belongs to two schools" case, rate-limit/lockout abuse, and owner/admin escalation: work through `docs/SECURITY_REVIEW.md`.
 
 ## Database migrations
 
-- Root `*.sql` files are run by hand in the Supabase SQL editor. Each must be idempotent (safe to run twice) and must add a row to `verify-migrations.sql`.
+- Root `*.sql` files are run by hand in the Supabase SQL editor. Each must be idempotent (safe to run twice), must add a row to `verify-migrations.sql` and must be listed in `tests/realstack/order.txt`.
 - In `verify-migrations.sql` use `to_regclass()` / `to_regprocedure()`, never `'x'::regclass` (it errors when the object is missing).
 - `school_memberships` has a composite primary key: never embed `profiles` ↔ `schools` in a PostgREST select (PGRST201); do two queries.
 - SECURITY DEFINER functions must `set search_path = public, pg_temp` and be revoked from `anon`/`authenticated` unless clients must call them.
 
 ## Checks before pushing
 
-- `npx tsc -b lib/api-client-react lib/api-zod`, then typecheck both artifacts (no new errors vs. the baseline: api-server 12, solomonquest 26).
+`.github/workflows/checks.yml` runs all of these on every push and pull request; run them locally first.
+
+- `npx tsc -b lib/api-client-react lib/api-zod`, then `node scripts/typecheck-baseline.mjs` (no new errors vs. the baseline: api-server 11, solomonquest 25; lower it when a count drops).
 - `pnpm run build`.
 - `node scripts/i18n-check.mjs` in both artifacts, `scripts/help-i18n-check.mjs` and `scripts/video-url-check.mjs` (solomonquest), `scripts/sop-check.mjs` (api-server).
+- `node scripts/verify-coverage-check.mjs`, `node artifacts/api-server/scripts/tenant-check.mjs`, `node artifacts/api-server/scripts/unused-routes-check.mjs`.
+- `pnpm test:security` (real Postgres + PostgREST; see `tests/README.md`).
 - All user-facing strings in en, pt, fr, es and sw.
