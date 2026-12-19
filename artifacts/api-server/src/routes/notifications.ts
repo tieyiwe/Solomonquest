@@ -100,38 +100,8 @@ router.put("/notifications/read-all", requireAuth, async (req: AuthenticatedRequ
   res.json({ success: true });
 });
 
-// Keep legacy PATCH endpoint for backward compatibility
-router.patch("/notifications/:id/read", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+// PATCH /notifications/:id/read: removed (alias; the web app uses PUT).
 
-  const { error } = await supabaseAdmin
-    .from("notifications")
-    .update({ is_read: true })
-    .eq("id", id)
-    .eq("user_id", req.userId ?? "");
-
-  if (error) {
-    res.status(500).json({ error: error.message });
-    return;
-  }
-
-  res.json({ success: true });
-});
-
-// Keep legacy POST endpoint for backward compatibility
-router.post("/notifications/read-all", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const { error } = await supabaseAdmin
-    .from("notifications")
-    .update({ is_read: true })
-    .eq("user_id", req.userId ?? "")
-    .eq("is_read", false);
-
-  if (error) {
-    res.status(500).json({ error: error.message });
-    return;
-  }
-
-  res.json({ success: true });
-});
+// POST /notifications/read-all: removed (alias; the web app uses PUT).
 
 export default router;

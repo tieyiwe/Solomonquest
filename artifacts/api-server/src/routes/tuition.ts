@@ -150,43 +150,7 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
   res.status(201).json(mapPlan(data));
 });
 
-// ─── DELETE /tuition-plans/:id ────────────────────────────────────────────────
-router.delete("/tuition-plans/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  if (!canManageTuition(req.userRole)) {
-    res.status(403).json({ error: "Forbidden" });
-    return;
-  }
-  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-
-  // Before fees-and-tuition.sql, deleting a plan cascaded to every student's
-  // tuition record (their charges). Refuse while students are billed on it.
-  if (!(await hasChargeKind())) {
-    const { count: billed } = await supabaseAdmin
-      .from("tuition_payments")
-      .select("id", { count: "exact", head: true })
-      .eq("tuition_plan_id", id)
-      .eq("school_id", req.schoolId ?? "");
-    if (billed) {
-      res.status(409).json({ error: "Students are already billed on this plan. Set the price to Free instead, or run fees-and-tuition.sql first." });
-      return;
-    }
-  }
-
-  const { error, count } = await supabaseAdmin
-    .from("tuition_plans")
-    .delete({ count: "exact" })
-    .eq("id", id)
-    .eq("school_id", req.schoolId ?? "");
-  if (error) {
-    res.status(400).json({ error: error.message });
-    return;
-  }
-  if (!count) {
-    res.status(404).json({ error: "Tuition plan not found" });
-    return;
-  }
-  res.sendStatus(204);
-});
+// DELETE /tuition-plans/:id: removed (never called by the web app).
 
 function mapPayment(p: Record<string, unknown>, installments: Record<string, unknown>[]) {
   return {

@@ -724,25 +724,7 @@ router.patch("/lessons/:id", requireAuth, async (req: AuthenticatedRequest, res)
   res.json(mapLesson(data, item));
 });
 
-router.delete("/lessons/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const id = param(req.params.id);
-  const lesson = await getLessonRow(id);
-  if (!lesson) {
-    res.status(404).json({ error: "Lesson not found" });
-    return;
-  }
-  const access = await assertManager(lesson.course_id as string, req);
-  if (!access.ok) {
-    res.status(access.status).json({ error: access.error });
-    return;
-  }
-  const { error } = await supabaseAdmin.from("course_lessons").delete().eq("id", id);
-  if (error) {
-    res.status(500).json({ error: error.message });
-    return;
-  }
-  res.sendStatus(204);
-});
+// DELETE /lessons/:id: removed (the web app removes a lesson with DELETE /module-items/:id).
 
 router.post("/lessons/:id/complete", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const id = param(req.params.id);

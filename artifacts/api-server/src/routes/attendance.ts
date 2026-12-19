@@ -39,9 +39,7 @@ import {
  *   GET  /courses/:id/attendance/summary            per-student rate, absence streak, sessions
  *   GET  /courses/:id/attendance/audit?date=        who changed what, when
  *   GET  /courses/:id/attendance/export.csv         every record with ISO 8601 timestamps
- *   GET  /courses/:id/attendance                    (older list form)
- *   POST /courses/:id/attendance                    (older single-mark form)
- *   GET  /attendance/live-class?course_id=          (older live check-in list)
+ *   GET  /courses/:id/attendance                    (older list form; the generated client's useGetCourseAttendance)
  * Students:
  *   POST /attendance/checkin                        self check-in on a meeting day
  * Student / linked parent / the student's teachers / admins:
@@ -730,39 +728,7 @@ router.get("/courses/:courseId/attendance", requireAuth, async (req: Authenticat
   );
 });
 
-router.post("/courses/:courseId/attendance", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const access = await loadMarkableCourse(req, param(req.params.courseId));
-  if (!access.ok) return fail(res, access);
-  const { studentId, sessionDate, status, note } = req.body ?? {};
-  if (!studentId || !sessionDate || !status) {
-    res.status(400).json({ error: "studentId, sessionDate, and status are required" });
-    return;
-  }
-  if (!isAttendanceStatus(status)) {
-    res.status(400).json({ error: "Invalid status" });
-    return;
-  }
-  const d = resolveDate(access.course, sessionDate);
-  if (!d.ok) {
-    res.status(400).json({ error: "sessionDate must be a date (YYYY-MM-DD)" });
-    return;
-  }
-  const result = await saveMarks(access.course, d.date, [{ studentId: String(studentId), status, note }], req.userId!);
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  const row = result.records.find((r) => r.student_id === studentId);
-  const people = await profilesById([String(studentId), req.userId!]);
-  res.status(201).json({
-    id: row?.id ?? null,
-    courseId: access.course.id,
-    studentId,
-    sessionDate: d.date,
-    studentName: fullName(people.get(String(studentId))),
-    ...recordJson(row, people),
-  });
-});
+// POST /courses/:courseId/attendance: removed (older form; the web app saves the roll with PUT /courses/:id/attendance/roll).
 
 // POST /attendance/checkin - student self check-in on a day the course meets
 router.post("/attendance/checkin", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -810,26 +776,6 @@ router.post("/attendance/checkin", requireAuth, async (req: AuthenticatedRequest
   }
 });
 
-// GET /attendance/live-class?course_id=X - today's check-in list (older form of the roll call)
-router.get("/attendance/live-class", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const course_id = param(req.query.course_id as string | string[] | undefined);
-  if (!course_id) {
-    res.status(400).json({ error: "course_id is required" });
-    return;
-  }
-  const access = await loadMarkableCourse(req, course_id);
-  if (!access.ok) return fail(res, access);
-  const roll = await buildRoll(access.course, localDate(courseTimezone(access.course)));
-  const students = roll.students.map((s) => ({
-    id: s.studentId,
-    name: s.name,
-    unique_student_id: s.uniqueStudentId,
-    checked_in: s.status === "present" || s.status === "late",
-    status: s.status,
-    checked_in_at: s.checkedInAt,
-    attendance_id: s.attendanceId,
-  }));
-  res.json({ total_enrolled: students.length, total_checked_in: students.filter((s) => s.checked_in).length, students });
-});
+// GET /attendance/live-class: removed (older form; the web app reads GET /courses/:id/attendance/roll).
 
 export default router;

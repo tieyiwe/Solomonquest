@@ -192,44 +192,6 @@ router.delete(
   }
 );
 
-// ─── PATCH /schools/:schoolId/application-form/reorder ───────────────────────
-// Admin: reorder fields — body: { fieldIds: string[] }
-router.patch(
-  "/schools/:schoolId/application-form/reorder",
-  requireAuth,
-  async (req: AuthenticatedRequest, res): Promise<void> => {
-    const schoolId = assertOwnSchool(req, req.params.schoolId);
-    if (!schoolId) {
-      res.status(403).json({ error: "Forbidden" });
-      return;
-    }
-
-    const { fieldIds } = req.body as { fieldIds?: string[] };
-
-    if (!Array.isArray(fieldIds) || fieldIds.length === 0) {
-      res.status(400).json({ error: "fieldIds must be a non-empty array" });
-      return;
-    }
-
-    // Update sort_order for each field based on array position (1-indexed)
-    const updates = fieldIds.map((id, index) =>
-      supabaseAdmin
-        .from("application_form_fields")
-        .update({ sort_order: index + 1 })
-        .eq("id", id)
-        .eq("school_id", schoolId)
-    );
-
-    const results = await Promise.all(updates);
-
-    const firstError = results.find((r) => r.error);
-    if (firstError?.error) {
-      res.status(500).json({ error: firstError.error.message });
-      return;
-    }
-
-    res.json({ success: true, reordered: fieldIds.length });
-  }
-);
+// PATCH /schools/:schoolId/application-form/reorder: removed (never called by the web app).
 
 export default router;

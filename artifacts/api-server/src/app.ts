@@ -137,7 +137,6 @@ const EMAIL_SENDING_PATHS = [
   /^\/bulk-import\/[^/]+\/commit\/?$/,
   /^\/users\/[^/]+\/reset-password\/?$/,
   /^\/accounting\/reminders\/send\/?$/,
-  /^\/accounting\/students\/[^/]+\/remind\/?$/,
   /^\/tuition\/receipts\/[^/]+\/email\/?$/,
   /^\/admissions\/settings\/test-email\/?$/,
   // Resending the congratulations email / making a fresh account link.

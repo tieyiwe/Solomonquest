@@ -15,8 +15,7 @@ import {
  * Progress reports and at-risk alerts.
  *
  *   GET /at-risk[?courseId=]            admin: whole school; teacher: courses they teach
- *   GET /at-risk/settings               admin/teacher: the school's thresholds
- *   PUT /at-risk/settings               admin: update thresholds
+ *   PUT /at-risk/settings               admin: update thresholds (GET /at-risk returns them)
  *   GET /students/:id/progress-report   admin (same school), the student's teachers
  *                                       (their courses only), the student ("me"),
  *                                       linked parents, super_admin
@@ -45,14 +44,7 @@ function fullName(p: { first_name?: string | null; last_name?: string | null } |
   return [p?.first_name, p?.last_name].filter(Boolean).join(" ") || "Student";
 }
 
-router.get("/at-risk/settings", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  if (!isAdmin(req.userRole) && req.userRole !== "teacher") {
-    res.status(403).json({ error: "Forbidden" });
-    return;
-  }
-  const t = await getRiskThresholds(callerSchoolId(req));
-  res.json({ ...t, defaults: DEFAULT_RISK_THRESHOLDS, recentWindowDays: RECENT_WORK_WINDOW_DAYS });
-});
+// GET /at-risk/settings: removed (the web app reads the thresholds from GET /at-risk).
 
 router.put("/at-risk/settings", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   if (!isAdmin(req.userRole)) {

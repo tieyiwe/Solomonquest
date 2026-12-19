@@ -198,70 +198,7 @@ router.post(
   }
 );
 
-// PATCH /school-resources/:id
-router.patch(
-  "/school-resources/:id",
-  requireAuth,
-  async (req: AuthenticatedRequest, res): Promise<void> => {
-    const role = req.userRole;
-    if (role !== "admin" && role !== "staff") {
-      res.status(403).json({ error: "Forbidden: admin or staff only" });
-      return;
-    }
-
-    const { id } = req.params;
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const f = fieldsFrom(body);
-
-    const fileUrl = optionalLink(f.fileUrl);
-    const externalUrl = optionalLink(f.externalUrl);
-    if (!fileUrl.ok || !externalUrl.ok) {
-      res.status(400).json({ error: "Links must be web addresses starting with https://" });
-      return;
-    }
-    const roles = rolesFromBody(body);
-    if (!roles.ok) {
-      res.status(400).json({ error: "Unknown visibility" });
-      return;
-    }
-    if (
-      (f.title !== undefined && (typeof f.title !== "string" || !f.title.trim() || f.title.length > TITLE_MAX)) ||
-      (f.description !== undefined && f.description !== null && (typeof f.description !== "string" || f.description.length > TEXT_MAX))
-    ) {
-      res.status(400).json({ error: "Title or description is invalid" });
-      return;
-    }
-
-    const updates: Record<string, unknown> = {};
-    if (f.title !== undefined) updates.title = (f.title as string).trim();
-    if (f.description !== undefined) updates.description = f.description;
-    if (typeof f.resourceType === "string" && f.resourceType.trim()) updates.resource_type = resourceTypeOf(f.resourceType);
-    if (fileUrl.value !== undefined) updates.file_url = fileUrl.value;
-    if (externalUrl.value !== undefined) updates.external_url = externalUrl.value;
-    if (typeof f.category === "string") updates.category = f.category.slice(0, 80);
-    if (roles.value) updates.visible_to = roles.value;
-
-    if (Object.keys(updates).length === 0) {
-      res.status(400).json({ error: "No fields to update" });
-      return;
-    }
-
-    const { data, error } = await supabaseAdmin
-      .from("school_resources")
-      .update(updates)
-      .eq("id", id)
-      .eq("school_id", req.schoolId ?? "")
-      .select()
-      .single();
-
-    if (error) {
-      res.status(404).json({ error: "Resource not found or update failed" });
-      return;
-    }
-
-    res.json(present(data));
-  }
-);
+// PATCH /school-resources/:id: removed (never called by the web app).
 
 // DELETE /school-resources/:id
 router.delete(

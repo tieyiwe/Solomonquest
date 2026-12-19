@@ -337,66 +337,9 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
   });
 });
 
-// ─── STUDENT PAYMENT STATUS ─────────────────────────────────────────────────
-// Every student's balance, computed from their tuition plans plus the
-// tuition ledger (lib/tuitionBalances.ts). Returns the same fields as before
-// (totalOwedCents, totalPaidCents, balanceCents, paymentStatus, ...) plus the
-// ledger ones; GET /accounting/balances adds filters, counts and facets.
-router.get("/accounting/students", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  if (!requireAccountingAccess(req, res)) return;
-  const { status } = req.query as { status?: "paid" | "partial" | "owing" };
-  try {
-    const { rows } = await buildBalanceRows(req.schoolId ?? "", {});
-    res.json(status ? rows.filter((r) => r.paymentStatus === status) : rows);
-  } catch (err: any) {
-    res.status(500).json({ error: err?.message ?? "Failed to load balances" });
-  }
-});
+// GET /accounting/students: removed (the web app lists balances with GET /accounting/balances).
 
-// ─── SEND PAYMENT REMINDER ───────────────────────────────────────────────────
-// One student's balance reminder: the same message, channels, preferences
-// and 24h throttle as the bulk POST /accounting/reminders/send
-// (lib/tuitionReminders.ts). Body: { note?, notifyParents?, override? }.
-router.post("/accounting/students/:studentId/remind", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  if (!requireAccountingAccess(req, res)) return;
-  const studentId = Array.isArray(req.params.studentId) ? req.params.studentId[0] : req.params.studentId;
-  const body = (req.body ?? {}) as { message?: string; note?: string; notifyParents?: boolean; override?: boolean };
-
-  // A member of this school (they may be working in another of their schools right now).
-  let roleHere: SchoolRole | null;
-  try {
-    roleHere = await schoolRoleOf(studentId, req.schoolId);
-  } catch {
-    tenantLookupFailed(res);
-    return;
-  }
-  if (!roleHere) {
-    res.status(404).json({ error: "Student not found in your school" });
-    return;
-  }
-
-  try {
-    const summary = await sendReminders({
-      schoolId: req.schoolId as string,
-      sentBy: req.userId ?? null,
-      studentIds: [studentId],
-      note: body.note ?? body.message,
-      notifyParents: body.notifyParents === true,
-      override: body.override === true,
-    });
-    if (summary.skippedNoBalance) {
-      res.status(400).json({ error: "This student has no outstanding balance.", ...summary });
-      return;
-    }
-    if (summary.skippedRecent) {
-      res.status(409).json({ error: "This student was reminded in the last 24 hours. Send again anyway to override.", code: "throttled", ...summary });
-      return;
-    }
-    res.status(summary.sent ? 201 : 502).json({ ...summary, sentAt: new Date().toISOString() });
-  } catch (err: any) {
-    res.status(500).json({ error: err?.message ?? "Failed to send reminder" });
-  }
-});
+// POST /accounting/students/:studentId/remind: removed (the web app sends reminders with POST /accounting/reminders/send).
 
 // ─── CSV EXPORTS ─────────────────────────────────────────────────────────────
 // toCsvCell also neutralises cells starting with = + - @ (spreadsheet

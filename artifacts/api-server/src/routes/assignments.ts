@@ -389,133 +389,9 @@ router.get("/assignments/pending", requireAuth, async (req: AuthenticatedRequest
   res.json(view);
 });
 
-// GET /assignments?course_id=X — list assignments for a course with submission info
-router.get("/assignments", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const courseId = Array.isArray(req.query.course_id)
-    ? (req.query.course_id[0] as string)
-    : (req.query.course_id as string | undefined);
+// GET /assignments: removed (the web app lists a course's assignments with GET /courses/:id/assignments).
 
-  if (!courseId) {
-    res.status(400).json({ error: "course_id query param is required" });
-    return;
-  }
-
-  // Security: this previously had no tenant check at all — any
-  // authenticated user could pass any other school's course_id and read
-  // its (published) assignment list, since only role determined whether
-  // drafts were included, never whether the course belonged to the
-  // caller's school.
-  const { data: courseForAccess } = await supabaseAdmin
-    .from("courses")
-    .select("school_id, teacher_id, title")
-    .eq("id", courseId)
-    .maybeSingle();
-
-  const view = courseForAccess ? await courseViewAccess(req, courseForAccess, courseId) : { ok: false as const };
-  if (!courseForAccess || !view.ok) {
-    res.status(404).json({ error: "Course not found" });
-    return;
-  }
-
-  let query = supabaseAdmin
-    .from("assignments")
-    .select("*")
-    .eq("course_id", courseId);
-
-  // Students only see published assignments; the course's teacher and
-  // admins see drafts too.
-  if (!view.includeDrafts) {
-    query = query.eq("is_published", true);
-  }
-
-  const { data: assignments, error } = await query.order("due_date", { ascending: true });
-
-  if (error) {
-    res.status(500).json({ error: error.message });
-    return;
-  }
-
-  const userId = req.userId;
-  const assignmentIds = (assignments ?? []).map((a) => a.id as string);
-
-  // These used to run per-assignment (submission count + "did I submit"
-  // check + a course-title lookup that's identical for every row here,
-  // since the whole list is already scoped to one course_id) — a course
-  // with 20 assignments meant 60+ extra round-trips to render one page.
-  // Batched into 3 queries total regardless of list size.
-  const [submissionCountRows, mySubmissionRows] = await Promise.all([
-    assignmentIds.length > 0
-      ? supabaseAdmin.from("submissions").select("assignment_id").in("assignment_id", assignmentIds)
-      : Promise.resolve({ data: [] as { assignment_id: string }[] }),
-    userId && assignmentIds.length > 0
-      ? supabaseAdmin
-          .from("submissions")
-          .select("assignment_id")
-          .in("assignment_id", assignmentIds)
-          .eq("student_id", userId)
-      : Promise.resolve({ data: [] as { assignment_id: string }[] }),
-  ]);
-
-  const submissionCounts = new Map<string, number>();
-  for (const row of submissionCountRows.data ?? []) {
-    const id = row.assignment_id as string;
-    submissionCounts.set(id, (submissionCounts.get(id) ?? 0) + 1);
-  }
-  const submittedSet = new Set((mySubmissionRows.data ?? []).map((row) => row.assignment_id as string));
-  const courseTitle = courseForAccess.title ?? null;
-
-  const enriched = (assignments ?? []).map((a: Record<string, unknown>) => ({
-    ...enrichAssignmentFields(a, courseTitle),
-    submissionCount: submissionCounts.get(a.id as string) ?? 0,
-    hasSubmitted: submittedSet.has(a.id as string),
-  }));
-
-  res.json(isStudentViewer(req.userRole) && userId ? await withStudentView(enriched, userId) : enriched);
-});
-
-// POST /assignments — create assignment (teacher/admin)
-router.post("/assignments", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const role = req.userRole;
-  if (!isTeacherOrAdmin(role)) {
-    res.status(403).json({ error: "Only teachers and admins can create assignments" });
-    return;
-  }
-
-  const course_id = (req.body ?? {}).course_id;
-  if (!course_id || typeof course_id !== "string") {
-    res.status(400).json({ error: "course_id is required" });
-    return;
-  }
-  const input = parseAssignmentInput(req.body ?? {}, "create");
-  if (input.error) {
-    res.status(400).json({ error: input.error });
-    return;
-  }
-  const badVideo = checkNewVideoLink(input.row.video_url, null);
-  if (badVideo) {
-    res.status(400).json(badVideo);
-    return;
-  }
-
-  // Security: this was the only write route in this file that never
-  // checked the course actually belonged to the caller (every other
-  // create/update/delete route calls assertCanManageAssignmentCourse) — a
-  // teacher or admin in any school could create (and immediately publish,
-  // triggering a student notification blast) an assignment against any
-  // other school's course_id.
-  const access = await assertCanManageAssignmentCourse(course_id, req.userId, role);
-  if (!access.ok) {
-    res.status(access.status).json({ error: access.error });
-    return;
-  }
-
-  const created = await createAssignmentRow(course_id, input.row, req.body ?? {});
-  if ("error" in created) {
-    res.status(created.status).json({ error: created.error, ...(created.code ? { code: created.code } : {}) });
-    return;
-  }
-  res.status(201).json(created.assignment);
-});
+// POST /assignments: removed (the web app creates assignments with POST /courses/:id/assignments).
 
 /** Shared by both create routes: video length, insert, publish notification. */
 async function createAssignmentRow(
@@ -546,37 +422,7 @@ async function createAssignmentRow(
   return { assignment: await enrichAssignment(assignment) };
 }
 
-// PUT /assignments/:id — update assignment (teacher who owns course / admin)
-router.put("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const role = req.userRole;
-  const userId = req.userId;
-
-  // Fetch existing assignment
-  const { data: existing, error: fetchError } = await supabaseAdmin
-    .from("assignments")
-    .select("*, courses(teacher_id)")
-    .eq("id", id)
-    .single();
-
-  if (fetchError || !existing) {
-    res.status(404).json({ error: "Assignment not found" });
-    return;
-  }
-
-  const access = await assertCanManageAssignmentCourse(existing.course_id as string, userId, role);
-  if (!access.ok) {
-    res.status(access.status).json({ error: access.error });
-    return;
-  }
-
-  const result = await updateAssignmentRow(id, existing, req.body ?? {});
-  if ("error" in result) {
-    res.status(result.status).json({ error: result.error, ...(result.code ? { code: result.code } : {}) });
-    return;
-  }
-  res.json(result.assignment);
-});
+// PUT /assignments/:id: removed (the web app updates with PATCH /assignments/:id).
 
 /** Shared by PUT and PATCH /assignments/:id. */
 async function updateAssignmentRow(

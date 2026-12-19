@@ -20,54 +20,7 @@ const DEFAULT_FEATURES = [
   "student_attendance",
 ];
 
-// GET /permissions/my - get current user's permissions based on their role and school
-router.get("/permissions/my", requireAuth, async (req: AuthenticatedRequest, res) => {
-  try {
-    const user = req.user!;
-
-    const { data: profile, error: profileError } = await supabaseAdmin
-      .from("profiles")
-      .select("role, school_id")
-      .eq("id", user.id)
-      .single();
-
-    if (profileError) {
-      return res.status(500).json({ error: profileError.message });
-    }
-
-    if (!profile) {
-      return res.status(404).json({ error: "User profile not found" });
-    }
-
-    const { role, school_id } = profile;
-
-    const { data: rolePermissions, error: permError } = await supabaseAdmin
-      .from("role_permissions")
-      .select("feature, is_enabled")
-      .eq("school_id", school_id)
-      .eq("role", role);
-
-    if (permError) {
-      return res.status(500).json({ error: permError.message });
-    }
-
-    const permissions: Record<string, boolean> = {};
-
-    // Initialize all default features to false
-    for (const feature of DEFAULT_FEATURES) {
-      permissions[feature] = false;
-    }
-
-    // Override with stored permissions
-    for (const perm of rolePermissions ?? []) {
-      permissions[perm.feature] = perm.is_enabled;
-    }
-
-    return res.json({ permissions });
-  } catch (error: any) {
-    return res.status(500).json({ error: error.message });
-  }
-});
+// GET /permissions/my: removed (never called by the web app).
 
 // GET /permissions?school_id=X - get all permissions for a school (admin only)
 router.get("/permissions", requireAuth, async (req: AuthenticatedRequest, res) => {

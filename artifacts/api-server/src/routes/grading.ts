@@ -133,64 +133,7 @@ router.get("/submissions", requireAuth, async (req: AuthenticatedRequest, res) =
   }
 });
 
-// PUT /grading/submissions/:id
-// Kept as an alias of PATCH /submissions/:id/grade (submissions.ts) — some
-// older frontend code may still call this path — both now share the exact
-// same gradeSubmission() implementation so grading never diverges between
-// them again (previously this route also queried assignments.school_id
-// and assignments.max_grade, neither of which exist, so it was silently
-// broken every time it was hit).
-router.put("/submissions/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
-  try {
-    const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-    const { grade, feedback, rubricScores } = req.body as {
-      grade?: number;
-      feedback?: string;
-      rubricScores?: Record<string, number>;
-    };
-    const userRole = req.userRole;
-
-    if (userRole !== "teacher" && userRole !== "admin" && userRole !== "super_admin") {
-      return res.status(403).json({ error: "Access denied" });
-    }
-
-    const { data: submission, error: fetchError } = await supabaseAdmin
-      .from("submissions")
-      .select("id, assignment_id, assignments:assignment_id (course_id, courses:course_id (teacher_id, school_id))")
-      .eq("id", id)
-      .single();
-
-    if (fetchError || !submission) {
-      return res.status(404).json({ error: "Submission not found" });
-    }
-
-    const course = (submission.assignments as unknown as { courses: { teacher_id: string; school_id: string } | null })
-      ?.courses;
-
-    if (userRole === "teacher" && course?.teacher_id !== req.userId) {
-      return res.status(403).json({ error: "Access denied: you do not own this course" });
-    }
-    if (userRole === "admin" && course?.school_id !== req.schoolId) {
-      return res.status(403).json({ error: "Access denied" });
-    }
-
-    const result = await gradeSubmission({
-      submissionId: id,
-      grade,
-      rubricScores,
-      feedback,
-      gradedBy: req.userId,
-    });
-
-    if (!result.ok) {
-      return res.status(result.status).json({ error: result.error });
-    }
-
-    res.json({ submission: result.submission });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-});
+// PUT /submissions/:id: removed (alias; the web app grades with PATCH /submissions/:id/grade).
 
 // GET /grading/transcript/:student_id
 router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequest, res) => {

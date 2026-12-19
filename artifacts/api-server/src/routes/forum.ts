@@ -918,53 +918,7 @@ router.post(
   }
 );
 
-// ---------------------------------------------------------------------------
-// DELETE /forum/topics/:topicId — delete topic (admin or teacher who posted)
-// ---------------------------------------------------------------------------
-router.delete(
-  "/forum/topics/:topicId",
-  requireAuth, requireSchoolFeature("forum"),
-  async (req: AuthenticatedRequest, res): Promise<void> => {
-    const { topicId } = req.params;
-
-    const { data: topic, error: fetchError } = await supabaseAdmin
-      .from("forum_topics")
-      .select("id, posted_by, school_id")
-      .eq("id", topicId)
-      .single();
-
-    if (fetchError || !topic) {
-      res.status(404).json({ error: "Topic not found" });
-      return;
-    }
-
-    if (req.userRole !== "super_admin" && topic.school_id !== req.schoolId) {
-      res.status(404).json({ error: "Topic not found" });
-      return;
-    }
-
-    const isAdmin = req.userRole === "admin" || req.userRole === "super_admin";
-    const isOwnerTeacher =
-      req.userRole === "teacher" && topic.posted_by === req.userId;
-
-    if (!isAdmin && !isOwnerTeacher) {
-      res.status(403).json({ error: "Not authorized to delete this topic" });
-      return;
-    }
-
-    const { error: deleteError } = await supabaseAdmin
-      .from("forum_topics")
-      .delete()
-      .eq("id", topicId);
-
-    if (deleteError) {
-      res.status(500).json({ error: deleteError.message });
-      return;
-    }
-
-    res.sendStatus(204);
-  }
-);
+// DELETE /forum/topics/:topicId: removed (the web app has no topic delete).
 
 // ---------------------------------------------------------------------------
 // DELETE /forum/comments/:commentId — delete comment (poster or admin)

@@ -270,43 +270,7 @@ router.post("/video/sessions/:id/join", requireAuth, requireSchoolFeature("video
   }
 });
 
-// PUT /video/sessions/:id/end - end session (teacher only)
-router.put("/video/sessions/:id/end", requireAuth, requireSchoolFeature("video_calls"), async (req: AuthenticatedRequest, res) => {
-  try {
-    const { id } = req.params;
-    const userId = req.user!.id;
-
-    const { data: session, error: sessionError } = await supabaseAdmin
-      .from("video_sessions")
-      .select("id, course_id, courses(teacher_id)")
-      .eq("id", id)
-      .single();
-
-    if (sessionError || !session) {
-      return res.status(404).json({ error: "Session not found" });
-    }
-
-    const courseData = session.courses as any;
-    if (!courseData || courseData.teacher_id !== userId) {
-      return res.status(403).json({ error: "Only the teacher can end a video session" });
-    }
-
-    const { data: updated, error: updateError } = await supabaseAdmin
-      .from("video_sessions")
-      .update({ is_active: false, ended_at: new Date().toISOString() })
-      .eq("id", id)
-      .select("id, room_name, course_id, is_active, started_at, ended_at")
-      .single();
-
-    if (updateError) {
-      return res.status(500).json({ error: updateError.message });
-    }
-
-    return res.status(200).json(updated);
-  } catch (error: any) {
-    return res.status(500).json({ error: error.message });
-  }
-});
+// PUT /video/sessions/:id/end: removed (never called by the web app).
 
 // POST /video/chat-calls - start (or join) the group call for a chat channel
 router.post("/video/chat-calls", requireAuth, requireSchoolFeature("video_calls"), async (req: AuthenticatedRequest, res) => {

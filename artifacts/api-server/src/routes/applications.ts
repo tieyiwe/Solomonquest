@@ -814,68 +814,7 @@ router.get(
   }
 );
 
-// ─── GET /applications/:id ────────────────────────────────────────────────────
-// Get a single application with course selections and form responses (with field labels)
-router.get(
-  "/applications/:id",
-  requireAuth,
-  async (req: AuthenticatedRequest, res): Promise<void> => {
-    const id = req.params.id;
-    const userId = req.userId!;
-    const isAdmin =
-      req.userRole === "admin" || req.userRole === "super_admin";
-
-    const one = async (responses: string) =>
-      (await supabaseAdmin
-        .from("student_applications")
-        .select(`*, application_course_selections ( course_id, courses ( id, title ) ), ${responses}` as "*")
-        .eq("id", id)
-        .single()) as { data: Record<string, unknown> | null; error: { message: string } | null };
-    let { data, error } = await one(RESPONSES_WITH_LABEL);
-    if (missingColumn(error, "field_label")) ({ data, error } = await one(RESPONSES_PLAIN));
-
-    if (error || !data) {
-      res.status(404).json({ error: "Application not found" });
-      return;
-    }
-
-    // Students can only view their own applications
-    if (!isAdmin && data.applicant_id !== userId) {
-      res.status(403).json({ error: "Forbidden" });
-      return;
-    }
-
-    // Admins can only view applications for their own school. The school
-    // match used to be skipped entirely when req.schoolId was falsy, so an
-    // admin whose profile has no school_id could read any school's
-    // application (including every form response on it) by id. Only a
-    // super_admin is school-less by design.
-    if (isAdmin && req.userRole !== "super_admin" && data.school_id !== req.schoolId) {
-      res.status(403).json({ error: "Forbidden" });
-      return;
-    }
-
-    if (isAdmin) {
-      const { status_token_hash: _statusToken, ...row } = data as Record<string, unknown>;
-      res.json(row);
-      return;
-    }
-    // The applicant gets their application back without the school's
-    // internal review fields (staff notes, reviewer, fee-waiver details).
-    const {
-      status_token_hash: _statusToken,
-      notes: _notes,
-      reviewed_by: _reviewedBy,
-      fee_waived_by: _waivedBy,
-      fee_waiver_reason: _waiverReason,
-      congrats_email_error: _emailError,
-      fee_stripe_session_id: _session,
-      fee_stripe_payment_intent_id: _intent,
-      ...visible
-    } = data as Record<string, unknown>;
-    res.json(visible);
-  }
-);
+// GET /applications/:id: removed (the web app reads applications from the list and GET /applications/:id/summary).
 
 // ─── PATCH /applications/:id/status ──────────────────────────────────────────
 // Admin: update application status with optional notes / rejectionReason
