@@ -13,9 +13,16 @@ export function ProtectedRoute({
   const { user, isLoading } = useAuth();
   const [_, setLocation] = useLocation();
 
+  const [location] = useLocation();
+  // A super admin whose school was deleted (or who never had one) has no
+  // school dashboard: every /dashboard page sends them to the platform console.
+  const superWithoutSchool = !!user && user.role === "super_admin" && !user.schoolId && location.startsWith("/dashboard");
+
   useEffect(() => {
     if (!isLoading && !user) {
       setLocation("/auth/login");
+    } else if (!isLoading && superWithoutSchool) {
+      setLocation("/super_admin");
     } else if (!isLoading && user && allowedRoles && !allowedRoles.includes(user.role || "")) {
       // If user is logged in but doesn't have the right role, redirect to their dashboard
       if (user.role === "platform_supervisor") {
@@ -33,7 +40,7 @@ export function ProtectedRoute({
         setLocation("/");
       }
     }
-  }, [user, isLoading, allowedRoles, setLocation]);
+  }, [user, isLoading, allowedRoles, setLocation, superWithoutSchool]);
 
   if (isLoading) {
     return (
@@ -43,7 +50,7 @@ export function ProtectedRoute({
     );
   }
 
-  if (!user || (allowedRoles && !allowedRoles.includes(user.role || ""))) {
+  if (!user || superWithoutSchool || (allowedRoles && !allowedRoles.includes(user.role || ""))) {
     return null; // Will redirect in useEffect
   }
 

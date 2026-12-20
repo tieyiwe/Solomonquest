@@ -87,10 +87,18 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
   if (profile.school_id) {
     const { data: school } = await supabaseAdmin
       .from("schools")
-      .select("default_locale")
+      .select("default_locale, deleted_at")
       .eq("id", profile.school_id)
       .maybeSingle();
-    schoolDefaultLocale = ((school as { default_locale?: string | null } | null)?.default_locale) ?? null;
+    const sch = school as { default_locale?: string | null; deleted_at?: string | null } | null;
+    schoolDefaultLocale = sch?.default_locale ?? null;
+    // Same rule as the auth middleware: platform staff have no school while
+    // theirs is deleted (archived) or gone, so the app sends them to the
+    // platform console instead of the archived school's dashboard.
+    if ((profile.role === "super_admin" || profile.role === "platform_supervisor") && (!sch || sch.deleted_at)) {
+      profile.school_id = null;
+      schoolDefaultLocale = null;
+    }
   }
 
   res.json({

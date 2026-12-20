@@ -1206,7 +1206,7 @@ export default function SuperAdminDashboard() {
           })}
         </nav>
         <div className="hidden md:block p-4 border-t border-sidebar-border space-y-1">
-          {isSuper && (
+          {isSuper && !!user?.schoolId && (
             <Link href="/dashboard/admin">
               <a className="flex items-center gap-2 py-1.5 text-sidebar-foreground/70 hover:text-sidebar-accent-foreground text-sm transition-colors w-full">
                 <ArrowLeftRight size={16} />

@@ -50,15 +50,24 @@ async function loadAuthProfile(userId: string): Promise<CachedProfile | null> {
   // Read the school separately: since school-memberships.sql there are two
   // links between profiles and schools, so an embedded schools(...) select is
   // ambiguous and PostgREST rejects it (which locked everyone out).
-  let school: { is_active: boolean } | null = null;
-  if (row?.school_id) {
-    const { data: s } = await supabaseAdmin.from("schools").select("is_active").eq("id", row.school_id).maybeSingle();
-    school = (s as { is_active: boolean } | null) ?? null;
+  let school: { is_active: boolean; deleted_at?: string | null } | null = null;
+  let schoolId = row?.school_id ?? null;
+  if (schoolId) {
+    const { data: s } = await supabaseAdmin.from("schools").select("is_active, deleted_at").eq("id", schoolId).maybeSingle();
+    school = (s as { is_active: boolean; deleted_at?: string | null } | null) ?? null;
+    // Platform staff pass the suspended-school lock (to lift suspensions), so
+    // a deleted (archived) or missing school must not stay "their" school:
+    // after deleting every school, the super admin could still open the
+    // archived school's dashboard. Treat it as no school at all.
+    if (isPlatformStaff(row?.role) && (!school || school.deleted_at)) {
+      schoolId = null;
+      school = null;
+    }
   }
-  const schoolActive = row?.school_id
+  const schoolActive = schoolId
     ? ((Array.isArray(school) ? school[0]?.is_active : school?.is_active) ?? true)
     : null;
-  setCachedProfile(userId, row?.role ?? null, row?.school_id ?? null, schoolActive, row?.is_suspended === true);
+  setCachedProfile(userId, row?.role ?? null, schoolId, schoolActive, row?.is_suspended === true);
   return getCachedProfile(userId);
 }
 
