@@ -9,6 +9,8 @@ description: Deep sweep of the SolomonQuest platform for bugs, security holes, v
 
 **Goal:** find every bug, security hole, data leak and broken feature you can, fix each one with proof, and leave the platform safer and better tested than before. Trust nothing: not earlier reports, the tests, code comments, or summaries from helpers or from yourself. Each sweep goes deeper than the one before.
 
+**When to suggest it (rule 3).** After a complex feature, several features at once, or anything touching access, membership, money, deletion, admissions, or new routes or tables, offer a deepsweep of the affected areas if the owner hasn't asked for one. Don't start it without their yes.
+
 **This checklist grows itself (rule 2).** Whenever a bug turns up that this file doesn't already cover, add a line for that kind of bug under "Lessons learned", in the same commit as the fix. That applies to bugs found during a sweep and to bugs found any other time: while chasing something unrelated, implementing a feature, or deploying. Write it as a general check, not just the one instance.
 
 ---
