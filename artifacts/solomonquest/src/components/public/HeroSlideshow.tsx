@@ -49,7 +49,7 @@ const MAX_SCHOOL_SLIDES = 6;
 const NEW_FOR_DAYS = 60;
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-const INTERVAL_MS = 7000;
+const INTERVAL_MS = 5000; // owner asked for a slightly faster slideshow (was 7 s)
 /** Proper name: never translated. */
 const HSMM_NAME = "Harvest School of Ministries and Missions";
 
@@ -342,11 +342,26 @@ export function HeroSlideshow({ hsmm, schools = [] }: { hsmm?: HsmmSchool | null
   }
   const count = slides.length;
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  // Why autoplay is paused right now. Kept separate so one can't undo another:
+  // a real mouse hovering, a finger on the slides, or keyboard focus inside.
+  // (Phones report a tap as "mouse enter" with no "mouse leave", and the old
+  // touch handler paused for good, so autoplay never ran again on mobile.)
+  const [hovering, setHovering] = useState(false);
+  const [touching, setTouching] = useState(false);
+  const [keyboardFocus, setKeyboardFocus] = useState(false);
+  const paused = hovering || touching || keyboardFocus;
   const [reduced] = useState(prefersReducedMotion);
   const touchX = useRef<number | null>(null);
+  const lastTouchX = useRef<number | null>(null);
 
   const go = useCallback((i: number) => setIndex(((i % count) + count) % count), [count]);
+  const finishSwipe = (end: number | null | undefined) => {
+    setTouching(false);
+    const start = touchX.current;
+    touchX.current = null;
+    lastTouchX.current = null;
+    if (start != null && end != null && Math.abs(end - start) > 40) go(index + (end < start ? 1 : -1));
+  };
   useEffect(() => {
     if (index >= count) setIndex(0);
   }, [index, count]);
@@ -357,28 +372,53 @@ export function HeroSlideshow({ hsmm, schools = [] }: { hsmm?: HsmmSchool | null
       if (document.visibilityState === "visible") setIndex((i) => (i + 1) % count);
     }, INTERVAL_MS);
     return () => window.clearInterval(id);
-  }, [paused, reduced, count]);
+    // index in the deps: choosing a slide (swipe, arrow, dot) restarts the
+    // full interval instead of flipping away right after.
+  }, [paused, reduced, count, index]);
 
   return (
     <section
       className="relative"
+      // Sideways swipes are ours (change slide); vertical moves still scroll
+      // the page. Without this the browser can claim a sideways swipe as its
+      // own gesture and cancel the touch, so the swipe never registered.
+      style={{ touchAction: "pan-y pinch-zoom" }}
       aria-roledescription="carousel"
       aria-label={t("public.slides.label")}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") setHovering(true);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse") setHovering(false);
+      }}
+      onFocusCapture={(e) => {
+        // Only keyboard focus pauses: a tap also focuses the button it hits.
+        const el = e.target as HTMLElement;
+        let visible = false;
+        try {
+          visible = el.matches(":focus-visible");
+        } catch {
+          visible = false;
+        }
+        if (visible) setKeyboardFocus(true);
+      }}
       onBlurCapture={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false);
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setKeyboardFocus(false);
       }}
       onTouchStart={(e) => {
         touchX.current = e.touches[0]?.clientX ?? null;
-        setPaused(true);
+        lastTouchX.current = touchX.current;
+        setTouching(true);
+      }}
+      onTouchMove={(e) => {
+        lastTouchX.current = e.touches[0]?.clientX ?? lastTouchX.current;
+      }}
+      onTouchCancel={() => {
+        // A cancelled touch still counts if the finger clearly swiped.
+        finishSwipe(lastTouchX.current);
       }}
       onTouchEnd={(e) => {
-        const start = touchX.current;
-        touchX.current = null;
-        const end = e.changedTouches[0]?.clientX;
-        if (start != null && end != null && Math.abs(end - start) > 40) go(index + (end < start ? 1 : -1));
+        finishSwipe(e.changedTouches[0]?.clientX ?? lastTouchX.current);
       }}
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") go(index + 1);

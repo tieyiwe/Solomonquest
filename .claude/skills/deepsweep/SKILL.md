@@ -258,3 +258,4 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **Package firewall:** Replit refuses packages with critical advisories, which breaks `pnpm install`. Run `pnpm audit` on every sweep, and upgrade before the firewall forces it.
 - **Mocked tests that hide real failures:** the mocked slideshow test passed while the real API dropped the banner. Prove anything touching data on the real stack (`tests/realstack`).
 - **Test harness flakes:** random ports collided. Use port 0 and assign ports from the system.
+- **Pauses that never resume on phones:** a phone tap fires a fake "mouse enter" with no "mouse leave", and the slideshow's touch handler paused autoplay but nothing resumed it, so on phones autoplay stopped for good after the first touch. Test touch, hover and focus handlers with real touch input on a phone-sized screen, and scroll the element into view first: off-screen touches silently test nothing.
