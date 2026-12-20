@@ -17,10 +17,10 @@ import { logger } from "./logger";
  * every route:
  *
  *   1. hiddenIndex(): the ids of every deleted program and of the courses,
- *      assignments, quizzes, modules, module items, announcements, chat
- *      channels, live sessions, forum topics, resources and submissions that
- *      belong to them. Few programs are ever in the bin, so this is small;
- *      it is cached for HIDDEN_TTL_MS per instance and refreshed at once on
+ *      assignments, quizzes, modules, module items, lessons, announcements,
+ *      chat channels, live sessions, forum topics, resources and submissions
+ *      that belong to them. Few programs are ever in the bin, so this is
+ *      small; it is cached for HIDDEN_TTL_MS per instance and refreshed at once on
  *      this instance after a delete/restore (other instances follow within
  *      the TTL).
  *   2. deletedProgramGate (middleware):
@@ -113,7 +113,7 @@ async function loadIndex(): Promise<HiddenIndex> {
   ]);
   const byCourse = courseIds.length
     ? await Promise.all(
-        ["assignments", "quizzes", "course_modules", "course_module_items", "announcements", "chat_channels", "video_sessions", "forum_topics", "course_resources", "attendance_sessions"].map(
+        ["assignments", "quizzes", "course_modules", "course_module_items", "announcements", "chat_channels", "video_sessions", "forum_topics", "course_resources", "attendance_sessions", "course_lessons"].map(
           (t) => idsWhereIn(t, "course_id", courseIds)
         )
       )

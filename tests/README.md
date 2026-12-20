@@ -42,6 +42,7 @@ Postgres cluster: a run truncates every table of its database before each check.
 | `rls` | direct PostgREST with the anon key and user JWTs: table reads/writes per role, privilege escalation, rpc reachability, forged JWT |
 | `attacks` | attack simulation: forged tokens, IDOR, injection, SSRF, XSS in e-mails, rate limits, headers |
 | `tenant` | the shared tenant check with the **awkward accounts**: a person with several roles across two schools, a parent of a child in another school, a platform supervisor with only default permissions, an account with a role but no school; a write sweep and a cross-tenant GET sweep |
+| `student-isolation` | what a student in ONE course (standalone, or one course of a program) and their parent can read or change, plus a dropped student, a student whose program was deleted and a student of two schools: every GET route and every write route with another course's, a program sibling's, a classmate's, school B's, a deleted program's and draft ids (path, query and body), the database compared before/after each write, e-mails sent, direct PostgREST reads; one check per finding. The world (`world.mjs`) marks every piece of content `QX_<scope>_...` so a leak names where it came from |
 
 `suites/seed-core.mjs` is the common world: schools Alpha (`sA`) and Beta
 (`sB`), their admins, teachers, students and parents, courses and enrolments.

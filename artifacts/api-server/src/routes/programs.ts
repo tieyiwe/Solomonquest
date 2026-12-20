@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { requireSchoolRole, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { notifyUsers } from "../lib/notifications";
 import { msg, t, formatLongDateL } from "../i18n";
@@ -156,6 +156,10 @@ router.get("/programs/:id/students", requireAuth, async (req: AuthenticatedReque
     res.status(404).json({ error: "Program not found" });
     return;
   }
+  // The roster (every student of the program and the courses each takes) is
+  // for the school's admins (Programs page). Any student or parent of the
+  // school could list another program's students.
+  if (!requireSchoolRole(req, res, program.school_id as string, ["admin"])) return;
 
   const { data: courses } = await supabaseAdmin
     .from("courses")

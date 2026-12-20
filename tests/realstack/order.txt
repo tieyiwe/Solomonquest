@@ -64,3 +64,4 @@ prior-grades.sql
 rc-functional-fixes.sql
 rc-security-fixes.sql
 apply-first-join.sql
+student-isolation.sql

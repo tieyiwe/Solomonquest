@@ -1,9 +1,10 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { recipientLocales, t } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { enrollStudentInCourse } from "../lib/enrollment";
+import { activeCourseIdsOf, learnersOf } from "../lib/courseAccess";
 import { logPlatformAction } from "../lib/auditLog";
 
 function canManageCourses(role: string | undefined): boolean {
@@ -178,6 +179,19 @@ router.get("/courses/my", requireAuth, async (req: AuthenticatedRequest, res): P
   res.json(courses);
 });
 
+/** Students and parents see a course only when it is published or they (their child) take it. */
+const isLearnerOrParent = (role: string | undefined) => role === "student" || role === "parent";
+
+/** The courses the caller (or, for a parent, their children) actively takes; null once a failed lookup answered 503. */
+async function takenCourseIds(req: AuthenticatedRequest, res: Response): Promise<Set<string> | null> {
+  try {
+    return await activeCourseIdsOf(await learnersOf(req.userId ?? "", req.userRole));
+  } catch {
+    tenantLookupFailed(res);
+    return null;
+  }
+}
+
 // List courses
 router.get("/courses", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   let query = supabaseAdmin
@@ -199,7 +213,18 @@ router.get("/courses", requireAuth, async (req: AuthenticatedRequest, res): Prom
     return;
   }
 
-  const courses = await enrichCourses(data ?? []);
+  // A student or parent got every course of the school, unpublished drafts
+  // included (title, description, teacher, head count). They get what the
+  // school's public page shows (published courses) plus their own (their
+  // child's) courses, published or not.
+  let rows = data ?? [];
+  if (isLearnerOrParent(req.userRole)) {
+    const mine = await takenCourseIds(req, res);
+    if (!mine) return;
+    rows = rows.filter((c) => c.is_published === true || mine.has(c.id as string));
+  }
+
+  const courses = await enrichCourses(rows);
   res.json(courses);
 });
 
@@ -318,6 +343,16 @@ router.get("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res): 
   if (req.userRole !== "super_admin" && data.school_id !== req.schoolId) {
     res.status(404).json({ error: "Course not found" });
     return;
+  }
+
+  // Same rule as the list: an unpublished course only for those who take it.
+  if (isLearnerOrParent(req.userRole) && data.is_published !== true) {
+    const mine = await takenCourseIds(req, res);
+    if (!mine) return;
+    if (!mine.has(id)) {
+      res.status(404).json({ error: "Course not found" });
+      return;
+    }
   }
 
   res.json(await enrichCourse(data));

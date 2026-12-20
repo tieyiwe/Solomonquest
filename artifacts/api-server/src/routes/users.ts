@@ -444,8 +444,15 @@ router.get("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): Pr
   // Phone is personal contact info: only the user themselves and their
   // school's admins get it back (any same-school user can read this route).
   const canSeePhone = req.userId === id || req.userRole === "admin" || req.userRole === "super_admin";
+  // So is the email address. Students and parents read this route for a
+  // chat sender's name and avatar; handing them every member's email let
+  // anyone in the school collect the addresses of all its students and
+  // parents (ids come from GET /users/search). Staff who list the school's
+  // users (GET /users: admins, teachers) still get it.
+  const canSeeEmail = canSeePhone || req.userRole === "teacher";
   res.json({
     ...mapped,
+    ...(canSeeEmail ? {} : { email: null }),
     ...(canSeePhone ? { phone: (data.phone as string | null) ?? null } : {}),
   });
 });

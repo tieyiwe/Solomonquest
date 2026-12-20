@@ -26,6 +26,11 @@ both, or a parent linked by one school to a child at another.
       school (memberships, course teacher of record, test mode).
 - [ ] The awkward accounts in `tests/realstack/suites/tenant` tried every
       new route (`pnpm test:security`).
+- [ ] A student or parent reaches a course's content only through an active
+      enrolment (theirs or their child's, `lib/courseAccess.ts`): not another
+      course of the school, not a program sibling, not after being dropped,
+      not while the program is in Deleted programs, and the RLS helpers agree.
+      `tests/realstack/suites/student-isolation` sweeps every route.
 
 ## 2. Owner / admin escalation
 
