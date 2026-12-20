@@ -45,7 +45,7 @@ jobs:
       - name: i18n, help, SOP and video-link checks
         run: |
           (cd artifacts/api-server && node scripts/i18n-check.mjs && node scripts/sop-check.mjs)
-          (cd artifacts/solomonquest && node scripts/i18n-check.mjs && node scripts/help-i18n-check.mjs && node scripts/video-url-check.mjs)
+          (cd artifacts/solomonquest && node scripts/i18n-check.mjs && node scripts/help-i18n-check.mjs && node scripts/video-url-check.mjs && node scripts/phone-password-check.mjs)
       - name: Every migration object is checked by verify-migrations.sql
         run: node scripts/verify-coverage-check.mjs
       - name: Tenant check (a person's school comes from memberships, not the profile row)

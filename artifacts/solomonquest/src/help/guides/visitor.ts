@@ -141,7 +141,7 @@ export const visitorGuides: Guide[] = [
       { title: "Open the email", text: "Your school sends an email invitation. Tap the Accept Invitation button in it.", target: "f", tip: "Invites expire. If yours has, ask your school to send a new one." },
       { title: "Your name", text: "Enter your first and last name.", target: "first", set: { first: { value: "Amara" }, last: { value: "Okafor" } } },
       { title: "Email is filled in", text: "The invite already knows your email, so there's nothing to type.", target: "email" },
-      { title: "Choose a password", text: "Pick a password with at least 8 characters.", target: "pw", set: { pw: { value: "mysecret1" } } },
+      { title: "Choose a password", text: "Pick a password with at least 8 characters, including an uppercase letter, a lowercase letter and a number.", target: "pw", set: { pw: { value: "MySecret1" } } },
       { title: "Join", text: "Tap Accept Invitation & Create Account. You land on your dashboard, and a short guided tour shows you around.", target: "join", set: { welcome: { open: true } } },
     ],
     troubleshoot: [

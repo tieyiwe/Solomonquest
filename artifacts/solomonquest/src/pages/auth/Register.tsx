@@ -22,6 +22,10 @@ import { rich } from "@/components/public/RichText";
 import { t } from "@/i18n";
 import { authErrorMessage } from "./authErrors";
 import { START_SCHOOL_PATH } from "@/lib/joinSchool";
+import { isStrongPassword } from "@/lib/passwordRules";
+import { phoneDigitCount } from "@/lib/phoneFormat";
+import { PasswordChecklist } from "@/components/forms/PasswordChecklist";
+import { PhoneInput } from "@/components/forms/PhoneInput";
 
 // Built at render so validation messages are in the current language.
 const makeRegisterSchema = () =>
@@ -29,8 +33,8 @@ const makeRegisterSchema = () =>
     firstName: z.string().min(2, t("auth.validation.firstName")),
     lastName: z.string().min(2, t("auth.validation.lastName")),
     email: z.string().email(t("auth.validation.email")),
-    phone: z.string().min(7, t("auth.validation.phone")),
-    password: z.string().min(8, t("auth.validation.passwordMin", { count: 8 })),
+    phone: z.string().refine((v) => phoneDigitCount(v) >= 7, t("auth.validation.phone")),
+    password: z.string().refine(isStrongPassword, t("auth.validation.passwordWeak")),
   });
 
 type RegisterFormValues = z.infer<ReturnType<typeof makeRegisterSchema>>;
@@ -265,7 +269,7 @@ function StartSchoolSignUp() {
               <FormItem>
                 <FormLabel className={authLabel}>{t("auth.fields.phone")}</FormLabel>
                 <FormControl>
-                  <Input placeholder={t("auth.fields.phonePlaceholder")} type="tel" autoComplete="tel" className={authInput} {...field} />
+                  <PhoneInput placeholder={t("auth.fields.phonePlaceholder")} className={authInput} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -282,10 +286,12 @@ function StartSchoolSignUp() {
                     placeholder={t("auth.fields.atLeastChars", { count: 8 })}
                     type="password"
                     autoComplete="new-password"
+                    aria-describedby="register-password-rules"
                     className={authInput}
                     {...field}
                   />
                 </FormControl>
+                <PasswordChecklist id="register-password-rules" password={field.value} />
                 <FormMessage />
               </FormItem>
             )}

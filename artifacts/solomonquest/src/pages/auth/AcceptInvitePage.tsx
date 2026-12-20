@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { supabase } from "@/lib/supabase";
+import type { Session } from "@supabase/supabase-js";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -23,6 +24,10 @@ import { dashboardPathForRole } from "@/lib/roleHome";
 import { hasKey, t } from "@/i18n";
 import { rich } from "@/components/public/RichText";
 import { authErrorMessage } from "./authErrors";
+import { isStrongPassword } from "@/lib/passwordRules";
+import { phoneDigitCount } from "@/lib/phoneFormat";
+import { PasswordChecklist } from "@/components/forms/PasswordChecklist";
+import { PhoneInput } from "@/components/forms/PhoneInput";
 
 const hasRoleLabel = (role: string) => role !== "super_admin" && hasKey(`common.roles.${role}`);
 
@@ -31,8 +36,10 @@ const makeSchema = () =>
   z.object({
     firstName: z.string().min(2, t("auth.validation.firstName")),
     lastName: z.string().min(2, t("auth.validation.lastName")),
-    phone: z.string().min(7, t("auth.validation.phone")),
-    password: z.string().min(8, t("auth.validation.passwordMin", { count: 8 })),
+    phone: z.string().refine((v) => phoneDigitCount(v) >= 7, t("auth.validation.phone")),
+    // Strength is checked in onSubmit: someone who already has an account
+    // signs in here with the password they have, which may predate the rule.
+    password: z.string().min(1, t("auth.validation.passwordWeak")),
   });
 
 type FormValues = z.infer<ReturnType<typeof makeSchema>>;
@@ -85,34 +92,49 @@ export default function AcceptInvitePage() {
     if (!invite) return;
     setSubmitting(true);
     try {
-      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-        email: invite.email,
-        password: data.password,
-        options: {
-          data: {
-            first_name: data.firstName,
-            last_name: data.lastName,
-            phone: data.phone,
-            // Lets /onboarding/setup finish accepting after email
-            // confirmation, when signUp returns no session to accept with.
-            [PENDING_INVITE_KEY]: token,
-          },
-        },
-      });
-
-      let session = signUpData?.session ?? null;
-      if (signUpError) {
-        // Someone who already has an account (e.g. a parent invited to a
-        // second child's school) couldn't accept at all — signUp just
-        // errored. Sign them in with the password they typed instead.
-        if (!/already registered|already exists/i.test(signUpError.message)) throw signUpError;
-        const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+      let session: Session | null = null;
+      if (!isStrongPassword(data.password)) {
+        // A new account needs a strong password; an existing one (a parent
+        // invited to a second school) may sign in with the one it has.
+        const { data: existing, error: existingErr } = await supabase.auth.signInWithPassword({
           email: invite.email,
           password: data.password,
         });
-        if (signInError)
-          throw new Error(t("auth.invite.existingAccount"));
-        session = signInData.session;
+        if (existingErr || !existing.session) {
+          form.setError("password", { message: t("auth.validation.passwordWeak") });
+          return;
+        }
+        session = existing.session;
+      } else {
+        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+          email: invite.email,
+          password: data.password,
+          options: {
+            data: {
+              first_name: data.firstName,
+              last_name: data.lastName,
+              phone: data.phone,
+              // Lets /onboarding/setup finish accepting after email
+              // confirmation, when signUp returns no session to accept with.
+              [PENDING_INVITE_KEY]: token,
+            },
+          },
+        });
+
+        session = signUpData?.session ?? null;
+        if (signUpError) {
+          // Someone who already has an account (e.g. a parent invited to a
+          // second child's school) couldn't accept at all — signUp just
+          // errored. Sign them in with the password they typed instead.
+          if (!/already registered|already exists/i.test(signUpError.message)) throw signUpError;
+          const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+            email: invite.email,
+            password: data.password,
+          });
+          if (signInError)
+            throw new Error(t("auth.invite.existingAccount"));
+          session = signInData.session;
+        }
       }
       if (!session) {
         toast.success(t("auth.invite.confirmEmail"));
@@ -278,7 +300,7 @@ export default function AcceptInvitePage() {
               <FormItem>
                 <FormLabel className={authLabel}>{t("auth.fields.phone")}</FormLabel>
                 <FormControl>
-                  <Input placeholder={t("auth.fields.phonePlaceholder")} type="tel" autoComplete="tel" className={authInput} {...field} />
+                  <PhoneInput placeholder={t("auth.fields.phonePlaceholder")} className={authInput} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -296,10 +318,12 @@ export default function AcceptInvitePage() {
                     placeholder={t("auth.fields.atLeastChars", { count: 8 })}
                     type="password"
                     autoComplete="new-password"
+                    aria-describedby="invite-password-rules"
                     className={authInput}
                     {...field}
                   />
                 </FormControl>
+                <PasswordChecklist id="invite-password-rules" password={field.value} />
                 <FormMessage />
               </FormItem>
             )}
