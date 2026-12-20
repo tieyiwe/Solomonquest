@@ -5,6 +5,9 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { logUsageEvent } from "../lib/usageTracking";
 
+// A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
+const NO_SCHOOL = "00000000-0000-0000-0000-000000000000";
+
 const router: IRouter = Router();
 
 // ---------------------------------------------------------------------------
@@ -182,10 +185,11 @@ async function canAccessForumScope(
   if (courseId) {
     const { data: course } = await supabaseAdmin
       .from("courses")
-      .select("teacher_id")
+      .select("teacher_id, school_id")
       .eq("id", courseId)
       .maybeSingle();
-    if (!course) return false;
+    // Only from the course's own school (a teacher or student of several).
+    if (!course || course.school_id !== req.schoolId) return false;
     if (req.userRole === "teacher") return course.teacher_id === req.userId;
     const { data: enrollment } = await supabaseAdmin
       .from("course_enrollments")
@@ -200,7 +204,8 @@ async function canAccessForumScope(
   const { data: courses } = await supabaseAdmin
     .from("courses")
     .select("id, teacher_id")
-    .eq("program_id", programId as string);
+    .eq("program_id", programId as string)
+    .eq("school_id", req.schoolId ?? NO_SCHOOL);
   const courseIds = (courses ?? []).map((c) => c.id as string);
 
   if (req.userRole === "teacher") return (courses ?? []).some((c) => c.teacher_id === req.userId);

@@ -1,6 +1,9 @@
 import { supabaseAdmin } from "./supabase";
 import { hiddenIndex } from "./deletedPrograms";
 
+// A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
+const NO_SCHOOL = "00000000-0000-0000-0000-000000000000";
+
 /**
  * COURSE MEMBERSHIP
  * =================
@@ -23,13 +26,25 @@ export async function learnersOf(userId: string, role: string | null | undefined
   return (data ?? []).map((l) => l.student_id as string);
 }
 
-/** Course ids with an active enrolment of any of `studentIds`. */
-export async function activeCourseIdsOf(studentIds: readonly string[]): Promise<Set<string>> {
+/**
+ * Course ids with an active enrolment of any of `studentIds`; with
+ * `schoolId`, only that school's courses (someone who studies in two schools
+ * sees each school's courses while working in it).
+ */
+export async function activeCourseIdsOf(studentIds: readonly string[], schoolId?: string | null): Promise<Set<string>> {
   const ids = [...new Set(studentIds.filter(Boolean))];
   if (ids.length === 0) return new Set();
   const { data, error } = await supabaseAdmin.from("course_enrollments").select("course_id").in("student_id", ids).eq("status", "active");
   if (error) throw new Error(error.message);
-  return new Set((data ?? []).map((e) => e.course_id as string));
+  const courseIds = [...new Set((data ?? []).map((e) => e.course_id as string))];
+  if (schoolId === undefined || courseIds.length === 0) return new Set(courseIds);
+  const out = new Set<string>();
+  for (let i = 0; i < courseIds.length; i += 150) {
+    const { data: here, error: cErr } = await supabaseAdmin.from("courses").select("id").in("id", courseIds.slice(i, i + 150)).eq("school_id", schoolId ?? NO_SCHOOL);
+    if (cErr) throw new Error(cErr.message);
+    for (const c of here ?? []) out.add(c.id as string);
+  }
+  return out;
 }
 
 /**
@@ -70,4 +85,24 @@ export async function whoTakesProgram(programId: string, userIds: readonly strin
     for (const e of enr ?? []) out.add(e.student_id as string);
   }
   return out;
+}
+
+/**
+ * The course, when it belongs to the school the caller is working in (their
+ * active school; a super admin: any school). Null when it doesn't exist or is
+ * another school's. One account can teach or study in several schools, and
+ * being the teacher of record, or enrolled, is a tie to a course wherever the
+ * person is working: every course route checks this first, so another
+ * school's course is reached only from that school (and shows up under its
+ * name in the header).
+ */
+export async function courseHere(
+  courseId: string | null | undefined,
+  req: { userRole?: string; schoolId?: string },
+): Promise<{ id: string; school_id: string | null; teacher_id: string | null } | null> {
+  if (!courseId) return null;
+  const { data, error } = await supabaseAdmin.from("courses").select("id, school_id, teacher_id").eq("id", courseId).maybeSingle();
+  if (error || !data) return null;
+  if (req.userRole === "super_admin") return data as { id: string; school_id: string | null; teacher_id: string | null };
+  return req.schoolId && data.school_id === req.schoolId ? (data as { id: string; school_id: string | null; teacher_id: string | null }) : null;
 }

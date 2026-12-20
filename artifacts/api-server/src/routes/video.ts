@@ -18,6 +18,9 @@ import {
   type CourseScheduleRow,
 } from "../lib/attendance";
 
+// A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
+const NO_SCHOOL = "00000000-0000-0000-0000-000000000000";
+
 const router: IRouter = Router();
 
 /**
@@ -58,11 +61,13 @@ router.post("/video/sessions", requireAuth, requireSchoolFeature("video_calls"),
 
     const { data: course, error: courseError } = await supabaseAdmin
       .from("courses")
-      .select("id, title, teacher_id")
+      .select("id, title, teacher_id, school_id")
       .eq("id", course_id)
       .single();
 
-    if (courseError || !course) {
+    // A course of another of the teacher's schools waits until they work
+    // there: started from here it would go out under this school's name.
+    if (courseError || !course || course.school_id !== req.schoolId) {
       return res.status(404).json({ error: "Course not found" });
     }
 
@@ -167,12 +172,16 @@ router.get("/video/sessions", requireAuth, requireSchoolFeature("video_calls"), 
     if (!course_id && typeof req.query.course_ids === "string") {
       const ids = Array.from(new Set(req.query.course_ids.split(",").map((s) => s.trim()).filter(Boolean))).slice(0, 100);
       if (ids.length === 0) return res.status(200).json([]);
-      const [{ data: taught, error: tErr }, { data: enrolled, error: eErr }] = await Promise.all([
-        supabaseAdmin.from("courses").select("id").in("id", ids).eq("teacher_id", userId),
-        supabaseAdmin.from("course_enrollments").select("course_id").in("course_id", ids).eq("student_id", userId).eq("status", "active"),
-      ]);
-      if (tErr || eErr) return res.status(500).json({ error: (tErr ?? eErr)!.message });
-      const allowed = Array.from(new Set([...(taught ?? []).map((c) => c.id as string), ...(enrolled ?? []).map((e) => e.course_id as string)]));
+      // Only courses of the school the caller is working in.
+      const { data: here, error: hErr } = await supabaseAdmin.from("courses").select("id, teacher_id").in("id", ids).eq("school_id", req.schoolId ?? NO_SCHOOL);
+      if (hErr) return res.status(500).json({ error: hErr.message });
+      const hereIds = (here ?? []).map((c) => c.id as string);
+      const { data: enrolled, error: eErr } = hereIds.length
+        ? await supabaseAdmin.from("course_enrollments").select("course_id").in("course_id", hereIds).eq("student_id", userId).eq("status", "active")
+        : { data: [], error: null };
+      if (eErr) return res.status(500).json({ error: eErr.message });
+      const taught = (here ?? []).filter((c) => c.teacher_id === userId);
+      const allowed = Array.from(new Set([...taught.map((c) => c.id as string), ...(enrolled ?? []).map((e) => e.course_id as string)]));
       if (allowed.length === 0) return res.status(200).json([]);
       const { data: sessions, error: sErr } = await supabaseAdmin
         .from("video_sessions")
@@ -193,12 +202,16 @@ router.get("/video/sessions", requireAuth, requireSchoolFeature("video_calls"), 
 
     const { data: course, error: courseError } = await supabaseAdmin
       .from("courses")
-      .select("id, teacher_id")
+      .select("id, teacher_id, school_id")
       .eq("id", course_id)
       .single();
 
     if (courseError || !course) {
       return res.status(404).json({ error: "Course not found" });
+    }
+    // Only from the course's own school (a teacher or student of several).
+    if (req.userRole !== "super_admin" && course.school_id !== req.schoolId) {
+      return res.status(403).json({ error: "Access denied: not enrolled in this course" });
     }
 
     const isTeacher = course.teacher_id === userId;

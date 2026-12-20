@@ -213,8 +213,9 @@ router.post("/question-banks", requireAuth, async (req: AuthenticatedRequest, re
   if (courseId) {
     const { data: course } = await supabaseAdmin.from("courses").select("school_id, teacher_id").eq("id", courseId).maybeSingle();
     if (!course) { res.status(404).json({ error: "Course not found" }); return; }
+    // Only a course of the school they are working in (a teacher's course in another of their schools waits for them there).
+    if (req.userRole !== "super_admin" && course.school_id !== req.schoolId) { res.status(404).json({ error: "Course not found" }); return; }
     if (req.userRole === "teacher" && course.teacher_id !== req.userId) { res.status(403).json({ error: "You do not teach this course" }); return; }
-    if (req.userRole === "admin" && course.school_id !== req.schoolId) { res.status(404).json({ error: "Course not found" }); return; }
     schoolId = course.school_id as string;
   }
   if (!schoolId) { res.status(400).json({ error: "No school associated with this account" }); return; }
@@ -380,7 +381,7 @@ router.post("/question-banks/:id/import-quiz", requireAuth, async (req: Authenti
   const { quizId, questionIds, tags } = (req.body ?? {}) as { quizId?: string; questionIds?: string[]; tags?: string[] };
   if (!quizId) { res.status(400).json({ error: "quizId is required" }); return; }
 
-  const quizAccess = await assertCanManageQuiz(quizId, req.userId, req.userRole);
+  const quizAccess = await assertCanManageQuiz(quizId, req.userId, req.userRole, req.schoolId);
   if (!quizAccess.ok) { res.status(quizAccess.status).json({ error: quizAccess.error }); return; }
   const { data: course } = await supabaseAdmin.from("courses").select("school_id").eq("id", quizAccess.courseId).maybeSingle();
   if (course?.school_id !== a.bank.school_id) { res.status(400).json({ error: "That quiz belongs to a different school" }); return; }
@@ -415,7 +416,7 @@ router.post("/question-banks/:id/import-quiz", requireAuth, async (req: Authenti
 
 /** Quiz manager + bank usable for that quiz (same school, visible to caller). */
 async function quizAndBank(req: AuthenticatedRequest, quizId: string, bankId: string) {
-  const quizAccess = await assertCanManageQuiz(quizId, req.userId, req.userRole);
+  const quizAccess = await assertCanManageQuiz(quizId, req.userId, req.userRole, req.schoolId);
   if (!quizAccess.ok) return quizAccess;
   const a = await bankAccess(bankId, req);
   if (!a.ok) return a;
@@ -472,7 +473,7 @@ router.post("/quizzes/:id/bank-questions", requireAuth, async (req: Authenticate
 
 router.get("/quizzes/:id/draws", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const quizId = one(req.params.id);
-  const quizAccess = await assertCanManageQuiz(quizId, req.userId, req.userRole);
+  const quizAccess = await assertCanManageQuiz(quizId, req.userId, req.userRole, req.schoolId);
   if (!quizAccess.ok) { res.status(quizAccess.status).json({ error: quizAccess.error }); return; }
   const { data, error } = await supabaseAdmin
     .from("quiz_bank_draws")
@@ -517,7 +518,7 @@ router.post("/quizzes/:id/draws", requireAuth, async (req: AuthenticatedRequest,
 
 router.delete("/quizzes/:id/draws/:drawId", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const quizId = one(req.params.id);
-  const quizAccess = await assertCanManageQuiz(quizId, req.userId, req.userRole);
+  const quizAccess = await assertCanManageQuiz(quizId, req.userId, req.userRole, req.schoolId);
   if (!quizAccess.ok) { res.status(quizAccess.status).json({ error: quizAccess.error }); return; }
   const { error } = await supabaseAdmin.from("quiz_bank_draws").delete().eq("id", one(req.params.drawId)).eq("quiz_id", quizId);
   if (error) { res.status(500).json({ error: error.message }); return; }

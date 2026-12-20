@@ -265,8 +265,13 @@ await check("F16 progress report (admin, parent) and parent overview show only t
   const t = JSON.stringify(ov);
   expect(!/SECRETB|Beta Course|424242/.test(t) && ov.attendanceSummary.absent === 0, "parent overview shows the other school: " + t.slice(0, 300));
   expect(/Alpha work/.test(t), "control: Alpha grade still shown " + t.slice(0, 200));
+  // The student's own report is the school they are working in (the header
+  // names it), and the other school's once they switch there.
   const own = ok(await call("GET", "/students/me/progress-report", "s1"), "own report");
-  expect(/Beta Course/.test(JSON.stringify(own)) && /Biology/.test(JSON.stringify(own)), "student's own report covers both schools");
+  expect(/Biology/.test(JSON.stringify(own)) && !/Beta Course|SECRETB/.test(JSON.stringify(own)), "student's own report in Alpha: " + JSON.stringify(own).slice(0, 300));
+  ok(await call("POST", "/me/active-school", "s1", { schoolId: "sB" }), "s1 switches to Beta");
+  const ownB = ok(await call("GET", "/students/me/progress-report", "s1"), "own report in Beta");
+  expect(/Beta Course/.test(JSON.stringify(ownB)) && !/Biology/.test(JSON.stringify(ownB)), "student's own report in Beta: " + JSON.stringify(ownB).slice(0, 300));
 });
 
 // ── F11 ──────────────────────────────────────────────────────────────────────

@@ -3,6 +3,7 @@ import { sendGenericNotificationEmail } from "./email";
 import { logger } from "./logger";
 import { localize, recipientLocales, type Locale, type Localized } from "../i18n";
 import { mentionsHidden } from "./deletedPrograms";
+import { linkWithSchool, notificationSchool } from "./notificationSchool";
 
 type NotificationCategory = "chat" | "assignments" | "grades" | "resources" | "forum" | "applications" | "platform" | "enrollment";
 
@@ -18,6 +19,8 @@ interface NotifyOptions {
   title: Localized;
   body: Localized;
   link?: string;
+  /** The school it is about (else found from a course in the link: lib/notificationSchool.ts). */
+  schoolId?: string | null;
 }
 
 const APP_URL = process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com";
@@ -29,11 +32,14 @@ const APP_URL = process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.
  * reaches someone whose tab isn't open, unlike the old chat-only-realtime
  * path which silently dropped messages for offline recipients.
  */
-export async function notifyUsers({ userIds, type, category, title, body, link }: NotifyOptions): Promise<void> {
+export async function notifyUsers({ userIds, type, category, title, body, link: rawLink, schoolId }: NotifyOptions): Promise<void> {
   const uniqueIds = Array.from(new Set(userIds));
   if (uniqueIds.length === 0) return;
   // Nothing about a course of a deleted program (lib/deletedPrograms.ts).
-  if (link && (await mentionsHidden([link]))) return;
+  if (rawLink && (await mentionsHidden([rawLink]))) return;
+
+  const school = await notificationSchool({ schoolId, links: [rawLink] });
+  const link = linkWithSchool(rawLink, school?.id) ?? undefined;
 
   const [{ data: profiles, error }, locales] = await Promise.all([
     supabaseAdmin
@@ -66,7 +72,7 @@ export async function notifyUsers({ userIds, type, category, title, body, link }
     title: textFor(userId).title,
     body: textFor(userId).body,
     link: link ?? null,
-    metadata: {},
+    metadata: school ? { schoolId: school.id } : {},
     is_read: false,
   }));
 
@@ -92,6 +98,8 @@ export async function notifyUsers({ userIds, type, category, title, body, link }
           link,
           appUrl: APP_URL,
           locale: text.locale,
+          schoolName: school?.name ?? null,
+          schoolLogoUrl: school?.logoUrl ?? null,
         });
       } catch (err) {
         logger.error({ err }, "Failed to send notification email");

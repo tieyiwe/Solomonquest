@@ -3,6 +3,7 @@ import { sendGenericNotificationEmail, isSmtpConfigured } from "./email";
 import { logger } from "./logger";
 import { localize, recipientLocales, type Locale, type Localized } from "../i18n";
 import { mentionsHidden } from "./deletedPrograms";
+import { linkWithSchool, notificationSchool } from "./notificationSchool";
 
 /**
  * Fan-out notifications (announcements, grades, released quiz scores,
@@ -45,6 +46,8 @@ export interface AudienceNotification {
   /** Never notify this user (the author / actor). */
   excludeUserId?: string | null;
   metadata?: Record<string, unknown>;
+  /** The school it is about (else found from metadata.courseId / the links: lib/notificationSchool.ts). */
+  schoolId?: string | null;
 }
 
 const APP_URL = process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com";
@@ -91,7 +94,11 @@ export async function notifyAudience(n: AudienceNotification): Promise<{ inApp: 
     profiles.push(...((data ?? []) as typeof profiles));
   }
 
-  const locales = await recipientLocales(profiles.map((p) => p.id));
+  const [locales, school] = await Promise.all([
+    recipientLocales(profiles.map((p) => p.id)),
+    notificationSchool({ schoolId: n.schoolId, metadata: n.metadata, links: [...linkById.values()] }),
+  ]);
+  const linkFor = (userId: string) => linkWithSchool(linkById.get(userId) ?? null, school?.id);
   const texts = new Map<Locale, { title: string; body: string; locale: Locale }>();
   const textFor = (userId: string) => {
     const locale = locales.get(userId) ?? "en";
@@ -110,8 +117,8 @@ export async function notifyAudience(n: AudienceNotification): Promise<{ inApp: 
       type: n.type,
       title: textFor(p.id).title,
       body: textFor(p.id).body,
-      link: linkById.get(p.id) ?? null,
-      metadata: n.metadata ?? {},
+      link: linkFor(p.id),
+      metadata: school ? { ...(n.metadata ?? {}), schoolId: school.id } : n.metadata ?? {},
       is_read: false,
     }));
 
@@ -137,9 +144,11 @@ export async function notifyAudience(n: AudienceNotification): Promise<{ inApp: 
               recipientName: [p.first_name, p.last_name].filter(Boolean).join(" "),
               title: text.title,
               body: text.body,
-              link: linkById.get(p.id),
+              link: linkFor(p.id),
               appUrl: APP_URL,
               locale: text.locale,
+              schoolName: school?.name ?? null,
+              schoolLogoUrl: school?.logoUrl ?? null,
             });
             emailed += 1;
           } catch (err) {

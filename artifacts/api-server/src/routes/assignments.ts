@@ -94,9 +94,10 @@ async function assertCanManageAssignmentCourse(
       ? { ok: true }
       : { ok: false, status: 403, error: "Forbidden" };
   }
-  return course.teacher_id === userId
-    ? { ok: true }
-    : { ok: false, status: 403, error: "You do not have permission to manage this assignment" };
+  if (course.teacher_id !== userId) return { ok: false, status: 403, error: "You do not have permission to manage this assignment" };
+  // Their course in another of their schools: managed from that school.
+  const { data: me } = await supabaseAdmin.from("profiles").select("school_id").eq("id", userId ?? "").single();
+  return me?.school_id === course.school_id ? { ok: true } : { ok: false, status: 404, error: "Course not found" };
 }
 
 /** Writes an assignment row; if the late-policy columns don't exist yet

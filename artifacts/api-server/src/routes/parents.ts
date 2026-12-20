@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
 
 const router: IRouter = Router();
 
@@ -33,9 +34,21 @@ router.get("/parents/my-children", requireAuth, async (req: AuthenticatedRequest
     return;
   }
 
-  const children = (links ?? [])
+  // Only the children who are students of the school the parent is working
+  // in: a parent in two schools (a child in each) sees each child under
+  // their own school's name.
+  const linked = (links ?? [])
     .map((l) => l.profiles as unknown as Record<string, unknown> | null)
-    .filter((p): p is Record<string, unknown> => !!p)
+    .filter((p): p is Record<string, unknown> => !!p);
+  let studentsHere: Map<string, string>;
+  try {
+    studentsHere = await schoolRolesOf(linked.map((p) => p.id as string), req.schoolId);
+  } catch {
+    tenantLookupFailed(res);
+    return;
+  }
+  const children = linked
+    .filter((p) => studentsHere.get(p.id as string) === "student")
     .map((p) => ({
       id: p.id,
       firstName: p.first_name,

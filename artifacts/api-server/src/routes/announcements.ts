@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { schoolMemberRoles } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { dispatchNotifications, parentsOfStudents, type AudienceRecipient } from "../lib/notifyAudience";
 import { msg } from "../i18n";
@@ -176,20 +177,18 @@ async function notifyAnnouncementAudience(a: {
     for (const id of studentIds) recipients.push({ userId: id, link: `/dashboard/student/courses/${a.courseId}` });
     if (course?.title) courseTitle = course.title as string;
   } else if (a.schoolId) {
-    const PAGE = 1000;
-    for (let from = 0; ; from += PAGE) {
-      const { data: people, error } = await supabaseAdmin
-        .from("profiles")
-        .select("id, role")
-        .eq("school_id", a.schoolId)
-        .range(from, from + PAGE - 1);
-      if (error) break;
-      for (const p of people ?? []) {
-        const role = (p.role as string | null) ?? "student";
-        recipients.push({ userId: p.id as string, link: ROLE_HOME[role] ?? "/notifications" });
-        if (role === "student") studentIds.push(p.id as string);
-      }
-      if (!people || people.length < PAGE) break;
+    // Everyone who belongs to the school, with their role HERE (someone in
+    // several schools may be working in another one right now: they still
+    // hear their school's news, named and linked to it).
+    let people: Map<string, string>;
+    try {
+      people = await schoolMemberRoles(a.schoolId);
+    } catch {
+      return;
+    }
+    for (const [userId, role] of people) {
+      recipients.push({ userId, link: ROLE_HOME[role] ?? "/notifications" });
+      if (role === "student") studentIds.push(userId);
     }
   } else {
     return;
@@ -210,6 +209,7 @@ async function notifyAnnouncementAudience(a: {
     body: body || a.title,
     excludeUserId: a.authorId,
     metadata: { announcementId: a.announcementId, courseId: a.courseId },
+    schoolId: a.schoolId,
   });
 }
 

@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "./supabase";
+import { memberIdsWithRole } from "./memberships";
 import { logger } from "./logger";
 import { invalidateSchoolCaches } from "./ttlCache";
 import { isValidTimezone, localParts, zonedTimeToUtc } from "./digestSchedule";
@@ -491,10 +492,11 @@ export async function evaluateAttendanceAlerts(course: CourseScheduleRow, studen
     }
     if (fresh.length === 0) return;
 
-    const [{ data: students }, { data: admins }] = await Promise.all([
+    const [{ data: students }, adminIds] = await Promise.all([
       supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", fresh.map((f) => f.studentId)),
-      supabaseAdmin.from("profiles").select("id").eq("school_id", course.school_id).eq("role", "admin"),
+      memberIdsWithRole(course.school_id as string, "admin").catch(() => [] as string[]),
     ]);
+    const admins = adminIds.map((id) => ({ id }));
     const nameOf = new Map((students ?? []).map((p) => [p.id as string, [p.first_name, p.last_name].filter(Boolean).join(" ") || "Student"]));
     for (const f of fresh) {
       const recipients: AudienceRecipient[] = [];

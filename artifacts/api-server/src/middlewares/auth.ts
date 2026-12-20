@@ -4,6 +4,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { getCachedProfile, setCachedProfile } from "../lib/profileCache";
 import { verifyAccessToken } from "../lib/verifyToken";
 import { recordUserActivity } from "../lib/userActivity";
+import { staleSchoolRefusal } from "../lib/activeSchoolGuard";
 
 export interface AuthenticatedRequest extends Request {
   userId?: string;
@@ -129,6 +130,14 @@ async function authenticate(
     // and need access to lift the suspension.
     if (!allowSuspendedSchool && !isPlatformStaff(cached?.role) && cached?.schoolActive === false) {
       res.status(403).json({ error: "This school has been suspended. Contact the platform administrator." });
+      return;
+    }
+
+    // A tab still showing a school the account has since left (switched in
+    // another tab or device): refused, never run in the new school.
+    const stale = allowSuspendedSchool ? null : staleSchoolRefusal(req, cached?.schoolId ?? null);
+    if (stale) {
+      res.status(409).json(stale);
       return;
     }
 

@@ -13,10 +13,12 @@ async function getAccess(
 ): Promise<{ note: any; role: "owner" | "edit" | "view" | null }> {
   const { data: note } = await supabaseAdmin.from("notes").select("*").eq("id", noteId).single();
   if (!note) return { note: null, role: null };
-  if (note.owner_id === userId) return { note, role: "owner" };
-  // A share is only honoured inside the note's school (GET /notes already
-  // hides other schools' shared notes; edits followed the share alone).
+  // Notes belong to a school: one's own notes of another school (someone in
+  // several) are opened, changed and shared from that school, like the list
+  // (GET /notes) shows them; a share is only honoured inside the note's
+  // school too.
   if (!schoolId || note.school_id !== schoolId) return { note, role: null };
+  if (note.owner_id === userId) return { note, role: "owner" };
 
   const { data: share } = await supabaseAdmin
     .from("note_shares")
