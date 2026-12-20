@@ -74,7 +74,8 @@ function validateRubric(input: unknown): { rubric: RubricCriterion[] | null; err
 async function assertCanManageAssignmentCourse(
   courseId: string,
   userId: string | undefined,
-  role: string | undefined
+  role: string | undefined,
+  callerSchoolId: string | null | undefined,
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   const { data: course } = await supabaseAdmin
     .from("courses")
@@ -85,12 +86,8 @@ async function assertCanManageAssignmentCourse(
   if (!course) return { ok: false, status: 404, error: "Course not found" };
   if (role === "super_admin") return { ok: true };
   if (role === "admin") {
-    const { data: caller } = await supabaseAdmin
-      .from("profiles")
-      .select("school_id")
-      .eq("id", userId ?? "")
-      .single();
-    return caller?.school_id === course.school_id
+    // The school the request acts in (req.schoolId), never re-read from the profile row.
+    return !!callerSchoolId && callerSchoolId === course.school_id
       ? { ok: true }
       : { ok: false, status: 403, error: "Forbidden" };
   }
@@ -477,7 +474,7 @@ router.delete("/assignments/:id", requireAuth, async (req: AuthenticatedRequest,
     return;
   }
 
-  const access = await assertCanManageAssignmentCourse(existing.course_id as string, userId, role);
+  const access = await assertCanManageAssignmentCourse(existing.course_id as string, userId, role, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
@@ -577,7 +574,7 @@ router.post(
       return;
     }
 
-    const access = await assertCanManageAssignmentCourse(courseId, req.userId, req.userRole);
+    const access = await assertCanManageAssignmentCourse(courseId, req.userId, req.userRole, req.schoolId);
     if (!access.ok) {
       res.status(access.status).json({ error: access.error });
       return;
@@ -887,7 +884,7 @@ router.patch("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, 
     return;
   }
 
-  const access = await assertCanManageAssignmentCourse(existing.course_id as string, req.userId, req.userRole);
+  const access = await assertCanManageAssignmentCourse(existing.course_id as string, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;

@@ -8,6 +8,7 @@ import { Router } from "@/Router";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { NotesProvider } from "@/components/notes/NotesContext";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
+import { ViewOnlyBanner } from "@/components/ViewOnlyBanner";
 import { TestModeSwitcher } from "@/components/TestModeSwitcher";
 // Loaded first so a `beforeinstallprompt` fired before React renders is kept.
 import "@/lib/install";
@@ -119,6 +120,7 @@ function App() {
               <I18nProvider>
                 <NotesProvider>
                   <ImpersonationBanner />
+                  <ViewOnlyBanner />
                   <Router />
                   <DeepLinks />
                   <LanguageWelcome />

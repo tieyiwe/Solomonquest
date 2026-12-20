@@ -453,7 +453,7 @@
       "analytics": {
         "view": {
           "label": "Tazama takwimu",
-          "desc": "Chati za ukuaji, shule zinazoongoza na takwimu za maombi."
+          "desc": "Chati za ukuaji wa jukwaa na takwimu za kila shule: watu, usajili, maombi, mahudhurio, wanafunzi walio hatarini na jumla ya ada."
         }
       },
       "schools": {
@@ -472,6 +472,10 @@
         "archive": {
           "label": "Futa shule kwenda kwenye kumbukumbu",
           "desc": "Huhifadhi shule kwenye kumbukumbu (inarejesheka kwa siku 30, kisha inafutwa kabisa) na hutekeleza maombi ya kufuta yaliyoidhinishwa."
+        },
+        "view_inside": {
+          "label": "Tazama ndani ya shule (kusoma tu)",
+          "desc": "Fungua kurasa za usimamizi za shule kama msimamizi wake anavyoziona, bila kubadilisha chochote. Kila utazamaji unarekodiwa kwenye kumbukumbu ya ukaguzi."
         }
       },
       "school_requests": {
@@ -545,5 +549,83 @@
   },
   "buildVersion": "Toleo {{commit}} · limejengwa {{date}}",
   "restoredWithoutOwner": "Shule imerejeshwa, lakini haina msimamizi wa kumfanya mmiliki. Ongeza msimamizi, kisha umfanye mmiliki.",
-  "archivedSchoolsKept": "Shule yake iliyofutwa ({{names}}) inabaki kwenye Hifadhi na bado inaweza kurejeshwa. Ikirejeshwa, msimamizi wake wa muda mrefu zaidi atakuwa mmiliki."
+  "archivedSchoolsKept": "Shule yake iliyofutwa ({{names}}) inabaki kwenye Hifadhi na bado inaweza kurejeshwa. Ikirejeshwa, msimamizi wake wa muda mrefu zaidi atakuwa mmiliki.",
+  "viewOnly": {
+    "action": "Tazama shule (kusoma tu)",
+    "actionShort": "Tazama (kusoma tu)",
+    "opening": "Inafungua…",
+    "banner": "Unatazama {{school}} — kusoma tu",
+    "exit": "Toka",
+    "exiting": "Inatoka…",
+    "until": "hadi {{time}}",
+    "archived": "imehifadhiwa",
+    "suspended": "imesimamishwa",
+    "refused": "Unatazama shule hii kwa kusoma tu. Hakuna kilichobadilishwa.",
+    "setupMissing": "Kutazama shule kunahitaji platform-view-sessions.sql iendeshwe katika kihariri cha SQL cha Supabase.",
+    "notAllowed": "Huna ruhusa ya kutazama ndani ya shule.",
+    "startFailed": "Imeshindwa kufungua shule. Tafadhali jaribu tena.",
+    "endedExpired": "Utazamaji wa kusoma tu umekwisha. Fungua shule tena ili kuendelea.",
+    "endedNotAllowed": "Utazamaji wa kusoma tu umekwisha: huna tena ruhusa ya kutazama ndani ya shule."
+  },
+  "pa": {
+    "school": "Shule",
+    "allSchools": "Shule zote",
+    "suspendedName": "{{name}} (imesimamishwa)",
+    "from": "Kuanzia",
+    "to": "Hadi",
+    "last30": "Siku 30 zilizopita",
+    "last3m": "Miezi 3 iliyopita",
+    "last12m": "Miezi 12 iliyopita",
+    "archivedNote": "Shule zilizohifadhiwa (zilizofutwa) hazihesabiwi. Ada zinatoka kwenye hesabu za kila shule, kwa kila sarafu.",
+    "setupMissing": "Takwimu hizi zinahitaji platform-analytics.sql iendeshwe katika kihariri cha SQL cha Supabase.",
+    "people": "Watu",
+    "byRole": "Wanafunzi {{students}} · walimu {{teachers}} · wafanyakazi {{staff}}",
+    "byRole2": "Wasimamizi {{admins}} · wazazi {{parents}}",
+    "newMembers_one": "Mpya {{count}} katika kipindi hiki",
+    "newMembers_other": "Wapya {{count}} katika kipindi hiki",
+    "active": "Walio hai katika kipindi hiki",
+    "active7d_one": "{{count}} katika siku 7 zilizopita",
+    "active7d_other": "{{count}} katika siku 7 zilizopita",
+    "courses": "Kozi",
+    "published_one": "{{count}} imechapishwa",
+    "published_other": "{{count}} zimechapishwa",
+    "enrollments": "Usajili unaoendelea",
+    "newEnrollments_one": "Mpya {{count}} katika kipindi hiki",
+    "newEnrollments_other": "Mpya {{count}} katika kipindi hiki",
+    "applications": "Maombi katika kipindi hiki",
+    "appBreakdown": "Yamekubaliwa {{approved}} · yamekataliwa {{rejected}} · yanasubiri {{pending}}",
+    "attendance": "Kiwango cha mahudhurio",
+    "attendanceBreakdown": "Walihudhuria {{present}} · walichelewa {{late}} · hawakuwepo {{absent}} · wenye ruhusa {{excused}}",
+    "atRisk": "Wanafunzi walio hatarini",
+    "atRiskHint": "Leo, kwa vigezo vya kila shule.",
+    "atRiskPartial": "Baadhi ya shule hazikuweza kuhesabiwa.",
+    "outstanding": "Ada ambazo hazijalipwa",
+    "noTuition": "Hakuna ada iliyotozwa.",
+    "tuitionLine": "Imetozwa {{billed}} · imekusanywa {{collected}} ({{inRange}} katika kipindi hiki) · imechelewa {{overdue}}",
+    "trendEnrollments": "Usajili na maombi kwa mwezi",
+    "trendPeople": "Watu kwa mwezi",
+    "trendAttendance": "Kiwango cha mahudhurio kwa mwezi",
+    "trendTuition": "Ada kwa mwezi ({{currency}})",
+    "legendEnrollments": "Usajili mpya",
+    "legendApplications": "Maombi",
+    "legendApproved": "Yamekubaliwa",
+    "legendActive": "Watu walio hai",
+    "legendNewMembers": "Wanachama wapya",
+    "legendAttendance": "Mahudhurio",
+    "legendBilledDue": "Imetozwa (kwa tarehe ya mwisho)",
+    "legendCollected": "Imekusanywa",
+    "perSchool": "Kwa kila shule",
+    "colSchool": "Shule",
+    "colPeople": "Watu",
+    "colStudents": "Wanafunzi",
+    "colActive": "Walio hai",
+    "colEnrollments": "Usajili",
+    "colPending": "Maombi yanayosubiri",
+    "colAttendance": "Mahudhurio",
+    "colAtRisk": "Hatarini",
+    "colOutstanding": "Haijalipwa",
+    "suspended": "imesimamishwa",
+    "noSchools": "Bado hakuna shule.",
+    "growthHeading": "Ukuaji wa jukwaa"
+  }
 }

@@ -42,7 +42,7 @@ const router: IRouter = Router();
 type Access = { ok: true; isManager: boolean; schoolId: string | null } | { ok: false; status: number; error: string };
 
 // Same rule as quizzes.ts assertCourseAccess.
-async function assertCourseAccess(courseId: string, userId: string | undefined, role: string | undefined): Promise<Access> {
+async function assertCourseAccess(courseId: string, userId: string | undefined, role: string | undefined, callerSchoolId: string | null | undefined): Promise<Access> {
   const { data: course } = await supabaseAdmin
     .from("courses")
     .select("teacher_id, school_id")
@@ -54,8 +54,8 @@ async function assertCourseAccess(courseId: string, userId: string | undefined, 
   if (role === "super_admin") return { ok: true, isManager: true, schoolId };
 
   if (role === "admin") {
-    const { data: caller } = await supabaseAdmin.from("profiles").select("school_id").eq("id", userId ?? "").maybeSingle();
-    if (caller?.school_id === course.school_id) return { ok: true, isManager: true, schoolId };
+    // The school the request acts in (req.schoolId), never re-read from the profile row.
+    if (callerSchoolId && callerSchoolId === course.school_id) return { ok: true, isManager: true, schoolId };
     return { ok: false, status: 403, error: "Forbidden" };
   }
 
@@ -76,7 +76,7 @@ async function assertCourseAccess(courseId: string, userId: string | undefined, 
 }
 
 async function assertManager(courseId: string, req: AuthenticatedRequest): Promise<Access> {
-  const access = await assertCourseAccess(courseId, req.userId, req.userRole);
+  const access = await assertCourseAccess(courseId, req.userId, req.userRole, req.schoolId);
   if (access.ok && !access.isManager) return { ok: false, status: 403, error: "Forbidden" };
   return access;
 }
@@ -200,7 +200,7 @@ async function nextItemPosition(moduleId: string): Promise<number> {
 
 router.get("/courses/:courseId/modules", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const courseId = param(req.params.courseId);
-  const access = await assertCourseAccess(courseId, req.userId, req.userRole);
+  const access = await assertCourseAccess(courseId, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
@@ -620,7 +620,7 @@ router.get("/lessons/:id", requireAuth, async (req: AuthenticatedRequest, res): 
     return;
   }
   const courseId = lesson.course_id as string;
-  const access = await assertCourseAccess(courseId, req.userId, req.userRole);
+  const access = await assertCourseAccess(courseId, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
@@ -734,7 +734,7 @@ router.post("/lessons/:id/complete", requireAuth, async (req: AuthenticatedReque
     return;
   }
   const courseId = lesson.course_id as string;
-  const access = await assertCourseAccess(courseId, req.userId, req.userRole);
+  const access = await assertCourseAccess(courseId, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
@@ -784,7 +784,7 @@ router.delete("/lessons/:id/complete", requireAuth, async (req: AuthenticatedReq
     return;
   }
   const courseId = lesson.course_id as string;
-  const access = await assertCourseAccess(courseId, req.userId, req.userRole);
+  const access = await assertCourseAccess(courseId, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
@@ -808,7 +808,7 @@ router.delete("/lessons/:id/complete", requireAuth, async (req: AuthenticatedReq
 
 router.get("/courses/:courseId/progress", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const courseId = param(req.params.courseId);
-  const access = await assertCourseAccess(courseId, req.userId, req.userRole);
+  const access = await assertCourseAccess(courseId, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;

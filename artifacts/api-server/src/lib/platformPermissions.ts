@@ -17,13 +17,16 @@ import type { AuthenticatedRequest } from "../middlewares/auth";
  * GRANTABLE PERMISSIONS (id → the console routes it opens)
  * ---------------------------------------------------------
  *  dashboard.view            low       GET  /super-admin/dashboard
- *  analytics.view            low       GET  /super-admin/analytics
+ *  analytics.view            low       GET  /super-admin/analytics, /super-admin/analytics/schools
  *  schools.view              low       GET  /super-admin/schools, /super-admin/schools/:id
  *  schools.toggle_active     medium    PATCH /super-admin/schools/:id/toggle-active   (DEFAULT)
  *  schools.features          medium    PATCH /super-admin/schools/:id/features
  *  schools.archive           critical  POST /super-admin/schools/:id/delete,
  *                                      POST /super-admin/schools/:id/execute-deletion
  *                                      (archive = restorable for 30 days)
+ *  schools.view_inside       high      POST /super-admin/schools/:id/view: "View school
+ *                                      (read only)", the school's admin pages as its admin
+ *                                      sees them, nothing can be changed (lib/viewSession.ts)
  *  school_requests.review    high      GET /school-requests, POST /school-requests/:id/approve|reject
  *  deletion_requests.review  high      GET /super-admin/deletion-requests, POST .../approve|reject
  *  domains.manage            medium    GET /super-admin/domain-requests, POST .../custom-domain/approve
@@ -73,6 +76,7 @@ export const PLATFORM_PERMISSIONS: readonly PlatformPermissionDef[] = [
   { id: "schools.toggle_active", area: "schools", risk: "medium", implies: ["schools.view"] },
   { id: "schools.features", area: "schools", risk: "medium", implies: ["schools.view"] },
   { id: "schools.archive", area: "schools", risk: "critical", implies: ["schools.view"] },
+  { id: "schools.view_inside", area: "schools", risk: "high", implies: ["schools.view"] },
   { id: "school_requests.review", area: "schools", risk: "high" },
   { id: "deletion_requests.review", area: "schools", risk: "high" },
   { id: "domains.manage", area: "schools", risk: "medium" },

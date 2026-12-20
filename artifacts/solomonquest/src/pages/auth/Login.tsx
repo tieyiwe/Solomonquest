@@ -12,6 +12,7 @@ import { AuthShell, AuthHeading, authInput, authLabel, authSubmit } from "@/comp
 import { inlineLink } from "@/components/public/Primitives";
 import { useAuth } from "@/contexts/AuthContext";
 import { clearImpersonationState } from "@/lib/impersonation";
+import { clearViewState } from "@/lib/viewOnly";
 import { rich } from "@/components/public/RichText";
 import { t } from "@/i18n";
 import { authErrorMessage } from "./authErrors";
@@ -120,6 +121,7 @@ export default function Login() {
       // browser left behind (e.g. the tab was closed mid-impersonation
       // instead of clicking "Return to My Account").
       clearImpersonationState();
+      clearViewState();
 
       try {
         const token = authData.session?.access_token;

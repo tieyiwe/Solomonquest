@@ -3,6 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { recipientLocale, t } from "../i18n";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
+import { isViewOnly } from "../lib/viewSession";
 
 const router: IRouter = Router();
 
@@ -241,8 +242,8 @@ router.get(
       return;
     }
 
-    // Mark as read if recipient
-    if (msg.to_user_id === userId && !msg.is_read) {
+    // Mark as read if recipient (not from a read-only "View school" tab, which changes nothing).
+    if (msg.to_user_id === userId && !msg.is_read && !isViewOnly(req)) {
       await supabaseAdmin
         .from("internal_messages")
         .update({ is_read: true, read_at: new Date().toISOString() })

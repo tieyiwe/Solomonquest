@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { isViewOnly } from "../lib/viewSession";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { getCachedProfile } from "../lib/profileCache";
 import { logUsageEvent } from "../lib/usageTracking";
@@ -215,7 +216,10 @@ router.get(
     // enrollment path existed (e.g. a founding admin from before this fix),
     // or anyone whose membership otherwise never got created. Cheap and
     // idempotent — a couple of indexed lookups, no-op if already enrolled.
-    if (req.userId && req.schoolId) {
+    // Never from a read-only "View school" tab: that would make the viewing
+    // platform account a lasting member of the school's channels (a write,
+    // and access that outlives the view).
+    if (req.userId && req.schoolId && !isViewOnly(req)) {
       try {
         await enrollUserInSchoolChannels(req.userId, req.schoolId);
       } catch (e) {

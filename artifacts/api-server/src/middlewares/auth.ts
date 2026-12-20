@@ -4,17 +4,67 @@ import { supabaseAdmin } from "../lib/supabase";
 import { getCachedProfile, setCachedProfile } from "../lib/profileCache";
 import { verifyAccessToken } from "../lib/verifyToken";
 import { recordUserActivity } from "../lib/userActivity";
+import { resolveViewSession, viewTokenOf, VIEW_PERMISSION, type ViewSession } from "../lib/viewSession";
+import { effectivePermissions, getGrantedPermissions, isMissingSupervisorTable, normalizePermissions } from "../lib/platformPermissions";
 
 export interface AuthenticatedRequest extends Request {
   userId?: string;
   userRole?: string;
   schoolId?: string;
   user?: { id: string; role: string; school_id: string | null; email?: string };
+  /** Set while the request comes from a "View school (read only)" tab (lib/viewSession.ts). */
+  viewSession?: ViewSession;
 }
 
 type CachedProfile = NonNullable<ReturnType<typeof getCachedProfile>>;
 
 const isPlatformStaff = (role: string | null | undefined) => role === "super_admin" || role === "platform_supervisor";
+
+/**
+ * May this account view inside schools right now? Super admin always; a
+ * supervisor with schools.view_inside. null = couldn't tell (lookup failed):
+ * the request is refused for now, but the session isn't ended as revoked.
+ */
+async function mayViewInside(userId: string, role: string | null | undefined): Promise<boolean | null> {
+  if (role === "super_admin") return true;
+  if (role !== "platform_supervisor") return false;
+  if (effectivePermissions(await getGrantedPermissions(userId)).includes(VIEW_PERMISSION)) return true;
+  // The cached lookup answers [] on a failure too: ask once more before calling it a revoke.
+  const { data, error } = await supabaseAdmin.from("platform_supervisor_permissions").select("permissions").eq("user_id", userId).maybeSingle();
+  if (error) return isMissingSupervisorTable(error) ? false : null;
+  return effectivePermissions(normalizePermissions((data as { permissions?: unknown } | null)?.permissions)).includes(VIEW_PERMISSION);
+}
+
+/**
+ * A request from a "View school (read only)" tab (X-View-Session header):
+ * scoped to exactly the viewed school as an admin, the account's own role
+ * and school set aside. Answers the request itself (403/503) and returns
+ * false when the session doesn't check out: a viewing tab never falls back
+ * to the account's own, wider access. Nothing is recorded as the person's
+ * activity in that school.
+ */
+async function applyViewSession(
+  req: AuthenticatedRequest,
+  res: Response | null,
+  userId: string,
+  cached: CachedProfile | null,
+  token: string,
+): Promise<boolean> {
+  const realRole = cached?.role ?? "";
+  const allowed = await mayViewInside(userId, realRole);
+  const r = await resolveViewSession(token, userId, realRole, allowed, req.ip);
+  if (!r.ok) {
+    res?.status(r.failure.status).json({ error: r.failure.error, code: r.failure.code });
+    return false;
+  }
+  const schoolId = r.session.schoolId;
+  req.user = { id: userId, role: "admin", school_id: schoolId };
+  req.userId = userId;
+  req.userRole = "admin";
+  req.schoolId = schoolId;
+  req.viewSession = r.session;
+  return true;
+}
 
 /**
  * The caller's role, school, school-active flag and suspension flag, from the
@@ -124,6 +174,14 @@ async function authenticate(
       return;
     }
 
+    // "View school (read only)": the viewed school, read-only (an archived or
+    // suspended school can be viewed too; writes never get this far).
+    const viewToken = viewTokenOf(req);
+    if (viewToken !== null) {
+      if (await applyViewSession(req, res, verified.id, cached, viewToken)) next();
+      return;
+    }
+
     // A suspended school locks out everyone in it except platform staff
     // (super_admin / platform_supervisor), who aren't scoped to any school
     // and need access to lift the suspension.
@@ -168,7 +226,17 @@ export async function optionalAuth(
         const cached = await loadAuthProfile(verified.id);
         // A suspended account or school is treated as anonymous here.
         const locked = cached?.suspended || (!isPlatformStaff(cached?.role) && cached?.schoolActive === false);
-        if (cached && !locked) {
+        const viewToken = viewTokenOf(req);
+        if (viewToken !== null) {
+          // A viewing tab: the viewed school, read-only, or nobody at all.
+          if (cached?.suspended || !(await applyViewSession(req, null, verified.id, cached, viewToken))) {
+            req.userId = undefined;
+            req.userRole = undefined;
+            req.schoolId = undefined;
+            req.user = undefined;
+            req.viewSession = undefined;
+          }
+        } else if (cached && !locked) {
           req.userRole = cached.role ?? undefined;
           req.schoolId = cached.schoolId ?? undefined;
           req.user = {

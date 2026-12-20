@@ -14,6 +14,37 @@ const router: IRouter = Router();
 // ever called on the rare paths where a profile doesn't exist yet or its
 // email somehow hasn't been synced.
 router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  // "View school (read only)" tab (lib/viewSession.ts): the viewed school's
+  // read-only admin. Nothing below (profile repair, email backfill) runs, and
+  // no console permission is reported, so the app shows only school pages.
+  if (req.viewSession) {
+    const v = req.viewSession;
+    const [{ data: me }, { data: school }] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id, first_name, last_name, avatar_url, bio, email, locale, chat_auto_translate").eq("id", req.userId!).maybeSingle(),
+      supabaseAdmin.from("schools").select("default_locale").eq("id", v.schoolId).maybeSingle(),
+    ]);
+    const p = (me ?? {}) as Record<string, unknown>;
+    res.json({
+      id: req.userId,
+      schoolId: v.schoolId,
+      role: "admin",
+      firstName: p.first_name ?? null,
+      lastName: p.last_name ?? null,
+      avatarUrl: p.avatar_url ?? null,
+      bio: p.bio ?? null,
+      email: p.email ?? null,
+      internalEmail: null,
+      uniqueStudentId: null,
+      testModeEnabled: false,
+      locale: p.locale ?? null,
+      schoolDefaultLocale: (school as { default_locale?: string | null } | null)?.default_locale ?? null,
+      chatAutoTranslate: p.chat_auto_translate ?? true,
+      platformPermissions: [],
+      viewOnly: { schoolId: v.schoolId, schoolName: v.schoolName, expiresAt: v.expiresAt, archived: v.schoolArchived, suspended: !v.schoolActive },
+    });
+    return;
+  }
+
   let { data: profile } = await supabaseAdmin
     .from("profiles")
     .select("*")

@@ -23,7 +23,8 @@ function canManageCourses(role: string | undefined): boolean {
 async function assertCanManageCourse(
   courseId: string,
   userId: string | undefined,
-  role: string | undefined
+  role: string | undefined,
+  callerSchoolId: string | null | undefined,
 ): Promise<{ ok: true; schoolId: string | null } | { ok: false; status: number; error: string }> {
   const { data: course } = await supabaseAdmin
     .from("courses")
@@ -39,12 +40,8 @@ async function assertCanManageCourse(
       : { ok: false, status: 403, error: "You do not teach this course" };
   }
   if (role === "admin") {
-    const { data: caller } = await supabaseAdmin
-      .from("profiles")
-      .select("school_id")
-      .eq("id", userId ?? "")
-      .single();
-    return caller?.school_id === course.school_id
+    // The school the request acts in (req.schoolId), never re-read from the profile row.
+    return !!callerSchoolId && callerSchoolId === course.school_id
       ? { ok: true, schoolId: course.school_id as string | null }
       : { ok: false, status: 403, error: "Forbidden" };
   }
@@ -368,7 +365,7 @@ router.patch("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res)
 
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-  const access = await assertCanManageCourse(id, req.userId, req.userRole);
+  const access = await assertCanManageCourse(id, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
@@ -469,7 +466,7 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
 
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-  const access = await assertCanManageCourse(id, req.userId, req.userRole);
+  const access = await assertCanManageCourse(id, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
@@ -689,7 +686,7 @@ router.post("/courses/:id/enroll", requireAuth, async (req: AuthenticatedRequest
     return;
   }
 
-  const access = await assertCanManageCourse(id, req.userId, req.userRole);
+  const access = await assertCanManageCourse(id, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
@@ -732,7 +729,7 @@ router.put("/courses/:id/live-settings", requireAuth, async (req: AuthenticatedR
 
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-  const access = await assertCanManageCourse(id, req.userId, role);
+  const access = await assertCanManageCourse(id, req.userId, role, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
@@ -909,7 +906,7 @@ async function enrichCourses(rows: Record<string, unknown>[]) {
 router.get("/courses/:id/audit-log", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-  const access = await assertCanManageCourse(id, req.userId, req.userRole);
+  const access = await assertCanManageCourse(id, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;

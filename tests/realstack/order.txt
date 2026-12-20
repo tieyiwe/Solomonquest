@@ -67,3 +67,5 @@ apply-first-join.sql
 flexible-installments.sql
 student-isolation.sql
 course-delete.sql
+platform-view-sessions.sql
+platform-analytics.sql

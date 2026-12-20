@@ -49,7 +49,7 @@ Every check runs as each of these people, against real data in two schools (A an
 | Parents | parent of a child in their own school; parent of a child in another school |
 | Multi-school | someone with different roles in school A and school B |
 | Unusual account states | account with a role but no school; suspended account; account in a suspended school; account in an archived school |
-| Elevated sessions | account inside View-as or Test Mode |
+| Elevated sessions | account inside View-as or Test Mode; platform staff inside "View school (read only)" (X-View-Session) |
 
 ## 2. Attack every surface
 
@@ -275,4 +275,8 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **Removing someone from a school without ending every link they had there:** their course enrollments stayed active, so they still blocked course deletion and stayed on rosters. Removal must end enrollments, chat memberships and teacher-of-record status, and re-adding must re-activate them (upserts with "ignore duplicates" silently keep stale rows).
 - **Refusals that don't say what's in the way:** "This course still has students, assignments or attendance" named nothing and offered no way forward. A refusal should list the blockers, with counts and names, and offer a safe path (for example confirming with a password while keeping grades).
 - **Flags stored on the device that never expire:** "app installed" was saved forever, so deleting the app meant the install offer never came back. Device-side memory must expire, or give way to the browser's own signal.
+- **Status values that drifted:** the console's application stats counted `accepted`/`enrolled`, values the column no longer allows (it is `approved` since supabase-schema-extended.sql), so Approved was always 0 and `received`/`finalizing` were never pending. When a check constraint's values change, grep every filter and count on that column.
+- **Caller checks that re-read the caller's own profile row** (`profiles.school_id` of `req.userId`) instead of the request's school (`req.schoolId`): they disagree with any request-scoped identity. Six course, quiz, assignment, module and resource helpers answered 403 to a "View school (read only)" session of that very school. Decide for the caller from `req` (`callerHasSchoolRole` / `assertSameSchool`).
+- **GET routes that write:** listing chat channels joined the caller to every public channel of their school (a "self-heal"), so a read-only viewer would have become a lasting member of that school's chat. A GET must not write, or must skip the write for a read-only session (`isViewOnly(req)`). Sweep every GET with a database snapshot before and after (`suites/viewonly`).
+- **Path lists compared case-sensitively:** Express matches routes ignoring case and a trailing slash, so an allow or deny list of paths (the view-only guard's refused exports) must lower-case and trim the path the same way, or `/Prior-Grades/Export/` slips past it.
 
