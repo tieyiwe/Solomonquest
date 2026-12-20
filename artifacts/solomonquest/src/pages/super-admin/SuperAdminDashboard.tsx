@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
+import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { Link } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -1253,7 +1254,7 @@ export default function SuperAdminDashboard() {
       {/* Main */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Header */}
-        <header className="bg-card border-b border-border px-4 md:px-6 py-3 flex items-center justify-between flex-shrink-0">
+        <header className="bg-card border-b border-border px-4 md:px-6 py-3 flex items-center gap-2 flex-shrink-0">
           {/* English shows the section id title-cased by CSS; other languages get a written title. */}
           <div className="min-w-0">
             <h1 className={`text-lg font-semibold text-foreground tracking-tight ${getLocale() === "en" ? "capitalize" : ""}`}>
@@ -1282,10 +1283,11 @@ export default function SuperAdminDashboard() {
             }}
             aria-label={t("superAdmin.refresh")}
             title={t("superAdmin.refresh")}
-            className="p-2 -mr-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="ml-auto p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           >
             <RefreshCw size={16} />
           </button>
+          <ProfileMenu />
         </header>
 
         {/* Content */}

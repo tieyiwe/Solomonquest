@@ -8,6 +8,9 @@ import { activeCourseIdsOf, learnersOf } from "../lib/courseAccess";
 import { logPlatformAction } from "../lib/auditLog";
 import { accountHasPassword, reauthRetryAfterSeconds, verifyCurrentPassword } from "../lib/reauth";
 
+// A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
+const NO_SCHOOL = "00000000-0000-0000-0000-000000000000";
+
 function canManageCourses(role: string | undefined): boolean {
   return role === "admin" || role === "super_admin" || role === "teacher";
 }
@@ -35,9 +38,13 @@ async function assertCanManageCourse(
   if (!course) return { ok: false, status: 404, error: "Course not found" };
   if (role === "super_admin") return { ok: true, schoolId: course.school_id as string | null };
   if (role === "teacher") {
-    return course.teacher_id === userId
+    if (course.teacher_id !== userId) return { ok: false, status: 403, error: "You do not teach this course" };
+    // Teacher of record of a course in another of their schools: it is
+    // theirs to change once they work in that school, not from this one.
+    const { data: caller } = await supabaseAdmin.from("profiles").select("school_id").eq("id", userId ?? "").single();
+    return caller?.school_id === course.school_id
       ? { ok: true, schoolId: course.school_id as string | null }
-      : { ok: false, status: 403, error: "You do not teach this course" };
+      : { ok: false, status: 404, error: "Course not found" };
   }
   if (role === "admin") {
     // The school the request acts in (req.schoolId), never re-read from the profile row.
@@ -128,11 +135,14 @@ router.get("/courses/my", requireAuth, async (req: AuthenticatedRequest, res): P
   const role = req.userRole;
   const userId = req.userId;
 
+  // Only the school they are working in: a teacher (or student) of several
+  // schools sees each school's courses there.
   if (role === "teacher") {
     const { data, error } = await supabaseAdmin
       .from("courses")
       .select("*")
-      .eq("teacher_id", userId ?? "");
+      .eq("teacher_id", userId ?? "")
+      .eq("school_id", req.schoolId ?? NO_SCHOOL);
 
     if (error) {
       res.status(500).json({ error: error.message });
@@ -166,7 +176,8 @@ router.get("/courses/my", requireAuth, async (req: AuthenticatedRequest, res): P
   const { data, error } = await supabaseAdmin
     .from("courses")
     .select("*")
-    .in("id", courseIds);
+    .in("id", courseIds)
+    .eq("school_id", req.schoolId ?? NO_SCHOOL);
 
   if (error) {
     res.status(500).json({ error: error.message });
@@ -605,6 +616,11 @@ router.get("/courses/:id/students", requireAuth, async (req: AuthenticatedReques
   const { data: course } = await supabaseAdmin.from("courses").select("school_id, teacher_id").eq("id", id).maybeSingle();
   if (!course) {
     res.status(404).json({ error: "Course not found" });
+    return;
+  }
+  // Only from the course's own school (a teacher or student of several).
+  if (req.userRole !== "super_admin" && course.school_id !== req.schoolId) {
+    res.status(403).json({ error: "Not authorized to view this course's roster" });
     return;
   }
 

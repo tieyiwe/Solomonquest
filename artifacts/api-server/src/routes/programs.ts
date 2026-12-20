@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { memberIdsWithRole } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolRole, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { enrollStudentInCourse } from "../lib/enrollment";
@@ -544,11 +545,11 @@ async function notifyOtherAdmins(
   purgeAfter?: string
 ): Promise<void> {
   try {
-    const [{ data: admins }, { data: actor }] = await Promise.all([
-      supabaseAdmin.from("profiles").select("id").eq("school_id", schoolId).eq("role", "admin"),
+    const [admins, { data: actor }] = await Promise.all([
+      memberIdsWithRole(schoolId, "admin"),
       supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", req.userId ?? "").maybeSingle(),
     ]);
-    const ids = (admins ?? []).map((a) => a.id as string).filter((a) => a !== req.userId);
+    const ids = admins.filter((a) => a !== req.userId);
     if (ids.length === 0) return;
     const actorName = [actor?.first_name, actor?.last_name].filter(Boolean).join(" ") || "An admin";
     const day = (purgeAfter ?? "").slice(0, 10);
@@ -559,6 +560,7 @@ async function notifyOtherAdmins(
       title: msg(`notifications.${kind}.title`),
       body: (locale) => t(locale, `notifications.${kind}.body`, { actor: actorName, program: programName, date: day ? formatLongDateL(day, locale) : "" }),
       link: "/dashboard/admin/programs",
+      schoolId,
     });
   } catch (err) {
     logger.error({ err: (err as { message?: string })?.message ?? String(err) }, "[programs] admin notice failed");
@@ -678,6 +680,7 @@ router.post(
       title: msg("notifications.program_enrolled.title"),
       body: msg("notifications.program_enrolled.body", { program: program.name }),
       link: "/dashboard/student",
+      schoolId: req.schoolId ?? null,
     }).catch((err) => logger.error({ err }, "Failed to notify student of program enrollment"));
 
     res.json({ success: true, enrolledCourses: (courses ?? []).length });

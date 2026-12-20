@@ -954,16 +954,24 @@ async function notifyOtherChannelMembers(
     .map((m: Record<string, unknown>) => m.user_id as string)
     .filter((id) => id !== senderId);
 
-  // Members who have moved to another school no longer get this channel's
-  // messages (title + preview) as notifications or emails.
+  // Members who have left the channel's school no longer get its messages
+  // (title + preview) as notifications or emails. Someone who still belongs
+  // to it but is working in another of their schools right now does: the
+  // notification names the school and opens the chat there. (This used to
+  // follow the active school, so a multi-school member heard nothing.)
   const channelSchoolId = (channel?.school_id as string | null | undefined) ?? null;
   if (channelSchoolId && recipientIds.length > 0) {
-    const { data: profiles } = await supabaseAdmin.from("profiles").select("id, school_id, role").in("id", recipientIds);
-    const open = new Set(
-      (profiles ?? [])
-        .filter((p) => channelOpenTo(channelSchoolId, { schoolId: (p.school_id as string | null) ?? null, role: (p.role as string | null) ?? null }))
-        .map((p) => p.id as string)
-    );
+    let open: Set<string>;
+    try {
+      const [{ data: profiles }, roles] = await Promise.all([
+        supabaseAdmin.from("profiles").select("id, role").in("id", recipientIds),
+        schoolRolesOf(recipientIds, channelSchoolId),
+      ]);
+      const supers = new Set((profiles ?? []).filter((p) => p.role === "super_admin").map((p) => p.id as string));
+      open = new Set(recipientIds.filter((id) => roles.has(id) || supers.has(id)));
+    } catch {
+      open = new Set(); // a failed lookup notifies nobody rather than someone who left
+    }
     recipientIds = recipientIds.filter((id) => open.has(id));
     // ...and nor do students (or parents) who no longer take the channel's program.
     if (channel?.type === "program" && typeof channel.program_id === "string" && recipientIds.length > 0) {
@@ -989,6 +997,7 @@ async function notifyOtherChannelMembers(
     title: msg("notifications.chat_message.title", { name: senderName }),
     body: preview,
     link: `/chat`,
+    schoolId: channelSchoolId,
   });
 }
 

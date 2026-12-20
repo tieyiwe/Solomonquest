@@ -42,7 +42,7 @@ const router: IRouter = Router();
 type Access = { ok: true; isManager: boolean; schoolId: string | null } | { ok: false; status: number; error: string };
 
 // Same rule as quizzes.ts assertCourseAccess.
-async function assertCourseAccess(courseId: string, userId: string | undefined, role: string | undefined, callerSchoolId: string | null | undefined): Promise<Access> {
+async function assertCourseAccess(courseId: string, userId: string | undefined, role: string | undefined, activeSchoolId: string | null | undefined): Promise<Access> {
   const { data: course } = await supabaseAdmin
     .from("courses")
     .select("teacher_id, school_id")
@@ -52,10 +52,13 @@ async function assertCourseAccess(courseId: string, userId: string | undefined, 
   const schoolId = (course.school_id as string | null) ?? null;
 
   if (role === "super_admin") return { ok: true, isManager: true, schoolId };
+  // Only from the course's own school: a teacher of record or a student of
+  // another of their schools reaches it once they work there.
+  if (!activeSchoolId || schoolId !== activeSchoolId) return { ok: false, status: 403, error: "Forbidden" };
 
   if (role === "admin") {
     // The school the request acts in (req.schoolId), never re-read from the profile row.
-    if (callerSchoolId && callerSchoolId === course.school_id) return { ok: true, isManager: true, schoolId };
+    if (activeSchoolId && activeSchoolId === course.school_id) return { ok: true, isManager: true, schoolId };
     return { ok: false, status: 403, error: "Forbidden" };
   }
 

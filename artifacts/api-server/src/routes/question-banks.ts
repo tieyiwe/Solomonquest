@@ -213,8 +213,9 @@ router.post("/question-banks", requireAuth, async (req: AuthenticatedRequest, re
   if (courseId) {
     const { data: course } = await supabaseAdmin.from("courses").select("school_id, teacher_id").eq("id", courseId).maybeSingle();
     if (!course) { res.status(404).json({ error: "Course not found" }); return; }
+    // Only a course of the school they are working in (a teacher's course in another of their schools waits for them there).
+    if (req.userRole !== "super_admin" && course.school_id !== req.schoolId) { res.status(404).json({ error: "Course not found" }); return; }
     if (req.userRole === "teacher" && course.teacher_id !== req.userId) { res.status(403).json({ error: "You do not teach this course" }); return; }
-    if (req.userRole === "admin" && course.school_id !== req.schoolId) { res.status(404).json({ error: "Course not found" }); return; }
     schoolId = course.school_id as string;
   }
   if (!schoolId) { res.status(400).json({ error: "No school associated with this account" }); return; }

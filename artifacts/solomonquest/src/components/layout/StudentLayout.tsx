@@ -7,7 +7,6 @@ import { StickyNotesLayer } from "@/components/notes/StickyNotesLayer";
 import { FloatingDock, HeaderDock } from "@/components/layout/FloatingDock";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -43,6 +42,9 @@ import { cn } from "@/lib/utils";
 import { navIconActive, navIconIdle, navItemActive, navItemBase, navItemIdle, navSectionLabel } from "@/components/layout/navStyles";
 
 import { SchoolLogoTile } from "@/components/brand/SchoolLogo";
+import { SchoolSwitcher, useSchoolsMoreSection } from "@/components/schools/SchoolSwitcher";
+import { PersonAvatar } from "@/components/common/PersonAvatar";
+import { personName } from "@/lib/initials";
 import { t } from "@/i18n";
 interface StudentLayoutProps {
   children: React.ReactNode;
@@ -61,10 +63,6 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
   const { data: notifications } = useListNotifications();
 
   const unreadCount = notifications?.filter((n) => !n.isRead).length ?? 0;
-
-  const getInitials = (firstName?: string | null, lastName?: string | null) => {
-    return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase() || "S";
-  };
 
   const navLinks = getStudentLinks(user?.role);
 
@@ -174,12 +172,7 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
 
       <div className="p-3 border-t border-sidebar-border">
         <div className="flex items-center gap-3 mb-2 px-2 py-2 rounded-lg">
-          <Avatar className="h-8 w-8 border border-sidebar-border shrink-0">
-            <AvatarImage src={user?.avatarUrl || ""} />
-            <AvatarFallback className="bg-sidebar-primary text-sidebar-primary-foreground text-xs font-semibold">
-              {getInitials(user?.firstName, user?.lastName)}
-            </AvatarFallback>
-          </Avatar>
+          <PersonAvatar person={user} className="h-8 w-8" />
           <div className="flex flex-col overflow-hidden flex-1 min-w-0">
             <span className="text-sm font-medium text-sidebar-accent-foreground truncate">
               {user?.firstName} {user?.lastName}
@@ -188,7 +181,7 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
               variant="outline"
               className="w-fit text-[11px] py-0 border-sidebar-border text-sidebar-foreground/70"
             >
-              {t("common.roles.student")}
+              {roleName}
             </Badge>
           </div>
         </div>
@@ -205,11 +198,13 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
   );
 
   const roleName = user?.role === "staff" ? t("layout.roles.staff") : t("common.roles.student");
+  const schoolsSection = useSchoolsMoreSection();
   const pageTitle = usePageTitle([
     ...navLinks,
     ...(courses ?? []).map((c: { id: string; title: string }) => ({ href: `/dashboard/student/courses/${c.id}`, label: c.title })),
   ]);
   const moreSections: MoreSection[] = [
+    ...(schoolsSection ? [schoolsSection] : []),
     { items: bottomNavOverflowLinks.filter((l) => l.href !== "/help").map((l) => ({ href: l.href, label: l.label, icon: l.icon, exact: l.exact })) },
     {
       label: t("nav.myCourses"),
@@ -243,7 +238,7 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
       <div className="flex-1 flex flex-col min-w-0">
         <header className={`${APP_BAR_CLASS} h-[calc(3.5rem+env(safe-area-inset-top,0px))] md:h-16 md:px-6 md:gap-3`}>
           <HeaderBack home="/dashboard/student" className="md:-ml-1" />
-          <span className="font-semibold text-foreground hidden md:block">{t("layout.studentDashboard")}</span>
+          <SchoolSwitcher className="hidden md:flex" />
           <MobileAppBarTitle home="/dashboard/student" title={pageTitle} school={school} />
 
           <div className="flex items-center gap-0.5 md:gap-2 ml-auto shrink-0">
@@ -275,15 +270,8 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
         more={{
           header: (
             <MoreSheetAccount
-              avatar={
-                <Avatar className="h-10 w-10 border border-border shrink-0">
-                  <AvatarImage src={user?.avatarUrl || ""} />
-                  <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
-                    {getInitials(user?.firstName, user?.lastName)}
-                  </AvatarFallback>
-                </Avatar>
-              }
-              name={[user?.firstName, user?.lastName].filter(Boolean).join(" ") || roleName}
+              avatar={<PersonAvatar person={user} className="h-10 w-10" textClassName="text-sm" />}
+              name={personName(user) || roleName}
               detail={`${roleName} · ${school?.name || "SolomonQuest"}`}
             />
           ),

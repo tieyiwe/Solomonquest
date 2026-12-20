@@ -777,6 +777,7 @@ router.post(
                 ? msg("notifications.program_enrolled.body", { program: program.name })
                 : msg("notifications.program_enrolled.body_unnamed"),
               link: "/dashboard/student",
+              schoolId: invitation.school_id as string,
             }).catch((e) => console.warn("[invitations] program notify error:", e));
           });
       }

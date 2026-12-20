@@ -26,6 +26,14 @@ both, or a parent linked by one school to a child at another.
       school (memberships, course teacher of record, test mode).
 - [ ] The awkward accounts in `tests/realstack/suites/tenant` tried every
       new route (`pnpm test:security`).
+- [ ] An object reached through a personal tie (teacher of record, own
+      enrolment, parent link, own note or message) is also in the caller's
+      ACTIVE school (`courseHere`, `assertSameSchool`): someone working in
+      Beta never sees or changes Alpha's, and lists, counts and recipients
+      come from memberships, not `profiles.school_id`.
+      `tests/realstack/suites/multi-owner` sweeps every route as people with
+      roles in several schools; a request from a tab still showing another
+      school is refused (409 `school_changed`).
 - [ ] A student or parent reaches a course's content only through an active
       enrolment (theirs or their child's, `lib/courseAccess.ts`): not another
       course of the school, not a program sibling, not after being dropped,

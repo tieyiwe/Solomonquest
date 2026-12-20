@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { courseHere } from "../lib/courseAccess";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { lockedItemError } from "../lib/courseProgress";
 import { maybeIssueCertificate } from "../lib/certificates";
@@ -99,7 +100,7 @@ export async function assertCanManageQuiz(
   quizIdParam: string | string[],
   userId: string | undefined,
   role: string | undefined,
-  callerSchoolId: string | null | undefined,
+  activeSchoolId: string | null | undefined,
 ): Promise<{ ok: true; courseId: string } | { ok: false; status: number; error: string }> {
   const quizId = Array.isArray(quizIdParam) ? quizIdParam[0] : quizIdParam;
   const { data: quiz } = await supabaseAdmin
@@ -119,13 +120,15 @@ export async function assertCanManageQuiz(
   if (role === "super_admin") return { ok: true, courseId: quiz.course_id as string };
   if (role === "admin") {
     // The school the request acts in (req.schoolId), never re-read from the profile row.
-    return !!callerSchoolId && callerSchoolId === course.school_id
+    return !!activeSchoolId && activeSchoolId === course.school_id
       ? { ok: true, courseId: quiz.course_id as string }
       : { ok: false, status: 403, error: "Forbidden" };
   }
-  return course.teacher_id === userId
+  if (course.teacher_id !== userId) return { ok: false, status: 403, error: "You do not teach this course" };
+  // Their course in another of their schools: managed from that school.
+  return activeSchoolId && course.school_id === activeSchoolId
     ? { ok: true, courseId: quiz.course_id as string }
-    : { ok: false, status: 403, error: "You do not teach this course" };
+    : { ok: false, status: 404, error: "Quiz not found" };
 }
 
 /**
@@ -140,7 +143,7 @@ async function assertCourseAccess(
   courseId: string,
   userId: string | undefined,
   role: string | undefined,
-  callerSchoolId: string | null | undefined,
+  activeSchoolId: string | null | undefined,
 ): Promise<{ ok: true; isManager: boolean } | { ok: false; status: number; error: string }> {
   const { data: course } = await supabaseAdmin
     .from("courses")
@@ -150,9 +153,11 @@ async function assertCourseAccess(
   if (!course) return { ok: false, status: 404, error: "Course not found" };
 
   if (role === "super_admin") return { ok: true, isManager: true };
+  // Only from the course's own school (see course-modules.ts).
+  if (!activeSchoolId || course.school_id !== activeSchoolId) return { ok: false, status: 403, error: "Forbidden" };
 
   if (role === "admin") {
-    if (callerSchoolId && callerSchoolId === course.school_id) return { ok: true, isManager: true };
+    if (activeSchoolId && activeSchoolId === course.school_id) return { ok: true, isManager: true };
     return { ok: false, status: 403, error: "Forbidden" };
   }
 
@@ -1034,7 +1039,8 @@ router.post(
         .eq("id", id)
         .single();
 
-      if (quizError || !quiz) {
+      // A quiz of a course in another of the student's schools is taken from that school.
+      if (quizError || !quiz || !(await courseHere(quiz.course_id as string, req))) {
         res.status(404).json({ error: "Quiz not found" });
         return;
       }
@@ -1442,7 +1448,13 @@ router.get(
         );
       } else {
         // Students: an attempt summary (used/limit/remaining) plus their own
-        // attempts. Scores stay hidden until the quiz releases them.
+        // attempts. Scores stay hidden until the quiz releases them. Only
+        // for a quiz of the school they are working in.
+        const { data: own } = await supabaseAdmin.from("quizzes").select("course_id").eq("id", id).maybeSingle();
+        if (!own || !(await courseHere(own.course_id as string, req))) {
+          res.status(404).json({ error: "Quiz not found" });
+          return;
+        }
         const { data, error } = await supabaseAdmin
           .from("quiz_attempts")
           .select("*")

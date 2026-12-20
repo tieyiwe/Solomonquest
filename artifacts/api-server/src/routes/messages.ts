@@ -7,6 +7,20 @@ import { isViewOnly } from "../lib/viewSession";
 
 const router: IRouter = Router();
 
+/**
+ * Messages belong to the school they were sent in (school_id, the sender's
+ * active school). Someone in several schools reads, answers and deletes each
+ * school's messages while working in it; messages from the platform team
+ * (no school) show in every school. A super admin isn't tied to a school.
+ */
+function inSchool<Q extends { or: (filter: string) => Q }>(query: Q, req: AuthenticatedRequest): Q {
+  if (req.userRole === "super_admin") return query;
+  const sid = req.schoolId && /^[0-9a-f-]{36}$/i.test(req.schoolId) ? req.schoolId : "00000000-0000-0000-0000-000000000000";
+  return query.or(`school_id.eq.${sid},school_id.is.null`);
+}
+const messageInSchool = (msg: { school_id?: unknown }, req: AuthenticatedRequest) =>
+  req.userRole === "super_admin" || msg.school_id == null || msg.school_id === req.schoolId;
+
 // ─── GET /messages/unread-count ───────────────────────────────────────────────
 // Must be defined before /messages/:id to avoid "unread-count" being caught as an id
 
@@ -14,12 +28,15 @@ router.get(
   "/messages/unread-count",
   requireAuth,
   async (req: AuthenticatedRequest, res): Promise<void> => {
-    const { count, error } = await supabaseAdmin
-      .from("internal_messages")
-      .select("id", { count: "exact", head: true })
-      .eq("to_user_id", req.userId ?? "")
-      .eq("is_read", false)
-      .not("deleted_by", "cs", `["${req.userId}"]`);
+    const { count, error } = await inSchool(
+      supabaseAdmin
+        .from("internal_messages")
+        .select("id", { count: "exact", head: true })
+        .eq("to_user_id", req.userId ?? "")
+        .eq("is_read", false)
+        .not("deleted_by", "cs", `["${req.userId}"]`),
+      req,
+    );
 
     if (error) {
       res.status(500).json({ error: error.message });
@@ -38,7 +55,8 @@ router.get(
   async (req: AuthenticatedRequest, res): Promise<void> => {
     const userId = req.userId ?? "";
 
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await inSchool(
+      supabaseAdmin
       .from("internal_messages")
       .select(
         `
@@ -61,7 +79,9 @@ router.get(
       )
       .eq("from_user_id", userId)
       .is("parent_id", null)
-      .not("deleted_by", "cs", `["${userId}"]`)
+      .not("deleted_by", "cs", `["${userId}"]`),
+      req,
+    )
       .order("created_at", { ascending: false })
       .limit(200);
 
@@ -140,7 +160,7 @@ router.get(
       query = query.eq("to_user_id", userId);
     }
 
-    const { data, error } = await query.limit(200);
+    const { data, error } = await inSchool(query, req).limit(200);
 
     if (error) {
       res.status(500).json({ error: error.message });
@@ -198,6 +218,7 @@ router.get(
         from_user_id,
         to_user_id,
         deleted_by,
+        school_id,
         from_profile:profiles!internal_messages_from_user_id_fkey (
           id,
           first_name,
@@ -222,7 +243,7 @@ router.get(
       return;
     }
 
-    if (!message) {
+    if (!message || !messageInSchool(message as { school_id?: unknown }, req)) {
       res.status(404).json({ error: "Message not found" });
       return;
     }
@@ -385,7 +406,7 @@ router.post(
     if (parent_id) {
       const { data: parentMsg } = await supabaseAdmin
         .from("internal_messages")
-        .select("id, thread_id, from_user_id, to_user_id")
+        .select("id, thread_id, from_user_id, to_user_id, school_id")
         .eq("id", parent_id)
         .maybeSingle();
 
@@ -394,7 +415,8 @@ router.post(
       // would show it to that conversation's two participants.
       if (
         !parentMsg ||
-        (parentMsg.from_user_id !== userId && parentMsg.to_user_id !== userId)
+        (parentMsg.from_user_id !== userId && parentMsg.to_user_id !== userId) ||
+        !messageInSchool(parentMsg as { school_id?: unknown }, req)
       ) {
         res.status(400).json({ error: "Parent message not found" });
         return;
@@ -478,11 +500,11 @@ router.delete(
     // Fetch message to verify access and get current deleted_by
     const { data: message, error: fetchError } = await supabaseAdmin
       .from("internal_messages")
-      .select("id, from_user_id, to_user_id, deleted_by")
+      .select("id, from_user_id, to_user_id, deleted_by, school_id")
       .eq("id", messageId)
       .maybeSingle();
 
-    if (fetchError || !message) {
+    if (fetchError || !message || !messageInSchool(message as { school_id?: unknown }, req)) {
       res.status(404).json({ error: "Message not found" });
       return;
     }

@@ -6,7 +6,8 @@ import { useMySchools } from "@/lib/memberships";
 import { getLinkedSchools } from "@/lib/schoolSwitch";
 import { LanguageMenuItems, ThemeMenuItems } from "@/components/ThemeMenuItems";
 import { roleLabel } from "@/lib/roleHome";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PersonAvatar } from "@/components/common/PersonAvatar";
+import { personName } from "@/lib/initials";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,11 +26,6 @@ import {
 } from "lucide-react";
 import { t } from "@/i18n";
 
-function getInitials(firstName?: string | null, lastName?: string | null) {
-  return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase() || "U";
-}
-
-
 function profileLink(_role?: string | null) {
   return "/profile";
 }
@@ -38,8 +34,9 @@ export function ProfileMenu() {
   const { user, signOut } = useAuth();
   const [switcherOpen, setSwitcherOpen] = useState(false);
 
-  const initials = getInitials(user?.firstName, user?.lastName);
-  const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || t("layout.user");
+  // Who is signed in, at a glance: initials (or photo) everywhere, plus the
+  // name from tablet width up; on phones the name and e-mail head the menu.
+  const fullName = personName(user) || t("layout.user");
   const { data: mySchools } = useMySchools();
   // Anyone in 2+ schools; admins/staff also reach "log in to another account" here.
   const canSwitchSchools =
@@ -48,28 +45,23 @@ export function ProfileMenu() {
   return (
     <>
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label={t("layout.openAccountMenu")} className="inline-flex h-10 w-10 items-center justify-center rounded-full outline-none hover:opacity-90 transition-opacity focus-visible:ring-2 focus-visible:ring-primary">
-        <Avatar className="h-8 w-8 border-2 border-primary/20 shadow-sm cursor-pointer">
-          <AvatarImage src={user?.avatarUrl || ""} alt={fullName} />
-          <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
-            {initials}
-          </AvatarFallback>
-        </Avatar>
+      <DropdownMenuTrigger
+        aria-label={t("layout.openAccountMenuFor", { name: fullName })}
+        data-testid="account-menu"
+        className="inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-2 rounded-full outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-primary md:justify-start md:py-1 md:pl-1 md:pr-3"
+      >
+        <PersonAvatar person={user} className="h-8 w-8 cursor-pointer" />
+        <span className="hidden md:block min-w-0 max-w-[8rem] lg:max-w-[12rem] truncate text-sm font-medium text-foreground" data-testid="account-name">{fullName}</span>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="w-64 shadow-lg z-50">
         {/* User header */}
         <DropdownMenuLabel className="pb-2">
           <div className="flex items-center gap-3">
-            <Avatar className="h-10 w-10 border border-border shrink-0">
-              <AvatarImage src={user?.avatarUrl || ""} alt={fullName} />
-              <AvatarFallback className="bg-primary text-primary-foreground text-sm font-semibold">
-                {initials}
-              </AvatarFallback>
-            </Avatar>
+            <PersonAvatar person={user} className="h-10 w-10" textClassName="text-sm" />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-foreground truncate">{fullName}</p>
-              <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
+              <p className="text-sm font-semibold text-foreground truncate" data-testid="account-menu-name">{fullName}</p>
+              <p className="text-xs text-muted-foreground truncate" data-testid="account-menu-email">{user?.email}</p>
               {user?.role && (
                 <span className="inline-block mt-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
                   {roleLabel(user.role)}

@@ -6,7 +6,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { dashboardPathForRole } from "@/lib/roleHome";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { NotificationBell } from "@/components/NotificationBell";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -20,6 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ChatAvatar, ParticipantColorProvider, useParticipantColorRegistry } from "@/components/chat/ChatAvatar";
 import { ConversationList } from "@/components/chat/ConversationList";
+import { SchoolTopBar } from "@/components/schools/SchoolTopBar";
 import { MessageList } from "@/components/chat/MessageList";
 import { MessageActionsSheet } from "@/components/chat/MessageActionsSheet";
 import { Composer, type ComposerHandle } from "@/components/chat/Composer";
@@ -926,10 +926,13 @@ export default function ChatPage() {
         {announcement}
       </div>
       <div
-        className={`flex overflow-hidden bg-background text-foreground ${isMobile ? "h-[100dvh] overscroll-none" : "h-[100dvh]"}`}
+        className={`flex flex-col overflow-hidden bg-background text-foreground ${isMobile ? "h-[100dvh] overscroll-none" : "h-[100dvh]"}`}
         style={rootStyle}
         data-chat-root
       >
+        {/* The school (and the account), as at the top of every page. */}
+        <SchoolTopBar title={t("nav.chat")} />
+        <div className="flex flex-1 min-h-0 overflow-hidden">
         <DashboardRail role={user?.role} />
 
         {showList && (
@@ -947,7 +950,6 @@ export default function ChatPage() {
               onCreated={handleChannelCreated}
               onOpenDm={openDmWith}
               loading={channelsLoading}
-              showBell={isMobile}
             />
           </aside>
         )}
@@ -1035,7 +1037,6 @@ export default function ChatPage() {
                         <span className="hidden md:inline">{t("chat.call.videoCall")}</span>
                       </Button>
                     )}
-                    {!isMobile && <NotificationBell />}
                   </div>
                 </header>
 
@@ -1103,11 +1104,6 @@ export default function ChatPage() {
             </main>
           ) : (
             <main className="hidden md:flex flex-1 relative items-center justify-center bg-background">
-              {!isMobile && (
-                <div className="absolute top-3 right-5">
-                  <NotificationBell />
-                </div>
-              )}
               <div className="text-center space-y-3 px-6">
                 <div className="w-20 h-20 rounded-full bg-primary/10 text-primary dark:text-gold flex items-center justify-center mx-auto">
                   <MessageSquare className="w-9 h-9" />
@@ -1147,6 +1143,7 @@ export default function ChatPage() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        </div>
       </div>
     </ParticipantColorProvider>
   );

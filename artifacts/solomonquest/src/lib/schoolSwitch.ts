@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { t } from "@/i18n";
+import { dashboardPathForRole } from "@/lib/roleHome";
 
 const STORAGE_KEY = "sq_linked_schools";
 
@@ -62,12 +63,9 @@ export function clearLinkedSchools(): void {
   }
 }
 
-function dashboardPathFor(role: string): string {
-  if (role === "platform_supervisor") return "/super_admin";
-  if (role === "admin" || role === "super_admin") return "/dashboard/admin";
-  if (role === "teacher") return "/dashboard/teacher";
-  return "/dashboard/student"; // staff and student share the student dashboard
-}
+// The role's home (parents included: they used to land on the student
+// dashboard, which bounced them).
+const dashboardPathFor = (role: string): string => dashboardPathForRole(role);
 
 /** Fetches {id, name} for the school tied to whichever session is currently active. */
 async function fetchCurrentSchool(accessToken: string): Promise<{ id: string; name: string } | null> {

@@ -972,6 +972,24 @@ router.patch("/users/:id/test-mode", requireAuth, async (req: AuthenticatedReque
       res.status(403).json({ error: "Forbidden" });
       return;
     }
+    // Test Mode sits on the account but is granted by ONE school. For
+    // someone who also belongs to another school it would carry over there
+    // (or, once they leave this school, work in the other one where nobody
+    // granted it). Impersonation already refuses multi-school testers; don't
+    // hand the flag out either. Turning it off always works.
+    if (enabled) {
+      let elsewhere: string[];
+      try {
+        elsewhere = await otherSchoolsOf(id, req.schoolId);
+      } catch {
+        tenantLookupFailed(res);
+        return;
+      }
+      if (elsewhere.length > 0) {
+        res.status(409).json({ error: "Test Mode only works for an account that belongs to one school.", code: "test_mode_multi_school" });
+        return;
+      }
+    }
   }
 
   const updates: Record<string, unknown> = { test_mode_enabled: enabled };
@@ -1003,6 +1021,7 @@ router.patch("/users/:id/test-mode", requireAuth, async (req: AuthenticatedReque
       category: "platform",
       title: msg("notifications.test_mode.title"),
       body: msg("notifications.test_mode.body"),
+      schoolId: req.schoolId ?? null,
     }).catch(() => {});
   }
 

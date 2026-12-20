@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Send, Inbox, ArrowLeft, Search, Edit, Reply, Home } from "lucide-react";
 import { Link } from "wouter";
 import { dashboardPathForRole } from "@/lib/roleHome";
+import { SchoolTopBar } from "@/components/schools/SchoolTopBar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { t } from "@/i18n";
 import { formatDate as formatDateI18n, formatDateTime } from "@/i18n/format";
@@ -404,13 +405,17 @@ export default function MessagesPage() {
       : messages;
 
   return (
+    <div className="flex h-[100dvh] flex-col">
+    {/* The school (and the account), as at the top of every page. */}
+    <SchoolTopBar title={t("nav.messages")} />
     <div
       style={{
         display: "flex",
         flexDirection: isMobile ? "column" : "row",
-        // Phones: the full dynamic viewport (100vh overshoots behind mobile
-        // browser toolbars, and this page has no app header to subtract).
-        height: isMobile ? "100dvh" : "calc(100vh - 64px)",
+        // The rest of the dynamic viewport under the top bar (100vh
+        // overshoots behind mobile browser toolbars).
+        flex: 1,
+        minHeight: 0,
         fontFamily: "inherit",
         background: "hsl(var(--muted) / 0.6)",
         overflow: isMobile ? "auto" : "hidden",
@@ -1262,6 +1267,7 @@ export default function MessagesPage() {
         )}
       </div>
       )}
+    </div>
     </div>
   );
 }

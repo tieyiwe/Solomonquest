@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { supabaseAdmin, supabaseUrl } from "./supabase";
+import { memberIdsWithRole } from "./memberships";
 import { logger } from "./logger";
 import { isSmtpConfigured, sendGenericNotificationEmail } from "./email";
 import { formatMoneyL, recipientLocales, t, type Locale } from "../i18n";
@@ -132,9 +133,9 @@ export async function freshMemoCode(schoolId: string): Promise<string> {
   throw new Error("Could not make a payment code. Try again.");
 }
 
+/** The school's admins, by membership (also those working in another of their schools right now). */
 export async function schoolAdminIds(schoolId: string): Promise<string[]> {
-  const { data } = await supabaseAdmin.from("profiles").select("id").eq("school_id", schoolId).eq("role", "admin");
-  return (data ?? []).map((a) => a.id as string);
+  return memberIdsWithRole(schoolId, "admin").catch(() => []);
 }
 
 const APP_URL = (process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com").replace(/\/+$/, "");

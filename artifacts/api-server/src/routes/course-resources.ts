@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { courseHere } from "../lib/courseAccess";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendResourceNotification } from "../lib/email";
 import { recipientLocales, t } from "../i18n";
@@ -35,9 +36,9 @@ async function assertCanManageCourseResources(
   if (!course) return { ok: false, status: 404, error: "Course not found" };
   if (role === "super_admin") return { ok: true };
   if (role === "teacher") {
-    return course.teacher_id === userId
-      ? { ok: true }
-      : { ok: false, status: 403, error: "You do not teach this course" };
+    if (course.teacher_id !== userId) return { ok: false, status: 403, error: "You do not teach this course" };
+    // Their course in another of their schools: managed from that school.
+    return !!callerSchoolId && callerSchoolId === course.school_id ? { ok: true } : { ok: false, status: 404, error: "Course not found" };
   }
   // admin: of the school the request acts in (req.schoolId), never re-read from the profile row.
   return role === "admin" && !!callerSchoolId && callerSchoolId === course.school_id
@@ -65,6 +66,10 @@ router.get(
         return;
       }
     } else {
+      if (!(await courseHere(courseId, req))) {
+        res.status(404).json({ error: "Course not found" });
+        return;
+      }
       const { data: enrollment } = await supabaseAdmin
         .from("course_enrollments")
         .select("course_id")

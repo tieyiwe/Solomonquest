@@ -755,6 +755,9 @@ export interface GenericNotificationEmailParams {
   body: string;
   link?: string | null;
   appUrl: string;
+  /** The school the notification is about: heads the e-mail. */
+  schoolName?: string | null;
+  schoolLogoUrl?: string | null;
 }
 
 export async function sendGenericNotificationEmail({
@@ -765,6 +768,8 @@ export async function sendGenericNotificationEmail({
   link,
   appUrl,
   locale: l = DEFAULT_LOCALE,
+  schoolName,
+  schoolLogoUrl,
 }: GenericNotificationEmailParams): Promise<void> {
   const url = link ? `${appUrl}${link}` : appUrl;
   const body = `
@@ -774,7 +779,9 @@ export async function sendGenericNotificationEmail({
     ${button(escapeHtml(url), t(l, 'email.notification.button'))}
   `;
 
-  await send(to, title, baseLayout(title, body, { locale: l }));
+  // Headed with the school it is about (lib/notificationSchool.ts): someone
+  // in several schools can tell which one, and the link opens it there.
+  await send(to, title, baseLayout(title, body, { locale: l, ...(schoolName ? { headerTitle: escapeHtml(schoolName), headerLogoUrl: schoolLogoUrl ?? undefined } : {}) }));
 }
 
 // baseLayout and escapeHtml (exported above) are also used by templates kept

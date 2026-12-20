@@ -23,6 +23,7 @@
   "user": "Mtumiaji",
   "userMenu": "Menyu ya mtumiaji",
   "openAccountMenu": "Fungua menyu ya akaunti",
+  "openAccountMenuFor": "Menyu ya akaunti ya {{name}}",
   "myProfile": "Wasifu wangu",
   "editProfile": "Hariri wasifu",
   "idLabel": "Kitambulisho:",
