@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { isStrongPassword } from "@/lib/passwordRules";
+import { PasswordChecklist } from "@/components/forms/PasswordChecklist";
+import { PhoneInput } from "@/components/forms/PhoneInput";
 import { shrinkAvatar, EXT_FOR_IMAGE_TYPE } from "@/lib/imageShrink";
 import { useAuth } from "@/contexts/AuthContext";
 import { RoleLayout } from "@/components/layout/RoleLayout";
@@ -53,8 +56,8 @@ function ChangePasswordCard({ email }: { email: string }) {
   const [saving, setSaving] = useState(false);
 
   const handleChange = async () => {
-    if (next.length < 8) {
-      toast.error(t("profile.password.tooShort"));
+    if (!isStrongPassword(next)) {
+      toast.error(t("auth.validation.passwordWeak"));
       return;
     }
     if (next !== confirm) {
@@ -96,7 +99,8 @@ function ChangePasswordCard({ email }: { email: string }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="myprofilepage-new-password">{t("profile.password.new")}</Label>
-            <Input id="myprofilepage-new-password" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+            <Input id="myprofilepage-new-password" type="password" autoComplete="new-password" aria-describedby="myprofilepage-password-rules" value={next} onChange={(e) => setNext(e.target.value)} />
+            <PasswordChecklist id="myprofilepage-password-rules" password={next} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="myprofilepage-confirm-password">{t("profile.password.confirm")}</Label>
@@ -449,7 +453,7 @@ function ProfileForm() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="myprofilepage-phone">{t("profile.phone")}</Label>
-            <Input id="myprofilepage-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t("common.optional")} maxLength={40} />
+            <PhoneInput id="myprofilepage-phone" value={phone} onChange={setPhone} placeholder={t("common.optional")} maxLength={40} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="myprofilepage-bio">{t("profile.bio")}</Label>

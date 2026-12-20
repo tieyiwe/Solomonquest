@@ -137,6 +137,9 @@ async function notifyStudentsOpen(kind: ScheduledKind, row: Record<string, unkno
     title: msg(kind === "quiz" ? "notifications.quiz_published.title" : "notifications.assignment_published.title"),
     body: msg(kind === "quiz" ? "notifications.quiz_published.body" : "notifications.assignment_published.body", { title }),
     metadata: { courseId, referenceId: row.id, kind },
+    courseId,
+    // Only students who still belong to the course's school.
+    membersOnly: true,
   });
 }
 

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { SchoolTopBar } from "@/components/schools/SchoolTopBar";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
@@ -121,7 +122,10 @@ export default function StudentProfilePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background p-6">
+    <div className="min-h-screen bg-background">
+    {/* The school (and the account), as at the top of every page. */}
+    <SchoolTopBar title={t("nav.profile")} />
+    <div className="p-6">
       <div className="max-w-2xl mx-auto space-y-6">
 
         {/* Profile Card */}
@@ -231,6 +235,7 @@ export default function StudentProfilePage() {
           </Card>
         )}
       </div>
+    </div>
     </div>
   );
 }

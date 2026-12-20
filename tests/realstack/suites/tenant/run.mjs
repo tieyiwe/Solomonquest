@@ -82,7 +82,7 @@ await check("teacher card: a teacher of two schools shows each school only its o
   for (const who of AWKWARD) expect((await call("GET", "/users/tA/teacher-detail", who)).status === 403, `${who} reads tA's card`);
 });
 
-await check("attendance view (admin, parent): only the caller's school's records of a student of two schools; the student sees all", async () => {
+await check("attendance view (admin, parent): only the caller's school's records of a student of two schools; the student sees each school's there", async () => {
   member("s1", "sB", "student");
   sql(`insert into course_enrollments (course_id, student_id, status) values ('${u("cB")}', '${u("s1")}', 'active');
        insert into attendance (course_id, student_id, session_date, status) values ('${u("cB")}', '${u("s1")}', '${today}', 'absent'), ('${u("cA")}', '${u("s1")}', '${today}', 'present')`);
@@ -91,8 +91,13 @@ await check("attendance view (admin, parent): only the caller's school's records
     const t = JSON.stringify(r);
     expect(!/Beta Course/.test(t) && r.overall.absent === 0 && r.overall.present === 1, `${who} sees Beta's attendance: ` + t.slice(0, 300));
   }
+  // The student sees the school they are working in (the header names it),
+  // and the other school's once they switch there.
   const own = ok(await call("GET", "/students/me/attendance", "s1"), "own");
-  expect(/Beta Course/.test(JSON.stringify(own)) && own.overall.absent === 1, "the student sees both schools " + JSON.stringify(own.overall));
+  expect(!/Beta Course/.test(JSON.stringify(own)) && own.overall.absent === 0 && own.overall.present === 1, "the student in Alpha sees Alpha's " + JSON.stringify(own.overall));
+  ok(await call("POST", "/me/active-school", "s1", { schoolId: "sB" }), "s1 switches to Beta");
+  const ownB = ok(await call("GET", "/students/me/attendance", "s1"), "own in Beta");
+  expect(/Beta Course/.test(JSON.stringify(ownB)) && ownB.overall.absent === 1 && ownB.overall.present === 0, "the student in Beta sees Beta's " + JSON.stringify(ownB.overall));
   // pX is s1's parent and works at Beta (where s1 now studies too): Beta's records only.
   const px = await call("GET", "/students/s1/attendance", "pX");
   expect(px.status === 403 || (px.status === 200 && !/Biology|History/.test(px.text) && px.json.overall.present === 0), "pX: " + show(px));

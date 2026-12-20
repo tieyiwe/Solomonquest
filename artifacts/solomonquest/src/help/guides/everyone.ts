@@ -95,7 +95,7 @@ export const everyoneGuides: Guide[] = [
       profile: screen("student", undefined, "My Profile", [
         card("info", "Personal Information", [field("email", "Email", "amara@westbrook.edu"), row([small("chg", "Change Password", "outline", "lock")])]),
         dialog("dlg", "Change Password", [
-          text("Use at least 8 characters."),
+          text("Use at least 8 characters, with an uppercase letter, a lowercase letter and a number."),
           { k: "field", id: "cur", label: "Current password", type: "password" },
           { k: "field", id: "np", label: "New password", type: "password" },
           { k: "field", id: "cp", label: "Confirm new password", type: "password" },
@@ -107,7 +107,7 @@ export const everyoneGuides: Guide[] = [
     steps: [
       { title: "Open Change Password", text: "In My Profile, tap Change Password.", target: "chg" },
       { title: "Current password", text: "Type the password you use now.", target: "cur", set: { dlg: { open: true }, cur: { value: "oldpass12" } } },
-      { title: "New password", text: "Choose a new one with at least 8 characters, then type it again to confirm.", target: "np", set: { np: { value: "Blue-river-7" }, cp: { value: "Blue-river-7" } } },
+      { title: "New password", text: "Choose a new one with at least 8 characters, including an uppercase letter, a lowercase letter and a number, then type it again to confirm.", target: "np", set: { np: { value: "Blue-river-7" }, cp: { value: "Blue-river-7" } } },
       { title: "Save", text: "Tap Change Password. You stay signed in on this device.", target: "save", set: { ok: { open: true } } },
     ],
     troubleshoot: [{ problem: "I don't remember my current password", fix: "Sign out and use Forgot password? on the sign-in page instead." }],

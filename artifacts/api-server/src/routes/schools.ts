@@ -11,7 +11,7 @@ import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { notifyUsers } from "../lib/notifications";
-import { msg, recipientLocales, t } from "../i18n";
+import { msg } from "../i18n";
 import { validateBranding } from "../lib/brandingValidation";
 
 const router: IRouter = Router();
@@ -485,7 +485,8 @@ router.post(
         category: "platform",
         title: msg("notifications.domain_request.title"),
         body: msg("notifications.domain_request.body", { school: school.name, domain: normalizedDomain }),
-        link: "/super-admin/domain-requests",
+        // The super admin console (/super-admin/... isn't a page: it opened "school not found").
+        link: "/super_admin",
       });
     }
 
@@ -793,34 +794,30 @@ router.post(
     const newOwnerName =
       [targetProfile.first_name, targetProfile.last_name].filter(Boolean).join(" ") || "A new owner";
 
-    // notifications.message is GENERATED ALWAYS AS (coalesce(body, title)),
-    // so writing it made Postgres reject this whole insert, unchecked —
-    // neither owner was ever notified. Write title/body instead.
-    const ownerLocales = await recipientLocales([newOwnerId, school.owner_id as string | null]);
-    const newLoc = ownerLocales.get(newOwnerId);
-    const oldLoc = school.owner_id ? ownerLocales.get(school.owner_id as string) : undefined;
-    const { error: ownerNotifyError } = await supabaseAdmin.from("notifications").insert([
-      {
-        user_id: newOwnerId,
-        type: "info",
-        title: t(newLoc, "notifications.ownership.title"),
-        body: t(newLoc, "notifications.ownership.body_new", { school: school.name }),
-        is_read: false,
-      },
-      ...(school.owner_id
-        ? [
-            {
-              user_id: school.owner_id,
-              type: "info",
-              title: t(oldLoc, "notifications.ownership.title"),
-              body: t(oldLoc, "notifications.ownership.body_old", { school: school.name, name: newOwnerName }),
-              is_read: false,
-            },
-          ]
-        : []),
-    ]);
-    if (ownerNotifyError) {
-      logger.error({ error: ownerNotifyError }, "Failed to notify owners of school ownership transfer");
+    // Both owners hear about it, in-app and by e-mail whatever their
+    // notification choices (a change of who owns the school is a security
+    // notice), with the school's name.
+    notifyUsers({
+      userIds: [newOwnerId],
+      type: "ownership_transferred",
+      category: "platform",
+      transactional: true,
+      title: msg("notifications.ownership.title"),
+      body: msg("notifications.ownership.body_new", { school: school.name }),
+      link: "/dashboard/admin",
+      schoolId: id,
+    }).catch((err) => logger.error({ err }, "Failed to notify the new owner of the ownership transfer"));
+    if (school.owner_id && school.owner_id !== newOwnerId) {
+      notifyUsers({
+        userIds: [school.owner_id as string],
+        type: "ownership_transferred",
+        category: "platform",
+        transactional: true,
+        title: msg("notifications.ownership.title"),
+        body: msg("notifications.ownership.body_old", { school: school.name, name: newOwnerName }),
+        link: "/dashboard/admin",
+        schoolId: id,
+      }).catch((err) => logger.error({ err }, "Failed to notify the previous owner of the ownership transfer"));
     }
 
     res.json(mapSchool(updatedSchool));
@@ -931,23 +928,17 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
   const superAdmins = (await platformStaffWith("deletion_requests.review").catch(() => [] as string[])).map((id) => ({ id }));
 
   if (superAdmins.length > 0) {
-    const saLocales = await recipientLocales(superAdmins.map((sa: { id: string }) => sa.id));
-    const notifications = superAdmins.map((sa: { id: string }) => ({
-      user_id: sa.id,
+    // In-app and e-mail (per their preferences), with a link to the console.
+    notifyUsers({
+      userIds: superAdmins.map((sa: { id: string }) => sa.id),
       type: "school_deletion_requested",
-      title: t(saLocales.get(sa.id), "notifications.school_deletion.title"),
-      // body, not message: notifications.message is generated from body/title.
-      body: t(saLocales.get(sa.id), "notifications.school_deletion.body", { school: school.name }),
+      category: "platform",
+      title: msg("notifications.school_deletion.title"),
+      body: msg("notifications.school_deletion.body", { school: school.name }),
+      link: "/super_admin",
       metadata: { school_id: id, request_id: deletionRequest.id },
-      // The column is is_read — `read` doesn't exist on notifications, so
-      // this insert failed (unchecked) and no super admin was ever told a
-      // school had asked to be deleted.
-      is_read: false,
-    }));
-    const { error: notifyError } = await supabaseAdmin.from("notifications").insert(notifications);
-    if (notifyError) {
-      logger.error({ error: notifyError }, "Failed to notify super admins of school deletion request");
-    }
+      dedupeKey: `school_deletion_requested:${deletionRequest.id}`,
+    }).catch((err) => logger.error({ err }, "Failed to notify super admins of school deletion request"));
   }
 
   res.status(201).json({

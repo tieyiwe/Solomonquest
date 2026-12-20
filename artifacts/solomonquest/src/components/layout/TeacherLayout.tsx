@@ -14,7 +14,6 @@ import { FloatingDock, HeaderDock } from "@/components/layout/FloatingDock";
 import { StickyNotesLayer } from "@/components/notes/StickyNotesLayer";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -41,6 +40,9 @@ import { cn } from "@/lib/utils";
 import { navIconActive, navIconIdle, navItemActive, navItemBase, navItemIdle, navSectionLabel } from "@/components/layout/navStyles";
 
 import { SchoolLogoTile } from "@/components/brand/SchoolLogo";
+import { SchoolSwitcher, useSchoolsMoreSection } from "@/components/schools/SchoolSwitcher";
+import { PersonAvatar } from "@/components/common/PersonAvatar";
+import { personName } from "@/lib/initials";
 import { t } from "@/i18n";
 interface TeacherLayoutProps {
   children: React.ReactNode;
@@ -55,10 +57,6 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
 
   const { data: school } = useGetMySchool({ query: { enabled: !!user?.schoolId } });
   const { data: courses, isLoading: isCoursesLoading } = useGetMyCourses();
-
-  const getInitials = (firstName?: string | null, lastName?: string | null) => {
-    return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase() || "T";
-  };
 
   const navLinks = getTeacherLinks();
 
@@ -166,12 +164,7 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
       {/* User Footer */}
       <div className="p-3 border-t border-sidebar-border">
         <div className="flex items-center gap-3 mb-2 px-2 py-2 rounded-lg">
-          <Avatar className="h-8 w-8 border border-sidebar-border shrink-0">
-            <AvatarImage src={user?.avatarUrl || ""} />
-            <AvatarFallback className="bg-sidebar-primary text-sidebar-primary-foreground text-xs font-semibold">
-              {getInitials(user?.firstName, user?.lastName)}
-            </AvatarFallback>
-          </Avatar>
+          <PersonAvatar person={user} className="h-8 w-8" />
           <div className="flex flex-col overflow-hidden flex-1 min-w-0">
             <span className="text-sm font-medium text-sidebar-accent-foreground truncate">
               {user?.firstName} {user?.lastName}
@@ -211,9 +204,7 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
         {/* Top bar (phones: a compact app bar with the page's name) */}
         <header className={`${APP_BAR_CLASS} h-[calc(3.5rem+env(safe-area-inset-top,0px))] md:h-16 md:px-6 md:gap-3`}>
           <HeaderBack home="/dashboard/teacher" className="md:-ml-1" />
-          <span className="font-semibold text-foreground hidden md:block">
-            {t("layout.teacherDashboard")}
-          </span>
+          <SchoolSwitcher className="hidden md:flex" />
           <MobileAppBarTitle home="/dashboard/teacher" title={pageTitle} school={school} />
 
           <div className="flex items-center gap-0.5 md:gap-2 ml-auto shrink-0">
@@ -257,8 +248,9 @@ export function TeacherBottomNav() {
   const primary = pickTabs(navLinks, TEACHER_TAB_HREFS);
   const primaryHrefs = new Set(primary.map((l) => l.href));
   const overflow = navLinks.filter((l) => !primaryHrefs.has(l.href) && l.href !== "/help");
-  const initials = `${user?.firstName?.[0] || ""}${user?.lastName?.[0] || ""}`.toUpperCase() || "T";
+  const schoolsSection = useSchoolsMoreSection();
   const sections: MoreSection[] = [
+    ...(schoolsSection ? [schoolsSection] : []),
     { items: overflow.map((l) => ({ href: l.href, label: l.label, icon: l.icon, exact: l.exact })) },
     {
       label: t("nav.myCourses"),
@@ -282,13 +274,8 @@ export function TeacherBottomNav() {
       more={{
         header: (
           <MoreSheetAccount
-            avatar={
-              <Avatar className="h-10 w-10 border border-border shrink-0">
-                <AvatarImage src={user?.avatarUrl || ""} />
-                <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">{initials}</AvatarFallback>
-              </Avatar>
-            }
-            name={[user?.firstName, user?.lastName].filter(Boolean).join(" ") || t("common.roles.teacher")}
+            avatar={<PersonAvatar person={user} className="h-10 w-10" textClassName="text-sm" />}
+            name={personName(user) || t("common.roles.teacher")}
             detail={`${t("common.roles.teacher")} · ${school?.name || "SolomonQuest"}`}
           />
         ),

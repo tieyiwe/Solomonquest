@@ -1,5 +1,6 @@
 import { useLocation } from "wouter";
 import { SchoolLogoTile } from "@/components/brand/SchoolLogo";
+import { SchoolSwitcher, useCurrentSchool } from "@/components/schools/SchoolSwitcher";
 import { t } from "@/i18n";
 
 type TitledLink = { href: string; label: string; exact?: boolean };
@@ -32,9 +33,11 @@ export function usePageTitle(links: TitledLink[]): string | null {
 }
 
 /**
- * Phone app bar title: the school (logo + name) on the role's home page, the
- * current page's name everywhere else, next to the back arrow. Hidden on
- * tablets and computers, where the sidebar and breadcrumb say where you are.
+ * Phone app bar title. The school the person is working in is always there:
+ * on the role's home its name (and the role), elsewhere the page's name with
+ * the school's under it. For someone in several schools it is also the
+ * switcher (components/schools/SchoolSwitcher.tsx). Hidden on tablets and
+ * computers, whose top bar shows the school next to the page.
  */
 export function MobileAppBarTitle({
   home,
@@ -46,7 +49,15 @@ export function MobileAppBarTitle({
   school: Parameters<typeof SchoolLogoTile>[0]["school"];
 }) {
   const [location] = useLocation();
+  const current = useCurrentSchool();
   const atHome = location.replace(/\/+$/, "") === home;
+  if (current) {
+    return (
+      <div className="md:hidden flex min-w-0 flex-1 items-center" data-testid="app-bar-title">
+        <SchoolSwitcher variant="phone" title={atHome ? null : title} />
+      </div>
+    );
+  }
   if (atHome || !title) {
     return (
       <div className="md:hidden flex items-center gap-2 min-w-0 flex-1" data-testid="app-bar-title">

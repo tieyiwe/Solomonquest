@@ -47,8 +47,11 @@ import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { FloatingDock, HeaderDock } from "@/components/layout/FloatingDock";
 import { NotificationBell } from "@/components/NotificationBell";
 import { StickyNotesLayer } from "@/components/notes/StickyNotesLayer";
-import { SchoolSwitcher } from "@/components/schools/SchoolSwitcher";
+import { SchoolSwitcher, useSchoolsMoreSection } from "@/components/schools/SchoolSwitcher";
 import { useMySchools } from "@/lib/memberships";
+import { PersonAvatar } from "@/components/common/PersonAvatar";
+import { personName } from "@/lib/initials";
+import { roleLabel } from "@/lib/roleHome";
 import {
   getAdminLinks,
   getMainLinks,
@@ -284,11 +287,11 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const { primary: bottomNavPrimaryLinks } = getAdminBottomNav();
   const place = useCurrentPlace();
   const { data: mySchools } = useMySchools();
-  const hasSeveralSchools = (mySchools?.schools.length ?? 0) > 1;
+  const schoolsSection = useSchoolsMoreSection();
   const atHome = location.replace(/\/+$/, "") === "/dashboard/admin";
   const sharedTitle = usePageTitle([]);
   const pageTitle = place.page ?? sharedTitle;
-  const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(" ");
+  const fullName = personName(user);
 
   return (
     <div className="min-h-screen bg-background flex">
@@ -313,19 +316,14 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         <header className={`${APP_BAR_CLASS} h-[calc(3.5rem+env(safe-area-inset-top,0px))] md:h-[4.5rem] md:bg-background/90 md:supports-[backdrop-filter]:bg-background/75 md:px-8 md:gap-2`}>
           <HeaderBack home="/dashboard/admin" className="md:-ml-3" />
 
-          {hasSeveralSchools && atHome ? (
-            <div className="md:hidden flex-1 min-w-0"><SchoolSwitcher compact /></div>
-          ) : (
-            <MobileAppBarTitle home="/dashboard/admin" title={pageTitle} school={school} />
-          )}
+          {/* Phones: the page, with the school it belongs to under it */}
+          <MobileAppBarTitle home="/dashboard/admin" title={atHome ? null : pageTitle} school={school} />
 
-          {/* Which school (for people in several) */}
-          {hasSeveralSchools && (
-            <div className="hidden md:flex items-center gap-4 min-w-0 shrink">
-              <SchoolSwitcher />
-              <span aria-hidden="true" className="h-6 w-px bg-border" />
-            </div>
-          )}
+          {/* Which school you're in: always shown (the switcher for people in several) */}
+          <div className="hidden md:flex items-center gap-4 min-w-0 shrink">
+            <SchoolSwitcher />
+            <span aria-hidden="true" className="h-6 w-px bg-border" />
+          </div>
 
           {/* Where you are */}
           <div className="hidden md:flex items-center gap-2.5 min-w-0 text-sm" data-testid="admin-place">
@@ -358,17 +356,20 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         more={{
           header: (
             <MoreSheetAccount
-              avatar={<SchoolLogoTile school={school} className="h-10 w-10" />}
-              name={school?.name || "SolomonQuest"}
-              detail={fullName ? `${fullName} · ${t("layout.adminPanel")}` : t("layout.adminPanel")}
+              avatar={<PersonAvatar person={user} className="h-10 w-10" textClassName="text-sm" />}
+              name={fullName || t("layout.adminPanel")}
+              detail={`${roleLabel(user?.role)} · ${school?.name || "SolomonQuest"}`}
             />
           ),
-          sections: getMoreSections({
-            isSuperAdmin: user?.role === "super_admin",
-            canViewOverview: !!mySchools?.canViewOverview,
-            onHelp: () => setHelpOpen(true),
-            onSignOut: signOut,
-          }),
+          sections: [
+            ...(schoolsSection ? [schoolsSection] : []),
+            ...getMoreSections({
+              isSuperAdmin: user?.role === "super_admin",
+              canViewOverview: !!mySchools?.canViewOverview,
+              onHelp: () => setHelpOpen(true),
+              onSignOut: signOut,
+            }),
+          ],
         }}
       />
 

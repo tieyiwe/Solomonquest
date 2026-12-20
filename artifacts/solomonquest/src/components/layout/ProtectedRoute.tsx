@@ -1,18 +1,10 @@
 import { useAuth } from "@/contexts/AuthContext";
-import { useLocation } from "wouter";
-import { useEffect, useRef } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useLocation, useSearch } from "wouter";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { switchActiveSchool } from "@/lib/memberships";
+import { safeRedirectPath } from "@/lib/roleHome";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** ?school=<id> on a link (an admissions email): the school the page is about. */
-function linkedSchool(): string | null {
-  if (typeof window === "undefined") return null;
-  const id = new URLSearchParams(window.location.search).get("school");
-  return id && UUID.test(id) ? id : null;
-}
 
 export function ProtectedRoute({
   children,
@@ -25,29 +17,33 @@ export function ProtectedRoute({
   const [_, setLocation] = useLocation();
 
   const [location] = useLocation();
-  const queryClient = useQueryClient();
   // A super admin whose school was deleted (or who never had one) has no
   // school dashboard: every /dashboard page sends them to the platform console.
   const superWithoutSchool = !!user && user.role === "super_admin" && !user.schoolId && location.startsWith("/dashboard");
-  // A link about another of the person's schools (e.g. an admissions email to
-  // an admin who is working in another school right now): switch first, then
-  // open the page there. The server refuses a school they don't belong to.
-  const wantSchool = linkedSchool();
-  const switchFor = !isLoading && !!user && !!wantSchool && wantSchool !== user.schoolId && user.role !== "super_admin" && user.role !== "platform_supervisor";
-  const switched = useRef<string | null>(null);
+  // A link about another of the person's schools (?school=<id>, e.g. an
+  // admissions e-mail to an admin working in another school right now):
+  // SchoolFromLink switches first. Until it has (or has dropped the
+  // parameter), don't send them to the home of the role they have here.
+  const linked = new URLSearchParams(useSearch()).get("school");
+  const [waitedOut, setWaitedOut] = useState(false);
+  const switchPending =
+    !isLoading && !!user && !!linked && UUID.test(linked) && linked !== user.schoolId && !waitedOut &&
+    user.role !== "super_admin" && user.role !== "platform_supervisor";
   useEffect(() => {
-    if (!switchFor || !wantSchool || switched.current === wantSchool) return;
-    switched.current = wantSchool;
-    const params = new URLSearchParams(window.location.search);
-    params.delete("school");
-    const target = location + (params.toString() ? `?${params}` : "");
-    switchActiveSchool(wantSchool, queryClient, setLocation, target).catch(() => setLocation(target));
-  }, [switchFor, wantSchool, location, queryClient, setLocation]);
+    if (!switchPending) return;
+    const timer = setTimeout(() => setWaitedOut(true), 10000);
+    return () => clearTimeout(timer);
+  }, [switchPending]);
 
   useEffect(() => {
-    if (switchFor) return;
+    if (switchPending) return;
     if (!isLoading && !user) {
-      setLocation("/auth/login");
+      // Back to this page after signing in: a link from an e-mail (a grade,
+      // a message, a receipt) opened while signed out used to land on the
+      // dashboard instead. Signing out navigates to the login page itself.
+      const here = `${window.location.pathname}${window.location.search}`;
+      const back = safeRedirectPath(here);
+      setLocation(back && back !== "/" ? `/auth/login?redirect=${encodeURIComponent(back)}` : "/auth/login");
     } else if (!isLoading && superWithoutSchool) {
       setLocation("/super_admin");
     } else if (!isLoading && user && allowedRoles && !allowedRoles.includes(user.role || "")) {
@@ -67,9 +63,9 @@ export function ProtectedRoute({
         setLocation("/");
       }
     }
-  }, [user, isLoading, allowedRoles, setLocation, superWithoutSchool, switchFor]);
+  }, [user, isLoading, allowedRoles, setLocation, superWithoutSchool, switchPending]);
 
-  if (isLoading || switchFor) {
+  if (isLoading || switchPending) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

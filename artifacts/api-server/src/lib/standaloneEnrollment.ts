@@ -15,6 +15,7 @@ import { ensureApplicantAccount, findAccountByEmail, sha256Hex, statusTokenFor, 
 import { sendCourseEnrolledEmail, sendEnrollmentDeclinedEmail, sendEnrollmentPendingEmail } from "./email";
 import { moneyFor } from "./zellePayments";
 import { alertAdmissions } from "./admissionsAlerts";
+import { deliver } from "./notifications";
 import { logPlatformAction } from "./auditLog";
 import { inTurn } from "./checkoutGuard";
 import { formatMoneyL, isLocale, recipientLocale, t, toLocale, type Locale } from "../i18n";
@@ -681,16 +682,20 @@ async function sendEnrolledEmail(
   const to = ((profile?.email as string | null) ?? (app.applicant_email as string | null) ?? "").trim();
   const locale = isLocale(app.applicant_locale) ? (app.applicant_locale as Locale) : await recipientLocale(studentId);
   const name = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ");
-  // In-app, for when they sign in.
-  await supabaseAdmin.from("notifications").insert({
-    user_id: studentId,
+  // In-app, for when they sign in (the e-mail below is the one they need now).
+  await deliver({
+    recipients: [{ userId: studentId }],
     type: "course_enrolled",
-    title: t(locale, "notifications.course_enrolled.title", { course: course.title }),
-    body: t(locale, hasCharges ? "notifications.course_enrolled.body_tuition" : "notifications.course_enrolled.body", { school: course.schoolName }),
+    category: "enrollment",
+    title: (l) => t(l, "notifications.course_enrolled.title", { course: course.title }),
+    body: (l) => t(l, hasCharges ? "notifications.course_enrolled.body_tuition" : "notifications.course_enrolled.body", { school: course.schoolName }),
     link: hasCharges ? "/dashboard/student/tuition" : "/dashboard/student",
+    schoolId: course.schoolId,
+    membersOnly: true,
+    email: false,
+    dedupeKey: `course_enrolled:${app.id as string}`,
     metadata: { applicationId: app.id, courseId: course.id },
-    is_read: false,
-  });
+  }).catch((err) => logger.warn({ err: String(err?.message ?? err) }, "[enroll] in-app notice not stored"));
   let result: { status: "sent" | "failed"; accountKind: "sign_in" | "set_up" | null; error?: string };
   try {
     if (!to) throw new Error("The student has no email address on file");
@@ -824,6 +829,10 @@ export async function onEnrollmentFeeSession(eventAccount: string | null | undef
     titleKey: "notifications.enrollment_extra_payment.title",
     bodyKey: entryId ? "notifications.enrollment_extra_payment.body_credit" : "notifications.enrollment_extra_payment.body_refund",
     params: (locale) => ({ name, course: (c?.title as string | undefined) ?? "", amount: moneyFor(locale, amount, currency), reference: pi }),
+    // Money to refund or keep: sent whatever their choices, once per payment.
+    category: "tuition",
+    transactional: true,
+    dedupeKey: `admissions:enrollment_extra_payment:${pi}`,
   });
   logger.warn({ applicationId, ledgerEntryId: entryId }, "[enroll] a second card payment arrived for an enrollment");
   return entryId ? "extra payment kept as credit" : "extra payment: admins asked to refund";
@@ -840,6 +849,8 @@ async function notifyStuck(app: Record<string, unknown>, amount: number, currenc
     titleKey: "notifications.enrollment_stuck.title",
     bodyKey: "notifications.enrollment_stuck.body",
     params: (locale) => ({ name, course: (c?.title as string | undefined) ?? "", amount: moneyFor(locale, amount, currency), reason }),
+    category: "tuition",
+    transactional: true,
   });
 }
 

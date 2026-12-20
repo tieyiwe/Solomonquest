@@ -557,6 +557,40 @@ select * from (values
       where n.nspname='public' and p.proname='can_view_forum_topic' and p.prosrc like '%sq-student-isolation%')
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.is_channel_member(uuid)'), 'execute'), false)
     and coalesce(has_function_privilege('authenticated', to_regprocedure('public.can_view_forum_topic(uuid)'), 'execute'), false)),
+  ('course-delete.sql: purge_course() (keeps grades for transcripts and payments) service role only; removed people no longer hold active enrollments',
+    to_regprocedure('public.purge_course(uuid)') is not null
+    and exists (select 1 from pg_proc where proname='purge_course' and prosrc like '%archive_course_grades%' and prosecdef)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.purge_course(uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.purge_course(uuid)'), 'execute'), false)),
+
+  ('platform-view-sessions.sql: platform_view_sessions (View school read only; server only, short-lived)',
+    to_regclass('public.platform_view_sessions') is not null
+    and to_regclass('public.platform_view_sessions_token_hash_key') is not null
+    and exists (select 1 from pg_class where oid=to_regclass('public.platform_view_sessions') and relrowsecurity)
+    and exists (select 1 from pg_constraint
+      where conrelid=to_regclass('public.platform_view_sessions') and conname='platform_view_sessions_expiry_check')
+    and coalesce(not has_table_privilege('anon', to_regclass('public.platform_view_sessions'), 'select'), false)
+    and coalesce(not has_table_privilege('authenticated', to_regclass('public.platform_view_sessions'), 'select'), false)),
+  ('platform-analytics.sql: platform_school_figures(), platform_school_monthly() (server only)',
+    to_regprocedure('public.platform_school_figures(uuid[], date, date, date)') is not null
+    and to_regprocedure('public.platform_school_monthly(uuid[], date, date)') is not null
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.platform_school_figures(uuid[], date, date, date)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.platform_school_monthly(uuid[], date, date)'), 'execute'), false)),
+  ('notifications-delivery.sql: notifications.school_id (cascade with the school), notification_events, claim_notification_event, prune_notification_events',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='notifications' and column_name='school_id')
+    and exists (select 1 from pg_constraint
+      where conrelid=to_regclass('public.notifications') and conname='notifications_school_id_fkey' and confdeltype='c')
+    and to_regclass('public.notifications_school_id_idx') is not null
+    and to_regclass('public.notifications_user_unread_idx') is not null
+    and to_regclass('public.notification_events') is not null
+    and to_regclass('public.notification_events_created_idx') is not null
+    and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.notification_events')), false)
+    and to_regprocedure('public.claim_notification_event(text, integer)') is not null
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.claim_notification_event(text, integer)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.claim_notification_event(text, integer)'), 'execute'), false)
+    and to_regprocedure('public.prune_notification_events(integer)') is not null
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.prune_notification_events(integer)'), 'execute'), false)),
   ('standalone-enrollment.sql: stand-alone course enrollments (student_applications.kind, enroll_course_id, one live enrollment per person and course)',
     exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='student_applications' and column_name='kind')

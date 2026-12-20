@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { isViewOnly } from "../lib/viewSession";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { getCachedProfile } from "../lib/profileCache";
 import { logUsageEvent } from "../lib/usageTracking";
@@ -215,7 +216,10 @@ router.get(
     // enrollment path existed (e.g. a founding admin from before this fix),
     // or anyone whose membership otherwise never got created. Cheap and
     // idempotent — a couple of indexed lookups, no-op if already enrolled.
-    if (req.userId && req.schoolId) {
+    // Never from a read-only "View school" tab: that would make the viewing
+    // platform account a lasting member of the school's channels (a write,
+    // and access that outlives the view).
+    if (req.userId && req.schoolId && !isViewOnly(req)) {
       try {
         await enrollUserInSchoolChannels(req.userId, req.schoolId);
       } catch (e) {
@@ -413,6 +417,14 @@ router.post(
       res.status(500).json({ error: error.message });
       return;
     }
+    // Reading the channel reads its (collapsed) notification, so the next
+    // message notifies again.
+    await supabaseAdmin
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("user_id", req.userId!)
+      .eq("is_read", false)
+      .eq("metadata->>collapseKey", `chat:${channelId}`);
 
     res.sendStatus(204);
   }
@@ -950,16 +962,24 @@ async function notifyOtherChannelMembers(
     .map((m: Record<string, unknown>) => m.user_id as string)
     .filter((id) => id !== senderId);
 
-  // Members who have moved to another school no longer get this channel's
-  // messages (title + preview) as notifications or emails.
+  // Members who have left the channel's school no longer get its messages
+  // (title + preview) as notifications or emails. Someone who still belongs
+  // to it but is working in another of their schools right now does: the
+  // notification names the school and opens the chat there. (This used to
+  // follow the active school, so a multi-school member heard nothing.)
   const channelSchoolId = (channel?.school_id as string | null | undefined) ?? null;
   if (channelSchoolId && recipientIds.length > 0) {
-    const { data: profiles } = await supabaseAdmin.from("profiles").select("id, school_id, role").in("id", recipientIds);
-    const open = new Set(
-      (profiles ?? [])
-        .filter((p) => channelOpenTo(channelSchoolId, { schoolId: (p.school_id as string | null) ?? null, role: (p.role as string | null) ?? null }))
-        .map((p) => p.id as string)
-    );
+    let open: Set<string>;
+    try {
+      const [{ data: profiles }, roles] = await Promise.all([
+        supabaseAdmin.from("profiles").select("id, role").in("id", recipientIds),
+        schoolRolesOf(recipientIds, channelSchoolId),
+      ]);
+      const supers = new Set((profiles ?? []).filter((p) => p.role === "super_admin").map((p) => p.id as string));
+      open = new Set(recipientIds.filter((id) => roles.has(id) || supers.has(id)));
+    } catch {
+      open = new Set(); // a failed lookup notifies nobody rather than someone who left
+    }
     recipientIds = recipientIds.filter((id) => open.has(id));
     // ...and nor do students (or parents) who no longer take the channel's program.
     if (channel?.type === "program" && typeof channel.program_id === "string" && recipientIds.length > 0) {
@@ -985,6 +1005,12 @@ async function notifyOtherChannelMembers(
     title: msg("notifications.chat_message.title", { name: senderName }),
     body: preview,
     link: `/chat`,
+    schoolId: channelSchoolId,
+    metadata: { channelId },
+    // A busy channel: one unread notification per person, updated with the
+    // latest message, and one e-mail until they've read it (it used to be a
+    // row and an e-mail to every member for every single message).
+    collapseKey: `chat:${channelId}`,
   });
 }
 

@@ -3,6 +3,7 @@ import { logger } from "./logger";
 import { dispatchDueReminders } from "./reminderDispatcher";
 import { dispatchDueDigests } from "./digestDispatcher";
 import { dispatchDueOpenings } from "./availability";
+import { dispatchDueSoon } from "./dueSoon";
 import { invalidateHiddenIndex } from "./deletedPrograms";
 
 /**
@@ -32,6 +33,7 @@ export interface ScheduledRunResult {
   reminders: number;
   digests: number;
   openings: number;
+  dueSoon: number;
   retention: { notifications_deleted: number; usage_events_deleted: number } | "skipped" | "not_due" | "unavailable";
   ms: number;
 }
@@ -69,6 +71,7 @@ async function runRetentionIfDue(): Promise<ScheduledRunResult["retention"]> {
   };
   logger.info(out, "[retention] cleanup done");
   await pruneUserActivity();
+  await pruneNotificationEvents();
   return out;
 }
 
@@ -85,6 +88,12 @@ async function pruneUserActivity(): Promise<void> {
   } catch (err) {
     logger.warn({ err }, "[retention] user_activity_days cleanup failed");
   }
+}
+
+/** Exactly-once claims for notifications (notifications-delivery.sql); a missing function is fine. */
+async function pruneNotificationEvents(): Promise<void> {
+  const { error } = await supabaseAdmin.rpc("prune_notification_events", { p_older_than_days: 120 });
+  if (error) logger.warn({ err: error.message }, "[retention] notification_events cleanup skipped");
 }
 
 // Deleted programs whose 10 days are over (program-soft-delete.sql). The
@@ -128,12 +137,18 @@ async function runOnce(): Promise<ScheduledRunResult> {
       return 0;
     }),
   ]);
+  // After the "now open" notices, so an assignment opening and falling due
+  // the same day is announced before it is reminded.
+  const dueSoon = await dispatchDueSoon().catch((err) => {
+    logger.error({ err }, "[due-soon] dispatch failed");
+    return 0;
+  });
   await purgeDeletedProgramsIfDue().catch((err) => logger.error({ err }, "[programs] purge failed"));
   const retention = await runRetentionIfDue().catch((err) => {
     logger.error({ err }, "[retention] failed");
     return "unavailable" as const;
   });
-  return { reminders, digests, openings, retention, ms: Date.now() - t0 };
+  return { reminders, digests, openings, dueSoon, retention, ms: Date.now() - t0 };
 }
 
 /** Runs every scheduled job once. Concurrent callers in this process share one run. */

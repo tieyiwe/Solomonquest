@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { TeacherBottomNav } from "@/components/layout/TeacherLayout";
 import { APP_BAR_CLASS } from "@/components/layout/MobileAppBar";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
-import { SidebarSchoolBrand, SchoolHeaderName } from "@/components/brand/SchoolLogo";
+import { SidebarSchoolBrand } from "@/components/brand/SchoolLogo";
+import { SchoolSwitcher } from "@/components/schools/SchoolSwitcher";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -36,7 +37,6 @@ import {
   Loader2,
   BookOpenCheck,
 } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -106,9 +106,6 @@ interface Submission {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function getInitials(first?: string | null, last?: string | null) {
-  return `${first?.[0] ?? ""}${last?.[0] ?? ""}`.toUpperCase() || "T";
-}
 
 function formatDate(raw?: string | null) {
   if (!raw) return null;
@@ -315,11 +312,13 @@ export default function TeacherOverview() {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
         <header className={`${APP_BAR_CLASS} h-[calc(3.5rem+env(safe-area-inset-top,0px))] md:h-16 pl-4 md:px-6 gap-1.5 md:gap-3`}>
-          <div className="flex-1 min-w-0">
-            <h1 className="text-base font-semibold text-foreground hidden md:block">
-              {t("teacher.overview.title")}
-            </h1>
-            <h1 className="text-base font-semibold text-foreground md:hidden min-w-0"><SchoolHeaderName /></h1>
+          <div className="md:hidden flex min-w-0 flex-1 items-center" data-testid="app-bar-title">
+            <SchoolSwitcher variant="phone" />
+          </div>
+          <div className="hidden md:flex min-w-0 flex-1 items-center gap-4">
+            <SchoolSwitcher />
+            <span aria-hidden="true" className="h-6 w-px bg-border" />
+            <h1 className="truncate text-base font-semibold text-foreground">{t("teacher.overview.title")}</h1>
           </div>
           <div className="hidden sm:flex items-center gap-2 text-xs text-muted-foreground bg-muted px-3 py-1.5 rounded-full">
             <Calendar className="h-3.5 w-3.5" />

@@ -4,7 +4,9 @@ import { supabase } from "@/lib/supabase";
 import { useGetMe, setAuthTokenGetter, getGetMeQueryKey } from "@workspace/api-client-react";
 import { logActivity } from "@/lib/activityLogger";
 import { clearImpersonationState, getOriginSession } from "@/lib/impersonation";
+import { exitViewOnlyQuietly } from "@/lib/viewOnly";
 import { clearLinkedSchools } from "@/lib/schoolSwitch";
+import { announceSchoolChanged, getExpectedSchool, setExpectedSchool } from "@/lib/activeSchool";
 import type { Profile } from "@workspace/api-client-react/src/generated/api.schemas";
 import { useLocation } from "wouter";
 import { queryClient } from "@/App";
@@ -56,7 +58,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Evict it any time the authenticated user actually changes.
       const newUserId = session?.user?.id ?? null;
       if (newUserId !== sessionUserIdRef.current) {
-        queryClient.removeQueries({ queryKey: getGetMeQueryKey() });
+        // Another account in this tab (or in another tab of this browser,
+        // which shares the session): nothing the previous one loaded may
+        // stay on screen under the new one's name and school.
+        if (sessionUserIdRef.current && newUserId) void queryClient.resetQueries();
+        else queryClient.removeQueries({ queryKey: getGetMeQueryKey() });
       }
       sessionUserIdRef.current = newUserId;
 
@@ -89,12 +95,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
   });
 
+  // The school this tab shows: sent with every API request, so a request
+  // from a tab left on a school the account has since moved away from is
+  // refused instead of acting in the new one (lib/activeSchool.ts).
+  const profileId = (profile as { id?: string } | undefined)?.id ?? null;
+  const profileSchool = (profile as { schoolId?: string | null } | undefined)?.schoolId ?? null;
+  useEffect(() => {
+    const prev = getExpectedSchool();
+    setExpectedSchool(session && profileId ? profileId : null, profileSchool);
+    // The profile came back in another school than the one this tab shows
+    // (switched on another device, seen on a refetch): start over there,
+    // rather than show the new school's name over the old one's cached data.
+    if (session && prev && profileId && prev.userId === profileId && prev.schoolId && profileSchool !== prev.schoolId) {
+      announceSchoolChanged(profileSchool, "server");
+    }
+  }, [session, profileId, profileSchool]);
+
   const suspendedSchoolMessage = (() => {
     const message = (profileError as { message?: string } | null | undefined)?.message;
     return message && /suspended/i.test(message) ? message : null;
   })();
 
   const signOut = async () => {
+    // Signing out of a read-only "View school" tab ends the view first.
+    await exitViewOnlyQuietly();
     try { await logActivity({ action: "logout" }); } catch { /* non-blocking */ }
     const origin = getOriginSession();
     if (origin) {
@@ -113,6 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     clearImpersonationState();
     clearLinkedSchools();
+    setExpectedSchool(null, null);
     queryClient.clear();
     setLocation("/auth/login");
   };

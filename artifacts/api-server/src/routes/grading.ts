@@ -1,11 +1,15 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
-import { recipientLocales, t } from "../i18n";
+import { msg } from "../i18n";
+import { dispatch, schoolMemberIds } from "../lib/notifications";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { gradeSubmission, computeCourseGrade, computeCourseGrades, percentToLetterGrade } from "../lib/gradingEngine";
 import { loadArchivedCourseGrades } from "../lib/archivedGrades";
 import { loadPriorGrades, priorTranscriptEntry, summarizeTranscript } from "../lib/priorGrades";
 import { schoolRoleOf, type SchoolRole } from "../lib/tenant";
+
+// A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
+const NO_SCHOOL = "00000000-0000-0000-0000-000000000000";
 
 const router: IRouter = Router();
 
@@ -177,15 +181,17 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
           .select(`
             course_id,
             courses:course_id (
-              teacher_id
+              teacher_id,
+              school_id
             )
           `)
           .eq("student_id", student_id);
 
         if (sharedCoursesError) throw sharedCoursesError;
 
+        // A course they teach in the school they are working in.
         const teachesStudent = (sharedCourses ?? []).some(
-          (e: any) => e.courses?.teacher_id === userId
+          (e: any) => e.courses?.teacher_id === userId && e.courses?.school_id === req.schoolId
         );
 
         if (!teachesStudent) {
@@ -237,11 +243,11 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
 
     if (error) throw error;
 
-    // Someone else's transcript (admin, teacher) shows only the caller's
-    // school: a student of several schools has records in each, and one
-    // school's staff must not read another school's grades. The student
-    // sees all of their own; a super admin sees everything.
-    const scopeSchoolId = userId !== student_id && userRole !== "super_admin" ? req.schoolId ?? "" : null;
+    // Only the caller's school: a student of several schools has records in
+    // each, and one school's staff must not read another school's grades.
+    // The student sees each school's transcript while working in it (the
+    // header names the school); a super admin sees everything.
+    const scopeSchoolId = userRole !== "super_admin" ? req.schoolId ?? "" : null;
     const inScope = (schoolId: unknown) => scopeSchoolId === null || schoolId === scopeSchoolId;
     const transcripts = (transcriptRows ?? []).filter((t: any) => inScope(t.courses?.school_id ?? t.school_id));
 
@@ -529,26 +535,35 @@ router.post("/transcripts/release", requireAuth, async (req: AuthenticatedReques
 
   const { semester, message } = req.body;
 
-  // Get all students in school
-  const { data: students } = await supabaseAdmin
-    .from("profiles").select("id").eq("school_id", req.schoolId).eq("role", "student");
-
-  if (students && students.length > 0) {
-    const locales = await recipientLocales(students.map((s: { id: string }) => s.id));
-    const notifications = students.map((s: { id: string }) => ({
-      user_id: s.id,
-      title: semester
-        ? t(locales.get(s.id), "notifications.transcript.title_semester", { semester })
-        : t(locales.get(s.id), "notifications.transcript.title"),
+  // Every student of the school by membership (one working in another of
+  // their schools right now is still a student here), through the shared
+  // delivery: their "grades" choice, language, the school's name, e-mail.
+  let students: string[];
+  try {
+    students = await schoolMemberIds(req.schoolId, ["student"]);
+  } catch {
+    res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+    return;
+  }
+  const semesterText = typeof semester === "string" ? semester.trim().slice(0, 100) : "";
+  const note = typeof message === "string" ? message.trim().slice(0, 2000) : "";
+  if (students.length > 0) {
+    dispatch({
+      recipients: students.map((userId) => ({ userId })),
+      type: "transcript_released",
+      category: "grades",
+      title: semesterText ? msg("notifications.transcript.title_semester", { semester: semesterText }) : msg("notifications.transcript.title"),
       // The admin's own message is sent as written.
-      body: message || t(locales.get(s.id), "notifications.transcript.body"),
+      body: note || msg("notifications.transcript.body"),
       link: "/dashboard/student/transcript",
-      is_read: false,
-    }));
-    await supabaseAdmin.from("notifications").insert(notifications);
+      schoolId: req.schoolId,
+      // Pressing Release twice doesn't notify twice.
+      dedupeKey: `transcripts_released:${req.schoolId}:${semesterText}`,
+      dedupeWindowSeconds: 600,
+    });
   }
 
-  res.json({ success: true, notified: students?.length ?? 0 });
+  res.json({ success: true, notified: students.length });
 });
 
 // POST /transcripts/verify (public) lives in transcript-shares.ts: it takes a
@@ -558,11 +573,14 @@ router.post("/transcripts/release", requireAuth, async (req: AuthenticatedReques
 router.get("/grades/recent", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const limit = Math.min(20, Math.max(1, parseInt(String(req.query.limit ?? "5"), 10) || 5));
 
+  // Work in the school they are working in (a student of two schools sees
+  // each school's grades there).
   const { data, error } = await supabaseAdmin
     .from("submissions")
-    .select("id, grade, graded_at, assignments:assignment_id ( title, points_possible, courses:course_id ( title ) )")
+    .select("id, grade, graded_at, assignments:assignment_id!inner ( title, points_possible, courses:course_id!inner ( title, school_id ) )")
     .eq("student_id", req.userId ?? "")
     .eq("status", "graded")
+    .eq("assignments.courses.school_id", req.schoolId ?? NO_SCHOOL)
     .not("grade", "is", null)
     .order("graded_at", { ascending: false, nullsFirst: false })
     .limit(limit);

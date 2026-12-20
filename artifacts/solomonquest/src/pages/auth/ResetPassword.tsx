@@ -16,13 +16,15 @@ import { inlineLink } from "@/components/public/Primitives";
 import { rich } from "@/components/public/RichText";
 import { t } from "@/i18n";
 import { authErrorMessage } from "./authErrors";
+import { isStrongPassword } from "@/lib/passwordRules";
+import { PasswordChecklist } from "@/components/forms/PasswordChecklist";
 
 // Built at render so validation messages are in the current language.
 const makeResetPasswordSchema = () =>
   z
     .object({
-      password: z.string().min(8, t("auth.validation.passwordMin", { count: 8 })),
-      confirmPassword: z.string().min(8, t("auth.validation.passwordMin", { count: 8 })),
+      password: z.string().refine(isStrongPassword, t("auth.validation.passwordWeak")),
+      confirmPassword: z.string().min(1, t("auth.validation.passwordsMatch")),
     })
     .refine((data) => data.password === data.confirmPassword, {
       message: t("auth.validation.passwordsMatch"),
@@ -172,10 +174,12 @@ export default function ResetPassword() {
                       placeholder={t("auth.fields.atLeastChars", { count: 8 })}
                       type="password"
                       autoComplete="new-password"
+                      aria-describedby="reset-password-rules"
                       className={authInput}
                       {...field}
                     />
                   </FormControl>
+                  <PasswordChecklist id="reset-password-rules" password={field.value} />
                   <FormMessage />
                 </FormItem>
               )}

@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { activeCourseIdsOf } from "../lib/courseAccess";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { mapExtension, type Extension } from "../lib/lateWork";
 
@@ -102,13 +103,12 @@ router.get("/calendar", requireAuth, async (req: AuthenticatedRequest, res): Pro
     const { data } = await query;
     courseIds = (data ?? []).map((c) => c.id as string);
   } else {
-    // student / staff: enrolled courses only
-    const { data } = await supabaseAdmin
-      .from("course_enrollments")
-      .select("course_id")
-      .eq("student_id", userId ?? "")
-      .eq("status", "active");
-    courseIds = (data ?? []).map((e) => e.course_id as string);
+    // student / staff: enrolled courses of the active school only
+    try {
+      courseIds = [...(await activeCourseIdsOf([userId ?? ""], schoolId ?? null))];
+    } catch {
+      courseIds = [];
+    }
   }
 
   const events: CalendarEvent[] = [];

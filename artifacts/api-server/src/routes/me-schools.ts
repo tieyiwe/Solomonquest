@@ -18,6 +18,7 @@ import { schoolAtRiskCount } from "./progress-reports";
  *   GET  /me/schools            the caller's schools (name, logo, role, which one is active)
  *   POST /me/active-school      { schoolId } switch the active school (must be a membership)
  *   GET  /me/schools/overview   admins of 2+ schools: key figures per school + totals
+ *   GET  /me/schools/locate     which of their other schools a page's object belongs to
  *
  * The active school is profiles.school_id/role, which every other route
  * scopes by; switching changes it (and the auth cache) so the next request
@@ -71,6 +72,18 @@ function homeFor(role: string): string {
 // person can still switch to another of their schools.
 router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
+    // A read-only "View school" tab is in exactly one school: the viewed one
+    // (never the viewing account's own memberships).
+    if (req.viewSession) {
+      const v = req.viewSession;
+      res.json({
+        activeSchoolId: v.schoolId,
+        schools: [{ schoolId: v.schoolId, name: v.schoolName, slug: null, logoUrl: null, primaryColor: null, role: "admin", active: true, suspended: !v.schoolActive, isOwner: false }],
+        adminSchoolCount: 1,
+        canViewOverview: false,
+      });
+      return;
+    }
     if (PLATFORM_STAFF_ROLES.has(req.userRole ?? "")) {
       res.json({ activeSchoolId: null, schools: [], adminSchoolCount: 0, canViewOverview: false });
       return;
@@ -138,6 +151,65 @@ router.post("/me/active-school", requireAuthAnySchool, async (req: Authenticated
   } catch (err) {
     logger.error({ err }, "[me/active-school] switch failed");
     res.status(500).json({ error: "Could not switch school" });
+  }
+});
+
+// GET /me/schools/locate?id=<uuid> — which of the caller's OTHER schools a
+// page's object (course, program, assignment, quiz, lesson, module,
+// application, forum topic, chat channel) belongs to. The web app asks when a
+// page's address names an object and the person is in several schools (an
+// old tab, the back button after a switch, a link sent before): it offers to
+// switch to that school instead of showing "not found". Only the caller's own
+// live schools are ever named; anything else (another school's object, the
+// active school's own, a made-up id) is 404, so it tells nobody anything they
+// couldn't open already.
+const LOCATE_TABLES: { table: string; school?: string; course?: string }[] = [
+  { table: "courses", school: "school_id" },
+  { table: "programs", school: "school_id" },
+  { table: "student_applications", school: "school_id" },
+  { table: "forum_topics", school: "school_id" },
+  { table: "chat_channels", school: "school_id" },
+  { table: "question_banks", school: "school_id" },
+  { table: "assignments", course: "course_id" },
+  { table: "quizzes", course: "course_id" },
+  { table: "course_lessons", course: "course_id" },
+  { table: "course_modules", course: "course_id" },
+];
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+router.get("/me/schools/locate", requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const id = typeof req.query.id === "string" ? req.query.id : "";
+    if (!UUID_RE.test(id) || PLATFORM_STAFF_ROLES.has(req.userRole ?? "")) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    const rows = await myLiveMemberships(req.userId!);
+    const others = new Map(rows.filter((r) => r.s.id !== req.schoolId && r.s.is_active !== false).map((r) => [r.s.id, r]));
+    if (others.size === 0) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    const found = await Promise.all(
+      LOCATE_TABLES.map(async ({ table, school, course }) => {
+        const { data } = await supabaseAdmin.from(table).select(school ?? course!).eq("id", id).maybeSingle();
+        const v = (data as Record<string, unknown> | null)?.[school ?? course!] as string | undefined;
+        if (!v) return null;
+        if (school) return v;
+        const { data: c } = await supabaseAdmin.from("courses").select("school_id").eq("id", v).maybeSingle();
+        return (c?.school_id as string | undefined) ?? null;
+      }),
+    );
+    const schoolId = found.find((x): x is string => !!x && others.has(x));
+    const hit = schoolId ? others.get(schoolId) : undefined;
+    if (!hit) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    res.json({ schoolId: hit.s.id, name: hit.s.name ?? "", role: hit.m.role });
+  } catch (err) {
+    logger.error({ err }, "[me/schools/locate] failed");
+    res.status(404).json({ error: "Not found" });
   }
 });
 
@@ -345,7 +417,7 @@ async function computeFigures(ids: string[], monthStart: string, today: string):
 // GET /me/schools/overview
 router.get("/me/schools/overview", requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    if (PLATFORM_STAFF_ROLES.has(req.userRole ?? "")) {
+    if (PLATFORM_STAFF_ROLES.has(req.userRole ?? "") || req.viewSession) {
       res.status(403).json({ error: "Use the platform console for every school's figures." });
       return;
     }

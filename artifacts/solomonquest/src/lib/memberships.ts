@@ -3,7 +3,8 @@ import { getGetMeQueryKey, getMe } from "@workspace/api-client-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiJson } from "@/components/accounting/shared";
 import { dashboardPathForRole } from "@/lib/roleHome";
-import { writeThemeCache } from "@/lib/schoolTheme";
+import { applyThemeCss, writeThemeCache } from "@/lib/schoolTheme";
+import { broadcastSchoolSwitch, setExpectedSchool, setSwitching } from "@/lib/activeSchool";
 
 /**
  * One account, several schools (API: routes/me-schools.ts). The active
@@ -87,26 +88,84 @@ export function useMySchools() {
 }
 
 /**
+ * Drops every cached answer of the previous school, then reloads the profile
+ * IN PLACE (resetQueries notifies the components watching it). clear() alone
+ * left AuthContext watching a removed query: when the new home had the same
+ * address nothing re-rendered it, and the header and page kept the previous
+ * school. The profile changing remounts the pages (App.tsx
+ * SchoolScopedRouter), which load the new school's data; the previous
+ * pages' queries are not refetched under the new role.
+ */
+async function startOver(queryClient: QueryClient): Promise<void> {
+  await queryClient.cancelQueries();
+  writeThemeCache(null);
+  applyThemeCss(null);
+  const meKey = JSON.stringify(getGetMeQueryKey());
+  queryClient.removeQueries({ predicate: (q) => JSON.stringify(q.queryKey) !== meKey });
+  await queryClient.resetQueries({ queryKey: getGetMeQueryKey() });
+}
+
+/**
  * Makes another of the person's schools the active one, then starts the app
  * fresh in it: every cached query (the previous school's data) is dropped,
- * the profile is reloaded, the school theme follows (useSchoolTheme reads the
- * new school), and the person lands on `path` or their role's home there.
+ * the previous school's colours are taken off, the profile is reloaded, and
+ * the person lands on `path` (when it is a page of their role there) or their
+ * role's home. A full-screen cover hides the moment in between, so no page
+ * ever shows one school's name over the other's data. The browser's other
+ * tabs are told, and follow.
  */
 export async function switchActiveSchool(
   schoolId: string,
   queryClient: QueryClient,
-  navigate: (path: string) => void,
+  navigate: (path: string, opts?: { replace?: boolean }) => void,
   path?: string,
+  schoolName?: string,
 ): Promise<{ role: string; schoolName: string }> {
-  const result = await apiJson<{ schoolId: string; role: string; schoolName: string; home: string }>("/api/me/active-school", {
-    method: "POST",
-    body: JSON.stringify({ schoolId }),
-  });
-  await queryClient.cancelQueries();
-  queryClient.clear();
-  writeThemeCache(null);
-  const me = await queryClient.fetchQuery({ queryKey: getGetMeQueryKey(), queryFn: () => getMe() });
-  const role = (me as { role?: string | null }).role ?? result.role;
-  navigate(path && role === "admin" ? path : dashboardPathForRole(role));
-  return { role, schoolName: result.schoolName };
+  setSwitching(schoolName ?? "");
+  try {
+    const result = await apiJson<{ schoolId: string; role: string; schoolName: string; home: string }>("/api/me/active-school", {
+      method: "POST",
+      body: JSON.stringify({ schoolId }),
+    });
+    // From here on this tab speaks for the new school.
+    const before = queryClient.getQueryData(getGetMeQueryKey()) as { id?: string } | undefined;
+    if (before?.id) setExpectedSchool(before.id, result.schoolId);
+    await startOver(queryClient);
+    const me = (await queryClient.fetchQuery({ queryKey: getGetMeQueryKey(), queryFn: () => getMe() })) as { id?: string; role?: string | null; schoolId?: string | null };
+    const role = me.role ?? result.role;
+    if (me.id) {
+      setExpectedSchool(me.id, me.schoolId ?? schoolId);
+      broadcastSchoolSwitch(me.id, me.schoolId ?? schoolId);
+    }
+    const home = dashboardPathForRole(role);
+    // A page of their role there, or a page every role has (chat, calendar,
+    // notifications...); another role's dashboard pages go to the home.
+    const keep = !!path && (!path.startsWith("/dashboard/") || path === home || path.startsWith(`${home}/`));
+    navigate(keep ? path! : home);
+    return { role, schoolName: result.schoolName };
+  } finally {
+    setSwitching(null);
+  }
+}
+
+/**
+ * Starts the tab over in the account's active school after it changed
+ * elsewhere (another tab, another device): drops the old school's data and
+ * colours, reloads the profile and goes to the role's home there.
+ */
+export async function followActiveSchool(queryClient: QueryClient, navigate: (path: string) => void): Promise<{ role: string; schoolId: string | null }> {
+  setSwitching("");
+  try {
+    // Whatever the server says now is where this tab works.
+    const before = queryClient.getQueryData(getGetMeQueryKey()) as { id?: string } | undefined;
+    const fresh = (await getMe()) as { id?: string; schoolId?: string | null };
+    if (before?.id && fresh.id === before.id) setExpectedSchool(fresh.id, fresh.schoolId ?? null);
+    await startOver(queryClient);
+    const me = (await queryClient.fetchQuery({ queryKey: getGetMeQueryKey(), queryFn: () => getMe() })) as { id?: string; role?: string | null; schoolId?: string | null };
+    if (me.id) setExpectedSchool(me.id, me.schoolId ?? null);
+    navigate(dashboardPathForRole(me.role));
+    return { role: me.role ?? "", schoolId: me.schoolId ?? null };
+  } finally {
+    setSwitching(null);
+  }
 }

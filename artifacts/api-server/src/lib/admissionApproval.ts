@@ -661,9 +661,6 @@ export async function ensureTuitionForApplication(app: Record<string, unknown>):
 
 // ─── Application fee webhook ────────────────────────────────────────────────
 
-/** Second application-fee payments the school was already told about (per instance). */
-const secondFeeNotified = new Set<string>();
-
 /**
  * Handles a Checkout Session tagged `type: application_fee`. Returns a short
  * description of what happened (for logs/tests); never throws for a bad or
@@ -708,8 +705,8 @@ export async function handleApplicationFeeSession(
     const secondPayment =
       application && schoolId && session.payment_status === "paid" && eventAccount && eventAccount === school?.stripe_connect_account_id &&
       (application.fee_status === "paid" || application.fee_status === "waived") && application.fee_stripe_payment_intent_id !== pi;
-    if (secondPayment && typeof session.amount_total === "number" && !secondFeeNotified.has(pi)) {
-      secondFeeNotified.add(pi);
+    if (secondPayment && typeof session.amount_total === "number") {
+      // Told once per payment (dedupeKey), even when Stripe retries the event.
       void alertAdmissions({
         schoolId: schoolId!,
         applicationId,
@@ -717,6 +714,9 @@ export async function handleApplicationFeeSession(
         titleKey: "notifications.application_fee_paid_twice.title",
         bodyKey: "notifications.application_fee_paid_twice.body",
         params: (locale) => ({ amount: formatMoneyL(session.amount_total as number, (session.currency as string | null) ?? "usd", locale), reference: pi }),
+        category: "tuition",
+        transactional: true,
+        dedupeKey: `admissions:application_fee_paid_twice:${pi}`,
       });
       return "ignored: second payment, admins told to refund";
     }

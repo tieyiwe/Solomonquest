@@ -1,0 +1,469 @@
+// Notifications suite: every in-app notification and notification e-mail
+// (lib/notifications.ts deliver(), the bell's routes, the scheduled jobs):
+// exact recipients, their language, the school's name and a link that opens
+// in that school, preferences, nobody outside the school (or who left it),
+// and no duplicates when the same event fires twice.
+//
+// Cast (plus seed-core's Alpha/Beta people):
+//   mAdm   admin at Alpha AND Beta, working in Beta right now
+//   mT     teacher at Alpha, working in Beta (student there) right now
+//   sMul   student at Alpha (enrolled in Biology) and Beta, working in Beta
+//   sGone  enrolled in Biology but no longer a member of Alpha (left; Beta only)
+//   pG     parent of sGone (Beta)
+//   pX     parent at Alpha of sB1, a child at Beta only
+//   sup    platform supervisor with only the default permission
+//   orph   an account with a role (student) but no school
+//   super  super admin
+//
+//   node suites/notifications/run.mjs [filter]
+import fs from "node:fs";
+import path from "node:path";
+import { makeCtx } from "../../realctx.mjs";
+import { alias } from "../../harness.mjs";
+import { seedObject as coreSeed } from "../seed-core.mjs";
+
+const HERE = path.dirname(new URL(import.meta.url).pathname);
+const ROUTER = fs.readFileSync(path.join(HERE, "../../../../artifacts/solomonquest/src/Router.tsx"), "utf8");
+// Every in-app path the web app has (wouter patterns), to check deep links against.
+const ROUTES = [...ROUTER.matchAll(/path="([^"]+)"/g)].map((m) => m[1]).filter((p) => p !== "/:slug" && p !== "/:slug/apply");
+const ROUTE_RES = ROUTES.map((p) => new RegExp("^" + p.replace(/:[a-zA-Z]+/g, "[^/?#]+") + "(?:[?#].*)?$"));
+
+function seedObject() {
+  const S = coreSeed();
+  S.schools[0].logo_url = "https://cdn.test/alpha.png";
+  S.profiles.push(
+    { id: "mAdm", role: "admin", school_id: "sB", first_name: "Mia", last_name: "TwoSchools", email: "madm@x.test" },
+    { id: "mT", role: "student", school_id: "sB", first_name: "Max", last_name: "Multi", email: "mt@x.test" },
+    { id: "sMul", role: "student", school_id: "sB", first_name: "Sol", last_name: "Multi", email: "smul@x.test", locale: "es" },
+    { id: "sGone", role: "student", school_id: "sB", first_name: "Gil", last_name: "Gone", email: "sgone@x.test" },
+    { id: "pG", role: "parent", school_id: "sB", first_name: "Gia", last_name: "GoneParent", email: "pg@x.test" },
+    { id: "pX", role: "parent", school_id: "sA", first_name: "Paz", last_name: "Elsewhere", email: "px@x.test" },
+    { id: "sup", role: "platform_supervisor", school_id: null, first_name: "Sal", last_name: "Sup", email: "sup@x.test" },
+    { id: "orph", role: "student", school_id: null, first_name: "Orla", last_name: "Orphan", email: "orph@x.test" },
+    { id: "super", role: "super_admin", school_id: null, first_name: "Sue", last_name: "Per", email: "super@x.test" },
+    { id: "newT", role: "student", school_id: null, first_name: "Nia", last_name: "NewTeacher", email: "newt@x.test" },
+    { id: "newS", role: "student", school_id: null, first_name: "Ned", last_name: "NewStudent", email: "news@x.test" },
+  );
+  S.course_enrollments.push(
+    { course_id: "cA", student_id: "sMul", status: "active" },
+    { course_id: "cA", student_id: "sGone", status: "active" },
+  );
+  S.parent_student_links.push({ id: "lG", parent_id: "pG", student_id: "sGone" }, { id: "lX", parent_id: "pX", student_id: "sB1" });
+  return S;
+}
+
+const ctx = await makeCtx({
+  name: "notifications",
+  seedObject,
+  afterSeed: () => {
+    const q = (a) => ctx.A.toU.get(a);
+    ctx.sql(`insert into school_memberships (user_id, school_id, role) values
+               ('${q("mAdm")}', '${q("sA")}', 'admin'),
+               ('${q("mT")}', '${q("sA")}', 'teacher'),
+               ('${q("sMul")}', '${q("sA")}', 'student')
+             on conflict (user_id, school_id) do update set role = excluded.role;
+             insert into platform_supervisor_permissions (user_id, permissions) values ('${q("sup")}', array['schools.toggle_active']) on conflict (user_id) do update set permissions = excluded.permissions;`);
+  },
+});
+const { call, check, expect, ok, sql, A, emails } = ctx;
+// An alias used for the first time here (a row the check inserts) gets a fresh uuid.
+const u = (a) => A.toU.get(a) ?? alias(a);
+const al = (id) => A.toA.get(id) ?? id;
+const one = (q) => sql(q).trim();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** A stored link without its `school=` parameter, and that parameter (lib/notificationSchool.ts). */
+function splitLink(link) {
+  if (!link) return { path: link, school: null };
+  const u = new URL(link, "https://app.test");
+  const school = u.searchParams.get("school");
+  u.searchParams.delete("school");
+  return { path: u.pathname + (u.searchParams.toString() ? `?${u.searchParams}` : "") + u.hash, school: school ? al(school) : null };
+}
+
+/** Notification rows as [{user, type, title, body, link, linkSchool, school, read, meta}] (aliases; link without ?school=). */
+function rows(where = "true") {
+  const out = one(`select coalesce(json_agg(x order by x.created_at, x.id), '[]') from (select id, user_id, type, title, body, link, school_id, is_read, metadata, created_at from notifications where ${where}) x`);
+  return JSON.parse(out || "[]").map((r) => {
+    const { path, school } = splitLink(r.link);
+    return { id: r.id, user: al(r.user_id), type: r.type, title: r.title ?? "", body: r.body ?? "", link: path, linkSchool: school, school: r.school_id ? al(r.school_id) : null, read: r.is_read, meta: r.metadata };
+  });
+}
+
+/** A row about a school names it three ways: the column, metadata.schoolId and its link's ?school=. */
+function schoolNamedEverywhere() {
+  for (const r of rows("school_id is not null")) {
+    expect(al(r.meta?.schoolId ?? "") === r.school, `${r.type} to ${r.user}: metadata.schoolId ${r.meta?.schoolId} vs ${r.school}`);
+    if (r.link) expect(r.linkSchool === r.school, `${r.type} to ${r.user}: link opens ${r.linkSchool}, not ${r.school}`);
+  }
+}
+const rowsOfType = (type) => rows(`type = '${type}'`);
+const usersOf = (list) => [...new Set(list.map((r) => r.user))].sort();
+const mailsTo = (addr) => emails.filter((m) => String(m.to).toLowerCase() === addr.toLowerCase());
+const sameSet = (got, want, what) => {
+  const g = [...got].sort().join(","), w = [...want].sort().join(",");
+  expect(g === w, `${what}: got [${g}] want [${w}]`);
+};
+
+/** Waits until fn() is truthy (background delivery lands after the response). */
+async function until(fn, what, ms = 4000) {
+  const t0 = Date.now();
+  for (;;) {
+    const v = fn();
+    if (v) return v;
+    if (Date.now() - t0 > ms) throw new Error(`timed out waiting for ${what}`);
+    await sleep(60);
+  }
+}
+/** Lets background work finish, then the state is final. */
+const quiet = () => sleep(700);
+
+/** Every notification link opens a real page of the web app. */
+function linksAreRealPages() {
+  for (const r of rows()) {
+    if (!r.link) continue;
+    expect(ROUTE_RES.some((re) => re.test(r.link)), `notification "${r.type}" links to ${r.link}, which is no page of the app`);
+  }
+}
+
+/**
+ * Nobody hears about a school they don't belong to: a row about school X goes
+ * to a member of X, or a parent of a student of X.
+ */
+function noCrossSchoolRows() {
+  const bad = one(`select coalesce(string_agg(n.type || ' -> ' || n.user_id::text, ', '), '') from notifications n
+    where n.school_id is not null
+      and not exists (select 1 from profiles p where p.id = n.user_id and p.school_id = n.school_id and p.role not in ('super_admin','platform_supervisor'))
+      and not exists (select 1 from school_memberships m where m.user_id = n.user_id and m.school_id = n.school_id)
+      and not exists (select 1 from parent_student_links l
+                       where l.parent_id = n.user_id
+                         and (exists (select 1 from school_memberships m2 where m2.user_id = l.student_id and m2.school_id = n.school_id)
+                              or exists (select 1 from profiles p2 where p2.id = l.student_id and p2.school_id = n.school_id)))`);
+  expect(!one(`select 1 where '${bad.replace(/'/g, "")}' <> ''`), `rows to people outside the school: ${bad.replace(/[0-9a-f-]{36}/g, (m) => al(m))}`);
+}
+
+const setPrefs = (user, prefs) => sql(`update profiles set notification_prefs = '${JSON.stringify(prefs)}'::jsonb where id = '${u(user)}'`);
+const cron = () => call("POST", "/internal/run-scheduled", null, {}, { "X-Cron-Secret": process.env.CRON_SECRET });
+
+// ── course content ──────────────────────────────────────────────────────────
+
+await check("resource published: enrolled members only, their preferences, language, school and link, once", async () => {
+  setPrefs("s2", { resources: false });
+  const r = ok(await call("POST", "/courses/cA/resources", "tA", { title: "Cell diagram", resourceType: "link", externalUrl: "https://example.org/cells.pdf", isPublished: true }), "publish");
+  // Matched by link: the old code wrote these rows without a type.
+  const resourceRows = () => rows(`link like '/dashboard/student/courses/${u("cA")}%' and title like '%Biology%'`);
+  await until(() => resourceRows().length && mailsTo("s1@x.test").length, "the resource notice");
+  await quiet();
+  // s2 switched resources off; sGone left Alpha; sDrop was dropped; sMul (active elsewhere) is still a student here.
+  sameSet(usersOf(resourceRows()), ["s1", "sMul"], "in-app recipients");
+  sameSet([...new Set(emails.map((m) => m.to))], ["s1@x.test", "smul@x.test"], "e-mail recipients");
+  const s1 = resourceRows().find((x) => x.user === "s1");
+  expect(s1.type === "resource_published" && s1.school === "sA", `row type/school ${s1.type} ${s1.school}`);
+  expect(s1.link === `/dashboard/student/courses/${u("cA")}`, `row link ${s1.link}`);
+  expect(/Biology/.test(s1.title) && /Nouvelle|nouvelle|Nouveau|nouveau/.test(s1.title), `French title: ${s1.title}`);
+  const mail = mailsTo("s1@x.test")[0];
+  expect(/Alpha/.test(mail.subject), `subject names the school: ${mail.subject}`);
+  expect(mail.html.includes('lang="fr"'), "e-mail in s1's language");
+  expect(mail.html.includes(`https://app.test/dashboard/student/courses/${u("cA")}?school=${u("sA")}`), "link opens the course in Alpha");
+  expect(mail.html.includes("https://app.test/settings/notifications"), "link to notification settings");
+  expect(mail.html.includes("https://cdn.test/alpha.png"), "school logo");
+  // Unpublish and publish again, and publish from two tabs at once: no second notice.
+  ok(await call("PATCH", `/courses/cA/resources/${r.id}`, "tA", { isPublished: false }), "unpublish");
+  await Promise.all([1, 2].map(() => call("PATCH", `/courses/cA/resources/${r.id}`, "tA", { isPublished: true })));
+  await quiet();
+  expect(resourceRows().filter((x) => x.user === "s1").length === 1, "s1 was notified again on republish");
+  expect(mailsTo("s1@x.test").length === 1, `s1 got ${mailsTo("s1@x.test").length} e-mails`);
+  noCrossSchoolRows();
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
+await check("course announcement: enrolled members (and their parents while the child is a member), never ex-members", async () => {
+  ok(await call("POST", "/announcements", "tA", { title: "Field trip", content: "Bring boots", courseId: "cA" }), "post");
+  await until(() => rowsOfType("announcement").length, "announcement rows");
+  await quiet();
+  sameSet(usersOf(rowsOfType("announcement")), ["s1", "s2", "sMul", "p1"], "recipients");
+  expect(!rowsOfType("announcement").some((r) => r.school !== "sA"), "rows carry Alpha");
+  noCrossSchoolRows();
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
+await check("school-wide announcement: every member by membership (also those working in another school), nobody else", async () => {
+  ok(await call("POST", "/announcements", "adminA", { title: "Holiday", content: "Closed Friday" }), "post");
+  await until(() => rowsOfType("announcement").length, "announcement rows");
+  await quiet();
+  // Alpha's members (profile or membership) + parents of its students; never Beta-only people, sGone,
+  // the orphan, platform staff, or the author.
+  sameSet(usersOf(rowsOfType("announcement")), ["tA", "tA2", "s1", "s2", "s3", "sDrop", "p1", "p2", "pX", "mAdm", "mT", "sMul"], "recipients");
+  const mul = rowsOfType("announcement").find((r) => r.user === "sMul");
+  expect(mul.school === "sA" && mul.link === "/dashboard/student", `sMul's row: ${JSON.stringify(mul)}`);
+  expect(/Holiday|Vacaciones|Festivo|Feriado/.test(mul.title), mul.title);
+  const madm = rowsOfType("announcement").find((r) => r.user === "mAdm");
+  expect(madm.link === "/dashboard/admin", `admin's link ${madm.link}`);
+  noCrossSchoolRows();
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
+await check("grade: student and parents once when the same mark is saved twice at once; preferences respected", async () => {
+  sql(`insert into assignments (id, course_id, title, points_possible, is_published) values ('${u("asg1")}', '${u("cA")}', 'Essay', 10, true);
+       insert into submissions (id, assignment_id, student_id, status, content, submitted_at) values ('${u("sub1")}', '${u("asg1")}', '${u("s1")}', 'submitted', 'x', now());
+       insert into submissions (id, assignment_id, student_id, status, content, submitted_at) values ('${u("sub2")}', '${u("asg1")}', '${u("s2")}', 'submitted', 'x', now())`);
+  setPrefs("s2", { grades: false });
+  const rs = await Promise.all([1, 2].map(() => call("PATCH", "/submissions/sub1/grade", "tA", { grade: 8 })));
+  for (const r of rs) expect(r.status === 200, `grade ${r.status} ${JSON.stringify(r.json)}`);
+  ok(await call("PATCH", "/submissions/sub2/grade", "tA", { grade: 6 }), "grade s2");
+  await until(() => rowsOfType("grade").length >= 2, "grade rows");
+  await quiet();
+  const g = rowsOfType("grade");
+  sameSet(g.map((r) => r.user), ["s1", "p1"], "one row each for s1 and p1 (s2 switched grades off)");
+  expect(g.find((r) => r.user === "p1").link === `/reports/students/${u("s1")}`, "parent opens the child's report");
+  expect(g.find((r) => r.user === "p1").title.includes("Essay"), "title names the work");
+  expect(mailsTo("s1@x.test").length === 1 && mailsTo("p1@x.test").length === 1, `e-mails: s1 ${mailsTo("s1@x.test").length}, p1 ${mailsTo("p1@x.test").length}`);
+  expect(mailsTo("p1@x.test")[0].html.includes('lang="pt'), "p1 reads Portuguese");
+  expect(mailsTo("s2@x.test").length === 0, "s2 opted out of grades");
+  noCrossSchoolRows();
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
+await check("grade at another school: a parent of a child elsewhere hears about it with that school's name", async () => {
+  sql(`insert into assignments (id, course_id, title, points_possible, is_published) values ('${u("asgB")}', '${u("cB")}', 'Beta quiz', 10, true);
+       insert into submissions (id, assignment_id, student_id, status, content, submitted_at) values ('${u("subB")}', '${u("asgB")}', '${u("sB1")}', 'submitted', 'x', now())`);
+  ok(await call("PATCH", "/submissions/subB/grade", "tB", { grade: 9 }), "grade");
+  await until(() => rowsOfType("grade").length >= 2, "grade rows");
+  await quiet();
+  sameSet(rowsOfType("grade").map((r) => r.user), ["sB1", "pX"], "recipients");
+  expect(rowsOfType("grade").every((r) => r.school === "sB"), "rows carry Beta");
+  const mail = mailsTo("px@x.test")[0];
+  expect(mail && /Beta/.test(mail.subject), `pX's e-mail names Beta: ${mail?.subject}`);
+});
+
+// ── forum, chat, messages ───────────────────────────────────────────────────
+
+await check("forum: people who left the course or the school hear nothing; new comments collapse into one", async () => {
+  sql(`insert into forum_topics (id, school_id, course_id, title, content, posted_by) values ('${u("ft1")}', '${u("sA")}', '${u("cA")}', 'Lab safety', 'Rules', '${u("s1")}');
+       insert into forum_comments (id, topic_id, content, posted_by) values ('${u("fcD")}', '${u("ft1")}', 'old', '${u("sDrop")}'), ('${u("fcG")}', '${u("ft1")}', 'old', '${u("sGone")}'), ('${u("fcM")}', '${u("ft1")}', 'old', '${u("sMul")}')`);
+  for (const c of ["first", "second", "third"]) ok(await call("POST", "/forum/topics/ft1/comments", "s2", { content: c }), "comment");
+  const forumRows = () => rows(`link like '/forum/topics/${u("ft1")}%'`);
+  await until(() => forumRows().length >= 2, "comment rows");
+  await quiet();
+  // s1 (author) and sMul (an earlier commenter, still enrolled); not sDrop (dropped) nor sGone (left Alpha).
+  sameSet(forumRows().map((r) => r.user), ["s1", "sMul"], "one row each");
+  expect(mailsTo("s1@x.test").length === 1, `s1 e-mails: ${mailsTo("s1@x.test").length}`);
+  expect(mailsTo("sd@x.test").length === 0 && mailsTo("sgone@x.test").length === 0, "e-mail to someone who left");
+  noCrossSchoolRows();
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
+await check("chat: one unread notification and one e-mail per channel until it is read", async () => {
+  sql(`insert into chat_channels (id, school_id, name, type, created_by) values ('${u("ch1")}', '${u("sA")}', 'Biology chat', 'public', '${u("tA")}');
+       insert into chat_channel_members (channel_id, user_id) values ('${u("ch1")}', '${u("tA")}'), ('${u("ch1")}', '${u("s1")}'), ('${u("ch1")}', '${u("s2")}')`);
+  setPrefs("s2", { in_app: false });
+  for (const c of ["one", "two", "three"]) ok(await call("POST", "/chat/channels/ch1/messages", "tA", { content: `msg ${c}` }), "send");
+  await quiet();
+  const s1 = rowsOfType("chat_message").filter((r) => r.user === "s1");
+  expect(s1.length === 1 && !s1[0].read, `s1 rows: ${s1.length}`);
+  expect(/three/.test(s1[0].body), `the row shows the latest message: ${s1[0].body}`);
+  expect(rowsOfType("chat_message").every((r) => r.user !== "s2"), "s2 switched in-app off");
+  expect(mailsTo("s1@x.test").length === 1, `s1 e-mails: ${mailsTo("s1@x.test").length}`);
+  expect(mailsTo("s2@x.test").length === 1, `s2 (e-mail only) e-mails: ${mailsTo("s2@x.test").length}`);
+  expect(s1[0].school === "sA", "row carries Alpha");
+  // Reading the channel reads the notification; the next message notifies again.
+  const rd = await call("POST", "/chat/channels/ch1/read", "s1");
+  expect(rd.status < 300, `read ${rd.status}`);
+  expect(rowsOfType("chat_message").filter((r) => r.user === "s1").every((r) => r.read), "reading the channel read the notification");
+  ok(await call("POST", "/chat/channels/ch1/messages", "tA", { content: "msg four" }), "send");
+  await quiet();
+  expect(rowsOfType("chat_message").filter((r) => r.user === "s1" && !r.read).length === 1, "a new unread row after reading");
+  expect(mailsTo("s1@x.test").length === 2, `s1 e-mails after reading: ${mailsTo("s1@x.test").length}`);
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
+await check("internal message: counted once in the bell, read with the message, one e-mail per sender until read", async () => {
+  const m = ok(await call("POST", "/messages", "tA", { to_user_id: u("s1"), subject: "Homework", body: "Please see me" }), "send");
+  await until(() => rowsOfType("new_message").length, "message notice");
+  const c = ok(await call("GET", "/notifications/unread-count", "s1"), "count");
+  expect(c.total === 1 && c.messages === 1 && c.notifications === 0, `one message counts once: ${JSON.stringify(c)}`);
+  const bell = ok(await call("GET", "/notifications?limit=20&messages=0", "s1"), "bell list");
+  expect(!bell.some((n) => n.type === "new_message"), "the bell's Notifications tab doesn't repeat Messages");
+  const page = ok(await call("GET", "/notifications", "s1"), "page list");
+  expect(page.some((n) => n.type === "new_message"), "the Notifications page still lists it");
+  ok(await call("POST", "/messages", "tA", { to_user_id: u("s1"), subject: "Re: Homework", body: "Also", parent_id: m.id }), "reply");
+  // A new conversation from the same sender while unread: no new e-mail either (no inbox flooding).
+  for (let i = 0; i < 3; i++) ok(await call("POST", "/messages", "tA", { to_user_id: u("s1"), subject: `New topic ${i}`, body: "x" }), "new conversation");
+  await quiet();
+  expect(rowsOfType("new_message").filter((r) => r.user === "s1").length === 1, "one unread row per sender");
+  expect(mailsTo("s1@x.test").length === 1, `e-mails: ${mailsTo("s1@x.test").length}`);
+  // Another sender is a separate notice.
+  ok(await call("POST", "/messages", "tA2", { to_user_id: u("s1"), subject: "Hello", body: "From another teacher" }), "other sender");
+  await quiet();
+  expect(rowsOfType("new_message").filter((r) => r.user === "s1").length === 2 && mailsTo("s1@x.test").length === 2, "another sender notifies");
+  ok(await call("GET", `/messages/${m.id}`, "s1"), "open");
+  const left = rowsOfType("new_message").filter((r) => !r.read).map((r) => r.body);
+  expect(left.length === 1 && /Hello/.test(left[0]), `opening tA's message read tA's notification only: ${JSON.stringify(left)}`);
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
+// ── the bell's routes ───────────────────────────────────────────────────────
+
+await check("bell routes: own rows only, the school each is from, mark read / all read, bad ids refused cleanly", async () => {
+  sql(`insert into notifications (id, user_id, title, body, link, school_id, is_read) values
+        ('${u("nA")}', '${u("sMul")}', 'From Alpha', 'b', '/dashboard/student', '${u("sA")}', false),
+        ('${u("nB")}', '${u("sMul")}', 'From Beta', 'b', '/dashboard/student', '${u("sB")}', false),
+        ('${u("nX")}', '${u("adminB")}', 'Not yours', 'b', null, '${u("sB")}', false)`);
+  const list = ok(await call("GET", "/notifications", "sMul"), "list");
+  sameSet(list.map((n) => n.id), ["nA", "nB"], "own rows");
+  expect(list.find((n) => n.id === "nA").schoolName === "Alpha" && list.find((n) => n.id === "nB").schoolName === "Beta", `school names: ${JSON.stringify(list)}`);
+  expect(ok(await call("GET", "/notifications/unread-count", "sMul"), "count").notifications === 2, "two unread");
+  ok(await call("PUT", "/notifications/nA/read", "sMul"), "read one");
+  // Someone else's id changes nothing.
+  ok(await call("PUT", "/notifications/nX/read", "sMul"), "read another's");
+  expect(one(`select is_read from notifications where id = '${u("nX")}'`) === "f", "marked another person's notification read");
+  const bad = await call("PUT", "/notifications/not-a-uuid/read", "sMul");
+  expect(bad.status === 404 && !/uuid|syntax/i.test(bad.text), `bad id: ${bad.status} ${bad.text}`);
+  ok(await call("PUT", "/notifications/read-all", "sMul"), "read all");
+  expect(ok(await call("GET", "/notifications/unread-count", "sMul"), "count").notifications === 0, "all read");
+  for (const who of ["sup", "orph", "super"]) {
+    const r = await call("GET", "/notifications", who);
+    expect(r.status === 200 && Array.isArray(r.json) && r.json.length === 0, `${who}: ${r.status} ${r.text.slice(0, 120)}`);
+  }
+});
+
+await check("preferences: known switches only, booleans only, saved ones kept", async () => {
+  ok(await call("PUT", "/users/me/notification-prefs", "tA", { in_app: "no", attendance: false, platform: false, bogus: true }), "save");
+  let p = ok(await call("GET", "/users/me/notification-prefs", "tA"), "read").notification_prefs;
+  expect(p.attendance === false && p.platform === false, `attendance/platform saved: ${JSON.stringify(p)}`);
+  expect(!("in_app" in p) && !("bogus" in p), `junk stored: ${JSON.stringify(p)}`);
+  ok(await call("PUT", "/users/me/notification-prefs", "tA", { email: false }), "save again");
+  p = ok(await call("GET", "/users/me/notification-prefs", "tA"), "read").notification_prefs;
+  expect(p.attendance === false && p.email === false, `merged: ${JSON.stringify(p)}`);
+});
+
+// ── people and access ───────────────────────────────────────────────────────
+
+await check("role changed / removed from a school: the person is told whatever their choices", async () => {
+  setPrefs("tA2", { email: false, in_app: false, platform: false });
+  ok(await call("PATCH", "/users/tA2/role", "adminA", { role: "staff" }), "change role");
+  // mT teaches at Alpha while working in Beta: removing them keeps the account.
+  const del = ok(await call("DELETE", "/users/mT", "adminA"), "remove");
+  expect(del.removedFromSchoolOnly === true, JSON.stringify(del));
+  await until(() => rowsOfType("role_changed").length && rowsOfType("removed_from_school").length, "notices");
+  await quiet();
+  const rc = rowsOfType("role_changed");
+  sameSet(rc.map((r) => r.user), ["tA2"], "role notice");
+  expect(rc[0].school === "sA" && /Alpha/.test(rc[0].title) && /Staff|staff/.test(rc[0].body), JSON.stringify(rc[0]));
+  expect(mailsTo("tA2@x.test").length === 1, "security notice e-mailed even with e-mail off");
+  const rm = rowsOfType("removed_from_school");
+  sameSet(rm.map((r) => r.user), ["mT"], "removal notice");
+  expect(rm[0].school === null && /Alpha/.test(rm[0].title), "removal row names Alpha but isn't tied to it");
+  expect(mailsTo("mt@x.test").length === 1, "removal e-mailed");
+  // Changing to the same role again says nothing.
+  ok(await call("PATCH", "/users/tA2/role", "adminA", { role: "staff" }), "same role");
+  await quiet();
+  expect(rowsOfType("role_changed").length === 1, "a second notice for no change");
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
+await check("course handed to a teacher: the teacher is told (also one working in another school), once", async () => {
+  ok(await call("PATCH", "/courses/cA2", "adminA", { teacherId: u("mT") }), "assign");
+  ok(await call("PATCH", "/courses/cA2", "adminA", { teacherId: u("mT") }), "same again");
+  const created = ok(await call("POST", "/courses", "adminA", { title: "Chemistry", teacherId: u("tA") }), "create with a teacher");
+  await until(() => rowsOfType("course_assigned").length >= 2, "assignment notices");
+  await quiet();
+  const n = rowsOfType("course_assigned");
+  sameSet(n.map((r) => r.user), ["mT", "tA"], "one notice each");
+  const mt = n.find((r) => r.user === "mT");
+  expect(mt.school === "sA" && /History/.test(mt.title) && mt.link === `/dashboard/teacher/courses/${u("cA2")}`, JSON.stringify(mt));
+  expect(n.find((r) => r.user === "tA").link === `/dashboard/teacher/courses/${/^[0-9a-f-]{36}$/i.test(created.id) ? created.id : u(created.id)}`, "link to the new course");
+  expect(mailsTo("mt@x.test").length === 1, "e-mailed once");
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
+await check("staff invitation accepted: the inviter hears once (even accepted twice at once); student invitations stay quiet", async () => {
+  sql(`insert into invitations (id, school_id, email, role, token, status, invited_by, expires_at) values
+        ('${u("invT")}', '${u("sA")}', 'newt@x.test', 'teacher', 'tok-teacher-1', 'pending', '${u("adminA")}', now() + interval '3 days'),
+        ('${u("invS")}', '${u("sA")}', 'news@x.test', 'student', 'tok-student-1', 'pending', '${u("adminA")}', now() + interval '3 days')`);
+  const rs = await Promise.all([1, 2].map(() => call("POST", "/invitations/accept/tok-teacher-1", "newT", {})));
+  expect(rs.some((r) => r.status === 200), `accept: ${rs.map((r) => r.status)}`);
+  ok(await call("POST", "/invitations/accept/tok-student-1", "newS", {}), "student accepts");
+  await until(() => rowsOfType("invitation_accepted").length, "inviter notice");
+  await quiet();
+  const n = rowsOfType("invitation_accepted");
+  sameSet(n.map((r) => r.user), ["adminA"], "inviter told once, about the teacher only");
+  expect(/Nia/.test(n[0].title) && n[0].school === "sA" && n[0].link === "/dashboard/admin/users", JSON.stringify(n[0]));
+  expect(mailsTo("newt@x.test").length === 1, `welcome e-mails: ${mailsTo("newt@x.test").length}`);
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
+await check("transcripts released: every student by membership, their preferences, once", async () => {
+  setPrefs("s2", { grades: false });
+  ok(await call("POST", "/transcripts/release", "adminA", { semester: "Fall" }), "release");
+  ok(await call("POST", "/transcripts/release", "adminA", { semester: "Fall" }), "release again");
+  const transcriptRows = () => rows(`link like '/dashboard/student/transcript%'`);
+  await until(() => transcriptRows().length, "transcript rows");
+  await quiet();
+  sameSet(transcriptRows().map((r) => r.user), ["s1", "s3", "sDrop", "sMul"], "students of Alpha (s2 opted out), once");
+  noCrossSchoolRows();
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
+await check("custom domain request: platform staff get a link to a real page", async () => {
+  ok(await call("POST", "/schools/sA/custom-domain/request", "adminA", { domain: "alpha-school.test" }), "request");
+  await until(() => rowsOfType("domain_request").length, "domain notice");
+  const r = rowsOfType("domain_request");
+  sameSet(r.map((x) => x.user), ["super"], "super admin only (the supervisor lacks domains.manage)");
+  expect(r[0].link === "/super_admin", `link ${r[0].link}`);
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
+// ── scheduled ───────────────────────────────────────────────────────────────
+
+await check("teacher reminders reach the school's teachers by membership (also those working elsewhere)", async () => {
+  ok(await call("POST", "/reminders", "adminA", { target_role: "teacher", message: "Grades due Friday", send_at: new Date(Date.now() + 60_000).toISOString() }), "schedule");
+  sql(`update reminders set send_at = now() - interval '1 minute'`);
+  const r = await cron();
+  expect(r.status === 200, `cron ${r.status} ${r.text}`);
+  await until(() => rowsOfType("reminder").length, "reminder rows");
+  await quiet();
+  sameSet(rowsOfType("reminder").map((x) => x.user), ["tA", "tA2", "mT"], "teachers of Alpha");
+  noCrossSchoolRows();
+});
+
+await check("assignments due soon: one batched notice per student, never twice, not after handing in", async () => {
+  const at = (h) => new Date(Date.now() + h * 3600_000).toISOString();
+  sql(`insert into assignments (id, course_id, title, points_possible, is_published, due_date) values
+        ('${u("d1")}', '${u("cA")}', 'Lab report', 10, true, '${at(5)}'),
+        ('${u("d2")}', '${u("cA")}', 'Reading log', 10, true, '${at(10)}'),
+        ('${u("d3")}', '${u("cA")}', 'Final project', 10, true, '${at(72)}'),
+        ('${u("d4")}', '${u("cA")}', 'Draft only', 10, false, '${at(6)}');
+       insert into submissions (id, assignment_id, student_id, status, content, submitted_at) values ('${u("subd")}', '${u("d1")}', '${u("s2")}', 'submitted', 'x', now())`);
+  ok(await cron(), "first run");
+  await until(() => rowsOfType("assignment_due_soon").length >= 3, "due-soon rows");
+  await quiet();
+  ok(await cron(), "second run");
+  await quiet();
+  const d = rowsOfType("assignment_due_soon");
+  sameSet(d.map((r) => r.user), ["s1", "s2", "sMul"], "one notice per student (not sDrop, not sGone)");
+  const s1 = d.find((r) => r.user === "s1");
+  expect(/2/.test(s1.title) && /Lab report/.test(s1.body) && /Reading log/.test(s1.body) && !/Final project|Draft only/.test(s1.body), `s1 (fr): ${s1.title} | ${s1.body}`);
+  expect(/devoirs/.test(s1.title), `French: ${s1.title}`);
+  const s2 = d.find((r) => r.user === "s2");
+  expect(/Reading log/.test(s2.title) && !/Lab report/.test(s2.body), `s2 handed in the lab report: ${s2.title} | ${s2.body}`);
+  expect(s2.link === `/dashboard/student/courses/${u("cA")}`, s2.link);
+  expect(mailsTo("s1@x.test").length === 1 && mailsTo("s2@x.test").length === 1, "one e-mail each");
+  noCrossSchoolRows();
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
+process.exit(ctx.finish() ? 1 : 0);

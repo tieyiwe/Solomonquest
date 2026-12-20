@@ -62,7 +62,21 @@ export interface Profile {
   email?: string | null;
   /** Platform console permissions (all for super_admin, granted for platform_supervisor, empty otherwise). */
   platformPermissions?: string[];
+  /** Set while the request comes from a "View school (read only)" tab; the profile is then the viewed school's read-only admin. */
+  viewOnly?: ProfileViewOnly;
 }
+
+/**
+ * Set while the request comes from a "View school (read only)" tab; the profile is then the viewed school's read-only admin.
+ * @nullable
+ */
+export type ProfileViewOnly = {
+  schoolId?: string;
+  schoolName?: string;
+  expiresAt?: string;
+  archived?: boolean;
+  suspended?: boolean;
+} | null;
 
 export interface ProfileUpdate {
   firstName?: string;

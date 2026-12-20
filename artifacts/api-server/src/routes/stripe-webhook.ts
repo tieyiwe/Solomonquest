@@ -8,14 +8,11 @@ import { handleApplicationFeeSession } from "../lib/admissionApproval";
 import { recordInstallmentPayment } from "../lib/tuitionLedgerHooks";
 import { applicationKind, onEnrollmentFeeSession } from "../lib/standaloneEnrollment";
 import { loadStudentLedger } from "../lib/tuitionLedger";
-import { moneyFor, notifyPeople } from "../lib/zellePayments";
-import { admissionsRecipients } from "../lib/admissionsAlerts";
+import { moneyFor } from "../lib/zellePayments";
+import { alertAdmissions } from "../lib/admissionsAlerts";
 import { inTurn } from "../lib/checkoutGuard";
 
 const router: IRouter = Router();
-
-/** PaymentIntents the school was already told about (an overpayment is reported once per instance). */
-const overpaidNotified = new Set<string>();
 
 // Mounted in app.ts BEFORE express.json() — Stripe's signature verification
 // needs the exact raw request bytes, and a JSON-parsed-then-restringified
@@ -198,18 +195,21 @@ router.post(
 
           // More than was owed (two checkouts paid at once, or the same
           // installment twice): kept as credit; the school decides.
-          if (entry && owedBefore !== null && amount > owedBefore && !overpaidNotified.has(reference)) {
-            overpaidNotified.add(reference);
+          if (entry && owedBefore !== null && amount > owedBefore) {
             const extra = amount - owedBefore;
             const { data: who } = await supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", studentId).maybeSingle();
             const name = [who?.first_name, who?.last_name].filter(Boolean).join(" ");
-            void notifyPeople({
-              userIds: await admissionsRecipients(schoolId),
+            // The school's admins and owner, through the shared delivery: once per payment.
+            void alertAdmissions({
+              schoolId,
               type: "tuition_overpaid",
               titleKey: "notifications.tuition_overpaid.title",
               bodyKey: "notifications.tuition_overpaid.body",
               params: (locale) => ({ name, amount: moneyFor(locale, extra, currency), reference }),
               link: "/dashboard/admin/accounting",
+              category: "tuition",
+              transactional: true,
+              dedupeKey: `tuition_overpaid:${reference}`,
               metadata: { studentId, paymentId, ledgerEntryId: entry.id },
             });
             logger.warn({ paymentId, installmentId, extra }, "Stripe tuition payment beyond the balance: kept as credit");

@@ -453,7 +453,7 @@
       "analytics": {
         "view": {
           "label": "Ver analíticas",
-          "desc": "Gráficos de crecimiento, escuelas principales y cifras de solicitudes."
+          "desc": "Gráficas de crecimiento de la plataforma y cifras por escuela: personas, inscripciones, solicitudes, asistencia, estudiantes en riesgo y totales de colegiaturas."
         }
       },
       "schools": {
@@ -472,6 +472,10 @@
         "archive": {
           "label": "Eliminar escuelas al archivo",
           "desc": "Archiva una escuela (restaurable durante 30 días y luego eliminada definitivamente) y ejecuta solicitudes de eliminación aprobadas."
+        },
+        "view_inside": {
+          "label": "Ver el interior de las escuelas (solo lectura)",
+          "desc": "Abrir las páginas de administración de una escuela tal como las ve su administrador, sin cambiar nada. Cada vista queda en el registro de auditoría."
         }
       },
       "school_requests": {
@@ -545,5 +549,83 @@
   },
   "buildVersion": "Versión {{commit}} · compilada el {{date}}",
   "restoredWithoutOwner": "La escuela se restauró, pero no tiene ningún administrador para hacerlo propietario. Agrega un administrador y luego hazlo propietario.",
-  "archivedSchoolsKept": "Su escuela eliminada ({{names}}) sigue en el Archivo y aún se puede restaurar. Si se restaura, su administrador más antiguo pasa a ser el propietario."
+  "archivedSchoolsKept": "Su escuela eliminada ({{names}}) sigue en el Archivo y aún se puede restaurar. Si se restaura, su administrador más antiguo pasa a ser el propietario.",
+  "viewOnly": {
+    "action": "Ver escuela (solo lectura)",
+    "actionShort": "Ver (solo lectura)",
+    "opening": "Abriendo…",
+    "banner": "Viendo {{school}} — solo lectura",
+    "exit": "Salir",
+    "exiting": "Saliendo…",
+    "until": "hasta las {{time}}",
+    "archived": "archivada",
+    "suspended": "suspendida",
+    "refused": "Estás viendo esta escuela en modo solo lectura. No se cambió nada.",
+    "setupMissing": "Para ver una escuela hay que ejecutar platform-view-sessions.sql en el editor SQL de Supabase.",
+    "notAllowed": "No tienes permiso para ver el interior de las escuelas.",
+    "startFailed": "No se pudo abrir la escuela. Inténtalo de nuevo.",
+    "endedExpired": "La vista de solo lectura terminó. Abre la escuela de nuevo para seguir mirando.",
+    "endedNotAllowed": "La vista de solo lectura terminó: ya no tienes permiso para ver el interior de las escuelas."
+  },
+  "pa": {
+    "school": "Escuela",
+    "allSchools": "Todas las escuelas",
+    "suspendedName": "{{name}} (suspendida)",
+    "from": "Desde",
+    "to": "Hasta",
+    "last30": "Últimos 30 días",
+    "last3m": "Últimos 3 meses",
+    "last12m": "Últimos 12 meses",
+    "archivedNote": "Las escuelas archivadas (eliminadas) no se incluyen. Las colegiaturas vienen de la contabilidad de cada escuela, por moneda.",
+    "setupMissing": "Estas estadísticas necesitan que se ejecute platform-analytics.sql en el editor SQL de Supabase.",
+    "people": "Personas",
+    "byRole": "{{students}} estudiantes · {{teachers}} docentes · {{staff}} personal",
+    "byRole2": "{{admins}} administradores · {{parents}} padres",
+    "newMembers_one": "{{count}} nuevo en este período",
+    "newMembers_other": "{{count}} nuevos en este período",
+    "active": "Activos en este período",
+    "active7d_one": "{{count}} en los últimos 7 días",
+    "active7d_other": "{{count}} en los últimos 7 días",
+    "courses": "Cursos",
+    "published_one": "{{count}} publicado",
+    "published_other": "{{count}} publicados",
+    "enrollments": "Inscripciones activas",
+    "newEnrollments_one": "{{count}} nueva en este período",
+    "newEnrollments_other": "{{count}} nuevas en este período",
+    "applications": "Solicitudes en este período",
+    "appBreakdown": "{{approved}} aprobadas · {{rejected}} rechazadas · {{pending}} pendientes",
+    "attendance": "Tasa de asistencia",
+    "attendanceBreakdown": "{{present}} presentes · {{late}} con retraso · {{absent}} ausentes · {{excused}} justificados",
+    "atRisk": "Estudiantes en riesgo",
+    "atRiskHint": "Hoy, según los umbrales de cada escuela.",
+    "atRiskPartial": "No se pudieron contar algunas escuelas.",
+    "outstanding": "Colegiaturas pendientes",
+    "noTuition": "No se han facturado colegiaturas.",
+    "tuitionLine": "Facturado {{billed}} · cobrado {{collected}} ({{inRange}} en este período) · vencido {{overdue}}",
+    "trendEnrollments": "Inscripciones y solicitudes por mes",
+    "trendPeople": "Personas por mes",
+    "trendAttendance": "Tasa de asistencia por mes",
+    "trendTuition": "Colegiaturas por mes ({{currency}})",
+    "legendEnrollments": "Nuevas inscripciones",
+    "legendApplications": "Solicitudes",
+    "legendApproved": "Aprobadas",
+    "legendActive": "Personas activas",
+    "legendNewMembers": "Nuevos miembros",
+    "legendAttendance": "Asistencia",
+    "legendBilledDue": "Facturado (por vencimiento)",
+    "legendCollected": "Cobrado",
+    "perSchool": "Por escuela",
+    "colSchool": "Escuela",
+    "colPeople": "Personas",
+    "colStudents": "Estudiantes",
+    "colActive": "Activos",
+    "colEnrollments": "Inscripciones",
+    "colPending": "Solicitudes pendientes",
+    "colAttendance": "Asistencia",
+    "colAtRisk": "En riesgo",
+    "colOutstanding": "Pendiente",
+    "suspended": "suspendida",
+    "noSchools": "Todavía no hay escuelas.",
+    "growthHeading": "Crecimiento de la plataforma"
+  }
 }

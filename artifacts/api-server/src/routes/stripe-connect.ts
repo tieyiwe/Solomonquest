@@ -9,6 +9,7 @@ import {
   getConnectAccountStatus,
 } from "../lib/stripe";
 import { logger } from "../lib/logger";
+import { isViewOnly } from "../lib/viewSession";
 
 const router: IRouter = Router();
 
@@ -57,14 +58,17 @@ router.get("/schools/:id/stripe/status", requireAuth, async (req: AuthenticatedR
 
   try {
     const live = await getConnectAccountStatus(school.stripe_connect_account_id as string);
-    await supabaseAdmin
-      .from("schools")
-      .update({
-        stripe_connect_status: live.status,
-        stripe_connect_details_submitted: live.detailsSubmitted,
-        stripe_connect_charges_enabled: live.chargesEnabled,
-      })
-      .eq("id", id);
+    // A read-only "View school" tab shows the live status without storing it.
+    if (!isViewOnly(req)) {
+      await supabaseAdmin
+        .from("schools")
+        .update({
+          stripe_connect_status: live.status,
+          stripe_connect_details_submitted: live.detailsSubmitted,
+          stripe_connect_charges_enabled: live.chargesEnabled,
+        })
+        .eq("id", id);
+    }
     res.json({ ...live, platformReady: true });
   } catch (err) {
     logger.warn({ err }, "[stripe-connect] Failed to refresh live account status, returning cached");

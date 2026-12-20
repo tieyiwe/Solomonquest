@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
+import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { Link } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -57,6 +58,7 @@ import {
   Power,
   Trash2,
   UserCog,
+  ScanEye,
 } from "lucide-react";
 import { getLocale, hasKey, t } from "@/i18n";
 import { formatDate, formatDateTime, formatMoneyCents, formatNumber, formatTime } from "@/i18n/format";
@@ -66,6 +68,8 @@ import { getGetMeQueryKey } from "@workspace/api-client-react";
 import { queryClient } from "@/App";
 import { PLATFORM_PERMISSIONS } from "@/lib/platformPermissions";
 import PlatformTeam, { RiskBadge } from "./PlatformTeam";
+import PlatformAnalytics from "./PlatformAnalytics";
+import { startViewOnly, takeViewFlash } from "@/lib/viewOnly";
 
 async function apiFetch(url: string, options: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
@@ -373,6 +377,7 @@ export default function SuperAdminDashboard() {
   // Analytics
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsRefresh, setAnalyticsRefresh] = useState(0);
 
   // Schools
   const [schools, setSchools] = useState<School[]>([]);
@@ -942,6 +947,24 @@ export default function SuperAdminDashboard() {
 
   const [viewingAsId, setViewingAsId] = useState<string | null>(null);
 
+  // "View school (read only)": this tab opens the school's admin dashboard,
+  // read-only (lib/viewOnly.ts; the API refuses every change).
+  const [openingViewId, setOpeningViewId] = useState<string | null>(null);
+  const handleViewSchool = async (schoolId: string) => {
+    setOpeningViewId(schoolId);
+    try {
+      await startViewOnly(schoolId);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("superAdmin.viewOnly.startFailed"));
+      setOpeningViewId(null);
+    }
+  };
+  // Back from a view that ended on its own (expired, permission removed).
+  useEffect(() => {
+    const msg = takeViewFlash();
+    if (msg) toast.info(msg);
+  }, []);
+
   const handleViewAs = async (user: UserRecord) => {
     setViewingAsId(user.id);
     try {
@@ -1231,7 +1254,7 @@ export default function SuperAdminDashboard() {
       {/* Main */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Header */}
-        <header className="bg-card border-b border-border px-4 md:px-6 py-3 flex items-center justify-between flex-shrink-0">
+        <header className="bg-card border-b border-border px-4 md:px-6 py-3 flex items-center gap-2 flex-shrink-0">
           {/* English shows the section id title-cased by CSS; other languages get a written title. */}
           <div className="min-w-0">
             <h1 className={`text-lg font-semibold text-foreground tracking-tight ${getLocale() === "en" ? "capitalize" : ""}`}>
@@ -1242,7 +1265,10 @@ export default function SuperAdminDashboard() {
           <button
             onClick={() => {
               if (activeSection === "dashboard") fetchDashboard();
-              if (activeSection === "analytics") fetchAnalytics();
+              if (activeSection === "analytics") {
+                fetchAnalytics();
+                setAnalyticsRefresh((n) => n + 1);
+              }
               if (activeSection === "schools") fetchSchools();
               if (activeSection === "school-requests") fetchSchoolRequests();
               if (activeSection === "users") fetchUsers();
@@ -1257,10 +1283,11 @@ export default function SuperAdminDashboard() {
             }}
             aria-label={t("superAdmin.refresh")}
             title={t("superAdmin.refresh")}
-            className="p-2 -mr-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="ml-auto p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           >
             <RefreshCw size={16} />
           </button>
+          <ProfileMenu />
         </header>
 
         {/* Content */}
@@ -1357,7 +1384,9 @@ export default function SuperAdminDashboard() {
 
           {/* ANALYTICS */}
           {activeSection === "analytics" && (
-            <div>
+            <div className="space-y-8">
+              <PlatformAnalytics apiFetch={apiFetch} refreshKey={analyticsRefresh} />
+              <h2 className="font-semibold text-foreground text-base border-t border-border pt-6">{t("superAdmin.pa.growthHeading")}</h2>
               {analyticsLoading && <LoadingRows />}
               {analyticsData && (
                 <div className="space-y-6">
@@ -1494,6 +1523,16 @@ export default function SuperAdminDashboard() {
                                     <Eye size={14} className="mr-2" />
                                     {expandedSchool === school.id ? t("superAdmin.hide") : t("superAdmin.view")}
                                   </DropdownMenuItem>
+                                  {can("schools.view_inside") && (
+                                  <DropdownMenuItem
+                                    onSelect={() => void handleViewSchool(school.id)}
+                                    disabled={openingViewId !== null}
+                                    data-testid={`school-view-inside-${school.id}`}
+                                  >
+                                    <ScanEye size={14} className="mr-2" />
+                                    {openingViewId === school.id ? t("superAdmin.viewOnly.opening") : t("superAdmin.viewOnly.action")}
+                                  </DropdownMenuItem>
+                                  )}
                                   {can("schools.features") && (
                                   <DropdownMenuItem onSelect={() => openFeatureFlags(school.id, school.name)}>
                                     <ToggleLeft size={14} className="mr-2" />
@@ -2138,6 +2177,19 @@ export default function SuperAdminDashboard() {
                                 onClick={() => setRestoreDialog(entry)}
                               >
                                 {t("superAdmin.restore")}
+                              </Button>
+                            )}
+                            {!entry.expired && can("schools.view_inside") && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs border-input"
+                                onClick={() => void handleViewSchool(entry.schoolId)}
+                                disabled={openingViewId !== null}
+                                data-testid={`archive-view-inside-${entry.schoolId}`}
+                              >
+                                <ScanEye size={12} className="mr-1" />
+                                {openingViewId === entry.schoolId ? t("superAdmin.viewOnly.opening") : t("superAdmin.viewOnly.actionShort")}
                               </Button>
                             )}
                             {isSuper && (

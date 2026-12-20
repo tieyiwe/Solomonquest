@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PhoneInput } from "@/components/forms/PhoneInput";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -376,10 +377,8 @@ export default function OnboardingSetup() {
                             <span className="font-normal text-ink-soft">{t("auth.fields.optional")}</span>
                           </FormLabel>
                           <FormControl>
-                            <Input
-                              type="tel"
+                            <PhoneInput
                               placeholder={t("auth.fields.phonePlaceholderAlt")}
-                              autoComplete="tel"
                               className={authInput}
                               {...field}
                             />

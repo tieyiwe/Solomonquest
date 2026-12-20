@@ -6,7 +6,8 @@
       "student": "Estudiante",
       "parent": "Padre/madre o tutor",
       "admin": "Administrador",
-      "platform_supervisor": "Supervisor de la plataforma"
+      "platform_supervisor": "Supervisor de la plataforma",
+      "staff": "Personal"
     }
   },
   "email": {
@@ -155,7 +156,10 @@
       "sent_by": "Enviado por {{sender}} a través de {{school}} en SolomonQuest."
     },
     "notification": {
-      "button": "Ver en SolomonQuest"
+      "button": "Ver en SolomonQuest",
+      "from_school": "Esta notificación es de {{school}}.",
+      "prefs_intro": "Elija qué correos recibe en su",
+      "prefs_link": "configuración de notificaciones"
     },
     "platform_invite": {
       "subject": "Te han invitado a ayudar a gestionar SolomonQuest",
@@ -604,6 +608,28 @@
         "title": "Alerta de asistencia: {{name}}",
         "body": "{{name}} ha faltado a {{value}} sesiones seguidas en {{course}}."
       }
+    },
+    "role_changed": {
+      "title": "Su función en {{school}} ha cambiado",
+      "body": "Ahora es {{role}} en {{school}}. Lo que puede ver y hacer allí sigue su nueva función."
+    },
+    "removed_from_school": {
+      "title": "Ha sido retirado de {{school}}",
+      "body": "Un administrador de {{school}} retiró su cuenta de la escuela. Su cuenta y sus otras escuelas no se ven afectadas."
+    },
+    "invitation_accepted": {
+      "title": "{{name}} se unió a {{school}}",
+      "body": "{{name}} aceptó su invitación y se unió como {{role}}."
+    },
+    "due_soon": {
+      "title_single": "Vence pronto: {{title}}",
+      "title_many_one": "{{count}} tarea vence pronto",
+      "title_many_other": "{{count}} tareas vencen pronto",
+      "line": "{{title}} ({{course}}) vence el {{date}}."
+    },
+    "course_assigned": {
+      "title": "Usted enseña {{course}}",
+      "body": "Ahora es el docente de {{course}}: la lista de estudiantes, las calificaciones y la asistencia están en su panel."
     },
     "course_enrolled": {
       "title": "Ya estás matriculado en {{course}}",

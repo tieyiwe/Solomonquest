@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PhoneInput } from "@/components/forms/PhoneInput";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AdminLayout } from "@/components/layout/AdminLayout";
@@ -467,7 +468,7 @@ function DetailsSettings({ data, onSaved }: { data: SettingsResponse; onSaved: (
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="adm-cphone">{t("admin.admissionSettings.phone")}</Label>
-              <Input id="adm-cphone" type="tel" maxLength={50} value={d.contactPhone} onChange={(e) => set("contactPhone", e.target.value)} />
+              <PhoneInput id="adm-cphone" maxLength={50} value={d.contactPhone} onChange={(v) => set("contactPhone", v)} />
             </div>
           </CardContent>
         </Card>

@@ -61,6 +61,8 @@ import admissionsRouter from "./admissions";
 import meSchoolsRouter from "./me-schools";
 import sopsRouter from "./sops";
 import bulkActionsRouter from "./bulk-actions";
+import platformViewRouter from "./platform-view";
+import platformAnalyticsRouter from "./platform-analytics";
 import standaloneEnrollmentRouter from "./standalone-enrollment";
 
 const router: IRouter = Router();
@@ -128,5 +130,7 @@ router.use(admissionsRouter);
 router.use(meSchoolsRouter);
 router.use(sopsRouter);
 router.use(bulkActionsRouter);
+router.use(platformViewRouter);
+router.use(platformAnalyticsRouter);
 
 export default router;

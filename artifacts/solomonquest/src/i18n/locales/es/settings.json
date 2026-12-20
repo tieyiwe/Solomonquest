@@ -53,6 +53,14 @@
     "tuition": {
       "label": "Colegiatura y saldos",
       "description": "Recordatorios de saldo de tu escuela (padres: de sus hijos). Los recibos de pago siempre se envían."
+    },
+    "attendance": {
+      "label": "Alertas de asistencia",
+      "description": "Cuando un estudiante de su curso queda por debajo del objetivo de asistencia o falta a varias sesiones seguidas."
+    },
+    "accountUpdates": {
+      "label": "Novedades de la escuela y de la cuenta",
+      "description": "Invitaciones aceptadas, programas a los que se le añadió, recordatorios de su escuela. Los cambios de su función o acceso siempre se envían."
     }
   }
 }
