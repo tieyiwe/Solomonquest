@@ -259,3 +259,10 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **Mocked tests that hide real failures:** the mocked slideshow test passed while the real API dropped the banner. Prove anything touching data on the real stack (`tests/realstack`).
 - **Test harness flakes:** random ports collided. Use port 0 and assign ports from the system.
 - **Pauses that never resume on phones:** a phone tap fires a fake "mouse enter" with no "mouse leave", and the slideshow's touch handler paused autoplay but nothing resumed it, so on phones autoplay stopped for good after the first touch. Test touch, hover and focus handlers with real touch input on a phone-sized screen, and scroll the element into view first: off-screen touches silently test nothing.
+- **Money actions open to the wrong role:** teachers could change tuition prices, list every student's tuition, and "mark paid". Every route that writes to the books must be admin-only. Check each money route by role.
+- **A parent's view following the child's active school instead of the parent's:** a parent in one school could read another school's balance and report payments to it. Check every parent route with a child who belongs to two schools.
+- **Charges where the hierarchy says none should apply:** a price saved on a course inside a program could still be charged through the apply page. Check that the server, not just the screen, enforces "tuition comes from the program".
+- **Payment webhooks treating a real second payment as a replay:** money was taken but never recorded. Replay protection must key on the payment itself, not on the installment or charge.
+- **Counts a user sets that create one row each, with no upper limit:** installments had no cap. Cap every user-set count that multiplies rows.
+- **Test copies drifting:** older test copies still called the 24 removed routes and reported failures that weren't real. Use the in-repo suites, and update every copy when routes change.
+
