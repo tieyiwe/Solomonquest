@@ -24,7 +24,7 @@ node tests/realstack/suites/tenant/run.mjs "teacher card"   # one check (after a
 | Postgres 16 | `PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres` (+ `PGPASSWORD`) | a socket directory works for `PGHOST` |
 | test database | `RS_DB=sq_realstack` | dropped and re-created by every run |
 | PostgREST 12.2.3 | `POSTGREST_BIN=postgrest` (on `PATH`) | listens on `RS_PGRST_PORT=54721` |
-| in-process gateways | random port in `RS_GW_PORT_BASE=57100` … +800 | |
+| in-process gateways | a free port chosen by the system | |
 | `psql`, `curl`, Node 22 | | |
 
 Use your own `RS_DB` and ports when several people (or sessions) share one

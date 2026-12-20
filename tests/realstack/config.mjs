@@ -5,7 +5,7 @@
 //   PGHOST / PGPORT / PGUSER / PGPASSWORD   the Postgres cluster (a socket directory works for PGHOST)
 //   RS_DB                                   database the tests own (dropped and re-created by setup-db.sh)
 //   RS_PGRST_PORT                           port PostgREST listens on (127.0.0.1)
-//   RS_GW_PORT_BASE                         in-process gateways pick a random port in [base, base+800)
+//   RS_GW_PORT_BASE                         unused: in-process gateways now take a free port from the system
 //   JWT_SECRET                              test-only HS256 secret shared by PostgREST and the gateway
 import path from "node:path";
 import { fileURLToPath } from "node:url";

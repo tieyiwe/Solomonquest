@@ -4,11 +4,18 @@ import path from "node:path";
 import { HERE, db, applySeed, makeG, tokenFor, translatePath, toDb, fromDb, seedWarnings, A, sql } from "./harness.mjs";
 import { SERVICE_KEY, ANON_KEY } from "./keys.mjs";
 import { startGateway, gw } from "./gateway.mjs";
-import { GW_PORT_BASE } from "./config.mjs";
 
 export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name = "suite", afterSeed = null }) {
-  const GW_PORT = GW_PORT_BASE + Math.floor(Math.random() * 800);
-  const gwServer = startGateway(GW_PORT);
+  // Port 0: the system hands out a free port. A random port in a range
+  // sometimes hit one still in use (EADDRINUSE) when suites run back to back.
+  const gwServer = startGateway(0);
+  await new Promise((resolve, reject) => {
+    if (gwServer.listening) return resolve();
+    gwServer.once("listening", resolve);
+    gwServer.once("error", reject);
+  });
+  const GW_PORT = gwServer.address().port;
+  gw.port = GW_PORT;
   process.env.SUPABASE_URL = `http://127.0.0.1:${GW_PORT}`;
   process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_KEY;
   process.env.SUPABASE_ANON_KEY = ANON_KEY;
