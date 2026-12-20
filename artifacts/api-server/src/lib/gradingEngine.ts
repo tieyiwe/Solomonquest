@@ -196,7 +196,14 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
             : msg("notifications.grade.title_untitled"),
           body: gradeBody,
           excludeUserId: gradedBy ?? null,
-          metadata: { submissionId: existing.id, assignmentId: existing.assignment_id, studentId },
+          metadata: { submissionId: existing.id, assignmentId: existing.assignment_id, studentId, courseId: assignment?.course_id ?? null },
+          schoolId: assignment?.courses?.school_id ?? null,
+          courseId: assignment?.course_id ?? null,
+          // Only a student still in the school (and their parents while they are).
+          membersOnly: true,
+          // The same mark saved twice at once (double click, two tabs) notifies once.
+          dedupeKey: `grade:${existing.id}:${String(finalGrade)}:${feedback ? String(feedback).length : 0}`,
+          dedupeWindowSeconds: 600,
         })
       )
       .catch((error) => console.warn("[gradingEngine] grade notification failed:", error?.message ?? error));

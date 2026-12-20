@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { supabaseAdmin, supabaseUrl } from "./supabase";
 import { logger } from "./logger";
+import { schoolMemberIds } from "./notifications";
 import { isSmtpConfigured, sendGenericNotificationEmail } from "./email";
 import { formatMoneyL, recipientLocales, t, type Locale } from "../i18n";
 import { displayHandle, generateMemoCode } from "./zelleCore";
@@ -133,8 +134,9 @@ export async function freshMemoCode(schoolId: string): Promise<string> {
 }
 
 export async function schoolAdminIds(schoolId: string): Promise<string[]> {
-  const { data } = await supabaseAdmin.from("profiles").select("id").eq("school_id", schoolId).eq("role", "admin");
-  return (data ?? []).map((a) => a.id as string);
+  // By membership: an admin working in another of their schools right now
+  // is still this school's admin (profiles.school_id/role alone missed them).
+  return schoolMemberIds(schoolId, ["admin"]).catch(() => [] as string[]);
 }
 
 const APP_URL = (process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com").replace(/\/+$/, "");

@@ -4,6 +4,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { dispatchNotifications, parentsOfStudents, type AudienceRecipient } from "../lib/notifyAudience";
 import { msg } from "../i18n";
 import { logger } from "../lib/logger";
+import { schoolRolesOf, type SchoolRole } from "../lib/tenant";
 
 const router: IRouter = Router();
 
@@ -176,27 +177,20 @@ async function notifyAnnouncementAudience(a: {
     for (const id of studentIds) recipients.push({ userId: id, link: `/dashboard/student/courses/${a.courseId}` });
     if (course?.title) courseTitle = course.title as string;
   } else if (a.schoolId) {
-    const PAGE = 1000;
-    for (let from = 0; ; from += PAGE) {
-      const { data: people, error } = await supabaseAdmin
-        .from("profiles")
-        .select("id, role")
-        .eq("school_id", a.schoolId)
-        .range(from, from + PAGE - 1);
-      if (error) break;
-      for (const p of people ?? []) {
-        const role = (p.role as string | null) ?? "student";
-        recipients.push({ userId: p.id as string, link: ROLE_HOME[role] ?? "/notifications" });
-        if (role === "student") studentIds.push(p.id as string);
-      }
-      if (!people || people.length < PAGE) break;
+    // Everyone who belongs to the school, by membership: someone working in
+    // another of their schools right now is still a member here (they were
+    // missed when this read profiles.school_id), each to their home there.
+    const members = await schoolMembersWithRoles(a.schoolId);
+    for (const [id, role] of members) {
+      recipients.push({ userId: id, link: ROLE_HOME[role] ?? "/notifications" });
+      if (role === "student") studentIds.push(id);
     }
   } else {
     return;
   }
 
   for (const l of await parentsOfStudents(studentIds)) {
-    recipients.push({ userId: l.parentId, link: "/dashboard/parent" });
+    recipients.push({ userId: l.parentId, link: "/dashboard/parent", forStudentId: l.studentId });
   }
 
   const body = a.content.length > 300 ? `${a.content.slice(0, 297)}...` : a.content;
@@ -210,7 +204,31 @@ async function notifyAnnouncementAudience(a: {
     body: body || a.title,
     excludeUserId: a.authorId,
     metadata: { announcementId: a.announcementId, courseId: a.courseId },
+    schoolId: a.schoolId,
+    courseId: a.courseId,
+    // Only people (and parents of students) who still belong to the school.
+    membersOnly: true,
+    dedupeKey: `announcement:${a.announcementId}`,
   });
+}
+
+/** Every member of the school with their role there (active school or membership). */
+async function schoolMembersWithRoles(schoolId: string): Promise<Map<string, SchoolRole>> {
+  const candidates = new Set<string>();
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabaseAdmin.from("profiles").select("id").eq("school_id", schoolId).range(from, from + PAGE - 1);
+    if (error) break;
+    for (const p of data ?? []) candidates.add(p.id as string);
+    if (!data || data.length < PAGE) break;
+  }
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabaseAdmin.from("school_memberships").select("user_id").eq("school_id", schoolId).range(from, from + PAGE - 1);
+    if (error) break;
+    for (const m of data ?? []) candidates.add(m.user_id as string);
+    if (!data || data.length < PAGE) break;
+  }
+  return schoolRolesOf([...candidates], schoolId);
 }
 
 router.delete("/announcements/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {

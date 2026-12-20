@@ -1,24 +1,26 @@
 import { useEffect, useState, useCallback } from "react";
 import { RoleLayout } from "@/components/layout/RoleLayout";
 import { useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Bell, CheckCheck } from "lucide-react";
+import { Bell, CheckCheck, School } from "lucide-react";
 import { toast } from "sonner";
 import PageHeader from "@/components/layout/PageHeader";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
 import { apiJson } from "@/lib/apiClient";
-
-interface NotificationItem {
-  id: string;
-  type: string;
-  message: string;
-  link?: string | null;
-  read: boolean;
-  created_at: string;
-}
+import { useAuth } from "@/contexts/AuthContext";
+import { useMySchools } from "@/lib/memberships";
+import {
+  NOTIFICATIONS_CHANGED,
+  readAllNotifications,
+  readNotification,
+  openNotificationLink,
+  showSchoolOf,
+  type NotificationItem,
+} from "@/lib/notificationsClient";
 
 function timeAgo(dateStr: string): string {
   const diffMs = Date.now() - new Date(dateStr).getTime();
@@ -35,6 +37,9 @@ function timeAgo(dateStr: string): string {
 
 function NotificationsList() {
   const [, navigate] = useLocation();
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const { data: mySchools } = useMySchools();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -56,9 +61,18 @@ function NotificationsList() {
     fetchAll();
   }, [fetchAll]);
 
+  // New ones arrive while the page is open (the bell hears them first).
+  useEffect(() => {
+    const onChanged = () => {
+      apiJson<NotificationItem[]>("/api/notifications?limit=50").then((d) => setNotifications(d ?? [])).catch(() => {});
+    };
+    window.addEventListener(NOTIFICATIONS_CHANGED, onChanged);
+    return () => window.removeEventListener(NOTIFICATIONS_CHANGED, onChanged);
+  }, []);
+
   const markAllRead = async () => {
     try {
-      await apiJson("/api/notifications/read-all", { method: "PUT" });
+      await readAllNotifications(queryClient);
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     } catch {
       toast.error(t("notifications.markFailed"));
@@ -68,9 +82,20 @@ function NotificationsList() {
   const handleClick = async (notif: NotificationItem) => {
     if (!notif.read) {
       setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n)));
-      apiJson(`/api/notifications/${notif.id}/read`, { method: "PUT" }).catch(() => {});
+      readNotification(notif.id, queryClient).catch(() => {});
     }
-    if (notif.link) navigate(notif.link);
+    try {
+      const { switchedTo } = await openNotificationLink({
+        item: notif,
+        activeSchoolId: user?.schoolId ?? null,
+        schools: mySchools?.schools,
+        queryClient,
+        navigate,
+      });
+      if (switchedTo) toast.success(t("layout.bell.openedIn", { school: switchedTo }));
+    } catch {
+      toast.error(t("layout.bell.switchFailed"));
+    }
   };
 
   return (
@@ -109,6 +134,8 @@ function NotificationsList() {
                 <li key={notif.id}>
                   <button
                     onClick={() => handleClick(notif)}
+                    data-testid="notification-row"
+                    data-read={notif.read ? "true" : "false"}
                     className={`w-full text-left flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-muted/50 ${
                       !notif.read ? "bg-warning/10" : ""
                     }`}
@@ -119,8 +146,16 @@ function NotificationsList() {
                       }`}
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-foreground leading-snug whitespace-pre-line">{notif.message}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">{timeAgo(notif.created_at)}</p>
+                      <p className="text-sm text-foreground leading-snug whitespace-pre-line break-words">{notif.message}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2">
+                        <span>{timeAgo(notif.created_at)}</span>
+                        {showSchoolOf(notif, user?.schoolId, mySchools?.schools?.length ?? 0) && (
+                          <span className="inline-flex items-center gap-1" data-testid="notification-school">
+                            <School className="w-3 h-3" aria-hidden />
+                            {notif.schoolName}
+                          </span>
+                        )}
+                      </p>
                     </div>
                   </button>
                 </li>

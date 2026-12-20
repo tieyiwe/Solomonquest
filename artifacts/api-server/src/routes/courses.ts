@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
-import { recipientLocales, t } from "../i18n";
+import { formatDateTimeUtcL, msg, recipientLocales, t, type Locale } from "../i18n";
+import { dispatchNotifications } from "../lib/notifyAudience";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { enrollStudentInCourse } from "../lib/enrollment";
@@ -321,6 +322,7 @@ router.post("/courses", requireAuth, async (req: AuthenticatedRequest, res): Pro
     .then(({ error: logError }) => {
       if (logError) console.warn("[courses] audit log error:", logError);
     });
+  if (teacherId) notifyTeacherAssigned(String(teacherId), data as Record<string, unknown>, req.userId ?? null);
 
   res.status(201).json(await enrichCourse(data));
 });
@@ -449,6 +451,7 @@ router.patch("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res)
       .then(({ error: logError }) => {
         if (logError) console.warn("[courses] audit log error:", logError);
       });
+    if (teacherId) notifyTeacherAssigned(String(teacherId), data as Record<string, unknown>, req.userId ?? null);
   }
 
   if (error || !data) {
@@ -694,16 +697,19 @@ router.put("/courses/:id/live-settings", requireAuth, async (req: AuthenticatedR
       .eq("status", "active");
 
     if (enrollments && enrollments.length > 0) {
-      const locales = await recipientLocales((enrollments as Record<string, unknown>[]).map((e) => e.student_id as string));
-      const notifications = (enrollments as Record<string, unknown>[]).map((e) => ({
-        user_id: e.student_id,
+      dispatchNotifications({
+        recipients: (enrollments as Record<string, unknown>[]).map((e) => ({ userId: e.student_id as string, link: `/dashboard/student/courses/${id}` })),
         type: "live_class",
-        title: t(locales.get(e.student_id as string), "notifications.live_class_scheduled.title"),
-        body: t(locales.get(e.student_id as string), "notifications.live_class_scheduled.body", { date: class_date }),
-        link: `/dashboard/student/courses/${id}`,
-      }));
-
-      await supabaseAdmin.from("notifications").insert(notifications);
+        category: "announcements",
+        title: msg("notifications.live_class_scheduled.title"),
+        body: (l) => t(l, "notifications.live_class_scheduled.body", { date: liveClassDate(String(class_date), l) }),
+        metadata: { courseId: id },
+        courseId: String(id),
+        membersOnly: true,
+        excludeUserId: req.userId ?? null,
+        // Saving the same date again (or twice at once) doesn't notify again.
+        dedupeKey: `live_class_scheduled:${id}:${String(class_date)}`,
+      });
     }
   }
 
@@ -885,3 +891,31 @@ router.get("/courses/:id/audit-log", requireAuth, async (req: AuthenticatedReque
 });
 
 export default router;
+
+/** The live class date as the recipient reads dates (raw text when it isn't a date). */
+function liveClassDate(raw: string, l: Locale): string {
+  return Number.isFinite(Date.parse(raw)) ? formatDateTimeUtcL(raw, l) : raw;
+}
+
+/**
+ * A teacher made the teacher of record of a course (when it is created, or
+ * when it changes hands) hears about it: in-app and by e-mail per their
+ * "School and account updates" choice, with the school's name and a link to
+ * the course. Not when they assigned themselves.
+ */
+function notifyTeacherAssigned(teacherId: string, course: Record<string, unknown>, actorId: string | null): void {
+  if (!teacherId || teacherId === actorId) return;
+  const title = String(course.title ?? "");
+  dispatchNotifications({
+    recipients: [{ userId: teacherId, link: `/dashboard/teacher/courses/${course.id as string}` }],
+    type: "course_assigned",
+    category: "platform",
+    title: msg("notifications.course_assigned.title", { course: title }),
+    body: msg("notifications.course_assigned.body", { course: title }),
+    schoolId: (course.school_id as string | null) ?? null,
+    membersOnly: ["teacher", "admin"],
+    metadata: { courseId: course.id },
+    dedupeKey: `course_assigned:${course.id as string}:${teacherId}`,
+    dedupeWindowSeconds: 600,
+  });
+}

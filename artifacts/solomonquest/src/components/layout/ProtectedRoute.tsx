@@ -2,6 +2,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLocation } from "wouter";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
+import { safeRedirectPath } from "@/lib/roleHome";
 
 export function ProtectedRoute({
   children,
@@ -20,7 +21,12 @@ export function ProtectedRoute({
 
   useEffect(() => {
     if (!isLoading && !user) {
-      setLocation("/auth/login");
+      // Back to this page after signing in: a link from an e-mail (a grade,
+      // a message, a receipt) opened while signed out used to land on the
+      // dashboard instead. Signing out navigates to the login page itself.
+      const here = `${window.location.pathname}${window.location.search}`;
+      const back = safeRedirectPath(here);
+      setLocation(back && back !== "/" ? `/auth/login?redirect=${encodeURIComponent(back)}` : "/auth/login");
     } else if (!isLoading && superWithoutSchool) {
       setLocation("/super_admin");
     } else if (!isLoading && user && allowedRoles && !allowedRoles.includes(user.role || "")) {

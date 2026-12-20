@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
-import { recipientLocale, t } from "../i18n";
+import { msg as localized } from "../i18n";
+import { dispatch } from "../lib/notifications";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
 
@@ -248,6 +249,18 @@ router.get(
         .update({ is_read: true, read_at: new Date().toISOString() })
         .eq("id", messageId);
     }
+    // Reading a message from someone reads the notification about their
+    // messages too (it stayed unread in the bell and the student badge after
+    // the message was opened).
+    if (msg.to_user_id === userId) {
+      await supabaseAdmin
+        .from("notifications")
+        .update({ is_read: true })
+        .eq("user_id", userId)
+        .eq("type", "new_message")
+        .eq("is_read", false)
+        .eq("metadata->>collapseKey", `messages_from:${msg.from_user_id as string}`);
+    }
 
     // Fetch thread replies (direct children of this message)
     const { data: replies } = await supabaseAdmin
@@ -445,21 +458,24 @@ router.post(
       return;
     }
 
-    // Create notification for recipient. notifications.message is a
-    // GENERATED ALWAYS column (coalesce(body, title)), so supplying it made
-    // Postgres reject this insert and recipients were never notified.
-    const { error: notifyError } = await supabaseAdmin.from("notifications").insert({
-      user_id: to_user_id,
+    // The recipient's notification: in-app (the bell counts it once, under
+    // Messages) and an e-mail per their preferences ("chat"). One unread
+    // notification per sender: further messages from them (in this or a new
+    // conversation) update that one instead of adding rows and e-mails until
+    // the person has read them, so nobody can flood someone's inbox by
+    // starting new conversations.
+    const conversation = threadId ?? (newMessage as Record<string, unknown>).id as string;
+    dispatch({
+      recipients: [{ userId: to_user_id }],
       type: "new_message",
-      title: t(await recipientLocale(to_user_id), "notifications.chat_message.title", { name: senderName }),
+      category: "chat",
+      title: localized("notifications.chat_message.title", { name: senderName }),
       body: subject.trim(),
-      link: "/messages",
-      metadata: { message_id: (newMessage as Record<string, unknown>).id },
-      is_read: false,
+      link: `/messages?id=${(newMessage as Record<string, unknown>).id as string}`,
+      schoolId: senderSchoolId,
+      metadata: { message_id: (newMessage as Record<string, unknown>).id, thread_id: conversation },
+      collapseKey: `messages_from:${userId}`,
     });
-    if (notifyError) {
-      console.error("Failed to create new-message notification:", notifyError.message);
-    }
 
     res.status(201).json(newMessage);
   }

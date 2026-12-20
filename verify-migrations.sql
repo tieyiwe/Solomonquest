@@ -556,7 +556,23 @@ select * from (values
     and exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname='public' and p.proname='can_view_forum_topic' and p.prosrc like '%sq-student-isolation%')
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.is_channel_member(uuid)'), 'execute'), false)
-    and coalesce(has_function_privilege('authenticated', to_regprocedure('public.can_view_forum_topic(uuid)'), 'execute'), false))
+    and coalesce(has_function_privilege('authenticated', to_regprocedure('public.can_view_forum_topic(uuid)'), 'execute'), false)),
+
+  ('notifications-delivery.sql: notifications.school_id (cascade with the school), notification_events, claim_notification_event, prune_notification_events',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='notifications' and column_name='school_id')
+    and exists (select 1 from pg_constraint
+      where conrelid=to_regclass('public.notifications') and conname='notifications_school_id_fkey' and confdeltype='c')
+    and to_regclass('public.notifications_school_id_idx') is not null
+    and to_regclass('public.notifications_user_unread_idx') is not null
+    and to_regclass('public.notification_events') is not null
+    and to_regclass('public.notification_events_created_idx') is not null
+    and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.notification_events')), false)
+    and to_regprocedure('public.claim_notification_event(text, integer)') is not null
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.claim_notification_event(text, integer)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.claim_notification_event(text, integer)'), 'execute'), false)
+    and to_regprocedure('public.prune_notification_events(integer)') is not null
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.prune_notification_events(integer)'), 'execute'), false))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

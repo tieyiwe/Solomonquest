@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
-import { notifyUsers } from "./notifications";
+import { notifyUsers, schoolMemberIds } from "./notifications";
 import { msg } from "../i18n";
 
 /**
@@ -35,12 +35,9 @@ async function recipientsFor(r: Record<string, unknown>): Promise<string[]> {
         .maybeSingle();
       return course?.teacher_id ? [course.teacher_id as string] : [];
     }
-    const { data } = await supabaseAdmin
-      .from("profiles")
-      .select("id")
-      .eq("school_id", r.school_id as string)
-      .eq("role", "teacher");
-    return (data ?? []).map((p) => p.id as string);
+    // The school's teachers, including those working in another of their
+    // schools right now (school-memberships.sql), never by profile alone.
+    return schoolMemberIds(r.school_id as string, ["teacher"]);
   }
 
   return [];
@@ -86,6 +83,11 @@ export async function dispatchDueReminders(): Promise<number> {
             : r.course_id
             ? `/dashboard/teacher/courses/${r.course_id}`
             : undefined,
+        // Only people who still belong to the reminder's school.
+        schoolId: (r.school_id as string | null) ?? null,
+        courseId: (r.course_id as string | null) ?? null,
+        membersOnly: true,
+        metadata: { reminderId: r.id },
       });
       delivered++;
     } catch (err) {

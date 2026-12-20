@@ -66,3 +66,4 @@ rc-security-fixes.sql
 apply-first-join.sql
 flexible-installments.sql
 student-isolation.sql
+notifications-delivery.sql

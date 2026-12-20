@@ -19,9 +19,12 @@ import {
   Megaphone,
   Newspaper,
   Wallet,
+  CalendarCheck,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { t } from "@/i18n";
+import { useMySchools } from "@/lib/memberships";
 
 async function apiFetch(url: string, options: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
@@ -50,6 +53,8 @@ interface NotificationPrefs {
   announcements: boolean;
   progressDigest: boolean;
   tuition: boolean;
+  attendance: boolean;
+  accountUpdates: boolean;
 }
 
 const defaultPrefs: NotificationPrefs = {
@@ -64,6 +69,8 @@ const defaultPrefs: NotificationPrefs = {
   announcements: true,
   progressDigest: true,
   tuition: true,
+  attendance: true,
+  accountUpdates: true,
 };
 
 // The API stores prefs under the same keys lib/notifications.ts checks
@@ -84,6 +91,12 @@ const API_KEY: Record<keyof NotificationPrefs, string> = {
   // The school's parent progress digest (a missing key means on).
   progressDigest: "digest",
   tuition: "tuition",
+  // Attendance alerts for teachers and admins (lib/attendance.ts).
+  attendance: "attendance",
+  // School and account updates: invitations accepted, programs, reminders
+  // from the school, platform requests. Security notices (your role changed,
+  // removed from a school, ownership) are always sent.
+  accountUpdates: "platform",
 };
 
 function fromApi(stored: Record<string, unknown> | null | undefined): NotificationPrefs {
@@ -166,6 +179,10 @@ export default function NotificationPreferences() {
 
 function NotificationPreferencesContent() {
   const { user } = useAuth();
+  // Someone in several schools: the toggles that only apply to some roles
+  // show when they hold that role in any of their schools.
+  const { data: mySchools } = useMySchools();
+  const roles = new Set<string>([user?.role ?? "", ...(mySchools?.schools ?? []).map((s) => s.role)]);
   const [prefs, setPrefs] = useState<NotificationPrefs>(defaultPrefs);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -278,7 +295,7 @@ function NotificationPreferencesContent() {
       icon: <Layers className="h-4 w-4" />,
     },
     // Only parents receive the school's progress digest.
-    ...(user?.role === "parent"
+    ...(roles.has("parent")
       ? [
           {
             id: "progressDigest" as const,
@@ -293,6 +310,23 @@ function NotificationPreferencesContent() {
       label: t("settings.items.tuition.label"),
       description: t("settings.items.tuition.description"),
       icon: <Wallet className="h-4 w-4" />,
+    },
+    // Attendance alerts go to a course's teacher and the school's admins.
+    ...(roles.has("teacher") || roles.has("admin") || user?.role === "super_admin"
+      ? [
+          {
+            id: "attendance" as const,
+            label: t("settings.items.attendance.label"),
+            description: t("settings.items.attendance.description"),
+            icon: <CalendarCheck className="h-4 w-4" />,
+          },
+        ]
+      : []),
+    {
+      id: "accountUpdates",
+      label: t("settings.items.accountUpdates.label"),
+      description: t("settings.items.accountUpdates.description"),
+      icon: <ShieldCheck className="h-4 w-4" />,
     },
   ];
 

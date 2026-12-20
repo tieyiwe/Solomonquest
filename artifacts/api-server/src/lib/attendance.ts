@@ -4,6 +4,7 @@ import { invalidateSchoolCaches } from "./ttlCache";
 import { isValidTimezone, localParts, zonedTimeToUtc } from "./digestSchedule";
 import { getRiskThresholds } from "./studentProgress";
 import { dispatchNotifications, type AudienceRecipient } from "./notifyAudience";
+import { schoolMemberIds } from "./notifications";
 import { msg } from "../i18n";
 
 /**
@@ -491,15 +492,17 @@ export async function evaluateAttendanceAlerts(course: CourseScheduleRow, studen
     }
     if (fresh.length === 0) return;
 
-    const [{ data: students }, { data: admins }] = await Promise.all([
+    // The school's admins by membership (an admin working in another of their
+    // schools right now is still this school's admin), never by profile alone.
+    const [{ data: students }, admins] = await Promise.all([
       supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", fresh.map((f) => f.studentId)),
-      supabaseAdmin.from("profiles").select("id").eq("school_id", course.school_id).eq("role", "admin"),
+      schoolMemberIds(course.school_id, ["admin"]).catch(() => [] as string[]),
     ]);
     const nameOf = new Map((students ?? []).map((p) => [p.id as string, [p.first_name, p.last_name].filter(Boolean).join(" ") || "Student"]));
     for (const f of fresh) {
       const recipients: AudienceRecipient[] = [];
       if (course.teacher_id) recipients.push({ userId: course.teacher_id, link: `/dashboard/teacher/attendance?course=${course.id}` });
-      for (const a of admins ?? []) recipients.push({ userId: a.id as string, link: `/dashboard/admin/at-risk` });
+      for (const a of admins) recipients.push({ userId: a, link: `/dashboard/admin/at-risk` });
       const params = { name: nameOf.get(f.studentId) ?? "Student", course: course.title ?? "", value: f.value, target: f.threshold, count: f.value };
       dispatchNotifications({
         recipients,
@@ -508,6 +511,8 @@ export async function evaluateAttendanceAlerts(course: CourseScheduleRow, studen
         title: msg(`notifications.attendance_alert.${f.condition}.title`, params),
         body: msg(`notifications.attendance_alert.${f.condition}.body`, params),
         metadata: { course_id: course.id, student_id: f.studentId, condition: f.condition },
+        schoolId: course.school_id,
+        membersOnly: ["admin", "teacher"],
       });
     }
   } catch (err) {

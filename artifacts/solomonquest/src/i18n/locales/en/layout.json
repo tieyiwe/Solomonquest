@@ -83,7 +83,9 @@
     "viewAll": "View all notifications",
     "noUnreadMessages": "No unread messages",
     "openInbox": "Open inbox",
-    "preferences": "Notification preferences"
+    "preferences": "Notification preferences",
+    "openedIn": "Opened in {{school}}",
+    "switchFailed": "Couldn't open it in that school. Try again."
   },
   "time": {
     "justNow": "Just now",

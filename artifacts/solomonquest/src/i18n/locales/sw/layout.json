@@ -83,7 +83,9 @@
     "viewAll": "Tazama arifa zote",
     "noUnreadMessages": "Hakuna jumbe ambazo hazijasomwa",
     "openInbox": "Fungua kikasha",
-    "preferences": "Mapendeleo ya arifa"
+    "preferences": "Mapendeleo ya arifa",
+    "openedIn": "Imefunguliwa katika {{school}}",
+    "switchFailed": "Imeshindikana kufungua katika shule hiyo. Jaribu tena."
   },
   "time": {
     "justNow": "Sasa hivi",

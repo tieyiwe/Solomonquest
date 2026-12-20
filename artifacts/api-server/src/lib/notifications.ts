@@ -1,101 +1,413 @@
 import { supabaseAdmin } from "./supabase";
-import { sendGenericNotificationEmail } from "./email";
+import { isSmtpConfigured, sendGenericNotificationEmail } from "./email";
 import { logger } from "./logger";
 import { localize, recipientLocales, type Locale, type Localized } from "../i18n";
 import { mentionsHidden } from "./deletedPrograms";
+import { schoolRolesOf, type SchoolRole } from "./tenant";
 
-type NotificationCategory = "chat" | "assignments" | "grades" | "resources" | "forum" | "applications" | "platform" | "enrollment";
+/**
+ * NOTIFICATION DELIVERY
+ * =====================
+ * Every in-app notification and every notification e-mail goes through
+ * deliver() (notifyUsers / notifyAudience are thin wrappers), so the same
+ * rules hold everywhere:
+ *
+ *  - Preferences (profiles.notification_prefs, flat keys, a missing key means
+ *    "on"): `in_app` and `email` switch each channel off, `<category>` switches
+ *    one kind of notification off. `transactional` notices (security and
+ *    account changes) go out whatever the choices, like payment receipts.
+ *  - The school: rows carry `school_id` (notifications-delivery.sql), so the
+ *    bell says which school each one is from and opening it switches to that
+ *    school first. E-mails carry the school's name and logo and a link that
+ *    opens in that school.
+ *  - Who: with `membersOnly`, only people who still belong to that school
+ *    (optionally with one of the given roles there) get it; a parent added
+ *    for a child (`forStudentId`) only while that child does. Nobody who left
+ *    a school keeps hearing about it.
+ *  - Once: `dedupeKey` claims the event (claim_notification_event), so a
+ *    double click, a retry or a second server instance never notifies twice.
+ *    `collapseKey` keeps ONE unread notification per person for a busy
+ *    conversation: later messages update it instead of adding rows and
+ *    e-mails, until the person has read it.
+ *  - Load: rows are inserted in batches, e-mails go out a few at a time.
+ *
+ * Request handlers fire this in the background (never awaited before the
+ * response): dispatchNotifications() / notifyUsers(...).catch(...).
+ */
+
+export type NotificationCategory =
+  | "chat"
+  | "forum"
+  | "assignments"
+  | "grades"
+  | "resources"
+  | "applications"
+  | "announcements"
+  | "digest"
+  | "attendance"
+  | "tuition"
+  | "enrollment"
+  | "platform";
+
+export interface DeliveryRecipient {
+  userId: string;
+  /** In-app path this person's notification opens (defaults to the notification's link). */
+  link?: string | null;
+  /**
+   * A parent told about their child: with membersOnly, they get it only
+   * while that child belongs to the school (the parent need not).
+   */
+  forStudentId?: string;
+}
+
+export interface DeliveryOptions {
+  recipients: DeliveryRecipient[];
+  type: string;
+  category: NotificationCategory;
+  /** Plain text, or a function giving it in the recipient's language (msg(...)). */
+  title: Localized;
+  body: Localized;
+  link?: string | null;
+  /** The school the event is about. Looked up from courseId when not given. */
+  schoolId?: string | null;
+  courseId?: string | null;
+  metadata?: Record<string, unknown>;
+  /** Never notify this user (the author / actor). */
+  excludeUserId?: string | null;
+  /** Only current members of the school (any role, or one of these roles there). */
+  membersOnly?: boolean | readonly SchoolRole[];
+  /** Exactly-once key for the whole event; with a window, it may fire again after it. */
+  dedupeKey?: string;
+  dedupeWindowSeconds?: number;
+  /** One unread row per person for this key (chat channel, message thread, forum topic). */
+  collapseKey?: string;
+  /** Security / account notices: sent whatever the person's notification choices. */
+  transactional?: boolean;
+  /** Set false for in-app only, or (inApp false) for e-mail only. */
+  email?: boolean;
+  inApp?: boolean;
+}
+
+export interface DeliveryResult {
+  inApp: number;
+  emailed: number;
+  recipients: number;
+}
+
+const APP_URL = (process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com").replace(/\/+$/, "");
+const ID_CHUNK = 200;
+const INSERT_CHUNK = 500;
+const EMAIL_CONCURRENCY = 5;
+const COLLAPSED_EMAIL_WINDOW_SECONDS = 3600;
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+export function prefAllows(prefs: unknown, channel: "in_app" | "email", category: NotificationCategory | null): boolean {
+  const p = (prefs ?? {}) as Record<string, unknown>;
+  if (p[channel] === false) return false;
+  return category === null || p[category] !== false;
+}
+
+function missingColumn(err: { code?: string; message?: string } | null | undefined, column: string): boolean {
+  if (!err) return false;
+  if (err.code === "42703" || err.code === "PGRST204") return (err.message ?? "").includes(column);
+  return (err.message ?? "").includes(column) && /does not exist|schema cache|could not find/i.test(err.message ?? "");
+}
+
+// notifications-delivery.sql not run yet: rows go in without school_id and
+// events aren't claimed (the old behaviour), and each is said once.
+let schoolColumnMissingUntil = 0;
+let claimMissingUntil = 0;
+const RECHECK_MS = 10 * 60_000;
+
+/**
+ * True when this event (key) hasn't been delivered yet, and records it.
+ * Without the migration every claim succeeds (as before).
+ */
+export async function claimNotificationEvent(key: string, windowSeconds?: number): Promise<boolean> {
+  if (Date.now() < claimMissingUntil) return true;
+  const { data, error } = await supabaseAdmin.rpc("claim_notification_event", {
+    p_key: key.slice(0, 500),
+    p_window_seconds: windowSeconds ?? null,
+  });
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883" || /claim_notification_event/.test(error.message ?? "")) {
+      claimMissingUntil = Date.now() + RECHECK_MS;
+      logger.warn("[notifications] claim_notification_event missing: run notifications-delivery.sql (duplicates are not prevented until then)");
+      return true;
+    }
+    // Any other failure: deliver rather than lose the notification.
+    logger.warn({ err: error.message }, "[notifications] event claim failed; delivering anyway");
+    return true;
+  }
+  // Only an explicit "already claimed" stops the delivery.
+  return data !== false;
+}
+
+async function insertRows(rows: Record<string, unknown>[]): Promise<number> {
+  let inserted = 0;
+  for (const part of chunk(rows, INSERT_CHUNK)) {
+    const payload = Date.now() < schoolColumnMissingUntil ? part.map(({ school_id: _s, ...r }) => r) : part;
+    let { error } = await supabaseAdmin.from("notifications").insert(payload);
+    if (error && missingColumn(error, "school_id")) {
+      schoolColumnMissingUntil = Date.now() + RECHECK_MS;
+      logger.warn("[notifications] notifications.school_id missing: run notifications-delivery.sql");
+      ({ error } = await supabaseAdmin.from("notifications").insert(part.map(({ school_id: _s, ...r }) => r)));
+    }
+    if (error) logger.error({ err: error.message }, "[notifications] insert failed");
+    else inserted += part.length;
+  }
+  return inserted;
+}
+
+interface SchoolBrand {
+  id: string;
+  name: string;
+  logoUrl: string | null;
+}
+
+async function schoolBrand(schoolId: string | null): Promise<SchoolBrand | null> {
+  if (!schoolId) return null;
+  const { data } = await supabaseAdmin.from("schools").select("id, name, logo_url").eq("id", schoolId).maybeSingle();
+  if (!data) return null;
+  return { id: data.id as string, name: (data.name as string | null) ?? "", logoUrl: (data.logo_url as string | null) ?? null };
+}
+
+async function schoolOfCourse(courseId: string | null | undefined): Promise<string | null> {
+  if (!courseId) return null;
+  const { data } = await supabaseAdmin.from("courses").select("school_id").eq("id", courseId).maybeSingle();
+  return (data?.school_id as string | null | undefined) ?? null;
+}
+
+/** The e-mail's link: the notification's page, opened in its school (the app switches there first). */
+export function notificationEmailUrl(link: string | null | undefined, schoolId: string | null | undefined): string {
+  const path = link && link.startsWith("/") && !link.startsWith("//") ? link : "/notifications";
+  if (!schoolId) return `${APP_URL}${path}`;
+  const sep = path.includes("?") ? "&" : "?";
+  return `${APP_URL}${path}${sep}sq_school=${encodeURIComponent(schoolId)}`;
+}
+
+type Profile = {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+  notification_prefs: unknown;
+};
+
+export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
+  const none = { inApp: 0, emailed: 0, recipients: 0 };
+  // One entry per person (first link wins), never the actor.
+  const byId = new Map<string, DeliveryRecipient>();
+  for (const r of n.recipients) {
+    if (!r?.userId || r.userId === n.excludeUserId) continue;
+    if (!byId.has(r.userId)) byId.set(r.userId, r);
+  }
+  if (byId.size === 0) return none;
+
+  const meta = n.metadata ?? {};
+  // Nothing about a course of a deleted program (lib/deletedPrograms.ts).
+  const links = [n.link, ...[...byId.values()].map((r) => r.link)].filter((l): l is string => typeof l === "string");
+  if (await mentionsHidden([n.courseId, meta.courseId, meta.course_id, meta.referenceId, meta.assignmentId, meta.quizId, ...new Set(links)])) {
+    return none;
+  }
+
+  const schoolId = n.schoolId ?? (await schoolOfCourse(n.courseId ?? (meta.courseId as string | undefined) ?? null));
+
+  // Only people who still belong to the school.
+  if (n.membersOnly && schoolId) {
+    let roles: Map<string, SchoolRole>;
+    try {
+      const ids = new Set<string>();
+      for (const r of byId.values()) ids.add(r.forStudentId ?? r.userId);
+      roles = await schoolRolesOf([...ids], schoolId);
+    } catch (err) {
+      // A failed lookup notifies nobody rather than someone who left.
+      logger.error({ err: (err as Error).message }, "[notifications] membership lookup failed; nothing sent");
+      return none;
+    }
+    const allowed = Array.isArray(n.membersOnly) ? new Set<string>(n.membersOnly) : null;
+    for (const [id, r] of [...byId]) {
+      if (r.forStudentId) {
+        if (roles.get(r.forStudentId) !== "student") byId.delete(id);
+        continue;
+      }
+      const role = roles.get(id);
+      if (!role || (allowed && !allowed.has(role))) byId.delete(id);
+    }
+    if (byId.size === 0) return none;
+  }
+
+  // Exactly once (after the cheap checks, so a skipped event doesn't use its key).
+  if (n.dedupeKey && !(await claimNotificationEvent(n.dedupeKey, n.dedupeWindowSeconds))) return none;
+
+  const ids = [...byId.keys()];
+  const profiles: Profile[] = [];
+  for (const part of chunk(ids, ID_CHUNK)) {
+    const { data, error } = await supabaseAdmin
+      .from("profiles")
+      .select("id, first_name, last_name, email, notification_prefs")
+      .in("id", part);
+    if (error) {
+      logger.error({ err: error.message }, "[notifications] profile lookup failed");
+      continue;
+    }
+    profiles.push(...((data ?? []) as Profile[]));
+  }
+  if (profiles.length === 0) return none;
+
+  const [locales, brand] = await Promise.all([recipientLocales(profiles.map((p) => p.id)), schoolBrand(schoolId)]);
+  // Each text is rendered once per language, not once per person.
+  const texts = new Map<Locale, { title: string; body: string }>();
+  const textIn = (locale: Locale) => {
+    let v = texts.get(locale);
+    if (!v) {
+      v = { title: localize(n.title, locale), body: localize(n.body, locale) };
+      texts.set(locale, v);
+    }
+    return v;
+  };
+  const textFor = (userId: string) => {
+    const locale = locales.get(userId) ?? "en";
+    return { locale, ...textIn(locale) };
+  };
+  const linkFor = (userId: string) => byId.get(userId)?.link ?? n.link ?? null;
+  const category = n.transactional ? null : n.category;
+  const metadata = n.collapseKey ? { ...meta, collapseKey: n.collapseKey } : meta;
+
+  // ── in-app ──────────────────────────────────────────────────────────────
+  // Transactional notices go out whatever the person's choices (like payment receipts).
+  const allows = (p: Profile, channel: "in_app" | "email") => n.transactional === true || prefAllows(p.notification_prefs, channel, category);
+  const inAppTargets = n.inApp === false ? [] : profiles.filter((p) => allows(p, "in_app"));
+  // A busy conversation: people who still have an unread one get it updated.
+  const collapsed = new Set<string>();
+  if (n.collapseKey && inAppTargets.length) {
+    for (const part of chunk(inAppTargets.map((p) => p.id), ID_CHUNK)) {
+      const { data } = await supabaseAdmin
+        .from("notifications")
+        .select("id, user_id")
+        .in("user_id", part)
+        .eq("is_read", false)
+        .eq("metadata->>collapseKey", n.collapseKey);
+      const byLocale = new Map<Locale, string[]>();
+      for (const row of (data ?? []) as { id: string; user_id: string }[]) {
+        collapsed.add(row.user_id);
+        const locale = locales.get(row.user_id) ?? "en";
+        byLocale.set(locale, [...(byLocale.get(locale) ?? []), row.id]);
+      }
+      for (const [locale, rowIds] of byLocale) {
+        const text = textIn(locale);
+        await supabaseAdmin
+          .from("notifications")
+          .update({ title: text.title, body: text.body, created_at: new Date().toISOString() })
+          .in("id", rowIds);
+      }
+    }
+  }
+  const rows = inAppTargets
+    .filter((p) => !collapsed.has(p.id))
+    .map((p) => ({
+      user_id: p.id,
+      type: n.type,
+      title: textFor(p.id).title,
+      body: textFor(p.id).body,
+      link: linkFor(p.id),
+      metadata,
+      is_read: false,
+      school_id: schoolId,
+    }));
+  const inApp = await insertRows(rows);
+
+  // ── e-mail ──────────────────────────────────────────────────────────────
+  let emailed = 0;
+  if (n.email !== false && isSmtpConfigured()) {
+    const inAppIds = new Set(inAppTargets.map((p) => p.id));
+    const targets: Profile[] = [];
+    for (const p of profiles) {
+      if (!p.email || collapsed.has(p.id) || !allows(p, "email")) continue;
+      // Someone with in-app off still gets at most one e-mail an hour per conversation.
+      if (n.collapseKey && !inAppIds.has(p.id) && !(await claimNotificationEvent(`${n.collapseKey}:email:${p.id}`, COLLAPSED_EMAIL_WINDOW_SECONDS))) continue;
+      targets.push(p);
+    }
+    for (const part of chunk(targets, EMAIL_CONCURRENCY)) {
+      await Promise.all(
+        part.map(async (p) => {
+          const text = textFor(p.id);
+          try {
+            // Every interpolated value is escaped by the template.
+            await sendGenericNotificationEmail({
+              to: p.email as string,
+              recipientName: [p.first_name, p.last_name].filter(Boolean).join(" "),
+              title: text.title,
+              body: text.body,
+              url: notificationEmailUrl(linkFor(p.id), schoolId),
+              prefsUrl: `${APP_URL}/settings/notifications`,
+              schoolName: brand?.name || undefined,
+              schoolLogoUrl: brand?.logoUrl ?? undefined,
+              locale: text.locale,
+            });
+            emailed += 1;
+          } catch (err) {
+            logger.error({ err }, "[notifications] e-mail failed");
+          }
+        })
+      );
+    }
+  }
+
+  return { inApp, emailed, recipients: profiles.length };
+}
 
 interface NotifyOptions {
   userIds: string[];
   type: string;
   category: NotificationCategory;
-  /**
-   * Plain text, or a function giving the text in a recipient's language
-   * (e.g. `msg("notifications.<event>.title", { name })`). User-written text
-   * (message previews, reminder messages) is passed as a plain string.
-   */
   title: Localized;
   body: Localized;
   link?: string;
+  schoolId?: string | null;
+  courseId?: string | null;
+  metadata?: Record<string, unknown>;
+  membersOnly?: boolean | readonly SchoolRole[];
+  dedupeKey?: string;
+  dedupeWindowSeconds?: number;
+  collapseKey?: string;
+  transactional?: boolean;
+  email?: boolean;
+  inApp?: boolean;
 }
 
-const APP_URL = process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com";
+/** In-app row + e-mail (per preferences) for each of these people. */
+export async function notifyUsers({ userIds, ...rest }: NotifyOptions): Promise<void> {
+  await deliver({ ...rest, recipients: userIds.map((userId) => ({ userId })) });
+}
+
+/** Fire-and-forget deliver() for request handlers: the response never waits on e-mail. */
+export function dispatch(n: DeliveryOptions): void {
+  deliver(n).catch((err) => logger.error({ err }, "[notifications] delivery failed"));
+}
 
 /**
- * Creates an in-app notification row for each recipient (so they see it the
- * moment they're back online / the bell realtime-subscribes to it) and, for
- * anyone who hasn't opted out, also emails them — this is what actually
- * reaches someone whose tab isn't open, unlike the old chat-only-realtime
- * path which silently dropped messages for offline recipients.
+ * Current members of a school with one of these roles: their active school
+ * (profile) or a membership there. Use this, never profiles.school_id/role
+ * alone, to find "the school's admins" (lib/tenant.ts).
  */
-export async function notifyUsers({ userIds, type, category, title, body, link }: NotifyOptions): Promise<void> {
-  const uniqueIds = Array.from(new Set(userIds));
-  if (uniqueIds.length === 0) return;
-  // Nothing about a course of a deleted program (lib/deletedPrograms.ts).
-  if (link && (await mentionsHidden([link]))) return;
-
-  const [{ data: profiles, error }, locales] = await Promise.all([
-    supabaseAdmin
-      .from("profiles")
-      .select("id, first_name, last_name, email, notification_prefs")
-      .in("id", uniqueIds),
-    recipientLocales(uniqueIds),
+export async function schoolMemberIds(schoolId: string | null | undefined, roles: readonly SchoolRole[]): Promise<string[]> {
+  if (!schoolId || roles.length === 0) return [];
+  const [active, members] = await Promise.all([
+    supabaseAdmin.from("profiles").select("id").eq("school_id", schoolId).in("role", roles as string[]),
+    supabaseAdmin.from("school_memberships").select("user_id").eq("school_id", schoolId).in("role", roles as string[]),
   ]);
-
-  if (error) {
-    logger.error({ err: error }, "Failed to look up profiles for notifyUsers");
-    return;
-  }
-
-  // Each text is rendered once per language, not once per person.
-  const texts = new Map<Locale, { title: string; body: string }>();
-  const textFor = (userId: string) => {
-    const locale = locales.get(userId) ?? "en";
-    let v = texts.get(locale);
-    if (!v) {
-      v = { title: localize(title, locale), body: localize(body, locale) };
-      texts.set(locale, v);
-    }
-    return { locale, ...v };
-  };
-
-  const rows = uniqueIds.map((userId) => ({
-    user_id: userId,
-    type,
-    title: textFor(userId).title,
-    body: textFor(userId).body,
-    link: link ?? null,
-    metadata: {},
-    is_read: false,
-  }));
-
-  const { error: insertError } = await supabaseAdmin.from("notifications").insert(rows);
-  if (insertError) {
-    logger.error({ err: insertError }, "Failed to insert notification rows");
-  }
-
-  await Promise.all(
-    (profiles ?? []).map(async (p) => {
-      const prefs = (p.notification_prefs ?? {}) as Record<string, unknown>;
-      const emailAllowed = prefs.email !== false && prefs[category] !== false;
-      if (!emailAllowed || !p.email) return;
-
-      const recipientName = [p.first_name, p.last_name].filter(Boolean).join(" ");
-      const text = textFor(p.id as string);
-      try {
-        await sendGenericNotificationEmail({
-          to: p.email as string,
-          recipientName,
-          title: text.title,
-          body: text.body,
-          link,
-          appUrl: APP_URL,
-          locale: text.locale,
-        });
-      } catch (err) {
-        logger.error({ err }, "Failed to send notification email");
-      }
-    })
-  );
+  const candidates = new Set<string>();
+  for (const p of (active.data ?? []) as { id: string }[]) candidates.add(p.id);
+  if (!members.error) for (const m of (members.data ?? []) as { user_id: string }[]) candidates.add(m.user_id);
+  if (candidates.size === 0) return [];
+  // The membership rules (platform staff never, the role THERE) decide.
+  const rolesHere = await schoolRolesOf([...candidates], schoolId);
+  const wanted = new Set<string>(roles);
+  return [...rolesHere].filter(([, role]) => wanted.has(role)).map(([id]) => id);
 }

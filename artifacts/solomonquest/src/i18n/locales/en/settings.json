@@ -53,6 +53,14 @@
     "tuition": {
       "label": "Tuition & balances",
       "description": "Balance reminders from your school (parents: for your children). Payment receipts are always sent."
+    },
+    "attendance": {
+      "label": "Attendance alerts",
+      "description": "When a student in your course falls below the attendance target or misses sessions in a row."
+    },
+    "accountUpdates": {
+      "label": "School and account updates",
+      "description": "Invitations accepted, programs you were added to, reminders from your school. Changes to your role or access are always sent."
     }
   }
 }

@@ -83,7 +83,9 @@
     "viewAll": "Voir toutes les notifications",
     "noUnreadMessages": "Aucun message non lu",
     "openInbox": "Ouvrir la boîte de réception",
-    "preferences": "Préférences de notification"
+    "preferences": "Préférences de notification",
+    "openedIn": "Ouvert dans {{school}}",
+    "switchFailed": "Impossible de l'ouvrir dans cette école. Réessayez."
   },
   "time": {
     "justNow": "À l'instant",
