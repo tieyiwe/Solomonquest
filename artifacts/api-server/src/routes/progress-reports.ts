@@ -11,6 +11,9 @@ import {
   RECENT_WORK_WINDOW_DAYS,
 } from "../lib/studentProgress";
 
+// A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
+const NO_SCHOOL = "00000000-0000-0000-0000-000000000000";
+
 /**
  * Progress reports and at-risk alerts.
  *
@@ -208,11 +211,12 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
     .select("id, first_name, last_name, email, avatar_url, unique_student_id, role, school_id")
     .eq("id", studentId)
     .maybeSingle();
-  // A school admin sees a student of THEIR school, who may be working in
-  // another of their schools right now (their role here is the membership's).
-  const isAdminView = role === "admin";
+  // The report is the school's the caller is working in: the student must be
+  // a student HERE (they may be working in another of their schools right
+  // now: their role here is the membership's). A teacher, parent or the
+  // student themselves in another school sees it from that school.
   let roleHere: SchoolRole | null = null;
-  if (student && isAdminView) {
+  if (student && role !== "super_admin") {
     try {
       roleHere = await schoolRoleOf(studentId, req.schoolId);
     } catch {
@@ -220,7 +224,7 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
       return;
     }
   }
-  if (!student || (isAdminView ? roleHere ?? student.role : student.role) !== "student") {
+  if (!student || (role === "super_admin" ? student.role : roleHere ?? student.role) !== "student") {
     res.status(404).json({ error: "Student not found" });
     return;
   }
@@ -236,6 +240,8 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
   let allowed = false;
   let scope: "full" | "teacher" = "full";
   if (role === "super_admin") allowed = true;
+  // Not a student of the caller's school: nobody here may see it.
+  else if (roleHere !== "student") allowed = false;
   else if (role === "admin") allowed = roleHere === "student";
   else if (role === "student") allowed = studentId === req.userId;
   else if (role === "parent") {
@@ -252,6 +258,7 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
       .from("courses")
       .select("id")
       .eq("teacher_id", req.userId ?? "")
+      .eq("school_id", req.schoolId ?? NO_SCHOOL)
       .in("id", courseIds);
     courseIds = (mine ?? []).map((c) => c.id as string);
     allowed = courseIds.length > 0;
@@ -262,11 +269,10 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
     return;
   }
 
-  // Someone else's view (an admin, a parent, a teacher) covers only the
-  // caller's school: a student of several schools has courses in each, and
-  // one school must not read another's grades and attendance. The student
-  // sees all of their own; a super admin everything.
-  if (role !== "super_admin" && studentId !== req.userId && courseIds.length > 0) {
+  // Only the caller's school: a student of several schools has courses in
+  // each, and one school must not read another's grades and attendance (the
+  // student sees each school's in that school). A super admin everything.
+  if (role !== "super_admin" && courseIds.length > 0) {
     if (!req.schoolId) courseIds = [];
     else {
       const { data: inSchool } = await supabaseAdmin.from("courses").select("id").eq("school_id", req.schoolId).in("id", courseIds);
@@ -275,7 +281,7 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
   }
 
   const now = new Date();
-  const thresholds = await getRiskThresholds(isAdminView ? req.schoolId ?? null : (student.school_id as string | null));
+  const thresholds = await getRiskThresholds(role === "super_admin" ? (student.school_id as string | null) : req.schoolId ?? null);
   const metrics = (
     await computeStudentMetrics({
       courseIds,
@@ -334,8 +340,11 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
   activity.sort((a, b) => b.at.localeCompare(a.at));
 
   // Separate lookup: an embedded schools(...) is ambiguous since school_memberships.
-  const { data: schoolRow } = student.school_id
-    ? await supabaseAdmin.from("schools").select("name").eq("id", student.school_id as string).maybeSingle()
+  // The school the report is from (the caller's), not the one the student
+  // happens to be working in right now.
+  const reportSchoolId = role === "super_admin" ? (student.school_id as string | null) : req.schoolId ?? null;
+  const { data: schoolRow } = reportSchoolId
+    ? await supabaseAdmin.from("schools").select("name").eq("id", reportSchoolId).maybeSingle()
     : { data: null };
   const school = schoolRow as { name?: string } | { name?: string }[] | null;
   res.json({

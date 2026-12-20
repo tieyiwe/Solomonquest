@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { memberIdsWithRole } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { createInvitation, linkOrInviteParents } from "./invitations";
 import { schoolRolesOf } from "../lib/tenant";
@@ -677,11 +678,24 @@ interface CourseRowResult {
   warnings: string[];
 }
 
+type TeacherRow = { id: string; email: string | null; first_name: string | null; last_name: string | null };
+/** The school's teachers by membership (also those working in another of their schools right now). */
+async function schoolTeachers(schoolId: string): Promise<{ data: TeacherRow[] }> {
+  const ids = await memberIdsWithRole(schoolId, "teacher");
+  if (ids.length === 0) return { data: [] };
+  const out: TeacherRow[] = [];
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data } = await supabaseAdmin.from("profiles").select("id, email, first_name, last_name").in("id", ids.slice(i, i + 150));
+    out.push(...((data ?? []) as TeacherRow[]));
+  }
+  return { data: out };
+}
+
 async function validateCourses(schoolId: string, rows: Record<string, unknown>[]): Promise<CourseRowResult[]> {
   const [programs, coursesRes, teachersRes, termsRes] = await Promise.all([
     programLookup(schoolId),
     supabaseAdmin.from("courses").select("title, code").eq("school_id", schoolId),
-    supabaseAdmin.from("profiles").select("id, email, first_name, last_name").eq("school_id", schoolId).eq("role", "teacher"),
+    schoolTeachers(schoolId),
     supabaseAdmin.from("terms").select("id, name, start_date, end_date").eq("school_id", schoolId),
   ]);
   const existingCodes = new Set((coursesRes.data ?? []).map((c) => (c.code ? key(c.code as string) : "")).filter(Boolean));

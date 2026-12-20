@@ -53,7 +53,9 @@ export async function enrollStudentInCourse(courseId: string, studentId: string)
     .from("course_enrollments")
     .upsert(
       { course_id: courseId, student_id: studentId, status: "active" },
-      { onConflict: "course_id,student_id", ignoreDuplicates: true }
+      // Not ignoreDuplicates: a dropped enrollment (removed from the school,
+      // then added back) becomes active again instead of staying dropped.
+      { onConflict: "course_id,student_id" }
     );
 
   const programId = course?.program_id as string | null | undefined;
@@ -90,7 +92,8 @@ export async function enrollStudentInCourse(courseId: string, studentId: string)
       const rows = siblingIds.map((id) => ({ course_id: id, student_id: studentId, status: "active" }));
       const { error } = await supabaseAdmin
         .from("course_enrollments")
-        .upsert(rows, { onConflict: "course_id,student_id", ignoreDuplicates: true });
+        // Re-activates dropped sibling enrollments too (re-added to the program).
+        .upsert(rows, { onConflict: "course_id,student_id" });
       if (error) {
         logger.error({ err: error }, "Failed to cascade-enroll student into sibling program courses");
       }

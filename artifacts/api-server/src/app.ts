@@ -12,6 +12,7 @@ import { maybeCatchUpScheduledJobs } from "./lib/scheduledJobs";
 import { invalidateSchoolCaches } from "./lib/ttlCache";
 import { deletedProgramGate } from "./lib/deletedPrograms";
 import { verifyAccessToken } from "./lib/verifyToken";
+import { viewOnlyGuard } from "./lib/viewSession";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -101,7 +102,13 @@ const certificateVerifyLimiter = rateLimit({
 // (per account, not per IP: a class accepting invites together in the
 // school's computer lab shares one IP).
 const accountChangeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, keyGenerator: verifiedUserOrIp, message: { error: "Too many requests. Please wait a few minutes and try again." } });
-const ACCOUNT_CHANGE_PATHS = [/^\/invitations\/accept\/[^/]+\/?$/, /^\/users\/me\/join-school\/?$/, /^\/admin\/impersonate\/[^/]+\/?$/];
+const ACCOUNT_CHANGE_PATHS = [
+  /^\/invitations\/accept\/[^/]+\/?$/,
+  /^\/users\/me\/join-school\/?$/,
+  /^\/admin\/impersonate\/[^/]+\/?$/,
+  // "View school (read only)" sessions (lib/viewSession.ts).
+  /^\/super-admin\/schools\/[^/]+\/view\/?$/,
+];
 // The public transcript-verify endpoint (no auth) takes a transcript share
 // code (8 symbols from 32 = 40 bits, see lib/transcriptShares.ts). This
 // per-IP limit keeps guessing a live code out of reach while still letting
@@ -233,6 +240,11 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+// "View school (read only)" (lib/viewSession.ts): a request from a viewing
+// tab (X-View-Session header) that could change anything is refused here,
+// before any router, whatever access the account has otherwise.
+app.use("/api", viewOnlyGuard);
 
 // Mounted before express.json(): Stripe webhook signature verification
 // needs the raw request body, not the parsed-and-restringified JSON every

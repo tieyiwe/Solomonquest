@@ -56,6 +56,16 @@ jobs:
   security-suites:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # The suites in two halves side by side (each under the time limit);
+    # `pnpm test:security` locally runs them all.
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - name: core
+            suites: rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation
+          - name: multi-owner
+            suites: multi-owner viewonly notifications
     services:
       postgres:
         image: postgres:16
@@ -95,12 +105,12 @@ jobs:
             "https://github.com/PostgREST/postgrest/releases/download/v${POSTGREST_VERSION}/postgrest-v${POSTGREST_VERSION}-linux-static-x64.tar.xz"
           tar -xJf .postgrest/postgrest.tar.xz -C .postgrest
           .postgrest/postgrest --version | grep -q "PostgREST ${POSTGREST_VERSION}"
-      - name: Real-stack security suites
-        run: pnpm test:security
+      - name: Real-stack security suites (${{ matrix.part.name }})
+        run: bash tests/realstack/run.sh ${{ matrix.part.suites }}
       - name: Logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: realstack-logs
+          name: realstack-logs-${{ matrix.part.name }}
           path: tests/realstack/logs/
           retention-days: 7

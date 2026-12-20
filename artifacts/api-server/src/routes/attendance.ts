@@ -613,11 +613,12 @@ router.get("/students/:id/attendance", requireAuth, async (req: AuthenticatedReq
   const studentId = rawId === "me" ? req.userId ?? "" : rawId;
   const role = req.userRole;
   const { data: student } = await supabaseAdmin.from("profiles").select("id, role, school_id, first_name, last_name").eq("id", studentId).maybeSingle();
-  // A school admin sees a student of THEIR school, who may be working in
-  // another of their schools right now (their role here is the membership's).
-  const isAdminView = role === "admin";
+  // The school the caller is working in: the student must be a student HERE
+  // (they may be working in another of their schools right now: their role
+  // here is the membership's), whoever asks (admin, teacher, parent, or the
+  // student themselves, who sees each school's attendance in that school).
   let roleHere: SchoolRole | null = null;
-  if (student && isAdminView) {
+  if (student && role !== "super_admin") {
     try {
       roleHere = await schoolRoleOf(studentId, req.schoolId);
     } catch {
@@ -625,7 +626,7 @@ router.get("/students/:id/attendance", requireAuth, async (req: AuthenticatedReq
       return;
     }
   }
-  if (!student || (isAdminView ? roleHere ?? student.role : student.role) !== "student") {
+  if (!student || (role === "super_admin" ? student.role : roleHere ?? student.role) !== "student") {
     res.status(404).json({ error: "Student not found" });
     return;
   }
@@ -634,6 +635,8 @@ router.get("/students/:id/attendance", requireAuth, async (req: AuthenticatedReq
 
   let allowed = false;
   if (role === "super_admin") allowed = true;
+  // Not a student of the caller's school: nobody here may see it.
+  else if (roleHere !== "student") allowed = false;
   else if (role === "admin") allowed = roleHere === "student";
   else if (role === "student") allowed = studentId === req.userId;
   else if (role === "parent") {
@@ -648,11 +651,10 @@ router.get("/students/:id/attendance", requireAuth, async (req: AuthenticatedReq
     res.status(403).json({ error: "You do not have access to this student's attendance" });
     return;
   }
-  // Someone else's view (an admin, a parent) covers only the caller's
-  // school, like the progress report: a student of several schools has
-  // courses in each, and one school must not read another's attendance. The
-  // student sees all of their own; a super admin everything.
-  if (role !== "super_admin" && studentId !== req.userId && courseIds.length > 0) {
+  // Only the caller's school, like the progress report: a student of several
+  // schools has courses in each, and one school must not read another's
+  // attendance (the student sees each school's there). A super admin everything.
+  if (role !== "super_admin" && courseIds.length > 0) {
     if (!req.schoolId) courseIds = [];
     else {
       const { data: inSchool } = await supabaseAdmin.from("courses").select("id").eq("school_id", req.schoolId).in("id", courseIds);
@@ -669,7 +671,7 @@ router.get("/students/:id/attendance", requireAuth, async (req: AuthenticatedReq
     supabaseAdmin.from("courses").select(COURSE_SCHEDULE_COLUMNS).in("id", courseIds),
     supabaseAdmin.from("attendance").select(RECORD_COLUMNS).eq("student_id", studentId).in("course_id", courseIds).order("session_date", { ascending: false }).limit(1000),
     supabaseAdmin.from("attendance_sessions").select("course_id, session_date, starts_at").in("course_id", courseIds).order("session_date", { ascending: false }).limit(2000),
-    getRiskThresholds(isAdminView ? req.schoolId ?? null : (student.school_id as string | null)),
+    getRiskThresholds(role === "super_admin" ? (student.school_id as string | null) : req.schoolId ?? null),
   ]);
   const courseById = new Map(((courses ?? []) as unknown as CourseScheduleRow[]).map((c) => [c.id, c]));
   const startOf = new Map((sessions ?? []).map((s) => [`${s.course_id}:${s.session_date}`, s.starts_at as string | null]));

@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { memberIdsWithRole } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolRole, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { enrollStudentInCourse } from "../lib/enrollment";
@@ -544,10 +545,8 @@ async function notifyOtherAdmins(
   purgeAfter?: string
 ): Promise<void> {
   try {
-    // The school's admins by membership: one working in another of their
-    // schools right now is still an admin here (profiles.school_id missed them).
     const [admins, { data: actor }] = await Promise.all([
-      schoolMemberIds(schoolId, ["admin"]),
+      memberIdsWithRole(schoolId, "admin"),
       supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", req.userId ?? "").maybeSingle(),
     ]);
     const ids = admins.filter((a) => a !== req.userId);

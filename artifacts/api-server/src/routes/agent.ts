@@ -619,10 +619,11 @@ router.post(
           // id directly.
           const { data: reminderCourse } = await supabaseAdmin
             .from("courses")
-            .select("teacher_id")
+            .select("teacher_id, school_id")
             .eq("id", course_id)
             .maybeSingle();
-          if (!reminderCourse || reminderCourse.teacher_id !== userId) {
+          // ...and only in the school they are working in (a teacher of several).
+          if (!reminderCourse || reminderCourse.teacher_id !== userId || reminderCourse.school_id !== req.schoolId) {
             res.status(403).json({ error: "You do not teach this course" });
             return;
           }

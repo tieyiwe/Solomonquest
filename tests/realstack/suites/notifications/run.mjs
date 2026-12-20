@@ -72,10 +72,30 @@ const al = (id) => A.toA.get(id) ?? id;
 const one = (q) => sql(q).trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Notification rows as [{user, type, title, body, link, school, read, meta}] (aliases). */
+/** A stored link without its `school=` parameter, and that parameter (lib/notificationSchool.ts). */
+function splitLink(link) {
+  if (!link) return { path: link, school: null };
+  const u = new URL(link, "https://app.test");
+  const school = u.searchParams.get("school");
+  u.searchParams.delete("school");
+  return { path: u.pathname + (u.searchParams.toString() ? `?${u.searchParams}` : "") + u.hash, school: school ? al(school) : null };
+}
+
+/** Notification rows as [{user, type, title, body, link, linkSchool, school, read, meta}] (aliases; link without ?school=). */
 function rows(where = "true") {
   const out = one(`select coalesce(json_agg(x order by x.created_at, x.id), '[]') from (select id, user_id, type, title, body, link, school_id, is_read, metadata, created_at from notifications where ${where}) x`);
-  return JSON.parse(out || "[]").map((r) => ({ id: r.id, user: al(r.user_id), type: r.type, title: r.title ?? "", body: r.body ?? "", link: r.link, school: r.school_id ? al(r.school_id) : null, read: r.is_read, meta: r.metadata }));
+  return JSON.parse(out || "[]").map((r) => {
+    const { path, school } = splitLink(r.link);
+    return { id: r.id, user: al(r.user_id), type: r.type, title: r.title ?? "", body: r.body ?? "", link: path, linkSchool: school, school: r.school_id ? al(r.school_id) : null, read: r.is_read, meta: r.metadata };
+  });
+}
+
+/** A row about a school names it three ways: the column, metadata.schoolId and its link's ?school=. */
+function schoolNamedEverywhere() {
+  for (const r of rows("school_id is not null")) {
+    expect(al(r.meta?.schoolId ?? "") === r.school, `${r.type} to ${r.user}: metadata.schoolId ${r.meta?.schoolId} vs ${r.school}`);
+    if (r.link) expect(r.linkSchool === r.school, `${r.type} to ${r.user}: link opens ${r.linkSchool}, not ${r.school}`);
+  }
 }
 const rowsOfType = (type) => rows(`type = '${type}'`);
 const usersOf = (list) => [...new Set(list.map((r) => r.user))].sort();
@@ -131,7 +151,7 @@ await check("resource published: enrolled members only, their preferences, langu
   setPrefs("s2", { resources: false });
   const r = ok(await call("POST", "/courses/cA/resources", "tA", { title: "Cell diagram", resourceType: "link", externalUrl: "https://example.org/cells.pdf", isPublished: true }), "publish");
   // Matched by link: the old code wrote these rows without a type.
-  const resourceRows = () => rows(`link = '/dashboard/student/courses/${u("cA")}' and title like '%Biology%'`);
+  const resourceRows = () => rows(`link like '/dashboard/student/courses/${u("cA")}%' and title like '%Biology%'`);
   await until(() => resourceRows().length && mailsTo("s1@x.test").length, "the resource notice");
   await quiet();
   // s2 switched resources off; sGone left Alpha; sDrop was dropped; sMul (active elsewhere) is still a student here.
@@ -144,7 +164,7 @@ await check("resource published: enrolled members only, their preferences, langu
   const mail = mailsTo("s1@x.test")[0];
   expect(/Alpha/.test(mail.subject), `subject names the school: ${mail.subject}`);
   expect(mail.html.includes('lang="fr"'), "e-mail in s1's language");
-  expect(mail.html.includes(`https://app.test/dashboard/student/courses/${u("cA")}?sq_school=${u("sA")}`), "link opens the course in Alpha");
+  expect(mail.html.includes(`https://app.test/dashboard/student/courses/${u("cA")}?school=${u("sA")}`), "link opens the course in Alpha");
   expect(mail.html.includes("https://app.test/settings/notifications"), "link to notification settings");
   expect(mail.html.includes("https://cdn.test/alpha.png"), "school logo");
   // Unpublish and publish again, and publish from two tabs at once: no second notice.
@@ -155,6 +175,7 @@ await check("resource published: enrolled members only, their preferences, langu
   expect(mailsTo("s1@x.test").length === 1, `s1 got ${mailsTo("s1@x.test").length} e-mails`);
   noCrossSchoolRows();
   linksAreRealPages();
+  schoolNamedEverywhere();
 });
 
 await check("course announcement: enrolled members (and their parents while the child is a member), never ex-members", async () => {
@@ -165,6 +186,7 @@ await check("course announcement: enrolled members (and their parents while the 
   expect(!rowsOfType("announcement").some((r) => r.school !== "sA"), "rows carry Alpha");
   noCrossSchoolRows();
   linksAreRealPages();
+  schoolNamedEverywhere();
 });
 
 await check("school-wide announcement: every member by membership (also those working in another school), nobody else", async () => {
@@ -181,6 +203,7 @@ await check("school-wide announcement: every member by membership (also those wo
   expect(madm.link === "/dashboard/admin", `admin's link ${madm.link}`);
   noCrossSchoolRows();
   linksAreRealPages();
+  schoolNamedEverywhere();
 });
 
 await check("grade: student and parents once when the same mark is saved twice at once; preferences respected", async () => {
@@ -202,6 +225,7 @@ await check("grade: student and parents once when the same mark is saved twice a
   expect(mailsTo("s2@x.test").length === 0, "s2 opted out of grades");
   noCrossSchoolRows();
   linksAreRealPages();
+  schoolNamedEverywhere();
 });
 
 await check("grade at another school: a parent of a child elsewhere hears about it with that school's name", async () => {
@@ -222,7 +246,7 @@ await check("forum: people who left the course or the school hear nothing; new c
   sql(`insert into forum_topics (id, school_id, course_id, title, content, posted_by) values ('${u("ft1")}', '${u("sA")}', '${u("cA")}', 'Lab safety', 'Rules', '${u("s1")}');
        insert into forum_comments (id, topic_id, content, posted_by) values ('${u("fcD")}', '${u("ft1")}', 'old', '${u("sDrop")}'), ('${u("fcG")}', '${u("ft1")}', 'old', '${u("sGone")}'), ('${u("fcM")}', '${u("ft1")}', 'old', '${u("sMul")}')`);
   for (const c of ["first", "second", "third"]) ok(await call("POST", "/forum/topics/ft1/comments", "s2", { content: c }), "comment");
-  const forumRows = () => rows(`link = '/forum/topics/${u("ft1")}'`);
+  const forumRows = () => rows(`link like '/forum/topics/${u("ft1")}%'`);
   await until(() => forumRows().length >= 2, "comment rows");
   await quiet();
   // s1 (author) and sMul (an earlier commenter, still enrolled); not sDrop (dropped) nor sGone (left Alpha).
@@ -231,6 +255,7 @@ await check("forum: people who left the course or the school hear nothing; new c
   expect(mailsTo("sd@x.test").length === 0 && mailsTo("sgone@x.test").length === 0, "e-mail to someone who left");
   noCrossSchoolRows();
   linksAreRealPages();
+  schoolNamedEverywhere();
 });
 
 await check("chat: one unread notification and one e-mail per channel until it is read", async () => {
@@ -255,6 +280,7 @@ await check("chat: one unread notification and one e-mail per channel until it i
   expect(rowsOfType("chat_message").filter((r) => r.user === "s1" && !r.read).length === 1, "a new unread row after reading");
   expect(mailsTo("s1@x.test").length === 2, `s1 e-mails after reading: ${mailsTo("s1@x.test").length}`);
   linksAreRealPages();
+  schoolNamedEverywhere();
 });
 
 await check("internal message: counted once in the bell, read with the message, one e-mail per sender until read", async () => {
@@ -280,6 +306,7 @@ await check("internal message: counted once in the bell, read with the message, 
   const left = rowsOfType("new_message").filter((r) => !r.read).map((r) => r.body);
   expect(left.length === 1 && /Hello/.test(left[0]), `opening tA's message read tA's notification only: ${JSON.stringify(left)}`);
   linksAreRealPages();
+  schoolNamedEverywhere();
 });
 
 // ── the bell's routes ───────────────────────────────────────────────────────
@@ -340,6 +367,7 @@ await check("role changed / removed from a school: the person is told whatever t
   await quiet();
   expect(rowsOfType("role_changed").length === 1, "a second notice for no change");
   linksAreRealPages();
+  schoolNamedEverywhere();
 });
 
 await check("course handed to a teacher: the teacher is told (also one working in another school), once", async () => {
@@ -355,6 +383,7 @@ await check("course handed to a teacher: the teacher is told (also one working i
   expect(n.find((r) => r.user === "tA").link === `/dashboard/teacher/courses/${/^[0-9a-f-]{36}$/i.test(created.id) ? created.id : u(created.id)}`, "link to the new course");
   expect(mailsTo("mt@x.test").length === 1, "e-mailed once");
   linksAreRealPages();
+  schoolNamedEverywhere();
 });
 
 await check("staff invitation accepted: the inviter hears once (even accepted twice at once); student invitations stay quiet", async () => {
@@ -371,18 +400,20 @@ await check("staff invitation accepted: the inviter hears once (even accepted tw
   expect(/Nia/.test(n[0].title) && n[0].school === "sA" && n[0].link === "/dashboard/admin/users", JSON.stringify(n[0]));
   expect(mailsTo("newt@x.test").length === 1, `welcome e-mails: ${mailsTo("newt@x.test").length}`);
   linksAreRealPages();
+  schoolNamedEverywhere();
 });
 
 await check("transcripts released: every student by membership, their preferences, once", async () => {
   setPrefs("s2", { grades: false });
   ok(await call("POST", "/transcripts/release", "adminA", { semester: "Fall" }), "release");
   ok(await call("POST", "/transcripts/release", "adminA", { semester: "Fall" }), "release again");
-  const transcriptRows = () => rows(`link = '/dashboard/student/transcript'`);
+  const transcriptRows = () => rows(`link like '/dashboard/student/transcript%'`);
   await until(() => transcriptRows().length, "transcript rows");
   await quiet();
   sameSet(transcriptRows().map((r) => r.user), ["s1", "s3", "sDrop", "sMul"], "students of Alpha (s2 opted out), once");
   noCrossSchoolRows();
   linksAreRealPages();
+  schoolNamedEverywhere();
 });
 
 await check("custom domain request: platform staff get a link to a real page", async () => {
@@ -392,6 +423,7 @@ await check("custom domain request: platform staff get a link to a real page", a
   sameSet(r.map((x) => x.user), ["super"], "super admin only (the supervisor lacks domains.manage)");
   expect(r[0].link === "/super_admin", `link ${r[0].link}`);
   linksAreRealPages();
+  schoolNamedEverywhere();
 });
 
 // ── scheduled ───────────────────────────────────────────────────────────────
@@ -431,6 +463,7 @@ await check("assignments due soon: one batched notice per student, never twice, 
   expect(mailsTo("s1@x.test").length === 1 && mailsTo("s2@x.test").length === 1, "one e-mail each");
   noCrossSchoolRows();
   linksAreRealPages();
+  schoolNamedEverywhere();
 });
 
 process.exit(ctx.finish() ? 1 : 0);

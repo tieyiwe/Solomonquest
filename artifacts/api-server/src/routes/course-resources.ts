@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { courseHere } from "../lib/courseAccess";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { dispatchNotifications } from "../lib/notifyAudience";
 import { msg } from "../i18n";
@@ -23,7 +24,8 @@ function isTeacherOrAdmin(role?: string): boolean {
 async function assertCanManageCourseResources(
   courseId: string,
   userId: string,
-  role: string | undefined
+  role: string | undefined,
+  callerSchoolId: string | null | undefined,
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   const { data: course } = await supabaseAdmin
     .from("courses")
@@ -34,17 +36,12 @@ async function assertCanManageCourseResources(
   if (!course) return { ok: false, status: 404, error: "Course not found" };
   if (role === "super_admin") return { ok: true };
   if (role === "teacher") {
-    return course.teacher_id === userId
-      ? { ok: true }
-      : { ok: false, status: 403, error: "You do not teach this course" };
+    if (course.teacher_id !== userId) return { ok: false, status: 403, error: "You do not teach this course" };
+    // Their course in another of their schools: managed from that school.
+    return !!callerSchoolId && callerSchoolId === course.school_id ? { ok: true } : { ok: false, status: 404, error: "Course not found" };
   }
-  // admin
-  const { data: caller } = await supabaseAdmin
-    .from("profiles")
-    .select("school_id")
-    .eq("id", userId)
-    .single();
-  return caller?.school_id === course.school_id
+  // admin: of the school the request acts in (req.schoolId), never re-read from the profile row.
+  return role === "admin" && !!callerSchoolId && callerSchoolId === course.school_id
     ? { ok: true }
     : { ok: false, status: 403, error: "Forbidden" };
 }
@@ -63,12 +60,16 @@ router.get(
     // courseId. Teachers/admins must manage this specific course; students
     // must be actively enrolled in it.
     if (isTeacherOrAdmin(req.userRole)) {
-      const access = await assertCanManageCourseResources(courseId, req.userId!, req.userRole);
+      const access = await assertCanManageCourseResources(courseId, req.userId!, req.userRole, req.schoolId);
       if (!access.ok) {
         res.status(access.status).json({ error: access.error });
         return;
       }
     } else {
+      if (!(await courseHere(courseId, req))) {
+        res.status(404).json({ error: "Course not found" });
+        return;
+      }
       const { data: enrollment } = await supabaseAdmin
         .from("course_enrollments")
         .select("course_id")
@@ -121,7 +122,7 @@ router.post(
 
     const { courseId } = req.params;
 
-    const access = await assertCanManageCourseResources(courseId, req.userId!, role);
+    const access = await assertCanManageCourseResources(courseId, req.userId!, role, req.schoolId);
     if (!access.ok) {
       res.status(access.status).json({ error: access.error });
       return;
@@ -197,7 +198,7 @@ router.patch(
 
     const { courseId, id } = req.params;
 
-    const access = await assertCanManageCourseResources(courseId, req.userId!, role);
+    const access = await assertCanManageCourseResources(courseId, req.userId!, role, req.schoolId);
     if (!access.ok) {
       res.status(access.status).json({ error: access.error });
       return;
@@ -304,7 +305,7 @@ router.delete(
 
     const { courseId, id } = req.params;
 
-    const access = await assertCanManageCourseResources(courseId, req.userId!, role);
+    const access = await assertCanManageCourseResources(courseId, req.userId!, role, req.schoolId);
     if (!access.ok) {
       res.status(access.status).json({ error: access.error });
       return;

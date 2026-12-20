@@ -23,6 +23,7 @@
   "user": "Usuário",
   "userMenu": "Menu do usuário",
   "openAccountMenu": "Abrir menu da conta",
+  "openAccountMenuFor": "Menu da conta de {{name}}",
   "myProfile": "Meu perfil",
   "editProfile": "Editar perfil",
   "idLabel": "ID:",
@@ -83,9 +84,7 @@
     "viewAll": "Ver todas as notificações",
     "noUnreadMessages": "Nenhuma mensagem não lida",
     "openInbox": "Abrir caixa de entrada",
-    "preferences": "Preferências de notificação",
-    "openedIn": "Aberto em {{school}}",
-    "switchFailed": "Não foi possível abrir nessa escola. Tente de novo."
+    "preferences": "Preferências de notificação"
   },
   "time": {
     "justNow": "Agora mesmo",

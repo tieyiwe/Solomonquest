@@ -23,6 +23,7 @@
   "user": "Mtumiaji",
   "userMenu": "Menyu ya mtumiaji",
   "openAccountMenu": "Fungua menyu ya akaunti",
+  "openAccountMenuFor": "Menyu ya akaunti ya {{name}}",
   "myProfile": "Wasifu wangu",
   "editProfile": "Hariri wasifu",
   "idLabel": "Kitambulisho:",
@@ -83,9 +84,7 @@
     "viewAll": "Tazama arifa zote",
     "noUnreadMessages": "Hakuna jumbe ambazo hazijasomwa",
     "openInbox": "Fungua kikasha",
-    "preferences": "Mapendeleo ya arifa",
-    "openedIn": "Imefunguliwa katika {{school}}",
-    "switchFailed": "Imeshindikana kufungua katika shule hiyo. Jaribu tena."
+    "preferences": "Mapendeleo ya arifa"
   },
   "time": {
     "justNow": "Sasa hivi",

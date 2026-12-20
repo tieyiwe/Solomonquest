@@ -51,7 +51,7 @@ const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 const INTERVAL_MS = 5000; // owner asked for a slightly faster slideshow (was 7 s)
 /** Proper name: never translated. */
-const HSMM_NAME = "Harvest School of Ministries and Missions";
+const HSMM_NAME = "Harvest School of Missions and Ministries";
 
 function prefersReducedMotion(): boolean {
   try {

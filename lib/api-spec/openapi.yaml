@@ -1034,6 +1034,20 @@ components:
           description: Platform console permissions (all for super_admin, granted for platform_supervisor, empty otherwise).
           items:
             type: string
+        viewOnly:
+          type: ["object", "null"]
+          description: Set while the request comes from a "View school (read only)" tab; the profile is then the viewed school's read-only admin.
+          properties:
+            schoolId:
+              type: string
+            schoolName:
+              type: string
+            expiresAt:
+              type: string
+            archived:
+              type: boolean
+            suspended:
+              type: boolean
 
     ProfileUpdate:
       type: object

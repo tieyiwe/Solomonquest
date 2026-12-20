@@ -59,6 +59,12 @@ async function canViewSubmission(req: AuthenticatedRequest, sub: { student_id: s
   const userId = req.userId;
   if (!userId) return false;
   if (role === "super_admin") return true;
+  // Only work of a course of the school the caller is working in (their own,
+  // or their child's, of another school is opened from that school).
+  const { data: a } = await supabaseAdmin.from("assignments").select("courses(school_id)").eq("id", sub.assignment_id).maybeSingle();
+  const c = (a as { courses?: { school_id?: string | null } | { school_id?: string | null }[] | null } | null)?.courses;
+  const courseSchool = Array.isArray(c) ? c[0]?.school_id : c?.school_id;
+  if (!req.schoolId || courseSchool !== req.schoolId) return false;
   if (sub.student_id === userId) return true;
 
   if (role === "parent") {

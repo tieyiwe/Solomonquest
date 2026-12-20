@@ -28,7 +28,9 @@ import {
   Clock,
   BookOpenCheck,
 } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PersonAvatar } from "@/components/common/PersonAvatar";
+import { ProfileMenu } from "@/components/layout/ProfileMenu";
+import { SchoolSwitcher } from "@/components/schools/SchoolSwitcher";
 import {
   Card,
   CardContent,
@@ -91,9 +93,6 @@ interface TeacherAnalyticsData {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function getInitials(first?: string | null, last?: string | null) {
-  return `${first?.[0] ?? ""}${last?.[0] ?? ""}`.toUpperCase() || "U";
-}
 
 function formatDate(raw?: string | null) {
   if (!raw) return "—";
@@ -173,12 +172,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
 
       <div className="p-3 border-t border-sidebar-border shrink-0">
         <div className="flex items-center gap-2.5 px-2 py-2 mb-1">
-          <Avatar className="h-8 w-8 border border-sidebar-border shrink-0">
-            <AvatarImage src={(user as any)?.avatarUrl || (user as any)?.avatar_url || ""} />
-            <AvatarFallback className="bg-sidebar-primary text-sidebar-primary-foreground text-xs font-semibold">
-              {getInitials((user as any)?.firstName, (user as any)?.lastName)}
-            </AvatarFallback>
-          </Avatar>
+          <PersonAvatar person={user} className="h-8 w-8" />
           <div className="flex-1 overflow-hidden">
             <p className="text-sidebar-accent-foreground text-sm font-medium truncate">
               {(user as any)?.firstName} {(user as any)?.lastName}
@@ -261,15 +255,15 @@ export default function TeacherAnalytics() {
       <div className="flex-1 flex flex-col min-w-0">
         <header className={`${APP_BAR_CLASS} h-[calc(3.5rem+env(safe-area-inset-top,0px))] md:h-16 md:px-6 gap-1.5 md:gap-3`}>
           <HeaderBack home="/dashboard/teacher" className="md:hidden" />
-          <div className="flex-1 min-w-0 pl-2 md:pl-0">
-            <h1 className="truncate text-[17px] md:text-base font-semibold text-foreground">{t("teacher.analytics.title")}</h1>
+          <div className="md:hidden flex min-w-0 flex-1 items-center pl-1" data-testid="app-bar-title">
+            <SchoolSwitcher variant="phone" title={t("teacher.analytics.title")} />
           </div>
-          <Avatar className="h-8 w-8 border">
-            <AvatarImage src={(user as any)?.avatarUrl || (user as any)?.avatar_url || ""} />
-            <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-              {getInitials((user as any)?.firstName, (user as any)?.lastName)}
-            </AvatarFallback>
-          </Avatar>
+          <div className="hidden md:flex min-w-0 flex-1 items-center gap-4">
+            <SchoolSwitcher />
+            <span aria-hidden="true" className="h-6 w-px bg-border" />
+            <h1 className="truncate text-base font-semibold text-foreground">{t("teacher.analytics.title")}</h1>
+          </div>
+          <ProfileMenu />
         </header>
 
         <main className="flex-1 overflow-y-auto has-bottom-nav md:pb-0">

@@ -3,6 +3,25 @@ import { supabaseAdmin } from "../lib/supabase";
 import { computeCourseGrade } from "../lib/gradingEngine";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { hiddenIndex } from "../lib/deletedPrograms";
+import { activeCourseIdsOf } from "../lib/courseAccess";
+import { memberIdsWithRole, type MembershipRole } from "../lib/memberships";
+
+// A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
+const NO_SCHOOL = "00000000-0000-0000-0000-000000000000";
+
+/**
+ * People with a role in the school, by membership (lib/memberships.ts
+ * schoolMemberRoles): someone who belongs to several schools counts in each,
+ * whichever one they are working in right now (counting profiles.school_id
+ * missed them, and disagreed with "All my schools").
+ */
+async function membersWithRole(schoolId: string, role: MembershipRole): Promise<{ count: number | null }> {
+  try {
+    return { count: (await memberIdsWithRole(schoolId, role)).length };
+  } catch {
+    return { count: null };
+  }
+}
 
 const router: IRouter = Router();
 
@@ -23,8 +42,8 @@ router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedReque
     { count: pendingApplications },
     { count: activePrograms },
   ] = await Promise.all([
-    supabaseAdmin.from("profiles").select("*", { count: "exact", head: true }).eq("school_id", schoolId).eq("role", "student"),
-    supabaseAdmin.from("profiles").select("*", { count: "exact", head: true }).eq("school_id", schoolId).eq("role", "teacher"),
+    membersWithRole(schoolId, "student"),
+    membersWithRole(schoolId, "teacher"),
     supabaseAdmin.from("courses").select("*", { count: "exact", head: true }).eq("school_id", schoolId),
     supabaseAdmin.from("student_applications").select("*", { count: "exact", head: true }).eq("school_id", schoolId).eq("status", "submitted"),
     supabaseAdmin.from("programs").select("*", { count: "exact", head: true }).eq("school_id", schoolId).eq("is_active", true),
@@ -88,10 +107,12 @@ router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedReque
 router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const userId = req.userId ?? "";
 
+  // The school they are working in (a teacher of two schools: one at a time).
   const { data: myCourses } = await supabaseAdmin
     .from("courses")
     .select("id")
-    .eq("teacher_id", userId);
+    .eq("teacher_id", userId)
+    .eq("school_id", req.schoolId ?? NO_SCHOOL);
 
   const courseIds = (myCourses ?? []).map((c: Record<string, unknown>) => c.id as string);
   const totalCourses = courseIds.length;
@@ -172,13 +193,14 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
 router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const userId = req.userId ?? "";
 
-  const { data: enrollments } = await supabaseAdmin
-    .from("course_enrollments")
-    .select("course_id")
-    .eq("student_id", userId)
-    .eq("status", "active");
-
-  const courseIds = (enrollments ?? []).map((e: Record<string, unknown>) => e.course_id as string);
+  // The school they are working in (a student of two schools: one at a time).
+  let courseIds: string[];
+  try {
+    courseIds = [...(await activeCourseIdsOf([userId], req.schoolId ?? null))];
+  } catch {
+    res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+    return;
+  }
   const enrolledCourses = courseIds.length;
 
   let pendingAssignments = 0;
@@ -217,12 +239,15 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
   }
 
   // Recent activity
-  const { data: mySubmissions } = await supabaseAdmin
-    .from("submissions")
-    .select("id, status, submitted_at")
-    .eq("student_id", userId)
-    .order("submitted_at", { ascending: false })
-    .limit(5);
+  const { data: mySubmissions } = courseIds.length
+    ? await supabaseAdmin
+        .from("submissions")
+        .select("id, status, submitted_at, assignments:assignment_id!inner(course_id)")
+        .eq("student_id", userId)
+        .in("assignments.course_id", courseIds)
+        .order("submitted_at", { ascending: false })
+        .limit(5)
+    : { data: [] as Record<string, unknown>[] };
 
   const recentActivity = (mySubmissions ?? []).map((s: Record<string, unknown>) => ({
     id: s.id as string,

@@ -1,7 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { getListNotificationsQueryKey } from "@workspace/api-client-react";
 import { apiJson } from "@/lib/apiClient";
-import { switchActiveSchool, type MySchool } from "@/lib/memberships";
 import { safeRedirectPath } from "@/lib/roleHome";
 
 /**
@@ -50,27 +49,23 @@ export function showSchoolOf(n: NotificationItem, activeSchoolId: string | null 
   return schoolCount > 1 || n.schoolId !== activeSchoolId;
 }
 
+/** The link with `school=<id>` added (as the API stores new ones), for rows that don't carry it yet. */
+export function linkInSchool(link: string | null | undefined, schoolId: string | null | undefined): string | null {
+  const safe = safeRedirectPath(link ?? null);
+  if (!safe) return null;
+  if (!schoolId || /[?&]school=/.test(safe)) return safe;
+  const hash = safe.indexOf("#");
+  const [base, frag] = hash >= 0 ? [safe.slice(0, hash), safe.slice(hash)] : [safe, ""];
+  return `${base}${base.includes("?") ? "&" : "?"}school=${encodeURIComponent(schoolId)}${frag}`;
+}
+
 /**
- * Opens a notification's page: in its school (switching first when it is
- * another of the person's schools), else as it is. Returns the school
- * switched to, if any.
+ * Opens a notification's page in its school: the link carries `?school=`,
+ * and components/schools/SchoolChangeWatcher.tsx (SchoolFromLink) switches
+ * there first when it is another of the person's schools, or just shows the
+ * page when it isn't one of theirs (a parent's child at another school).
  */
-export async function openNotificationLink(opts: {
-  item: NotificationItem;
-  activeSchoolId: string | null | undefined;
-  schools: MySchool[] | undefined;
-  queryClient: QueryClient;
-  navigate: (path: string) => void;
-}): Promise<{ switchedTo: string | null }> {
-  const { item, activeSchoolId, schools, queryClient, navigate } = opts;
-  const link = safeRedirectPath(item.link ?? null);
-  const member = item.schoolId ? schools?.find((s) => s.schoolId === item.schoolId && !s.suspended) : undefined;
-  if (item.schoolId && member && item.schoolId !== activeSchoolId) {
-    await switchActiveSchool(item.schoolId, queryClient, () => {}, undefined);
-    announceNotificationsChanged(queryClient);
-    navigate(link ?? "/notifications");
-    return { switchedTo: member.name };
-  }
+export function openNotificationLink(item: NotificationItem, navigate: (path: string) => void): void {
+  const link = linkInSchool(item.link, item.schoolId);
   if (link) navigate(link);
-  return { switchedTo: null };
 }

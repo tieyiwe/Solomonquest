@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "./supabase";
+import { memberIdsWithRole } from "./memberships";
 import { logger } from "./logger";
-import { notifyUsers, schoolMemberIds } from "./notifications";
+import { notifyUsers } from "./notifications";
 import { msg } from "../i18n";
 
 /**
@@ -35,9 +36,9 @@ async function recipientsFor(r: Record<string, unknown>): Promise<string[]> {
         .maybeSingle();
       return course?.teacher_id ? [course.teacher_id as string] : [];
     }
-    // The school's teachers, including those working in another of their
-    // schools right now (school-memberships.sql), never by profile alone.
-    return schoolMemberIds(r.school_id as string, ["teacher"]);
+    // Every teacher of the school, including those working in another of
+    // their schools right now.
+    return memberIdsWithRole(r.school_id as string, "teacher");
   }
 
   return [];

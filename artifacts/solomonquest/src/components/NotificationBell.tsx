@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { SafeImage } from "@/components/common/SafeImage";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -26,7 +26,6 @@ const POLL_MS = 60_000;
 // A new internal message is listed and counted under Messages; its
 // notification row is for the Notifications page and e-mail only.
 const MESSAGE_TYPE = "new_message";
-let bellSeq = 0;
 
 interface MessageItem {
   id: string;
@@ -103,9 +102,12 @@ export function NotificationBell() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { data: mySchools } = useMySchools();
-  const seq = useRef(++bellSeq);
   const openRef = useRef(false);
   const fetchNotificationsRef = useRef<(() => void) | null>(null);
+  // Realtime channel names must be unique per subscriber: two bells on one
+  // page (a page with its own top bar inside a layout) shared one channel and
+  // the second subscription crashed the page.
+  const channelKey = useId().replace(/[^a-zA-Z0-9]/g, "");
   const [, navigate] = useLocation();
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>("notifications");
@@ -161,14 +163,12 @@ export function NotificationBell() {
     };
   }, [user?.id, fetchUnreadCount]);
 
-  // Supabase realtime: notifications. Each bell has its own channel name:
-  // the chat page mounts two bells, and a shared name made the second one
-  // reuse (and the first one's unmount remove) the same channel.
+  // Supabase realtime: notifications (each bell its own channel: channelKey).
   useEffect(() => {
     if (!user) return;
 
     const notifChannel = supabase
-      .channel(`notifications-bell-${user.id}-${seq.current}`)
+      .channel(`notifications-bell-${channelKey}`)
       .on(
         "postgres_changes",
         {
@@ -192,7 +192,7 @@ export function NotificationBell() {
       .subscribe();
 
     const msgChannel = supabase
-      .channel(`messages-bell-${user.id}-${seq.current}`)
+      .channel(`messages-bell-${channelKey}`)
       .on(
         "postgres_changes",
         {
@@ -297,27 +297,17 @@ export function NotificationBell() {
   }, [open, fetchNotifications, fetchMessages]);
 
   const handleNotifClick = useCallback(
-    async (notif: NotificationItem) => {
+    (notif: NotificationItem) => {
       setOpen(false);
       if (!notif.read) {
         setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n)));
         setNotifCount((c) => Math.max(0, c - 1));
         readNotification(notif.id, queryClient).catch(() => {});
       }
-      try {
-        const { switchedTo } = await openNotificationLink({
-          item: notif,
-          activeSchoolId: user?.schoolId ?? null,
-          schools: mySchools?.schools,
-          queryClient,
-          navigate,
-        });
-        if (switchedTo) toast.success(t("layout.bell.openedIn", { school: switchedTo }));
-      } catch {
-        toast.error(t("layout.bell.switchFailed"));
-      }
+      // In its school: the link carries ?school= (SchoolFromLink switches).
+      openNotificationLink(notif, navigate);
     },
-    [navigate, queryClient, user?.schoolId, mySchools?.schools]
+    [navigate, queryClient]
   );
 
   const handleMsgClick = useCallback(

@@ -114,6 +114,8 @@ export async function removeMembership(userId: string, schoolId: string): Promis
   const { error } = await supabaseAdmin.from("school_memberships").delete().eq("user_id", userId).eq("school_id", schoolId);
   if (error && !missingTable(error)) throw new Error(error.message);
   await unassignFromSchoolCourses(userId, schoolId);
+  await endSchoolEnrollments(userId, schoolId);
+  await clearTestMode(userId);
   const { data: p } = await supabaseAdmin.from("profiles").select("school_id, role").eq("id", userId).maybeSingle();
   if (p?.school_id && p.school_id !== schoolId) return p.school_id as string;
   const rest = error ? [] : await listMemberships(userId);
@@ -132,6 +134,36 @@ export async function removeMembership(userId: string, schoolId: string): Promis
 }
 
 /**
+ * Someone removed from a school stops being a student of its courses and a
+ * member of its chats. Their enrollments become "dropped" (history and grades
+ * kept); before, they stayed active, so a removed person kept blocking course
+ * deletion and stayed on rosters. Logged, not thrown: the membership change stands.
+ */
+export async function endSchoolEnrollments(userId: string, schoolId: string): Promise<void> {
+  const { data: courses, error: cErr } = await supabaseAdmin.from("courses").select("id").eq("school_id", schoolId);
+  if (cErr) {
+    logger.warn({ err: cErr.message, userId, schoolId }, "[memberships] could not list the school's courses to drop enrollments");
+    return;
+  }
+  const courseIds = (courses ?? []).map((c) => c.id as string);
+  if (courseIds.length > 0) {
+    const { error } = await supabaseAdmin
+      .from("course_enrollments")
+      .update({ status: "dropped" })
+      .eq("student_id", userId)
+      .eq("status", "active")
+      .in("course_id", courseIds);
+    if (error) logger.warn({ err: error.message, userId, schoolId }, "[memberships] dropping enrollments failed");
+  }
+  const { data: channels } = await supabaseAdmin.from("chat_channels").select("id").eq("school_id", schoolId);
+  const channelIds = (channels ?? []).map((c) => c.id as string);
+  if (channelIds.length > 0) {
+    const { error } = await supabaseAdmin.from("chat_channel_members").delete().eq("user_id", userId).in("channel_id", channelIds);
+    if (error) logger.warn({ err: error.message, userId, schoolId }, "[memberships] removing chat memberships failed");
+  }
+}
+
+/**
  * Takes the person off as teacher of record of this school's courses. Course
  * access checks trust courses.teacher_id wherever the teacher is working, so
  * someone removed from a school (or no longer staff there) who stays the
@@ -144,7 +176,62 @@ export async function unassignFromSchoolCourses(userId: string, schoolId: string
   if (error) logger.error({ err: error.message, userId, schoolId }, "[memberships] unassign from courses failed");
 }
 
+/**
+ * Takes Test Mode off. It sits on the account but is granted by one school:
+ * someone removed from a school must not keep a Test Mode it granted (with
+ * admin access, it would open real sessions in the school they still belong
+ * to, where nobody granted it). Logged, not thrown.
+ */
+export async function clearTestMode(userId: string): Promise<void> {
+  const { error } = await supabaseAdmin.from("profiles").update({ test_mode_enabled: false, test_mode_admin_access: false }).eq("id", userId).or("test_mode_enabled.eq.true,test_mode_admin_access.eq.true");
+  if (error && !/test_mode/.test(error.message ?? "")) logger.error({ err: error.message, userId }, "[memberships] clear test mode failed");
+  invalidateCachedProfile(userId);
+}
+
 /** Ids of the schools the person administers (admin membership). */
 export async function adminSchoolIds(userId: string): Promise<string[]> {
   return (await listMemberships(userId)).filter((m) => m.role === "admin").map((m) => m.schoolId);
+}
+
+/**
+ * Everyone who belongs to the school, with their role THERE: the memberships,
+ * plus whoever has it as their active school (their profile's role wins, as
+ * in lib/tenant.ts schoolRoleOf). Someone who belongs to several schools is
+ * counted (and told) in each, whichever one they are working in right now;
+ * profiles.school_id alone missed them. With the table missing: the profiles,
+ * as before. Throws when a lookup fails.
+ */
+export async function schoolMemberRoles(schoolId: string): Promise<Map<string, MembershipRole>> {
+  const out = new Map<string, MembershipRole>();
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabaseAdmin
+      .from("school_memberships")
+      .select("user_id, role")
+      .eq("school_id", schoolId)
+      .order("user_id")
+      .range(from, from + PAGE - 1);
+    if (error) {
+      if (!missingTable(error)) throw new Error(error.message);
+      warnMissing();
+      break;
+    }
+    for (const r of data ?? []) if (isMembershipRole(r.role)) out.set(r.user_id as string, r.role);
+    if (!data || data.length < PAGE) break;
+  }
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabaseAdmin.from("profiles").select("id, role").eq("school_id", schoolId).order("id").range(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    for (const p of data ?? []) {
+      if (isMembershipRole(p.role)) out.set(p.id as string, p.role);
+      else out.delete(p.id as string); // platform staff / no role: not a member here
+    }
+    if (!data || data.length < PAGE) break;
+  }
+  return out;
+}
+
+/** The ids of everyone with `role` in the school (see schoolMemberRoles). */
+export async function memberIdsWithRole(schoolId: string, role: MembershipRole): Promise<string[]> {
+  return [...(await schoolMemberRoles(schoolId))].filter(([, r]) => r === role).map(([id]) => id);
 }

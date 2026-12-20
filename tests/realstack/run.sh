@@ -17,7 +17,7 @@ export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postg
 export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-54721}
 export API_ROOT="$REPO/artifacts/api-server"
 POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
-ALL="rc join delete-users delete-errors schools courses rls attacks tenant tuition-flex student-isolation notifications"
+ALL="rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation viewonly multi-owner notifications"
 SUITES=${*:-$ALL}
 mkdir -p logs out
 
@@ -42,11 +42,14 @@ server-port = $RS_PGRST_PORT
 server-host = "127.0.0.1"
 log-level = "error"
 EOF
+# Another PostgREST already on this port (a parallel run) would answer for a
+# different database and every suite would fail for no reason: refuse.
+if curl -s -o /dev/null "http://127.0.0.1:$RS_PGRST_PORT/"; then echo "Port $RS_PGRST_PORT is already in use: set RS_PGRST_PORT to a free port"; exit 1; fi
 "$POSTGREST_BIN" out/pgrst.conf > logs/postgrest.log 2>&1 &
 PGRST_PID=$!
 trap 'kill $PGRST_PID 2>/dev/null; wait $PGRST_PID 2>/dev/null' EXIT
 for _ in $(seq 1 60); do curl -sf -o /dev/null "http://127.0.0.1:$RS_PGRST_PORT/" && break; sleep 0.5; done
-if ! curl -sf -o /dev/null "http://127.0.0.1:$RS_PGRST_PORT/"; then echo "PostgREST did not start:"; tail -20 logs/postgrest.log; exit 1; fi
+if ! kill -0 $PGRST_PID 2>/dev/null || ! curl -sf -o /dev/null "http://127.0.0.1:$RS_PGRST_PORT/"; then echo "PostgREST did not start:"; tail -20 logs/postgrest.log; exit 1; fi
 
 node gen-routes.mjs "$REPO" > /dev/null || exit 1
 node build-app.mjs "$REPO" > logs/build.log 2>&1 || { echo "API build failed:"; tail -20 logs/build.log; exit 1; }
@@ -60,11 +63,14 @@ for s in $SUITES; do
     delete-errors) cmd=(env NODE_ENV=production timeout 600 node suites/delete/errors.mjs) ;;
     schools)       cmd=(bash -c "timeout 600 node suites/schools/run.mjs && timeout 600 node suites/schools/lifecycle.mjs && timeout 600 node suites/schools/no-school.mjs && timeout 600 node suites/schools/owner-delete.mjs") ;;
     courses)       cmd=(timeout 600 node suites/courses/run.mjs) ;;
+    course-delete) cmd=(timeout 600 node suites/course-delete/run.mjs) ;;
     rls)           cmd=(timeout 600 node suites/rls/run.mjs) ;;
     attacks)       cmd=(timeout 1200 node suites/attacks/run.mjs) ;;
     tenant)        cmd=(timeout 1800 node suites/tenant/run.mjs) ;;
     tuition-flex)  cmd=(timeout 1200 node suites/tuition-flex/run.mjs) ;;
     student-isolation) cmd=(env POST_SETTLE_MS=30 timeout 2400 node suites/student-isolation/run.mjs) ;;
+    viewonly)      cmd=(env POST_SETTLE_MS=20 timeout 1800 node suites/viewonly/run.mjs) ;;
+    multi-owner)   cmd=(env POST_SETTLE_MS=30 timeout 3600 node suites/multi-owner/run.mjs) ;;
     notifications) cmd=(timeout 900 node suites/notifications/run.mjs) ;;
     *) echo "unknown suite: $s (known: $ALL)"; failed=1; continue ;;
   esac

@@ -12,7 +12,14 @@
     "yourSchools": "Your schools",
     "overviewHint": "Figures across your {{count}} schools",
     "addSchool": "Add another school",
-    "otherAccounts": "Other accounts on this device"
+    "otherAccounts": "Other accounts on this device",
+    "workingIn": "You're working in {{school}}",
+    "switchingTo": "Switching to {{school}}…",
+    "switching": "Switching school…",
+    "followed": "You're now working in {{school}}: the school was changed in another tab or on another device.",
+    "followedNoName": "The school was changed in another tab or on another device. This page now shows the school you're working in.",
+    "belongsTo": "This page belongs to {{school}}. You're working in {{current}}.",
+    "switchHere": "Switch to {{school}}"
   },
   "overview": {
     "title": "All my schools",

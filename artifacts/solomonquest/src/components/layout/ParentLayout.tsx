@@ -4,8 +4,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { HelpCircle, LogOut } from "lucide-react";
 import { TourOverlay, useTour } from "@/components/lazyOverlays";
 import { HelpCenter, HelpButton } from "@/components/lazyOverlays";
@@ -15,7 +13,9 @@ import { getParentLinks, getParentMoreLinks } from "@/components/layout/navConfi
 import { APP_BAR_CLASS, MobileAppBarTitle, usePageTitle } from "@/components/layout/MobileAppBar";
 import { NotificationBell } from "@/components/NotificationBell";
 
-import { SchoolLogoTile } from "@/components/brand/SchoolLogo";
+import { SchoolSwitcher, useSchoolsMoreSection } from "@/components/schools/SchoolSwitcher";
+import { PersonAvatar } from "@/components/common/PersonAvatar";
+import { personName } from "@/lib/initials";
 import { getGetMySchoolQueryKey, useGetMySchool } from "@workspace/api-client-react";
 import { t } from "@/i18n";
 interface ParentLayoutProps {
@@ -28,13 +28,11 @@ export function ParentLayout({ children }: ParentLayoutProps) {
   const { showTour, launchTour, closeTour } = useTour("parent");
   const { data: school } = useGetMySchool({ query: { queryKey: getGetMySchoolQueryKey(), enabled: !!user?.schoolId } });
 
-  const getInitials = (firstName?: string | null, lastName?: string | null) => {
-    return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase() || "P";
-  };
-
   // Phones: a tab bar like the other roles, with the rest in "More".
   const tabs = getParentLinks();
+  const schoolsSection = useSchoolsMoreSection();
   const moreSections: MoreSection[] = [
+    ...(schoolsSection ? [schoolsSection] : []),
     {
       items: [
         ...getParentMoreLinks().map((l) => ({ href: l.href, label: l.label, icon: l.icon })),
@@ -44,19 +42,14 @@ export function ParentLayout({ children }: ParentLayoutProps) {
     { items: [{ onSelect: signOut, label: t("layout.signOut"), icon: LogOut, tone: "destructive" as const, testId: "more-sign-out" }] },
   ];
   const pageTitle = usePageTitle(tabs);
-  const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(" ");
+  const fullName = personName(user);
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <header className={`${APP_BAR_CLASS} h-[calc(3.5rem+env(safe-area-inset-top,0px))] md:h-16 md:px-6 md:gap-3 justify-between`}>
         <div className="flex items-center gap-1.5 md:gap-2 min-w-0 flex-1">
           <HeaderBack home="/dashboard/parent" className="md:-ml-2" />
-          <div className="hidden md:flex items-center gap-2 min-w-0">
-            <SchoolLogoTile school={school} />
-            <Link href="/dashboard/parent" className="min-w-0">
-              <span className="block truncate text-base font-bold text-foreground tracking-tight">{school?.name || "SolomonQuest"}</span>
-            </Link>
-          </div>
+          <SchoolSwitcher className="hidden md:flex" />
           <MobileAppBarTitle home="/dashboard/parent" title={pageTitle} school={school} />
         </div>
 
@@ -65,22 +58,6 @@ export function ParentLayout({ children }: ParentLayoutProps) {
             <HelpCircle className="h-4 w-4" />
             <span className="hidden sm:inline">{t("layout.help")}</span>
           </Link>
-          <div className="hidden md:flex items-center gap-2">
-            <Avatar className="h-8 w-8 border">
-              <AvatarImage src={user?.avatarUrl || ""} />
-              <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                {getInitials(user?.firstName, user?.lastName)}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex flex-col">
-              <span className="text-sm font-medium leading-tight">
-                {user?.firstName} {user?.lastName}
-              </span>
-              <Badge variant="outline" className="w-fit text-xs py-0">
-                {t("common.roles.parent")}
-              </Badge>
-            </div>
-          </div>
           <NotificationBell />
           <ProfileMenu />
           <Button variant="ghost" size="icon" className="hidden md:inline-flex" onClick={signOut} title={t("layout.signOut")} aria-label={t("layout.signOutAria")}>
@@ -98,14 +75,7 @@ export function ParentLayout({ children }: ParentLayoutProps) {
         more={{
           header: (
             <MoreSheetAccount
-              avatar={
-                <Avatar className="h-10 w-10 border border-border shrink-0">
-                  <AvatarImage src={user?.avatarUrl || ""} />
-                  <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
-                    {getInitials(user?.firstName, user?.lastName)}
-                  </AvatarFallback>
-                </Avatar>
-              }
+              avatar={<PersonAvatar person={user} className="h-10 w-10" textClassName="text-sm" />}
               name={fullName || t("common.roles.parent")}
               detail={`${t("common.roles.parent")} · ${school?.name || "SolomonQuest"}`}
             />

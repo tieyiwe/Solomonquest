@@ -706,9 +706,9 @@ export interface GenericNotificationEmailParams {
   /** Older callers: a path on appUrl. */
   link?: string | null;
   appUrl?: string;
-  /** The school the notification is from: its name and logo head the e-mail. */
-  schoolName?: string;
-  schoolLogoUrl?: string;
+  /** The school the notification is about: its name and logo head the e-mail (lib/notificationSchool.ts). */
+  schoolName?: string | null;
+  schoolLogoUrl?: string | null;
   /** Where the recipient changes which e-mails they get. */
   prefsUrl?: string;
 }
@@ -737,9 +737,10 @@ export async function sendGenericNotificationEmail({
     ${prefsUrl ? `<p style="margin:8px 0 0;color:#999999;font-size:12px;">${t(l, 'email.notification.prefs_intro')} <a href="${escapeHtml(prefsUrl)}" style="color:#666666;">${t(l, 'email.notification.prefs_link')}</a></p>` : ''}
   `;
 
-  // The school in the subject too: someone in two schools sees which one wrote.
+  // Headed with the school it is about, and named in the subject: someone in
+  // several schools can tell which one wrote, and the link opens it there.
   const subject = schoolName ? `${title} \u2014 ${schoolName}` : title;
-  await send(to, subject, baseLayout(title, body, { locale: l, ...(school ? { headerTitle: school, headerLogoUrl: schoolLogoUrl } : {}) }));
+  await send(to, subject, baseLayout(title, body, { locale: l, ...(school ? { headerTitle: school, headerLogoUrl: schoolLogoUrl ?? undefined } : {}) }));
 }
 
 // baseLayout and escapeHtml (exported above) are also used by templates kept

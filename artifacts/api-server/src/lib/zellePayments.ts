@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { supabaseAdmin, supabaseUrl } from "./supabase";
+import { memberIdsWithRole } from "./memberships";
 import { logger } from "./logger";
-import { schoolMemberIds } from "./notifications";
 import { isSmtpConfigured, sendGenericNotificationEmail } from "./email";
 import { formatMoneyL, recipientLocales, t, type Locale } from "../i18n";
 import { displayHandle, generateMemoCode } from "./zelleCore";
@@ -133,10 +133,9 @@ export async function freshMemoCode(schoolId: string): Promise<string> {
   throw new Error("Could not make a payment code. Try again.");
 }
 
+/** The school's admins, by membership (also those working in another of their schools right now). */
 export async function schoolAdminIds(schoolId: string): Promise<string[]> {
-  // By membership: an admin working in another of their schools right now
-  // is still this school's admin (profiles.school_id/role alone missed them).
-  return schoolMemberIds(schoolId, ["admin"]).catch(() => [] as string[]);
+  return memberIdsWithRole(schoolId, "admin").catch(() => []);
 }
 
 const APP_URL = (process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com").replace(/\/+$/, "");

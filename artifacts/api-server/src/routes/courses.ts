@@ -7,6 +7,10 @@ import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { activeCourseIdsOf, learnersOf } from "../lib/courseAccess";
 import { logPlatformAction } from "../lib/auditLog";
+import { accountHasPassword, reauthRetryAfterSeconds, verifyCurrentPassword } from "../lib/reauth";
+
+// A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
+const NO_SCHOOL = "00000000-0000-0000-0000-000000000000";
 
 function canManageCourses(role: string | undefined): boolean {
   return role === "admin" || role === "super_admin" || role === "teacher";
@@ -23,7 +27,8 @@ function canManageCourses(role: string | undefined): boolean {
 async function assertCanManageCourse(
   courseId: string,
   userId: string | undefined,
-  role: string | undefined
+  role: string | undefined,
+  callerSchoolId: string | null | undefined,
 ): Promise<{ ok: true; schoolId: string | null } | { ok: false; status: number; error: string }> {
   const { data: course } = await supabaseAdmin
     .from("courses")
@@ -34,17 +39,17 @@ async function assertCanManageCourse(
   if (!course) return { ok: false, status: 404, error: "Course not found" };
   if (role === "super_admin") return { ok: true, schoolId: course.school_id as string | null };
   if (role === "teacher") {
-    return course.teacher_id === userId
+    if (course.teacher_id !== userId) return { ok: false, status: 403, error: "You do not teach this course" };
+    // Teacher of record of a course in another of their schools: it is
+    // theirs to change once they work in that school, not from this one.
+    const { data: caller } = await supabaseAdmin.from("profiles").select("school_id").eq("id", userId ?? "").single();
+    return caller?.school_id === course.school_id
       ? { ok: true, schoolId: course.school_id as string | null }
-      : { ok: false, status: 403, error: "You do not teach this course" };
+      : { ok: false, status: 404, error: "Course not found" };
   }
   if (role === "admin") {
-    const { data: caller } = await supabaseAdmin
-      .from("profiles")
-      .select("school_id")
-      .eq("id", userId ?? "")
-      .single();
-    return caller?.school_id === course.school_id
+    // The school the request acts in (req.schoolId), never re-read from the profile row.
+    return !!callerSchoolId && callerSchoolId === course.school_id
       ? { ok: true, schoolId: course.school_id as string | null }
       : { ok: false, status: 403, error: "Forbidden" };
   }
@@ -131,11 +136,14 @@ router.get("/courses/my", requireAuth, async (req: AuthenticatedRequest, res): P
   const role = req.userRole;
   const userId = req.userId;
 
+  // Only the school they are working in: a teacher (or student) of several
+  // schools sees each school's courses there.
   if (role === "teacher") {
     const { data, error } = await supabaseAdmin
       .from("courses")
       .select("*")
-      .eq("teacher_id", userId ?? "");
+      .eq("teacher_id", userId ?? "")
+      .eq("school_id", req.schoolId ?? NO_SCHOOL);
 
     if (error) {
       res.status(500).json({ error: error.message });
@@ -169,7 +177,8 @@ router.get("/courses/my", requireAuth, async (req: AuthenticatedRequest, res): P
   const { data, error } = await supabaseAdmin
     .from("courses")
     .select("*")
-    .in("id", courseIds);
+    .in("id", courseIds)
+    .eq("school_id", req.schoolId ?? NO_SCHOOL);
 
   if (error) {
     res.status(500).json({ error: error.message });
@@ -369,7 +378,7 @@ router.patch("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res)
 
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-  const access = await assertCanManageCourse(id, req.userId, req.userRole);
+  const access = await assertCanManageCourse(id, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
@@ -471,53 +480,124 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
 
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-  const access = await assertCanManageCourse(id, req.userId, req.userRole);
+  const access = await assertCanManageCourse(id, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
   }
 
-  const hasRecordsBody = {
-    code: "course_has_records",
-    error: "This course still has students, assignments or attendance. Remove them first, or unpublish the course to hide it.",
-  };
-  // Only students, assignments and attendance keep a course. Its
-  // announcements and reminders are course content like its modules (which
-  // the database removes with it), but their foreign keys have no ON DELETE
-  // CASCADE: a course whose only "record" was a welcome announcement could
-  // never be deleted, and the 409 sent the teacher looking for students and
-  // assignments that weren't there.
-  const blockers = await Promise.all(
-    (["course_enrollments", "assignments", "attendance"] as const).map((table) =>
-      supabaseAdmin.from(table).select("course_id", { count: "exact", head: true }).eq("course_id", id)
-    )
-  );
-  if (blockers.some((r) => (r.count ?? 0) > 0)) {
-    res.status(409).json(hasRecordsBody);
-    return;
-  }
+  // Never log the body: it can carry the admin's password.
+  const body = (req.body ?? {}) as { password?: unknown; confirmName?: unknown };
+
+  // What still belongs to the course. Only ACTIVE enrollments of people who
+  // are still in the school count as students: dropped enrollments and
+  // people removed from the school (a deleted teacher's or student's
+  // leftovers) used to block the delete with a message that named nothing.
   const { data: courseRow } = await supabaseAdmin.from("courses").select("title, school_id").eq("id", id).maybeSingle();
-  for (const table of ["announcements", "reminders"] as const) {
-    const { error: contentError } = await supabaseAdmin.from(table).delete().eq("course_id", id);
-    if (contentError) {
-      res.status(500).json({ error: contentError.message });
-      return;
-    }
+  const schoolId = (courseRow?.school_id as string | null | undefined) ?? access.schoolId;
+  const { data: enrolledRows } = await supabaseAdmin
+    .from("course_enrollments")
+    .select("student_id, status")
+    .eq("course_id", id);
+  const activeIds = Array.from(new Set((enrolledRows ?? []).filter((r) => r.status === "active").map((r) => r.student_id as string)));
+  let studentIds: string[] = [];
+  if (activeIds.length > 0 && schoolId) {
+    const roles = await Promise.all(activeIds.map((sid) => schoolRoleOf(sid, schoolId).catch(() => null)));
+    studentIds = activeIds.filter((_, i) => roles[i] !== null);
   }
+  const [assignmentsRes, attendanceRes] = await Promise.all([
+    supabaseAdmin.from("assignments").select("id", { count: "exact", head: true }).eq("course_id", id),
+    supabaseAdmin.from("attendance").select("course_id", { count: "exact", head: true }).eq("course_id", id),
+  ]);
+  const impact = {
+    students: studentIds.length,
+    assignments: assignmentsRes.count ?? 0,
+    attendance: attendanceRes.count ?? 0,
+    studentNames: [] as string[],
+  };
+  if (studentIds.length > 0) {
+    const { data: people } = await supabaseAdmin.from("profiles").select("first_name, last_name").in("id", studentIds.slice(0, 5));
+    impact.studentNames = (people ?? []).map((p) => `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()).filter(Boolean);
+  }
+  const hasRecords = impact.students > 0 || impact.assignments > 0 || impact.attendance > 0;
 
-  // Grades are kept for transcripts by the database itself (final-fixes.sql:
-  // a trigger copies them to archived_course_grades before the row goes).
-  const { error } = await supabaseAdmin.from("courses").delete().eq("id", id);
-
-  if (error) {
-    // Enrollments, assignments or attendance still point at it: the course
-    // is not deleted. This used to answer "Course not found".
-    if (error.code === "23503") {
-      res.status(409).json(hasRecordsBody);
+  let purged: unknown = null;
+  if (!hasRecords) {
+    // Empty (left-over enrollments only): remove those rows and the course's
+    // announcements and reminders (no ON DELETE CASCADE on them), then the course.
+    const { error: leftoverErr } = await supabaseAdmin.from("course_enrollments").delete().eq("course_id", id);
+    if (leftoverErr) {
+      res.status(500).json({ error: "Could not delete the course. Nothing was changed." });
       return;
     }
-    res.status(404).json({ error: "Course not found" });
-    return;
+    for (const table of ["announcements", "reminders"] as const) {
+      const { error: contentError } = await supabaseAdmin.from(table).delete().eq("course_id", id);
+      if (contentError) {
+        res.status(500).json({ error: "Could not delete the course. Nothing was changed." });
+        return;
+      }
+    }
+    // Grades are kept for transcripts by the database itself (final-fixes.sql:
+    // a trigger copies them to archived_course_grades before the row goes).
+    const { error } = await supabaseAdmin.from("courses").delete().eq("id", id);
+    if (error) {
+      if (error.code === "23503") {
+        res.status(409).json({ code: "course_has_records", impact, error: "This course still has records in it." });
+        return;
+      }
+      res.status(404).json({ error: "Course not found" });
+      return;
+    }
+  } else {
+    // People or records: only a school admin (never the course's teacher),
+    // and only after confirming it's really them.
+    const isAdmin = req.userRole === "super_admin" || req.userRole === "admin";
+    const withConfirmation = body.password !== undefined || body.confirmName !== undefined;
+    if (!isAdmin || !withConfirmation) {
+      const check = isAdmin ? await accountHasPassword(req.userId ?? "") : null;
+      res.status(409).json({
+        code: "course_has_records",
+        impact,
+        canForce: isAdmin,
+        confirmWith: !isAdmin ? "none" : check?.hasPassword === false ? "course_title" : "password",
+        error: "This course still has students, assignments or attendance.",
+      });
+      return;
+    }
+    const check = await verifyCurrentPassword(req.userId ?? "", body.password);
+    if (check === "no_password") {
+      const typed = typeof body.confirmName === "string" ? body.confirmName.trim().toLowerCase() : "";
+      if (!typed || typed !== String(courseRow?.title ?? "").trim().toLowerCase()) {
+        res.status(403).json({ code: "confirm_name_mismatch", error: "Type the course's title exactly to confirm." });
+        return;
+      }
+    } else if (check === "rate_limited") {
+      res.setHeader("Retry-After", String(reauthRetryAfterSeconds(req.userId ?? "")));
+      res.status(429).json({ code: "too_many_attempts", error: "Too many wrong passwords. Wait 15 minutes and try again." });
+      return;
+    } else if (check === "unavailable") {
+      res.status(503).json({ code: "password_check_unavailable", error: "Couldn't check your password right now. Try again in a minute." });
+      return;
+    } else if (check === "incorrect") {
+      const missing = typeof body.password !== "string" || body.password.length === 0;
+      res.status(missing ? 401 : 403).json({
+        code: missing ? "password_required" : "password_incorrect",
+        error: missing ? "Enter your password to delete this course." : "Password incorrect.",
+      });
+      return;
+    }
+    const { data, error } = await supabaseAdmin.rpc("purge_course", { p_course: id });
+    if (error) {
+      const missing = /function .*purge_course|Could not find the function/i.test(error.message ?? "") || error.code === "PGRST202";
+      req.log?.warn?.({ err: error.message, code: error.code }, "purge_course failed");
+      res.status(missing ? 503 : 500).json(
+        missing
+          ? { code: "setup_missing", error: "Run course-delete.sql in the Supabase SQL editor first." }
+          : { error: "Could not delete the course. Nothing was changed." },
+      );
+      return;
+    }
+    purged = (data as { rows?: unknown } | null)?.rows ?? null;
   }
 
   // Admin > Audit log: who deleted which course (nothing recorded it).
@@ -527,7 +607,7 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
     targetType: "course",
     targetId: id,
     targetName: (courseRow?.title as string | undefined) ?? undefined,
-    metadata: { schoolId: courseRow?.school_id ?? access.schoolId },
+    metadata: { schoolId, impact: { students: impact.students, assignments: impact.assignments, attendance: impact.attendance }, ...(purged ? { rows: purged } : {}) },
   });
   res.sendStatus(204);
 });
@@ -539,6 +619,11 @@ router.get("/courses/:id/students", requireAuth, async (req: AuthenticatedReques
   const { data: course } = await supabaseAdmin.from("courses").select("school_id, teacher_id").eq("id", id).maybeSingle();
   if (!course) {
     res.status(404).json({ error: "Course not found" });
+    return;
+  }
+  // Only from the course's own school (a teacher or student of several).
+  if (req.userRole !== "super_admin" && course.school_id !== req.schoolId) {
+    res.status(403).json({ error: "Not authorized to view this course's roster" });
     return;
   }
 
@@ -620,7 +705,7 @@ router.post("/courses/:id/enroll", requireAuth, async (req: AuthenticatedRequest
     return;
   }
 
-  const access = await assertCanManageCourse(id, req.userId, req.userRole);
+  const access = await assertCanManageCourse(id, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
@@ -663,7 +748,7 @@ router.put("/courses/:id/live-settings", requireAuth, async (req: AuthenticatedR
 
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-  const access = await assertCanManageCourse(id, req.userId, role);
+  const access = await assertCanManageCourse(id, req.userId, role, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
@@ -843,7 +928,7 @@ async function enrichCourses(rows: Record<string, unknown>[]) {
 router.get("/courses/:id/audit-log", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-  const access = await assertCanManageCourse(id, req.userId, req.userRole);
+  const access = await assertCanManageCourse(id, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;

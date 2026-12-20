@@ -23,6 +23,7 @@
   "user": "User",
   "userMenu": "User menu",
   "openAccountMenu": "Open account menu",
+  "openAccountMenuFor": "Account menu for {{name}}",
   "myProfile": "My Profile",
   "editProfile": "Edit Profile",
   "idLabel": "ID:",
@@ -83,9 +84,7 @@
     "viewAll": "View all notifications",
     "noUnreadMessages": "No unread messages",
     "openInbox": "Open inbox",
-    "preferences": "Notification preferences",
-    "openedIn": "Opened in {{school}}",
-    "switchFailed": "Couldn't open it in that school. Try again."
+    "preferences": "Notification preferences"
   },
   "time": {
     "justNow": "Just now",

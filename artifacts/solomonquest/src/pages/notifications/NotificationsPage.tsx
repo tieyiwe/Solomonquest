@@ -84,18 +84,8 @@ function NotificationsList() {
       setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n)));
       readNotification(notif.id, queryClient).catch(() => {});
     }
-    try {
-      const { switchedTo } = await openNotificationLink({
-        item: notif,
-        activeSchoolId: user?.schoolId ?? null,
-        schools: mySchools?.schools,
-        queryClient,
-        navigate,
-      });
-      if (switchedTo) toast.success(t("layout.bell.openedIn", { school: switchedTo }));
-    } catch {
-      toast.error(t("layout.bell.switchFailed"));
-    }
+    // In its school: the link carries ?school= (SchoolFromLink switches).
+    openNotificationLink(notif, navigate);
   };
 
   return (

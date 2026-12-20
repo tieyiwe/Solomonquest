@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, useLocation } from "wouter";
-import { ChevronRight, Search, X, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, Search, X, type LucideIcon } from "lucide-react";
 import { searchNav, type NavEntry } from "@/lib/navIndex";
 import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 
+/** Shared by both kinds of row: `leading` replaces the icon tile (a school's mark), `current` marks the one you're in. */
+type MoreItemBase = { label: string; icon: LucideIcon; hint?: string; testId?: string; leading?: ReactNode; current?: boolean; disabled?: boolean };
 export type MoreItem =
-  | { href: string; label: string; icon: LucideIcon; exact?: boolean; hint?: string; testId?: string; onSelect?: undefined; tone?: undefined }
-  | { onSelect: () => void; label: string; icon: LucideIcon; tone?: "destructive"; hint?: string; testId?: string; href?: undefined; exact?: undefined };
+  | (MoreItemBase & { href: string; exact?: boolean; onSelect?: undefined; tone?: undefined; keepOpen?: undefined })
+  | (MoreItemBase & { onSelect: () => void; tone?: "destructive"; href?: undefined; exact?: undefined; keepOpen?: boolean });
 
 export interface MoreSection {
   label?: string;
@@ -145,27 +147,35 @@ export function MoreSheet({
                       const active = item.href ? isNavActive(location, item.href, item.exact) : false;
                       const body = (
                         <>
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
-                              item.tone === "destructive" ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary",
-                            )}
-                          >
-                            <Icon className="h-[18px] w-[18px]" />
-                          </span>
+                          {item.leading ?? (
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
+                                item.tone === "destructive" ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary",
+                              )}
+                            >
+                              <Icon className="h-[18px] w-[18px]" />
+                            </span>
+                          )}
                           <span className="min-w-0 flex-1">
                             <span className={cn("block truncate text-[15px]", active ? "font-semibold text-primary" : "font-medium", item.tone === "destructive" && "text-destructive")}>
                               {item.label}
                             </span>
                             {item.hint && <span className="block truncate text-xs text-muted-foreground">{item.hint}</span>}
                           </span>
-                          {item.href && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60" aria-hidden="true" />}
+                          {item.current ? (
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gold text-gold-foreground" aria-hidden="true">
+                              <Check className="h-3 w-3" />
+                            </span>
+                          ) : item.href ? (
+                            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60" aria-hidden="true" />
+                          ) : null}
                         </>
                       );
                       const rowClass = cn(
-                        "flex w-full min-h-[52px] items-center gap-3 px-3 py-2 text-left transition-colors active:bg-muted focus-visible:outline-none focus-visible:bg-muted",
-                        active && "bg-primary/5",
+                        "flex w-full min-h-[52px] items-center gap-3 px-3 py-2 text-left transition-colors active:bg-muted focus-visible:outline-none focus-visible:bg-muted disabled:opacity-60",
+                        (active || item.current) && "bg-primary/5",
                       );
                       return (
                         <li key={`${si}-${ii}`}>
@@ -183,7 +193,10 @@ export function MoreSheet({
                             <button
                               type="button"
                               data-testid={item.testId}
+                              disabled={item.disabled}
+                              aria-current={item.current ? "true" : undefined}
                               onClick={() => {
+                                if (item.keepOpen) return;
                                 onOpenChange(false);
                                 item.onSelect?.();
                               }}

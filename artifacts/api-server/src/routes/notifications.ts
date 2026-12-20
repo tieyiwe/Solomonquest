@@ -40,8 +40,13 @@ router.get("/notifications", requireAuth, async (req: AuthenticatedRequest, res)
   }
 
   const rows = (data ?? []) as unknown as Record<string, unknown>[];
-  // Which school each one is from (names only for the caller's own rows).
-  const schoolIds = [...new Set(rows.map((n) => n.school_id).filter((v): v is string => typeof v === "string" && UUID_RE.test(v)))];
+  // Which school each one is from: the column, else metadata.schoolId (rows
+  // written before notifications-delivery.sql, lib/notificationSchool.ts).
+  const schoolOf = (n: Record<string, unknown>): string | null => {
+    const v = n.school_id ?? (n.metadata as Record<string, unknown> | null)?.schoolId;
+    return typeof v === "string" && UUID_RE.test(v) ? v : null;
+  };
+  const schoolIds = [...new Set(rows.map(schoolOf).filter((v): v is string => !!v))];
   const names = new Map<string, string>();
   if (schoolIds.length) {
     const { data: schools } = await supabaseAdmin.from("schools").select("id, name").in("id", schoolIds);
@@ -55,8 +60,8 @@ router.get("/notifications", requireAuth, async (req: AuthenticatedRequest, res)
     link: n.link ?? (n.metadata as Record<string, unknown> | null)?.link ?? null,
     read: n.is_read ?? false,
     created_at: n.created_at,
-    schoolId: (n.school_id as string | null | undefined) ?? null,
-    schoolName: typeof n.school_id === "string" ? names.get(n.school_id) ?? null : null,
+    schoolId: schoolOf(n),
+    schoolName: schoolOf(n) ? names.get(schoolOf(n)!) ?? null : null,
     // Aliases matching the generated client's Notification type
     // (useListNotifications) — StudentLayout's unread badge reads isRead,
     // so it counted every notification as unread.

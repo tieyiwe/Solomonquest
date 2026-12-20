@@ -28,7 +28,14 @@ export const GetMeResponse = zod.object({
   "avatarUrl": zod.string().nullish(),
   "bio": zod.string().nullish(),
   "email": zod.string().nullish(),
-  "platformPermissions": zod.array(zod.string()).optional()
+  "platformPermissions": zod.array(zod.string()).optional(),
+  "viewOnly": zod.object({
+  "schoolId": zod.string().optional(),
+  "schoolName": zod.string().optional(),
+  "expiresAt": zod.string().optional(),
+  "archived": zod.boolean().optional(),
+  "suspended": zod.boolean().optional()
+}).nullish()
 })
 
 

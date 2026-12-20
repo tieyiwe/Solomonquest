@@ -1,10 +1,10 @@
 import { supabaseAdmin } from "./supabase";
+import { memberIdsWithRole } from "./memberships";
 import { logger } from "./logger";
 import { invalidateSchoolCaches } from "./ttlCache";
 import { isValidTimezone, localParts, zonedTimeToUtc } from "./digestSchedule";
 import { getRiskThresholds } from "./studentProgress";
 import { dispatchNotifications, type AudienceRecipient } from "./notifyAudience";
-import { schoolMemberIds } from "./notifications";
 import { msg } from "../i18n";
 
 /**
@@ -492,17 +492,15 @@ export async function evaluateAttendanceAlerts(course: CourseScheduleRow, studen
     }
     if (fresh.length === 0) return;
 
-    // The school's admins by membership (an admin working in another of their
-    // schools right now is still this school's admin), never by profile alone.
-    const [{ data: students }, admins] = await Promise.all([
+    const [{ data: students }, adminIds] = await Promise.all([
       supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", fresh.map((f) => f.studentId)),
-      schoolMemberIds(course.school_id, ["admin"]).catch(() => [] as string[]),
+      memberIdsWithRole(course.school_id as string, "admin").catch(() => [] as string[]),
     ]);
     const nameOf = new Map((students ?? []).map((p) => [p.id as string, [p.first_name, p.last_name].filter(Boolean).join(" ") || "Student"]));
     for (const f of fresh) {
       const recipients: AudienceRecipient[] = [];
       if (course.teacher_id) recipients.push({ userId: course.teacher_id, link: `/dashboard/teacher/attendance?course=${course.id}` });
-      for (const a of admins) recipients.push({ userId: a, link: `/dashboard/admin/at-risk` });
+      for (const a of adminIds) recipients.push({ userId: a, link: `/dashboard/admin/at-risk` });
       const params = { name: nameOf.get(f.studentId) ?? "Student", course: course.title ?? "", value: f.value, target: f.threshold, count: f.value };
       dispatchNotifications({
         recipients,

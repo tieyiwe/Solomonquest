@@ -30,7 +30,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { NotificationBell } from "@/components/NotificationBell";
 import { ChatAvatar } from "./ChatAvatar";
 import { apiFetch, errorMessage, normalizeChannel } from "./chatApi";
 import { isOnline, listTime, roleLabel } from "./format";
@@ -422,11 +421,8 @@ export function ConversationList({
   onCreated,
   onOpenDm,
   loading,
-  showBell = false,
 }: {
-  /** Phones: the bell lives in the list header (only one bell may mount —
-   * it owns a fixed realtime topic). */
-  showBell?: boolean;
+  // The bell is in the page's top bar (components/schools/SchoolTopBar.tsx).
   channels: Channel[];
   activeId: string | null;
   currentUserId: string;
@@ -487,7 +483,7 @@ export function ConversationList({
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-sidebar text-sidebar-foreground">
-      <header className="flex items-center gap-2 px-3 md:px-4 h-14 md:h-16 border-b border-sidebar-border shrink-0 pt-[env(safe-area-inset-top)] box-content md:box-border">
+      <header className="flex items-center gap-2 px-3 md:px-4 h-14 md:h-16 border-b border-sidebar-border shrink-0">
         <Link
           href={dashboardHref}
           className="md:hidden h-10 w-10 -ml-1 inline-flex items-center justify-center rounded-full hover:bg-sidebar-accent text-sidebar-foreground"
@@ -499,11 +495,6 @@ export function ConversationList({
           <h1 className="font-bold text-lg md:text-base leading-tight text-sidebar-accent-foreground">{t("nav.chat")}</h1>
           <p className="hidden md:block text-xs text-sidebar-foreground/60 truncate">{t("chat.list.learningCommunity")}</p>
         </div>
-        {showBell && (
-          <div className="[&_button]:text-sidebar-foreground [&_svg]:text-sidebar-foreground">
-            <NotificationBell />
-          </div>
-        )}
         <button
           type="button"
           onClick={() => setDialog("direct")}

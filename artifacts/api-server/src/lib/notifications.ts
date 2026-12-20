@@ -4,6 +4,8 @@ import { logger } from "./logger";
 import { localize, recipientLocales, type Locale, type Localized } from "../i18n";
 import { mentionsHidden } from "./deletedPrograms";
 import { schoolRolesOf, type SchoolRole } from "./tenant";
+import { linkWithSchool, notificationSchool } from "./notificationSchool";
+import { schoolMemberRoles } from "./memberships";
 
 /**
  * NOTIFICATION DELIVERY
@@ -16,10 +18,11 @@ import { schoolRolesOf, type SchoolRole } from "./tenant";
  *    "on"): `in_app` and `email` switch each channel off, `<category>` switches
  *    one kind of notification off. `transactional` notices (security and
  *    account changes) go out whatever the choices, like payment receipts.
- *  - The school: rows carry `school_id` (notifications-delivery.sql), so the
- *    bell says which school each one is from and opening it switches to that
- *    school first. E-mails carry the school's name and logo and a link that
- *    opens in that school.
+ *  - The school (lib/notificationSchool.ts): rows carry `school_id`
+ *    (notifications-delivery.sql) and `metadata.schoolId`, and their link
+ *    `?school=<id>`, so the bell says which school each one is from and the
+ *    web app switches to that school before opening it. E-mails carry the
+ *    school's name and logo and the same link.
  *  - Who: with `membersOnly`, only people who still belong to that school
  *    (optionally with one of the given roles there) get it; a parent added
  *    for a child (`forStudentId`) only while that child does. Nobody who left
@@ -164,31 +167,10 @@ async function insertRows(rows: Record<string, unknown>[]): Promise<number> {
   return inserted;
 }
 
-interface SchoolBrand {
-  id: string;
-  name: string;
-  logoUrl: string | null;
-}
-
-async function schoolBrand(schoolId: string | null): Promise<SchoolBrand | null> {
-  if (!schoolId) return null;
-  const { data } = await supabaseAdmin.from("schools").select("id, name, logo_url").eq("id", schoolId).maybeSingle();
-  if (!data) return null;
-  return { id: data.id as string, name: (data.name as string | null) ?? "", logoUrl: (data.logo_url as string | null) ?? null };
-}
-
-async function schoolOfCourse(courseId: string | null | undefined): Promise<string | null> {
-  if (!courseId) return null;
-  const { data } = await supabaseAdmin.from("courses").select("school_id").eq("id", courseId).maybeSingle();
-  return (data?.school_id as string | null | undefined) ?? null;
-}
-
-/** The e-mail's link: the notification's page, opened in its school (the app switches there first). */
+/** The e-mail's link: the notification's page, opened in its school (`?school=`; the app switches there first). */
 export function notificationEmailUrl(link: string | null | undefined, schoolId: string | null | undefined): string {
   const path = link && link.startsWith("/") && !link.startsWith("//") ? link : "/notifications";
-  if (!schoolId) return `${APP_URL}${path}`;
-  const sep = path.includes("?") ? "&" : "?";
-  return `${APP_URL}${path}${sep}sq_school=${encodeURIComponent(schoolId)}`;
+  return `${APP_URL}${linkWithSchool(path, schoolId) ?? path}`;
 }
 
 type Profile = {
@@ -216,7 +198,13 @@ export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
     return none;
   }
 
-  const schoolId = n.schoolId ?? (await schoolOfCourse(n.courseId ?? (meta.courseId as string | undefined) ?? null));
+  // The school it is about: given, else the course's (metadata or link).
+  const brand = await notificationSchool({
+    schoolId: n.schoolId ?? null,
+    metadata: { ...meta, ...(n.courseId ? { courseId: n.courseId } : {}) },
+    links,
+  });
+  const schoolId = brand?.id ?? null;
 
   // Only people who still belong to the school. No school found (its course
   // is gone): nobody, rather than everyone.
@@ -262,7 +250,7 @@ export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
   }
   if (profiles.length === 0) return none;
 
-  const [locales, brand] = await Promise.all([recipientLocales(profiles.map((p) => p.id)), schoolBrand(schoolId)]);
+  const locales = await recipientLocales(profiles.map((p) => p.id));
   // Each text is rendered once per language, not once per person.
   const texts = new Map<Locale, { title: string; body: string }>();
   const textIn = (locale: Locale) => {
@@ -277,9 +265,10 @@ export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
     const locale = locales.get(userId) ?? "en";
     return { locale, ...textIn(locale) };
   };
-  const linkFor = (userId: string) => byId.get(userId)?.link ?? n.link ?? null;
+  // The stored link opens in its school (?school=), like the e-mail's.
+  const linkFor = (userId: string) => linkWithSchool(byId.get(userId)?.link ?? n.link ?? null, schoolId);
   const category = n.transactional ? null : n.category;
-  const metadata = n.collapseKey ? { ...meta, collapseKey: n.collapseKey } : meta;
+  const metadata = { ...meta, ...(schoolId ? { schoolId } : {}), ...(n.collapseKey ? { collapseKey: n.collapseKey } : {}) };
 
   // ── in-app ──────────────────────────────────────────────────────────────
   // Transactional notices go out whatever the person's choices (like payment receipts).
@@ -400,16 +389,6 @@ export function dispatch(n: DeliveryOptions): void {
  */
 export async function schoolMemberIds(schoolId: string | null | undefined, roles: readonly SchoolRole[]): Promise<string[]> {
   if (!schoolId || roles.length === 0) return [];
-  const [active, members] = await Promise.all([
-    supabaseAdmin.from("profiles").select("id").eq("school_id", schoolId).in("role", roles as string[]),
-    supabaseAdmin.from("school_memberships").select("user_id").eq("school_id", schoolId).in("role", roles as string[]),
-  ]);
-  const candidates = new Set<string>();
-  for (const p of (active.data ?? []) as { id: string }[]) candidates.add(p.id);
-  if (!members.error) for (const m of (members.data ?? []) as { user_id: string }[]) candidates.add(m.user_id);
-  if (candidates.size === 0) return [];
-  // The membership rules (platform staff never, the role THERE) decide.
-  const rolesHere = await schoolRolesOf([...candidates], schoolId);
   const wanted = new Set<string>(roles);
-  return [...rolesHere].filter(([, role]) => wanted.has(role)).map(([id]) => id);
+  return [...(await schoolMemberRoles(schoolId))].filter(([, role]) => wanted.has(role)).map(([id]) => id);
 }
