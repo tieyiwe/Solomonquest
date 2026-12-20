@@ -54,22 +54,22 @@
       ]
     },
     "admin-school-settings": {
-      "title": "Régler le nom, la langue et le circuit des devoirs de l'école",
-      "summary": "Gardez l'identité et la langue par défaut de l'école à jour, et décidez qui voit en premier le travail des élèves.",
+      "title": "Régler le nom, la langue et les copies des devoirs de l'école",
+      "summary": "Gardez l'identité et la langue par défaut de l'école à jour, et choisissez qui reçoit une copie de chaque devoir rendu.",
       "before": [
         "Décidez quelle langue lisent la plupart des familles. Chacun peut toujours choisir la sienne."
       ],
       "steps": [
         { "action": "Ouvrez Paramètres et choisissez l'onglet Paramètres de l'école.", "where": "Paramètres > Paramètres de l'école" },
-        { "action": "Vérifiez le nom, la description et le logo sous Identité de l'école, puis touchez Enregistrer." },
+        { "action": "Vérifiez le nom, la description, le logo, le site web et le pays sous Identité de l'école, puis touchez Enregistrer." },
         { "action": "Sous Langue de l'école, choisissez la Langue par défaut et enregistrez.", "tip": "Les personnes qui n'ont pas choisi de langue voient celle de l'école. Les e-mails suivent le choix de chacun." },
-        { "action": "Sous Circuit de remise des devoirs, choisissez le Premier relecteur : directement l'enseignant (par défaut), un membre du personnel, ou vous-même.", "warning": "Si vous choisissez un membre du personnel, ajoutez-le d'abord dans Utilisateurs > Personnel et sélectionnez qui relit ; sinon la liste reste vide." },
-        { "action": "Touchez Enregistrer le circuit." },
+        { "action": "Sous Copies des devoirs rendus, choisissez qui est prévenu de chaque rendu : l'enseignant du cours, les administrateurs de l'école et les membres du personnel cochés.", "warning": "Ajoutez d'abord du personnel dans Utilisateurs si la liste est vide." },
+        { "action": "Touchez Enregistrer les copies." },
         { "action": "Facultatif : dans l'onglet Assistant IA, donnez à l'assistant un nom que votre équipe reconnaîtra.", "where": "Paramètres > Assistant IA" }
       ],
       "done": [
         "Les nouvelles invitations et les e-mails arrivent dans la langue par défaut de l'école.",
-        "Le circuit choisi s'affiche toujours après rechargement."
+        "Les personnes choisies reçoivent une notification et un e-mail, avec les détails, à chaque nouveau rendu."
       ],
       "problems": [
         { "q": "Un enseignant voit encore l'anglais après mon changement de langue.", "a": "Il a choisi l'anglais pour lui-même. Chacun peut changer sa langue depuis le menu du compte (Mon profil > Langue)." }

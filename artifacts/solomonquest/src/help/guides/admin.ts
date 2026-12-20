@@ -691,17 +691,17 @@ export const adminGuides: Guide[] = [
   },
   {
     slug: "admin-submission-routing",
-    title: "Route submissions through staff first",
-    summary: "Choose who reviews student work before the teacher.",
+    title: "Get a copy of every submission",
+    summary: "Choose who is told, with the details, each time a student hands in work.",
     roles: AS,
     category: "school-setup",
     format: "steps",
-    where: "Settings → School Settings → Assignment Submission Routing",
-    keywords: ["routing", "review", "first reviewer", "staff review", "moderation"],
+    where: "Settings → School Settings → Copies of submissions",
+    keywords: ["review", "copy", "notify", "submissions"],
     steps: [
       { title: "Open School Settings", text: "Go to Settings and choose the School Settings tab." },
-      { title: "Pick the First Reviewer", text: "Direct to Teacher (default), Staff Member (reviews before teacher), or Admin / Self." },
-      { title: "Choose the staff member", text: "If you picked staff, choose who. Add staff first under Users → Staff if the list is empty." },
+      { title: "Choose who gets copies", text: "The course's teacher (on by default), the school's admins, and any staff members you tick." },
+      { title: "Save", text: "Tap Save copy settings. Each new submission then sends them an in-app notice and an e-mail with the details. Add staff first under Users if the list is empty." },
     ],
   },
   {

@@ -70,3 +70,4 @@ course-delete.sql
 platform-view-sessions.sql
 platform-analytics.sql
 notifications-delivery.sql
+school-profile.sql

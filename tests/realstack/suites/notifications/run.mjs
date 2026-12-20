@@ -46,6 +46,8 @@ function seedObject() {
     // Asks for a school; the profile has no e-mail (only the sign-in has: reqNoMail@seed.test).
     { id: "reqNoMail", role: null, school_id: null, first_name: "Rae", last_name: "Requester", email: null },
     { id: "reqNo", role: null, school_id: null, first_name: "Ron", last_name: "Refused", email: "reqno@x.test" },
+    { id: "stA", role: "staff", school_id: "sA", first_name: "Stu", last_name: "Staff", email: "sta@x.test" },
+    { id: "stB", role: "staff", school_id: "sB", first_name: "Bea", last_name: "BetaStaff", email: "stb@x.test" },
   );
   S.course_enrollments.push(
     { course_id: "cA", student_id: "sMul", status: "active" },
@@ -198,7 +200,7 @@ await check("school-wide announcement: every member by membership (also those wo
   await quiet();
   // Alpha's members (profile or membership) + parents of its students; never Beta-only people, sGone,
   // the orphan, platform staff, or the author.
-  sameSet(usersOf(rowsOfType("announcement")), ["tA", "tA2", "s1", "s2", "s3", "sDrop", "p1", "p2", "pX", "mAdm", "mT", "sMul"], "recipients");
+  sameSet(usersOf(rowsOfType("announcement")), ["tA", "tA2", "s1", "s2", "s3", "sDrop", "p1", "p2", "pX", "mAdm", "mT", "sMul", "stA"], "recipients");
   const mul = rowsOfType("announcement").find((r) => r.user === "sMul");
   expect(mul.school === "sA" && mul.link === "/dashboard/student", `sMul's row: ${JSON.stringify(mul)}`);
   expect(/Holiday|Vacaciones|Festivo|Feriado/.test(mul.title), mul.title);
@@ -432,7 +434,7 @@ await check("custom domain request: platform staff get a link to a real page", a
 await check("school request decided: the requester is e-mailed (sign-in address when the profile has none), whatever their settings", async () => {
   setPrefs("reqNoMail", { email: false, platform: false });
   setPrefs("reqNo", { email: false, platform: false });
-  const made = ok(await call("POST", "/school-requests", "reqNoMail", { name: "Rae Requester", suggestedSchoolName: "Riverbend Academy" }), "request");
+  const made = ok(await call("POST", "/school-requests", "reqNoMail", { name: "Rae Requester", suggestedSchoolName: "Riverbend Academy", phone: "+1 555-010-2030", website: "https://riverbend.test", country: "Kenya", reason: "We train pastors in the valley" }), "request");
   const refused = ok(await call("POST", "/school-requests", "reqNo", { name: "Ron Refused", suggestedSchoolName: "Nope College" }), "request 2");
   const before = emails.length;
   ok(await call("POST", `/school-requests/${made.id}/approve`, "super", {}), "approve");
@@ -446,7 +448,74 @@ await check("school request decided: the requester is e-mailed (sign-in address 
   expect(sent.filter((m) => String(m.to).toLowerCase() === "reqno@x.test").length === 1, "rejection e-mailed even with e-mail off");
   const ap = rowsOfType("school_request_approved");
   sameSet(ap.map((r) => r.user), ["reqNoMail"], "approval notice");
+  // What the request said is in the new school: description, website, country, the admissions contact, the phone.
+  const sid = one(`select school_id from school_creation_requests where id = '${made.id}'`);
+  const sch = JSON.parse(one(`select row_to_json(x) from (select description, website, country from schools where id = '${sid}') x`));
+  expect(sch.description === "We train pastors in the valley" && sch.website === "https://riverbend.test" && sch.country === "Kenya", `school profile carried over: ${JSON.stringify(sch)}`);
+  const adm = JSON.parse(one(`select row_to_json(x) from (select contact_name, contact_email, contact_phone from school_admission_settings where school_id = '${sid}') x`) || "null");
+  expect(adm && adm.contact_name === "Rae Requester" && adm.contact_email === "reqnomail@seed.test" && adm.contact_phone === "+1 555-010-2030", `admissions contact carried over: ${JSON.stringify(adm)}`);
+  expect(one(`select phone from profiles where id = '${u("reqNoMail")}'`) === "+1 555-010-2030", "requester's phone on their profile");
+  const mine = ok(await call("GET", "/schools/my", "reqNoMail"), "the new admin reads their school");
+  expect(mine.description === "We train pastors in the valley" && mine.website === "https://riverbend.test" && mine.country === "Kenya", `settings page gets it: ${JSON.stringify({ d: mine.description, w: mine.website, c: mine.country })}`);
   linksAreRealPages();
+});
+
+await check("school settings: description, website and country are saved and read back; bad values refused", async () => {
+  ok(await call("PATCH", "/schools/sA", "adminA", { description: "A school for ministers", website: "https://alpha.test", country: "Ghana" }), "save");
+  const got = ok(await call("GET", "/schools/my", "adminA"), "read");
+  expect(got.description === "A school for ministers" && got.website === "https://alpha.test" && got.country === "Ghana", `read back: ${JSON.stringify({ d: got.description, w: got.website, c: got.country })}`);
+  expect((await call("PATCH", "/schools/sA", "adminA", { website: "alpha.test" })).status === 400, "a website without https:// is refused");
+  expect((await call("PATCH", "/schools/sA", "adminA", { description: "x".repeat(2001) })).status === 400, "an over-long description is refused");
+  expect((await call("PATCH", "/schools/sA", "tA", { description: "teacher edit" })).status === 403, "a teacher can't edit it");
+  expect((await call("PATCH", "/schools/sA", "adminB", { description: "other school" })).status === 403, "another school's admin can't");
+  ok(await call("PATCH", "/schools/sA", "adminA", { description: "", website: "" }), "clear");
+  expect(one(`select coalesce(description, '<null>') || '|' || coalesce(website, '<null>') from schools where id = '${u("sA")}'`) === "<null>|<null>", "cleared to empty");
+});
+
+await check("submission copies: the teacher by default; then the admins and chosen staff, with the details; never the student, another school's staff or people who left", async () => {
+  sql(`insert into assignments (id, course_id, title, points_possible, is_published) values ('${u("asgCopy")}', '${u("cA")}', 'Cell essay', 10, true), ('${u("asgCopy2")}', '${u("cA")}', 'Second essay', 10, true)`);
+  ok(await call("POST", "/assignments/asgCopy/submissions", "s1", { content: "Cells are the basic unit of life." }), "s1 hands in");
+  await until(() => rowsOfType("submission_received").length, "copy notice");
+  await quiet();
+  let got = rowsOfType("submission_received");
+  sameSet(usersOf(got), ["tA"], "default: the course's teacher only");
+  expect(/Sam One/.test(got[0].title) && /Cell essay/.test(got[0].title) && /Biology/.test(got[0].body) && /basic unit of life/.test(got[0].body), `details in the notice: ${JSON.stringify(got[0])}`);
+  expect(got[0].school === "sA" && /\/dashboard\/teacher\/courses\/.+\/assignments/.test(got[0].link ?? ""), `teacher's link grades it in Alpha: ${got[0].link}`);
+  const mail = mailsTo("tA@x.test").filter((m) => /Cell essay/.test(JSON.stringify(m)));
+  expect(mail.length === 1 && /basic unit of life/.test(JSON.stringify(mail[0])), "the teacher is e-mailed the details once");
+
+  // Only this school's staff can be chosen.
+  expect((await call("PATCH", "/schools/sA", "adminA", { assignment_routing: { copies: { teacher: true, admins: true, staffIds: [u("stB")] } } })).status === 400, "another school's staff refused");
+  expect((await call("PATCH", "/schools/sA", "adminA", { assignment_routing: { copies: { teacher: true, admins: true, staffIds: [u("tA2")] } } })).status === 400, "a teacher isn't staff");
+  expect((await call("PATCH", "/schools/sA", "adminA", { assignment_routing: { copies: { teacher: "yes" } } })).status === 400, "bad shape refused");
+  ok(await call("PATCH", "/schools/sA", "adminA", { assignment_routing: { copies: { teacher: true, admins: true, staffIds: [u("stA")] } } }), "admins + staff");
+  sql(`delete from notifications where type = 'submission_received'`);
+  ok(await call("POST", "/assignments/asgCopy/submissions", "s2", { content: "Mitochondria make energy." }), "s2 hands in");
+  await until(() => rowsOfType("submission_received").length >= 4, "copies to all");
+  await quiet();
+  got = rowsOfType("submission_received");
+  sameSet(usersOf(got), ["tA", "adminA", "mAdm", "stA"], "teacher, both Alpha admins (one working in Beta) and the chosen staff");
+  expect(got.every((r) => r.school === "sA"), "all about Alpha");
+  expect(mailsTo("sta@x.test").some((m) => /Mitochondria/.test(JSON.stringify(m))), "the staff member is e-mailed the answer");
+
+  // Old saved values still work: "admin" mode means the admins get copies.
+  sql(`update schools set assignment_routing = '{"mode":"admin","reviewer_id":null}' where id = '${u("sA")}'`);
+  sql(`delete from notifications where type = 'submission_received'`);
+  ok(await call("POST", "/assignments/asgCopy2/submissions", "s1", { content: "Second try." }), "s1 again");
+  await until(() => rowsOfType("submission_received").length >= 3, "old setting");
+  await quiet();
+  sameSet(usersOf(rowsOfType("submission_received")), ["tA", "adminA", "mAdm"], "old 'admin' value = admins get copies");
+
+  // The teacher switched off, the staff member left: nobody but the admins.
+  ok(await call("PATCH", "/schools/sA", "adminA", { assignment_routing: { copies: { teacher: false, admins: true, staffIds: [u("stA")] } } }), "teacher off");
+  sql(`delete from school_memberships where user_id = '${u("stA")}' and school_id = '${u("sA")}'; update profiles set school_id = null, role = null where id = '${u("stA")}'`);
+  sql(`delete from notifications where type = 'submission_received'`);
+  ok(await call("POST", "/assignments/asgCopy2/submissions", "s2", { content: "Third." }), "s2 again");
+  await until(() => rowsOfType("submission_received").length >= 2, "admins only");
+  await quiet();
+  sameSet(usersOf(rowsOfType("submission_received")), ["adminA", "mAdm"], "teacher off and the departed staff member skipped");
+  linksAreRealPages();
+  schoolNamedEverywhere();
 });
 
 // ── scheduled ───────────────────────────────────────────────────────────────

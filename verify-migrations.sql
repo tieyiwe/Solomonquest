@@ -590,7 +590,12 @@ select * from (values
     and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.claim_notification_event(text, integer)'), 'execute'), false)
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.claim_notification_event(text, integer)'), 'execute'), false)
     and to_regprocedure('public.prune_notification_events(integer)') is not null
-    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.prune_notification_events(integer)'), 'execute'), false))
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.prune_notification_events(integer)'), 'execute'), false)),
+
+  ('school-profile.sql: schools.description + website + country',
+    exists (select 1 from information_schema.columns where table_schema='public' and table_name='schools' and column_name='description')
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='schools' and column_name='website')
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='schools' and column_name='country'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

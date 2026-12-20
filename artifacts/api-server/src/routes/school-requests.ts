@@ -407,6 +407,7 @@ router.post(
       invalidateCachedProfile(request.requester_id as string);
 
       await supabaseAdmin.from("school_creation_requests").update({ school_id: school.id }).eq("id", id);
+      await carryRequestIntoSchool(request as Record<string, unknown>, school.id as string);
 
       if (promoteError) {
         logger.error({ err: promoteError, schoolId: school.id }, "School created but failed to promote requester to admin");
@@ -442,6 +443,42 @@ router.post(
     }
   }
 );
+
+/**
+ * What the requester already told us goes into their new school, so they
+ * don't type it again: the description (their "about the school"), website
+ * and country on the school; their name, e-mail and phone as the admissions
+ * contact; their phone on their profile when it has none. Each step is
+ * best-effort: the school exists either way.
+ */
+async function carryRequestIntoSchool(request: Record<string, unknown>, schoolId: string): Promise<void> {
+  const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+  const website = str(request.website, 300);
+  const profile = {
+    description: str(request.reason, 2000),
+    website: website && /^https?:\/\/\S+$/i.test(website) ? website : null,
+    country: str(request.country, 80),
+  };
+  const filled = Object.fromEntries(Object.entries(profile).filter(([, v]) => v !== null));
+  if (Object.keys(filled).length) {
+    const { error } = await supabaseAdmin.from("schools").update(filled).eq("id", schoolId);
+    if (error) logger.warn({ err: error.message }, "[school-requests] school profile not copied (run school-profile.sql)");
+  }
+  const contact = {
+    contact_name: str(request.requester_name, 120),
+    contact_email: str(request.requester_email, 200),
+    contact_phone: str(request.requester_phone, 50),
+  };
+  if (contact.contact_name || contact.contact_email || contact.contact_phone) {
+    const { error } = await supabaseAdmin
+      .from("school_admission_settings")
+      .upsert({ school_id: schoolId, ...contact }, { onConflict: "school_id", ignoreDuplicates: true });
+    if (error) logger.warn({ err: error.message }, "[school-requests] admissions contact not copied");
+  }
+  if (contact.contact_phone && typeof request.requester_id === "string") {
+    await supabaseAdmin.from("profiles").update({ phone: contact.contact_phone }).eq("id", request.requester_id).is("phone", null);
+  }
+}
 
 // POST /school-requests/:id/reject
 router.post(

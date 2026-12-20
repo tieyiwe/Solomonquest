@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -583,13 +584,13 @@ function SchoolSettingsTab() {
   const { data: school, isLoading } = useGetMySchool();
   const updateSchool = useUpdateSchool();
 
-  const [form, setForm] = useState({ name: "", logoUrl: "", description: "" });
+  const [form, setForm] = useState({ name: "", logoUrl: "", description: "", website: "", country: "" });
   const { user } = useAuth();
   // The school's default language, when the loaded school record carries it ("" = not known).
   const [defaultLocale, setDefaultLocale] = useState<string>("");
-  const [assignmentRouting, setAssignmentRouting] = useState<"teacher" | "staff" | "admin">("teacher");
-  const [assignmentReviewerId, setAssignmentReviewerId] = useState<string>("");
-  const [staffMembers, setStaffMembers] = useState<Array<{ id: string; full_name: string; email: string }>>([]);
+  // Who gets a copy of each submission (api-server lib/submissionCopies.ts).
+  const [copies, setCopies] = useState<{ teacher: boolean; admins: boolean; staffIds: string[] }>({ teacher: true, admins: false, staffIds: [] });
+  const [staffMembers, setStaffMembers] = useState<Array<{ id: string; firstName?: string | null; lastName?: string | null; email?: string | null }>>([]);
   const [routingSaving, setRoutingSaving] = useState(false);
 
   useEffect(() => {
@@ -598,6 +599,8 @@ function SchoolSettingsTab() {
         name: school.name || "",
         logoUrl: (school as any).logoUrl || "",
         description: (school as any).description || "",
+        website: (school as any).website || "",
+        country: (school as any).country || "",
       });
       const loc =
         (school as any).default_locale ??
@@ -605,9 +608,13 @@ function SchoolSettingsTab() {
         (user as { school?: { default_locale?: string | null } | null } | null)?.school?.default_locale;
       if (typeof loc === "string" && loc) setDefaultLocale(loc);
       const meta = (school as any).assignment_routing;
-      if (meta) {
-        setAssignmentRouting(meta.mode ?? "teacher");
-        setAssignmentReviewerId(meta.reviewer_id ?? "");
+      const c = meta?.copies;
+      if (c && typeof c === "object") {
+        setCopies({ teacher: c.teacher !== false, admins: c.admins === true, staffIds: Array.isArray(c.staffIds) ? c.staffIds : [] });
+      } else if (meta?.mode === "admin") {
+        setCopies({ teacher: true, admins: true, staffIds: [] });
+      } else if (meta?.mode === "staff" && meta.reviewer_id) {
+        setCopies({ teacher: true, admins: false, staffIds: [meta.reviewer_id] });
       }
     }
   }, [school]);
@@ -627,18 +634,16 @@ function SchoolSettingsTab() {
       const res = await apiFetch(`/api/schools/${school.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          assignment_routing: {
-            mode: assignmentRouting,
-            reviewer_id: assignmentRouting !== "teacher" ? assignmentReviewerId : null,
-          },
-        }),
+        body: JSON.stringify({ assignment_routing: { copies } }),
       });
-      if (!res.ok) throw new Error(String(res.status));
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || String(res.status));
+      }
       queryClient.invalidateQueries({ queryKey: getGetMySchoolQueryKey() });
       toast.success(t("admin.settings.routingSaved"));
-    } catch {
-      toast.error(t("admin.settings.routingFailed"));
+    } catch (err) {
+      toast.error((err as Error).message && !/^\d+$/.test((err as Error).message) ? (err as Error).message : t("admin.settings.routingFailed"));
     } finally {
       setRoutingSaving(false);
     }
@@ -655,7 +660,9 @@ function SchoolSettingsTab() {
         data: {
           name: form.name,
           logoUrl: form.logoUrl || undefined,
-          description: form.description || undefined,
+          description: form.description.trim(),
+          website: form.website.trim(),
+          country: form.country.trim(),
           ...(defaultLocale ? { defaultLocale: defaultLocale as Locale } : {}),
         } as any,
       },
@@ -726,6 +733,23 @@ function SchoolSettingsTab() {
               rows={3}
             />
           </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="adminsettings-website">{t("admin.settings.website")}</Label>
+              <Input id="adminsettings-website" type="url" inputMode="url" maxLength={300}
+                value={form.website}
+                onChange={(e) => set("website", e.target.value)}
+                placeholder="https://"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="adminsettings-country">{t("admin.settings.country")}</Label>
+              <Input id="adminsettings-country" maxLength={80}
+                value={form.country}
+                onChange={(e) => set("country", e.target.value)}
+              />
+            </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -772,63 +796,45 @@ function SchoolSettingsTab() {
             {t("admin.settings.routingDesc")}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="adminsettings-first-reviewer">{t("admin.settings.firstReviewer")}</Label>
-            <Select value={assignmentRouting} onValueChange={(v) => setAssignmentRouting(v as any)}>
-              <SelectTrigger id="adminsettings-first-reviewer">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="teacher">
-                  <div className="flex items-center gap-2">
-                    <User className="h-4 w-4" />
-                    {t("admin.settings.directToTeacher")}
-                  </div>
-                </SelectItem>
-                <SelectItem value="staff">
-                  <div className="flex items-center gap-2">
-                    <User className="h-4 w-4" />
-                    {t("admin.settings.staffMember")}
-                  </div>
-                </SelectItem>
-                <SelectItem value="admin">
-                  <div className="flex items-center gap-2">
-                    <User className="h-4 w-4" />
-                    {t("admin.settings.adminSelf")}
-                  </div>
-                </SelectItem>
-              </SelectContent>
-            </Select>
+        <CardContent className="space-y-4" data-testid="submission-copies">
+          <div className="flex items-start justify-between gap-4">
+            <Label htmlFor="copies-teacher" className="leading-snug">
+              {t("admin.settings.copies.teacher")}
+              <span className="block text-xs font-normal text-muted-foreground">{t("admin.settings.copies.teacherHint")}</span>
+            </Label>
+            <Switch id="copies-teacher" checked={copies.teacher} onCheckedChange={(v) => setCopies((c) => ({ ...c, teacher: v }))} />
           </div>
-
-          {assignmentRouting === "staff" && (
-            <div className="space-y-1.5">
-              <Label>{t("admin.settings.selectStaff")}</Label>
-              {staffMembers.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t("admin.settings.noStaff")}</p>
-              ) : (
-                <Select value={assignmentReviewerId} onValueChange={setAssignmentReviewerId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder={t("admin.settings.chooseStaff")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {staffMembers.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.full_name || s.email}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
-          )}
-
-          {assignmentRouting !== "teacher" && (
-            <div className="rounded-lg bg-warning/10 border border-warning/30 p-3 text-sm text-warning">
-              {t("admin.settings.heldForReview")}
-            </div>
-          )}
+          <div className="flex items-start justify-between gap-4">
+            <Label htmlFor="copies-admins" className="leading-snug">
+              {t("admin.settings.copies.admins")}
+              <span className="block text-xs font-normal text-muted-foreground">{t("admin.settings.copies.adminsHint")}</span>
+            </Label>
+            <Switch id="copies-admins" checked={copies.admins} onCheckedChange={(v) => setCopies((c) => ({ ...c, admins: v }))} />
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">{t("admin.settings.copies.staff")}</p>
+            {staffMembers.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("admin.settings.noStaff")}</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {staffMembers.map((m) => {
+                  const name = [m.firstName, m.lastName].filter(Boolean).join(" ") || m.email || "";
+                  const on = copies.staffIds.includes(m.id);
+                  return (
+                    <li key={m.id} className="flex items-center gap-2">
+                      <Checkbox
+                        id={`copies-staff-${m.id}`}
+                        checked={on}
+                        onCheckedChange={(v) => setCopies((c) => ({ ...c, staffIds: v ? [...new Set([...c.staffIds, m.id])] : c.staffIds.filter((x) => x !== m.id) }))}
+                      />
+                      <Label htmlFor={`copies-staff-${m.id}`} className="font-normal">{name}</Label>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">{t("admin.settings.copies.what")}</p>
         </CardContent>
       </Card>
 

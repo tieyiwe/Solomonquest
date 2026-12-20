@@ -54,22 +54,22 @@
       ]
     },
     "admin-school-settings": {
-      "title": "Defina nome, idioma e encaminhamento de entregas da escola",
-      "summary": "Mantenha corretos a identidade e o idioma padrão da escola e decida quem vê primeiro o trabalho dos alunos.",
+      "title": "Definir o nome, o idioma e as cópias de entregas da escola",
+      "summary": "Mantenha a identidade e o idioma padrão da escola atualizados e escolha quem recebe uma cópia de cada entrega.",
       "before": [
         "Decida qual idioma a maioria das famílias lê. Cada pessoa ainda pode escolher o seu."
       ],
       "steps": [
         { "action": "Abra Configurações e escolha a aba Configurações da escola.", "where": "Configurações > Configurações da escola" },
-        { "action": "Confira o nome, a descrição e o logotipo em Identidade da escola e toque em Salvar alterações." },
+        { "action": "Confira o nome, a descrição, o logo, o site e o país em Identidade da escola e toque em Salvar alterações." },
         { "action": "Em Idioma da escola, escolha o Idioma padrão e salve.", "tip": "Quem ainda não escolheu um idioma vê o idioma da escola. Os e-mails seguem a escolha de cada pessoa." },
-        { "action": "Em Encaminhamento de entregas de tarefas, escolha o Primeiro revisor: direto ao professor (padrão), um funcionário ou você (admin).", "warning": "Se escolher um funcionário, cadastre-o antes em Usuários > Funcionários e selecione quem revisa; senão a lista fica vazia." },
-        { "action": "Toque em Salvar encaminhamento." },
+        { "action": "Em Cópias das entregas, escolha quem é avisado de cada entrega: o professor do curso, os administradores da escola e a equipe que você marcar.", "warning": "Se a lista estiver vazia, adicione a equipe primeiro em Usuários." },
+        { "action": "Toque em Salvar cópias." },
         { "action": "Opcional: na aba Assistente de IA, dê ao assistente um nome que a equipe reconheça.", "where": "Configurações > Assistente de IA" }
       ],
       "done": [
         "Novos convites e e-mails chegam no idioma padrão da escola.",
-        "O encaminhamento escolhido continua aparecendo depois de recarregar a página."
+        "As pessoas escolhidas recebem um aviso no aplicativo e um e-mail, com os detalhes, a cada nova entrega."
       ],
       "problems": [
         { "q": "Um professor continua vendo inglês depois que mudei o idioma da escola.", "a": "Ele escolheu inglês para si. Cada pessoa pode mudar isso no menu da conta (Meu perfil > Idioma)." }
