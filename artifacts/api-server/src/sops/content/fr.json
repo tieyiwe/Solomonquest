@@ -309,6 +309,31 @@
         { "q": "Quelqu'un a besoin d'une place mais n'a pas postulé en ligne, ou les candidatures sont fermées.", "a": "Envoyez-lui plutôt une invitation d'élève : Admissions y renvoie sous « Vous admettez quelqu'un qui n'a pas postulé en ligne ? »." }
       ]
     },
+    "admin-standalone-enrollment": {
+      "title": "Permettre l'inscription à un cours indépendant depuis la page de l'établissement",
+      "summary": "Fixez un cours indépendant comme Gratuit, Prix unique ou des frais d'inscription avec le reste plus tard. Les gens s'inscrivent eux-mêmes ; vous confirmez les paiements Zelle et gérez les refus dans Admissions.",
+      "before": [
+        "Vous êtes connecté comme administrateur de l'établissement.",
+        "Pour encaisser des paiements : Stripe connecté, ou Zelle activé."
+      ],
+      "steps": [
+        { "action": "Appuyez sur Créer le cours, choisissez Cours indépendant et indiquez le titre, l'enseignant et la période.", "where": "Cours > Créer le cours" },
+        { "action": "Sous Comment paie-t-on pour s'inscrire ?, choisissez Gratuit, Prix unique (indiquez le prix) ou Frais d'inscription + le reste plus tard (indiquez les frais et le reste des frais de scolarité, puis un nombre fixe de mensualités ou flexible).", "tip": "Les frais d'inscription du cours sont facturés une fois par établissement à chaque élève." },
+        { "action": "Activez Publié et appuyez sur Créer le cours. Le cours apparaît sur la page de l'établissement sous Cours ouverts à l'inscription, avec son prix et un bouton S'inscrire." },
+        { "action": "Chaque fois que quelqu'un s'inscrit ou le demande, vous et le propriétaire de l'établissement recevez un e-mail et une notification. Ouvrez-la pour voir l'inscription dans Admissions, marquée Inscription à un cours.", "where": "Admissions" },
+        { "action": "Pour un paiement Zelle : dès qu'il arrive à votre banque, ouvrez l'inscription, appuyez sur Marquer le paiement Zelle comme reçu, vérifiez la référence et appuyez sur Paiement reçu. L'élève est inscrit et prévenu par e-mail.", "warning": "Vérifiez d'abord votre banque : le marquer comme reçu inscrit l'élève et enregistre le paiement." },
+        { "action": "Pour laisser entrer quelqu'un sans paiement, appuyez sur Inscrire sans paiement. Pour refuser une demande, appuyez sur Refuser : la personne reçoit un e-mail.", "tip": "Refuser ne rembourse pas l'argent déjà payé : remboursez depuis votre tableau de bord Stripe ou votre banque." }
+      ],
+      "done": [
+        "La page de l'établissement affiche le cours sous Cours ouverts à l'inscription, avec le bon prix.",
+        "Une inscription de test apparaît dans Admissions avec le badge Inscription à un cours, et l'élève ne voit que ce cours."
+      ],
+      "problems": [
+        { "q": "Le cours n'apparaît pas sur la page de l'établissement.", "a": "Seuls les cours indépendants publiés sont listés. Les cours d'un programme apparaissent avec Postuler." },
+        { "q": "Tous les cours sont affichés comme gratuits.", "a": "Les frais de scolarité ne sont pas activés pour votre établissement (demandez à l'administrateur de la plateforme), ou le cours n'a pas encore de prix : définissez-le dans Frais de scolarité > Tarifs." },
+        { "q": "Quelqu'un a payé deux fois.", "a": "Le second paiement est gardé comme crédit sur sa page Frais de scolarité et vous recevez une notification. Remboursez-le depuis votre tableau de bord Stripe si la personne le demande." }
+      ]
+    },
     "admin-tuition-fees": {
       "title": "Fixer les frais de scolarité et les frais d'inscription",
       "summary": "Décidez du prix de chaque programme et cours indépendant, et si les nouveaux élèves paient des frais d'inscription uniques. Les montants dus sont ensuite créés automatiquement.",

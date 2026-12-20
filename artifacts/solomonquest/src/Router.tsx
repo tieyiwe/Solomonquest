@@ -12,6 +12,7 @@ const OnboardingSetup = lazy(() => import("@/pages/onboarding/OnboardingSetup"))
 const OnboardingJoin = lazy(() => import("@/pages/onboarding/OnboardingJoin"));
 const SchoolPublicPage = lazy(() => import("@/pages/school/SchoolPublicPage"));
 const SchoolApply = lazy(() => import("@/pages/school/SchoolApply"));
+const SchoolEnroll = lazy(() => import("@/pages/school/SchoolEnroll"));
 
 const AdminOverview = lazy(() => import("@/pages/admin/AdminOverview"));
 const AdminUsers = lazy(() => import("@/pages/admin/AdminUsers"));
@@ -149,10 +150,11 @@ const RESERVED_ROOT_SEGMENTS = new Set([
   "verify", "certificates", "applications", "sops", "receipts",
 ]);
 
-function RootSchoolRoute({ apply = false }: { apply?: boolean }) {
+function RootSchoolRoute({ apply = false, enroll = false }: { apply?: boolean; enroll?: boolean }) {
   const params = useParams<{ slug: string }>();
   const slug = (params.slug ?? "").toLowerCase();
   if (!slug || RESERVED_ROOT_SEGMENTS.has(slug)) return <NotFound />;
+  if (enroll) return <SchoolEnroll />;
   return apply ? <SchoolApply /> : <SchoolPublicPage />;
 }
 
@@ -178,6 +180,7 @@ export function Router() {
 
         <Route path="/schools/:slug" component={SchoolPublicPage} />
         <Route path="/schools/:slug/apply" component={SchoolApply} />
+        <Route path="/schools/:slug/enroll/:courseId" component={SchoolEnroll} />
 
         {/* Admin Routes */}
         <Route path="/dashboard/admin">
@@ -437,6 +440,7 @@ export function Router() {
             Placed last (before the 404 fallback) so it only matches when no more specific
             route above claimed the path — /schools/:slug above still works too. */}
         <Route path="/:slug/apply"><RootSchoolRoute apply /></Route>
+        <Route path="/:slug/enroll/:courseId"><RootSchoolRoute enroll /></Route>
         <Route path="/:slug"><RootSchoolRoute /></Route>
 
         <Route component={NotFound} />

@@ -236,14 +236,24 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
 
   // Paid application fees (admissions-pricing.sql), by the day they were
   // paid. A database without that migration simply has none.
-  const feesRes = await supabaseAdmin
-    .from("student_applications")
-    .select("fee_amount_cents, fee_paid_at")
-    .eq("school_id", schoolId)
-    .eq("fee_status", "paid")
-    .gte("fee_paid_at", `${from}T00:00:00.000Z`)
-    .lt("fee_paid_at", toExclusive.toISOString().slice(0, 10) + "T00:00:00.000Z");
-  const paidFees = feesRes.error ? [] : ((feesRes.data ?? []) as { fee_amount_cents: number | null; fee_paid_at: string }[]);
+  // What a stand-alone course enrollment cost to enroll (standalone-enrollment.sql)
+  // is tuition, recorded in the ledger below: it isn't an application fee.
+  const paidFeeRows = async (cols: string) => {
+    const q = (c: string) =>
+      supabaseAdmin
+        .from("student_applications")
+        .select(c)
+        .eq("school_id", schoolId)
+        .eq("fee_status", "paid")
+        .gte("fee_paid_at", `${from}T00:00:00.000Z`)
+        .lt("fee_paid_at", toExclusive.toISOString().slice(0, 10) + "T00:00:00.000Z");
+    const withKind = await q(`${cols}, kind`);
+    if (!withKind.error) return { data: ((withKind.data ?? []) as unknown as Record<string, unknown>[]).filter((r) => r.kind !== "enrollment"), error: null };
+    const plain = await q(cols);
+    return { data: (plain.data ?? []) as unknown as Record<string, unknown>[], error: plain.error };
+  };
+  const feesRes = await paidFeeRows("fee_amount_cents, fee_paid_at");
+  const paidFees = feesRes.error ? [] : ((feesRes.data ?? []) as unknown as { fee_amount_cents: number | null; fee_paid_at: string }[]);
   const applicationFeesCents = paidFees.reduce((sum, f) => sum + (f.fee_amount_cents ?? 0), 0);
 
   // Tuition revenue comes from the ledger (payments minus refunds, by the
@@ -268,13 +278,7 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
     }
   }
   if (paidFees.length) {
-    const feeMethods = await supabaseAdmin
-      .from("student_applications")
-      .select("fee_amount_cents, fee_payment_method")
-      .eq("school_id", schoolId)
-      .eq("fee_status", "paid")
-      .gte("fee_paid_at", `${from}T00:00:00.000Z`)
-      .lt("fee_paid_at", toExclusive.toISOString().slice(0, 10) + "T00:00:00.000Z");
+    const feeMethods = await paidFeeRows("fee_amount_cents, fee_payment_method");
     const list = feeMethods.error ? paidFees.map((f) => ({ fee_amount_cents: f.fee_amount_cents, fee_payment_method: null })) : feeMethods.data ?? [];
     for (const f of list) addMethod((f.fee_payment_method as string | null) === "zelle" ? "zelle" : "online", (f.fee_amount_cents as number | null) ?? 0);
   }

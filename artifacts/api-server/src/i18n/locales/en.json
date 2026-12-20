@@ -185,6 +185,38 @@
       "button": "View my application",
       "no_account": "You don't need an account yet. If you're accepted, we'll email you a link to set up your password and sign in.",
       "private": "This link is private: anyone who has it can see the status of your application. Please don't share it."
+    },
+    "enroll_code": {
+      "subject": "{{code}} is your code to enroll at {{school}}",
+      "body": "Enter this code on the enrollment page to confirm your email address and enroll at {{school}}."
+    },
+    "enrollment_pending": {
+      "subject": "Finish enrolling in {{course}}",
+      "heading": "Almost there",
+      "body": "Thank you for enrolling in {{course}} at {{school}}. Pay {{amount}} to secure your place: you're enrolled as soon as the payment arrives.",
+      "status_intro": "Your enrollment page shows how to pay and where things stand:",
+      "button": "View my enrollment",
+      "private": "This link is private: anyone who has it can see your enrollment. Please don't share it."
+    },
+    "course_enrolled": {
+      "subject": "You're enrolled in {{course}}",
+      "heading": "Welcome to {{course}}",
+      "body": "You're now enrolled in {{course}} at {{school}}.",
+      "set_up": "Choose your password to sign in and start learning:",
+      "set_up_button": "Set up my password",
+      "sign_in": "Sign in with your account to start learning:",
+      "sign_in_button": "Go to my course",
+      "expires_one": "This link works for {{count}} hour.",
+      "expires_other": "This link works for {{count}} hours.",
+      "new_link": "Get a new link",
+      "tuition": "There is still something to pay for this course: see {{link}} for the amounts and how to pay.",
+      "tuition_link": "your Tuition page"
+    },
+    "enrollment_declined": {
+      "subject": "Your enrollment in {{course}}",
+      "heading": "Enrollment not completed",
+      "body": "{{school}} couldn't complete your enrollment in {{course}}.",
+      "paid": "You had already paid: the school will refund you."
     }
   },
   "tuition": {
@@ -570,6 +602,42 @@
         "title": "Attendance alert: {{name}}",
         "body": "{{name}} has missed {{value}} sessions in a row in {{course}}."
       }
+    },
+    "course_enrolled": {
+      "title": "You're enrolled in {{course}}",
+      "body": "Welcome to {{school}}. Your course is on your dashboard.",
+      "body_tuition": "Welcome to {{school}}. See your Tuition page for what's left to pay."
+    },
+    "enrollment_pending": {
+      "title": "Enrollment request: {{course}}",
+      "body": "{{name}} asked to enroll in {{course}} at {{school}} and owes {{amount}} to enroll. A card payment enrolls them automatically; paid by Zelle? Open the enrollment in Admissions and mark the payment received."
+    },
+    "enrollment_done": {
+      "title": "New enrollment: {{course}}",
+      "body": "{{name}} is now enrolled in {{course}} at {{school}}.",
+      "body_paid": "{{name}} paid {{amount}} and is now enrolled in {{course}} at {{school}}."
+    },
+    "enrollment_extra_payment": {
+      "title": "A second payment arrived",
+      "body_credit": "A second card payment of {{amount}} arrived for {{name}}'s enrollment in {{course}}, which was already paid. It is kept as credit on their account: refund it from your Stripe dashboard (reference {{reference}}) if they didn't mean to pay twice.",
+      "body_refund": "A card payment of {{amount}} arrived for {{name}}'s enrollment in {{course}}, which is no longer open. Refund it from your Stripe dashboard (reference {{reference}})."
+    },
+    "enrollment_stuck": {
+      "title": "Paid enrollment needs you",
+      "body": "{{name}} paid {{amount}} to enroll in {{course}}, but they couldn't be enrolled: {{reason}} Open Admissions to enroll them or decline and refund."
+    },
+    "tuition_overpaid": {
+      "title": "Tuition paid twice: {{amount}} credit",
+      "body": "{{name}} paid {{amount}} by card for something that was already paid (two payments at the same moment). It is recorded and kept as credit for their next charge; refund it from your Stripe dashboard (reference {{reference}}) if you prefer."
+    },
+    "application_fee_paid_twice": {
+      "title": "Application fee paid twice",
+      "body": "A second card payment of {{amount}} arrived for an application fee that was already paid or waived. Refund it from your Stripe dashboard (reference {{reference}})."
+    },
+    "admissions_application": {
+      "title": "New application to {{school}}",
+      "body": "{{name}} applied to {{what}} at {{school}}. Open the application in Admissions to review it.",
+      "body_general": "{{name}} applied to {{school}}. Open the application in Admissions to review it."
     }
   },
   "zelle": {

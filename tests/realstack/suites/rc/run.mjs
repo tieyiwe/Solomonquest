@@ -487,8 +487,9 @@ await check("multi-school sweep: a member active in Beta sees no Alpha data on a
   ok(await call("POST", `/chat/channels/${ch.id}/messages`, "s1", { content: "SECRETA msg" }), "msg", 201);
   const back = await call("POST", "/me/active-school", "mm", { schoolId: "sB" });
   expect(back.status === 200, "switch to Beta " + show(back));
+  // Public routes (the school's public page: its programs, application form, stand-alone courses and prices) are left out.
   const ids = { courses: "cA", assignments: a.id, submissions: sub.id, "forum/topics": t.id, "chat/channels": ch.id, announcements: ann.id, users: "s1", students: "s1", schools: "sA" };
-  const list = routes.filter((l) => l.startsWith("GET ") && l !== "GET /schools" && !/super-admin|\/public|verify|by-domain|slug|admissions\/public|application-form|accept\/|^GET \/me\/schools/.test(l));
+  const list = routes.filter((l) => l.startsWith("GET ") && l !== "GET /schools" && !/super-admin|\/public|verify|by-domain|slug|admissions\/public|application-form|standalone-courses|accept\/|^GET \/me\/schools/.test(l));
   const leaks = [];
   const markers = /SECRETA|Biology|History|"Ada"|"Sam"|adminA@x|s1@x\.test|tA@x\.test/;
   for (const line of list) {
@@ -519,7 +520,7 @@ await check("orphan sweep: a teacher/student/staff/parent whose school was delet
   // School-wide reminders to every teacher / student (no course), due soon.
   const soon = new Date(Date.now() + 2 * 86400000).toISOString();
   for (const r of ["teacher", "student", "staff", "parent"]) sql(`insert into reminders (school_id, created_by, message, send_at, target_role) values ('${u("sA")}', '${u("adminA")}', 'SECRETA reminder for ${r}s', '${soon}', '${r}')`);
-  const list = routes.filter((l) => l.startsWith("GET ") && l !== "GET /schools" && !/super-admin|\/public|verify|by-domain|slug|admissions\/public|application-form|accept\//.test(l));
+  const list = routes.filter((l) => l.startsWith("GET ") && l !== "GET /schools" && !/super-admin|\/public|verify|by-domain|slug|admissions\/public|application-form|standalone-courses|accept\//.test(l));
   const leaks = [];
   const markers = /SECRETA|Biology|History|"Ada"|"Sam"|adminA@x|s1@x\.test|tA@x\.test/;
   for (const line of list) {

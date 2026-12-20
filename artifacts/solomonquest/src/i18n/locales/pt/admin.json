@@ -275,6 +275,27 @@
       "done": "Taxa de inscrição marcada como paga",
       "failed": "Não foi possível registrar o pagamento",
       "guestHint": "Este candidato ainda não tem conta, então não pode informar um pagamento Zelle aqui. Procure a referência {{reference}} no memo."
+    },
+    "enrollment": {
+      "badge": "Matrícula em curso",
+      "enrolled": "Matriculado",
+      "declined": "Recusada",
+      "waiting": "Aguardando pagamento",
+      "notEnrolledYet": "Paga, ainda não matriculado",
+      "course": "Curso",
+      "explain": "Matrícula pela página da escola: sem análise. A matrícula acontece assim que for paga.",
+      "due": "A pagar para matrícula",
+      "withoutPayment": "Matricular sem pagamento",
+      "enrollNow": "Matricular agora",
+      "decline": "Recusar",
+      "refundHint": "Já houve pagamento: se recusar, reembolse pelo painel do Stripe ou pelo banco.",
+      "enrolledHint": "O pagamento está na página de mensalidades; gerencie pelo curso ou em Usuários.",
+      "enrolledToast": "Matriculado",
+      "declinedToast": "Matrícula recusada",
+      "receivedDone": "Pagamento registrado: matriculado",
+      "detailsTitle": "Detalhes da matrícula",
+      "noAccountYet": "Ainda sem conta: ela é criada quando a pessoa é matriculada",
+      "notPaidYet": "Ainda não pago. A pessoa pode pagar pelo link de status. Você também pode matriculá-la sem pagamento."
     }
   },
   "analytics": {
@@ -940,7 +961,27 @@
     "tuitionFromProgram": "Este curso faz parte do programa {{program}}. Os alunos são cobrados uma vez pela mensalidade do programa, por isso o curso não tem preço próprio.",
     "tuitionFromProgramUnnamed": "Este curso faz parte de um programa. Os alunos são cobrados uma vez pela mensalidade do programa, por isso o curso não tem preço próprio.",
     "ownPriceUnused": "Um preço de {{amount}} foi salvo neste curso antes. Ele não é cobrado: os alunos pagam a mensalidade do programa.",
-    "setProgramPrice": "Definir o preço do programa"
+    "setProgramPrice": "Definir o preço do programa",
+    "enrollPricing": {
+      "question": "Como as pessoas pagam para se matricular?",
+      "free": "Gratuito",
+      "freeBody": "Qualquer pessoa se matricula na hora pela página da escola.",
+      "price": "Preço único",
+      "priceBody": "Pagam o valor total para se matricular.",
+      "fee": "Taxa de matrícula + o restante depois",
+      "feeBody": "Uma taxa garante a vaga; o restante é pago depois, em parcelas ou de forma flexível.",
+      "priceLabel": "Preço ({{currency}})",
+      "feeLabel": "Taxa de matrícula ({{currency}})",
+      "restLabel": "Restante da mensalidade ({{currency}})",
+      "feeOnce": "A taxa de matrícula é a taxa de inscrição da escola para este curso: o aluno paga uma vez por escola.",
+      "needPrice": "Informe o preço.",
+      "needFee": "Informe a taxa de matrícula.",
+      "needRest": "Informe o restante (0 se não houver).",
+      "saveFailed": "O curso foi criado, mas o preço não pôde ser salvo. Defina-o em Mensalidades.",
+      "adminOnly": "Um administrador define como se paga este curso (Mensalidades).",
+      "saveFailedDraft": "O curso foi criado como rascunho porque o preço não pôde ser salvo. Defina o preço em Mensalidades e depois publique.",
+      "publishFailed": "O curso e o preço foram salvos, mas não foi possível publicá-lo. Publique-o pela lista de cursos."
+    }
   },
   "danger": {
     "areYouSure": "Tem certeza absoluta?",

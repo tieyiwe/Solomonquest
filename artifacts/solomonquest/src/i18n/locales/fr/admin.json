@@ -275,6 +275,27 @@
       "done": "Frais de candidature marqués comme payés",
       "failed": "Impossible d'enregistrer le paiement",
       "guestHint": "Ce candidat n'a pas encore de compte et ne peut donc pas signaler de paiement Zelle ici. Cherchez la référence {{reference}} dans le mémo."
+    },
+    "enrollment": {
+      "badge": "Inscription à un cours",
+      "enrolled": "Inscrit",
+      "declined": "Refusée",
+      "waiting": "En attente du paiement",
+      "notEnrolledYet": "Payée, pas encore inscrit",
+      "course": "Cours",
+      "explain": "Inscription depuis la page de l'établissement : pas d'examen. L'élève est inscrit dès le paiement.",
+      "due": "À payer pour l'inscription",
+      "withoutPayment": "Inscrire sans paiement",
+      "enrollNow": "Inscrire maintenant",
+      "decline": "Refuser",
+      "refundHint": "Le paiement est fait : si vous refusez, remboursez depuis votre tableau de bord Stripe ou votre banque.",
+      "enrolledHint": "Le paiement figure sur leur page Frais de scolarité ; gérez-les depuis le cours ou Utilisateurs.",
+      "enrolledToast": "Inscrit",
+      "declinedToast": "Inscription refusée",
+      "receivedDone": "Paiement enregistré : inscrit",
+      "detailsTitle": "Détails de l'inscription",
+      "noAccountYet": "Pas encore de compte : il est créé à l'inscription",
+      "notPaidYet": "Pas encore payé. La personne peut payer depuis son lien de suivi. Vous pouvez aussi l'inscrire sans paiement."
     }
   },
   "analytics": {
@@ -940,7 +961,27 @@
     "tuitionFromProgram": "Ce cours fait partie du programme {{program}}. Ses élèves paient une seule fois les frais de scolarité du programme : le cours n'a donc pas de prix propre.",
     "tuitionFromProgramUnnamed": "Ce cours fait partie d'un programme. Ses élèves paient une seule fois les frais de scolarité du programme : le cours n'a donc pas de prix propre.",
     "ownPriceUnused": "Un prix de {{amount}} a été enregistré sur ce cours auparavant. Il n'est pas facturé : les élèves paient les frais du programme.",
-    "setProgramPrice": "Définir le prix du programme"
+    "setProgramPrice": "Définir le prix du programme",
+    "enrollPricing": {
+      "question": "Comment paie-t-on pour s'inscrire ?",
+      "free": "Gratuit",
+      "freeBody": "Chacun s'inscrit tout de suite depuis la page de l'établissement.",
+      "price": "Prix unique",
+      "priceBody": "On paie le prix complet pour s'inscrire.",
+      "fee": "Frais d'inscription + le reste plus tard",
+      "feeBody": "Des frais réservent la place ; le reste est payé plus tard, en mensualités ou librement.",
+      "priceLabel": "Prix ({{currency}})",
+      "feeLabel": "Frais d'inscription ({{currency}})",
+      "restLabel": "Reste des frais ({{currency}})",
+      "feeOnce": "Les frais d'inscription sont les frais d'inscription de l'établissement pour ce cours : un élève les paie une fois par établissement.",
+      "needPrice": "Indiquez le prix.",
+      "needFee": "Indiquez les frais d'inscription.",
+      "needRest": "Indiquez le reste des frais (0 s'il n'y en a pas).",
+      "saveFailed": "Le cours a été créé, mais son prix n'a pas pu être enregistré. Définissez-le dans Frais de scolarité.",
+      "adminOnly": "Un administrateur définit le paiement de ce cours (Frais de scolarité).",
+      "saveFailedDraft": "Le cours a été créé en brouillon car son prix n'a pas pu être enregistré. Définissez le prix dans Frais de scolarité, puis publiez-le.",
+      "publishFailed": "Le cours et son prix sont enregistrés, mais il n'a pas pu être publié. Publiez-le depuis la liste des cours."
+    }
   },
   "danger": {
     "areYouSure": "En êtes-vous vraiment sûr ?",

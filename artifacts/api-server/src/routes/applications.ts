@@ -1,4 +1,4 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -38,6 +38,8 @@ import {
   runApprovalSideEffects,
 } from "../lib/admissionApproval";
 import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
+import { alertAdmissions } from "../lib/admissionsAlerts";
+import { completeEnrollment, declineEnrollment, describeEnrollment, hasStandaloneEnrollment, loadEnrollableCourse } from "../lib/standaloneEnrollment";
 
 const router: IRouter = Router();
 
@@ -97,6 +99,8 @@ function formatApplication(a: Record<string, unknown>) {
     createdAt: a.created_at,
     updatedAt: a.updated_at,
     programId: a.program_id ?? null,
+    kind: (a.kind as string | undefined) ?? "application",
+    enrollCourseId: (a.enroll_course_id as string | null | undefined) ?? null,
     ...formatFee(a),
   };
 }
@@ -360,50 +364,35 @@ async function storeApplication(
     studentName = guestName(application) || studentName;
   }
 
-  await notifySchoolOfApplication(p.schoolId, studentName);
+  await notifySchoolOfApplication(p.schoolId, studentName, application as Record<string, unknown>, p);
   return { ok: true, application: application as Record<string, unknown> };
 }
 
-/** In-app notification + email to the school's admin about a new application. */
-async function notifySchoolOfApplication(schoolId: string, studentName: string): Promise<void> {
-  // 5. Find the school admin to notify
-  const { data: adminProfile } = await supabaseAdmin
-    .from("profiles")
-    .select("id, email")
-    .eq("school_id", schoolId)
-    .eq("role", "admin")
-    .limit(1)
-    .single();
-
-  // 6. Create in-app notification for school admin
-  if (adminProfile?.id) {
-    const adminLocale = await recipientLocale(adminProfile.id as string);
-    await supabaseAdmin.from("notifications").insert({
-      user_id: adminProfile.id,
-      title: t(adminLocale, "notifications.application_received.title"),
-      body: t(adminLocale, "notifications.application_received.body", { name: studentName }),
-      is_read: false,
-    });
-
-    // 7. Send email notification to admin
-    if (adminProfile.email) {
-      const { data: school } = await supabaseAdmin
-        .from("schools")
-        .select("name")
-        .eq("id", schoolId)
-        .single();
-
-      sendApplicationStatusUpdate({
-        to: adminProfile.email,
-        studentName,
-        schoolName: school?.name ?? t(adminLocale, "notifications.common.your_school"),
-        status: "submitted",
-        locale: adminLocale,
-      }).catch((err) =>
-        console.error("[applications] Failed to send admin email notification:", err)
-      );
-    }
+/**
+ * In-app notification + email about a new application to every admin of the
+ * school and its owner (lib/admissionsAlerts.ts), in their language, in an
+ * admin's words, with a link to the application in Admissions. It used to
+ * reach one admin only, in the applicant's wording ("Your application has
+ * been updated").
+ */
+async function notifySchoolOfApplication(schoolId: string, studentName: string, application: Record<string, unknown>, p: PreparedSubmission): Promise<void> {
+  let what: string | null = null;
+  if (p.chosenProgramId) {
+    const { data: program } = await supabaseAdmin.from("programs").select("name").eq("id", p.chosenProgramId).eq("school_id", schoolId).maybeSingle();
+    what = (program?.name as string | undefined) ?? null;
   }
+  if (!what && p.courseIds.length) {
+    const { data: courses } = await supabaseAdmin.from("courses").select("title").eq("school_id", schoolId).in("id", p.courseIds.slice(0, 10));
+    what = (courses ?? []).map((c) => c.title as string).filter(Boolean).join(", ") || null;
+  }
+  await alertAdmissions({
+    schoolId,
+    applicationId: application.id as string,
+    type: "application_received",
+    titleKey: "notifications.admissions_application.title",
+    bodyKey: what ? "notifications.admissions_application.body" : "notifications.admissions_application.body_general",
+    params: () => ({ name: studentName, school: p.schoolName ?? "", what: what ?? "" }),
+  });
 }
 
 /** A guest application's applicant name ("" when none). */
@@ -465,18 +454,39 @@ async function openSchool(schoolId: unknown): Promise<{ ok: true; school: { id: 
 }
 
 router.post("/guest-applications/send-code", async (req, res): Promise<void> => {
-  const body = (req.body ?? {}) as { email?: unknown; schoolId?: unknown; locale?: unknown };
+  const body = (req.body ?? {}) as { email?: unknown; schoolId?: unknown; locale?: unknown; purpose?: unknown; courseId?: unknown };
   const email = normalizeEmail(body.email);
   if (!email) {
     res.status(400).json({ code: "invalid_email", error: "Enter a valid email address." });
     return;
   }
-  const opened = await openSchool(body.schoolId);
-  if (!opened.ok) {
-    res.status(opened.status).json(opened.body);
-    return;
+  // Enrolling in a stand-alone course (standalone-enrollment.sql): the code
+  // is for that course's school, whether or not it takes applications.
+  const enrolling = body.purpose === "enroll";
+  let school: { id: string; name: string; default_locale: string | null };
+  if (enrolling) {
+    if (!(await hasStandaloneEnrollment())) {
+      res.status(503).json({ code: "enrollment_unavailable", error: "Enrolling from the school page isn't set up on this platform yet. Ask the school to enroll you." });
+      return;
+    }
+    const course = await loadEnrollableCourse(body.courseId);
+    if (!course.ok) {
+      res.status(course.status).json(course.body);
+      return;
+    }
+    if (typeof body.schoolId === "string" && body.schoolId && body.schoolId !== course.course.schoolId) {
+      res.status(404).json({ code: "course_not_found", error: "Course not found" });
+      return;
+    }
+    school = { id: course.course.schoolId, name: course.course.schoolName, default_locale: course.course.schoolLocale };
+  } else {
+    const opened = await openSchool(body.schoolId);
+    if (!opened.ok) {
+      res.status(opened.status).json(opened.body);
+      return;
+    }
+    school = opened.school;
   }
-  const school = opened.school;
 
   // Per email: one code a minute, a few an hour (across every school).
   const hourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
@@ -524,7 +534,7 @@ router.post("/guest-applications/send-code", async (req, res): Promise<void> => 
 
   const locale = isLocale(body.locale) ? body.locale : toLocale(school.default_locale);
   try {
-    await sendApplicationCodeEmail({ to: email, code, schoolName: school.name, expiresInMinutes: GUEST_CODE_TTL_MINUTES, locale });
+    await sendApplicationCodeEmail({ to: email, code, schoolName: school.name, expiresInMinutes: GUEST_CODE_TTL_MINUTES, locale, purpose: enrolling ? "enroll" : "apply" });
   } catch (err) {
     // Nothing usable was sent: drop the code so it doesn't count against them.
     await supabaseAdmin.from("application_email_codes").delete().eq("id", row.id as string);
@@ -775,6 +785,9 @@ router.get(
             answers: formAnswers(r),
             applicantMessage: (r.applicant_message as string | null | undefined) ?? null,
             courseTitles,
+            // A stand-alone course enrollment (standalone-enrollment.sql), not an application.
+            kind: (r.kind as string | undefined) ?? "application",
+            enrollCourseId: (r.enroll_course_id as string | null | undefined) ?? null,
             programName:
               (r.program_id ? programNameById.get(r.program_id as string) : null) ??
               // A permanently deleted program leaves its name behind (program-soft-delete.sql).
@@ -806,6 +819,8 @@ router.get(
         createdAt: a.created_at,
         updatedAt: a.updated_at,
         programId: a.program_id ?? null,
+        kind: (a.kind as string | undefined) ?? "application",
+        enrollCourseId: (a.enroll_course_id as string | null | undefined) ?? null,
         feeStatus: (a.fee_status as string | undefined) ?? "not_required",
         feeAmountCents: a.fee_amount_cents ?? null,
         feeCurrency: a.fee_currency ?? null,
@@ -865,6 +880,13 @@ router.patch(
     // auto-enrolls the applicant and rewrites their profile's school_id.
     if (req.userRole !== "super_admin" && existing.school_id !== req.schoolId) {
       res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+
+    // A stand-alone course enrollment has no review: Approve enrols (paid,
+    // free, or with the fee waived here), Decline closes it.
+    if (existing.kind === "enrollment") {
+      await changeEnrollmentStatus(req, res, existing as Record<string, unknown>, { status, rejectionReason, waiveFee, waiverReason });
       return;
     }
 
@@ -1099,6 +1121,75 @@ router.patch(
     res.json(formatApplication(updated!));
   }
 );
+
+/** PATCH /applications/:id/status for a stand-alone course enrollment (standalone-enrollment.sql). */
+async function changeEnrollmentStatus(
+  req: AuthenticatedRequest,
+  res: Response,
+  existing: Record<string, unknown>,
+  body: { status: string; rejectionReason?: string; waiveFee?: boolean; waiverReason?: string },
+): Promise<void> {
+  const id = existing.id as string;
+  if (existing.status === "approved") {
+    res.status(409).json({ code: "already_approved", error: "This student is already enrolled. Manage them from the course or Users." });
+    return;
+  }
+  if (body.status === "rejected") {
+    if (existing.status === "rejected") {
+      res.json(formatApplication(existing));
+      return;
+    }
+    const reason = typeof body.rejectionReason === "string" ? body.rejectionReason.trim().slice(0, 1000) || null : null;
+    const declined = await declineEnrollment(existing, reason, req.userId ?? null);
+    if (!declined) {
+      res.status(409).json({ error: "This enrollment changed while you were working on it. Refresh and try again." });
+      return;
+    }
+    res.json({ ...formatApplication(declined), enrollment: await describeEnrollment(declined) });
+    return;
+  }
+  if (body.status !== "approved") {
+    res.status(409).json({ code: "enrollment_status", error: "An enrollment is either enrolled or declined; it has no review steps." });
+    return;
+  }
+  if (existing.status === "rejected") {
+    res.status(409).json({ code: "enrollment_declined", error: "This enrollment was declined. The person can enroll again from the school page." });
+    return;
+  }
+  if (existing.fee_status === "awaiting_payment") {
+    if (!body.waiveFee) {
+      res.status(409).json({ code: "fee_unpaid", error: "Nothing has been paid for this enrollment yet. Wait for the payment, mark a Zelle payment received, or enroll them without payment." });
+      return;
+    }
+    const { data: waived } = await supabaseAdmin
+      .from("student_applications")
+      .update({ fee_status: "waived", fee_waived_by: req.userId, fee_waived_at: new Date().toISOString(), fee_waiver_reason: body.waiverReason?.trim().slice(0, 500) || null })
+      .eq("id", id)
+      .eq("fee_status", "awaiting_payment")
+      .select("id")
+      .maybeSingle();
+    if (!waived) {
+      const { data: cur } = await supabaseAdmin.from("student_applications").select("fee_status").eq("id", id).maybeSingle();
+      if (cur?.fee_status === "awaiting_payment") {
+        res.status(409).json({ error: "This enrollment changed while you were working on it. Refresh and try again." });
+        return;
+      }
+      // Paid meanwhile: enrol as paid.
+    }
+  }
+  const done = await completeEnrollment(id, { actorId: req.userId ?? null });
+  if (done.outcome === "blocked" || done.outcome === "error") {
+    res.status(done.status).json({ code: done.code, error: done.error });
+    return;
+  }
+  const { data: fresh } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).single();
+  res.json({
+    ...formatApplication(fresh ?? existing),
+    alreadyApproved: done.outcome === "already_enrolled",
+    enrollment: await describeEnrollment((fresh as Record<string, unknown> | null) ?? existing),
+    congratsEmail: done.outcome === "enrolled" ? { status: done.email.status, accountKind: done.email.accountKind, ...(done.email.error ? { error: done.email.error } : {}) } : null,
+  });
+}
 
 /**
  * After a guest application's approval was claimed: the account for its

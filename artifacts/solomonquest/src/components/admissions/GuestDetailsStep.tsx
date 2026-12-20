@@ -73,6 +73,7 @@ export function GuestDetailsStep({
   onChange,
   onContinue,
   signInHref,
+  enrollCourseId,
 }: {
   schoolId: string;
   schoolName: string;
@@ -80,7 +81,10 @@ export function GuestDetailsStep({
   onChange: (v: GuestIdentity) => void;
   onContinue: () => void;
   signInHref: string;
+  /** Enrolling in this stand-alone course (no application): the code says so, and the account is made on enrolling. */
+  enrollCourseId?: string;
 }) {
+  const enrolling = !!enrollCourseId;
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [expiresIn, setExpiresIn] = useState(15);
   const [code, setCode] = useState("");
@@ -113,7 +117,7 @@ export function GuestDetailsStep({
     setBusy("send");
     setError(null);
     try {
-      const r = await post("/guest-applications/send-code", { email, schoolId, locale: getLocale() });
+      const r = await post("/guest-applications/send-code", enrolling ? { email, schoolId, locale: getLocale(), purpose: "enroll", courseId: enrollCourseId } : { email, schoolId, locale: getLocale() });
       if (!r.ok) {
         setError(guestErrorText(r.status, r.body as ServerError));
         if (r.body.code === "code_cooldown" && sentTo === email) setResendAt(Date.now() + Number(r.body.retryAfterSeconds ?? 60) * 1000);
@@ -158,7 +162,7 @@ export function GuestDetailsStep({
     <div className="space-y-6" data-testid="guest-details">
       <div>
         <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">{t("schoolSite.guest.title")}</h2>
-        <p className="text-muted-foreground text-sm">{t("schoolSite.guest.lead", { school: schoolName })}</p>
+        <p className="text-muted-foreground text-sm">{t(enrolling ? "schoolSite.enroll.detailsLead" : "schoolSite.guest.lead", { school: schoolName })}</p>
       </div>
 
       <Card>
@@ -192,7 +196,7 @@ export function GuestDetailsStep({
               <ShieldCheck className="h-5 w-5 shrink-0 text-success" aria-hidden="true" />
               <div className="min-w-0 text-sm">
                 <p className="font-semibold text-success">{t("schoolSite.guest.verified")}</p>
-                <p className="text-foreground [overflow-wrap:anywhere]">{t("schoolSite.guest.verifiedBody", { email: value.verification!.email })}</p>
+                <p className="text-foreground [overflow-wrap:anywhere]">{t(enrolling ? "schoolSite.enroll.verifiedBody" : "schoolSite.guest.verifiedBody", { email: value.verification!.email })}</p>
               </div>
             </div>
           ) : codeStage ? (
@@ -253,13 +257,13 @@ export function GuestDetailsStep({
               {error}
             </p>
           )}
-          <p className="text-xs text-muted-foreground">{t("schoolSite.guest.noAccount", { school: schoolName })}</p>
+          <p className="text-xs text-muted-foreground">{t(enrolling ? "schoolSite.enroll.noAccount" : "schoolSite.guest.noAccount", { school: schoolName })}</p>
         </CardContent>
       </Card>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between pt-2">
         <p className="text-sm text-muted-foreground">
-          {rich(t("schoolSite.guest.haveAccount"), {
+          {rich(t(enrolling ? "schoolSite.enroll.haveAccount" : "schoolSite.guest.haveAccount"), {
             link: (s) => (
               <Link href={signInHref} className="font-medium text-primary underline-offset-4 hover:underline">
                 {s}

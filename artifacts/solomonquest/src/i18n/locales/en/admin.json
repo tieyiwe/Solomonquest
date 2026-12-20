@@ -275,6 +275,27 @@
       "done": "Application fee marked as paid",
       "failed": "Could not record the payment",
       "guestHint": "This applicant has no account yet, so they can't report a Zelle payment here. Look for the reference {{reference}} in the memo."
+    },
+    "enrollment": {
+      "badge": "Course enrollment",
+      "enrolled": "Enrolled",
+      "declined": "Declined",
+      "waiting": "Waiting for payment",
+      "notEnrolledYet": "Paid, not enrolled yet",
+      "course": "Course",
+      "explain": "Enrolled from the school's page: no review. They're enrolled as soon as it's paid.",
+      "due": "To pay to enroll",
+      "withoutPayment": "Enroll without payment",
+      "enrollNow": "Enroll now",
+      "decline": "Decline",
+      "refundHint": "They have paid: if you decline, refund them from your Stripe dashboard or bank.",
+      "enrolledHint": "The payment is on their Tuition page; manage them from the course or Users.",
+      "enrolledToast": "Enrolled",
+      "declinedToast": "Enrollment declined",
+      "receivedDone": "Payment recorded: enrolled",
+      "detailsTitle": "Enrollment details",
+      "noAccountYet": "No account yet: one is made when they're enrolled",
+      "notPaidYet": "Not paid yet. They can pay from their status link. You can also enroll them without payment."
     }
   },
   "analytics": {
@@ -940,7 +961,27 @@
     "tuitionFromProgram": "This course is part of the program {{program}}. Its students are charged the program's tuition once, so the course has no price of its own.",
     "tuitionFromProgramUnnamed": "This course is part of a program. Its students are charged the program's tuition once, so the course has no price of its own.",
     "ownPriceUnused": "A price of {{amount}} was saved on this course earlier. It is not charged: students pay the program's tuition.",
-    "setProgramPrice": "Set the program's price"
+    "setProgramPrice": "Set the program's price",
+    "enrollPricing": {
+      "question": "How do people pay to enroll?",
+      "free": "Free",
+      "freeBody": "Anyone can enroll at once from your school's page.",
+      "price": "One price",
+      "priceBody": "They pay the whole price to enroll.",
+      "fee": "Enrollment fee + the rest later",
+      "feeBody": "A fee secures the seat; the rest of the tuition is paid later in installments or flexibly.",
+      "priceLabel": "Price ({{currency}})",
+      "feeLabel": "Enrollment fee ({{currency}})",
+      "restLabel": "Rest of the tuition ({{currency}})",
+      "feeOnce": "The enrollment fee is your school's registration fee for this course: a student pays it once per school.",
+      "needPrice": "Enter the price.",
+      "needFee": "Enter the enrollment fee.",
+      "needRest": "Enter the rest of the tuition (0 if there is none).",
+      "saveFailed": "The course was created, but its price couldn't be saved. Set it in Tuition.",
+      "adminOnly": "An admin sets how people pay for this course (Tuition).",
+      "saveFailedDraft": "The course was created as a draft because its price couldn't be saved. Set the price in Tuition, then publish it.",
+      "publishFailed": "The course and its price were saved, but it couldn't be published. Publish it from the course list."
+    }
   },
   "danger": {
     "areYouSure": "Are you absolutely sure?",

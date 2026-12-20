@@ -309,6 +309,31 @@
         { "q": "Alguém precisa de uma vaga mas não se inscreveu on-line, ou as inscrições estão fechadas.", "a": "Envie um convite de aluno em vez disso: Admissões tem o link em \"Vai admitir alguém que não se inscreveu on-line?\"." }
       ]
     },
+    "admin-standalone-enrollment": {
+      "title": "Permita matrículas em um curso avulso pela página da escola",
+      "summary": "Defina um curso avulso como Gratuito, Preço único ou uma taxa de matrícula com o restante depois. As pessoas se matriculam sozinhas; você confirma pagamentos por Zelle e cuida das recusas em Admissões.",
+      "before": [
+        "Você está conectado como administrador da escola.",
+        "Para receber pagamentos: Stripe conectado ou Zelle ativado."
+      ],
+      "steps": [
+        { "action": "Toque em Criar curso, escolha Curso avulso e preencha o título, o professor e o período.", "where": "Cursos > Criar curso" },
+        { "action": "Em Como as pessoas pagam para se matricular?, escolha Gratuito, Preço único (informe o preço) ou Taxa de matrícula + o restante depois (informe a taxa e o restante da mensalidade, depois um número fixo de parcelas ou flexível).", "tip": "A taxa de matrícula é a taxa de inscrição do curso: o aluno paga uma vez por escola." },
+        { "action": "Ative Publicado e toque em Criar curso. O curso aparece na página da escola em Cursos em que você pode se matricular, com o preço e um botão Matricular-se." },
+        { "action": "Sempre que alguém se matricula ou pede matrícula, você e o dono da escola recebem um e-mail e uma notificação. Abra para ver a matrícula em Admissões, marcada como Matrícula em curso.", "where": "Admissões" },
+        { "action": "Para um pagamento por Zelle: quando chegar ao banco, abra a matrícula, toque em Marcar pagamento Zelle como recebido, confira a referência e toque em Pagamento recebido. O aluno é matriculado e recebe um e-mail.", "warning": "Confira o banco antes: marcar como recebido matricula o aluno e registra o pagamento." },
+        { "action": "Para deixar alguém entrar sem pagar, toque em Matricular sem pagamento. Para recusar um pedido, toque em Recusar: a pessoa recebe um e-mail.", "tip": "Recusar não reembolsa o que já foi pago: reembolse pelo painel do Stripe ou pelo banco." }
+      ],
+      "done": [
+        "A página da escola lista o curso em Cursos em que você pode se matricular, com o preço certo.",
+        "Uma matrícula de teste aparece em Admissões com o selo Matrícula em curso, e o aluno vê só esse curso."
+      ],
+      "problems": [
+        { "q": "O curso não aparece na página da escola.", "a": "Só cursos avulsos publicados são listados. Cursos de um programa aparecem com Candidatar-se." },
+        { "q": "Todos os cursos aparecem como Gratuito.", "a": "As mensalidades não estão ativadas na sua escola (peça ao administrador da plataforma) ou o curso ainda não tem preço: defina-o em Mensalidades > Preços." },
+        { "q": "Alguém pagou duas vezes.", "a": "O segundo pagamento fica como crédito na página de Mensalidades da pessoa e você recebe uma notificação. Reembolse pelo painel do Stripe se ela quiser o dinheiro de volta." }
+      ]
+    },
     "admin-tuition-fees": {
       "title": "Defina a mensalidade e a taxa de matrícula",
       "summary": "Decida quanto custa cada programa e curso avulso e se os novos alunos pagam uma taxa de matrícula única. As cobranças passam a ser criadas automaticamente.",

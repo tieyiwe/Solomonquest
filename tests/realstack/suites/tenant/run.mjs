@@ -277,7 +277,7 @@ await check("tenant sweep: Beta's people and the awkward accounts see no Alpha d
   const ids = { courses: "cA", assignments: a.id, submissions: sub.id, "forum/topics": t.id, "chat/channels": ch.id, "chat/messages": msg.id, notes: n.id, programs: prog.id,
     announcements: ann.id, users: "s1", students: "s1", receipts: le.entry.id, schools: "sA" };
   const routes = fs.readFileSync(path.join(HERE, "../../routes.txt"), "utf8").trim().split("\n")
-    .map((l) => l.split(":").slice(1).join(":")).filter((l) => l.startsWith("GET ") && l.trim() !== "GET /schools" && !/super-admin|\/public|verify|by-domain|slug|admissions\/public|application-form|accept\//.test(l));
+    .map((l) => l.split(":").slice(1).join(":")).filter((l) => l.startsWith("GET ") && l.trim() !== "GET /schools" && !/super-admin|\/public|verify|by-domain|slug|admissions\/public|application-form|standalone-courses|accept\//.test(l));
   // Alpha content. Names/ids are left out for pX: s1 IS their child (their own link lists the child's name).
   const content = /SECRETA|Biology|History|adminA@x|tA@x\.test|tA2@x\.test/;
   const people = /"Ada"|"Tom"|"Tia"|s2@x\.test|s3@x\.test|"cA"|"adminA"|"tA"|"s2"/;

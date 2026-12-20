@@ -185,6 +185,38 @@
       "button": "Ver minha inscrição",
       "no_account": "Você ainda não precisa de uma conta. Se for aceito, enviaremos por e-mail um link para criar sua senha e entrar.",
       "private": "Este link é pessoal: quem o tiver pode ver a situação da sua inscrição. Não o compartilhe."
+    },
+    "enroll_code": {
+      "subject": "{{code}} é o seu código para se matricular em {{school}}",
+      "body": "Digite este código na página de matrícula para confirmar seu e-mail e se matricular em {{school}}."
+    },
+    "enrollment_pending": {
+      "subject": "Conclua sua matrícula em {{course}}",
+      "heading": "Quase lá",
+      "body": "Obrigado por se matricular em {{course}} na {{school}}. Pague {{amount}} para garantir sua vaga: você fica matriculado assim que o pagamento chegar.",
+      "status_intro": "A página da sua matrícula mostra como pagar e em que pé está:",
+      "button": "Ver minha matrícula",
+      "private": "Este link é pessoal: quem o tiver pode ver sua matrícula. Não o compartilhe."
+    },
+    "course_enrolled": {
+      "subject": "Você está matriculado em {{course}}",
+      "heading": "Boas-vindas a {{course}}",
+      "body": "Agora você está matriculado em {{course}} na {{school}}.",
+      "set_up": "Crie sua senha para entrar e começar a estudar:",
+      "set_up_button": "Criar minha senha",
+      "sign_in": "Entre com sua conta para começar a estudar:",
+      "sign_in_button": "Ir para meu curso",
+      "expires_one": "Este link vale por {{count}} hora.",
+      "expires_other": "Este link vale por {{count}} horas.",
+      "new_link": "Pedir um novo link",
+      "tuition": "Ainda há valores a pagar por este curso: veja {{link}} para os valores e como pagar.",
+      "tuition_link": "sua página de Mensalidades"
+    },
+    "enrollment_declined": {
+      "subject": "Sua matrícula em {{course}}",
+      "heading": "Matrícula não concluída",
+      "body": "{{school}} não pôde concluir sua matrícula em {{course}}.",
+      "paid": "Você já tinha pago: a escola vai reembolsar você."
     }
   },
   "tuition": {
@@ -572,6 +604,42 @@
         "title": "Alerta de frequência: {{name}}",
         "body": "{{name}} faltou a {{value}} aulas seguidas em {{course}}."
       }
+    },
+    "course_enrolled": {
+      "title": "Você está matriculado em {{course}}",
+      "body": "Boas-vindas à {{school}}. Seu curso está no seu painel.",
+      "body_tuition": "Boas-vindas à {{school}}. Veja na página de Mensalidades o que falta pagar."
+    },
+    "enrollment_pending": {
+      "title": "Pedido de matrícula: {{course}}",
+      "body": "{{name}} pediu matrícula em {{course}} na {{school}} e deve {{amount}} para se matricular. Um pagamento com cartão matricula automaticamente; pagou por Zelle? Abra a matrícula em Admissões e marque o pagamento como recebido."
+    },
+    "enrollment_done": {
+      "title": "Nova matrícula: {{course}}",
+      "body": "{{name}} agora está matriculado em {{course}} na {{school}}.",
+      "body_paid": "{{name}} pagou {{amount}} e agora está matriculado em {{course}} na {{school}}."
+    },
+    "enrollment_extra_payment": {
+      "title": "Chegou um segundo pagamento",
+      "body_credit": "Chegou um segundo pagamento com cartão de {{amount}} para a matrícula de {{name}} em {{course}}, que já estava paga. Ele fica como crédito na conta: reembolse pelo painel do Stripe (referência {{reference}}) se a pessoa não quis pagar duas vezes.",
+      "body_refund": "Chegou um pagamento com cartão de {{amount}} para a matrícula de {{name}} em {{course}}, que não está mais aberta. Reembolse pelo painel do Stripe (referência {{reference}})."
+    },
+    "enrollment_stuck": {
+      "title": "Matrícula paga precisa de você",
+      "body": "{{name}} pagou {{amount}} para se matricular em {{course}}, mas não foi possível matricular: {{reason}} Abra Admissões para matricular ou recusar e reembolsar."
+    },
+    "tuition_overpaid": {
+      "title": "Mensalidade paga duas vezes: {{amount}} de crédito",
+      "body": "{{name}} pagou {{amount}} com cartão por algo que já estava pago (dois pagamentos ao mesmo tempo). O valor foi registrado e fica como crédito para a próxima cobrança; reembolse pelo painel do Stripe (referência {{reference}}) se preferir."
+    },
+    "application_fee_paid_twice": {
+      "title": "Taxa de inscrição paga duas vezes",
+      "body": "Chegou um segundo pagamento com cartão de {{amount}} para uma taxa de inscrição que já estava paga ou dispensada. Reembolse pelo painel do Stripe (referência {{reference}})."
+    },
+    "admissions_application": {
+      "title": "Nova inscrição em {{school}}",
+      "body": "{{name}} se inscreveu em {{what}} na {{school}}. Abra a inscrição em Admissões para analisá-la.",
+      "body_general": "{{name}} se inscreveu na {{school}}. Abra a inscrição em Admissões para analisá-la."
     }
   },
   "zelle": {

@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { SafeImage, sizedImageUrl } from "@/components/common/SafeImage";
-import { Link, useParams } from "wouter";
+import { Link, useLocation, useParams } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { hexToRgb, rgbToHsl, readableOn, hslHex } from "@/lib/schoolTheme";
 import { ProgramPricingSection } from "@/components/admissions/ProgramPricingSection";
+import { StandaloneCoursesSection } from "@/components/public/StandaloneCoursesSection";
+import { fetchStandaloneCourses, type StandaloneList } from "@/lib/standalone";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { SchoolThemeScope } from "@/components/public/SchoolTheme";
 import { Container, Eyebrow, PaperBackdrop, goldCta, quietCta } from "@/components/public/Primitives";
@@ -438,6 +440,9 @@ export default function SchoolPublicPage() {
   const { user } = useAuth();
   const [school, setSchool] = useState<School | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
+  // Stand-alone courses anyone can enroll in from here (standalone-enrollment.sql).
+  const [standalone, setStandalone] = useState<StandaloneList | null>(null);
+  const [, setLocation] = useLocation();
   const [loading, setLoading] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -453,6 +458,7 @@ export default function SchoolPublicPage() {
           return null;
         }
         setSchool(data);
+        void fetchStandaloneCourses(String(data.id)).then(setStandalone);
         return fetch(`/api/courses/public?school_id=${data.id}`);
       })
       .then((r) => (r && r.ok ? r.json() : []))
@@ -544,6 +550,12 @@ export default function SchoolPublicPage() {
   const handleApply = () => {
     window.location.href = `/${slug}/apply`;
   };
+  // A stand-alone course: enroll straight away (no admissions review).
+  const handleEnroll = (courseId: string) => setLocation(`/${slug}/enroll/${courseId}`);
+  // The rest (courses inside a program) are applied to through their program.
+  const standaloneIds = standalone ? new Set(standalone.courses.map((c) => String(c.id))) : null;
+  const programCourses = standaloneIds ? courses.filter((c) => !standaloneIds.has(String(c.id))) : courses;
+  const hasStandalone = (standalone?.courses.length ?? 0) > 0;
 
   // ── Loading ──────────────────────────────────────────────────────────────
   if (loading) {
@@ -607,7 +619,7 @@ export default function SchoolPublicPage() {
   const description = typeof school.description === "string" ? school.description : undefined;
   const navLinks = [
     { href: "#programs", label: t("schoolSite.page.nav.programs") },
-    { href: "#courses", label: t("schoolSite.page.nav.courses") },
+    { href: hasStandalone && programCourses.length === 0 ? "#standalone" : "#courses", label: t("schoolSite.page.nav.courses") },
     { href: "#apply", label: t("schoolSite.page.nav.apply") },
   ];
 
@@ -796,7 +808,7 @@ export default function SchoolPublicPage() {
                     {t("schoolSite.page.applyNow")}
                   </button>
                   <a
-                    href="#courses"
+                    href={hasStandalone && programCourses.length === 0 ? "#standalone" : "#courses"}
                     className="inline-flex h-12 items-center justify-center rounded-full border px-8 text-base font-medium transition-colors"
                     style={{ borderColor: "currentColor" }}
                   >
@@ -858,7 +870,18 @@ export default function SchoolPublicPage() {
             />
           )}
 
-          {/* 5. Courses Section */}
+          {/* Stand-alone courses: price and Enroll */}
+          <StandaloneCoursesSection
+            data={standalone}
+            primaryColor={primaryColor}
+            headingFontFamily={headingStack}
+            radiusClass={borderRadiusClass}
+            buttonTextColor={onPrimary}
+            onEnroll={handleEnroll}
+          />
+
+          {/* 5. Courses Section (courses of programs: applied to) */}
+          {!(hasStandalone && programCourses.length === 0) && (
           <section id="courses" className="scroll-mt-20 bg-paper py-20 sm:py-24" aria-labelledby="courses-heading">
             <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
               <SchoolSectionHeading
@@ -868,9 +891,9 @@ export default function SchoolPublicPage() {
                 headingFont={headingStack}
               />
 
-              {courses.length > 0 ? (
+              {programCourses.length > 0 ? (
                 <ul className="flex flex-wrap justify-center gap-5 [&>li]:w-full md:[&>li]:w-[calc(50%-0.625rem)] lg:[&>li]:w-[calc(33.333%-0.834rem)]">
-                  {courses.map((course) => (
+                  {programCourses.map((course) => (
                     <li
                       key={course.id}
                       className={`flex flex-col border border-hairline bg-paper-card ${borderRadiusClass} transition-[box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_50px_-30px_rgba(20,29,51,0.45)]`}
@@ -928,7 +951,7 @@ export default function SchoolPublicPage() {
                           className={`h-11 w-full text-sm font-semibold ${borderRadiusClass} transition-opacity hover:opacity-90 dark:ring-1 dark:ring-white/15`}
                           style={{ background: primaryColor, color: onPrimary }}
                         >
-                          {t("schoolSite.page.enroll")}
+                          {standaloneIds ? t("schoolSite.pricing.apply") : t("schoolSite.page.enroll")}
                           <span className="sr-only"> {t("schoolSite.page.enrollIn", { course: course.title })}</span>
                         </button>
                       </div>
@@ -946,6 +969,7 @@ export default function SchoolPublicPage() {
               )}
             </div>
           </section>
+          )}
 
           {/* 6. Features Section */}
           {features.length > 0 && (

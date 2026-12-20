@@ -7,7 +7,7 @@ import { invalidateCachedProfile } from "./profileCache";
 import { isFeatureEnabled } from "./featureFlags";
 import { escapeHtml, sendEmailOrThrow } from "./email";
 import { logPlatformAction } from "./auditLog";
-import { recipientLocale, recipientLocales, t } from "../i18n";
+import { formatMoneyL, recipientLocale, recipientLocales, t } from "../i18n";
 import { renderAdmissionEmail, type RenderedEmail } from "./admissionEmail";
 import {
   applyProgramOverride,
@@ -21,6 +21,7 @@ import {
 import { ensureProgramTuitionPayment, isFlexiblePlan, type EnsureTuitionResult, type PlanRow, type TuitionRepo } from "./programTuition";
 import { ensureRegistrationCharge } from "./enrollmentCharges";
 import { syncStudentStatuses } from "./tuitionLedger";
+import { alertAdmissions } from "./admissionsAlerts";
 
 /**
  * Database-side admissions work: what happens when an application is
@@ -660,6 +661,9 @@ export async function ensureTuitionForApplication(app: Record<string, unknown>):
 
 // ─── Application fee webhook ────────────────────────────────────────────────
 
+/** Second application-fee payments the school was already told about (per instance). */
+const secondFeeNotified = new Set<string>();
+
 /**
  * Handles a Checkout Session tagged `type: application_fee`. Returns a short
  * description of what happened (for logs/tests); never throws for a bad or
@@ -674,7 +678,7 @@ export async function handleApplicationFeeSession(
 
   const { data: application } = await supabaseAdmin
     .from("student_applications")
-    .select("id, school_id, fee_status, fee_amount_cents, fee_currency")
+    .select("id, school_id, fee_status, fee_amount_cents, fee_currency, fee_stripe_payment_intent_id")
     .eq("id", applicationId)
     .maybeSingle();
 
@@ -698,6 +702,24 @@ export async function handleApplicationFeeSession(
 
   if (decision.action !== "mark_paid") {
     logger.warn({ applicationId, sessionId: session.id, reason: decision.reason }, "[stripe] application fee session ignored");
+    // A real second payment (two tabs, or paid by Zelle meanwhile), not a
+    // retried event: the money was taken, so the school must refund it.
+    const pi = (typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id) ?? session.id;
+    const secondPayment =
+      application && schoolId && session.payment_status === "paid" && eventAccount && eventAccount === school?.stripe_connect_account_id &&
+      (application.fee_status === "paid" || application.fee_status === "waived") && application.fee_stripe_payment_intent_id !== pi;
+    if (secondPayment && typeof session.amount_total === "number" && !secondFeeNotified.has(pi)) {
+      secondFeeNotified.add(pi);
+      void alertAdmissions({
+        schoolId: schoolId!,
+        applicationId,
+        type: "application_fee_paid_twice",
+        titleKey: "notifications.application_fee_paid_twice.title",
+        bodyKey: "notifications.application_fee_paid_twice.body",
+        params: (locale) => ({ amount: formatMoneyL(session.amount_total as number, (session.currency as string | null) ?? "usd", locale), reference: pi }),
+      });
+      return "ignored: second payment, admins told to refund";
+    }
     return `ignored: ${decision.reason}`;
   }
 

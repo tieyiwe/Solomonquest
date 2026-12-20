@@ -378,17 +378,21 @@ export interface ApplicationCodeParams {
   code: string;
   schoolName: string;
   expiresInMinutes: number;
+  /** "enroll": the code is for enrolling in a stand-alone course (standalone-enrollment.sql). */
+  purpose?: 'apply' | 'enroll';
 }
 
 /** The 6-digit code that confirms a guest applicant's email. Throws when it can't be sent. */
-export async function sendApplicationCodeEmail({ to, code, schoolName, expiresInMinutes, locale: l = DEFAULT_LOCALE }: ApplicationCodeParams): Promise<void> {
+export async function sendApplicationCodeEmail({ to, code, schoolName, expiresInMinutes, purpose = 'apply', locale: l = DEFAULT_LOCALE }: ApplicationCodeParams): Promise<void> {
   const tr = getTransporter();
   if (!tr) throw new Error("Email is not set up on this platform (SMTP is not configured)");
-  const subject = t(l, 'email.apply_code.subject', { code, school: schoolName });
+  const subjectKey = purpose === 'enroll' ? 'email.enroll_code.subject' : 'email.apply_code.subject';
+  const bodyKey = purpose === 'enroll' ? 'email.enroll_code.body' : 'email.apply_code.body';
+  const subject = t(l, subjectKey, { code, school: schoolName });
   const school = escapeHtml(schoolName);
   const body = `
     ${heading(t(l, 'email.apply_code.heading'))}
-    ${paragraph(t(l, 'email.apply_code.body', { school: strong(school) }))}
+    ${paragraph(t(l, bodyKey, { school: strong(school) }))}
     <div style="margin:24px 0;text-align:center;">
       <span style="display:inline-block;padding:14px 28px;background:#f4f1ea;border:1px solid #e4dccb;border-radius:8px;font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:bold;letter-spacing:8px;color:${PRIMARY};">${escapeHtml(code)}</span>
     </div>
@@ -398,7 +402,7 @@ export async function sendApplicationCodeEmail({ to, code, schoolName, expiresIn
   const text = [
     t(l, 'email.apply_code.heading'),
     '',
-    t(l, 'email.apply_code.body', { school: schoolName }),
+    t(l, bodyKey, { school: schoolName }),
     '',
     code,
     '',
@@ -433,6 +437,110 @@ export async function sendApplicationReceivedEmail({ to, studentName, schoolName
     <div style="margin-top:20px;padding:14px 16px;background:#fff8e1;border-left:4px solid #f59e0b;border-radius:0 4px 4px 0;">
       <p style="margin:0;color:#444444;font-size:13px;">${t(l, 'email.application_received.private')}</p>
     </div>
+  `;
+  await send(to, subject, baseLayout(subject, body, { locale: l, headerTitle: school }));
+}
+
+// ─── 3c. Enrolling in a stand-alone course (standalone-enrollment.sql) ──────
+
+export interface EnrollmentPendingParams {
+  locale?: Locale;
+  to: string;
+  studentName: string;
+  schoolName: string;
+  courseTitle: string;
+  /** What is due to enroll, formatted ("$25.00"). */
+  amount: string;
+  statusUrl: string;
+}
+
+/** "Pay X to finish enrolling" with the private status link (guests). */
+export async function sendEnrollmentPendingEmail({ to, studentName, schoolName, courseTitle, amount, statusUrl, locale: l = DEFAULT_LOCALE }: EnrollmentPendingParams): Promise<void> {
+  const subject = t(l, 'email.enrollment_pending.subject', { course: courseTitle });
+  const school = escapeHtml(schoolName);
+  const course = escapeHtml(courseTitle);
+  const body = `
+    ${heading(t(l, 'email.enrollment_pending.heading'))}
+    ${paragraph(greeting(l, studentName ? escapeHtml(studentName) : null))}
+    ${paragraph(t(l, 'email.enrollment_pending.body', { course: strong(course), school: strong(school), amount: strong(escapeHtml(amount)) }))}
+    ${paragraph(t(l, 'email.enrollment_pending.status_intro'))}
+    <div style="text-align:center;margin-bottom:20px;">${button(escapeHtml(statusUrl), t(l, 'email.enrollment_pending.button'))}</div>
+    <div style="margin-top:20px;padding:14px 16px;background:#fff8e1;border-left:4px solid #f59e0b;border-radius:0 4px 4px 0;">
+      <p style="margin:0;color:#444444;font-size:13px;">${t(l, 'email.enrollment_pending.private')}</p>
+    </div>
+  `;
+  await send(to, subject, baseLayout(subject, body, { locale: l, headerTitle: school }));
+}
+
+export interface CourseEnrolledParams {
+  locale?: Locale;
+  to: string;
+  studentName: string;
+  schoolName: string;
+  courseTitle: string;
+  /** Set-up link (choose a password) for a new account, else the sign-in page. */
+  accountUrl: string;
+  accountKind: 'sign_in' | 'set_up';
+  fallbackUrl?: string | null;
+  expiresInHours?: number | null;
+  /** The Tuition page, when something is still to pay. */
+  tuitionUrl?: string | null;
+  newAccount?: boolean;
+}
+
+/** "You're enrolled": the account step and, when owed, the Tuition page. Throws when it can't be sent. */
+export async function sendCourseEnrolledEmail(p: CourseEnrolledParams): Promise<void> {
+  const l = p.locale ?? DEFAULT_LOCALE;
+  const tr = getTransporter();
+  if (!tr) throw new Error('Email is not set up on this platform (SMTP is not configured)');
+  const subject = t(l, 'email.course_enrolled.subject', { course: p.courseTitle });
+  const school = escapeHtml(p.schoolName);
+  const course = escapeHtml(p.courseTitle);
+  const setUp = p.accountKind === 'set_up';
+  const body = `
+    ${heading(t(l, 'email.course_enrolled.heading', { course }))}
+    ${paragraph(greeting(l, p.studentName ? escapeHtml(p.studentName) : null))}
+    ${paragraph(t(l, 'email.course_enrolled.body', { course: strong(course), school: strong(school) }))}
+    ${paragraph(t(l, setUp ? 'email.course_enrolled.set_up' : 'email.course_enrolled.sign_in'))}
+    <div style="text-align:center;margin-bottom:16px;">${button(escapeHtml(p.accountUrl), t(l, setUp ? 'email.course_enrolled.set_up_button' : 'email.course_enrolled.sign_in_button'))}</div>
+    ${setUp && p.fallbackUrl ? paragraph(`<span style="color:#666666;font-size:13px;">${t(l, 'email.course_enrolled.expires', { count: p.expiresInHours ?? 1 })} <a href="${escapeHtml(p.fallbackUrl)}">${t(l, 'email.course_enrolled.new_link')}</a></span>`) : ''}
+    ${p.tuitionUrl ? paragraph(t(l, 'email.course_enrolled.tuition', { link: `<a href="${escapeHtml(p.tuitionUrl)}">${t(l, 'email.course_enrolled.tuition_link')}</a>` })) : ''}
+  `;
+  const text = [
+    t(l, 'email.course_enrolled.heading', { course: p.courseTitle }),
+    '',
+    t(l, 'email.course_enrolled.body', { course: p.courseTitle, school: p.schoolName }),
+    t(l, setUp ? 'email.course_enrolled.set_up' : 'email.course_enrolled.sign_in'),
+    p.accountUrl,
+    ...(p.tuitionUrl ? ['', p.tuitionUrl] : []),
+  ].join('\n');
+  await tr.sendMail({ from: FROM, to: p.to, subject, html: baseLayout(subject, body, { locale: l, headerTitle: school, confetti: true }), text });
+}
+
+export interface EnrollmentDeclinedParams {
+  locale?: Locale;
+  to: string;
+  studentName: string;
+  schoolName: string;
+  courseTitle: string;
+  reason?: string | null;
+  /** They had paid: the school refunds it. */
+  paid?: boolean;
+  statusUrl?: string | null;
+}
+
+export async function sendEnrollmentDeclinedEmail({ to, studentName, schoolName, courseTitle, reason, paid, statusUrl, locale: l = DEFAULT_LOCALE }: EnrollmentDeclinedParams): Promise<void> {
+  const subject = t(l, 'email.enrollment_declined.subject', { course: courseTitle });
+  const school = escapeHtml(schoolName);
+  const course = escapeHtml(courseTitle);
+  const body = `
+    ${heading(t(l, 'email.enrollment_declined.heading'))}
+    ${paragraph(greeting(l, studentName ? escapeHtml(studentName) : null))}
+    ${paragraph(t(l, 'email.enrollment_declined.body', { course: strong(course), school: strong(school) }))}
+    ${reason ? `<div style="margin:16px 0;padding:16px;background:#fff3f3;border-left:4px solid #ef4444;border-radius:0 4px 4px 0;"><p style="margin:0;color:#666666;font-size:13px;font-weight:bold;">${t(l, 'email.application.reason')}</p><p style="margin:6px 0 0;color:#444444;font-size:14px;">${escapeHtml(reason)}</p></div>` : ''}
+    ${paid ? paragraph(t(l, 'email.enrollment_declined.paid')) : ''}
+    ${statusUrl ? `<div style="text-align:center;margin-bottom:16px;">${button(escapeHtml(statusUrl), t(l, 'email.enrollment_pending.button'))}</div>` : ''}
+    ${paragraph(t(l, 'email.application.questions'))}
   `;
   await send(to, subject, baseLayout(subject, body, { locale: l, headerTitle: school }));
 }

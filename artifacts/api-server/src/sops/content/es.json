@@ -309,6 +309,31 @@
         { "q": "Alguien necesita un lugar pero no se postuló en línea, o las solicitudes están cerradas.", "a": "Envíale una invitación de estudiante: Admisiones la enlaza en \"¿Vas a admitir a alguien que no se postuló en línea?\"." }
       ]
     },
+    "admin-standalone-enrollment": {
+      "title": "Permite matricularse en un curso independiente desde la página de la escuela",
+      "summary": "Pon un curso independiente como Gratis, Precio único o una cuota de matrícula con el resto después. La gente se matricula sola; tú confirmas los pagos por Zelle y gestionas los rechazos en Admisiones.",
+      "before": [
+        "Has iniciado sesión como administrador de la escuela.",
+        "Para cobrar: Stripe conectado, o Zelle activado."
+      ],
+      "steps": [
+        { "action": "Toca Crear curso, elige Curso independiente y completa el título, el profesor y el periodo.", "where": "Cursos > Crear curso" },
+        { "action": "En ¿Cómo se paga la matrícula?, elige Gratis, Precio único (escribe el precio) o Cuota de matrícula + el resto después (escribe la cuota y el resto de la colegiatura, luego un número fijo de cuotas o flexible).", "tip": "La cuota de matrícula es la cuota de inscripción del curso: el estudiante la paga una vez por escuela." },
+        { "action": "Activa Publicado y toca Crear curso. El curso aparece en la página de la escuela en Cursos en los que puedes matricularte, con su precio y un botón Matricularme." },
+        { "action": "Cada vez que alguien se matricula o lo pide, tú y el dueño de la escuela reciben un correo y una notificación. Ábrela para ver la matrícula en Admisiones, marcada como Matrícula en curso.", "where": "Admisiones" },
+        { "action": "Para un pago por Zelle: cuando llegue a tu banco, abre la matrícula, toca Marcar pago de Zelle como recibido, revisa la referencia y toca Pago recibido. El estudiante queda matriculado y recibe un correo.", "warning": "Revisa tu banco primero: marcarlo como recibido matricula al estudiante y registra el pago." },
+        { "action": "Para dejar entrar a alguien sin pagar, toca Matricular sin pago. Para rechazar una solicitud, toca Rechazar: recibe un correo.", "tip": "Rechazar no reembolsa lo ya pagado: reembólsalo desde tu panel de Stripe o tu banco." }
+      ],
+      "done": [
+        "La página de la escuela muestra el curso en Cursos en los que puedes matricularte, con el precio correcto.",
+        "Una matrícula de prueba aparece en Admisiones con la etiqueta Matrícula en curso, y el estudiante solo ve ese curso."
+      ],
+      "problems": [
+        { "q": "El curso no aparece en la página de la escuela.", "a": "Solo se listan los cursos independientes publicados. Los cursos de un programa aparecen con Solicitar." },
+        { "q": "Todos los cursos aparecen como gratis.", "a": "Las colegiaturas no están activadas en tu escuela (pídelo al administrador de la plataforma), o el curso aún no tiene precio: ponlo en Colegiaturas > Precios." },
+        { "q": "Alguien pagó dos veces.", "a": "El segundo pago queda como crédito en su página de Colegiaturas y recibes una notificación. Reembólsalo desde tu panel de Stripe si quiere su dinero." }
+      ]
+    },
     "admin-tuition-fees": {
       "title": "Fija la colegiatura y la cuota de inscripción",
       "summary": "Decide cuánto cuesta cada programa y curso independiente y si los estudiantes nuevos pagan una cuota de inscripción única. Los cargos se crean luego automáticamente.",

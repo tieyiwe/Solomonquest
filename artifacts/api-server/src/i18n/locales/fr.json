@@ -185,6 +185,38 @@
       "button": "Voir ma candidature",
       "no_account": "Vous n'avez pas encore besoin de compte. Si vous êtes accepté, nous vous enverrons un lien pour créer votre mot de passe et vous connecter.",
       "private": "Ce lien est personnel : toute personne qui l'a peut voir l'état de votre candidature. Ne le partagez pas."
+    },
+    "enroll_code": {
+      "subject": "{{code}} est votre code pour vous inscrire à {{school}}",
+      "body": "Saisissez ce code sur la page d'inscription pour confirmer votre adresse e-mail et vous inscrire à {{school}}."
+    },
+    "enrollment_pending": {
+      "subject": "Terminez votre inscription à {{course}}",
+      "heading": "Vous y êtes presque",
+      "body": "Merci de vous être inscrit à {{course}} chez {{school}}. Payez {{amount}} pour réserver votre place : vous êtes inscrit dès que le paiement arrive.",
+      "status_intro": "La page de votre inscription explique comment payer et où vous en êtes :",
+      "button": "Voir mon inscription",
+      "private": "Ce lien est personnel : toute personne qui l'a peut voir votre inscription. Ne le partagez pas."
+    },
+    "course_enrolled": {
+      "subject": "Vous êtes inscrit à {{course}}",
+      "heading": "Bienvenue dans {{course}}",
+      "body": "Vous êtes maintenant inscrit à {{course}} chez {{school}}.",
+      "set_up": "Choisissez votre mot de passe pour vous connecter et commencer :",
+      "set_up_button": "Créer mon mot de passe",
+      "sign_in": "Connectez-vous avec votre compte pour commencer :",
+      "sign_in_button": "Aller à mon cours",
+      "expires_one": "Ce lien est valable {{count}} heure.",
+      "expires_other": "Ce lien est valable {{count}} heures.",
+      "new_link": "Obtenir un nouveau lien",
+      "tuition": "Il reste un montant à payer pour ce cours : consultez {{link}} pour les montants et les moyens de paiement.",
+      "tuition_link": "votre page Frais de scolarité"
+    },
+    "enrollment_declined": {
+      "subject": "Votre inscription à {{course}}",
+      "heading": "Inscription non finalisée",
+      "body": "{{school}} n'a pas pu finaliser votre inscription à {{course}}.",
+      "paid": "Vous aviez déjà payé : l'établissement vous remboursera."
     }
   },
   "tuition": {
@@ -572,6 +604,42 @@
         "title": "Alerte d'assiduité : {{name}}",
         "body": "{{name}} a manqué {{value}} séances d'affilée en {{course}}."
       }
+    },
+    "course_enrolled": {
+      "title": "Vous êtes inscrit à {{course}}",
+      "body": "Bienvenue chez {{school}}. Votre cours est sur votre tableau de bord.",
+      "body_tuition": "Bienvenue chez {{school}}. Consultez votre page Frais de scolarité pour ce qu'il reste à payer."
+    },
+    "enrollment_pending": {
+      "title": "Demande d'inscription : {{course}}",
+      "body": "{{name}} a demandé à s'inscrire à {{course}} chez {{school}} et doit {{amount}} pour cela. Un paiement par carte l'inscrit automatiquement ; payé par Zelle ? Ouvrez l'inscription dans Admissions et marquez le paiement comme reçu."
+    },
+    "enrollment_done": {
+      "title": "Nouvelle inscription : {{course}}",
+      "body": "{{name}} est maintenant inscrit à {{course}} chez {{school}}.",
+      "body_paid": "{{name}} a payé {{amount}} et est maintenant inscrit à {{course}} chez {{school}}."
+    },
+    "enrollment_extra_payment": {
+      "title": "Un deuxième paiement est arrivé",
+      "body_credit": "Un deuxième paiement par carte de {{amount}} est arrivé pour l'inscription de {{name}} à {{course}}, déjà payée. Il est gardé comme crédit sur son compte : remboursez-le depuis votre tableau de bord Stripe (référence {{reference}}) s'il ne voulait pas payer deux fois.",
+      "body_refund": "Un paiement par carte de {{amount}} est arrivé pour l'inscription de {{name}} à {{course}}, qui n'est plus ouverte. Remboursez-le depuis votre tableau de bord Stripe (référence {{reference}})."
+    },
+    "enrollment_stuck": {
+      "title": "Une inscription payée attend votre décision",
+      "body": "{{name}} a payé {{amount}} pour s'inscrire à {{course}}, mais l'inscription n'a pas pu se faire : {{reason}} Ouvrez Admissions pour l'inscrire, ou refusez et remboursez."
+    },
+    "tuition_overpaid": {
+      "title": "Frais payés deux fois : {{amount}} de crédit",
+      "body": "{{name}} a payé {{amount}} par carte pour un montant déjà réglé (deux paiements au même moment). Il est enregistré et gardé comme crédit pour sa prochaine facture ; remboursez-le depuis votre tableau de bord Stripe (référence {{reference}}) si vous préférez."
+    },
+    "application_fee_paid_twice": {
+      "title": "Frais de candidature payés deux fois",
+      "body": "Un deuxième paiement par carte de {{amount}} est arrivé pour des frais de candidature déjà payés ou annulés. Remboursez-le depuis votre tableau de bord Stripe (référence {{reference}})."
+    },
+    "admissions_application": {
+      "title": "Nouvelle candidature à {{school}}",
+      "body": "{{name}} a postulé à {{what}} chez {{school}}. Ouvrez la candidature dans Admissions pour l'étudier.",
+      "body_general": "{{name}} a postulé chez {{school}}. Ouvrez la candidature dans Admissions pour l'étudier."
     }
   },
   "zelle": {

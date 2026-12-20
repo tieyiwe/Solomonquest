@@ -39,6 +39,8 @@ import { logPlatformAction } from "../lib/auditLog";
 import { loadZelleSettings, publicZelle } from "../lib/zellePayments";
 import { getSchoolPaymentInfo } from "../lib/tuitionLedger";
 import { GUEST_SETUP_ERROR, applicationReference, guestSetupMissing, isTokenShaped, sha256Hex } from "../lib/guestApplications";
+import { afterEnrollmentFeePaid, completeEnrollment, describeEnrollment, enrollmentLineName, onEnrollmentFeeSession } from "../lib/standaloneEnrollment";
+import { withSingleCheckout } from "../lib/checkoutGuard";
 
 /**
  * Admissions settings and the application-fee flow.
@@ -490,6 +492,9 @@ async function summarize(app: Record<string, unknown>, includeAdminFields: boole
       paidAt: app.fee_paid_at ?? null,
       waivedAt: app.fee_waived_at ?? null,
     },
+    // A stand-alone course enrollment (standalone-enrollment.sql): its course and how it's paid.
+    kind: (app.kind as string | undefined) ?? "application",
+    enrollment: await describeEnrollment(app),
     ...(includeAdminFields
       ? {
           feeWaivedBy: app.fee_waived_by ?? null,
@@ -536,31 +541,47 @@ async function startFeeCheckout(app: Record<string, unknown>, res: Response, url
 
   const amount = app.fee_amount_cents as number;
   const currency = ((app.fee_currency as string) || "usd").toLowerCase();
+  const enrollment = app.kind === "enrollment";
+  const meta: Record<string, string> = { type: "application_fee", applicationId: app.id as string, schoolId: app.school_id as string, ...(enrollment ? { kind: "enrollment" } : {}) };
+  const productName = enrollment ? await enrollmentLineName(app) : `Application fee - ${String(school.name ?? "School").slice(0, 200)}`;
+  const fresh = async () =>
+    ((await supabaseAdmin.from("student_applications").select("fee_status, fee_stripe_session_id, fee_stripe_payment_intent_id").eq("id", app.id as string).maybeSingle()).data ?? {}) as Record<string, unknown>;
   try {
-    const session = await getStripe().checkout.sessions.create(
-      {
-        mode: "payment",
-        line_items: [
+    // One open checkout per fee: a second tab (or a second click after the
+    // first page was left open) closes the earlier one, so it can't be paid
+    // twice; a payment already made there is waited for (lib/checkoutGuard.ts).
+    const made = await withSingleCheckout({
+      lockKey: `fee:${app.id as string}`,
+      stripeAccount: school.stripe_connect_account_id as string,
+      stillDue: async () => (await fresh()).fee_status === "awaiting_payment",
+      currentSessionId: async () => ((await fresh()).fee_stripe_session_id as string | null) ?? null,
+      isRecorded: async (pi) => (await fresh()).fee_stripe_payment_intent_id === pi,
+      create: () =>
+        getStripe().checkout.sessions.create(
           {
-            price_data: {
-              currency,
-              product_data: { name: `Application fee - ${String(school.name ?? "School").slice(0, 200)}` },
-              unit_amount: amount,
-            },
-            quantity: 1,
+            mode: "payment",
+            line_items: [{ price_data: { currency, product_data: { name: productName }, unit_amount: amount }, quantity: 1 }],
+            client_reference_id: app.id as string,
+            metadata: meta,
+            payment_intent_data: { metadata: meta },
+            success_url: urls.success,
+            cancel_url: urls.cancel,
           },
-        ],
-        client_reference_id: app.id as string,
-        metadata: { type: "application_fee", applicationId: app.id as string, schoolId: app.school_id as string },
-        payment_intent_data: {
-          metadata: { type: "application_fee", applicationId: app.id as string, schoolId: app.school_id as string },
-        },
-        success_url: urls.success,
-        cancel_url: urls.cancel,
+          { stripeAccount: school.stripe_connect_account_id as string }
+        ),
+      store: async (session) => {
+        await supabaseAdmin.from("student_applications").update({ fee_stripe_session_id: session.id }).eq("id", app.id as string);
       },
-      { stripeAccount: school.stripe_connect_account_id as string }
-    );
-    await supabaseAdmin.from("student_applications").update({ fee_stripe_session_id: session.id }).eq("id", app.id as string);
+    });
+    if (!made.ok) {
+      res.status(made.code === "nothing_due" ? 400 : 409).json(
+        made.code === "nothing_due"
+          ? { error: "This is already paid." }
+          : { code: "payment_processing", error: "A payment for this is already going through. Refresh this page in a minute." }
+      );
+      return;
+    }
+    const session = made.session;
     res.json({ url: session.url });
   } catch (err: any) {
     logger.error({ err }, "[admissions] failed to start application fee checkout");
@@ -596,6 +617,12 @@ async function confirmFeeCheckout(app: Record<string, unknown>): Promise<string>
   if (!account) return app.fee_status as string;
   try {
     const session = await getStripe().checkout.sessions.retrieve(app.fee_stripe_session_id as string, undefined, { stripeAccount: account });
+    if (app.kind === "enrollment") {
+      // The same path as the webhook: marks it paid once and enrols.
+      await onEnrollmentFeeSession(account, session);
+      const { data: fresh } = await supabaseAdmin.from("student_applications").select("fee_status").eq("id", app.id as string).maybeSingle();
+      return (fresh?.fee_status as string | undefined) ?? (app.fee_status as string);
+    }
     const decision = evaluateApplicationFeeSession({
       eventAccount: account,
       session: {
@@ -731,8 +758,23 @@ router.post("/applications/:id/fee-received", requireAuth, async (req: Authentic
     return;
   }
   if (!updated) {
-    res.status(409).json({ error: "The fee was paid or waived in the meantime. Refresh to see it." });
+    res.status(409).json({
+      error: app.kind === "enrollment"
+        ? "This enrollment was paid (or the payment waived) in the meantime. If Zelle money also arrived, refund it from your bank."
+        : "The fee was paid or waived in the meantime. Refresh to see it.",
+    });
     return;
+  }
+  // An enrollment: the money goes in the ledger and the student is enrolled.
+  let enrollment: Awaited<ReturnType<typeof afterEnrollmentFeePaid>> = null;
+  if (app.kind === "enrollment") {
+    enrollment = await afterEnrollmentFeePaid(app.id as string, {
+      amountCents: Number(app.fee_amount_cents ?? 0),
+      currency: ((app.fee_currency as string | null) ?? "usd").toLowerCase(),
+      method: "zelle",
+      reference: reference ?? applicationReference(app.id as string),
+      recordedBy: req.userId ?? null,
+    }, req.userId ?? null);
   }
   logPlatformAction({
     action: "applications.fee_received",
@@ -742,7 +784,13 @@ router.post("/applications/:id/fee-received", requireAuth, async (req: Authentic
     metadata: { schoolId: app.school_id, method: "zelle", reference },
   });
   const { data: fresh } = await supabaseAdmin.from("student_applications").select("*").eq("id", app.id as string).maybeSingle();
-  res.json(await summarize((fresh as Record<string, unknown> | null) ?? app, true));
+  const summary = await summarize((fresh as Record<string, unknown> | null) ?? app, true);
+  if (enrollment && (enrollment.outcome === "blocked" || enrollment.outcome === "error")) {
+    // Paid, but not enrolled: the admin sees why (and can decline and refund).
+    res.status(409).json({ ...summary, code: enrollment.code, error: enrollment.error });
+    return;
+  }
+  res.json(summary);
 });
 
 // ─── Admin: waive the fee ───────────────────────────────────────────────────
@@ -768,6 +816,18 @@ router.post("/applications/:id/waive-fee", requireAuth, async (req: Authenticate
   }
   if (!data) {
     res.status(409).json({ error: "The fee was paid or waived in the meantime. Refresh to see it." });
+    return;
+  }
+  // An enrollment with nothing left to pay now: enrolled.
+  if (app.kind === "enrollment") {
+    const done = await completeEnrollment(app.id as string, { actorId: req.userId ?? null });
+    const { data: fresh } = await supabaseAdmin.from("student_applications").select("*").eq("id", app.id as string).maybeSingle();
+    const summary = await summarize((fresh as Record<string, unknown> | null) ?? (data as Record<string, unknown>), true);
+    if (done.outcome === "blocked" || done.outcome === "error") {
+      res.status(409).json({ ...summary, code: done.code, error: done.error });
+      return;
+    }
+    res.json(summary);
     return;
   }
   res.json(await summarize(data as Record<string, unknown>, true));

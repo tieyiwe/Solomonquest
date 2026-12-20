@@ -309,6 +309,31 @@
         { "q": "Mtu anahitaji nafasi lakini hakuomba mtandaoni, au maombi yamefungwa.", "a": "Mtumie mwaliko wa mwanafunzi badala yake: Udahili kuna kiungo chake chini ya \"Unamkubali mtu ambaye hakuomba mtandaoni?\"." }
       ]
     },
+    "admin-standalone-enrollment": {
+      "title": "Ruhusu watu wajisajili katika kozi inayojitegemea kupitia ukurasa wa shule",
+      "summary": "Weka kozi inayojitegemea kuwa Bure, Bei moja, au ada ya usajili na kiasi kilichobaki baadaye. Watu wanajisajili wenyewe; wewe unathibitisha malipo ya Zelle na kushughulikia makataa katika Udahili.",
+      "before": [
+        "Umeingia kama msimamizi wa shule.",
+        "Kupokea malipo: Stripe imeunganishwa, au Zelle imewashwa."
+      ],
+      "steps": [
+        { "action": "Gusa Unda kozi, chagua Kozi inayojitegemea na ujaze kichwa, mwalimu na muhula.", "where": "Kozi > Unda kozi" },
+        { "action": "Chini ya Watu wanalipa vipi kujisajili?, chagua Bure, Bei moja (weka bei) au Ada ya usajili + kiasi kilichobaki baadaye (weka ada na ada iliyobaki, kisha idadi maalum ya awamu au huru).", "tip": "Ada ya usajili ni ada ya usajili ya kozi: mwanafunzi anailipa mara moja kwa kila shule." },
+        { "action": "Washa Imechapishwa na uguse Unda kozi. Kozi inaonekana kwenye ukurasa wa shule chini ya Kozi unazoweza kujiunga nazo, na bei yake na kitufe cha Jisajili." },
+        { "action": "Kila mara mtu anapojisajili au kuomba, wewe na mmiliki wa shule mnapata barua pepe na arifa. Ifungue uone usajili katika Udahili, wenye alama Usajili wa kozi.", "where": "Udahili" },
+        { "action": "Kwa malipo ya Zelle: yakifika benki yako, fungua usajili, gusa Weka alama malipo ya Zelle yamepokelewa, angalia rejea na uguse Malipo yamepokelewa. Mwanafunzi anasajiliwa na kutumiwa barua pepe.", "warning": "Angalia benki yako kwanza: kuweka alama kuwa yamepokelewa kunamsajili mwanafunzi na kurekodi malipo." },
+        { "action": "Kumruhusu mtu aingie bila kulipa, gusa Sajili bila malipo. Kukataa ombi, gusa Kataa: atapata barua pepe.", "tip": "Kukataa hakurudishi pesa zilizolipwa: zirudishe kupitia dashibodi yako ya Stripe au benki yako." }
+      ],
+      "done": [
+        "Ukurasa wa shule unaonyesha kozi chini ya Kozi unazoweza kujiunga nazo, na bei sahihi.",
+        "Usajili wa majaribio unaonekana katika Udahili na alama ya Usajili wa kozi, na mwanafunzi anaona kozi hiyo pekee."
+      ],
+      "problems": [
+        { "q": "Kozi haionekani kwenye ukurasa wa shule.", "a": "Ni kozi zinazojitegemea zilizochapishwa pekee zinazoonyeshwa. Kozi za programu zinaonekana na Omba badala yake." },
+        { "q": "Kozi zote zinaonyeshwa kuwa Bure.", "a": "Ada haijawashwa kwa shule yako (muulize msimamizi wa jukwaa), au kozi bado haina bei: iweke katika Ada > Bei." },
+        { "q": "Mtu amelipa mara mbili.", "a": "Malipo ya pili yanahifadhiwa kama salio kwenye ukurasa wake wa Ada na unapata arifa. Yarudishe kupitia dashibodi yako ya Stripe ikiwa anataka pesa zake." }
+      ]
+    },
     "admin-tuition-fees": {
       "title": "Weka ada ya masomo na ada ya usajili",
       "summary": "Amua gharama ya kila programu na kozi inayojitegemea, na kama wanafunzi wapya walipe ada ya usajili ya mara moja. Kisha madeni huundwa yenyewe.",

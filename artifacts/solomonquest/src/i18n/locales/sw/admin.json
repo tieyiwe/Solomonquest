@@ -275,6 +275,27 @@
       "done": "Ada ya maombi imewekwa alama kuwa imelipwa",
       "failed": "Imeshindikana kurekodi malipo",
       "guestHint": "Mwombaji huyu bado hana akaunti, kwa hiyo hawezi kuripoti malipo ya Zelle hapa. Tafuta kumbukumbu {{reference}} kwenye maelezo (memo)."
+    },
+    "enrollment": {
+      "badge": "Usajili wa kozi",
+      "enrolled": "Amesajiliwa",
+      "declined": "Imekataliwa",
+      "waiting": "Inasubiri malipo",
+      "notEnrolledYet": "Imelipwa, bado hajasajiliwa",
+      "course": "Kozi",
+      "explain": "Usajili kupitia ukurasa wa shule: hakuna ukaguzi. Anasajiliwa mara malipo yanapofika.",
+      "due": "Kulipa ili kusajiliwa",
+      "withoutPayment": "Sajili bila malipo",
+      "enrollNow": "Sajili sasa",
+      "decline": "Kataa",
+      "refundHint": "Wamelipa: ukikataa, warudishie pesa kupitia dashibodi yako ya Stripe au benki.",
+      "enrolledHint": "Malipo yako kwenye ukurasa wao wa Ada; wasimamie kupitia kozi au Watumiaji.",
+      "enrolledToast": "Amesajiliwa",
+      "declinedToast": "Usajili umekataliwa",
+      "receivedDone": "Malipo yamerekodiwa: amesajiliwa",
+      "detailsTitle": "Maelezo ya usajili",
+      "noAccountYet": "Bado hana akaunti: inaundwa anaposajiliwa",
+      "notPaidYet": "Bado haijalipwa. Anaweza kulipa kupitia kiungo chake cha hali. Unaweza pia kumsajili bila malipo."
     }
   },
   "analytics": {
@@ -940,7 +961,27 @@
     "tuitionFromProgram": "Kozi hii ni sehemu ya programu {{program}}. Wanafunzi wake hutozwa ada ya programu mara moja, kwa hiyo kozi haina bei yake yenyewe.",
     "tuitionFromProgramUnnamed": "Kozi hii ni sehemu ya programu. Wanafunzi wake hutozwa ada ya programu mara moja, kwa hiyo kozi haina bei yake yenyewe.",
     "ownPriceUnused": "Bei ya {{amount}} ilihifadhiwa kwenye kozi hii hapo awali. Haitozwi: wanafunzi hulipa ada ya programu.",
-    "setProgramPrice": "Weka bei ya programu"
+    "setProgramPrice": "Weka bei ya programu",
+    "enrollPricing": {
+      "question": "Watu wanalipa vipi kujisajili?",
+      "free": "Bure",
+      "freeBody": "Yeyote anaweza kujisajili mara moja kupitia ukurasa wa shule.",
+      "price": "Bei moja",
+      "priceBody": "Wanalipa bei yote ili kujisajili.",
+      "fee": "Ada ya usajili + kiasi kilichobaki baadaye",
+      "feeBody": "Ada inahifadhi nafasi; ada iliyobaki inalipwa baadaye kwa awamu au kwa urahisi.",
+      "priceLabel": "Bei ({{currency}})",
+      "feeLabel": "Ada ya usajili ({{currency}})",
+      "restLabel": "Ada iliyobaki ({{currency}})",
+      "feeOnce": "Ada ya usajili ni ada ya usajili ya shule yako kwa kozi hii: mwanafunzi anailipa mara moja kwa kila shule.",
+      "needPrice": "Weka bei.",
+      "needFee": "Weka ada ya usajili.",
+      "needRest": "Weka ada iliyobaki (0 ikiwa hakuna).",
+      "saveFailed": "Kozi imeundwa, lakini bei yake haikuweza kuhifadhiwa. Iweke katika Ada.",
+      "adminOnly": "Msimamizi ataweka jinsi watu wanavyolipia kozi hii (Ada).",
+      "saveFailedDraft": "Kozi imeundwa kama rasimu kwa sababu bei yake haikuweza kuhifadhiwa. Weka bei katika Ada, kisha uichapishe.",
+      "publishFailed": "Kozi na bei yake zimehifadhiwa, lakini haikuweza kuchapishwa. Ichapishe kutoka kwenye orodha ya kozi."
+    }
   },
   "danger": {
     "areYouSure": "Una uhakika kabisa?",

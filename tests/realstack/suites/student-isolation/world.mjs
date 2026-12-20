@@ -44,6 +44,8 @@ export const ALLOWED = {
   sDel: ["schoolA", "sDel"],
   sTwo: ["cS1", "cB", "schoolA", "schoolB", "sTwo"],
   pOne: ["cS1", "schoolA", "sOne", "pOne"],
+  // Enrolled in cS1 from the school's public page (standalone-enrollment.sql): a guest, so a brand-new account.
+  sFlow: ["cS1", "schoolA", "sFlow"],
 };
 /** Marker kinds that may appear in a reader's OWN records of a course they left (their grade lines name the work). */
 export const OWN_HISTORY = { sDrop: ["cS2", "cP2"], sDel: ["cD1"] };

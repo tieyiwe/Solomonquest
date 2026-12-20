@@ -185,6 +185,38 @@
       "button": "Tazama ombi langu",
       "no_account": "Bado huhitaji akaunti. Ukikubaliwa, tutakutumia kiungo cha kuweka nenosiri lako na kuingia.",
       "private": "Kiungo hiki ni cha faragha: yeyote aliye nacho anaweza kuona hali ya ombi lako. Tafadhali usikishiriki."
+    },
+    "enroll_code": {
+      "subject": "{{code}} ndiyo nambari yako ya kujisajili katika {{school}}",
+      "body": "Weka nambari hii kwenye ukurasa wa usajili ili kuthibitisha barua pepe yako na kujisajili katika {{school}}."
+    },
+    "enrollment_pending": {
+      "subject": "Kamilisha usajili wako katika {{course}}",
+      "heading": "Umekaribia",
+      "body": "Asante kwa kujisajili katika {{course}} kwenye {{school}}. Lipa {{amount}} ili kuhifadhi nafasi yako: utasajiliwa mara malipo yatakapofika.",
+      "status_intro": "Ukurasa wa usajili wako unaonyesha jinsi ya kulipa na hali ilivyo:",
+      "button": "Tazama usajili wangu",
+      "private": "Kiungo hiki ni cha faragha: yeyote aliye nacho anaweza kuona usajili wako. Tafadhali usikishiriki."
+    },
+    "course_enrolled": {
+      "subject": "Umesajiliwa katika {{course}}",
+      "heading": "Karibu katika {{course}}",
+      "body": "Sasa umesajiliwa katika {{course}} kwenye {{school}}.",
+      "set_up": "Chagua nenosiri lako ili uingie na uanze kujifunza:",
+      "set_up_button": "Weka nenosiri langu",
+      "sign_in": "Ingia kwa akaunti yako ili uanze kujifunza:",
+      "sign_in_button": "Nenda kwenye kozi yangu",
+      "expires_one": "Kiungo hiki kinafanya kazi kwa saa {{count}}.",
+      "expires_other": "Kiungo hiki kinafanya kazi kwa saa {{count}}.",
+      "new_link": "Pata kiungo kipya",
+      "tuition": "Bado kuna kiasi cha kulipa kwa kozi hii: tazama {{link}} kwa viwango na jinsi ya kulipa.",
+      "tuition_link": "ukurasa wako wa Ada"
+    },
+    "enrollment_declined": {
+      "subject": "Usajili wako katika {{course}}",
+      "heading": "Usajili haukukamilika",
+      "body": "{{school}} haikuweza kukamilisha usajili wako katika {{course}}.",
+      "paid": "Ulikuwa umeshalipa: shule itakurudishia pesa zako."
     }
   },
   "tuition": {
@@ -570,6 +602,42 @@
         "title": "Tahadhari ya mahudhurio: {{name}}",
         "body": "{{name}} amekosa vipindi {{value}} mfululizo katika {{course}}."
       }
+    },
+    "course_enrolled": {
+      "title": "Umesajiliwa katika {{course}}",
+      "body": "Karibu {{school}}. Kozi yako iko kwenye dashibodi yako.",
+      "body_tuition": "Karibu {{school}}. Tazama ukurasa wako wa Ada kwa kiasi kilichobaki kulipa."
+    },
+    "enrollment_pending": {
+      "title": "Ombi la usajili: {{course}}",
+      "body": "{{name}} ameomba kujisajili katika {{course}} kwenye {{school}} na anadaiwa {{amount}} ili ajisajili. Malipo ya kadi yanamsajili moja kwa moja; amelipa kwa Zelle? Fungua usajili kwenye Udahili na uweke alama kuwa malipo yamepokelewa."
+    },
+    "enrollment_done": {
+      "title": "Usajili mpya: {{course}}",
+      "body": "{{name}} sasa amesajiliwa katika {{course}} kwenye {{school}}.",
+      "body_paid": "{{name}} amelipa {{amount}} na sasa amesajiliwa katika {{course}} kwenye {{school}}."
+    },
+    "enrollment_extra_payment": {
+      "title": "Malipo ya pili yamefika",
+      "body_credit": "Malipo ya pili ya kadi ya {{amount}} yamefika kwa usajili wa {{name}} katika {{course}}, uliokuwa umeshalipwa. Yamehifadhiwa kama salio la akaunti yake: yarudishe kupitia dashibodi yako ya Stripe (rejea {{reference}}) ikiwa hakukusudia kulipa mara mbili.",
+      "body_refund": "Malipo ya kadi ya {{amount}} yamefika kwa usajili wa {{name}} katika {{course}}, ambao haupo wazi tena. Yarudishe kupitia dashibodi yako ya Stripe (rejea {{reference}})."
+    },
+    "enrollment_stuck": {
+      "title": "Usajili uliolipwa unakuhitaji",
+      "body": "{{name}} amelipa {{amount}} ili ajisajili katika {{course}}, lakini hakuweza kusajiliwa: {{reason}} Fungua Udahili ili umsajili au ukatae na urudishe pesa."
+    },
+    "tuition_overpaid": {
+      "title": "Ada imelipwa mara mbili: salio la {{amount}}",
+      "body": "{{name}} amelipa {{amount}} kwa kadi kwa kitu kilichokuwa kimeshalipwa (malipo mawili kwa wakati mmoja). Yamerekodiwa na kuhifadhiwa kama salio kwa ada inayofuata; yarudishe kupitia dashibodi yako ya Stripe (rejea {{reference}}) ukipenda."
+    },
+    "application_fee_paid_twice": {
+      "title": "Ada ya maombi imelipwa mara mbili",
+      "body": "Malipo ya pili ya kadi ya {{amount}} yamefika kwa ada ya maombi iliyokuwa imeshalipwa au kusamehewa. Yarudishe kupitia dashibodi yako ya Stripe (rejea {{reference}})."
+    },
+    "admissions_application": {
+      "title": "Ombi jipya kwa {{school}}",
+      "body": "{{name}} ameomba {{what}} katika {{school}}. Fungua ombi kwenye Udahili ili ulikague.",
+      "body_general": "{{name}} ameomba kujiunga na {{school}}. Fungua ombi kwenye Udahili ili ulikague."
     }
   },
   "zelle": {

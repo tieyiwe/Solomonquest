@@ -82,6 +82,7 @@ import { InstallmentChoice, installmentFields, MAX_INSTALLMENTS, type Installmen
 import { money } from "@/components/accounting/shared";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
+import { useAuth } from "@/contexts/AuthContext";
 import { BackLink } from "@/components/layout/BackLink";
 
 interface CourseFormData {
@@ -460,6 +461,131 @@ async function updateLiveSettings(
   return res.json();
 }
 
+/**
+ * How people pay to enroll in a new stand-alone course (from the school's
+ * public page, no application review): free, one price, or an enrollment fee
+ * that secures the seat with the rest of the tuition paid later in fixed
+ * installments or flexibly. Saved after the course is created, as the
+ * course's tuition plan (POST /tuition-plans) and its enrollment fee (the
+ * course's registration fee, PUT /tuition/registration-fee).
+ */
+type EnrollPricingMode = "free" | "price" | "fee";
+interface EnrollPricingDraft {
+  mode: EnrollPricingMode;
+  price: string;
+  fee: string;
+  rest: string;
+  installmentMode: InstallmentMode;
+  count: string;
+  payBy: string;
+}
+const defaultPricing: EnrollPricingDraft = { mode: "free", price: "", fee: "", rest: "", installmentMode: "fixed", count: "3", payBy: "" };
+const toCentsOrNull = (v: string): number | null => {
+  const n = Number(String(v).replace(",", "."));
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null;
+};
+
+/** The problem with a draft (translated), or null when it can be saved. */
+function pricingProblem(d: EnrollPricingDraft): string | null {
+  if (d.mode === "price" && !((toCentsOrNull(d.price) ?? 0) > 0)) return t("admin.courses.enrollPricing.needPrice");
+  if (d.mode === "fee") {
+    if (!((toCentsOrNull(d.fee) ?? 0) > 0)) return t("admin.courses.enrollPricing.needFee");
+    if (toCentsOrNull(d.rest || "0") === null) return t("admin.courses.enrollPricing.needRest");
+    if (d.installmentMode === "fixed" && (toCentsOrNull(d.rest || "0") ?? 0) > 0) {
+      const n = parseInt(d.count, 10);
+      if (!Number.isInteger(n) || n < 2 || n > MAX_INSTALLMENTS) return t("accounting.fees.badInstallmentCount", { max: MAX_INSTALLMENTS });
+    }
+  }
+  return null;
+}
+
+async function saveEnrollPricing(courseId: string, d: EnrollPricingDraft, currency: string): Promise<void> {
+  const call = async (path: string, method: string, body: unknown) => {
+    const res = await apiFetch(path, { method, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t("admin.courses.tuitionFailed"));
+  };
+  if (d.mode === "price") {
+    await call("/api/tuition-plans", "POST", { courseId, amountCents: toCentsOrNull(d.price), currency, allowFullPayment: true, allowInstallments: false });
+  } else if (d.mode === "fee") {
+    const rest = toCentsOrNull(d.rest || "0") ?? 0;
+    if (rest > 0) {
+      const flexible = d.installmentMode === "flexible";
+      await call("/api/tuition-plans", "POST", {
+        courseId,
+        amountCents: rest,
+        currency,
+        allowFullPayment: flexible,
+        allowInstallments: true,
+        ...installmentFields(true, d.installmentMode, d.count, d.payBy),
+      });
+    }
+  }
+  // Free and one price: no enrollment fee (not even the school's default registration fee).
+  await call("/api/tuition/registration-fee", "PUT", { scope: "course", id: courseId, amountCents: d.mode === "fee" ? toCentsOrNull(d.fee) : 0, currency });
+}
+
+function EnrollPricingChooser({ value, onChange, currency }: { value: EnrollPricingDraft; onChange: (v: EnrollPricingDraft) => void; currency: string }) {
+  const set = (patch: Partial<EnrollPricingDraft>) => onChange({ ...value, ...patch });
+  const options: { k: EnrollPricingMode; title: string; body: string }[] = [
+    { k: "free", title: t("admin.courses.enrollPricing.free"), body: t("admin.courses.enrollPricing.freeBody") },
+    { k: "price", title: t("admin.courses.enrollPricing.price"), body: t("admin.courses.enrollPricing.priceBody") },
+    { k: "fee", title: t("admin.courses.enrollPricing.fee"), body: t("admin.courses.enrollPricing.feeBody") },
+  ];
+  return (
+    <fieldset className="space-y-2 pt-1" data-testid="enroll-pricing">
+      <legend className="text-sm font-medium mb-1.5">{t("admin.courses.enrollPricing.question")}</legend>
+      <div role="radiogroup" aria-label={t("admin.courses.enrollPricing.question")} className="grid gap-2">
+        {options.map((o) => (
+          <button
+            key={o.k}
+            type="button"
+            role="radio"
+            aria-checked={value.mode === o.k}
+            data-testid={`enroll-pricing-${o.k}`}
+            onClick={() => set({ mode: o.k })}
+            className={`rounded-lg border p-3 text-left transition-colors ${value.mode === o.k ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-input hover:bg-muted/50"}`}
+          >
+            <span className="block text-sm font-medium">{o.title}</span>
+            <span className="block text-xs text-muted-foreground mt-0.5">{o.body}</span>
+          </button>
+        ))}
+      </div>
+      {value.mode === "price" && (
+        <div className="space-y-1.5">
+          <Label htmlFor="enroll-pricing-price">{t("admin.courses.enrollPricing.priceLabel", { currency: currency.toUpperCase() })}</Label>
+          <Input id="enroll-pricing-price" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value={value.price} onChange={(e) => set({ price: e.target.value })} />
+        </div>
+      )}
+      {value.mode === "fee" && (
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="enroll-pricing-fee">{t("admin.courses.enrollPricing.feeLabel", { currency: currency.toUpperCase() })}</Label>
+              <Input id="enroll-pricing-fee" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value={value.fee} onChange={(e) => set({ fee: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="enroll-pricing-rest">{t("admin.courses.enrollPricing.restLabel", { currency: currency.toUpperCase() })}</Label>
+              <Input id="enroll-pricing-rest" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value={value.rest} onChange={(e) => set({ rest: e.target.value })} />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">{t("admin.courses.enrollPricing.feeOnce")}</p>
+          {(toCentsOrNull(value.rest || "0") ?? 0) > 0 && (
+            <InstallmentChoice
+              idPrefix="enroll-pricing-installments"
+              mode={value.installmentMode}
+              onModeChange={(m) => set({ installmentMode: m })}
+              count={value.count}
+              onCountChange={(c) => set({ count: c })}
+              dueDate={value.payBy}
+              onDueDateChange={(d) => set({ payBy: d })}
+            />
+          )}
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
 function CourseFormDialog({
   mode,
   course,
@@ -501,6 +627,18 @@ function CourseFormDialog({
       : defaultForm
   );
   const [isSaving, setIsSaving] = useState(false);
+  // How people pay to enroll in a new stand-alone course (admins set prices).
+  const { user } = useAuth();
+  const canPrice = user?.role === "admin" || user?.role === "super_admin";
+  const [pricing, setPricing] = useState<EnrollPricingDraft>(defaultPricing);
+  const [currency, setCurrency] = useState("usd");
+  useEffect(() => {
+    if (!open || mode !== "create" || !canPrice) return;
+    apiFetch("/api/tuition/pricing")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.currency && setCurrency(String(d.currency)))
+      .catch(() => {});
+  }, [open, mode, canPrice]);
   // School > program > course: every new course is either part of a program
   // (tuition comes from the program) or a standalone course (its own tuition).
   // The admin picks one explicitly; nothing is preselected on create.
@@ -574,16 +712,42 @@ function CourseFormDialog({
       attendanceWeightPercent,
     };
 
+    const pricingFor = mode === "create" && kind === "standalone" && canPrice;
+    if (pricingFor) {
+      const problem = pricingProblem(pricing);
+      if (problem) {
+        toast.error(problem);
+        return;
+      }
+    }
+
     if (mode === "create") {
+      // A course people pay for goes public only once its price is saved:
+      // created as a draft, priced, then published (else it would be free to join).
+      const publishAfterPricing = pricingFor && pricing.mode !== "free" && form.isPublished;
       createCourse.mutate(
-        { data: corePayload },
+        { data: publishAfterPricing ? { ...corePayload, isPublished: false } : corePayload },
         {
-          onSuccess: () => {
+          onSuccess: async (created) => {
+            if (pricingFor && created?.id) {
+              let priced = false;
+              try {
+                await saveEnrollPricing(String(created.id), pricing, currency);
+                priced = true;
+              } catch (err) {
+                toast.warning(t(publishAfterPricing ? "admin.courses.enrollPricing.saveFailedDraft" : "admin.courses.enrollPricing.saveFailed"), { description: (err as Error).message });
+              }
+              if (priced && publishAfterPricing) {
+                const res = await apiFetch(`/api/courses/${created.id}`, { method: "PATCH", body: JSON.stringify({ isPublished: true }) }).catch(() => null);
+                if (!res?.ok) toast.warning(t("admin.courses.enrollPricing.publishFailed"));
+              }
+            }
             toast.success(t("admin.courses.created"));
             queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
             onOpenChange(false);
             setForm(defaultForm);
             setKind("");
+            setPricing(defaultPricing);
           },
           onError: (err: any) => toast.error(err.message || t("admin.courses.createFailed")),
         }
@@ -678,6 +842,11 @@ function CourseFormDialog({
                 {t("admin.courses.standaloneHint")}
               </p>
             )}
+            {kind === "standalone" && mode === "create" && (canPrice ? (
+              <EnrollPricingChooser value={pricing} onChange={setPricing} currency={currency} />
+            ) : (
+              <p className="text-xs text-muted-foreground" data-testid="enroll-pricing-admin-only">{t("admin.courses.enrollPricing.adminOnly")}</p>
+            ))}
           </fieldset>
           <div className="space-y-1.5">
             <Label htmlFor="admincourses-course-title">{t("admin.courses.courseTitle")}</Label>

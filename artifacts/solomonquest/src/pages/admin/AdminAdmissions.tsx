@@ -52,7 +52,28 @@ type Application = BaseApplication & {
   /** The optional message from the apply page. */
   applicantMessage?: string | null;
   courseTitles?: string[];
+  /** "enrollment": a stand-alone course enrollment from the school page (standalone-enrollment.sql). */
+  kind?: "application" | "enrollment";
+  enrollCourseId?: string | null;
 };
+
+/** "Course enrollment": no review, enrolled once it's paid. */
+function EnrollmentBadge({ app }: { app: Application }) {
+  if (app.kind !== "enrollment") return null;
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-gold/40 bg-gold/10 text-foreground" data-testid="enrollment-badge">
+      <BookOpen className="h-3 w-3" aria-hidden="true" />
+      {t("admin.admissions.enrollment.badge")}
+    </span>
+  );
+}
+
+/** An enrollment's status in its own words (it has no review steps). */
+function enrollmentStatusText(app: Application): string {
+  if (app.status === "approved") return t("admin.admissions.enrollment.enrolled");
+  if (app.status === "rejected") return t("admin.admissions.enrollment.declined");
+  return app.feeStatus === "awaiting_payment" ? t("admin.admissions.enrollment.waiting") : t("admin.admissions.enrollment.notEnrolledYet");
+}
 
 /** A stored answer as the admin reads it (checkboxes are stored as "true"/"false"). */
 function answerText(a: { type: string | null; value: string }): string {
@@ -259,6 +280,7 @@ function ApplicationDetailPanel({
 
   if (!app) return null;
   const feeUnpaid = app.feeStatus === "awaiting_payment";
+  const enrolling = app.kind === "enrollment";
 
   const waiveOnly = async () => {
     setBusy(true);
@@ -278,9 +300,9 @@ function ApplicationDetailPanel({
   const markReceived = async () => {
     setBusy(true);
     try {
-      await api(`/applications/${app.id}/fee-received`, { method: "POST", body: JSON.stringify({ reference: receivedRef.trim() || undefined }) });
-      toast.success(t("admin.admissions.feeReceived.done"));
-      onChanged({ feeStatus: "paid", feePaidAt: new Date().toISOString() });
+      const r = await api<{ status?: string }>(`/applications/${app.id}/fee-received`, { method: "POST", body: JSON.stringify({ reference: receivedRef.trim() || undefined }) });
+      toast.success(enrolling ? t("admin.admissions.enrollment.receivedDone") : t("admin.admissions.feeReceived.done"));
+      onChanged({ feeStatus: "paid", feePaidAt: new Date().toISOString(), ...(r?.status ? { status: r.status } : {}) });
       setReceivedOpen(false);
     } catch (err) {
       toast.error((err as Error).message || t("admin.admissions.feeReceived.failed"));
@@ -311,7 +333,7 @@ function ApplicationDetailPanel({
     <Sheet open={open} onOpenChange={(v) => { if (!v && !keepOpen()) onClose(); }}>
       <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
         <SheetHeader>
-          <SheetTitle>{t("admin.admissions.details")}</SheetTitle>
+          <SheetTitle>{enrolling ? t("admin.admissions.enrollment.detailsTitle") : t("admin.admissions.details")}</SheetTitle>
         </SheetHeader>
 
         <div className="mt-6 space-y-6">
@@ -331,9 +353,14 @@ function ApplicationDetailPanel({
               )}
               <p className="text-sm text-muted-foreground">{t("admin.admissions.applicationId", { id: app.id.slice(0, 8) })}</p>
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                <StatusBadge status={app.status} />
+                {enrolling ? (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border" data-testid="enrollment-status">{enrollmentStatusText(app)}</span>
+                ) : (
+                  <StatusBadge status={app.status} />
+                )}
                 <FeeBadge app={app} />
                 <GuestBadge app={app} />
+                <EnrollmentBadge app={app} />
               </div>
             </div>
           </div>
@@ -344,12 +371,13 @@ function ApplicationDetailPanel({
           <div className="space-y-4">
             <div>
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {t("admin.admissions.programCourse")}
+                {enrolling ? t("admin.admissions.enrollment.course") : t("admin.admissions.programCourse")}
               </Label>
               <div className="mt-1.5 flex items-center gap-2">
                 <BookOpen className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm">{app.programName || t("admin.admissions.generalAdmission")}</span>
               </div>
+              {enrolling && <p className="mt-1 text-xs text-muted-foreground">{t("admin.admissions.enrollment.explain")}</p>}
             </div>
 
             {(app.courseTitles?.length ?? 0) > 0 && app.programId && (
@@ -368,7 +396,7 @@ function ApplicationDetailPanel({
               <div className="mt-1.5 flex items-center gap-2">
                 <User className="h-4 w-4 text-muted-foreground" />
                 {!app.applicantId && app.guestApplicant ? (
-                  <span className="text-sm text-muted-foreground">{t("admin.admissions.guest.noAccountYet")}</span>
+                  <span className="text-sm text-muted-foreground">{enrolling ? t("admin.admissions.enrollment.noAccountYet") : t("admin.admissions.guest.noAccountYet")}</span>
                 ) : (
                   <span className="text-sm font-mono text-xs">
                     {app.applicantId || t("admin.admissions.notLinked")}
@@ -406,7 +434,7 @@ function ApplicationDetailPanel({
             <div className={`rounded-lg border p-3 space-y-2 ${feeUnpaid ? "border-warning/50 bg-warning/5" : ""}`} data-testid="fee-panel">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-sm font-medium flex items-center gap-1.5">
-                  <CreditCard className="h-4 w-4 text-muted-foreground" /> {t("admin.admissions.applicationFee")}
+                  <CreditCard className="h-4 w-4 text-muted-foreground" /> {enrolling ? t("admin.admissions.enrollment.due") : t("admin.admissions.applicationFee")}
                   {app.feeAmountCents != null && <span className="text-muted-foreground font-normal">{formatMoney(app.feeAmountCents, app.feeCurrency)}</span>}
                 </p>
                 <FeeBadge app={app} />
@@ -414,7 +442,7 @@ function ApplicationDetailPanel({
               {feeUnpaid && (
                 <>
                   <p className="text-xs text-muted-foreground">
-                    {t("admin.admissions.notPaidYet")}
+                    {enrolling ? t("admin.admissions.enrollment.notPaidYet") : t("admin.admissions.notPaidYet")}
                   </p>
                   {waiveOpen ? (
                     <div className="space-y-2">
@@ -430,7 +458,7 @@ function ApplicationDetailPanel({
                               setWaiveOpen(null);
                             }}
                           >
-                            {t("admin.admissions.waiveAndApprove")}
+                            {enrolling ? t("admin.admissions.enrollment.withoutPayment") : t("admin.admissions.waiveAndApprove")}
                           </Button>
                         ) : (
                           <Button size="sm" disabled={busy} onClick={waiveOnly}>
@@ -462,7 +490,9 @@ function ApplicationDetailPanel({
                     </div>
                   ) : (
                     <div className="flex flex-wrap gap-2">
-                      <Button size="sm" variant="outline" onClick={() => setWaiveOpen("waive")}>{t("admin.admissions.waiveFee")}</Button>
+                      <Button size="sm" variant="outline" onClick={() => setWaiveOpen(enrolling ? "approve" : "waive")} data-testid={enrolling ? "enroll-without-payment" : undefined}>
+                        {enrolling ? t("admin.admissions.enrollment.withoutPayment") : t("admin.admissions.waiveFee")}
+                      </Button>
                       <Button size="sm" variant="outline" onClick={() => setReceivedOpen(true)} data-testid="fee-received">
                         <Landmark className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
                         {t("admin.admissions.feeReceived.button")}
@@ -491,7 +521,8 @@ function ApplicationDetailPanel({
             </div>
           )}
 
-          {/* Status Pipeline */}
+          {/* Status Pipeline (applications only: an enrollment has no review) */}
+          {!enrolling && (
           <div>
             <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               {t("admin.admissions.statusProgress")}
@@ -526,6 +557,7 @@ function ApplicationDetailPanel({
               })}
             </div>
           </div>
+          )}
 
           <Separator />
 
@@ -540,8 +572,45 @@ function ApplicationDetailPanel({
             />
           </div>
 
+          {/* An enrollment: enrol now (paid or free), enrol without payment, or decline */}
+          {enrolling && !isApproved && !isRejected && (
+            <div className="space-y-2" data-testid="enrollment-actions">
+              {!feeUnpaid && (
+                <Button className="w-full" onClick={() => onStatusChange(app.id, "approved", notes)} disabled={updating} data-testid="enroll-now">
+                  {updating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  <CheckCircle2 className="mr-2 h-4 w-4" />
+                  {t("admin.admissions.enrollment.enrollNow")}
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                className="w-full border-destructive/30 text-destructive hover:bg-destructive/20"
+                onClick={() => onStatusChange(app.id, "rejected", notes)}
+                disabled={updating}
+                data-testid="enrollment-decline"
+              >
+                <XCircle className="mr-2 h-4 w-4" />
+                {t("admin.admissions.enrollment.decline")}
+              </Button>
+              {app.feeStatus === "paid" && <p className="text-xs text-muted-foreground">{t("admin.admissions.enrollment.refundHint")}</p>}
+            </div>
+          )}
+          {enrolling && isApproved && (
+            <div className="rounded-lg bg-success/10 border border-success/30 p-4 text-center" data-testid="enrollment-enrolled">
+              <CheckCircle2 className="h-6 w-6 text-success mx-auto mb-1" />
+              <p className="text-sm font-medium text-success">{t("admin.admissions.enrollment.enrolled")}</p>
+              <p className="text-xs text-muted-foreground mt-1">{t("admin.admissions.enrollment.enrolledHint")}</p>
+            </div>
+          )}
+          {enrolling && isRejected && (
+            <div className="rounded-lg bg-destructive/10 border border-destructive/30 p-4 text-center">
+              <XCircle className="h-6 w-6 text-destructive mx-auto mb-1" />
+              <p className="text-sm font-medium text-destructive">{t("admin.admissions.enrollment.declined")}</p>
+            </div>
+          )}
+
           {/* Action Buttons */}
-          {!isApproved && !isRejected && (
+          {!enrolling && !isApproved && !isRejected && (
             <div className="space-y-2">
               {nextStatus && (
                 <Button
@@ -575,7 +644,7 @@ function ApplicationDetailPanel({
             </div>
           )}
 
-          {isApproved && (
+          {!enrolling && isApproved && (
             <div className="space-y-2">
               <div className="rounded-lg bg-success/10 border border-success/30 p-4 text-center">
                 <CheckCircle2 className="h-6 w-6 text-success mx-auto mb-1" />
@@ -622,7 +691,7 @@ function ApplicationDetailPanel({
             </div>
           )}
 
-          {isRejected && (
+          {!enrolling && isRejected && (
             <div className="space-y-2">
               <div className="rounded-lg bg-destructive/10 border border-destructive/30 p-4 text-center">
                 <XCircle className="h-6 w-6 text-destructive mx-auto mb-1" />
@@ -754,7 +823,10 @@ export default function AdminAdmissions() {
         });
         setAdmittedOpen(true);
       }
-      if (status === "approved" && result.congratsEmail?.status === "failed") {
+      const wasEnrollment = (applications as Application[] | undefined)?.find((a) => a.id === id)?.kind === "enrollment";
+      if (wasEnrollment) {
+        toast.success(status === "approved" ? t("admin.admissions.enrollment.enrolledToast") : t("admin.admissions.enrollment.declinedToast"));
+      } else if (status === "approved" && result.congratsEmail?.status === "failed") {
         toast.warning(t("admin.admissions.approvedEmailFailed"), {
           description: t("admin.admissions.openToResend"),
         });
@@ -958,9 +1030,14 @@ export default function AdminAdmissions() {
                         <span className="block truncate text-sm font-medium text-foreground">{app.applicantName || t("admin.admissions.unknown")}</span>
                         <span className="block truncate text-xs text-muted-foreground">{app.programName || t("admin.admissions.generalAdmission")}</span>
                         <span className="mt-2 flex flex-wrap items-center gap-1.5">
-                          <StatusBadge status={app.status} />
+                          {app.kind === "enrollment" ? (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border">{enrollmentStatusText(app)}</span>
+                          ) : (
+                            <StatusBadge status={app.status} />
+                          )}
                           <FeeBadge app={app} testId="fee-badge-card" />
                           <GuestBadge app={app} />
+                          <EnrollmentBadge app={app} />
                         </span>
                       </span>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -1003,9 +1080,10 @@ export default function AdminAdmissions() {
                               <span className="block font-medium text-sm text-foreground">
                                 {app.applicantName || t("admin.admissions.unknown")}
                               </span>
-                              {app.guestApplicant && (
-                                <span className="mt-0.5 block">
+                              {(app.guestApplicant || app.kind === "enrollment") && (
+                                <span className="mt-0.5 flex flex-wrap gap-1">
                                   <GuestBadge app={app} />
+                                  <EnrollmentBadge app={app} />
                                 </span>
                               )}
                             </span>
@@ -1015,14 +1093,18 @@ export default function AdminAdmissions() {
                           {app.programName || t("admin.admissions.generalAdmission")}
                         </TableCell>
                         <TableCell>
-                          <StatusBadge status={app.status} />
+                          {app.kind === "enrollment" ? (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border">{enrollmentStatusText(app)}</span>
+                          ) : (
+                            <StatusBadge status={app.status} />
+                          )}
                         </TableCell>
                         <TableCell>
                           <FeeBadge app={app} />
                         </TableCell>
                         <TableCell onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center gap-1">
-                            {nextStatus && app.status !== "approved" && app.status !== "rejected" && (
+                            {nextStatus && app.kind !== "enrollment" && app.status !== "approved" && app.status !== "rejected" && (
                               <Button
                                 size="sm"
                                 variant="outline"

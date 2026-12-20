@@ -6,7 +6,9 @@
 // school forum, General chat, resources shared with students) and the
 // school's public page. Nothing of another course, another student, the
 // staff side, or school B. Also: a student dropped from a course, a student
-// whose program was deleted, a student of two schools.
+// whose program was deleted, a student of two schools, and a student who
+// enrolled in one stand-alone course from the school's public page (a guest:
+// email code -> account made on enrolling; standalone-enrollment.sql).
 //
 // The world is in world.mjs (every piece of content carries a QX_<scope>_
 // marker). The sweeps walk EVERY route in routes.txt, so new routes are
@@ -56,6 +58,8 @@ function scan(text, reader) {
   for (const m of text.matchAll(/QX_([A-Za-z0-9]+)_([A-Za-z0-9]+)/g)) {
     const scope = m[1];
     if (scope === "attack" || ALLOWED[reader].includes(scope)) continue;
+    // Public: the school's page shows each published stand-alone course's price and its note.
+    if (m[2] === "pricing") continue;
     // A course the reader left still names its work in their own grade lines.
     (OWN_HISTORY[reader]?.includes(scope) && /^(asg|quiz)$/.test(m[2]) ? soft : hard).add(m[0]);
   }
@@ -78,7 +82,22 @@ function scan(text, reader) {
   }
   return { hard: [...hard], soft: [...soft] };
 }
-const aliasByEmail = {};
+// sFlow: a guest who enrols in cS1 from Alpha's public page, inside each check that needs them.
+const FLOW_EMAIL = "sflow@x.test";
+async function enrollFlow() {
+  ok(await call("POST", "/guest-applications/send-code", null, { email: FLOW_EMAIL, purpose: "enroll", courseId: "cS1" }), "flow: code");
+  const m = ctx.emails.filter((e) => e.to === FLOW_EMAIL && /\b\d{6}\b/.test(e.subject ?? "")).at(-1);
+  const code = m.subject.match(/\b(\d{6})\b/)[1];
+  const tk = ok(await call("POST", "/guest-applications/verify-code", null, { email: FLOW_EMAIL, code }), "flow: verify").verificationToken;
+  const r = ok(await call("POST", "/guest-enrollments", null, { verificationToken: tk, firstName: "Flo", lastName: "Flow", courseId: "cS1", locale: "en" }), "flow: enrol");
+  expect(r.status === "enrolled" && r.accountCreated === true, "flow enrolment " + JSON.stringify(r));
+  const id = one(`select id from auth.users where email='${FLOW_EMAIL}'`);
+  A.toU.set("sFlow", id);
+  A.toA.set(id, "sFlow");
+  expect(one(`select string_agg(course_id::text || status, ',') from course_enrollments where student_id='${id}'`) === `${u("cS1")}active`, "flow: only cS1");
+  return id;
+}
+const aliasByEmail = { [FLOW_EMAIL]: "sFlow" };
 const FIRST_NAMES = { sOne: "Una", sProg: "Pria", sOther: "Olga", sDrop: "Drew", sDel: "Delia", sTwo: "Tova", sB1: "Bjorn", pOne: "Pam", pOther: "Opal", pB: "Bert" };
 for (const a of ["adminA", "adminB", "tS1", "tS2", "tP", "tB", ...STUDENTS, ...PARENTS]) aliasByEmail[emailOf(a)] = a;
 
@@ -110,6 +129,24 @@ await check("control: the single-course student, the program student and the par
     ["/tuition/students/sOne/statement", null], ["/submissions/sub_sOne_cS1/file", "QX_sOne_file"],
   ]) await want("pOne", p, m);
   ok(await call("GET", "/submissions/sub_sOne_cS1/file", "sOne"), "own submission file");
+});
+
+await check("enrolled from the public page: the new student gets their course, its work and the school-wide items, and nothing of another course, a classmate or Beta", async () => {
+  await enrollFlow();
+  for (const [p, m] of [
+    ["/courses/my", "Course S1"], ["/courses/cS1", "Course S1"], ["/courses/cS1/assignments", "QX_cS1_asg"], ["/assignments/a_cS1", "QX_cS1_asginstr"],
+    ["/quizzes/q_cS1", "QX_cS1_qq"], ["/courses/cS1/modules", "QX_cS1_mod"], ["/lessons/l_cS1", "QX_cS1_lesbody"], ["/announcements", "QX_cS1_ann"],
+    ["/announcements", "QX_schoolA_ann"], ["/forum/topics", "QX_cS1_topic"], ["/chat/channels", "General"], ["/tuition/me/statement", null], ["/applications", null],
+  ]) {
+    const r = await call("GET", p, "sFlow");
+    expect(r.status === 200 && (!m || r.text.includes(m)), `sFlow GET ${p}: ${show(r)}`);
+  }
+  const mine = ok(await call("GET", "/courses/my", "sFlow"), "my");
+  expect(mine.length === 1 && mine[0].id === "cS1", "only cS1: " + JSON.stringify(mine.map((c) => c.id)));
+  for (const p of ["/courses/cS2/assignments", "/courses/cP1/assignments", "/assignments/a_cS2", "/lessons/l_cP1", "/submissions/sub_sOne_cS1/file", "/transcript/sOne", "/students/sOne/attendance", "/courses/cB2"]) {
+    const r = await call("GET", p, "sFlow");
+    expect(r.status >= 400 || !/QX_(cS2|cP1|cP2|progP|sOne|cB|cB2|schoolB)_/.test(r.text), `sFlow GET ${p}: ${show(r)}`);
+  }
 });
 
 // ── 2. Each finding, on its own ──────────────────────────────────────────────
@@ -249,8 +286,9 @@ await check("own account: a student or parent can't enrol themselves elsewhere, 
 const GET_ROUTES = routes.filter((l) => l.startsWith("GET ")).map((l) => l.slice(4));
 const EXTRA_GETS = ["/search?q=QX", "/search?q=Olga", "/search?q=other", "/search?q=sother", "/users/search", "/users/search?query=Olga", "/users/search?query=x.test",
   "/forum/mentionable-users", "/forum/mentionable-users?q=Olga", "/schools/alpha", "/schools/slug/alpha", "/courses/public?school_id=sA", "/courses?programId=progP"];
-for (const [reader, where] of [...READERS.map((r) => [r, ""]), ["sTwo", "sB"]]) {
+for (const [reader, where] of [...READERS.map((r) => [r, ""]), ["sTwo", "sB"], ["sFlow", ""]]) {
   await check(`GET sweep as ${reader}${where ? " (working in Beta)" : ""}: every GET route with another course's, a program sibling's, school B's, a deleted program's, a classmate's and draft ids sees nothing it shouldn't`, async () => {
+    if (reader === "sFlow") await enrollFlow();
     if (where) {
       // sTwo switches to Beta: Alpha is now their other school.
       sql(`insert into school_memberships (user_id, school_id, role) values ('${u("sTwo")}', '${u("sA")}', 'student') on conflict do nothing;
@@ -356,11 +394,56 @@ function judgeRow(reader, table, row, before) {
   return null;
 }
 const pkOf = (t, row) => (t === "profiles" ? row.id : row.id ?? JSON.stringify([row.course_id, row.student_id, row.channel_id, row.user_id, row.school_id, row.note_id]));
-const WRITE_SKIP = /^(POST \/me\/active-school|POST \/internal\/|POST \/stripe\/webhook|POST \/schools\/create|POST \/school-requests$|POST \/agent\/|POST \/convert\/|POST \/chat\/translate|POST \/activity-log|PUT \/users\/me\/online|POST \/guest-applications|POST \/transcripts\/verify|POST \/invitations\/accept)/;
+const WRITE_SKIP = /^(POST \/me\/active-school|POST \/internal\/|POST \/stripe\/webhook|POST \/schools\/create|POST \/school-requests$|POST \/agent\/|POST \/convert\/|POST \/chat\/translate|POST \/activity-log|PUT \/users\/me\/online|POST \/guest-applications|POST \/standalone-enrollments|POST \/transcripts\/verify|POST \/invitations\/accept)/;
 const WRITE_ROUTES = routes.filter((l) => !l.startsWith("GET ") && !WRITE_SKIP.test(l));
-const WRITE_VARIANTS = { sOne: ["S2", "P2", "B", "DRAFT", "MATE"], sProg: ["S2", "P2", "S1", "B"], pOne: ["S2", "B", "MATE"], sDrop: ["S2", "P2"], sDel: ["D", "S2"], sTwo: ["S2", "B", "MATE2"] };
-for (const reader of READERS) {
+const WRITE_VARIANTS = { sOne: ["S2", "P2", "B", "DRAFT", "MATE"], sProg: ["S2", "P2", "S1", "B"], pOne: ["S2", "B", "MATE"], sDrop: ["S2", "P2"], sDel: ["D", "S2"], sTwo: ["S2", "B", "MATE2"], sFlow: ["S2", "P2", "B", "DRAFT", "MATE"] };
+await check("self-enrolment: a student joins only a published stand-alone course (free at once, priced as a request); never a program, draft, deleted-program or other school's program course; a parent, a dropped student or a teacher can't; and only their own rows change", async () => {
+  const before = snapRows();
+  const mailed = ctx.emails.length;
+  const enrol = (who, c) => call("POST", "/standalone-enrollments", who, { courseId: c });
+  // Refused: program courses (own, other school's, deleted program) and a draft.
+  for (const c of ["cP2", "cP1", "cB", "cD1", "cDraft"]) {
+    const r = await enrol("sProg", c);
+    expect(r.status >= 400 && r.status < 500, `sProg enrols in ${c}: ${show(r)}`);
+  }
+  // Refused: a parent, a teacher of the school, a student the school dropped from the course.
+  for (const [who, c, code] of [["pOne", "cS1", "staff_here"], ["tS1", "cS2", "staff_here"], ["sDrop", "cS2", "previously_enrolled"]]) {
+    const r = await enrol(who, c);
+    expect(r.status === 409 && r.json?.code === code, `${who} enrols in ${c}: ${show(r)}`);
+  }
+  // Free stand-alone course of their own school: enrolled at once, in that course only.
+  const free = ok(await enrol("sProg", "cS1"), "sProg enrols in cS1");
+  expect(free.status === "enrolled", "free: " + JSON.stringify(free));
+  // Priced: a request waiting for payment, no seat and no charge yet.
+  const paid = ok(await enrol("sProg", "cS2"), "sProg asks for cS2");
+  expect(paid.status === "awaiting_payment" && paid.dueCents === 5000, "priced: " + JSON.stringify(paid));
+  // Another school's priced stand-alone course: a request there, no membership until it's paid.
+  const other = ok(await enrol("sOne", "cB2"), "sOne asks for cB2");
+  expect(other.status === "awaiting_payment", "other school: " + JSON.stringify(other));
+  // Already in the course: told so, nothing stored, nobody alerted.
+  const again = ok(await enrol("sOne", "cS1"), "sOne enrols in cS1 again");
+  expect(again.status === "enrolled" && again.alreadyEnrolled === true && again.id === null, "already in: " + JSON.stringify(again));
+  await ctx.settle(300);
+  expect(one(`select string_agg(c.title, ',' order by c.title) from course_enrollments e join courses c on c.id = e.course_id where e.student_id = '${u("sProg")}' and e.status = 'active'`) === "Course P1,Course S1", "sProg's courses");
+  expect(one(`select count(*) from school_memberships where user_id = '${u("sOne")}' and school_id = '${u("sB")}'`) === "0", "sOne became a Beta member before paying");
+  expect(one(`select count(*) from tuition_payments where student_id in ('${u("sProg")}', '${u("sOne")}')`) === "0", "a charge before paying");
+  expect(one(`select count(*) from student_applications where kind = 'enrollment' and applicant_id = '${u("sOne")}' and enroll_course_id = '${u("cS1")}'`) === "0", "a request for a course sOne is already in");
+  // Every row that changed is the enrolling student's own.
+  const now = snapRows();
+  const touched = [...now].filter((x) => !before.has(x)).concat([...before].filter((x) => !now.has(x)));
+  const strangers = touched.map((x) => { const i = x.indexOf("|"); const row = fromDbRow(JSON.parse(x.slice(i + 1))); return [x.slice(0, i), row]; })
+    .filter(([t, row]) => { const owners = t === "profiles" ? [row.id] : OWNER_COLS.filter((c) => row[c] != null).map((c) => row[c]); return !owners.length || owners.some((o) => o !== "sProg" && o !== "sOne"); })
+    .map(([t, row]) => `${t} ${JSON.stringify(row).slice(0, 160)}`);
+  expect(!strangers.length, "rows of others changed:\n   " + strangers.join("\n   "));
+  // Mail: only the schools' admins (alerts) and the student themselves.
+  const to = ctx.emails.slice(mailed).flatMap((e) => JSON.stringify(e.to ?? "").toLowerCase().match(/[a-z0-9.-]+@x\.test/g) ?? []).map((e) => aliasByEmail[e] ?? e);
+  expect(to.every((w) => ["adminA", "adminB", "sProg", "sOne"].includes(w)), "mailed " + JSON.stringify(to));
+  expect(to.includes("adminA") && to.includes("adminB"), "the schools' admins weren't alerted: " + JSON.stringify(to));
+});
+
+for (const reader of [...READERS, "sFlow"]) {
   await check(`write sweep as ${reader}: no write route changes another person's records, another course or school B, or answers with their data`, async () => {
+    if (reader === "sFlow") await enrollFlow();
     const hits = [];
     let base = snapHash(), rows = snapRows(), calls = 0;
     for (const line of WRITE_ROUTES) {
@@ -428,7 +511,8 @@ function fromDbRow(row) {
 // ── 5. Direct PostgREST (realtime reads use the same row rules) ──────────────
 await check("RLS: with their own JWT a student or parent reads no other course's chat, forum or people, and a dropped student loses the program chat", async () => {
   const leaks = [];
-  for (const reader of READERS) {
+  await enrollFlow();
+  for (const reader of [...READERS, "sFlow"]) {
     for (const t of ["chat_messages", "chat_channel_members", "chat_message_reactions", "chat_calls", "forum_comments", "notifications", "internal_messages", "courses", "profiles", "course_enrollments", "submissions", "chat_channels", "forum_topics"]) {
       const r = await fetch(`${PGRST}/${t}?select=*`, { headers: { apikey: ANON_KEY, Authorization: `Bearer ${tokenFor(reader)}` } });
       const text = ctx.A ? (await r.text()).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (m) => A.toA.get(m) ?? m) : "";

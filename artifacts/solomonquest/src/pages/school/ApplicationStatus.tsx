@@ -159,6 +159,11 @@ export default function ApplicationStatus() {
   const st = STATUS_TEXT[statusKey];
   const StatusIcon = st.icon;
   const fee = app.fee;
+  // A stand-alone course enrollment: no review, enrolled once it's paid.
+  const enrolling = app.kind === "enrollment";
+  const statusLabel = enrolling
+    ? t(statusKey === "approved" ? "schoolSite.enroll.statuses.enrolled" : statusKey === "rejected" ? "schoolSite.enroll.statuses.declined" : "schoolSite.enroll.statuses.pending")
+    : t(`schoolSite.status.statuses.${statusKey}`);
   const feeAmount = fee.amountCents != null ? formatMoneyCents(fee.amountCents, fee.currency ?? undefined) : null;
   // Card checkout unless the server says only Zelle is available.
   const cardOk = app.paymentOptions ? app.paymentOptions.card || !app.paymentOptions.zelle : true;
@@ -167,7 +172,7 @@ export default function ApplicationStatus() {
     <SchoolShell school={schoolRecord}>
       <div className="container mx-auto px-4 py-10 sm:py-14 max-w-2xl space-y-5">
         <div className="pb-3">
-          <p className="sq-eyebrow text-ink-soft">{t("schoolSite.status.eyebrow")}</p>
+          <p className="sq-eyebrow text-ink-soft">{enrolling ? t("schoolSite.enroll.statusEyebrow") : t("schoolSite.status.eyebrow")}</p>
           <h1 className="sq-h2 mt-3 text-[color:var(--school-heading)]">{app.schoolName ?? t("schoolSite.status.theSchool")}</h1>
         </div>
 
@@ -175,20 +180,30 @@ export default function ApplicationStatus() {
           <CardContent className="p-5 flex items-center gap-3">
             <StatusIcon className={`h-6 w-6 shrink-0 ${st.tone}`} />
             <div>
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">{t("schoolSite.status.label")}</p>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">{enrolling ? t("schoolSite.enroll.statusLabel") : t("schoolSite.status.label")}</p>
               <p className={`text-lg font-semibold ${st.tone}`} data-testid="application-status">
-                {t(`schoolSite.status.statuses.${statusKey}`)}
+                {statusLabel}
               </p>
             </div>
           </CardContent>
         </Card>
+
+        {enrolling && (
+          <p className="text-sm text-muted-foreground px-1" data-testid="enrollment-note">
+            {statusKey === "approved"
+              ? t("schoolSite.enroll.statusEnrolledSignedIn", { course: app.enrollment?.course?.title ?? "" })
+              : statusKey === "rejected"
+                ? t("schoolSite.enroll.statusDeclined", { school: app.schoolName ?? "" })
+                : t("schoolSite.enroll.statusPending", { course: app.enrollment?.course?.title ?? "" })}
+          </p>
+        )}
 
         {fee.status !== "not_required" && (
           <Card className={fee.status === "awaiting_payment" ? "border-warning/50" : ""} data-testid="fee-card">
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
                 <CreditCard className="h-4 w-4 text-primary" />
-                {t("schoolSite.apply.applicationFee")}
+                {enrolling ? t("schoolSite.enroll.dueToEnroll") : t("schoolSite.apply.applicationFee")}
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-0 space-y-3">
@@ -222,7 +237,7 @@ export default function ApplicationStatus() {
               {fee.status === "awaiting_payment" && (
                 <>
                   <p className="text-sm text-muted-foreground">
-                    {cardOk ? t("schoolSite.status.savedBody") : t("zelle.fee.savedBodyZelle")}
+                    {enrolling ? t("schoolSite.enroll.payToEnroll") : cardOk ? t("schoolSite.status.savedBody") : t("zelle.fee.savedBodyZelle")}
                   </p>
                   {cardOk && (
                   <>

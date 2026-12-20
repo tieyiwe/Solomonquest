@@ -145,8 +145,10 @@ await check("cross-tenant write sweep: school B's admin/teacher/student never ch
     if (/schools\/:id/.test(p)) return u("sA");
     return u("cA");
   };
+  // Applying to a program and enrolling oneself in a public stand-alone course are self-service
+  // (suites/standalone covers who may enroll in what).
   const hits = [];
-  for (const line of writeRoutes.filter((l) => !/super-admin|internal\/|stripe\/webhook|transcripts\/verify|^POST \/applications$|school-requests$|invitations\/accept|activity-log|users\/me\/|me\/active-school|notifications\/read-all|chat\/translate|convert\//.test(l))) {
+  for (const line of writeRoutes.filter((l) => !/super-admin|internal\/|stripe\/webhook|transcripts\/verify|^POST \/applications$|^POST \/standalone-enrollments$|school-requests$|invitations\/accept|activity-log|users\/me\/|me\/active-school|notifications\/read-all|chat\/translate|convert\//.test(l))) {
     const [method, p] = line.split(" ");
     for (const who of ["adminB", "tB", "sB1"]) {
       const body = { title: "PWNED", name: "PWNED", grade: 1, role: "admin", isPublished: false, status: "approved", amountCents: 1, studentId: u("s1"), courseId: u("cA"), programId: prog.id, ids: [u("s1"), sub.id, a.id], reason: "x" };

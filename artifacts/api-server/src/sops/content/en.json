@@ -382,6 +382,37 @@
       "related": ["admin-admissions-setup", "admin-record-payment", "admin-zelle-confirm", "admin-invite-users"]
     },
     {
+      "id": "admin-standalone-enrollment",
+      "category": "admissions",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-20",
+      "title": "Let people enroll in a standalone course from your school page",
+      "summary": "Price a standalone course as Free, One price, or an enrollment fee plus the rest later. People enroll themselves; you confirm Zelle payments and handle declines in Admissions.",
+      "before": [
+        "You are signed in as the school's admin.",
+        "To take payments: Stripe connected, or Zelle turned on."
+      ],
+      "steps": [
+        { "action": "Tap Create Course, choose Standalone course and fill in the title, teacher and term.", "where": "Courses > Create Course", "link": "/dashboard/admin/courses" },
+        { "action": "Under How do people pay to enroll?, choose Free, One price (enter the price) or Enrollment fee + the rest later (enter the fee and the rest of the tuition, then a fixed number of installments or flexible).", "tip": "The enrollment fee is the course's registration fee: a student pays it once per school." },
+        { "action": "Switch on Published and tap Create Course. The course appears on your school page under Courses you can join, with its price and an Enroll button." },
+        { "action": "Each time someone enrolls or asks to, you and the school owner get an email and a notification. Open it to see the enrollment in Admissions, marked Course enrollment.", "where": "Admissions", "link": "/dashboard/admin/admissions" },
+        { "action": "For a Zelle payment: once it reaches your bank, open the enrollment, tap Mark Zelle payment received, check the reference and tap Payment received. The student is enrolled and emailed.", "warning": "Check your bank first: marking it received enrolls the student and records the payment." },
+        { "action": "To let someone in without paying, tap Enroll without payment. To turn a request down, tap Decline: they get an email.", "tip": "Declining doesn't refund money already paid: refund it from your Stripe dashboard or your bank." }
+      ],
+      "done": [
+        "Your school page lists the course under Courses you can join, with the right price.",
+        "A test enrollment shows in Admissions with a Course enrollment badge, and the student sees only that course."
+      ],
+      "problems": [
+        { "q": "The course doesn't show on my school page.", "a": "Only published standalone courses are listed. Courses in a program show under Apply instead." },
+        { "q": "Every course shows as Free.", "a": "Tuition isn't switched on for your school (ask your platform administrator), or the course has no price yet: set it in Tuition > Prices." },
+        { "q": "Someone paid twice.", "a": "The second payment is kept as credit on their Tuition page and you get a notification. Refund it from your Stripe dashboard if they want the money back." }
+      ],
+      "related": ["admin-tuition-fees", "admin-zelle-confirm", "admin-review-applications"]
+    },
+    {
       "id": "admin-tuition-fees",
       "category": "finance",
       "audience": "admin",

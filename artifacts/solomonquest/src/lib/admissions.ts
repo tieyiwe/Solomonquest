@@ -85,6 +85,9 @@ export interface ApplicationSummary {
   feeWaivedBy?: string | null;
   feeWaiverReason?: string | null;
   congratsEmail?: { status: "sent" | "failed" | null; sentAt: string | null; error: string | null };
+  /** "enrollment": a stand-alone course enrollment (standalone-enrollment.sql), not an application. */
+  kind?: "application" | "enrollment";
+  enrollment?: { course: { id: string; title: string } | null; enrolled: boolean; declined: boolean } | null;
 }
 
 export function formatMoney(cents: number, currency?: string | null): string {

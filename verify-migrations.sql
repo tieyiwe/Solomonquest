@@ -556,7 +556,19 @@ select * from (values
     and exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname='public' and p.proname='can_view_forum_topic' and p.prosrc like '%sq-student-isolation%')
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.is_channel_member(uuid)'), 'execute'), false)
-    and coalesce(has_function_privilege('authenticated', to_regprocedure('public.can_view_forum_topic(uuid)'), 'execute'), false))
+    and coalesce(has_function_privilege('authenticated', to_regprocedure('public.can_view_forum_topic(uuid)'), 'execute'), false)),
+  ('standalone-enrollment.sql: stand-alone course enrollments (student_applications.kind, enroll_course_id, one live enrollment per person and course)',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='kind')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='enroll_course_id')
+    and exists (select 1 from pg_constraint
+      where conrelid=to_regclass('public.student_applications') and conname='student_applications_kind_check')
+    and exists (select 1 from pg_constraint
+      where conrelid=to_regclass('public.student_applications') and conname='student_applications_enrollment_shape_check')
+    and to_regclass('public.student_applications_enroll_course_idx') is not null
+    and to_regclass('public.student_applications_one_enrollment_per_account') is not null
+    and to_regclass('public.student_applications_one_enrollment_per_email') is not null)
 
 ) as checks(migration, ok)
 order by ok asc, migration;

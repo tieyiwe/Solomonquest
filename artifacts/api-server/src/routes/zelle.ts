@@ -9,6 +9,7 @@ import { LedgerUnavailableError, getSchoolPaymentInfo, loadStudentLedger, profil
 import { normCurrency, todayUtc, toCsvCell } from "../lib/tuitionLedgerCore";
 import { sendPaymentConfirmation } from "../lib/paymentConfirmation";
 import { markApplicationFeePaid } from "../lib/admissionApproval";
+import { afterEnrollmentFeePaid } from "../lib/standaloneEnrollment";
 import { isStripeConfigured } from "../lib/stripe";
 import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
 import {
@@ -777,6 +778,19 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
       await release();
       res.status(409).json({ code: "fee_not_due", error: "This application fee is no longer awaiting payment (it was paid or waived). Mark this report not received if the money didn't arrive, or refund it from your bank." });
       return;
+    }
+    // A stand-alone course enrollment (standalone-enrollment.sql): the money
+    // goes in the ledger and the student is enrolled in the course.
+    const enrollment = await afterEnrollmentFeePaid(report.application_id as string, {
+      amountCents: received,
+      currency: report.currency,
+      method: "zelle",
+      reference,
+      paidOn: receivedOn,
+      recordedBy: req.userId ?? null,
+    }, req.userId ?? null);
+    if (enrollment?.outcome === "enrolled" && enrollment.ledgerEntryId) {
+      await supabaseAdmin.from("manual_payment_reports").update({ ledger_entry_id: enrollment.ledgerEntryId }).eq("id", report.id);
     }
     void notifyPeople({
       userIds: [report.payer_id],

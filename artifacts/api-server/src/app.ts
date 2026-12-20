@@ -145,7 +145,8 @@ const EMAIL_SENDING_PATHS = [
   /^\/transcripts\/release\/?$/,
   /^\/agent\/execute-action\/?$/,
 ];
-const PUBLIC_SUBMISSION_PATHS = [/^\/applications\/?$/, /^\/guest-applications\/?$/, /^\/school-requests\/?$/];
+// Enrolling in a stand-alone course from the school page (standalone-enrollment.sql) counts like applying.
+const PUBLIC_SUBMISSION_PATHS = [/^\/applications\/?$/, /^\/guest-applications\/?$/, /^\/school-requests\/?$/, /^\/guest-enrollments\/?$/, /^\/standalone-enrollments\/?$/];
 // Applying without an account (routes/applications.ts, apply-first-join.sql).
 // Per IP here; the per-email limits (one code a minute, five an hour, five
 // tries per code) are kept in the database so every instance shares them.

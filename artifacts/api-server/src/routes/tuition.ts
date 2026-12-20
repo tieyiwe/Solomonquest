@@ -9,6 +9,7 @@ import { recordInstallmentPayment, remainingForInstallment } from "../lib/tuitio
 import { hasChargeKind, hasFlexibleInstallments, loadStudentLedgers } from "../lib/tuitionLedger";
 import { formatMoney } from "../lib/tuitionLedgerCore";
 import { logger } from "../lib/logger";
+import { withSingleCheckout } from "../lib/checkoutGuard";
 
 const router: IRouter = Router();
 
@@ -679,7 +680,27 @@ router.post(
 
     try {
       const stripe = getStripe();
-      const session = await stripe.checkout.sessions.create(
+      // One open checkout per charge: two tabs each paying the same
+      // installment (or the whole flexible balance) overshot the balance;
+      // the earlier session is closed first (lib/checkoutGuard.ts).
+      const lockKey = `tuition:${flexible ? payment.id : nextUnpaid.id}`;
+      const made = await withSingleCheckout({
+        lockKey,
+        stripeAccount: school.stripe_connect_account_id as string,
+        currentSessionId: async () => {
+          const { data } = await supabaseAdmin.from("tuition_installments").select("stripe_checkout_session_id").eq("id", nextUnpaid.id).maybeSingle();
+          return (data?.stripe_checkout_session_id as string | null) ?? null;
+        },
+        isRecorded: async (pi) => {
+          const { data } = await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", pi).maybeSingle();
+          return !!data;
+        },
+        // Re-read inside the turn: the payment before this one may have just been recorded.
+        stillDue: async () => (await remainingForInstallment(payment.school_id as string, payment.student_id as string, nextUnpaid.id as string, nextUnpaid.amount_cents as number)) >= chargeCents,
+        store: async (created) => {
+          await supabaseAdmin.from("tuition_installments").update({ stripe_checkout_session_id: created.id }).eq("id", nextUnpaid.id);
+        },
+        create: () => stripe.checkout.sessions.create(
         {
           mode: "payment",
           line_items: [
@@ -707,14 +728,18 @@ router.post(
           cancel_url: `${appUrl}${returnPath}?checkout=cancelled`,
         },
         { stripeAccount: school.stripe_connect_account_id as string }
-      );
+      ),
+      });
+      if (!made.ok) {
+        res.status(made.code === "nothing_due" ? 400 : 409).json(
+          made.code === "nothing_due"
+            ? { code: "nothing_due", error: "That's more than is still owed now. Refresh to see the balance." }
+            : { code: "payment_processing", error: "A card payment for this is already going through. Refresh this page in a minute." }
+        );
+        return;
+      }
 
-      await supabaseAdmin
-        .from("tuition_installments")
-        .update({ stripe_checkout_session_id: session.id })
-        .eq("id", nextUnpaid.id);
-
-      res.json({ url: session.url });
+      res.json({ url: made.session.url });
     } catch (err: any) {
       res.status(500).json({ error: err?.message ?? "Failed to start checkout" });
     }
@@ -723,10 +748,18 @@ router.post(
 
 // ─── GET /tuition-payments/me ─────────────────────────────────────────────────
 router.get("/tuition-payments/me", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  // The active school's charges only, like the statement on the same page
+  // (GET /tuition/me/statement). A student of two schools saw both schools'
+  // charges here, next to one school's balance.
+  if (!req.schoolId) {
+    res.json([]);
+    return;
+  }
   const { data: payments, error } = await supabaseAdmin
     .from("tuition_payments")
     .select("*")
     .eq("student_id", req.userId ?? "")
+    .eq("school_id", req.schoolId)
     .order("created_at", { ascending: false });
 
   if (error) {

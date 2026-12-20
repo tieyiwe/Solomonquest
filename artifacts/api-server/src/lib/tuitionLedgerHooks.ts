@@ -1,5 +1,5 @@
 import { logger } from "./logger";
-import { loadStudentLedger, recordLedgerEntry, LedgerUnavailableError } from "./tuitionLedger";
+import { loadStudentLedger, recordLedgerEntry, LedgerUnavailableError, type LedgerRow } from "./tuitionLedger";
 import { sendPaymentConfirmation } from "./paymentConfirmation";
 
 /**
@@ -29,7 +29,7 @@ export async function remainingForInstallment(
 /**
  * Record money received against one installment. `amountCents` defaults to
  * whatever the ledger says is still owed on it; nothing is written when that
- * is zero (already covered).
+ * is zero (already covered). Returns the ledger row (null when nothing was recorded).
  */
 export async function recordInstallmentPayment(input: {
   schoolId: string;
@@ -43,15 +43,15 @@ export async function recordInstallmentPayment(input: {
   reference?: string | null;
   note?: string | null;
   recordedBy?: string | null;
-}): Promise<void> {
+}): Promise<LedgerRow | null> {
   try {
     let amount = input.amountCents ?? null;
     if (amount === null) {
       const l = await loadStudentLedger(input.schoolId, input.studentId);
-      if (l.legacy) return;
+      if (l.legacy) return null;
       amount = l.statement.items.find((x) => x.item.id === input.installmentId)?.remainingCents ?? 0;
     }
-    if (!amount || amount <= 0) return;
+    if (!amount || amount <= 0) return null;
     const entry = await recordLedgerEntry({
       schoolId: input.schoolId,
       studentId: input.studentId,
@@ -68,8 +68,10 @@ export async function recordInstallmentPayment(input: {
     });
     // Stripe / test payments get the same email + in-app receipt as manual ones.
     void sendPaymentConfirmation(entry);
+    return entry;
   } catch (err) {
-    if (err instanceof LedgerUnavailableError) return;
+    if (err instanceof LedgerUnavailableError) return null;
     logger.error({ err, installmentId: input.installmentId }, "tuition ledger: failed to record installment payment");
+    return null;
   }
 }

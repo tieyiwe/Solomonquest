@@ -61,6 +61,7 @@ import admissionsRouter from "./admissions";
 import meSchoolsRouter from "./me-schools";
 import sopsRouter from "./sops";
 import bulkActionsRouter from "./bulk-actions";
+import standaloneEnrollmentRouter from "./standalone-enrollment";
 
 const router: IRouter = Router();
 
@@ -76,6 +77,7 @@ router.use(submissionsRouter);
 router.use(announcementsRouter);
 router.use(notificationsRouter);
 router.use(applicationsRouter);
+router.use(standaloneEnrollmentRouter);
 router.use(attendanceRouter);
 router.use(dashboardRouter);
 router.use(courseResourcesRouter);
