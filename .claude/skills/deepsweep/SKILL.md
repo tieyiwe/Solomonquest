@@ -1,0 +1,258 @@
+---
+name: deepsweep
+description: Deep sweep of the SolomonQuest platform for bugs, security holes, vulnerabilities, cross-user/cross-school access, information leakage and broken features, with every finding fixed, proven by a failing-then-passing test and reported. Use whenever the owner says "run deepsweep", "deepsweep", "deep sweep", "do a deepsweep", "di a deepsweep" or any misspelling, optionally followed by an area to focus on (e.g. "deepsweep tuition").
+---
+
+# deepsweep
+
+**Run it:** "run deepsweep", or "run deepsweep <area>" to focus on one area. Any spelling counts ("do a deepsweep", "deep sweep", "di a deepsweep"), and so does `/deepsweep`. With no area, the sweep covers the whole platform. With an area, sweep that area deeply, plus everything that touches it.
+
+**Goal:** find every bug, security hole, data leak and broken feature you can, fix each one with proof, and leave the platform safer and better tested than before. Trust nothing: not earlier reports, the tests, code comments, or summaries from helpers or from yourself. Each sweep goes deeper than the one before.
+
+**This checklist grows itself (rule 2).** Whenever a bug turns up that this file doesn't already cover, add a line for that kind of bug under "Lessons learned", in the same commit as the fix. That applies to bugs found during a sweep and to bugs found any other time: while chasing something unrelated, implementing a feature, or deploying. Write it as a general check, not just the one instance.
+
+---
+
+## 0. Start from facts
+
+1. **Read the rules.** Read `CLAUDE.md`, `docs/SECURITY_REVIEW.md` and the last report in `docs/sweeps/`. Make a list of what the last sweep did not cover; this sweep covers it first.
+2. **Bring the code up to date.** Run `git fetch` and work from the current branch tip. Run `pnpm install`. If any package is refused, for example by Replit's firewall, run `pnpm audit`.
+3. **Take a baseline before changing anything,** and write down every number:
+   - typecheck baseline;
+   - build;
+   - i18n, help, SOP and video-url checks;
+   - verify-coverage, tenant-check and unused-routes-check;
+   - `pnpm test:security`;
+   - fake suites;
+   - UI suites.
+4. **Map what changed since the last sweep:**
+   - commits;
+   - new or changed routes (`tests/realstack/gen-routes.mjs`);
+   - new SQL files;
+   - new pages;
+   - new roles or permissions.
+
+   New code gets the hardest look.
+
+## 1. The cast: test as every kind of person
+
+Every check runs as each of these people, against real data in two schools (A and B):
+
+| Category | Who |
+|---|---|
+| Signed-out visitors | anonymous visitor; guest applicant with a verified email |
+| Platform | super admin; platform supervisor with only the default permission; platform supervisor with extra permissions |
+| School staff | school owner; a second admin (not the owner); teacher; staff member |
+| Students | student in one standalone course; student in one program course; student dropped from a course; student whose program was deleted |
+| Parents | parent of a child in their own school; parent of a child in another school |
+| Multi-school | someone with different roles in school A and school B |
+| Unusual account states | account with a role but no school; suspended account; account in a suspended school; account in an archived school |
+| Elevated sessions | account inside View-as or Test Mode |
+
+## 2. Attack every surface
+
+Sweep **every** route, with no sampling. For each one:
+- **Read and write:** call it with no token, a forged token, an expired token, and as every person in section 1.
+- **Other people's IDs:** use IDs from another course, another student and school B, in the URL, the query and the body (`school_id`, `student_id`, `user_id`, `course_id`, `program_id`).
+- **Check the result:** compare what comes back with what that person should legitimately see. Any extra field, row or count is a leak, and so is any successful write.
+
+Areas to cover:
+
+- **Access and tenancy.** Who may read or change what:
+  - IDOR (reaching records by guessing their IDs);
+  - cross-school access;
+  - cross-course access;
+  - privilege escalation;
+  - owner and admin takeover;
+  - View-as and Test Mode;
+  - invitations, admissions and join;
+  - suspended and archived accounts and schools.
+- **Changing other people's things.** Passwords, emails, roles, profiles, enrollments, grades, submissions, attendance, payments, notes and notification settings.
+- **Information leaks:**
+  - error messages that reveal database details;
+  - user search and mentions that expose emails;
+  - counts and stats that include other schools;
+  - checking whether an email has an account;
+  - timing differences that reveal data;
+  - signed file links, receipts and transcripts;
+  - public pages that show private fields.
+- **Logins, sessions and tokens:**
+  - token checks;
+  - what happens after a password change or account deletion;
+  - rate limits and lockouts, including someone locking another person out on purpose;
+  - reset and verification codes;
+  - the 6-digit email codes.
+- **Database layer:**
+  - direct database access (PostgREST) with each person's login;
+  - database row rules (RLS) on every table;
+  - privileged database functions: they must be pinned to the `public, pg_temp` search path and closed to signed-in users and visitors;
+  - storage bucket rules.
+- **Injection and input:**
+  - database filter injection;
+  - spreadsheet formulas in CSV exports;
+  - HTML in emails;
+  - script injection (XSS);
+  - links pointing the server at other addresses (SSRF);
+  - open redirects;
+  - video-link checks;
+  - oversized, malformed or wrong-type request bodies, on every write route.
+- **Money:**
+  - double charges;
+  - double-clicks and two admins at once;
+  - overpayment;
+  - refunds and voids;
+  - balances that add up;
+  - tuition per program, or per course for standalone courses;
+  - installment plans, fixed and flexible;
+  - Zelle confirm and undo;
+  - receipts and statements matching the books.
+- **Data lifecycle:**
+  - delete, restore and permanent purge for users, programs, courses, schools and quizzes;
+  - which records cascade and which survive (for example, grades kept for transcripts);
+  - retention jobs;
+  - scheduled jobs.
+- **Race conditions.** The same action fired 10–50 times at once: approve, enroll, pay, invite accept, delete, purge versus restore.
+- **Dependencies:**
+  - `pnpm audit`;
+  - anything Replit's firewall would refuse to download;
+  - secrets or service keys bundled into the web app;
+  - security headers and content security policy (CSP);
+  - which proxy the server trusts.
+
+## 2b. Hidden corners nobody thinks to check
+
+Think like five people:
+- an attacker from outside;
+- a malicious insider, such as a teacher, staff member or student testing the limits;
+- a careless admin;
+- a confused parent on a phone;
+- a slow, flaky network.
+
+Then go through every item below:
+
+- **Things that happen in the wrong order.**
+  - Approving a rejected application, or grading a deleted submission.
+  - Paying a cancelled charge, or restoring something already purged.
+  - Using an invitation after the person joined another way, or re-using one-time links and codes.
+  - Pressing back after logging out.
+  - Two tabs open as two different schools at the same time.
+- **Time.**
+  - Time zones and daylight-saving changes.
+  - Due, start and expiry times exactly at the boundary.
+  - The last day of the month and leap days.
+  - The server and browser clocks disagreeing.
+  - Scheduled jobs that run twice, or never run.
+- **Numbers and money formatting.**
+  - Rounding, especially an installment remainder on the last payment.
+  - Zero, negative and huge amounts.
+  - Currencies, and how each language formats them.
+  - Percentages above 100.
+- **Mass assignment.** Extra fields in request bodies (`role`, `school_id`, `is_active`, `owner_id`, `status`, `amount`) must be ignored or refused on every write route.
+- **Checks that only exist on screen.** Every button hidden from a role must also be refused by the API. Every limit the screen enforces must also be enforced by the API.
+- **Emails and notifications.**
+  - The right recipient, language, school name and links.
+  - Links that still work, or fail safely, after deletion or expiry.
+  - Nobody can use a resend or invite button to flood someone's inbox.
+  - No other person's data appears in an email.
+- **AI assistant and translation.**
+  - Prompt injection through course content, messages or names.
+  - The assistant's actions are limited by the same rules as the person asking.
+  - No data from another school, course or student leaks through its answers.
+  - Cost abuse: limits per user and per school.
+- **Live updates.** Live chat, typing and presence channels can't be joined, or listened to, by someone outside the channel.
+- **Shared devices and caching.**
+  - After logout or a school switch, no private data stays in the installed-app cache, local storage or the in-browser data cache.
+  - The next person on the same phone sees nothing of the previous one.
+- **Files.**
+  - File types disguised as other types; SVG and HTML files carrying scripts.
+  - Huge files and many files.
+  - Download links that outlive the person's access.
+  - Downloaded file names that could inject content.
+  - Storage paths that let someone reach another school's files.
+- **Rich text.** Scripts or tracking through announcements, forum posts, chat, notes, school branding, custom CSS and names.
+- **Guessing and enumeration.** Status links, transcript share codes, invitation tokens and email codes must be long enough, limited in tries, and must expire.
+- **When outside services fail.** Email, Stripe, Supabase, translation or storage being slow or down must make the platform **refuse safely**, never let something through, never charge or enroll twice, and show a clear message.
+- **Settings.**
+  - Missing or wrong settings (for example `CRON_SECRET`, `APP_URL`, `ALLOWED_ORIGINS`, or a rotated Supabase key) fail closed.
+  - The cron route and the Stripe webhook check their secrets.
+  - Allowed origins (CORS) and security headers are correct.
+- **Leftovers in production.** Debug routes, test or demo accounts, seeded data, publicly served source maps, verbose errors, and secrets or personal data in logs.
+- **Audit trail.** Every sensitive action is logged, attributed to the right person, and can't be edited or deleted by the person who did it.
+- **Privacy.** Minors' data is shown only to people who need it. Exports and reports contain only what they should, and deleted people don't reappear in old reports.
+- **Speed at scale.**
+  - Repeated per-row queries (N+1) and unbounded lists.
+  - Pages that slow down with many schools or students.
+  - Lists that silently cut off at 1,000 rows.
+- **Browsers and devices.** Safari on iPhone, small Android phones, the installed app, slow 3G, and offline then back online.
+- **Old bugs coming back.** Re-run every earlier finding's test and confirm it still fails on the old code. Spot-check that the tests actually test something: break a check on purpose and make sure a test catches it.
+- **Anything that feels odd.** If something surprises you while reading code or using the app (a comment, a TODO, a function that is never called, two routes that do the same thing, a column nothing writes), investigate it. Don't move on.
+
+## 3. Features work for real people
+
+For every role, on desktop (1280px) and phone (390px), in English and at least one other language:
+- **Main journeys:** walk each one end to end. For example: apply → approve → set password → student dashboard. Teacher: creates an assignment → student submits → teacher grades → student and parent see the grade.
+- **Every add, edit and delete** in the area, including undo and restore where they exist.
+- **Error states:** empty states, error messages, and screens that claim success when the save failed.
+- **Display problems:**
+  - untranslated keys;
+  - `undefined`, `NaN` or `null` shown on screen;
+  - horizontal scrolling on a phone;
+  - keyboard and accessibility basics.
+- **Help and SOPs** still match what the app does.
+
+## 4. Database migrations and deployment
+
+- **Every SQL file:**
+  - runs twice without errors;
+  - a fresh database built from all of them passes every row of `verify-migrations.sql`;
+  - re-running an older file never undoes a newer fix;
+  - `verify-coverage-check` passes.
+- **Builds the way Replit builds it:** `pnpm install` with the locked versions, `pnpm run build`, and the slim deploy step.
+- **Under load:** concurrency, lists of more than 1,000 rows, and memory over a long run.
+
+## 5. Rules for fixing
+
+- **Prove it first.** Every finding gets a test that fails on the current code. Then make the smallest fix and show the test passes.
+- **Use the shared checks.** Use the shared tenant and course-access helpers. Never decide access from `profiles.school_id` or `profiles.role` alone.
+- **Make every test permanent.** Add it to the repo (`tests/realstack/suites/...`, registered in `run.sh` and the README) so CI runs it from now on.
+- **Record where each bug came from.** Find the commit that introduced it (`git log -S` or blame) and note which model's `Co-Authored-By` line it carries.
+- **Stay in bounds.** No unused routes. Every string in all 5 languages. New SQL files must be safe to run twice and get a verify row and an `order.txt` entry.
+- **Ask before deciding for me.** If a fix changes how people legitimately work, ask me first.
+
+## 6. Work method
+
+- **Split the work.** Give independent areas to parallel helpers, each in its own worktree with its own database and ports. Merge their work, then rerun everything on the merged code myself.
+- **Don't damage the environment.** Never change shared databases. Stop the servers you start, and avoid broad `pkill` commands.
+- **Distrust what comes back.** Re-check surprising results, and every helper's claims, before reporting them.
+- **Push only when everything passes.** That means all checks, all suites and CI.
+
+## 7. Report back
+
+Plain language, with test numbers:
+
+1. **Findings table:** what leaked or broke, who could do it, how severe it is, the commit that introduced it and its model line, the fix, and the test.
+2. **Before and after:** test numbers on the old code and the new code.
+3. **SQL to run:** files in order, with links, then `verify-migrations.sql`.
+4. **Deploy steps:** `git pull --no-edit origin <branch>`, `pnpm install`, `pnpm run build`, Deploy → Redeploy, then what to check on the live site.
+5. **Decisions only I can make,** with your recommendation.
+6. **What was not covered,** and why. This becomes the starting point of the next sweep.
+
+Save the report as `docs/sweeps/<date>.md`.
+
+## Lessons learned (added automatically, rule 2)
+
+Each entry is a kind of bug that was missed before. Check every one on every sweep.
+
+- **One account in several schools:** a route that decides access from `profiles.school_id` or `profiles.role` alone. Use the membership helpers.
+- **View-as and Test Mode:** they can hand out real sessions in another school, or in the owner's account.
+- **Unused routes left reachable:** for example, an admin "set password" route that allowed account takeover.
+- **Two SQL files defining the same function:** re-running the older file silently undoes the newer fix. Check every function defined in more than one file.
+- **A verify row that only checks what a SQL file first created:** anything added to the file later shows "true" even when missing (purge_user did this). `scripts/verify-coverage-check.mjs` guards against it.
+- **Error messages that guess the cause:** for example, "does not exist" was always reported as "run purge-tools.sql", hiding the real cause. Map only exact errors to specific messages.
+- **Stats, counts and billing that include archived or deleted rows:** a deleted school still counted in the dashboard.
+- **Fields the API reads but never returns:** the slideshow banner. Also fields no screen ever writes.
+- **Edit forms that send nothing for a cleared field:** switching a course back to standalone was silently ignored. Clearing a value must send `null`.
+- **Deploys that rebuild old code:** in Replit, `git pull` stopped on diverged branches and nobody noticed. After every deploy, check that `GET /api/healthz` and the super admin console show the expected version and build date.
+- **Package firewall:** Replit refuses packages with critical advisories, which breaks `pnpm install`. Run `pnpm audit` on every sweep, and upgrade before the firewall forces it.
+- **Mocked tests that hide real failures:** the mocked slideshow test passed while the real API dropped the banner. Prove anything touching data on the real stack (`tests/realstack`).
+- **Test harness flakes:** random ports collided. Use port 0 and assign ports from the system.

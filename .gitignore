@@ -57,4 +57,6 @@ Thumbs.db
 # Replit
 .cache/
 .local/
-.claude/
+# Claude Code: keep project skills in the repo, ignore local state
+.claude/*
+!.claude/skills/
