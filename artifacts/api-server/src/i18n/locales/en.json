@@ -629,6 +629,13 @@
       "title": "You're teaching {{course}}",
       "body": "You are now the teacher of {{course}}: its roster, gradebook and attendance are on your dashboard."
     },
+    "submission_copy": {
+      "title": "New submission: {{student}} – {{title}}",
+      "body": "{{student}} handed in \"{{title}}\" ({{course}}) at {{when}}.",
+      "late": "Handed in late.",
+      "file": "Attached file: {{file}}",
+      "answer": "Answer: {{answer}}"
+    },
     "course_enrolled": {
       "title": "You're enrolled in {{course}}",
       "body": "Welcome to {{school}}. Your course is on your dashboard.",

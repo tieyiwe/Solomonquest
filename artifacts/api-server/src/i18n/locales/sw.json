@@ -629,6 +629,13 @@
       "title": "Unafundisha {{course}}",
       "body": "Sasa wewe ni mwalimu wa {{course}}: orodha ya wanafunzi, alama na mahudhurio viko kwenye dashibodi yako."
     },
+    "submission_copy": {
+      "title": "Kazi mpya imewasilishwa: {{student}} – {{title}}",
+      "body": "{{student}} amewasilisha \"{{title}}\" ({{course}}) saa {{when}}.",
+      "late": "Imewasilishwa kwa kuchelewa.",
+      "file": "Faili iliyoambatishwa: {{file}}",
+      "answer": "Jibu: {{answer}}"
+    },
     "course_enrolled": {
       "title": "Umesajiliwa katika {{course}}",
       "body": "Karibu {{school}}. Kozi yako iko kwenye dashibodi yako.",

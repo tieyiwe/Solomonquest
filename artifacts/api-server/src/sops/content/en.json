@@ -71,22 +71,22 @@
       "audience": "admin",
       "minutes": 10,
       "updated": "2026-12-18",
-      "title": "Set your school's name, language and submission routing",
-      "summary": "Keep the school's identity and default language right, and decide who sees student work first.",
+      "title": "Set your school's name, language and submission copies",
+      "summary": "Keep the school's identity and default language up to date, and choose who gets a copy of each submission.",
       "before": [
         "Decide which language most of your families read. People can still choose their own."
       ],
       "steps": [
         { "action": "Open Settings and choose the School Settings tab.", "where": "Settings > School Settings", "link": "/dashboard/admin/settings" },
-        { "action": "Check the School Name, description and logo under School Identity, then tap Save Changes." },
+        { "action": "Check the School Name, description, logo, website and country under School Identity, then tap Save Changes." },
         { "action": "Under School language, pick the Default language and save.", "tip": "People who haven't chosen a language see the school's language. Emails follow each person's own choice." },
-        { "action": "Under Assignment Submission Routing, choose the First Reviewer: Direct to Teacher (default), Staff Member, or Admin / Self.", "warning": "If you choose Staff Member, add staff under Users > Staff first and pick who reviews, or the list stays empty." },
-        { "action": "Tap Save Routing." },
+        { "action": "Under Copies of submissions, choose who is told about each hand-in: the course's teacher, the school's admins, and any staff you tick.", "warning": "Add staff under Users first if the list is empty." },
+        { "action": "Tap Save copy settings." },
         { "action": "Optional: on the AI Assistant tab, give the assistant a name your staff will recognise.", "where": "Settings > AI Assistant" }
       ],
       "done": [
         "New invitations and emails arrive in the school's default language.",
-        "The routing you chose shows after a reload."
+        "The people you chose get an in-app notice and an e-mail, with the details, for each new submission."
       ],
       "problems": [
         { "q": "A teacher still sees English after I changed the school language.", "a": "They chose English for themselves. Each person can change it from their account menu (My Profile > Language)." }

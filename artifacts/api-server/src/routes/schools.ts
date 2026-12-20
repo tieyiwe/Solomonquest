@@ -11,6 +11,7 @@ import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { notifyUsers } from "../lib/notifications";
+import { submissionCopiesProblem } from "../lib/submissionCopies";
 import { msg } from "../i18n";
 import { validateBranding } from "../lib/brandingValidation";
 
@@ -622,7 +623,26 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
       return;
     }
   }
-  const { name, primaryColor, secondaryColor, logoUrl, isActive, applicationsOpen, assignment_routing, defaultLocale } = req.body;
+  const { name, primaryColor, secondaryColor, logoUrl, isActive, applicationsOpen, assignment_routing, defaultLocale, description, website, country } = req.body;
+  if (description !== undefined && description !== null && (typeof description !== "string" || description.length > 2000)) {
+    res.status(400).json({ error: "The description can be at most 2,000 characters" });
+    return;
+  }
+  if (website !== undefined && website !== null && website !== "" && (typeof website !== "string" || !/^https?:\/\/\S+$/i.test(website.trim()) || website.length > 300)) {
+    res.status(400).json({ error: "The website must be a full address starting with https://", field: "website" });
+    return;
+  }
+  if (country !== undefined && country !== null && (typeof country !== "string" || country.length > 80)) {
+    res.status(400).json({ error: "The country can be at most 80 characters" });
+    return;
+  }
+  if (assignment_routing !== undefined) {
+    const problem = await submissionCopiesProblem(assignment_routing, id);
+    if (problem) {
+      res.status(400).json({ error: problem });
+      return;
+    }
+  }
   if (defaultLocale !== undefined && defaultLocale !== null && !["en", "pt", "fr", "es", "sw"].includes(defaultLocale)) {
     res.status(400).json({ error: "Unsupported language" });
     return;
@@ -662,6 +682,10 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
   if (applicationsOpen !== undefined) updates.applications_open = applicationsOpen;
   if (assignment_routing !== undefined) updates.assignment_routing = assignment_routing;
   if (defaultLocale !== undefined) updates.default_locale = defaultLocale;
+  const blankToNull = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  if (description !== undefined) updates.description = blankToNull(description);
+  if (website !== undefined) updates.website = blankToNull(website);
+  if (country !== undefined) updates.country = blankToNull(country);
 
   const { data, error } = await supabaseAdmin
     .from("schools")
@@ -670,6 +694,11 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
     .select()
     .single();
 
+  if (error && /description|website|country/.test(error.message ?? "") && /column|schema cache/i.test(error.message ?? "")) {
+    // school-profile.sql not run yet: say so instead of "saved" (the text was being thrown away).
+    res.status(503).json({ error: "This field can't be saved until the platform runs school-profile.sql.", code: "migration_missing" });
+    return;
+  }
   if (error || !data) {
     res.status(404).json({ error: "School not found" });
     return;
@@ -986,6 +1015,9 @@ function mapSchool(s: Record<string, unknown>) {
     body_font: s.body_font,
     border_radius: s.border_radius,
     tagline: s.tagline,
+    description: s.description ?? null,
+    website: s.website ?? null,
+    country: s.country ?? null,
     banner_url: s.banner_url,
     banner_slides: s.banner_slides ?? [],
     hero_animation: s.hero_animation,

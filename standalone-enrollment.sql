@@ -1,5 +1,5 @@
 -- standalone-enrollment.sql
--- Run in the Supabase SQL editor AFTER notifications-delivery.sql (the last file
+-- Run in the Supabase SQL editor AFTER school-profile.sql (the last file
 -- before it). Idempotent: safe to run more than once. Until it has run, the
 -- school page lists its stand-alone courses but "Enroll" answers "not set up
 -- yet"; applying works exactly as before.

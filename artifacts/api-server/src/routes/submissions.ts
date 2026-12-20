@@ -14,6 +14,7 @@ import {
   signPaths,
   storedPathIn,
 } from "../lib/privateFiles";
+import { sendSubmissionCopies } from "../lib/submissionCopies";
 import {
   getExtension,
   submissionRefusal,
@@ -320,6 +321,9 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
   // watched in full. watch-progress only did this when the video was
   // finished AFTER a submission existed, but the submit button only appears
   // once the video is finished, so in the normal flow it never graded.
+  // The people the school chose hear about it (teacher, admins, staff): lib/submissionCopies.ts.
+  void sendSubmissionCopies(data as Record<string, unknown>);
+
   const a = allowed.assignment;
   if (a.assignment_type === "video" && a.require_full_watch === true) {
     const graded = await gradeSubmission({

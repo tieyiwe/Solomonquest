@@ -54,22 +54,22 @@
       ]
     },
     "admin-school-settings": {
-      "title": "Weka jina, lugha na njia ya uwasilishaji wa kazi za shule",
-      "summary": "Hakikisha utambulisho na lugha ya chaguo-msingi ya shule ni sahihi, na uamue nani aone kazi za wanafunzi kwanza.",
+      "title": "Weka jina la shule, lugha na nakala za kazi zilizowasilishwa",
+      "summary": "Weka utambulisho na lugha ya msingi ya shule kuwa sahihi, na uchague nani anapokea nakala ya kila kazi iliyowasilishwa.",
       "before": [
         "Amua lugha ambayo familia nyingi husoma. Kila mtu bado anaweza kuchagua yake."
       ],
       "steps": [
         { "action": "Fungua Mipangilio na uchague kichupo cha Mipangilio ya shule.", "where": "Mipangilio > Mipangilio ya shule" },
-        { "action": "Kagua jina, maelezo na nembo chini ya Utambulisho wa shule, kisha gusa Hifadhi mabadiliko." },
+        { "action": "Hakikisha jina la shule, maelezo, nembo, tovuti na nchi chini ya Utambulisho wa Shule, kisha gusa Hifadhi Mabadiliko." },
         { "action": "Chini ya Lugha ya shule, chagua Lugha ya chaguo-msingi na uhifadhi.", "tip": "Watu ambao hawajachagua lugha huona lugha ya shule. Barua pepe hufuata chaguo la kila mtu." },
-        { "action": "Chini ya Njia ya uwasilishaji wa kazi, chagua Mkaguzi wa kwanza: moja kwa moja kwa mwalimu (chaguo-msingi), mfanyakazi, au wewe msimamizi.", "warning": "Ukichagua mfanyakazi, mwongeze kwanza kwenye Watumiaji > Wafanyakazi na uchague anayekagua, la sivyo orodha itabaki tupu." },
-        { "action": "Gusa Hifadhi njia." },
+        { "action": "Chini ya Nakala za kazi zilizowasilishwa, chagua nani ataarifiwa kuhusu kila kazi: mwalimu wa kozi, wasimamizi wa shule, na wafanyakazi utakaowachagua.", "warning": "Ongeza wafanyakazi kwanza kwenye Watumiaji ikiwa orodha ni tupu." },
+        { "action": "Gusa Hifadhi mipangilio ya nakala." },
         { "action": "Si lazima: kwenye kichupo cha Msaidizi wa AI, mpe msaidizi jina ambalo wafanyakazi wako watalitambua.", "where": "Mipangilio > Msaidizi wa AI" }
       ],
       "done": [
         "Mialiko na barua pepe mpya zinafika kwa lugha ya chaguo-msingi ya shule.",
-        "Njia uliyochagua bado inaonekana baada ya kupakia upya."
+        "Watu uliowachagua wanapokea arifa ndani ya programu na barua pepe, pamoja na maelezo, kwa kila kazi mpya."
       ],
       "problems": [
         { "q": "Mwalimu bado anaona Kiingereza baada ya kubadilisha lugha ya shule.", "a": "Alijichagulia Kiingereza. Kila mtu anaweza kuibadilisha kwenye menyu ya akaunti (Wasifu wangu > Lugha)." }

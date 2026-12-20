@@ -631,6 +631,13 @@
       "title": "Usted enseña {{course}}",
       "body": "Ahora es el docente de {{course}}: la lista de estudiantes, las calificaciones y la asistencia están en su panel."
     },
+    "submission_copy": {
+      "title": "Nueva entrega: {{student}} – {{title}}",
+      "body": "{{student}} entregó «{{title}}» ({{course}}) el {{when}}.",
+      "late": "Entregado con retraso.",
+      "file": "Archivo adjunto: {{file}}",
+      "answer": "Respuesta: {{answer}}"
+    },
     "course_enrolled": {
       "title": "Ya estás matriculado en {{course}}",
       "body": "Bienvenido a {{school}}. Tu curso está en tu panel.",

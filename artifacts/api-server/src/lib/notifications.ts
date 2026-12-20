@@ -250,6 +250,22 @@ export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
   }
   if (profiles.length === 0) return none;
 
+  // A profile without an e-mail (its row was made before the address was
+  // copied over, or by an import): the sign-in address is the person's
+  // e-mail all the same. Without this, "your school is approved" and every
+  // other notice reached such accounts in the app only.
+  if (n.email !== false && isSmtpConfigured()) {
+    for (const p of profiles) {
+      if (p.email) continue;
+      try {
+        const { data } = await supabaseAdmin.auth.admin.getUserById(p.id);
+        p.email = data?.user?.email ?? null;
+      } catch (err) {
+        logger.warn({ err: (err as Error).message, userId: p.id }, "[notifications] sign-in e-mail lookup failed");
+      }
+    }
+  }
+
   const locales = await recipientLocales(profiles.map((p) => p.id));
   // Each text is rendered once per language, not once per person.
   const texts = new Map<Locale, { title: string; body: string }>();

@@ -54,22 +54,22 @@
       ]
     },
     "admin-school-settings": {
-      "title": "Define el nombre, el idioma y la ruta de entregas de la escuela",
-      "summary": "Mantén al día la identidad y el idioma predeterminado de la escuela, y decide quién ve primero el trabajo de los estudiantes.",
+      "title": "Configurar el nombre, el idioma y las copias de entregas de tu escuela",
+      "summary": "Mantén al día la identidad y el idioma predeterminado de la escuela, y elige quién recibe una copia de cada entrega.",
       "before": [
         "Decide qué idioma lee la mayoría de las familias. Cada persona puede elegir el suyo de todos modos."
       ],
       "steps": [
         { "action": "Abre Configuración y elige la pestaña Configuración de la escuela.", "where": "Configuración > Configuración de la escuela" },
-        { "action": "Revisa el nombre, la descripción y el logotipo en Identidad de la escuela y toca Guardar cambios." },
+        { "action": "Revisa el nombre, la descripción, el logo, el sitio web y el país en Identidad de la escuela y toca Guardar cambios." },
         { "action": "En Idioma de la escuela, elige el Idioma predeterminado y guarda.", "tip": "Quien no haya elegido un idioma ve el de la escuela. Los correos siguen la elección de cada persona." },
-        { "action": "En Ruta de entrega de tareas, elige el Primer revisor: directo al docente (predeterminado), un miembro del personal o tú como administrador.", "warning": "Si eliges a un miembro del personal, agrégalo antes en Usuarios > Personal y selecciona quién revisa, o la lista quedará vacía." },
-        { "action": "Toca Guardar ruta." },
+        { "action": "En Copias de las entregas, elige a quién se avisa de cada entrega: el profesor del curso, los administradores de la escuela y el personal que marques.", "warning": "Si la lista está vacía, añade personal primero en Usuarios." },
+        { "action": "Toca Guardar copias." },
         { "action": "Opcional: en la pestaña Asistente de IA, ponle al asistente un nombre que tu equipo reconozca.", "where": "Configuración > Asistente de IA" }
       ],
       "done": [
         "Las invitaciones y correos nuevos llegan en el idioma predeterminado de la escuela.",
-        "La ruta elegida sigue apareciendo después de recargar."
+        "Las personas elegidas reciben un aviso en la aplicación y un correo, con los detalles, por cada nueva entrega."
       ],
       "problems": [
         { "q": "Un docente sigue viendo inglés después de cambiar el idioma de la escuela.", "a": "Eligió inglés para sí mismo. Cada persona puede cambiarlo desde el menú de su cuenta (Mi perfil > Idioma)." }

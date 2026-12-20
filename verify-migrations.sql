@@ -591,6 +591,11 @@ select * from (values
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.claim_notification_event(text, integer)'), 'execute'), false)
     and to_regprocedure('public.prune_notification_events(integer)') is not null
     and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.prune_notification_events(integer)'), 'execute'), false)),
+
+  ('school-profile.sql: schools.description + website + country',
+    exists (select 1 from information_schema.columns where table_schema='public' and table_name='schools' and column_name='description')
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='schools' and column_name='website')
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='schools' and column_name='country')),
   ('standalone-enrollment.sql: stand-alone course enrollments (student_applications.kind, enroll_course_id, one live enrollment per person and course)',
     exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='student_applications' and column_name='kind')

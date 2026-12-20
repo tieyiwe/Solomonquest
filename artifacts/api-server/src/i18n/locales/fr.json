@@ -631,6 +631,13 @@
       "title": "Vous enseignez {{course}}",
       "body": "Vous êtes maintenant l'enseignant de {{course}} : sa liste d'élèves, son carnet de notes et l'assiduité sont sur votre tableau de bord."
     },
+    "submission_copy": {
+      "title": "Nouveau rendu : {{student}} – {{title}}",
+      "body": "{{student}} a rendu « {{title}} » ({{course}}) le {{when}}.",
+      "late": "Rendu en retard.",
+      "file": "Fichier joint : {{file}}",
+      "answer": "Réponse : {{answer}}"
+    },
     "course_enrolled": {
       "title": "Vous êtes inscrit à {{course}}",
       "body": "Bienvenue chez {{school}}. Votre cours est sur votre tableau de bord.",
