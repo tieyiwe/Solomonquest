@@ -11,6 +11,7 @@ SolomonQuest is a multi-school LMS: pnpm monorepo, `artifacts/api-server` (Expre
 - Never put secrets, keys or the owner's personal details in the repo.
 - **"run deepsweep" (rule 1).** When the owner asks for a deep sweep in any wording or spelling ("run deepsweep", "deepsweep", "deep sweep", "do a deepsweep", "di a deepsweep", `/deepsweep`), optionally followed by an area, follow `.claude/skills/deepsweep/SKILL.md` completely. Save the report in `docs/sweeps/<date>.md`.
 - **The sweep checklist grows itself (rule 2).** Whenever you find a bug the deepsweep checklist doesn't already cover, whether during a sweep or while doing something unrelated (a feature, a fix, a deploy), add the kind of bug to the "Lessons learned" list in `.claude/skills/deepsweep/SKILL.md`, in the same commit as the fix. You don't need to ask.
+- **Suggest a deepsweep when one is due (rule 3).** After finishing a complex feature, several features in one go, or anything that touches who can see or change what (roles, memberships, payments, deletion, admissions, new routes or tables), offer the owner a deepsweep of the affected areas if they haven't asked for one. Say "Want me to run deepsweep on <areas>?" in the final message and name the areas. Don't start it without their yes.
 
 ## Security rules (learned from the release-candidate audit)
 
