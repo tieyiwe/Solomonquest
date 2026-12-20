@@ -353,14 +353,22 @@ export function HeroSlideshow({ hsmm, schools = [] }: { hsmm?: HsmmSchool | null
   const [reduced] = useState(prefersReducedMotion);
   const touchX = useRef<number | null>(null);
   const lastTouchX = useRef<number | null>(null);
+  const touchY = useRef<number | null>(null);
+  const lastTouchY = useRef<number | null>(null);
 
   const go = useCallback((i: number) => setIndex(((i % count) + count) % count), [count]);
-  const finishSwipe = (end: number | null | undefined) => {
+  // A swipe changes slide only when it is clearly sideways: far enough, and
+  // mostly horizontal. A fast scroll flick curves sideways too; counting the
+  // sideways part alone flipped the slides left/right while the page scrolled.
+  const finishSwipe = (endX: number | null | undefined, endY: number | null | undefined) => {
     setTouching(false);
-    const start = touchX.current;
-    touchX.current = null;
-    lastTouchX.current = null;
-    if (start != null && end != null && Math.abs(end - start) > 40) go(index + (end < start ? 1 : -1));
+    const sx = touchX.current;
+    const sy = touchY.current;
+    touchX.current = lastTouchX.current = touchY.current = lastTouchY.current = null;
+    if (sx == null || endX == null) return;
+    const dx = endX - sx;
+    const dy = sy != null && endY != null ? endY - sy : 0;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) go(index + (dx < 0 ? 1 : -1));
   };
   useEffect(() => {
     if (index >= count) setIndex(0);
@@ -407,18 +415,21 @@ export function HeroSlideshow({ hsmm, schools = [] }: { hsmm?: HsmmSchool | null
       }}
       onTouchStart={(e) => {
         touchX.current = e.touches[0]?.clientX ?? null;
+        touchY.current = e.touches[0]?.clientY ?? null;
         lastTouchX.current = touchX.current;
+        lastTouchY.current = touchY.current;
         setTouching(true);
       }}
       onTouchMove={(e) => {
         lastTouchX.current = e.touches[0]?.clientX ?? lastTouchX.current;
+        lastTouchY.current = e.touches[0]?.clientY ?? lastTouchY.current;
       }}
       onTouchCancel={() => {
-        // A cancelled touch still counts if the finger clearly swiped.
-        finishSwipe(lastTouchX.current);
+        // A cancelled touch still counts if the finger clearly swiped sideways.
+        finishSwipe(lastTouchX.current, lastTouchY.current);
       }}
       onTouchEnd={(e) => {
-        finishSwipe(e.changedTouches[0]?.clientX ?? lastTouchX.current);
+        finishSwipe(e.changedTouches[0]?.clientX ?? lastTouchX.current, e.changedTouches[0]?.clientY ?? lastTouchY.current);
       }}
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") go(index + 1);

@@ -225,20 +225,21 @@ export function PublicLayout({
       {/* Home on phones: the two key actions stay in reach. */}
       {showFeatured && !isLoading && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-paper/90 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md sm:hidden">
-          <div className="flex gap-2.5 px-4 py-3">
+          {/* Two equal columns: flex-1 let the gold button's extra padding make it wider, so the pair sat off-centre. */}
+          <div className="grid grid-cols-2 gap-2.5 px-4 py-3">
             {user ? (
-              <button type="button" onClick={goToDashboard} className={cn(goldCta, "flex-1")}>
+              <button type="button" onClick={goToDashboard} className={cn(goldCta, "col-span-2 w-full")}>
                 {t("public.cta.goToDashboard")}
               </button>
             ) : (
               <>
                 <Link
                   href="/onboarding/join"
-                  className="inline-flex h-12 flex-1 items-center justify-center rounded-full border border-ink/20 px-3 text-center text-[0.95rem] font-medium leading-tight text-ink"
+                  className="inline-flex h-12 w-full min-w-0 items-center justify-center rounded-full border border-ink/20 px-3 text-center text-[0.95rem] font-medium leading-tight text-ink"
                 >
                   {t("public.cta.joinSchool")}
                 </Link>
-                <Link href={START_SCHOOL_PATH} className={cn(goldCta, "flex-1 px-4 text-center leading-tight")}>
+                <Link href={START_SCHOOL_PATH} className={cn(goldCta, "w-full min-w-0 px-3 text-center leading-tight")}>
                   {t("public.cta.createSchool")}
                 </Link>
               </>
