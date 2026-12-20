@@ -218,7 +218,9 @@ export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
 
   const schoolId = n.schoolId ?? (await schoolOfCourse(n.courseId ?? (meta.courseId as string | undefined) ?? null));
 
-  // Only people who still belong to the school.
+  // Only people who still belong to the school. No school found (its course
+  // is gone): nobody, rather than everyone.
+  if (n.membersOnly && !schoolId) return none;
   if (n.membersOnly && schoolId) {
     let roles: Map<string, SchoolRole>;
     try {
