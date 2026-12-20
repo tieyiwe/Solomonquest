@@ -31,7 +31,17 @@ async function notifyQuizScoresReleased(quizId: string, quizTitle: string, actor
     body: msg("notifications.quiz_scores_released.body"),
     excludeUserId: actorId ?? null,
     metadata: { quizId },
+    courseId: await quizCourseId(quizId),
+    membersOnly: true,
+    // Release pressed twice (or two tabs): one notice.
+    dedupeKey: `quiz_released:${quizId}`,
+    dedupeWindowSeconds: 600,
   });
+}
+
+async function quizCourseId(quizId: string): Promise<string | null> {
+  const { data } = await supabaseAdmin.from("quizzes").select("course_id").eq("id", quizId).maybeSingle();
+  return (data?.course_id as string | null | undefined) ?? null;
 }
 import { drawQuestionsForQuiz, drawnIdsOf, loadBankQuestionsAsQuizRows } from "../lib/questionBanks";
 import {
@@ -1349,6 +1359,9 @@ router.put(
                 percent: formatPercentL(Math.round(scorePercent), l),
               }),
             metadata: { quizId: id, attemptId: aid, studentId },
+            courseId: await quizCourseId(id),
+            membersOnly: true,
+            dedupeKey: `quiz_completed:${aid}`,
           });
         })().catch((err) => logger.error({ err }, "quiz attempt parent notification failed"));
       }
@@ -1583,7 +1596,7 @@ router.patch(
       return;
     }
 
-    const { data: quiz } = await supabaseAdmin.from("quizzes").select("title, release_scores_immediately").eq("id", id).maybeSingle();
+    const { data: quiz } = await supabaseAdmin.from("quizzes").select("title, release_scores_immediately, course_id").eq("id", id).maybeSingle();
     if (pendingManual === 0 && attempt.status !== "graded" && scoresReleased(quiz)) {
       const studentId = attempt.student_id as string;
       studentAndParentRecipients([studentId], () => `/dashboard/student/quiz/${id}`)
@@ -1596,6 +1609,9 @@ router.patch(
             body: msg("notifications.quiz_scores_released.body"),
             excludeUserId: req.userId ?? null,
             metadata: { quizId: id, attemptId: aid, studentId },
+            courseId: quiz?.course_id as string | null | undefined,
+            membersOnly: true,
+            dedupeKey: `quiz_graded:${aid}`,
           })
         )
         .catch((err) => logger.error({ err }, "quiz graded notification failed"));

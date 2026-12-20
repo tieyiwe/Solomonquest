@@ -421,6 +421,7 @@ router.post(
         title: msg("notifications.school_request_approved.title"),
         body: msg("notifications.school_request_approved.body_setup", { school: school.name }),
         link: "/dashboard/admin",
+        schoolId: school.id as string,
       }).catch((err) => logger.error({ err }, "Failed to notify requester of approval"));
 
       logPlatformAction({

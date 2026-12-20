@@ -4,7 +4,7 @@ import { memberIdsWithRole } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolRole, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { enrollStudentInCourse } from "../lib/enrollment";
-import { notifyUsers } from "../lib/notifications";
+import { notifyUsers, schoolMemberIds } from "../lib/notifications";
 import { msg, t, formatLongDateL } from "../i18n";
 import { logger } from "../lib/logger";
 import { logPlatformAction } from "../lib/auditLog";
@@ -676,11 +676,13 @@ router.post(
     notifyUsers({
       userIds: [studentId],
       type: "program_enrolled",
-      category: "enrollment",
+      category: "platform",
       title: msg("notifications.program_enrolled.title"),
       body: msg("notifications.program_enrolled.body", { program: program.name }),
       link: "/dashboard/student",
       schoolId: req.schoolId ?? null,
+      dedupeKey: `program_enrolled:${id}:${studentId}`,
+      dedupeWindowSeconds: 600,
     }).catch((err) => logger.error({ err }, "Failed to notify student of program enrollment"));
 
     res.json({ success: true, enrolledCourses: (courses ?? []).length });

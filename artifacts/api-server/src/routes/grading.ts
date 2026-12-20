@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
-import { memberIdsWithRole } from "../lib/memberships";
-import { recipientLocales, t } from "../i18n";
+import { msg } from "../i18n";
+import { dispatch, schoolMemberIds } from "../lib/notifications";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { gradeSubmission, computeCourseGrade, computeCourseGrades, percentToLetterGrade } from "../lib/gradingEngine";
 import { loadArchivedCourseGrades } from "../lib/archivedGrades";
@@ -535,26 +535,35 @@ router.post("/transcripts/release", requireAuth, async (req: AuthenticatedReques
 
   const { semester, message } = req.body;
 
-  // Get all students in school
-  // By membership: also the students working in another of their schools right now.
-  const students = (await memberIdsWithRole(req.schoolId, "student").catch(() => [] as string[])).map((id) => ({ id }));
-
-  if (students && students.length > 0) {
-    const locales = await recipientLocales(students.map((s: { id: string }) => s.id));
-    const notifications = students.map((s: { id: string }) => ({
-      user_id: s.id,
-      title: semester
-        ? t(locales.get(s.id), "notifications.transcript.title_semester", { semester })
-        : t(locales.get(s.id), "notifications.transcript.title"),
+  // Every student of the school by membership (one working in another of
+  // their schools right now is still a student here), through the shared
+  // delivery: their "grades" choice, language, the school's name, e-mail.
+  let students: string[];
+  try {
+    students = await schoolMemberIds(req.schoolId, ["student"]);
+  } catch {
+    res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+    return;
+  }
+  const semesterText = typeof semester === "string" ? semester.trim().slice(0, 100) : "";
+  const note = typeof message === "string" ? message.trim().slice(0, 2000) : "";
+  if (students.length > 0) {
+    dispatch({
+      recipients: students.map((userId) => ({ userId })),
+      type: "transcript_released",
+      category: "grades",
+      title: semesterText ? msg("notifications.transcript.title_semester", { semester: semesterText }) : msg("notifications.transcript.title"),
       // The admin's own message is sent as written.
-      body: message || t(locales.get(s.id), "notifications.transcript.body"),
+      body: note || msg("notifications.transcript.body"),
       link: "/dashboard/student/transcript",
-      is_read: false,
-    }));
-    await supabaseAdmin.from("notifications").insert(notifications);
+      schoolId: req.schoolId,
+      // Pressing Release twice doesn't notify twice.
+      dedupeKey: `transcripts_released:${req.schoolId}:${semesterText}`,
+      dedupeWindowSeconds: 600,
+    });
   }
 
-  res.json({ success: true, notified: students?.length ?? 0 });
+  res.json({ success: true, notified: students.length });
 });
 
 // POST /transcripts/verify (public) lives in transcript-shares.ts: it takes a

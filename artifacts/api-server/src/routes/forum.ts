@@ -1,6 +1,9 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
-import { localize, msg, recipientLocales, type Localized } from "../i18n";
+import { msg, type Localized } from "../i18n";
+import { dispatch } from "../lib/notifications";
+import { schoolRolesOf } from "../lib/tenant";
+import { logger } from "../lib/logger";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { logUsageEvent } from "../lib/usageTracking";
@@ -78,26 +81,77 @@ async function getProfile(userId: string) {
   return data ?? null;
 }
 
-async function createNotification(
-  userId: string,
-  title: Localized,
-  link: string
-) {
-  await createNotifications([userId], title, link);
+/**
+ * Forum notifications go to the people who can still open the topic: members
+ * of its school, and for a course or program topic only its teacher, the
+ * school's admins and students actively enrolled (canAccessForumScope's rule).
+ * A commenter who was later dropped from the course, or left the school,
+ * used to keep getting "new comment" notifications with the topic's title.
+ * Through the shared delivery: the "forum" preference, the school's name,
+ * and new comments on one topic collapse into one unread notification.
+ */
+type ForumNotice = { collapse?: "comments" | "reactions"; email?: boolean };
+
+async function whoCanSeeTopic(topicId: string, userIds: string[]): Promise<{ ids: string[]; schoolId: string | null }> {
+  const { data: topic } = await supabaseAdmin
+    .from("forum_topics")
+    .select("school_id, course_id, program_id")
+    .eq("id", topicId)
+    .maybeSingle();
+  if (!topic?.school_id) return { ids: [], schoolId: null };
+  const schoolId = topic.school_id as string;
+  const roles = await schoolRolesOf(userIds, schoolId);
+  const members = userIds.filter((id) => roles.has(id));
+  const courseIds: string[] = [];
+  const teachers = new Set<string>();
+  if (topic.course_id) {
+    const { data: c } = await supabaseAdmin.from("courses").select("id, teacher_id").eq("id", topic.course_id as string).maybeSingle();
+    if (c) {
+      courseIds.push(c.id as string);
+      if (c.teacher_id) teachers.add(c.teacher_id as string);
+    }
+  } else if (topic.program_id) {
+    const { data: cs } = await supabaseAdmin.from("courses").select("id, teacher_id").eq("program_id", topic.program_id as string).eq("school_id", schoolId);
+    for (const c of cs ?? []) {
+      courseIds.push(c.id as string);
+      if (c.teacher_id) teachers.add(c.teacher_id as string);
+    }
+  } else {
+    return { ids: members, schoolId };
+  }
+  const learners = members.filter((id) => roles.get(id) !== "admin" && !teachers.has(id));
+  const enrolled = new Set<string>();
+  if (courseIds.length && learners.length) {
+    const { data: en } = await supabaseAdmin
+      .from("course_enrollments")
+      .select("student_id")
+      .in("course_id", courseIds)
+      .in("student_id", learners)
+      .eq("status", "active");
+    for (const e of en ?? []) enrolled.add(e.student_id as string);
+  }
+  return { ids: members.filter((id) => roles.get(id) === "admin" || (teachers.has(id) && roles.get(id) === "teacher") || enrolled.has(id)), schoolId };
 }
 
-/** One row per person, each in their language (one language lookup, one insert). */
-async function createNotifications(userIds: string[], title: Localized, link: string) {
-  if (userIds.length === 0) return;
-  const locales = await recipientLocales(userIds);
-  await supabaseAdmin.from("notifications").insert(
-    userIds.map((userId) => ({
-      user_id: userId,
-      title: localize(title, locales.get(userId) ?? "en"),
+function notifyForum(userIds: string[], topicId: string, title: Localized, link: string, kind: string, opts: ForumNotice = {}): void {
+  const unique = Array.from(new Set(userIds.filter(Boolean)));
+  if (unique.length === 0) return;
+  void (async () => {
+    const { ids, schoolId } = await whoCanSeeTopic(topicId, unique);
+    if (ids.length === 0) return;
+    dispatch({
+      recipients: ids.map((userId) => ({ userId })),
+      type: kind,
+      category: "forum",
+      title,
+      body: "",
       link,
-      is_read: false,
-    }))
-  );
+      schoolId,
+      metadata: { topicId },
+      collapseKey: opts.collapse ? `forum_${opts.collapse}:${topicId}` : undefined,
+      email: opts.email,
+    });
+  })().catch((err) => logger.error({ err }, "[forum] notification failed"));
 }
 
 async function getMentions(topicId?: string, commentId?: string) {
@@ -126,7 +180,7 @@ async function getMentions(topicId?: string, commentId?: string) {
  */
 async function recordMentions(
   userIds: string[],
-  target: { topicId?: string; commentId?: string },
+  target: { topicId?: string; commentId?: string; topicIdForNotice: string },
   authorId: string | undefined,
   notifTitle: Localized,
   notifLink: string
@@ -142,7 +196,7 @@ async function recordMentions(
     }))
   );
 
-  await createNotifications(unique, notifTitle, notifLink);
+  notifyForum(unique, target.topicIdForNotice, notifTitle, notifLink, "forum_mention");
 }
 
 /**
@@ -158,13 +212,15 @@ async function filterValidMentionIds(
   const ids = mentionedUserIds.filter((id): id is string => typeof id === "string").slice(0, 20);
   if (ids.length === 0) return [];
 
-  const { data } = await supabaseAdmin
-    .from("profiles")
-    .select("id")
-    .in("id", ids)
-    .eq("school_id", schoolId ?? "");
-
-  return (data ?? []).map((p) => p.id as string);
+  if (!schoolId) return [];
+  // Members of this school, including those working in another of their
+  // schools right now (lib/tenant.ts), never by profiles.school_id alone.
+  try {
+    const roles = await schoolRolesOf(ids, schoolId);
+    return ids.filter((id) => roles.has(id));
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -569,7 +625,7 @@ router.post(
     const validMentionIds = await filterValidMentionIds(mentionedUserIds, req.schoolId);
     await recordMentions(
       validMentionIds,
-      { topicId: data.id as string },
+      { topicId: data.id as string, topicIdForNotice: data.id as string },
       req.userId,
       msg("notifications.forum.mentioned_topic", { topic: title }),
       `/forum/topics/${data.id as string}`
@@ -729,12 +785,13 @@ router.post(
     const notifTitle = msg("notifications.forum.new_comment", { topic: topic.title as string });
     const notifLink = `/forum/topics/${topicId}`;
 
-    await createNotifications(Array.from(usersToNotify), notifTitle, notifLink);
+    // One unread "new comments" notification per topic and person.
+    notifyForum(Array.from(usersToNotify), String(topicId), notifTitle, notifLink, "forum_comment", { collapse: "comments" });
 
     const validMentionIds = await filterValidMentionIds(req.body.mentionedUserIds, req.schoolId);
     await recordMentions(
       validMentionIds,
-      { commentId: newComment.id as string },
+      { commentId: newComment.id as string, topicIdForNotice: String(topicId) },
       req.userId,
       msg("notifications.forum.mentioned_comment", { topic: topic.title as string }),
       notifLink
@@ -818,11 +875,8 @@ router.post(
       // not when toggling one off.
       const authorId = topic.posted_by as string | null;
       if (authorId && authorId !== req.userId) {
-        await createNotification(
-          authorId,
-          msg("notifications.forum.reacted_topic", { topic: topic.title as string }),
-          `/forum/topics/${topicId}`
-        );
+        // Reactions: in-app only, one unread per topic (never an e-mail per like).
+        notifyForum([authorId], String(topicId), msg("notifications.forum.reacted_topic", { topic: topic.title as string }), `/forum/topics/${topicId}`, "forum_reaction", { collapse: "reactions", email: false });
       }
     }
 
@@ -906,11 +960,7 @@ router.post(
       // reaction, not when toggling one off.
       const authorId = comment.posted_by as string | null;
       if (authorId && authorId !== req.userId) {
-        await createNotification(
-          authorId,
-          msg("notifications.forum.reacted_comment"),
-          `/forum/topics/${comment.topic_id as string}`
-        );
+        notifyForum([authorId], comment.topic_id as string, msg("notifications.forum.reacted_comment"), `/forum/topics/${comment.topic_id as string}`, "forum_reaction", { collapse: "reactions", email: false });
       }
     }
 

@@ -53,6 +53,14 @@
     "tuition": {
       "label": "Ada na salio",
       "description": "Vikumbusho vya salio kutoka shuleni (wazazi: kwa watoto wenu). Risiti za malipo hutumwa kila mara."
+    },
+    "attendance": {
+      "label": "Tahadhari za mahudhurio",
+      "description": "Mwanafunzi wa kozi yako anaposhuka chini ya lengo la mahudhurio au kukosa vipindi mfululizo."
+    },
+    "accountUpdates": {
+      "label": "Taarifa za shule na akaunti",
+      "description": "Mialiko iliyokubaliwa, programu ulizoongezwa, vikumbusho kutoka shule yako. Mabadiliko ya jukumu au ruhusa yako hutumwa kila mara."
     }
   }
 }

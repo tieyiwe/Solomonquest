@@ -6,7 +6,8 @@
       "student": "Aluno",
       "parent": "Responsável",
       "admin": "Administrador",
-      "platform_supervisor": "Supervisor da plataforma"
+      "platform_supervisor": "Supervisor da plataforma",
+      "staff": "Funcionário"
     }
   },
   "email": {
@@ -155,7 +156,10 @@
       "sent_by": "Enviado por {{sender}} via {{school}} no SolomonQuest."
     },
     "notification": {
-      "button": "Ver no SolomonQuest"
+      "button": "Ver no SolomonQuest",
+      "from_school": "Esta notificação é de {{school}}.",
+      "prefs_intro": "Escolha quais e-mails você recebe nas suas",
+      "prefs_link": "configurações de notificação"
     },
     "platform_invite": {
       "subject": "Você foi convidado para ajudar a gerir a SolomonQuest",
@@ -572,6 +576,28 @@
         "title": "Alerta de frequência: {{name}}",
         "body": "{{name}} faltou a {{value}} aulas seguidas em {{course}}."
       }
+    },
+    "role_changed": {
+      "title": "Sua função em {{school}} mudou",
+      "body": "Agora você é {{role}} em {{school}}. O que você pode ver e fazer lá segue a sua nova função."
+    },
+    "removed_from_school": {
+      "title": "Você foi removido(a) de {{school}}",
+      "body": "Um administrador de {{school}} removeu a sua conta da escola. Sua conta e suas outras escolas não são afetadas."
+    },
+    "invitation_accepted": {
+      "title": "{{name}} entrou em {{school}}",
+      "body": "{{name}} aceitou o seu convite e entrou como {{role}}."
+    },
+    "due_soon": {
+      "title_single": "Prazo próximo: {{title}}",
+      "title_many_one": "{{count}} tarefa com prazo próximo",
+      "title_many_other": "{{count}} tarefas com prazo próximo",
+      "line": "{{title}} ({{course}}) tem prazo em {{date}}."
+    },
+    "course_assigned": {
+      "title": "Você vai lecionar {{course}}",
+      "body": "Agora você é o professor de {{course}}: a lista de alunos, o diário de notas e a frequência estão no seu painel."
     }
   },
   "zelle": {

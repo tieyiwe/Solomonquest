@@ -53,6 +53,14 @@
     "tuition": {
       "label": "Frais et soldes",
       "description": "Rappels de solde de votre école (parents : pour vos enfants). Les reçus de paiement sont toujours envoyés."
+    },
+    "attendance": {
+      "label": "Alertes d'assiduité",
+      "description": "Quand un élève de votre cours passe sous l'objectif d'assiduité ou manque plusieurs séances de suite."
+    },
+    "accountUpdates": {
+      "label": "Nouvelles de l'école et du compte",
+      "description": "Invitations acceptées, programmes auxquels vous avez été ajouté, rappels de votre école. Les changements de rôle ou d'accès sont toujours envoyés."
     }
   }
 }

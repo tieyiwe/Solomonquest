@@ -142,7 +142,11 @@ router.put("/assignments/:id/extensions/:studentId", requireAuth, async (req: Au
     body: (l) =>
       t(l, data.waive_penalty ? "notifications.extension.body_waived" : "notifications.extension.body", { date: formatDateTimeUtcL(dueAt, l) }),
     excludeUserId: req.userId ?? null,
-    metadata: { assignmentId: assignment.id },
+    metadata: { assignmentId: assignment.id, courseId: assignment.course_id ?? null },
+    courseId: (assignment.course_id as string | null | undefined) ?? null,
+    membersOnly: true,
+    dedupeKey: `extension:${assignment.id}:${studentId}:${dueAt}:${data.waive_penalty ? 1 : 0}`,
+    dedupeWindowSeconds: 600,
   });
 
   res.json(mapExtension(data));

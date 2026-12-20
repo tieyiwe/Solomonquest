@@ -417,6 +417,14 @@ router.post(
       res.status(500).json({ error: error.message });
       return;
     }
+    // Reading the channel reads its (collapsed) notification, so the next
+    // message notifies again.
+    await supabaseAdmin
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("user_id", req.userId!)
+      .eq("is_read", false)
+      .eq("metadata->>collapseKey", `chat:${channelId}`);
 
     res.sendStatus(204);
   }
@@ -998,6 +1006,11 @@ async function notifyOtherChannelMembers(
     body: preview,
     link: `/chat`,
     schoolId: channelSchoolId,
+    metadata: { channelId },
+    // A busy channel: one unread notification per person, updated with the
+    // latest message, and one e-mail until they've read it (it used to be a
+    // row and an e-mail to every member for every single message).
+    collapseKey: `chat:${channelId}`,
   });
 }
 

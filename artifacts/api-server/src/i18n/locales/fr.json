@@ -6,7 +6,8 @@
       "student": "Élève",
       "parent": "Parent",
       "admin": "Administrateur",
-      "platform_supervisor": "Superviseur de la plateforme"
+      "platform_supervisor": "Superviseur de la plateforme",
+      "staff": "Personnel"
     }
   },
   "email": {
@@ -155,7 +156,10 @@
       "sent_by": "Envoyé par {{sender}} via {{school}} sur SolomonQuest."
     },
     "notification": {
-      "button": "Voir dans SolomonQuest"
+      "button": "Voir dans SolomonQuest",
+      "from_school": "Cette notification vient de {{school}}.",
+      "prefs_intro": "Choisissez les e-mails que vous recevez dans vos",
+      "prefs_link": "paramètres de notification"
     },
     "platform_invite": {
       "subject": "Vous êtes invité à aider à gérer SolomonQuest",
@@ -572,6 +576,28 @@
         "title": "Alerte d'assiduité : {{name}}",
         "body": "{{name}} a manqué {{value}} séances d'affilée en {{course}}."
       }
+    },
+    "role_changed": {
+      "title": "Votre rôle à {{school}} a changé",
+      "body": "Vous êtes maintenant {{role}} à {{school}}. Ce que vous pouvez voir et faire suit votre nouveau rôle."
+    },
+    "removed_from_school": {
+      "title": "Vous avez été retiré de {{school}}",
+      "body": "Un administrateur de {{school}} a retiré votre compte de l'école. Votre compte et vos autres écoles ne sont pas concernés."
+    },
+    "invitation_accepted": {
+      "title": "{{name}} a rejoint {{school}}",
+      "body": "{{name}} a accepté votre invitation et a rejoint l'école en tant que {{role}}."
+    },
+    "due_soon": {
+      "title_single": "Bientôt à rendre : {{title}}",
+      "title_many_one": "{{count}} devoir bientôt à rendre",
+      "title_many_other": "{{count}} devoirs bientôt à rendre",
+      "line": "{{title}} ({{course}}) est à rendre le {{date}}."
+    },
+    "course_assigned": {
+      "title": "Vous enseignez {{course}}",
+      "body": "Vous êtes maintenant l'enseignant de {{course}} : sa liste d'élèves, son carnet de notes et l'assiduité sont sur votre tableau de bord."
     }
   },
   "zelle": {

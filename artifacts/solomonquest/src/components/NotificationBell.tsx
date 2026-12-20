@@ -2,20 +2,30 @@ import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { SafeImage } from "@/components/common/SafeImage";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
-import { Bell } from "lucide-react";
+import { Bell, School } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
+import { useMySchools } from "@/lib/memberships";
+import {
+  NOTIFICATIONS_CHANGED,
+  readAllNotifications,
+  readNotification,
+  openNotificationLink,
+  showSchoolOf,
+  type NotificationItem,
+} from "@/lib/notificationsClient";
 
-interface NotificationItem {
-  id: string;
-  type: string;
-  message: string;
-  created_at: string;
-  read: boolean;
-  link?: string | null;
-}
+// Realtime may be unavailable (blocked websocket, the table not published,
+// a phone waking from sleep): the count is also refreshed on this interval
+// while the tab is visible, when the tab comes back, and when another part
+// of the app marks notifications read.
+const POLL_MS = 60_000;
+// A new internal message is listed and counted under Messages; its
+// notification row is for the Notifications page and e-mail only.
+const MESSAGE_TYPE = "new_message";
 
 interface MessageItem {
   id: string;
@@ -90,6 +100,10 @@ function fetchUnreadShared(): Promise<{ notifications?: number; messages?: numbe
 
 export function NotificationBell() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { data: mySchools } = useMySchools();
+  const openRef = useRef(false);
+  const fetchNotificationsRef = useRef<(() => void) | null>(null);
   // Realtime channel names must be unique per subscriber: two bells on one
   // page (a page with its own top bar inside a layout) shared one channel and
   // the second subscription crashed the page.
@@ -109,8 +123,9 @@ export function NotificationBell() {
 
   const totalCount = notifCount + msgCount;
 
-  const fetchUnreadCount = useCallback(async () => {
+  const fetchUnreadCount = useCallback(async (fresh = false) => {
     if (!user) return;
+    if (fresh) unreadInflight = null;
     const data = await fetchUnreadShared();
     if (!data) return;
     setNotifCount(data.notifications ?? 0);
@@ -126,7 +141,29 @@ export function NotificationBell() {
     fetchUnreadCount();
   }, [fetchUnreadCount]);
 
-  // Supabase realtime: notifications
+  // Polling fallback + refresh on return and when another view marks read.
+  useEffect(() => {
+    if (!user) return;
+    const refresh = () => {
+      if (document.visibilityState === "visible") fetchUnreadCount(true);
+    };
+    const timer = window.setInterval(refresh, POLL_MS);
+    const onChanged = () => {
+      fetchUnreadCount(true);
+      if (openRef.current) fetchNotificationsRef.current?.();
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    window.addEventListener(NOTIFICATIONS_CHANGED, onChanged);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener(NOTIFICATIONS_CHANGED, onChanged);
+    };
+  }, [user?.id, fetchUnreadCount]);
+
+  // Supabase realtime: notifications (each bell its own channel: channelKey).
   useEffect(() => {
     if (!user) return;
 
@@ -141,9 +178,12 @@ export function NotificationBell() {
           filter: `user_id=eq.${user.id}`,
         },
         (payload) => {
+          const row = payload.new as { title?: string; body?: string; message?: string; type?: string };
+          // Counted (and announced) once, by the Messages channel below.
+          if (row.type === MESSAGE_TYPE) return;
           setNotifCount((c) => c + 1);
           triggerFlash();
-          const row = payload.new as { title?: string; body?: string; message?: string };
+          if (openRef.current) fetchNotificationsRef.current?.();
           toast(row.title || row.message || t("layout.bell.newNotification"), {
             description: row.title ? row.body : undefined,
           });
@@ -196,7 +236,7 @@ export function NotificationBell() {
   const fetchNotifications = useCallback(async () => {
     setLoadingNotifs(true);
     try {
-      const res = await apiFetch("/api/notifications?limit=20");
+      const res = await apiFetch("/api/notifications?limit=20&messages=0");
       if (!res.ok) throw new Error("Failed");
       const data = await res.json();
       setNotifications(data.notifications ?? data ?? []);
@@ -231,15 +271,21 @@ export function NotificationBell() {
     }
   }, []);
 
+  fetchNotificationsRef.current = fetchNotifications;
+  openRef.current = open;
+
+  // Explicit: "Mark all read" marks everything read. Opening the bell used to
+  // mark everything read before the list had loaded, so nothing new was ever
+  // highlighted, and closing it zeroed the badge whatever happened.
   const markAllRead = useCallback(async () => {
     try {
-      await apiFetch("/api/notifications/read-all", { method: "PUT" });
+      await readAllNotifications(queryClient);
       setNotifCount(0);
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     } catch {
       toast.error(t("layout.bell.markReadFailed"));
     }
-  }, []);
+  }, [queryClient]);
 
   const handleBellClick = useCallback(() => {
     const nextOpen = !open;
@@ -247,23 +293,21 @@ export function NotificationBell() {
     if (nextOpen) {
       fetchNotifications();
       fetchMessages();
-      if (notifCount > 0) {
-        markAllRead();
-      }
-    } else {
-      // On close: reset notification count, keep messages count
-      setNotifCount(0);
     }
-  }, [open, fetchNotifications, fetchMessages, notifCount, markAllRead]);
+  }, [open, fetchNotifications, fetchMessages]);
 
   const handleNotifClick = useCallback(
     (notif: NotificationItem) => {
-      if (notif.link) {
-        navigate(notif.link);
-      }
       setOpen(false);
+      if (!notif.read) {
+        setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n)));
+        setNotifCount((c) => Math.max(0, c - 1));
+        readNotification(notif.id, queryClient).catch(() => {});
+      }
+      // In its school: the link carries ?school= (SchoolFromLink switches).
+      openNotificationLink(notif, navigate);
     },
-    [navigate]
+    [navigate, queryClient]
   );
 
   const handleMsgClick = useCallback(
@@ -318,7 +362,10 @@ export function NotificationBell() {
         <div
           ref={dropdownRef}
           className={[
-            "absolute right-0 mt-2 w-96 max-w-screen bg-card rounded-xl shadow-2xl border border-border z-50",
+            // Phones: pinned under the app bar, the screen's width less a
+            // margin (anchored to the bell it could run off the left edge).
+            "fixed inset-x-2 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96",
+            "bg-card rounded-xl shadow-2xl border border-border z-50",
             "flex flex-col overflow-hidden",
           ].join(" ")}
           style={{ maxHeight: "80vh" }}
@@ -390,6 +437,8 @@ export function NotificationBell() {
                       <li key={notif.id}>
                         <button
                           onClick={() => handleNotifClick(notif)}
+                          data-testid="bell-notification"
+                          data-read={notif.read ? "true" : "false"}
                           className={[
                             "w-full text-left flex items-start gap-3 px-4 py-3 transition-colors",
                             "hover:bg-warning/20 focus:outline-none focus:bg-warning/10",
@@ -403,11 +452,17 @@ export function NotificationBell() {
                             ].join(" ")}
                           />
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm text-foreground leading-snug">
+                            <p className="text-sm text-foreground leading-snug break-words">
                               {notif.message}
                             </p>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                              {timeAgo(notif.created_at)}
+                            <p className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2">
+                              <span>{timeAgo(notif.created_at)}</span>
+                              {showSchoolOf(notif, user?.schoolId, mySchools?.schools?.length ?? 0) && (
+                                <span className="inline-flex items-center gap-1" data-testid="notification-school">
+                                  <School className="w-3 h-3" aria-hidden />
+                                  {notif.schoolName}
+                                </span>
+                              )}
                             </p>
                           </div>
                           {!notif.read && (

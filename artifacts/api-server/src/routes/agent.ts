@@ -4,6 +4,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { getAnthropicClient, AGENT_MODEL, AGENT_MODEL_FAST } from "../lib/anthropic";
 import { sendBroadcastEmail } from "../lib/email";
 import { recipientLocales } from "../i18n";
+import { schoolMemberIds } from "../lib/notifications";
 import { isFeatureEnabled } from "../lib/featureFlags";
 import { logUsageEvent } from "../lib/usageTracking";
 import type Anthropic from "@anthropic-ai/sdk";
@@ -761,13 +762,15 @@ router.post(
           return;
         }
 
+        // The school's people with that role by membership: someone working in
+        // another of their schools right now is still a member here
+        // (profiles.school_id/role alone missed them).
+        const memberIds = await schoolMemberIds(schoolId, [target_role as "student" | "teacher" | "staff"]);
         const [{ data: recipients, error: recipientsError }, { data: school }, { data: senderProfile }] =
           await Promise.all([
-            supabaseAdmin
-              .from("profiles")
-              .select("id, first_name, last_name, email")
-              .eq("school_id", schoolId)
-              .eq("role", target_role),
+            memberIds.length
+              ? supabaseAdmin.from("profiles").select("id, first_name, last_name, email").in("id", memberIds.slice(0, 2000))
+              : Promise.resolve({ data: [] as { id: string; first_name: string | null; last_name: string | null; email: string | null }[], error: null }),
             supabaseAdmin.from("schools").select("name").eq("id", schoolId).single(),
             supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", userId).single(),
           ]);
@@ -787,22 +790,26 @@ router.post(
           // The admin's subject and message go out as written; the email's
           // own wording is in each recipient's language.
           const locales = await recipientLocales(recipients.map((r: any) => r.id as string));
-          const results = await Promise.allSettled(
-            recipients.map(async (r: any) => {
-              const email = r.email as string | null;
-              if (!email) return;
-              await sendBroadcastEmail({
-                to: email,
-                recipientName: `${r.first_name ?? ""} ${r.last_name ?? ""}`.trim(),
-                subject,
-                message,
-                senderName,
-                schoolName,
-                locale: locales.get(r.id as string),
-              });
-            })
-          );
-          const sent = results.filter((r) => r.status === "fulfilled").length;
+          // A few at a time (it used to open one SMTP send per person at once),
+          // and only people with an address count as sent.
+          let sent = 0;
+          const withEmail = recipients.filter((r: any) => !!r.email);
+          for (let i = 0; i < withEmail.length; i += 5) {
+            const results = await Promise.allSettled(
+              withEmail.slice(i, i + 5).map((r: any) =>
+                sendBroadcastEmail({
+                  to: r.email as string,
+                  recipientName: `${r.first_name ?? ""} ${r.last_name ?? ""}`.trim(),
+                  subject,
+                  message,
+                  senderName,
+                  schoolName,
+                  locale: locales.get(r.id as string),
+                })
+              )
+            );
+            sent += results.filter((r) => r.status === "fulfilled").length;
+          }
           result = { recipientCount: recipients.length, sent };
           summary = `Email "${subject}" sent to ${sent} of ${recipients.length} ${target_role}${recipients.length === 1 ? "" : "s"}.`;
         } else {

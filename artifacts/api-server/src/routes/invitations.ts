@@ -5,7 +5,7 @@ import { sendEnhancedInvite, sendWelcomeEmail } from "../lib/email";
 import { enrollUserInSchoolChannels } from "./chat";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { notifyUsers } from "../lib/notifications";
-import { localeForEmail, msg, recipientLocale } from "../i18n";
+import { has, localeForEmail, msg, recipientLocale, t } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { ensureMembership, getMembership, isMembershipRole, upsertMembership } from "../lib/memberships";
 import { schoolRoleOf } from "../lib/tenant";
@@ -771,13 +771,14 @@ router.post(
             notifyUsers({
               userIds: [userId!],
               type: "program_enrolled",
-              category: "enrollment",
+              category: "platform",
               title: msg("notifications.program_enrolled.title"),
               body: program?.name
                 ? msg("notifications.program_enrolled.body", { program: program.name })
                 : msg("notifications.program_enrolled.body_unnamed"),
               link: "/dashboard/student",
-              schoolId: invitation.school_id as string,
+              schoolId: invitation.school_id,
+              dedupeKey: `program_enrolled:invitation:${invitation.id}`,
             }).catch((e) => console.warn("[invitations] program notify error:", e));
           });
       }
@@ -835,18 +836,24 @@ router.post(
           });
       }
 
-      // Mark invitation as accepted
-      const { error: inviteUpdateError } = await supabaseAdmin
+      // Mark invitation as accepted. Only the request that moves it from
+      // pending sends the welcome e-mail and tells the inviter: the same link
+      // accepted twice at once (double tap, retry) used to send both twice.
+      const { data: claimed, error: inviteUpdateError } = await supabaseAdmin
         .from("invitations")
         .update({ status: "accepted", accepted_at: new Date().toISOString() })
-        .eq("id", invitation.id);
+        .eq("id", invitation.id)
+        .neq("status", "accepted")
+        .select("id");
 
       if (inviteUpdateError) {
         console.error("[invitations] status update error:", inviteUpdateError);
       }
+      const firstAccept = !inviteUpdateError && (claimed ?? []).length > 0;
+      if (firstAccept) notifyInviterOfAcceptance(invitation as Record<string, unknown>, userId!);
 
       // Send welcome email (non-blocking)
-      try {
+      if (firstAccept) try {
         const [profileRes, schoolRes] = await Promise.all([
           supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", userId!).single(),
           supabaseAdmin.from("schools").select("name").eq("id", invitation.school_id).single(),
@@ -872,5 +879,39 @@ router.post(
     }
   }
 );
+
+/**
+ * A staff invitation was accepted: the person who sent it hears that the
+ * new admin / teacher / staff member has joined (in-app, and e-mail per their
+ * "School & account updates" choice), if they still work at that school.
+ * Student and parent invitations don't notify: a class imported from a
+ * spreadsheet would send the admin one notice per student.
+ */
+function notifyInviterOfAcceptance(invitation: Record<string, unknown>, joinedUserId: string): void {
+  const inviter = invitation.invited_by as string | null;
+  const role = String(invitation.role ?? "");
+  const schoolId = invitation.school_id as string | null;
+  if (!inviter || inviter === joinedUserId || !schoolId || !["admin", "teacher", "staff"].includes(role)) return;
+  void (async () => {
+    const [{ data: person }, { data: school }] = await Promise.all([
+      supabaseAdmin.from("profiles").select("first_name, last_name, email").eq("id", joinedUserId).maybeSingle(),
+      supabaseAdmin.from("schools").select("name").eq("id", schoolId).maybeSingle(),
+    ]);
+    const name = [person?.first_name, person?.last_name].filter(Boolean).join(" ") || String(invitation.email ?? "");
+    const schoolName = (school?.name as string | null) ?? "";
+    await notifyUsers({
+      userIds: [inviter],
+      type: "invitation_accepted",
+      category: "platform",
+      title: msg("notifications.invitation_accepted.title", { name, school: schoolName }),
+      body: (l) => t(l, "notifications.invitation_accepted.body", { name, role: has(l, `common.role.${role}`) ? t(l, `common.role.${role}`) : role }),
+      link: "/dashboard/admin/users",
+      schoolId,
+      membersOnly: ["admin"],
+      metadata: { invitationId: invitation.id, userId: joinedUserId },
+      dedupeKey: `invitation_accepted:${String(invitation.id)}`,
+    });
+  })().catch((err) => console.warn("[invitations] inviter notice failed:", err));
+}
 
 export default router;

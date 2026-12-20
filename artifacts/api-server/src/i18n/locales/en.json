@@ -6,7 +6,8 @@
       "student": "Student",
       "parent": "Parent",
       "admin": "Admin",
-      "platform_supervisor": "Platform supervisor"
+      "platform_supervisor": "Platform supervisor",
+      "staff": "Staff"
     }
   },
   "email": {
@@ -155,7 +156,10 @@
       "sent_by": "Sent by {{sender}} via {{school}} on SolomonQuest."
     },
     "notification": {
-      "button": "View in SolomonQuest"
+      "button": "View in SolomonQuest",
+      "from_school": "This notification is from {{school}}.",
+      "prefs_intro": "Choose which emails you get in your",
+      "prefs_link": "notification settings"
     },
     "platform_invite": {
       "subject": "You've been invited to help run SolomonQuest",
@@ -570,6 +574,28 @@
         "title": "Attendance alert: {{name}}",
         "body": "{{name}} has missed {{value}} sessions in a row in {{course}}."
       }
+    },
+    "role_changed": {
+      "title": "Your role at {{school}} has changed",
+      "body": "You are now {{role}} at {{school}}. What you can see and do there follows your new role."
+    },
+    "removed_from_school": {
+      "title": "You were removed from {{school}}",
+      "body": "An admin of {{school}} removed your account from the school. Your account and your other schools are not affected."
+    },
+    "invitation_accepted": {
+      "title": "{{name}} joined {{school}}",
+      "body": "{{name}} accepted your invitation and joined as {{role}}."
+    },
+    "due_soon": {
+      "title_single": "Due soon: {{title}}",
+      "title_many_one": "{{count}} assignment due soon",
+      "title_many_other": "{{count}} assignments due soon",
+      "line": "{{title}} ({{course}}) is due {{date}}."
+    },
+    "course_assigned": {
+      "title": "You're teaching {{course}}",
+      "body": "You are now the teacher of {{course}}: its roster, gradebook and attendance are on your dashboard."
     }
   },
   "zelle": {

@@ -84,7 +84,11 @@ export async function dispatchDueReminders(): Promise<number> {
             : r.course_id
             ? `/dashboard/teacher/courses/${r.course_id}`
             : undefined,
+        // Only people who still belong to the reminder's school.
         schoolId: (r.school_id as string | null) ?? null,
+        courseId: (r.course_id as string | null) ?? null,
+        membersOnly: true,
+        metadata: { reminderId: r.id },
       });
       delivered++;
     } catch (err) {

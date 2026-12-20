@@ -469,60 +469,8 @@ export async function sendPasswordResetEmail({
 }
 
 // ─── 5. Resource Notification ─────────────────────────────────────────────────
-
-export interface ResourceNotificationParams {
-  /** Recipient language (default English). */
-  locale?: Locale;
-  to: string;
-  studentName: string;
-  courseTitle: string;
-  resourceTitle: string;
-  resourceType: string;
-}
-
-export async function sendResourceNotification({
-  to,
-  studentName,
-  courseTitle,
-  resourceTitle,
-  resourceType,
-  locale: l = DEFAULT_LOCALE,
-}: ResourceNotificationParams): Promise<void> {
-  const subject = t(l, 'email.resource.subject', { course: courseTitle });
-  studentName = escapeHtml(studentName);
-  courseTitle = escapeHtml(courseTitle);
-  resourceTitle = escapeHtml(resourceTitle);
-
-  const typeKey = `email.resource.type.${resourceType.toLowerCase()}`;
-  const typeLabel = escapeHtml(
-    l !== 'en' && has(l, typeKey) ? t(l, typeKey) : resourceType.charAt(0).toUpperCase() + resourceType.slice(1).toLowerCase()
-  );
-
-  const body = `
-    ${heading(t(l, 'email.resource.heading'))}
-    ${paragraph(greeting(l, studentName))}
-    ${paragraph(t(l, 'email.resource.body', { course: strong(courseTitle) }))}
-    <table width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;border:1px solid #e8e8e8;border-radius:6px;overflow:hidden;">
-      <tr style="background:#f9f9f9;">
-        <td style="padding:12px 16px;color:#666666;font-size:13px;font-weight:bold;width:40%;">${t(l, 'email.label.resource')}</td>
-        <td style="padding:12px 16px;color:#333333;font-size:13px;">${resourceTitle}</td>
-      </tr>
-      <tr>
-        <td style="padding:12px 16px;color:#666666;font-size:13px;font-weight:bold;">${t(l, 'email.label.type')}</td>
-        <td style="padding:12px 16px;">
-          <span style="display:inline-block;padding:3px 10px;background:${PRIMARY};color:#ffffff;border-radius:12px;font-size:12px;">${typeLabel}</span>
-        </td>
-      </tr>
-      <tr style="background:#f9f9f9;">
-        <td style="padding:12px 16px;color:#666666;font-size:13px;font-weight:bold;">${t(l, 'email.label.course')}</td>
-        <td style="padding:12px 16px;color:#333333;font-size:13px;">${courseTitle}</td>
-      </tr>
-    </table>
-    ${paragraph(t(l, 'email.resource.outro'))}
-  `;
-
-  await send(to, subject, baseLayout(subject, body, { locale: l }));
-}
+// Removed: "new resource" goes through lib/notifications.ts (preferences,
+// school branding, a link to the course) with the generic template below.
 
 // ─── 6. Forum Notification ───────────────────────────────────────────────────
 
@@ -753,11 +701,16 @@ export interface GenericNotificationEmailParams {
   recipientName: string;
   title: string;
   body: string;
+  /** Full URL the button opens (lib/notifications.ts adds the school to it). */
+  url?: string;
+  /** Older callers: a path on appUrl. */
   link?: string | null;
-  appUrl: string;
-  /** The school the notification is about: heads the e-mail. */
+  appUrl?: string;
+  /** The school the notification is about: its name and logo head the e-mail (lib/notificationSchool.ts). */
   schoolName?: string | null;
   schoolLogoUrl?: string | null;
+  /** Where the recipient changes which e-mails they get. */
+  prefsUrl?: string;
 }
 
 export async function sendGenericNotificationEmail({
@@ -765,23 +718,29 @@ export async function sendGenericNotificationEmail({
   recipientName,
   title,
   body: message,
+  url: fullUrl,
   link,
-  appUrl,
-  locale: l = DEFAULT_LOCALE,
+  appUrl = process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com",
   schoolName,
   schoolLogoUrl,
+  prefsUrl,
+  locale: l = DEFAULT_LOCALE,
 }: GenericNotificationEmailParams): Promise<void> {
-  const url = link ? `${appUrl}${link}` : appUrl;
+  const url = fullUrl ?? (link ? `${appUrl}${link}` : appUrl);
+  const school = schoolName ? escapeHtml(schoolName) : null;
   const body = `
     ${heading(escapeHtml(title))}
     ${paragraph(greeting(l, escapeHtml(recipientName)))}
     ${paragraph(escapeHtml(message).replace(/\n/g, '<br/>'))}
     ${button(escapeHtml(url), t(l, 'email.notification.button'))}
+    ${school ? `<p style="margin:24px 0 0;color:#666666;font-size:13px;">${t(l, 'email.notification.from_school', { school: strong(school) })}</p>` : ''}
+    ${prefsUrl ? `<p style="margin:8px 0 0;color:#999999;font-size:12px;">${t(l, 'email.notification.prefs_intro')} <a href="${escapeHtml(prefsUrl)}" style="color:#666666;">${t(l, 'email.notification.prefs_link')}</a></p>` : ''}
   `;
 
-  // Headed with the school it is about (lib/notificationSchool.ts): someone
-  // in several schools can tell which one, and the link opens it there.
-  await send(to, title, baseLayout(title, body, { locale: l, ...(schoolName ? { headerTitle: escapeHtml(schoolName), headerLogoUrl: schoolLogoUrl ?? undefined } : {}) }));
+  // Headed with the school it is about, and named in the subject: someone in
+  // several schools can tell which one wrote, and the link opens it there.
+  const subject = schoolName ? `${title} \u2014 ${schoolName}` : title;
+  await send(to, subject, baseLayout(title, body, { locale: l, ...(school ? { headerTitle: school, headerLogoUrl: schoolLogoUrl ?? undefined } : {}) }));
 }
 
 // baseLayout and escapeHtml (exported above) are also used by templates kept

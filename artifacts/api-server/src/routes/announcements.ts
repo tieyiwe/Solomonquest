@@ -195,7 +195,7 @@ async function notifyAnnouncementAudience(a: {
   }
 
   for (const l of await parentsOfStudents(studentIds)) {
-    recipients.push({ userId: l.parentId, link: "/dashboard/parent" });
+    recipients.push({ userId: l.parentId, link: "/dashboard/parent", forStudentId: l.studentId });
   }
 
   const body = a.content.length > 300 ? `${a.content.slice(0, 297)}...` : a.content;
@@ -210,6 +210,10 @@ async function notifyAnnouncementAudience(a: {
     excludeUserId: a.authorId,
     metadata: { announcementId: a.announcementId, courseId: a.courseId },
     schoolId: a.schoolId,
+    courseId: a.courseId,
+    // Only people (and parents of students) who still belong to the school.
+    membersOnly: true,
+    dedupeKey: `announcement:${a.announcementId}`,
   });
 }
 

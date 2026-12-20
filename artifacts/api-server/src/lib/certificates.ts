@@ -349,6 +349,7 @@ async function issueCertificateInner(params: IssueParams): Promise<IssueResult> 
           }),
         link: "/dashboard/student/certificates",
         schoolId,
+        metadata: { certificateId: data.id },
       }).catch((e) => logger.warn({ err: e }, "[certificates] notify failed"));
       return { ok: true, certificate: data };
     }

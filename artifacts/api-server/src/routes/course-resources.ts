@@ -2,8 +2,8 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { courseHere } from "../lib/courseAccess";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { sendResourceNotification } from "../lib/email";
-import { recipientLocales, t } from "../i18n";
+import { dispatchNotifications } from "../lib/notifyAudience";
+import { msg } from "../i18n";
 import { logger } from "../lib/logger";
 import { optionalLink } from "../lib/safeUrl";
 
@@ -178,7 +178,7 @@ router.post(
     }
 
     if (publishNow) {
-      await notifyStudentsOfResource(courseId, course.title as string, title, resourceType);
+      void notifyStudentsOfResource(courseId, course.title as string, resource.id as string, title);
     }
 
     res.status(201).json(resource);
@@ -214,7 +214,8 @@ router.patch(
       .from("course_resources")
       .select("is_published")
       .eq("id", id)
-      .single();
+      .eq("course_id", courseId)
+      .maybeSingle();
 
     const wasPublished = existing?.is_published === true;
 
@@ -247,87 +248,48 @@ router.patch(
         .eq("id", courseId)
         .single();
 
-      await notifyStudentsOfResource(
-        courseId,
-        (course?.title as string) ?? "your course",
-        data.title as string,
-        data.resource_type as string
-      );
+      void notifyStudentsOfResource(courseId, (course?.title as string) ?? "", data.id as string, data.title as string);
     }
 
     res.json(data);
   }
 );
 
-async function notifyStudentsOfResource(
-  courseId: string | string[],
-  courseTitle: string,
-  resourceTitle: string,
-  resourceType: string
-) {
+/**
+ * "New resource" for the course's actively enrolled students, through the
+ * shared delivery (lib/notifications.ts): their preferences ("resources"),
+ * language, the school's name, students still in the school only, and once
+ * per resource. This used to write the rows and send its own e-mail to every
+ * student whatever their preferences, with no link, held the response until
+ * every e-mail was out, and notified again each time the resource was
+ * unpublished and published again (or published from two tabs at once).
+ */
+async function notifyStudentsOfResource(courseId: string | string[], courseTitle: string, resourceId: string, resourceTitle: string) {
+  const cid = Array.isArray(courseId) ? courseId[0] : courseId;
   const { data: enrollments, error: enrollError } = await supabaseAdmin
     .from("course_enrollments")
     .select("student_id")
-    .eq("course_id", courseId)
+    .eq("course_id", cid)
     .eq("status", "active");
 
   if (enrollError) {
     logger.error({ err: enrollError }, "[course-resources] Failed to fetch enrollments");
     return;
   }
-
   const studentIds = (enrollments ?? []).map((e) => e.student_id as string);
   if (studentIds.length === 0) return;
 
-  const locales = await recipientLocales(studentIds);
-  const notifications = studentIds.map((studentId) => ({
-    user_id: studentId,
-    title: t(locales.get(studentId), "notifications.resource.title", { course: courseTitle }),
-    body: t(locales.get(studentId), "notifications.resource.body", { resource: resourceTitle }),
-    link: `/dashboard/student/courses/${courseId}`,
-  }));
-
-  const { error: notifError } = await supabaseAdmin.from("notifications").insert(notifications);
-  if (notifError) {
-    logger.error({ err: notifError }, "[course-resources] Failed to insert notifications");
-  }
-
-  try {
-    // Email is denormalized onto profiles (see supabase-perf-denormalize-email.sql)
-    // specifically so this doesn't need to pull the entire school's user
-    // directory (up to 1000 rows via listUsers) just to notify a handful
-    // of enrolled students.
-    const { data: profiles } = await supabaseAdmin
-      .from("profiles")
-      .select("id, first_name, last_name, email")
-      .in("id", studentIds);
-
-    const profileMap = new Map<string, { email: string; name: string }>();
-    for (const p of profiles ?? []) {
-      const name = [p.first_name, p.last_name].filter(Boolean).join(" ");
-      if (p.email) profileMap.set(p.id as string, { email: p.email as string, name: name || "Student" });
-    }
-
-    await Promise.allSettled(
-      studentIds.map(async (studentId) => {
-        const userInfo = profileMap.get(studentId);
-        if (!userInfo?.email) return;
-
-        const studentName = userInfo.name;
-
-        await sendResourceNotification({
-          to: userInfo.email,
-          studentName,
-          courseTitle,
-          resourceTitle,
-          resourceType,
-          locale: locales.get(studentId),
-        });
-      })
-    );
-  } catch (err) {
-    logger.error({ err }, "[course-resources] Email notification error");
-  }
+  dispatchNotifications({
+    recipients: studentIds.map((userId) => ({ userId, link: `/dashboard/student/courses/${cid}` })),
+    type: "resource_published",
+    category: "resources",
+    title: msg("notifications.resource.title", { course: courseTitle }),
+    body: msg("notifications.resource.body", { resource: resourceTitle }),
+    metadata: { courseId: cid, resourceId },
+    courseId: cid,
+    membersOnly: true,
+    dedupeKey: `resource:${resourceId}`,
+  });
 }
 
 // DELETE /courses/:courseId/resources/:id

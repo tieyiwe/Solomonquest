@@ -5,7 +5,8 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendPasswordResetEmail } from "../lib/email";
 import { notifyUsers } from "../lib/notifications";
-import { msg, recipientLocale } from "../i18n";
+import { logger } from "../lib/logger";
+import { has, msg, recipientLocale, t, type Locale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { removeMembership, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { otherSchoolsOf, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
@@ -69,6 +70,14 @@ router.get("/users", requireAuth, async (req: AuthenticatedRequest, res): Promis
   res.json(profiles);
 });
 
+// The switches on Settings > Notifications: delivery (in_app, email), then one
+// per kind of notification (lib/notifications.ts categories; "digest" is the
+// parent progress digest, "tuition" balance reminders).
+const NOTIFICATION_PREF_KEYS = [
+  "in_app", "email", "chat", "forum", "assignments", "grades", "resources", "applications",
+  "announcements", "digest", "tuition", "attendance", "platform",
+] as const;
+
 // GET /users/me/notification-prefs - get current user's notification preferences
 router.get("/users/me/notification-prefs", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   if (!req.userId) {
@@ -97,22 +106,17 @@ router.put("/users/me/notification-prefs", requireAuth, async (req: Authenticate
     return;
   }
 
-  const { in_app, email, chat, forum, assignments, grades, resources, applications, announcements, digest } = req.body;
-
-  const notification_prefs: Record<string, unknown> = {};
-  if (in_app !== undefined) notification_prefs.in_app = in_app;
-  if (email !== undefined) notification_prefs.email = email;
-  if (chat !== undefined) notification_prefs.chat = chat;
-  if (forum !== undefined) notification_prefs.forum = forum;
-  if (assignments !== undefined) notification_prefs.assignments = assignments;
-  if (grades !== undefined) notification_prefs.grades = grades;
-  if (resources !== undefined) notification_prefs.resources = resources;
-  if (applications !== undefined) notification_prefs.applications = applications;
-  if (announcements !== undefined) notification_prefs.announcements = announcements;
-  // Parent progress digest (lib/parentDigest.ts); missing = on.
-  if (digest !== undefined) notification_prefs.digest = digest;
-  // Tuition balance reminders and receipts (missing = on).
-  if (typeof req.body?.tuition === "boolean") notification_prefs.tuition = req.body.tuition;
+  // Known switches only, booleans only (a string like "no" used to be stored
+  // and read as "on"), merged into what is saved: a key this page doesn't
+  // send is kept, not wiped. A missing key means on (lib/notifications.ts).
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const { data: current } = await supabaseAdmin.from("profiles").select("notification_prefs").eq("id", req.userId).maybeSingle();
+  const saved = ((current?.notification_prefs as Record<string, unknown> | null) ?? {});
+  const notification_prefs: Record<string, boolean> = {};
+  for (const key of NOTIFICATION_PREF_KEYS) {
+    if (typeof body[key] === "boolean") notification_prefs[key] = body[key] as boolean;
+    else if (typeof saved[key] === "boolean") notification_prefs[key] = saved[key] as boolean;
+  }
 
   const { data, error } = await supabaseAdmin
     .from("profiles")
@@ -255,6 +259,7 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
         targetName: [target.first_name, target.last_name].filter(Boolean).join(" ") || String(target.email ?? id),
         metadata: { role: roleHere, schoolId: req.schoolId },
       });
+      notifyRemovedFromSchool(id, req.schoolId);
       res.json({ success: true, removedFromSchoolOnly: true });
       return;
     }
@@ -876,11 +881,13 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
         targetName: [targetProfile.first_name, targetProfile.last_name].filter(Boolean).join(" ") || id,
         metadata: { newRole: role, oldRole: membershipHere.role, schoolId: req.schoolId, activeElsewhere: true },
       });
+      if (membershipHere.role !== role) notifyRoleChanged(id, req.schoolId!, role);
       res.json({ ...mapProfile(targetProfile, targetProfile.email as string | null), schoolId: req.schoolId, role });
       return;
     }
   }
 
+  const { data: before } = await supabaseAdmin.from("profiles").select("role").eq("id", id).maybeSingle();
   const { data, error } = await supabaseAdmin
     .from("profiles")
     .update({ role })
@@ -892,6 +899,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
     res.status(404).json({ error: "User not found" });
     return;
   }
+  if (before?.role !== role && data.school_id && role !== "super_admin") notifyRoleChanged(id, data.school_id as string, role);
 
   // The role is the one they hold in their active school; keep that
   // school's membership in step (a super admin is never a member).
@@ -1022,6 +1030,7 @@ router.patch("/users/:id/test-mode", requireAuth, async (req: AuthenticatedReque
       title: msg("notifications.test_mode.title"),
       body: msg("notifications.test_mode.body"),
       schoolId: req.schoolId ?? null,
+      transactional: true,
     }).catch(() => {});
   }
 
@@ -1114,3 +1123,51 @@ router.post("/users/:id/reset-password", requireAuth, async (req: AuthenticatedR
 });
 
 export default router;
+
+/**
+ * Security notices to the person themselves, in-app and by e-mail whatever
+ * their notification choices: their role in a school changed, or a school
+ * removed them (their account stays; they belong to other schools). Before,
+ * neither said anything: the person just found their pages gone.
+ */
+function notifyRoleChanged(userId: string, schoolId: string, role: string): void {
+  void (async () => {
+    const { data: school } = await supabaseAdmin.from("schools").select("name").eq("id", schoolId).maybeSingle();
+    const schoolName = (school?.name as string | null) ?? "";
+    await notifyUsers({
+      userIds: [userId],
+      type: "role_changed",
+      category: "platform",
+      transactional: true,
+      title: msg("notifications.role_changed.title", { school: schoolName }),
+      body: (l) => t(l, "notifications.role_changed.body", { school: schoolName, role: roleLabel(l, role) }),
+      link: "/notifications",
+      schoolId,
+      metadata: { role },
+    });
+  })().catch((err) => logger.error({ err }, "role change notice failed"));
+}
+
+function notifyRemovedFromSchool(userId: string, schoolId: string | null | undefined): void {
+  if (!schoolId) return;
+  void (async () => {
+    const { data: school } = await supabaseAdmin.from("schools").select("name").eq("id", schoolId).maybeSingle();
+    const schoolName = (school?.name as string | null) ?? "";
+    // No school on the row: they can no longer open anything there.
+    await notifyUsers({
+      userIds: [userId],
+      type: "removed_from_school",
+      category: "platform",
+      transactional: true,
+      title: msg("notifications.removed_from_school.title", { school: schoolName }),
+      body: msg("notifications.removed_from_school.body", { school: schoolName }),
+      link: "/notifications",
+      metadata: { removedSchoolId: schoolId },
+    });
+  })().catch((err) => logger.error({ err }, "removal notice failed"));
+}
+
+function roleLabel(l: Locale, role: string): string {
+  const key = `common.role.${role}`;
+  return has(l, key) ? t(l, key) : role;
+}

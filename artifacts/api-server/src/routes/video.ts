@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
 import { randomBytes } from "node:crypto";
 import { supabaseAdmin } from "../lib/supabase";
-import { recipientLocales, t } from "../i18n";
+import { msg } from "../i18n";
+import { dispatchNotifications } from "../lib/notifyAudience";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { assertChannelMember } from "./chat";
@@ -129,28 +130,21 @@ router.post("/video/sessions", requireAuth, requireSchoolFeature("video_calls"),
     }
 
     if (enrollments && enrollments.length > 0) {
-      const locales = await recipientLocales(enrollments.map((e) => e.student_id as string));
-      const notifications = enrollments.map((enrollment) => ({
-        user_id: enrollment.student_id,
+      // Through the shared delivery: preferences ("announcements"), the
+      // school's name, students still in the school, once per session.
+      // In the background: the class starts whatever happens to e-mail.
+      dispatchNotifications({
+        recipients: enrollments.map((e) => ({ userId: e.student_id as string, link: `/dashboard/student/courses/${course_id}` })),
         type: "video_session",
-        // title/body, not message: notifications.message is generated from them.
-        title: t(locales.get(enrollment.student_id as string), "notifications.live_class_started.title"),
-        body: t(locales.get(enrollment.student_id as string), "notifications.live_class_started.body", { course: course.title }),
-        // "Click to join" had nowhere to go — the notification had no link.
-        link: `/dashboard/student/courses/${course_id}`,
-        metadata: {
-          room_name: session.room_name,
-          session_id: session.id,
-        },
-      }));
-
-      const { error: notifError } = await supabaseAdmin
-        .from("notifications")
-        .insert(notifications);
-
-      if (notifError) {
-        return res.status(500).json({ error: notifError.message });
-      }
+        category: "announcements",
+        title: msg("notifications.live_class_started.title"),
+        body: msg("notifications.live_class_started.body", { course: String(course.title ?? "") }),
+        metadata: { room_name: session.room_name, session_id: session.id, courseId: course_id },
+        courseId: String(course_id),
+        membersOnly: true,
+        excludeUserId: userId,
+        dedupeKey: `live_class:${session.id}`,
+      });
     }
 
     return res.status(201).json(session);

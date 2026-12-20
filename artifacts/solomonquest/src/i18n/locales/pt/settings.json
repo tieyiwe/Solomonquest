@@ -53,6 +53,14 @@
     "tuition": {
       "label": "Mensalidades e saldos",
       "description": "Lembretes de saldo da escola (responsáveis: dos seus filhos). Os recibos de pagamento são sempre enviados."
+    },
+    "attendance": {
+      "label": "Alertas de frequência",
+      "description": "Quando um aluno do seu curso fica abaixo da meta de frequência ou falta a aulas seguidas."
+    },
+    "accountUpdates": {
+      "label": "Atualizações da escola e da conta",
+      "description": "Convites aceitos, programas aos quais você foi adicionado, lembretes da escola. Mudanças na sua função ou no seu acesso são sempre enviadas."
     }
   }
 }
