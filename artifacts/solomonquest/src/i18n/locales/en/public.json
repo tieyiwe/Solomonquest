@@ -23,7 +23,7 @@
   },
   "footer": {
     "tagline": "One place to run a school: admissions, teaching, records, tuition and family communication, under the school's own name.",
-    "byline": "A platform by Harvest School of Ministries and Missions (HSMM).",
+    "byline": "Founding school: Harvest School of Ministries and Missions (HSMM).",
     "start": "Start",
     "checkRecord": "Check a record",
     "viewTranscript": "View your transcript",
@@ -228,13 +228,13 @@
       },
       "maker": {
         "q": "Who makes SolomonQuest?",
-        "a": "SolomonQuest is a platform by Harvest School of Ministries and Missions (HSMM), built and run with TIBLOGICS."
+        "a": "SolomonQuest is built and run with TIBLOGICS. Its founding school is Harvest School of Ministries and Missions (HSMM)."
       }
     },
     "about": {
       "eyebrow": "About",
-      "title": "Made by a school, for schools.",
-      "body": "SolomonQuest is a platform by Harvest School of Ministries and Missions (HSMM), which runs its own courses and admissions on it. It is named for Solomon, who asked for wisdom:",
+      "title": "Started with one school, built for many.",
+      "body": "SolomonQuest's founding school is Harvest School of Ministries and Missions (HSMM). The platform is named for Solomon, who asked for wisdom:",
       "quote": "“Wisdom is the principal thing; therefore get wisdom.”",
       "reference": "(Proverbs 4:7)",
       "visitHsmm": "Visit HSMM on SolomonQuest"

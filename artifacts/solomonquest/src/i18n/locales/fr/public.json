@@ -23,7 +23,7 @@
   },
   "footer": {
     "tagline": "Un seul endroit pour diriger une école : admissions, enseignement, dossiers, frais de scolarité et communication avec les familles, au nom de l'école.",
-    "byline": "Une plateforme de la Harvest School of Ministries and Missions (HSMM).",
+    "byline": "École fondatrice : Harvest School of Ministries and Missions (HSMM).",
     "start": "Commencer",
     "checkRecord": "Vérifier un document",
     "viewTranscript": "Voir votre relevé de notes",
@@ -228,13 +228,13 @@
       },
       "maker": {
         "q": "Qui est derrière SolomonQuest ?",
-        "a": "SolomonQuest est une plateforme de la Harvest School of Ministries and Missions (HSMM), conçue et exploitée avec TIBLOGICS."
+        "a": "SolomonQuest est conçu et exploité avec TIBLOGICS. Son école fondatrice est la Harvest School of Ministries and Missions (HSMM)."
       }
     },
     "about": {
       "eyebrow": "À propos",
-      "title": "Conçu par une école, pour les écoles.",
-      "body": "SolomonQuest est une plateforme de la Harvest School of Ministries and Missions (HSMM), qui y gère ses propres cours et admissions. Son nom rend hommage à Salomon, qui demanda la sagesse :",
+      "title": "Né avec une école, conçu pour toutes.",
+      "body": "L'école fondatrice de SolomonQuest est la Harvest School of Ministries and Missions (HSMM). La plateforme porte le nom de Salomon, qui demanda la sagesse :",
       "quote": "« Voici le commencement de la sagesse : acquiers la sagesse. »",
       "reference": "(Proverbes 4:7)",
       "visitHsmm": "Découvrir HSMM sur SolomonQuest"

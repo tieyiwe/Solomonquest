@@ -23,7 +23,7 @@
   },
   "footer": {
     "tagline": "Mahali pamoja pa kuendesha shule: udahili, ufundishaji, kumbukumbu, ada na mawasiliano na familia, kwa jina la shule yenyewe.",
-    "byline": "Jukwaa la Harvest School of Ministries and Missions (HSMM).",
+    "byline": "Shule mwanzilishi: Harvest School of Ministries and Missions (HSMM).",
     "start": "Anza",
     "checkRecord": "Kagua kumbukumbu",
     "viewTranscript": "Tazama nakala ya matokeo yako",
@@ -228,13 +228,13 @@
       },
       "maker": {
         "q": "Nani anatengeneza SolomonQuest?",
-        "a": "SolomonQuest ni jukwaa la Harvest School of Ministries and Missions (HSMM), lililojengwa na kuendeshwa pamoja na TIBLOGICS."
+        "a": "SolomonQuest imejengwa na inaendeshwa pamoja na TIBLOGICS. Shule yake mwanzilishi ni Harvest School of Ministries and Missions (HSMM)."
       }
     },
     "about": {
       "eyebrow": "Kuhusu",
-      "title": "Imetengenezwa na shule, kwa ajili ya shule.",
-      "body": "SolomonQuest ni jukwaa la Harvest School of Ministries and Missions (HSMM), ambayo huendesha kozi na udahili wake yenyewe juu yake. Limepewa jina la Sulemani, aliyeomba hekima:",
+      "title": "Ilianza na shule moja, imejengwa kwa ajili ya nyingi.",
+      "body": "Shule mwanzilishi ya SolomonQuest ni Harvest School of Ministries and Missions (HSMM). Jukwaa hili limepewa jina la Sulemani, aliyeomba hekima:",
       "quote": "“Bora hekima, basi jipatie hekima.”",
       "reference": "(Mithali 4:7)",
       "visitHsmm": "Tembelea HSMM kwenye SolomonQuest"
