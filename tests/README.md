@@ -37,6 +37,8 @@ Postgres cluster: a run truncates every table of its database before each check.
 | `rc` | the release-candidate audit findings (each failed before its fix), the platform-supervisor sweep (every route as a supervisor with only the default permission), supervisor revoke/suspend timing, the multi-school member sweep and the orphan sweep (accounts with a role but no school) over every GET route, account states, races |
 | `join` | apply-first join: codes, guest applications, status links, approval, invitations, open sign-up, multi-school apply |
 | `delete-users`, `delete-errors` | who may delete whom; the real cause of a failed delete reaches the admin |
+| `courses` | a course is in one of its own school's programs or standalone; switching to standalone clears the program |
+| `schools` | super admin deletes schools (empty: permanent; with people: archived); the list, dashboard stats and billing agree afterwards |
 | `rls` | direct PostgREST with the anon key and user JWTs: table reads/writes per role, privilege escalation, rpc reachability, forged JWT |
 | `attacks` | attack simulation: forged tokens, IDOR, injection, SSRF, XSS in e-mails, rate limits, headers |
 | `tenant` | the shared tenant check with the **awkward accounts**: a person with several roles across two schools, a parent of a child in another school, a platform supervisor with only default permissions, an account with a role but no school; a write sweep and a cross-tenant GET sweep |

@@ -918,7 +918,24 @@
     "updateTuition": "Mettre à jour les frais",
     "updated": "Cours mis à jour",
     "validTuition": "Saisissez un montant de frais valide",
-    "deleteHasRecords": "Ce cours a encore des élèves, des devoirs ou des présences : il ne peut pas être supprimé. Retirez-les d'abord, ou dépubliez le cours pour le masquer."
+    "deleteHasRecords": "Ce cours a encore des élèves, des devoirs ou des présences : il ne peut pas être supprimé. Retirez-les d'abord, ou dépubliez le cours pour le masquer.",
+    "kindQuestion": "Ce cours fait-il partie d'un programme, ou est-ce un cours indépendant ?",
+    "kind": {
+      "program": {
+        "title": "Fait partie d'un programme",
+        "body": "Appartient à l'un de vos programmes. Les élèves paient les frais de scolarité du programme."
+      },
+      "standalone": {
+        "title": "Cours indépendant",
+        "body": "N'appartient à aucun programme. Il a ses propres frais de scolarité."
+      }
+    },
+    "kindRequired": "Indiquez si ce cours fait partie d'un programme ou s'il est indépendant.",
+    "programRequired": "Choisissez le programme auquel appartient ce cours.",
+    "chooseProgram": "Choisir un programme",
+    "noProgramsYet": "Vous n'avez encore aucun programme.",
+    "createProgramFirst": "Créez d'abord un programme",
+    "standaloneHint": "Définissez les frais de scolarité de ce cours dans Frais de scolarité → Tarifs. Les élèves s'inscrivent uniquement à ce cours."
   },
   "danger": {
     "areYouSure": "En êtes-vous vraiment sûr ?",

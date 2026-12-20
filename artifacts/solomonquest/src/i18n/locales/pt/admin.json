@@ -918,7 +918,24 @@
     "updateTuition": "Atualizar mensalidade",
     "updated": "Curso atualizado",
     "validTuition": "Informe um valor de mensalidade válido",
-    "deleteHasRecords": "Este curso ainda tem alunos, tarefas ou frequência, então não pode ser excluído. Remova-os primeiro ou despublique o curso para ocultá-lo."
+    "deleteHasRecords": "Este curso ainda tem alunos, tarefas ou frequência, então não pode ser excluído. Remova-os primeiro ou despublique o curso para ocultá-lo.",
+    "kindQuestion": "Este curso faz parte de um programa ou é um curso avulso?",
+    "kind": {
+      "program": {
+        "title": "Parte de um programa",
+        "body": "Pertence a um dos seus programas. Os alunos pagam a mensalidade do programa."
+      },
+      "standalone": {
+        "title": "Curso avulso",
+        "body": "Não pertence a nenhum programa. Tem a sua própria mensalidade."
+      }
+    },
+    "kindRequired": "Escolha se este curso faz parte de um programa ou é um curso avulso.",
+    "programRequired": "Escolha o programa ao qual este curso pertence.",
+    "chooseProgram": "Escolha um programa",
+    "noProgramsYet": "Você ainda não tem programas.",
+    "createProgramFirst": "Crie um programa primeiro",
+    "standaloneHint": "Defina a mensalidade deste curso em Mensalidades → Preços. Os alunos se matriculam apenas neste curso."
   },
   "danger": {
     "areYouSure": "Tem certeza absoluta?",

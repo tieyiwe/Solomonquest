@@ -71,7 +71,9 @@ router.get(
         archiveRes,
         recentSignupsRes,
       ] = await Promise.all([
-        supabaseAdmin.from("schools").select("id", { count: "exact", head: true }),
+        // Archived (deleted) schools are counted separately (archivedSchools);
+        // counting them here made a deleted school look like it was still there.
+        supabaseAdmin.from("schools").select("id", { count: "exact", head: true }).is("deleted_at", null),
         supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
         supabaseAdmin
           .from("profiles")
@@ -87,6 +89,7 @@ router.get(
         supabaseAdmin
           .from("schools")
           .select("id", { count: "exact", head: true })
+          .is("deleted_at", null)
           .gte("created_at", firstOfMonth),
         supabaseAdmin
           .from("profiles")
@@ -115,7 +118,12 @@ router.get(
         .eq("role", "student")
         .not("school_id", "is", null);
 
-      const activeSchoolIds = new Set((activeSchoolRows ?? []).map((r) => r.school_id));
+      // Only schools that still exist (not archived) count as active.
+      const { data: liveSchoolRows } = await supabaseAdmin.from("schools").select("id").is("deleted_at", null);
+      const liveSchoolIds = new Set((liveSchoolRows ?? []).map((r) => r.id as string));
+      const activeSchoolIds = new Set(
+        (activeSchoolRows ?? []).map((r) => r.school_id as string).filter((id) => liveSchoolIds.has(id)),
+      );
 
       // Enrich recent signups with school name (one batched lookup, not one per row)
       const signupSchoolIds = Array.from(
@@ -463,6 +471,7 @@ router.get(
       const { data, error } = await supabaseAdmin
         .from("schools")
         .select("id, name, slug, plan, subscription_status, billing_amount_cents, trial_ends_at, created_at")
+        .is("deleted_at", null) // archived schools are no longer billed or counted
         .order("created_at", { ascending: false });
 
       if (error) {

@@ -918,7 +918,24 @@
     "updateTuition": "Actualizar colegiatura",
     "updated": "Curso actualizado",
     "validTuition": "Ingrese un monto de colegiatura válido",
-    "deleteHasRecords": "Este curso todavía tiene estudiantes, tareas o asistencia, así que no se puede eliminar. Quítalos primero o despublica el curso para ocultarlo."
+    "deleteHasRecords": "Este curso todavía tiene estudiantes, tareas o asistencia, así que no se puede eliminar. Quítalos primero o despublica el curso para ocultarlo.",
+    "kindQuestion": "¿Este curso forma parte de un programa o es un curso independiente?",
+    "kind": {
+      "program": {
+        "title": "Parte de un programa",
+        "body": "Pertenece a uno de tus programas. Los estudiantes pagan la matrícula del programa."
+      },
+      "standalone": {
+        "title": "Curso independiente",
+        "body": "No pertenece a ningún programa. Tiene su propia matrícula."
+      }
+    },
+    "kindRequired": "Elige si este curso forma parte de un programa o es un curso independiente.",
+    "programRequired": "Elige el programa al que pertenece este curso.",
+    "chooseProgram": "Elige un programa",
+    "noProgramsYet": "Todavía no tienes programas.",
+    "createProgramFirst": "Crea un programa primero",
+    "standaloneHint": "Define la matrícula de este curso en Colegiaturas → Precios. Los estudiantes se inscriben solo en este curso."
   },
   "danger": {
     "areYouSure": "¿Está completamente seguro?",

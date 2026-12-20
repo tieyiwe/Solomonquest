@@ -464,6 +464,12 @@ function CourseFormDialog({
       : defaultForm
   );
   const [isSaving, setIsSaving] = useState(false);
+  // School > program > course: every new course is either part of a program
+  // (tuition comes from the program) or a standalone course (its own tuition).
+  // The admin picks one explicitly; nothing is preselected on create.
+  const [kind, setKind] = useState<"" | "program" | "standalone">(() =>
+    course ? ((course as any).programId ? "program" : "standalone") : ""
+  );
 
   // A course's term matches a standard option only if its label AND dates
   // line up exactly; otherwise it was a custom term (or has no dates yet).
@@ -494,6 +500,14 @@ function CourseFormDialog({
   };
 
   const handleSubmit = async () => {
+    if (!kind) {
+      toast.error(t("admin.courses.kindRequired"));
+      return;
+    }
+    if (kind === "program" && !form.programId) {
+      toast.error(t("admin.courses.programRequired"));
+      return;
+    }
     if (!form.title.trim()) {
       toast.error(t("admin.courses.titleRequired"));
       return;
@@ -514,7 +528,8 @@ function CourseFormDialog({
       termId: form.termId || undefined,
       description: form.description || undefined,
       teacherId: form.teacherId || undefined,
-      programId: form.programId || undefined,
+      // Standalone on edit clears the program (null); on create it's just omitted.
+      programId: kind === "program" ? form.programId : mode === "edit" ? (null as unknown as string) : undefined,
       isPublished: form.isPublished,
       isLive: form.isLive,
       classDate: form.isLive && form.classDate ? form.classDate : undefined,
@@ -531,6 +546,7 @@ function CourseFormDialog({
             queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
             onOpenChange(false);
             setForm(defaultForm);
+            setKind("");
           },
           onError: (err: any) => toast.error(err.message || t("admin.courses.createFailed")),
         }
@@ -572,6 +588,60 @@ function CourseFormDialog({
           <DialogTitle>{mode === "create" ? t("admin.courses.createTitle") : t("admin.courses.editTitle")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
+          <fieldset className="space-y-2" data-testid="course-kind">
+            <legend className="text-sm font-medium mb-1.5">{t("admin.courses.kindQuestion")}</legend>
+            <div role="radiogroup" aria-label={t("admin.courses.kindQuestion")} className="grid gap-2 sm:grid-cols-2">
+              {(["program", "standalone"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={kind === k}
+                  data-testid={`course-kind-${k}`}
+                  onClick={() => {
+                    setKind(k);
+                    if (k === "standalone") set("programId", "");
+                  }}
+                  className={`rounded-lg border p-3 text-left transition-colors ${
+                    kind === k ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-input hover:bg-muted/50"
+                  }`}
+                >
+                  <span className="block text-sm font-medium">{t(`admin.courses.kind.${k}.title`)}</span>
+                  <span className="block text-xs text-muted-foreground mt-0.5">{t(`admin.courses.kind.${k}.body`)}</span>
+                </button>
+              ))}
+            </div>
+            {kind === "program" && (
+              <div className="space-y-1.5 pt-1">
+                <Label htmlFor="admincourses-program">{t("admin.courses.program")}</Label>
+                {(programs ?? []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground" data-testid="course-kind-no-programs">
+                    {t("admin.courses.noProgramsYet")}{" "}
+                    <Link href="/dashboard/admin/programs" className="text-primary underline">{t("admin.courses.createProgramFirst")}</Link>
+                  </p>
+                ) : (
+                  <Select value={form.programId} onValueChange={(v) => set("programId", v)}>
+                    <SelectTrigger id="admincourses-program" data-testid="course-program-select">
+                      <SelectValue placeholder={t("admin.courses.chooseProgram")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(programs ?? []).map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+                <p className="text-xs text-muted-foreground">{t("admin.courses.programHint")}</p>
+              </div>
+            )}
+            {kind === "standalone" && (
+              <p className="text-xs text-muted-foreground pt-1" data-testid="course-kind-standalone-hint">
+                {t("admin.courses.standaloneHint")}
+              </p>
+            )}
+          </fieldset>
           <div className="space-y-1.5">
             <Label htmlFor="admincourses-course-title">{t("admin.courses.courseTitle")}</Label>
             <Input id="admincourses-course-title"
@@ -657,26 +727,6 @@ function CourseFormDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="admincourses-program">{t("admin.courses.program")}</Label>
-            <Select value={form.programId} onValueChange={(v) => set("programId", v)}>
-              <SelectTrigger id="admincourses-program">
-                <SelectValue placeholder={t("admin.courses.noProgram")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">{t("admin.courses.noProgram")}</SelectItem>
-                {(programs ?? []).map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              {t("admin.courses.programHint")}
-            </p>
           </div>
 
           <div className="space-y-1.5">

@@ -918,7 +918,24 @@
     "updateTuition": "Update Tuition",
     "updated": "Course updated",
     "validTuition": "Enter a valid tuition amount",
-    "deleteHasRecords": "This course still has students, assignments or attendance, so it can't be deleted. Remove them first, or unpublish the course to hide it."
+    "deleteHasRecords": "This course still has students, assignments or attendance, so it can't be deleted. Remove them first, or unpublish the course to hide it.",
+    "kindQuestion": "Is this course part of a program, or a standalone course?",
+    "kind": {
+      "program": {
+        "title": "Part of a program",
+        "body": "Belongs to one of your programs. Students pay the program's tuition."
+      },
+      "standalone": {
+        "title": "Standalone course",
+        "body": "Not in any program. It has its own tuition."
+      }
+    },
+    "kindRequired": "Choose whether this course is part of a program or a standalone course.",
+    "programRequired": "Choose the program this course belongs to.",
+    "chooseProgram": "Choose a program",
+    "noProgramsYet": "You don't have any programs yet.",
+    "createProgramFirst": "Create a program first",
+    "standaloneHint": "Set this course's tuition in Tuition → Prices. Students enrol in this course only."
   },
   "danger": {
     "areYouSure": "Are you absolutely sure?",
