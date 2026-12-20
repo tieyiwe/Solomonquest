@@ -556,7 +556,21 @@ select * from (values
     and exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname='public' and p.proname='can_view_forum_topic' and p.prosrc like '%sq-student-isolation%')
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.is_channel_member(uuid)'), 'execute'), false)
-    and coalesce(has_function_privilege('authenticated', to_regprocedure('public.can_view_forum_topic(uuid)'), 'execute'), false))
+    and coalesce(has_function_privilege('authenticated', to_regprocedure('public.can_view_forum_topic(uuid)'), 'execute'), false)),
+
+  ('platform-view-sessions.sql: platform_view_sessions (View school read only; server only, short-lived)',
+    to_regclass('public.platform_view_sessions') is not null
+    and to_regclass('public.platform_view_sessions_token_hash_key') is not null
+    and exists (select 1 from pg_class where oid=to_regclass('public.platform_view_sessions') and relrowsecurity)
+    and exists (select 1 from pg_constraint
+      where conrelid=to_regclass('public.platform_view_sessions') and conname='platform_view_sessions_expiry_check')
+    and coalesce(not has_table_privilege('anon', to_regclass('public.platform_view_sessions'), 'select'), false)
+    and coalesce(not has_table_privilege('authenticated', to_regclass('public.platform_view_sessions'), 'select'), false)),
+  ('platform-analytics.sql: platform_school_figures(), platform_school_monthly() (server only)',
+    to_regprocedure('public.platform_school_figures(uuid[], date, date, date)') is not null
+    and to_regprocedure('public.platform_school_monthly(uuid[], date, date)') is not null
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.platform_school_figures(uuid[], date, date, date)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.platform_school_monthly(uuid[], date, date)'), 'execute'), false))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

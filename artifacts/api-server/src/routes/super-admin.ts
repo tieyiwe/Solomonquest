@@ -975,23 +975,30 @@ router.get(
 
       // The independent platform-wide reads run in parallel (they used to
       // run one after another).
+      // Archived (deleted) schools are left out everywhere, as on the
+      // dashboard: their schools, enrolments and applications don't count.
       const [
         { data: schoolsData },
         { data: usersData },
-        { data: enrollmentsData },
-        { data: allEnrollments },
+        { data: enrollmentsDataAll },
+        { data: allEnrollmentsAll },
         { data: allCourses },
         { data: allSchools },
-        { data: appsData },
+        { data: appsDataAll },
       ] = await Promise.all([
-        supabaseAdmin.from("schools").select("created_at").gte("created_at", `${months[0]}-01`),
+        supabaseAdmin.from("schools").select("created_at").is("deleted_at", null).gte("created_at", `${months[0]}-01`),
         supabaseAdmin.from("profiles").select("created_at, role").gte("created_at", `${months[0]}-01`),
-        supabaseAdmin.from("course_enrollments").select("enrolled_at").gte("enrolled_at", `${months[0]}-01`),
+        supabaseAdmin.from("course_enrollments").select("enrolled_at, course_id").gte("enrolled_at", `${months[0]}-01`),
         supabaseAdmin.from("course_enrollments").select("course_id"),
         supabaseAdmin.from("courses").select("id, school_id"),
-        supabaseAdmin.from("schools").select("id, name"),
-        supabaseAdmin.from("student_applications").select("status"),
+        supabaseAdmin.from("schools").select("id, name").is("deleted_at", null),
+        supabaseAdmin.from("student_applications").select("status, school_id"),
       ]);
+      const liveSchoolIds = new Set((allSchools ?? []).map((sc) => sc.id as string));
+      const liveCourse = new Set((allCourses ?? []).filter((c) => liveSchoolIds.has(c.school_id as string)).map((c) => c.id as string));
+      const enrollmentsData = (enrollmentsDataAll ?? []).filter((e) => liveCourse.has(e.course_id as string));
+      const allEnrollments = (allEnrollmentsAll ?? []).filter((e) => liveCourse.has(e.course_id as string));
+      const appsData = (appsDataAll ?? []).filter((a) => liveSchoolIds.has(a.school_id as string));
 
       // Schools growth: count schools created per month
       const schoolsGrowth = months.map((m) => ({
@@ -1013,14 +1020,14 @@ router.get(
       // Enrollments by month
       const enrollmentsByMonth = months.map((m) => ({
         month: m,
-        count: (enrollmentsData ?? []).filter((e) => (e.enrolled_at ?? "").startsWith(m)).length,
+        count: enrollmentsData.filter((e) => ((e.enrolled_at as string | null) ?? "").startsWith(m)).length,
       }));
 
       // Top 10 schools by enrollment (Map lookups; was a linear find per row)
       const schoolByCourse = new Map((allCourses ?? []).map((c) => [c.id as string, c.school_id as string | null]));
       const schoolNameById = new Map((allSchools ?? []).map((sc) => [sc.id as string, sc.name as string | null]));
       const schoolEnrollmentMap: Record<string, number> = {};
-      for (const enrollment of allEnrollments ?? []) {
+      for (const enrollment of allEnrollments) {
         const schoolId = schoolByCourse.get(enrollment.course_id as string);
         if (schoolId) {
           schoolEnrollmentMap[schoolId] = (schoolEnrollmentMap[schoolId] ?? 0) + 1;
@@ -1035,11 +1042,15 @@ router.get(
         });
 
       // Application stats
+      // student_applications.status is submitted / received / under_review /
+      // finalizing / approved / rejected (supabase-schema-extended.sql). This
+      // used to count "accepted"/"enrolled", which no row can have, so
+      // Approved always showed 0 (and received/finalizing weren't pending).
       const applicationStats = {
-        total: appsData?.length ?? 0,
-        approved: (appsData ?? []).filter((a) => a.status === "accepted" || a.status === "enrolled").length,
-        rejected: (appsData ?? []).filter((a) => a.status === "rejected").length,
-        pending: (appsData ?? []).filter((a) => a.status === "submitted" || a.status === "under_review").length,
+        total: appsData.length,
+        approved: appsData.filter((a) => a.status === "approved").length,
+        rejected: appsData.filter((a) => a.status === "rejected").length,
+        pending: appsData.filter((a) => ["submitted", "received", "under_review", "finalizing"].includes(a.status as string)).length,
       };
 
       // Same class of bug as the dashboard route: this used to return

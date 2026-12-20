@@ -71,6 +71,18 @@ function homeFor(role: string): string {
 // person can still switch to another of their schools.
 router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
+    // A read-only "View school" tab is in exactly one school: the viewed one
+    // (never the viewing account's own memberships).
+    if (req.viewSession) {
+      const v = req.viewSession;
+      res.json({
+        activeSchoolId: v.schoolId,
+        schools: [{ schoolId: v.schoolId, name: v.schoolName, slug: null, logoUrl: null, primaryColor: null, role: "admin", active: true, suspended: !v.schoolActive, isOwner: false }],
+        adminSchoolCount: 1,
+        canViewOverview: false,
+      });
+      return;
+    }
     if (PLATFORM_STAFF_ROLES.has(req.userRole ?? "")) {
       res.json({ activeSchoolId: null, schools: [], adminSchoolCount: 0, canViewOverview: false });
       return;
@@ -345,7 +357,7 @@ async function computeFigures(ids: string[], monthStart: string, today: string):
 // GET /me/schools/overview
 router.get("/me/schools/overview", requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    if (PLATFORM_STAFF_ROLES.has(req.userRole ?? "")) {
+    if (PLATFORM_STAFF_ROLES.has(req.userRole ?? "") || req.viewSession) {
       res.status(403).json({ error: "Use the platform console for every school's figures." });
       return;
     }

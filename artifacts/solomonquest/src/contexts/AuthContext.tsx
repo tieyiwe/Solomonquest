@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { useGetMe, setAuthTokenGetter, getGetMeQueryKey } from "@workspace/api-client-react";
 import { logActivity } from "@/lib/activityLogger";
 import { clearImpersonationState, getOriginSession } from "@/lib/impersonation";
+import { exitViewOnlyQuietly } from "@/lib/viewOnly";
 import { clearLinkedSchools } from "@/lib/schoolSwitch";
 import type { Profile } from "@workspace/api-client-react/src/generated/api.schemas";
 import { useLocation } from "wouter";
@@ -95,6 +96,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   })();
 
   const signOut = async () => {
+    // Signing out of a read-only "View school" tab ends the view first.
+    await exitViewOnlyQuietly();
     try { await logActivity({ action: "logout" }); } catch { /* non-blocking */ }
     const origin = getOriginSession();
     if (origin) {

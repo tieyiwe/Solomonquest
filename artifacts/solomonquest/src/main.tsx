@@ -1,3 +1,6 @@
+// First: a "View school (read only)" tab sends its view token on every API
+// call, and nothing it sends can change anything (lib/viewOnly.ts).
+import "./lib/viewOnly";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";

@@ -49,7 +49,7 @@ Every check runs as each of these people, against real data in two schools (A an
 | Parents | parent of a child in their own school; parent of a child in another school |
 | Multi-school | someone with different roles in school A and school B |
 | Unusual account states | account with a role but no school; suspended account; account in a suspended school; account in an archived school |
-| Elevated sessions | account inside View-as or Test Mode |
+| Elevated sessions | account inside View-as or Test Mode; platform staff inside "View school (read only)" (X-View-Session) |
 
 ## 2. Attack every surface
 
@@ -272,4 +272,8 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **A gate that lists ids by table, or routes that start from a child id:** the Deleted-programs index missed lessons, and chat routes reached by message id skipped the channel's gate. When a content table or an id-based route is added, check the gate's index and that the route checks the parent it resolves.
 - **Side-effect routes that skip the list's visibility rule:** counting a download confirmed (and counted) staff-only resources for students. A counter, "mark read" or "react" route must apply the same visibility as the list it belongs to.
 - **A security fix that silently breaks a page:** closing `GET /tuition-plans` to non-staff emptied the apply page's tuition step, because the page treated a 403 as "no price". Before restricting a route, list every screen that calls it, including pages for applicants and guests, and test them. Also check the rule against what is already public (program prices and notes were public on the admissions page).
+- **Status values that drifted:** the console's application stats counted `accepted`/`enrolled`, values the column no longer allows (it is `approved` since supabase-schema-extended.sql), so Approved was always 0 and `received`/`finalizing` were never pending. When a check constraint's values change, grep every filter and count on that column.
+- **Caller checks that re-read the caller's own profile row** (`profiles.school_id` of `req.userId`) instead of the request's school (`req.schoolId`): they disagree with any request-scoped identity. Six course, quiz, assignment, module and resource helpers answered 403 to a "View school (read only)" session of that very school. Decide for the caller from `req` (`callerHasSchoolRole` / `assertSameSchool`).
+- **GET routes that write:** listing chat channels joined the caller to every public channel of their school (a "self-heal"), so a read-only viewer would have become a lasting member of that school's chat. A GET must not write, or must skip the write for a read-only session (`isViewOnly(req)`). Sweep every GET with a database snapshot before and after (`suites/viewonly`).
+- **Path lists compared case-sensitively:** Express matches routes ignoring case and a trailing slash, so an allow or deny list of paths (the view-only guard's refused exports) must lower-case and trim the path the same way, or `/Prior-Grades/Export/` slips past it.
 

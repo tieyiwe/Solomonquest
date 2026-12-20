@@ -42,6 +42,13 @@ both, or a parent linked by one school to a child at another.
       outside it (the `rc` supervisor sweep).
 - [ ] Test Mode and View as never reach a higher role than allowed, or
       another school.
+- [ ] "View school (read only)" (`lib/viewSession.ts`) stays read-only and
+      in one school: every non-GET route, and every GET that writes, is
+      refused while the X-View-Session header is present; a bad, expired,
+      ended or another account's token is refused, never ignored; a GET with
+      an incidental write (mark read, self-heal, cache refresh) skips it when
+      `isViewOnly(req)`. The `viewonly` suite compares the database before
+      and after every route.
 
 ## 3. Rate limits and lockouts
 

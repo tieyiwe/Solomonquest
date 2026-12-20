@@ -26,6 +26,7 @@ export const PLATFORM_PERMISSIONS: PlatformPermissionDef[] = [
   { id: "schools.toggle_active", area: "schools", risk: "medium", implies: ["schools.view"] },
   { id: "schools.features", area: "schools", risk: "medium", implies: ["schools.view"] },
   { id: "schools.archive", area: "schools", risk: "critical", implies: ["schools.view"] },
+  { id: "schools.view_inside", area: "schools", risk: "high", implies: ["schools.view"] },
   { id: "school_requests.review", area: "schools", risk: "high" },
   { id: "deletion_requests.review", area: "schools", risk: "high" },
   { id: "domains.manage", area: "schools", risk: "medium" },

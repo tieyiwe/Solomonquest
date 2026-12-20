@@ -453,7 +453,7 @@
       "analytics": {
         "view": {
           "label": "View analytics",
-          "desc": "Growth charts, top schools and application figures."
+          "desc": "Platform growth charts and per-school figures: people, enrolments, applications, attendance, students at risk and tuition totals."
         }
       },
       "schools": {
@@ -472,6 +472,10 @@
         "archive": {
           "label": "Delete schools to the archive",
           "desc": "Archives a school (restorable for 30 days, then deleted for good) and carries out approved deletion requests."
+        },
+        "view_inside": {
+          "label": "View inside schools (read only)",
+          "desc": "Open a school's admin pages as its admin sees them, without changing anything. Every view is recorded in the audit log."
         }
       },
       "school_requests": {
@@ -545,5 +549,83 @@
   },
   "buildVersion": "Version {{commit}} · built {{date}}",
   "restoredWithoutOwner": "The school is restored, but it has no admin to make its owner. Add an admin to it, then make them the owner.",
-  "archivedSchoolsKept": "Their deleted school ({{names}}) stays in the Archive and can still be restored. If it is restored, its longest-standing admin becomes the owner."
+  "archivedSchoolsKept": "Their deleted school ({{names}}) stays in the Archive and can still be restored. If it is restored, its longest-standing admin becomes the owner.",
+  "viewOnly": {
+    "action": "View school (read only)",
+    "actionShort": "View (read only)",
+    "opening": "Opening…",
+    "banner": "Viewing {{school}} — read only",
+    "exit": "Exit",
+    "exiting": "Leaving…",
+    "until": "until {{time}}",
+    "archived": "archived",
+    "suspended": "suspended",
+    "refused": "You're viewing this school read-only. Nothing was changed.",
+    "setupMissing": "Viewing a school needs platform-view-sessions.sql to be run in the Supabase SQL editor.",
+    "notAllowed": "You don't have permission to view inside schools.",
+    "startFailed": "Couldn't open the school. Please try again.",
+    "endedExpired": "The read-only view ended. Open the school again to keep looking.",
+    "endedNotAllowed": "The read-only view ended: you no longer have permission to view inside schools."
+  },
+  "pa": {
+    "school": "School",
+    "allSchools": "All schools",
+    "suspendedName": "{{name}} (suspended)",
+    "from": "From",
+    "to": "To",
+    "last30": "Last 30 days",
+    "last3m": "Last 3 months",
+    "last12m": "Last 12 months",
+    "archivedNote": "Archived (deleted) schools are not included. Tuition comes from each school's own books, per currency.",
+    "setupMissing": "These analytics need platform-analytics.sql to be run in the Supabase SQL editor.",
+    "people": "People",
+    "byRole": "{{students}} students · {{teachers}} teachers · {{staff}} staff",
+    "byRole2": "{{admins}} admins · {{parents}} parents",
+    "newMembers_one": "{{count}} new in this period",
+    "newMembers_other": "{{count}} new in this period",
+    "active": "Active in this period",
+    "active7d_one": "{{count}} in the last 7 days",
+    "active7d_other": "{{count}} in the last 7 days",
+    "courses": "Courses",
+    "published_one": "{{count}} published",
+    "published_other": "{{count}} published",
+    "enrollments": "Active enrolments",
+    "newEnrollments_one": "{{count}} new in this period",
+    "newEnrollments_other": "{{count}} new in this period",
+    "applications": "Applications in this period",
+    "appBreakdown": "{{approved}} approved · {{rejected}} rejected · {{pending}} pending",
+    "attendance": "Attendance rate",
+    "attendanceBreakdown": "{{present}} present · {{late}} late · {{absent}} absent · {{excused}} excused",
+    "atRisk": "Students at risk",
+    "atRiskHint": "Today, by each school's own thresholds.",
+    "atRiskPartial": "Some schools couldn't be counted.",
+    "outstanding": "Tuition outstanding",
+    "noTuition": "No tuition billed.",
+    "tuitionLine": "Billed {{billed}} · collected {{collected}} ({{inRange}} in this period) · overdue {{overdue}}",
+    "trendEnrollments": "Enrolments and applications per month",
+    "trendPeople": "People per month",
+    "trendAttendance": "Attendance rate per month",
+    "trendTuition": "Tuition per month ({{currency}})",
+    "legendEnrollments": "New enrolments",
+    "legendApplications": "Applications",
+    "legendApproved": "Approved",
+    "legendActive": "Active people",
+    "legendNewMembers": "New members",
+    "legendAttendance": "Attendance",
+    "legendBilledDue": "Billed (by due date)",
+    "legendCollected": "Collected",
+    "perSchool": "Per school",
+    "colSchool": "School",
+    "colPeople": "People",
+    "colStudents": "Students",
+    "colActive": "Active",
+    "colEnrollments": "Enrolments",
+    "colPending": "Pending applications",
+    "colAttendance": "Attendance",
+    "colAtRisk": "At risk",
+    "colOutstanding": "Outstanding",
+    "suspended": "suspended",
+    "noSchools": "No schools yet.",
+    "growthHeading": "Platform growth"
+  }
 }

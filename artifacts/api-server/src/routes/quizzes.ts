@@ -98,7 +98,8 @@ function isTeacherOrAdmin(role?: string): boolean {
 export async function assertCanManageQuiz(
   quizIdParam: string | string[],
   userId: string | undefined,
-  role: string | undefined
+  role: string | undefined,
+  callerSchoolId: string | null | undefined,
 ): Promise<{ ok: true; courseId: string } | { ok: false; status: number; error: string }> {
   const quizId = Array.isArray(quizIdParam) ? quizIdParam[0] : quizIdParam;
   const { data: quiz } = await supabaseAdmin
@@ -117,12 +118,8 @@ export async function assertCanManageQuiz(
 
   if (role === "super_admin") return { ok: true, courseId: quiz.course_id as string };
   if (role === "admin") {
-    const { data: caller } = await supabaseAdmin
-      .from("profiles")
-      .select("school_id")
-      .eq("id", userId ?? "")
-      .single();
-    return caller?.school_id === course.school_id
+    // The school the request acts in (req.schoolId), never re-read from the profile row.
+    return !!callerSchoolId && callerSchoolId === course.school_id
       ? { ok: true, courseId: quiz.course_id as string }
       : { ok: false, status: 403, error: "Forbidden" };
   }
@@ -142,7 +139,8 @@ export async function assertCanManageQuiz(
 async function assertCourseAccess(
   courseId: string,
   userId: string | undefined,
-  role: string | undefined
+  role: string | undefined,
+  callerSchoolId: string | null | undefined,
 ): Promise<{ ok: true; isManager: boolean } | { ok: false; status: number; error: string }> {
   const { data: course } = await supabaseAdmin
     .from("courses")
@@ -154,8 +152,7 @@ async function assertCourseAccess(
   if (role === "super_admin") return { ok: true, isManager: true };
 
   if (role === "admin") {
-    const { data: caller } = await supabaseAdmin.from("profiles").select("school_id").eq("id", userId ?? "").single();
-    if (caller?.school_id === course.school_id) return { ok: true, isManager: true };
+    if (callerSchoolId && callerSchoolId === course.school_id) return { ok: true, isManager: true };
     return { ok: false, status: 403, error: "Forbidden" };
   }
 
@@ -419,7 +416,7 @@ router.get("/quizzes", requireAuth, async (req: AuthenticatedRequest, res): Prom
   }
 
   try {
-    const access = await assertCourseAccess(course_id as string, req.userId, req.userRole);
+    const access = await assertCourseAccess(course_id as string, req.userId, req.userRole, req.schoolId);
     if (!access.ok) {
       res.status(access.status).json({ error: access.error });
       return;
@@ -490,7 +487,7 @@ router.post("/quizzes", requireAuth, async (req: AuthenticatedRequest, res): Pro
   // Every other write route here checks the caller manages the quiz's
   // course; creation only checked the caller's role, so a teacher/admin
   // in any school could plant a quiz on any other school's course_id.
-  const access = await assertCourseAccess(String(course_id), req.userId, req.userRole);
+  const access = await assertCourseAccess(String(course_id), req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
@@ -546,7 +543,7 @@ router.get("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
       return;
     }
 
-    const access = await assertCourseAccess(quiz.course_id as string, req.userId, req.userRole);
+    const access = await assertCourseAccess(quiz.course_id as string, req.userId, req.userRole, req.schoolId);
     if (!access.ok) {
       res.status(access.status).json({ error: access.error });
       return;
@@ -612,7 +609,7 @@ router.put("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
 
   const { id } = req.params;
 
-  const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+  const access = await assertCanManageQuiz(id, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
@@ -722,7 +719,7 @@ router.delete("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res
 
   const { id } = req.params;
 
-  const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+  const access = await assertCanManageQuiz(id, req.userId, req.userRole, req.schoolId);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
     return;
@@ -769,7 +766,7 @@ router.post(
 
     const { id } = req.params;
 
-    const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+    const access = await assertCanManageQuiz(id, req.userId, req.userRole, req.schoolId);
     if (!access.ok) {
       res.status(access.status).json({ error: access.error });
       return;
@@ -832,7 +829,7 @@ router.put(
       return;
     }
     const { id } = req.params;
-    const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+    const access = await assertCanManageQuiz(id, req.userId, req.userRole, req.schoolId);
     if (!access.ok) {
       res.status(access.status).json({ error: access.error });
       return;
@@ -880,7 +877,7 @@ router.put(
 
     const { id, qid } = req.params;
 
-    const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+    const access = await assertCanManageQuiz(id, req.userId, req.userRole, req.schoolId);
     if (!access.ok) {
       res.status(access.status).json({ error: access.error });
       return;
@@ -933,7 +930,7 @@ router.delete(
 
     const { id, qid } = req.params;
 
-    const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+    const access = await assertCanManageQuiz(id, req.userId, req.userRole, req.schoolId);
     if (!access.ok) {
       res.status(access.status).json({ error: access.error });
       return;
@@ -972,7 +969,7 @@ router.post(
 
     const { id } = req.params;
 
-    const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+    const access = await assertCanManageQuiz(id, req.userId, req.userRole, req.schoolId);
     if (!access.ok) {
       res.status(access.status).json({ error: access.error });
       return;
@@ -1270,7 +1267,7 @@ router.put(
       // attempt with whatever answers they sent.
       if (attempt.student_id !== userId) {
         const manage = isTeacherOrAdmin(req.userRole)
-          ? await assertCanManageQuiz(id, userId, req.userRole)
+          ? await assertCanManageQuiz(id, userId, req.userRole, req.schoolId)
           : null;
         if (!manage?.ok) {
           res.status(403).json({ error: "Forbidden" });
@@ -1389,7 +1386,7 @@ router.get(
         // Teacher of the quiz's course, an admin of its school, or
         // super_admin. Admins used to skip this check and could read every
         // student's answers and scores on any school's quiz.
-        const access = await assertCanManageQuiz(id, userId, req.userRole);
+        const access = await assertCanManageQuiz(id, userId, req.userRole, req.schoolId);
         if (!access.ok) {
           res.status(access.status).json({ error: access.error });
           return;
@@ -1501,7 +1498,7 @@ router.patch(
       res.status(403).json({ error: "Forbidden" });
       return;
     }
-    const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+    const access = await assertCanManageQuiz(id, req.userId, req.userRole, req.schoolId);
     if (!access.ok) {
       res.status(access.status).json({ error: access.error });
       return;
@@ -1611,7 +1608,7 @@ router.get(
 
     const { id } = req.params;
 
-    const access = await assertCanManageQuiz(id, req.userId, req.userRole);
+    const access = await assertCanManageQuiz(id, req.userId, req.userRole, req.schoolId);
     if (!access.ok) {
       res.status(access.status).json({ error: access.error });
       return;
