@@ -22,6 +22,11 @@ export interface NotificationSchool {
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
+// An id we may look up: letters, digits, "-" and "_" only (a uuid in practice; a bad
+// one simply finds no row). Requiring the uuid shape here dropped every notice in
+// test worlds with readable ids.
+const PLAIN_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
 export async function notificationSchool(opts: {
   schoolId?: string | null;
   metadata?: Record<string, unknown> | null;
@@ -33,12 +38,12 @@ export async function notificationSchool(opts: {
       const fromMeta = typeof opts.metadata?.courseId === "string" ? (opts.metadata.courseId as string) : null;
       const fromLink = (opts.links ?? []).map((l) => (l ?? "").match(new RegExp(`/courses/(${UUID.source})`, "i"))?.[1]).find(Boolean) ?? null;
       const courseId = fromMeta ?? fromLink;
-      if (courseId && UUID.test(courseId)) {
+      if (courseId && PLAIN_ID.test(courseId)) {
         const { data } = await supabaseAdmin.from("courses").select("school_id").eq("id", courseId).maybeSingle();
         schoolId = (data?.school_id as string | null) ?? null;
       }
     }
-    if (!schoolId || !UUID.test(schoolId)) return null;
+    if (!schoolId || !PLAIN_ID.test(schoolId)) return null;
     const { data: school } = await supabaseAdmin.from("schools").select("id, name, logo_url").eq("id", schoolId).maybeSingle();
     if (!school) return null;
     return { id: school.id as string, name: (school.name as string | null) ?? "", logoUrl: (school.logo_url as string | null) ?? null };
