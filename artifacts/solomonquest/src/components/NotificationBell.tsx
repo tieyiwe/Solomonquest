@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { SafeImage } from "@/components/common/SafeImage";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -90,6 +90,10 @@ function fetchUnreadShared(): Promise<{ notifications?: number; messages?: numbe
 
 export function NotificationBell() {
   const { user } = useAuth();
+  // Realtime channel names must be unique per subscriber: two bells on one
+  // page (a page with its own top bar inside a layout) shared one channel and
+  // the second subscription crashed the page.
+  const channelKey = useId().replace(/[^a-zA-Z0-9]/g, "");
   const [, navigate] = useLocation();
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>("notifications");
@@ -127,7 +131,7 @@ export function NotificationBell() {
     if (!user) return;
 
     const notifChannel = supabase
-      .channel("notifications-bell")
+      .channel(`notifications-bell-${channelKey}`)
       .on(
         "postgres_changes",
         {
@@ -148,7 +152,7 @@ export function NotificationBell() {
       .subscribe();
 
     const msgChannel = supabase
-      .channel("messages-bell")
+      .channel(`messages-bell-${channelKey}`)
       .on(
         "postgres_changes",
         {

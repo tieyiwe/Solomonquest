@@ -35,6 +35,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const notesRef = useRef<Note[]>([]);
   notesRef.current = notes;
+  const loadedFor = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
     if (!user) return;
@@ -44,6 +45,11 @@ export function NotesProvider({ children }: { children: ReactNode }) {
       setNotes([]);
       setLoading(false);
       return;
+    }
+    // Another school (or account): its notes never show while this one's load.
+    if (loadedFor.current !== `${user.id}:${user.schoolId}`) {
+      loadedFor.current = `${user.id}:${user.schoolId}`;
+      setNotes([]);
     }
     setLoading(true);
     try {

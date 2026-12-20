@@ -12,7 +12,14 @@
     "yourSchools": "Sus escuelas",
     "overviewHint": "Cifras de sus {{count}} escuelas",
     "addSchool": "Añadir otra escuela",
-    "otherAccounts": "Otras cuentas en este dispositivo"
+    "otherAccounts": "Otras cuentas en este dispositivo",
+    "workingIn": "Está trabajando en {{school}}",
+    "switchingTo": "Cambiando a {{school}}…",
+    "switching": "Cambiando de escuela…",
+    "followed": "Ahora está trabajando en {{school}}: la escuela se cambió en otra pestaña o en otro dispositivo.",
+    "followedNoName": "La escuela se cambió en otra pestaña o en otro dispositivo. Esta página ahora muestra la escuela en la que está trabajando.",
+    "belongsTo": "Esta página pertenece a {{school}}. Está trabajando en {{current}}.",
+    "switchHere": "Cambiar a {{school}}"
   },
   "overview": {
     "title": "Todas mis escuelas",

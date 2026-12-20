@@ -12,7 +12,14 @@
     "yourSchools": "Shule zako",
     "overviewHint": "Takwimu za shule zako {{count}}",
     "addSchool": "Ongeza shule nyingine",
-    "otherAccounts": "Akaunti nyingine kwenye kifaa hiki"
+    "otherAccounts": "Akaunti nyingine kwenye kifaa hiki",
+    "workingIn": "Unafanya kazi katika {{school}}",
+    "switchingTo": "Inahamia {{school}}…",
+    "switching": "Inabadilisha shule…",
+    "followed": "Sasa unafanya kazi katika {{school}}: shule ilibadilishwa kwenye kichupo kingine au kifaa kingine.",
+    "followedNoName": "Shule ilibadilishwa kwenye kichupo kingine au kifaa kingine. Ukurasa huu sasa unaonyesha shule unayofanyia kazi.",
+    "belongsTo": "Ukurasa huu ni wa {{school}}. Unafanya kazi katika {{current}}.",
+    "switchHere": "Hamia {{school}}"
   },
   "overview": {
     "title": "Shule zangu zote",

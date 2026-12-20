@@ -3,7 +3,7 @@ import { Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { Router } from "@/Router";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { NotesProvider } from "@/components/notes/NotesContext";
@@ -20,6 +20,7 @@ import { SchoolThemeSync } from "@/hooks/useSchoolTheme";
 import { I18nProvider, LocaleFromProfile } from "@/i18n/I18nProvider";
 import { LanguageWelcome } from "@/components/onboarding/LanguageWelcome";
 import { PresenceHeartbeat } from "@/components/PresenceHeartbeat";
+import { OtherSchoolNotice, SchoolChangeWatcher, SchoolFromLink, SchoolSwitchCover } from "@/components/schools/SchoolChangeWatcher";
 
 /** HTTP status carried by a failed query's error, if any (ApiError from the
  *  generated client, or the ad-hoc `{ status }` errors some pages throw). */
@@ -96,6 +97,17 @@ function useCustomDomainRedirect() {
   return ready;
 }
 
+/**
+ * The pages, started afresh for each school (and account): a switch drops
+ * everything they hold outside the query cache too (lists a page fetched for
+ * itself, an open assistant conversation, a half-filled form), so nothing of
+ * the previous school stays on screen under the new one's name.
+ */
+function SchoolScopedRouter() {
+  const { user } = useAuth();
+  return <Router key={`${user?.id ?? "-"}:${user?.schoolId ?? "-"}`} />;
+}
+
 function App() {
   const ready = useCustomDomainRedirect();
 
@@ -119,10 +131,14 @@ function App() {
               <I18nProvider>
                 <NotesProvider>
                   <ImpersonationBanner />
-                  <Router />
+                  <SchoolScopedRouter />
                   <DeepLinks />
                   <LanguageWelcome />
                   <TestModeSwitcher />
+                  <SchoolChangeWatcher />
+                  <SchoolFromLink />
+                  <OtherSchoolNotice />
+                  <SchoolSwitchCover />
                   <InstallPrompt />
                   <Toaster />
                 </NotesProvider>

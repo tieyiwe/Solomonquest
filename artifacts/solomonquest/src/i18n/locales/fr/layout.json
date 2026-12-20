@@ -23,6 +23,7 @@
   "user": "Utilisateur",
   "userMenu": "Menu utilisateur",
   "openAccountMenu": "Ouvrir le menu du compte",
+  "openAccountMenuFor": "Menu du compte de {{name}}",
   "myProfile": "Mon profil",
   "editProfile": "Modifier le profil",
   "idLabel": "ID :",
