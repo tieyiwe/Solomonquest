@@ -857,16 +857,24 @@ router.delete(
         .eq("owner_id", id);
       if (ownedErr) throw ownedErr;
       const deleteOwnedSchools = req.query.deleteOwnedSchools === "1";
-      if ((owned ?? []).length > 0) {
+      // An archived (already deleted) school doesn't block deleting its
+      // owner: the archive keeps its restore window and simply loses its
+      // owner (on restore, its longest-standing admin becomes owner). Only
+      // LIVE schools need a transfer or an explicit permanent delete. Before,
+      // archived schools were listed too and the only way on was to purge
+      // them with all their data, which also threw away the restore window.
+      const liveOwned = (owned ?? []).filter((s) => !s.deleted_at);
+      const archivedOwned = (owned ?? []).filter((s) => !!s.deleted_at);
+      if (liveOwned.length > 0) {
         if (!deleteOwnedSchools) {
           res.status(409).json({
             code: "owns_school",
             error: "This person owns a school. Transfer ownership first, or permanently delete the school too.",
-            schools: (owned ?? []).map((s) => ({ id: s.id, name: s.name, archived: !!s.deleted_at })),
+            schools: liveOwned.map((s) => ({ id: s.id, name: s.name, archived: false })),
           });
           return;
         }
-        for (const s of owned ?? []) {
+        for (const s of liveOwned) {
           const { error: schoolErr } = await supabaseAdmin.rpc("purge_school", { p_school: s.id });
           if (schoolErr) {
             logger.error({ err: schoolErr.message, schoolId: s.id, userId: id }, "[super-admin] purge_school before user delete failed");
@@ -885,11 +893,34 @@ router.delete(
         }
       }
 
+      // Archived schools they own: drop the ownership (only while still
+      // archived and still theirs), so purge_user can remove the account.
+      const archivedIds = archivedOwned.map((s) => s.id as string);
+      if (archivedIds.length > 0) {
+        const { error: clearErr } = await supabaseAdmin
+          .from("schools")
+          .update({ owner_id: null })
+          .in("id", archivedIds)
+          .eq("owner_id", id)
+          .not("deleted_at", "is", null);
+        if (clearErr) {
+          logger.error({ err: clearErr.message, userId: id }, "[super-admin] clearing archived school owner failed");
+          res.status(500).json({ error: "Could not delete this user. Nothing was changed." });
+          return;
+        }
+      }
+
       // Remove the account and everything that belongs to it. A plain auth
       // delete fails as soon as the person has any activity (submissions,
       // messages, enrolments still point at them).
       const { error: purgeErr } = await supabaseAdmin.rpc("purge_user", { p_user: id });
       if (purgeErr) {
+        // Put the archived schools' owner back: nothing changed after all.
+        if (archivedIds.length > 0) {
+          await Promise.resolve(
+            supabaseAdmin.from("schools").update({ owner_id: id }).in("id", archivedIds).is("owner_id", null),
+          ).catch(() => {});
+        }
         logger.error({ err: purgeErr.message, code: purgeErr.code, userId: id }, "[super-admin] purge_user failed");
         const answer = describePurgeError(purgeErr, "purge_user", "user");
         res.status(answer.status).json({ error: answer.error, code: answer.code });
@@ -906,13 +937,14 @@ router.delete(
         action: "user_permanently_deleted",
         targetType: "user",
         targetId: id,
+        ...(archivedIds.length ? { details: { archived_schools_kept_without_owner: archivedOwned.map((s) => ({ id: s.id, name: s.name })) } } : {}),
         targetName: profile
           ? `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim()
           : id,
         ipAddress: req.ip,
       });
 
-      res.json({ success: true, deleted_id: id });
+      res.json({ success: true, deleted_id: id, archivedSchoolsKept: archivedOwned.map((x) => ({ id: x.id, name: x.name })) });
     } catch (err) {
       logger.error({ err: (err as { message?: string })?.message ?? String(err) }, "[super-admin] delete user failed");
       res.status(500).json({ error: "Could not delete this user. Nothing was changed." });
@@ -1703,6 +1735,31 @@ router.post(
         .eq("id", id)
         .is("restored_at", null);
 
+      // A school whose owner was deleted while it was archived comes back
+      // without an owner: its longest-standing admin becomes the owner.
+      let ownerAssigned: string | null = null;
+      let ownerMissing = false;
+      const { data: restoredSchool } = await supabaseAdmin
+        .from("schools").select("owner_id").eq("id", archiveEntry.school_id).maybeSingle();
+      if (restoredSchool && !(restoredSchool as { owner_id: string | null }).owner_id) {
+        const { data: admins } = await supabaseAdmin
+          .from("school_memberships")
+          .select("user_id, created_at")
+          .eq("school_id", archiveEntry.school_id)
+          .eq("role", "admin")
+          .order("created_at", { ascending: true })
+          .limit(1);
+        const next = (admins ?? [])[0] as { user_id: string } | undefined;
+        if (next) {
+          const { error: ownErr } = await supabaseAdmin
+            .from("schools").update({ owner_id: next.user_id })
+            .eq("id", archiveEntry.school_id).is("owner_id", null);
+          if (!ownErr) ownerAssigned = next.user_id;
+        } else {
+          ownerMissing = true;
+        }
+      }
+
       // Mark any completed deletion request back if needed
       await supabaseAdmin
         .from("school_deletion_requests")
@@ -1717,11 +1774,11 @@ router.post(
         targetType: "school",
         targetId: String(archiveEntry.school_id),
         targetName: String(schoolData?.name ?? archiveEntry.school_id),
-        details: { archive_id: id },
+        details: { archive_id: id, ...(ownerAssigned ? { owner_assigned: ownerAssigned } : {}), ...(ownerMissing ? { owner_missing: true } : {}) },
         ipAddress: req.ip,
       });
 
-      res.json({ success: true, school_id: archiveEntry.school_id });
+      res.json({ success: true, school_id: archiveEntry.school_id, ownerAssigned, ownerMissing });
     } catch (err) {
       console.error("Restore archive error:", err);
       res.status(500).json({ error: "Internal server error" });

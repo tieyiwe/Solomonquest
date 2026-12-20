@@ -543,5 +543,7 @@
     },
     "selfDescription": "Administrateur de la plateforme avec les autorisations qu'un super administrateur vous accorde"
   },
-  "buildVersion": "Version {{commit}} · générée le {{date}}"
+  "buildVersion": "Version {{commit}} · générée le {{date}}",
+  "restoredWithoutOwner": "L'école est restaurée, mais elle n'a aucun administrateur à désigner comme propriétaire. Ajoutez un administrateur, puis faites-en le propriétaire.",
+  "archivedSchoolsKept": "Son école supprimée ({{names}}) reste dans les Archives et peut encore être restaurée. Si elle l'est, son administrateur le plus ancien en devient le propriétaire."
 }

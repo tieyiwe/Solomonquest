@@ -543,5 +543,7 @@
     },
     "selfDescription": "Administrador de la plataforma con los permisos que te concede un superadministrador"
   },
-  "buildVersion": "Versión {{commit}} · compilada el {{date}}"
+  "buildVersion": "Versión {{commit}} · compilada el {{date}}",
+  "restoredWithoutOwner": "La escuela se restauró, pero no tiene ningún administrador para hacerlo propietario. Agrega un administrador y luego hazlo propietario.",
+  "archivedSchoolsKept": "Su escuela eliminada ({{names}}) sigue en el Archivo y aún se puede restaurar. Si se restaura, su administrador más antiguo pasa a ser el propietario."
 }

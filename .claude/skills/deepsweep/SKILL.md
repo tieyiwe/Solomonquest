@@ -266,4 +266,5 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **Counts a user sets that create one row each, with no upper limit:** installments had no cap. Cap every user-set count that multiplies rows.
 - **Test copies drifting:** older test copies still called the 24 removed routes and reported failures that weren't real. Use the in-repo suites, and update every copy when routes change.
 - **A deleted school still acting as someone's school:** platform staff pass the suspended-school lock, so an archived school stayed "their" school and its dashboard stayed open. For every role check what happens when their active school is archived, suspended or purged, and that the app sends them somewhere sensible.
+- **Archived things treated as live in other checks:** an owner of an already-deleted (archived) school couldn't be deleted, and the only way on was to purge the archive and lose its restore window. Wherever a rule looks at schools, programs or courses, decide what archived and deleted ones mean.
 

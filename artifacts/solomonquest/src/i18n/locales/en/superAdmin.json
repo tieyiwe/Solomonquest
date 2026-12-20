@@ -543,5 +543,7 @@
     },
     "selfDescription": "Platform admin with the permissions a super admin grants you"
   },
-  "buildVersion": "Version {{commit}} · built {{date}}"
+  "buildVersion": "Version {{commit}} · built {{date}}",
+  "restoredWithoutOwner": "The school is restored, but it has no admin to make its owner. Add an admin to it, then make them the owner.",
+  "archivedSchoolsKept": "Their deleted school ({{names}}) stays in the Archive and can still be restored. If it is restored, its longest-standing admin becomes the owner."
 }

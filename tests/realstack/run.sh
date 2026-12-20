@@ -58,7 +58,7 @@ for s in $SUITES; do
     join)          cmd=(timeout 900 node suites/join/run.mjs) ;;
     delete-users)  cmd=(env NODE_ENV=production timeout 600 node suites/delete/users.mjs) ;;
     delete-errors) cmd=(env NODE_ENV=production timeout 600 node suites/delete/errors.mjs) ;;
-    schools)       cmd=(bash -c "timeout 600 node suites/schools/run.mjs && timeout 600 node suites/schools/lifecycle.mjs && timeout 600 node suites/schools/no-school.mjs") ;;
+    schools)       cmd=(bash -c "timeout 600 node suites/schools/run.mjs && timeout 600 node suites/schools/lifecycle.mjs && timeout 600 node suites/schools/no-school.mjs && timeout 600 node suites/schools/owner-delete.mjs") ;;
     courses)       cmd=(timeout 600 node suites/courses/run.mjs) ;;
     rls)           cmd=(timeout 600 node suites/rls/run.mjs) ;;
     attacks)       cmd=(timeout 1200 node suites/attacks/run.mjs) ;;

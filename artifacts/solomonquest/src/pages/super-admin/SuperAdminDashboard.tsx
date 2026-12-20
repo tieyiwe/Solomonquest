@@ -997,6 +997,8 @@ export default function SuperAdminDashboard() {
         return;
       }
       toast.success(t("superAdmin.userDeleted"));
+      const kept = (body as { archivedSchoolsKept?: { name: string }[] }).archivedSchoolsKept ?? [];
+      if (kept.length) toast.info(t("superAdmin.archivedSchoolsKept", { names: kept.map((k) => k.name).join(", ") }));
       closeDeleteUser();
       fetchUsers();
     } catch {
@@ -1054,7 +1056,9 @@ export default function SuperAdminDashboard() {
     try {
       const res = await apiFetch(`/api/super-admin/archive/${restoreDialog.id}/restore`, { method: "POST" });
       if (!res.ok) throw new Error();
+      const out = (await res.json().catch(() => ({}))) as { ownerMissing?: boolean };
       toast.success(t("superAdmin.schoolRestored"));
+      if (out.ownerMissing) toast.warning(t("superAdmin.restoredWithoutOwner"));
       setRestoreDialog(null);
       fetchArchive();
     } catch {

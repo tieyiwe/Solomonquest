@@ -543,5 +543,7 @@
     },
     "selfDescription": "Msimamizi wa jukwaa mwenye ruhusa ambazo msimamizi mkuu anakupa"
   },
-  "buildVersion": "Toleo {{commit}} · limejengwa {{date}}"
+  "buildVersion": "Toleo {{commit}} · limejengwa {{date}}",
+  "restoredWithoutOwner": "Shule imerejeshwa, lakini haina msimamizi wa kumfanya mmiliki. Ongeza msimamizi, kisha umfanye mmiliki.",
+  "archivedSchoolsKept": "Shule yake iliyofutwa ({{names}}) inabaki kwenye Hifadhi na bado inaweza kurejeshwa. Ikirejeshwa, msimamizi wake wa muda mrefu zaidi atakuwa mmiliki."
 }
