@@ -6,7 +6,7 @@ SolomonQuest is a multi-school LMS: pnpm monorepo, `artifacts/api-server` (Expre
 
 - **Bug hunting is always deep.** When asked to find and fix bugs: trust nothing, test everything, and go deeper than the previous round. Read the code, then prove each finding with a test that fails before the fix and passes after. Cover every role (super admin, platform supervisor, admin, teacher, staff, student, parent, no-school account) and every feature touched.
 - **Anything built must be tested, debugged and confirmed** before it is reported as done. Report test numbers honestly, including failures.
-- **Always give the owner the commands to run before deploying** (SQL files in order, with links; then `git pull --no-edit origin <branch>`, `pnpm install`, `pnpm run build`, Deploy → Redeploy).
+- **Always give the owner the commands to run before deploying** (SQL files in order, with links; then `git pull --no-edit origin <branch>`, `pnpm install`, `pnpm run build`, Deploy → Redeploy). Put every command in a fenced ```bash code block so it shows in colour; SQL file names as links, in order.
 - **Implementer record:** every commit carries the session's Co-Authored-By trailer, which records the model that wrote it. Never remove or rewrite those trailers. When reporting a bug, check `git log` for the commit that introduced it and tell the owner which trailer it carries.
 - Never put secrets, keys or the owner's personal details in the repo.
 - **"run deepsweep" (rule 1).** When the owner asks for a deep sweep in any wording or spelling ("run deepsweep", "deepsweep", "deep sweep", "do a deepsweep", "di a deepsweep", `/deepsweep`), optionally followed by an area, follow `.claude/skills/deepsweep/SKILL.md` completely. Save the report in `docs/sweeps/<date>.md`.
