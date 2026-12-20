@@ -67,6 +67,14 @@ function mapPlan(p: Record<string, unknown>) {
 
 // ─── GET /tuition-plans?courseId=&programId= ─────────────────────────────────
 router.get("/tuition-plans", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  // Only the fee setup screens read plans (staff, the same roles that save
+  // them). Any student or parent could read every course's and program's
+  // price, installment terms and internal pricing note. A student's own
+  // charges come from GET /tuition/me/statement.
+  if (!canManageTuition(req.userRole)) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
   const { courseId, programId } = req.query as { courseId?: string; programId?: string };
   // No school, no prices.
   if (!req.schoolId) {

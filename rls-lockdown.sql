@@ -82,12 +82,14 @@ as $$
 declare
   v_found boolean := false;
   v_channel_school uuid;
+  v_channel jsonb;
+  v_program uuid;
   v_role text;
 begin
   if auth.uid() is null or p_channel_id is null then return false; end if;
 
-  select true, c.school_id
-    into v_found, v_channel_school
+  select true, c.school_id, to_jsonb(c)
+    into v_found, v_channel_school, v_channel
     from public.chat_channel_members m
     join public.chat_channels c on c.id = m.channel_id
    where m.channel_id = p_channel_id and m.user_id = auth.uid()
@@ -97,6 +99,26 @@ begin
   -- null for a suspended account or a missing profile (rls-lockdown.sql)
   v_role := public.current_user_role();
   if v_role is null then return false; end if;
+
+  -- sq-student-isolation: a program's channel is closed while the program is
+  -- in Deleted programs, and to a student or parent who no longer takes one
+  -- of its courses. Read via jsonb so this works before program-soft-delete.sql.
+  v_program := nullif(v_channel->>'program_id', '')::uuid;
+  if v_program is not null and v_channel->>'type' = 'program' then
+    if exists (select 1 from public.programs p
+                where p.id = v_program and nullif(to_jsonb(p)->>'deleted_at', '') is not null) then
+      return false;
+    end if;
+    if v_role in ('student', 'parent') and not exists (
+      select 1 from public.course_enrollments e
+        join public.courses co on co.id = e.course_id
+       where e.student_id = auth.uid() and e.status = 'active'
+         and co.program_id = v_program and co.school_id is not distinct from v_channel_school
+    ) then
+      return false;
+    end if;
+  end if;
+
   if v_channel_school is null or v_role = 'super_admin' then return true; end if;
 
   return v_channel_school = public.current_user_school_id()
@@ -149,14 +171,21 @@ begin
   select to_jsonb(t) into v_topic from public.forum_topics t where t.id = p_topic_id;
   if v_topic is null then return false; end if;
 
+  v_course := nullif(v_topic->>'course_id', '')::uuid;
+  v_program := nullif(v_topic->>'program_id', '')::uuid;
+
+  -- sq-student-isolation: closed while its program is in Deleted programs.
+  if exists (select 1 from public.programs p
+              where nullif(to_jsonb(p)->>'deleted_at', '') is not null
+                and (p.id = v_program or p.id = (select c.program_id from public.courses c where c.id = v_course))) then
+    return false;
+  end if;
+
   if v_role = 'super_admin' then return true; end if;
   if v_school is null or nullif(v_topic->>'school_id', '')::uuid is distinct from v_school then
     return false;
   end if;
   if v_role = 'admin' then return true; end if;
-
-  v_course := nullif(v_topic->>'course_id', '')::uuid;
-  v_program := nullif(v_topic->>'program_id', '')::uuid;
 
   if v_course is null and v_program is null then return true; end if;
 

@@ -179,6 +179,18 @@ router.post(
       res.status(404).json({ error: "Resource not found" });
       return;
     }
+    // Only a resource the caller may see (the same rule as the list): this
+    // counted downloads of, and confirmed, staff-only resources for anyone.
+    const { data: resource } = await supabaseAdmin
+      .from("school_resources")
+      .select("visible_to")
+      .eq("id", id)
+      .eq("school_id", req.schoolId)
+      .maybeSingle();
+    if (!resource || !canSee(req.userRole, resource.visible_to)) {
+      res.status(404).json({ error: "Resource not found" });
+      return;
+    }
 
     const { data, error } = await supabaseAdmin.rpc("increment_school_resource_download", {
       p_resource_id: id,

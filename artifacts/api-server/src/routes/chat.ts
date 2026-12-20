@@ -9,6 +9,9 @@ import { scanFile } from "../lib/fileScan";
 import { logger } from "../lib/logger";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
+import { takesProgram, whoTakesProgram } from "../lib/courseAccess";
+import { schoolRolesOf } from "../lib/tenant";
+import { hiddenIndex } from "../lib/deletedPrograms";
 import {
   CHAT_ATTACHMENTS_BUCKET,
   SIGNED_URL_TTL_SECONDS,
@@ -53,20 +56,51 @@ export function channelOpenTo(channelSchoolId: string | null | undefined, user: 
   return user.schoolId === channelSchoolId;
 }
 
+/**
+ * A program's channel is the room of the people taking the program. Members
+ * are added when they enrol (lib/enrollment.ts) and never removed, so a
+ * student dropped from every course of the program, or whose course was
+ * moved out of it, kept reading and posting in it (and its files, call and
+ * notifications). A student or parent is in it only while they take a
+ * course of the program (lib/courseAccess.ts takesProgram); staff members
+ * keep the plain membership rule. Fails closed on a lookup error.
+ */
+export async function programChannelOpenTo(
+  channel: { type?: unknown; program_id?: unknown } | null | undefined,
+  userId: string,
+  role: string | null | undefined
+): Promise<boolean> {
+  if (!channel || channel.type !== "program" || typeof channel.program_id !== "string") return true;
+  if (role !== "student" && role !== "parent") return true;
+  try {
+    return await takesProgram(userId, channel.program_id);
+  } catch {
+    return false;
+  }
+}
+
 export async function assertChannelMember(
   channelId: string,
   userId: string
 ): Promise<boolean> {
   const { data } = await supabaseAdmin
     .from("chat_channel_members")
-    .select("channel_id, chat_channels(school_id)")
+    .select("channel_id, chat_channels(school_id, type, program_id)")
     .eq("channel_id", channelId)
     .eq("user_id", userId)
     .maybeSingle();
   if (data === null) return false;
-  const rel = (data as { chat_channels?: unknown }).chat_channels as { school_id?: string | null } | { school_id?: string | null }[] | null | undefined;
-  const channelSchoolId = (Array.isArray(rel) ? rel[0]?.school_id : rel?.school_id) ?? null;
-  return channelOpenTo(channelSchoolId, await currentSchoolOf(userId));
+  type Rel = { school_id?: string | null; type?: string | null; program_id?: string | null };
+  const raw = (data as { chat_channels?: unknown }).chat_channels as Rel | Rel[] | null | undefined;
+  const rel = Array.isArray(raw) ? raw[0] : raw;
+  const channelSchoolId = rel?.school_id ?? null;
+  const viewer = await currentSchoolOf(userId);
+  if (!channelOpenTo(channelSchoolId, viewer)) return false;
+  // A channel of a program in Deleted programs is gone for everyone. The
+  // deleted-program gate refuses its id in a path, but routes that start from
+  // a message id (attachment, reactions, edits) reached it.
+  if ((await hiddenIndex()).ids.has(channelId)) return false;
+  return programChannelOpenTo(rel, userId, viewer.role);
 }
 
 /** Longest chat message accepted (a long essay pasted in is still fine). */
@@ -200,6 +234,7 @@ router.get(
           name,
           type,
           course_id,
+          program_id,
           school_id,
           created_at,
           created_by,
@@ -215,7 +250,7 @@ router.get(
       return;
     }
 
-    const baseChannels = (memberships ?? [])
+    const memberChannels = (memberships ?? [])
       .map((m: Record<string, unknown>) => {
         const channel = m.chat_channels as Record<string, unknown> | null;
         if (!channel) return null;
@@ -237,6 +272,13 @@ router.get(
       })
       .filter((c): c is NonNullable<typeof c> => c !== null)
       .filter((c) => includeArchived || !c.isArchived);
+    // Program channels of a program the student no longer takes are hidden too.
+    const closed = new Set<string>();
+    for (const m of (memberships ?? []) as Record<string, unknown>[]) {
+      const channel = m.chat_channels as Record<string, unknown> | null;
+      if (channel && !(await programChannelOpenTo(channel, req.userId ?? "", req.userRole))) closed.add(channel.id as string);
+    }
+    const baseChannels = memberChannels.filter((c) => !closed.has(c.id as string));
 
     // Unread count, last message preview and member count for the channel
     // list. Every query is scoped to channels this user is a member of (the
@@ -901,7 +943,7 @@ async function notifyOtherChannelMembers(
 ): Promise<void> {
   const [{ data: members }, { data: channel }] = await Promise.all([
     supabaseAdmin.from("chat_channel_members").select("user_id").eq("channel_id", channelId),
-    supabaseAdmin.from("chat_channels").select("school_id").eq("id", channelId).maybeSingle(),
+    supabaseAdmin.from("chat_channels").select("school_id, type, program_id").eq("id", channelId).maybeSingle(),
   ]);
 
   let recipientIds = (members ?? [])
@@ -919,6 +961,17 @@ async function notifyOtherChannelMembers(
         .map((p) => p.id as string)
     );
     recipientIds = recipientIds.filter((id) => open.has(id));
+    // ...and nor do students (or parents) who no longer take the channel's program.
+    if (channel?.type === "program" && typeof channel.program_id === "string" && recipientIds.length > 0) {
+      try {
+        const roles = await schoolRolesOf(recipientIds, channelSchoolId);
+        const learners = new Set(recipientIds.filter((id) => roles.get(id) === "student" || roles.get(id) === "parent"));
+        const taking = await whoTakesProgram(channel.program_id, [...learners]);
+        recipientIds = recipientIds.filter((id) => !learners.has(id) || taking.has(id));
+      } catch {
+        recipientIds = []; // a failed lookup notifies nobody rather than someone who left
+      }
+    }
   }
 
   if (recipientIds.length === 0) return;

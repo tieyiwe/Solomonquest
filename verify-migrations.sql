@@ -549,7 +549,14 @@ select * from (values
       where table_schema='public' and table_name='tuition_installments' and column_name='due_date' and is_nullable='YES')
     and to_regprocedure('public.tuition_installments_due_date_guard()') is not null
     and exists (select 1 from pg_trigger
-      where tgrelid=to_regclass('public.tuition_installments') and tgname='tuition_installments_due_date_guard' and not tgisinternal))
+      where tgrelid=to_regclass('public.tuition_installments') and tgname='tuition_installments_due_date_guard' and not tgisinternal)),
+  ('student-isolation.sql: program chat follows the student''s active courses; Deleted programs close their chat and forum (is_channel_member, can_view_forum_topic)',
+    exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname='public' and p.proname='is_channel_member' and p.prosrc like '%sq-student-isolation%')
+    and exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname='public' and p.proname='can_view_forum_topic' and p.prosrc like '%sq-student-isolation%')
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.is_channel_member(uuid)'), 'execute'), false)
+    and coalesce(has_function_privilege('authenticated', to_regprocedure('public.can_view_forum_topic(uuid)'), 'execute'), false))
 
 ) as checks(migration, ok)
 order by ok asc, migration;
