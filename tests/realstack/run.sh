@@ -42,11 +42,14 @@ server-port = $RS_PGRST_PORT
 server-host = "127.0.0.1"
 log-level = "error"
 EOF
+# Another PostgREST already on this port (a parallel run) would answer for a
+# different database and every suite would fail for no reason: refuse.
+if curl -s -o /dev/null "http://127.0.0.1:$RS_PGRST_PORT/"; then echo "Port $RS_PGRST_PORT is already in use: set RS_PGRST_PORT to a free port"; exit 1; fi
 "$POSTGREST_BIN" out/pgrst.conf > logs/postgrest.log 2>&1 &
 PGRST_PID=$!
 trap 'kill $PGRST_PID 2>/dev/null; wait $PGRST_PID 2>/dev/null' EXIT
 for _ in $(seq 1 60); do curl -sf -o /dev/null "http://127.0.0.1:$RS_PGRST_PORT/" && break; sleep 0.5; done
-if ! curl -sf -o /dev/null "http://127.0.0.1:$RS_PGRST_PORT/"; then echo "PostgREST did not start:"; tail -20 logs/postgrest.log; exit 1; fi
+if ! kill -0 $PGRST_PID 2>/dev/null || ! curl -sf -o /dev/null "http://127.0.0.1:$RS_PGRST_PORT/"; then echo "PostgREST did not start:"; tail -20 logs/postgrest.log; exit 1; fi
 
 node gen-routes.mjs "$REPO" > /dev/null || exit 1
 node build-app.mjs "$REPO" > logs/build.log 2>&1 || { echo "API build failed:"; tail -20 logs/build.log; exit 1; }

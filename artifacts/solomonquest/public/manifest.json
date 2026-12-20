@@ -2,7 +2,7 @@
   "id": "/",
   "name": "SolomonQuest LMS",
   "short_name": "SolomonQuest",
-  "description": "The school platform for admissions, courses, grades, tuition and family communication. A platform by Harvest School of Ministries and Missions (HSMM).",
+  "description": "The school platform for admissions, courses, grades, tuition and family communication. A platform by Harvest School of Missions and Ministries (HSMM).",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
