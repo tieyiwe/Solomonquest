@@ -259,7 +259,13 @@
       "failed": "imeshindwa",
       "refunded": "imerejeshwa",
       "waived": "imesamehewa"
-    }
+    },
+    "flexiblePlan": "Malipo huru: lipa kiasi chochote, wakati wowote, hadi salio lako lilipwe.",
+    "remainingBalance": "Salio lililobaki",
+    "flexibleDueBy": "Salio lote lilipwe kabla ya {{date}}",
+    "flexibleWasDueBy": "Salio lote lilipaswa kulipwa kabla ya {{date}} (limechelewa)",
+    "flexibleAmountLabel": "Kiasi cha kulipa sasa",
+    "flexibleAmountRange": "Kiasi chochote kuanzia {{min}} hadi {{max}}."
   },
   "quiz": {
     "true": "Kweli",

@@ -113,7 +113,7 @@
         { "action": "Iache ikiwa Inatumika ili ichaguliwe kwa kozi na mialiko ya wanafunzi, kisha iunde.", "tip": "Gumzo la programu nzima linaundwa kwa ajili yako, likijumuisha madarasa yake yote." },
         { "action": "Kwenye safu ya programu, gusa bei yake (Bure kwa chaguo-msingi)." },
         { "action": "Chagua Ya kulipia, andika kiasi na uchague sarafu. Ukipenda, ongeza maelezo mafupi; waombaji huyaona karibu na bei." },
-        { "action": "Ruhusu malipo kamili, kwa awamu au yote mawili, na uchague idadi ya awamu." },
+        { "action": "Ruhusu malipo kamili, awamu au yote mawili. Kwa awamu, chagua Idadi maalum ya awamu (na ngapi) au Huru: mara nyingi kadri familia itakavyo (kiasi chochote, wakati wowote, hadi salio lilipwe, pamoja na tarehe ya hiari Salio lote lilipwe kabla ya)." },
         { "action": "Gusa Hifadhi bei.", "warning": "Bei hutozwa mwanafunzi anapoidhinishwa au kusajiliwa kwenye programu hii. Kuibadilisha baadaye hakubadilishi kilichokwisha tozwa. Unaweza pia kuweka bei za programu zote na kozi zinazojitegemea kwenye ukurasa wa Ada." }
       ],
       "done": [
@@ -314,12 +314,13 @@
       "summary": "Amua gharama ya kila programu na kozi inayojitegemea, na kama wanafunzi wapya walipe ada ya usajili ya mara moja. Kisha madeni huundwa yenyewe.",
       "before": [
         "Programu zako na kozi zinazojitegemea zipo.",
-        "Jua kila bei, sarafu na kama unaruhusu malipo kwa awamu."
+        "Jua kila bei, sarafu na kama unaruhusu awamu (idadi maalum, au huru: kiasi chochote, wakati wowote)."
       ],
       "steps": [
         { "action": "Fungua Ada. Chini ya Bei utaona ada ya usajili na orodha moja ya programu zako na kozi zinazojitegemea.", "where": "Ada > Bei" },
         { "action": "Chini ya Ada ya usajili (mara moja), weka kiasi na sarafu kisha gusa Hifadhi. Acha tupu au 0 kama hakuna.", "tip": "Hii si ada ya maombi. Waombaji hulipa ada ya maombi ili kuomba (Udahili > Mipangilio ya udahili); ada ya usajili hutozwa mara moja, mwanafunzi anapokubaliwa au kusajiliwa kwa mara ya kwanza." },
         { "action": "Kwenye safu ya programu au kozi, gusa Weka bei (au Hariri). Chagua Ya kulipia, weka kiasi na sarafu, na uruhusu malipo kamili, kwa awamu au yote mawili." },
+        { "action": "Ukiruhusu awamu, chagua jinsi zinavyofanya kazi: Idadi maalum ya awamu (malipo sawa ya kila mwezi) au Huru: mara nyingi kadri familia itakavyo. Kwa huru, kiasi chote kinatozwa mara moja; familia hulipa kiasi chochote, wakati wowote (kadi, Zelle au malipo unayorekodi) hadi salio liwe 0. Unaweza kuweka Salio lote lilipwe kabla ya.", "tip": "Acha tarehe hiyo wazi kama hakuna tarehe ya mwisho: salio huru lisilo na tarehe halichelewi kamwe. Familia zinaweza kulipa salio lote mara moja wakati wowote." },
         { "action": "Kama programu au kozi hii inahitaji ada ya usajili tofauti, chagua Kiasi tofauti (0 = hakuna hapa). Gusa Hifadhi." },
         { "action": "Angalia orodha ya Madeni ya wanafunzi hapa chini: wanafunzi wapya hupata madeni yao mara tu wanapokubaliwa au kusajiliwa.", "warning": "Wanafunzi waliokwisha sajiliwa hawatozwi unapoweka au kubadilisha bei. Ongeza au rekebisha madeni yao kwenye Uhasibu ikihitajika." }
       ],
@@ -328,7 +329,8 @@
         "Mwanafunzi aliyesajiliwa karibuni anaona madeni kwenye ukurasa wake wa Ada na kwenye Uhasibu > Salio la wanafunzi."
       ],
       "problems": [
-        { "q": "Kozi iliyo ndani ya programu ina bei yake.", "a": "Wanafunzi wa programu hulipa ada ya programu tu, kamwe si bei za kozi zake. Ukurasa wa Ada unaorodhesha bei hizo ili uweze kuziondoa." },
+        { "q": "Kozi iliyo ndani ya programu ina bei yake.", "a": "Wanafunzi wa programu hulipa ada ya programu tu, kamwe si bei za kozi zake. Kozi iliyo ndani ya programu haiwezi tena kupewa bei yake (ukurasa wa kozi unaeleza hivyo); bei ya zamani inabaki imehifadhiwa lakini haitozwi kamwe, na ukurasa wa Ada unaionyesha." },
+        { "q": "Nilibadilisha bei kati ya maalum na huru. Nini kinatokea kwa wanafunzi waliokwisha kutozwa?", "a": "Hakuna: wanabaki na malipo na ratiba waliyotozwa nayo na hawatozwi mara mbili kamwe. Wanafunzi wanaokubaliwa au kusajiliwa baadaye ndio hupata masharti mapya. Rekebisha malipo ya mwanafunzi aliyepo kutoka Uhasibu ikiwa inahitajika." },
         { "q": "Sehemu ya ada ya usajili inasema haijawashwa.", "a": "Mwombe msimamizi wa jukwaa aendeshe fees-and-tuition.sql. Bei za ada ya masomo tayari zinafanya kazi." }
       ]
     },
@@ -354,7 +356,8 @@
       ],
       "problems": [
         { "q": "Niliandika kiasi kisicho sahihi.", "a": "Usifute: batilisha ingizo kwa sababu na uandike tena." },
-        { "q": "Familia ililipa mtandaoni kwa kadi.", "a": "Malipo ya kadi kupitia Stripe huandikwa yenyewe. Usiyaandike tena." }
+        { "q": "Familia ililipa mtandaoni kwa kadi.", "a": "Malipo ya kadi kupitia Stripe huandikwa yenyewe. Usiyaandike tena." },
+        { "q": "Mwanafunzi yuko kwenye mpango huru (kiasi chochote, wakati wowote).", "a": "Rekodi kilichofika, kila kinapofika. Kila malipo hupunguza salio lililobaki na hupata risiti; likifika 0 mpango unaonyesha Imelipwa yote. Kiasi kinachozidi kilichobaki kinakataliwa, isipokuwa ukihifadhi ziada kama mkopo." }
       ]
     },
     "admin-adjust-ledger": {
@@ -396,7 +399,8 @@
         "Kila mwanafunzi aliyekumbushwa anaonyesha \"Amekumbushwa\" na saa kwenye safu yake."
       ],
       "problems": [
-        { "q": "Vikumbusho vilienda ndani ya programu tu.", "a": "Barua pepe bado haijawekwa kwenye jukwaa. Iarifu timu ya jukwaa; vikumbusho vya ndani ya programu bado vinamfikia kila mtu." }
+        { "q": "Vikumbusho vilienda ndani ya programu tu.", "a": "Barua pepe bado haijawekwa kwenye jukwaa. Iarifu timu ya jukwaa; vikumbusho vya ndani ya programu bado vinamfikia kila mtu." },
+        { "q": "Kikumbusho kinasema nini kwa mpango huru?", "a": "Salio lililobaki, kwamba familia inaweza kulipa kiasi chochote, wakati wowote, na tarehe ambayo salio lote linapaswa kulipwa kabla yake ikiwa bei ina tarehe. Hakiorodheshi namba za awamu kamwe. Bila tarehe, salio huru halichelewi kamwe." }
       ]
     },
     "admin-payment-instructions": {

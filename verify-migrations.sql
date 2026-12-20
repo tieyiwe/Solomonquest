@@ -529,7 +529,27 @@ select * from (values
     and to_regclass('public.application_email_codes') is not null
     and exists (select 1 from pg_class where oid=to_regclass('public.application_email_codes') and relrowsecurity)
     and coalesce(not has_table_privilege('anon', to_regclass('public.application_email_codes'), 'select'), false)
-    and coalesce(not has_table_privilege('authenticated', to_regclass('public.application_email_codes'), 'select'), false))
+    and coalesce(not has_table_privilege('authenticated', to_regclass('public.application_email_codes'), 'select'), false)),
+
+  ('flexible-installments.sql: tuition_plans.installment_mode + balance_due_date, payment_method flexible, tuition_installments_due_date_guard()',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='tuition_plans' and column_name='installment_mode')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='tuition_plans' and column_name='balance_due_date')
+    and exists (select 1 from pg_constraint
+      where conrelid=to_regclass('public.tuition_plans') and conname='tuition_plans_flexible_shape_check')
+    and exists (select 1 from pg_constraint
+      where conrelid=to_regclass('public.tuition_plans') and conname='tuition_plans_balance_due_date_check')
+    and exists (select 1 from pg_constraint
+      where conrelid=to_regclass('public.tuition_payments') and conname='tuition_payments_payment_method_check'
+        and pg_get_constraintdef(oid) like '%flexible%')
+    and exists (select 1 from pg_constraint
+      where conrelid=to_regclass('public.tuition_payments') and conname='tuition_payments_flexible_count_check')
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='tuition_installments' and column_name='due_date' and is_nullable='YES')
+    and to_regprocedure('public.tuition_installments_due_date_guard()') is not null
+    and exists (select 1 from pg_trigger
+      where tgrelid=to_regclass('public.tuition_installments') and tgname='tuition_installments_due_date_guard' and not tgisinternal))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

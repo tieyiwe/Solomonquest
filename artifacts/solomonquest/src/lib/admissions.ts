@@ -14,6 +14,8 @@ export interface ProgramPrice {
   allowFullPayment: boolean;
   allowInstallments: boolean;
   installmentCount: number;
+  /** "flexible": pay any amount, any time, until it's paid (newer servers). */
+  installmentMode?: "fixed" | "flexible";
   pricingNote: string | null;
 }
 
@@ -101,6 +103,7 @@ export function priceLabel(price: ProgramPrice | null | undefined): string {
 
 /** "or 3 installments of $1,500.00" style hint, when installments are offered. */
 export function installmentHint(price: ProgramPrice | null | undefined): string | null {
+  if (price && price.amountCents > 0 && price.allowInstallments && price.installmentMode === "flexible") return "or pay any amount, any time, until it's paid";
   if (!price || !(price.amountCents > 0) || !price.allowInstallments || price.installmentCount < 2) return null;
   const each = Math.ceil(price.amountCents / price.installmentCount);
   return `${price.allowFullPayment ? "or " : ""}${price.installmentCount} installments of about ${formatMoney(each, price.currency)}`;

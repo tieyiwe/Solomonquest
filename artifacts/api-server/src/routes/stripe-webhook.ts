@@ -103,6 +103,51 @@ router.post(
             return;
           }
 
+          // A flexible charge (flexible-installments.sql) is paid in any
+          // amounts, several card payments toward one installment row. Each
+          // one is a ledger entry (recorded once per PaymentIntent: the
+          // unique Stripe reference), and the ledger alone decides the
+          // installment's status; marking it "paid" here after a partial
+          // payment made the next card payment look like a replay and be
+          // dropped, money taken but never recorded.
+          const { data: chargeRow } = await supabaseAdmin
+            .from("tuition_payments")
+            .select("student_id, currency, payment_method")
+            .eq("id", paymentId)
+            .maybeSingle();
+          if (chargeRow?.payment_method === "flexible" && schoolId) {
+            const reference =
+              (typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id) ?? session.id;
+            // A retried event: already in the ledger (no second receipt email).
+            const { data: seen } = await supabaseAdmin
+              .from("tuition_ledger_entries")
+              .select("id")
+              .eq("source", "stripe")
+              .eq("reference", reference)
+              .maybeSingle();
+            if (seen) {
+              logger.info({ paymentId, installmentId }, "Stripe webhook replay for a flexible tuition payment already recorded — ignoring");
+              res.json({ received: true });
+              return;
+            }
+            await supabaseAdmin.from("tuition_payments").update({ provider: "stripe", updated_at: new Date().toISOString() }).eq("id", paymentId);
+            await recordInstallmentPayment({
+              schoolId,
+              studentId: chargeRow.student_id as string,
+              paymentId,
+              installmentId,
+              currency: (session.currency as string | null) ?? (chargeRow.currency as string),
+              amountCents: typeof session.amount_total === "number" ? session.amount_total : null,
+              source: "stripe",
+              method: "online",
+              reference,
+              note: "Paid online (Stripe Checkout)",
+            });
+            logger.info({ paymentId, installmentId }, "Stripe flexible tuition payment recorded");
+            res.json({ received: true });
+            return;
+          }
+
           // Idempotency: Stripe retries webhooks (and can deliver the same
           // event more than once). Re-running the update would move paid_at
           // forward, which silently shifts revenue into the wrong month in

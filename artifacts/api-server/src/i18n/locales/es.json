@@ -226,7 +226,10 @@
       "note_line": "Un mensaje de {{school}}: {{note}}",
       "how_to_pay_colon": "Cómo pagar:",
       "already_paid": "Si ya pagó, gracias, y por favor ignore este recordatorio; un pago puede tardar un poco en aparecer.",
-      "your_student": "su estudiante"
+      "your_student": "su estudiante",
+      "flexible_any_time": "Puedes pagar cualquier importe, en cualquier momento, hasta saldar el balance.",
+      "flexible_due": "Puedes pagar cualquier importe, en cualquier momento; el saldo total de {{amount}} vence el {{date}}.",
+      "flexible_was_due": "Puedes pagar cualquier importe, en cualquier momento; el saldo total de {{amount}} venció el {{date}}."
     },
     "receipt": {
       "title_payment": "Recibo de pago {{number}}",
@@ -260,7 +263,8 @@
       "online": "En línea (tarjeta)",
       "other": "Otro",
       "zelle": "Zelle"
-    }
+    },
+    "flexible_line": "Paga cualquier importe, en cualquier momento"
   },
   "admission": {
     "subject": "¡Felicidades! Fue admitida/o en {{school}}",
@@ -317,7 +321,8 @@
         "description": "Usa el botón de este correo para elegir tu contraseña. Después verás tus cursos, tu horario y los avisos."
       }
     },
-    "term_value": "{{term}}, a partir del {{date}}"
+    "term_value": "{{term}}, a partir del {{date}}",
+    "flexible": "(paga cualquier importe, en cualquier momento, hasta saldarlo)"
   },
   "digest": {
     "period": {

@@ -35,6 +35,8 @@
       "paid": "Payé",
       "partial": "Payé en partie",
       "pending": "Impayé"
-    }
+    },
+    "flexibleItem": "Payez n'importe quel montant, à tout moment",
+    "dueBy": "Solde total dû avant le {{date}}"
   }
 }

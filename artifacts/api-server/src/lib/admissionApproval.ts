@@ -18,7 +18,7 @@ import {
   type NextStep,
   type SchoolFeeConfig,
 } from "./admissions";
-import { ensureProgramTuitionPayment, type EnsureTuitionResult, type PlanRow, type TuitionRepo } from "./programTuition";
+import { ensureProgramTuitionPayment, isFlexiblePlan, type EnsureTuitionResult, type PlanRow, type TuitionRepo } from "./programTuition";
 import { ensureRegistrationCharge } from "./enrollmentCharges";
 import { syncStudentStatuses } from "./tuitionLedger";
 
@@ -320,6 +320,7 @@ async function buildCongratsEmail(app: Record<string, unknown>, opts: { account?
       amountCents: plan.amount_cents,
       currency: plan.currency || "usd",
       installmentCount: plan.allow_full_payment || !plan.allow_installments ? 1 : plan.installment_count,
+      flexible: isFlexiblePlan(plan),
       pricingNote: ((plan as unknown as Record<string, unknown>).pricing_note as string | null) ?? null,
       url: `${APP_URL}/dashboard/student/tuition`,
     };
@@ -445,7 +446,7 @@ export interface AdmissionSummary {
   school: { id: string; name: string };
   program: { id: string; name: string } | null;
   enrolment: { courseCount: number; courses: { id: string; title: string }[] };
-  tuition: { amountCents: number; currency: string; installmentCount: number | null } | null;
+  tuition: { amountCents: number; currency: string; installmentCount: number | null; flexible?: boolean } | null;
   email: {
     status: "sent" | "failed" | null;
     sentAt: string | null;
@@ -497,7 +498,7 @@ export async function describeAdmission(app: Record<string, unknown>): Promise<A
     supabaseAdmin.from("schools").select("id, name").eq("id", schoolId).maybeSingle(),
     programId ? supabaseAdmin.from("programs").select("id, name").eq("id", programId).maybeSingle() : Promise.resolve({ data: null }),
     app.tuition_payment_id
-      ? supabaseAdmin.from("tuition_payments").select("amount_cents, currency, installment_count").eq("id", app.tuition_payment_id as string).maybeSingle()
+      ? supabaseAdmin.from("tuition_payments").select("amount_cents, currency, installment_count, payment_method").eq("id", app.tuition_payment_id as string).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
   const enrolledIds = (enrolled ?? []).map((e) => e.course_id as string);
@@ -527,6 +528,7 @@ export async function describeAdmission(app: Record<string, unknown>): Promise<A
           amountCents: Number(pay.amount_cents ?? 0),
           currency: ((pay.currency as string | null) || "usd").toLowerCase(),
           installmentCount: (pay.installment_count as number | null) ?? null,
+          flexible: pay.payment_method === "flexible",
         }
       : null,
     email: {

@@ -37,6 +37,8 @@ interface PlanOut {
   allowFullPayment: boolean;
   allowInstallments: boolean;
   installmentCount: number;
+  installmentMode: "fixed" | "flexible";
+  balanceDueDate: string | null;
   pricingNote: string | null;
 }
 
@@ -48,6 +50,8 @@ function mapPlan(p: Record<string, unknown>): PlanOut {
     allowFullPayment: p.allow_full_payment !== false,
     allowInstallments: p.allow_installments === true,
     installmentCount: Number(p.installment_count ?? 1),
+    installmentMode: p.installment_mode === "flexible" ? "flexible" : "fixed",
+    balanceDueDate: (p.balance_due_date as string | null | undefined) ?? null,
     pricingNote: (p.pricing_note as string | null) ?? null,
   };
 }

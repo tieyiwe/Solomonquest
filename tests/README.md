@@ -42,6 +42,7 @@ Postgres cluster: a run truncates every table of its database before each check.
 | `rls` | direct PostgREST with the anon key and user JWTs: table reads/writes per role, privilege escalation, rpc reachability, forged JWT |
 | `attacks` | attack simulation: forged tokens, IDOR, injection, SSRF, XSS in e-mails, rate limits, headers |
 | `tenant` | the shared tenant check with the **awkward accounts**: a person with several roles across two schools, a parent of a child in another school, a platform supervisor with only default permissions, an account with a role but no school; a write sweep and a cross-tenant GET sweep |
+| `tuition-flex` | flexible installments (flexible-installments.sql): the plan and its database constraints, one charge per student, partial payments by admin record, Zelle and card (the real Stripe SDK against a local stand-in, signed webhooks), overpayment and concurrency, fixed plans unchanged, switching fixed/flexible never bills twice, a course inside a program is never charged its own price, reminders, exports, and the awkward accounts |
 
 `suites/seed-core.mjs` is the common world: schools Alpha (`sA`) and Beta
 (`sB`), their admins, teachers, students and parents, courses and enrolments.

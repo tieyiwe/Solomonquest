@@ -22,7 +22,8 @@
     "orInstallments_one": "o {{count}} pago de aprox. {{amount}}",
     "orInstallments_other": "o {{count}} pagos de aprox. {{amount}}",
     "installments_one": "{{count}} pago de aprox. {{amount}}",
-    "installments_other": "{{count}} pagos de aprox. {{amount}}"
+    "installments_other": "{{count}} pagos de aprox. {{amount}}",
+    "flexible": "Paga de una vez o en cualquier importe, en cualquier momento, hasta saldarlo"
   },
   "apply": {
     "steps": {
@@ -46,7 +47,8 @@
       "alreadyPaid": "Estas cuotas ya están pagadas por completo",
       "payFailed": "El pago no se completó",
       "paidTest": "Pago completado (modo de prueba)",
-      "installmentPaidTest": "Cuota pagada (modo de prueba)"
+      "installmentPaidTest": "Cuota pagada (modo de prueba)",
+      "partlyPaid": "Pagado en parte"
     },
     "enterField": "Ingrese {{field}}",
     "selectOption": "Seleccione una opción",

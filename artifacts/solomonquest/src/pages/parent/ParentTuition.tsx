@@ -10,7 +10,7 @@ import { ArrowLeft, Wallet } from "lucide-react";
 import { apiJson, itemLabel, type StatementPayload } from "@/components/accounting/shared";
 import { formatMoneyCents, formatPattern } from "@/i18n/format";
 import { t } from "@/i18n";
-import { BalanceSummary, PaymentHistory, PaymentInstructions } from "@/components/accounting/TuitionStatementView";
+import { BalanceSummary, FlexibleBalanceNote, PaymentHistory, PaymentInstructions } from "@/components/accounting/TuitionStatementView";
 import { ZellePayPanel } from "@/components/payments/zelle/ZellePayPanel";
 
 interface Child {
@@ -91,6 +91,7 @@ export default function ParentTuition() {
         ) : (
           <>
             <BalanceSummary data={data} />
+            <FlexibleBalanceNote data={data} parent />
             <PaymentInstructions data={data} />
             {childId && <ZellePayPanel key={childId} purpose="tuition" studentId={childId} onChanged={() => statementQuery.refetch()} />}
             <Card>
@@ -101,7 +102,8 @@ export default function ParentTuition() {
                     <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                       <div className="min-w-0">
                         <p className="font-medium">{itemLabel(i)}</p>
-                        <p className={`text-xs ${i.overdue ? "text-destructive" : "text-muted-foreground"}`}>{i.dueDate ? t("parent.tuition.due", { date: day(i.dueDate) }) : ""}{i.overdue ? t("parent.tuition.overdueSuffix") : ""}</p>
+                        {i.flexible && <p className="text-xs text-primary">{t("parent.tuition.flexibleItem")}</p>}
+                        <p className={`text-xs ${i.overdue ? "text-destructive" : "text-muted-foreground"}`}>{i.dueDate ? t(i.flexible ? "parent.tuition.dueBy" : "parent.tuition.due", { date: day(i.dueDate) }) : ""}{i.overdue ? t("parent.tuition.overdueSuffix") : ""}</p>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="tabular-nums">{money(i.amountCents, i.currency)}</span>

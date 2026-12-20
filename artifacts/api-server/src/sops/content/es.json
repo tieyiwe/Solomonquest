@@ -113,7 +113,7 @@
         { "action": "Déjalo Activo para poder elegirlo en cursos e invitaciones de estudiantes, y créalo.", "tip": "Se crea automáticamente un chat de todo el programa, con todas sus clases." },
         { "action": "En la fila del programa, toca su precio (Gratis por defecto)." },
         { "action": "Elige De pago, escribe el monto y elige la moneda. Si quieres, agrega una nota breve; los solicitantes la ven junto al precio." },
-        { "action": "Permite el pago completo, a plazos o ambos, y elige cuántos plazos." },
+        { "action": "Permite pago completo, cuotas o ambos. Para cuotas, elige Un número fijo de cuotas (y cuántas) o Flexible: tantos pagos como quiera la familia (cualquier importe, en cualquier momento, hasta saldar el balance, con una fecha opcional Saldo total a pagar antes del)." },
         { "action": "Toca Guardar precio.", "warning": "El precio se cobra cuando un estudiante es aprobado o inscrito en este programa. Cambiarlo después no modifica lo ya cobrado. También puedes fijar los precios de todos los programas y cursos independientes en la página Colegiaturas." }
       ],
       "done": [
@@ -314,12 +314,13 @@
       "summary": "Decide cuánto cuesta cada programa y curso independiente y si los estudiantes nuevos pagan una cuota de inscripción única. Los cargos se crean luego automáticamente.",
       "before": [
         "Tus programas y cursos independientes ya existen.",
-        "Conoce cada precio, la moneda y si permites pagar en cuotas."
+        "Conoce cada precio, la moneda y si permites cuotas (un número fijo o flexible: cualquier importe, en cualquier momento)."
       ],
       "steps": [
         { "action": "Abre Colegiaturas. En Precios ves la cuota de inscripción y una sola lista de tus programas y cursos independientes.", "where": "Colegiaturas > Precios" },
         { "action": "En Cuota de inscripción (única), escribe el importe y la moneda y toca Guardar. Déjalo vacío o en 0 si no cobras.", "tip": "No es la tarifa de solicitud. Los aspirantes la pagan para postular (Admisiones > Configuración de admisión); la cuota de inscripción se cobra una vez, cuando el estudiante es admitido o se inscribe por primera vez." },
         { "action": "En la fila de un programa o curso, toca Fijar precio (o Editar). Elige De pago, escribe el importe y la moneda y permite pago completo, en cuotas o ambos." },
+        { "action": "Si permites cuotas, elige cómo funcionan: Un número fijo de cuotas (pagos mensuales iguales) o Flexible: tantos pagos como quiera la familia. Con flexible se cobra el importe total una vez; la familia paga cualquier importe, en cualquier momento (tarjeta, Zelle o pagos que tú registras) hasta que el saldo llegue a 0. Puedes fijar Saldo total a pagar antes del.", "tip": "Deja esa fecha vacía si no hay fecha límite: un saldo flexible sin fecha nunca queda vencido. Las familias siempre pueden pagar todo el saldo de una vez." },
         { "action": "Si ese programa o curso necesita otra cuota de inscripción, elige Un importe distinto (0 = ninguna aquí). Toca Guardar." },
         { "action": "Revisa la lista Cargos de los estudiantes más abajo: los estudiantes nuevos reciben sus cargos en cuanto son admitidos o inscritos.", "warning": "A los estudiantes ya inscritos no se les cobra cuando fijas o cambias un precio. Agrega o ajusta sus cargos desde Contabilidad si hace falta." }
       ],
@@ -328,7 +329,8 @@
         "Un estudiante recién inscrito ve los cargos en su página de Colegiatura y en Contabilidad > Saldos de estudiantes."
       ],
       "problems": [
-        { "q": "Un curso dentro de un programa tiene su propio precio.", "a": "Los estudiantes de un programa pagan solo la colegiatura del programa, nunca los precios de sus cursos. La página Colegiaturas lista esos precios para que puedas quitarlos." },
+        { "q": "Un curso dentro de un programa tiene su propio precio.", "a": "Los estudiantes de un programa pagan solo la matrícula del programa, nunca los precios de sus cursos. Un curso dentro de un programa ya no puede tener precio propio (su página lo indica); un precio antiguo queda guardado pero nunca se cobra, y la página de Matrícula lo muestra." },
+        { "q": "Cambié un precio entre fijo y flexible. ¿Qué pasa con los estudiantes ya cobrados?", "a": "Nada: conservan el cargo y el calendario con que se les cobró y nunca se les cobra dos veces. Solo los estudiantes admitidos o inscritos después tienen las nuevas condiciones. Ajusta el cargo de un estudiante existente desde Contabilidad si hace falta." },
         { "q": "La sección de la cuota de inscripción dice que no está activada.", "a": "Pide al administrador de la plataforma que ejecute fees-and-tuition.sql. Los precios de colegiatura ya funcionan." }
       ]
     },
@@ -354,7 +356,8 @@
       ],
       "problems": [
         { "q": "Registré un monto equivocado.", "a": "No lo borres: anula el movimiento con un motivo y regístralo de nuevo." },
-        { "q": "La familia pagó en línea con tarjeta.", "a": "Los pagos con tarjeta por Stripe se registran solos. No los registres otra vez." }
+        { "q": "La familia pagó en línea con tarjeta.", "a": "Los pagos con tarjeta por Stripe se registran solos. No los registres otra vez." },
+        { "q": "El estudiante tiene un plan flexible (cualquier importe, en cualquier momento).", "a": "Registra lo que llegó, cada vez que llegue. Cada pago reduce el saldo restante y genera un recibo; en 0 el plan aparece como Pagado por completo. Más de lo que falta se rechaza, salvo que guardes el excedente como crédito." }
       ]
     },
     "admin-adjust-ledger": {
@@ -396,7 +399,8 @@
         "Cada estudiante recordado muestra \"Recordado\" con la hora en su fila."
       ],
       "problems": [
-        { "q": "Los recordatorios solo llegaron en la app.", "a": "El correo aún no está configurado en la plataforma. Avisa al equipo de la plataforma; los recordatorios en la app llegan a todos de todas formas." }
+        { "q": "Los recordatorios solo llegaron en la app.", "a": "El correo aún no está configurado en la plataforma. Avisa al equipo de la plataforma; los recordatorios en la app llegan a todos de todas formas." },
+        { "q": "¿Qué dice un recordatorio en un plan flexible?", "a": "El saldo restante, que la familia puede pagar cualquier importe, en cualquier momento, y la fecha límite del saldo total si el precio la tiene. Nunca enumera números de cuota. Sin fecha, un saldo flexible nunca queda vencido." }
       ]
     },
     "admin-payment-instructions": {

@@ -10,6 +10,7 @@ import { normCurrency, todayUtc, toCsvCell } from "../lib/tuitionLedgerCore";
 import { sendPaymentConfirmation } from "../lib/paymentConfirmation";
 import { markApplicationFeePaid } from "../lib/admissionApproval";
 import { isStripeConfigured } from "../lib/stripe";
+import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
 import {
   LIMITS,
   MAX_REPORTS_PER_HOUR,
@@ -153,12 +154,28 @@ async function resolveTarget(req: AuthenticatedRequest, res: Response, q: { stud
     res.status(403).json({ error: "You can only pay your own (or your linked student's) tuition." });
     return null;
   }
-  const { data: student } = await supabaseAdmin.from("profiles").select("id, school_id, role").eq("id", studentId).maybeSingle();
-  if (!student?.school_id) {
+  const { data: student } = await supabaseAdmin.from("profiles").select("id, school_id").eq("id", studentId).maybeSingle();
+  // Whose books, the same rule as the parent's statement page (GET
+  // /tuition/students/:id/statement in tuition-ledger.ts): a parent who works
+  // in a school pays toward THAT school's balance, for a child who belongs
+  // to it; a parent with no school, toward the child's active school. Using
+  // the child's active school here let a parent of another school read that
+  // school's balance and report payments to it, and showed a parent the
+  // amounts of a different school than the statement on the same page.
+  let schoolId = (student?.school_id as string | null | undefined) ?? null;
+  if (student && req.schoolId) {
+    try {
+      schoolId = (await schoolRoleOf(studentId, req.schoolId)) ? req.schoolId : null;
+    } catch {
+      tenantLookupFailed(res);
+      return null;
+    }
+  }
+  if (!student || !schoolId) {
     res.status(404).json({ error: "Student not found" });
     return null;
   }
-  return { purpose: "tuition", schoolId: student.school_id as string, studentId, applicationId: null, forChild: true };
+  return { purpose: "tuition", schoolId, studentId, applicationId: null, forChild: true };
 }
 
 const memoScope = (tg: Target, payerId: string) => `${tg.schoolId}|${payerId}|${tg.studentId}|${tg.purpose}|${tg.applicationId ?? ""}`;

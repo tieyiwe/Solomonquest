@@ -136,6 +136,31 @@ await check("tuition statement: an admin or a parent reads the caller's school's
   }
 });
 
+await check("zelle pay-info / reports: a parent pays toward the caller's school's books only (the statement's school), never another school's", async () => {
+  // A charge at Alpha for s1, Zelle on at Alpha and at Beta.
+  sql(`with p as (insert into tuition_payments (school_id, student_id, amount_cents, currency, payment_method, installment_count, status) values ('${u("sA")}', '${u("s1")}', 50000, 'usd', 'full', 1, 'pending') returning id)
+         insert into tuition_installments (payment_id, installment_number, amount_cents, due_date) select id, 1, 50000, current_date from p;
+       insert into school_payment_methods (school_id, zelle_enabled, zelle_recipient_name, zelle_handle, zelle_handle_type) values
+         ('${u("sA")}', true, 'Alpha School', 'pay@alpha.test', 'email'), ('${u("sB")}', true, 'Beta School', 'pay@beta.test', 'email')`);
+  // pX: a Beta parent linked to s1, who studies at Alpha only.
+  const px = await call("GET", "/zelle/pay-info?studentId=s1", "pX");
+  expect((px.status === 404 || px.status === 403) && !/50000|Alpha/.test(px.text), "pX reads Alpha's balance: " + show(px));
+  const rp = await call("POST", "/zelle/reports", "pX", { purpose: "tuition", studentId: "s1", memoCode: "SQ-23456", memoToken: "x".repeat(32), option: "full" });
+  expect(rp.status >= 400 && one(`select count(*) from manual_payment_reports`) === "0", "pX reports to Alpha: " + show(rp));
+  // p1 (Alpha) for s1, also while s1 works at Beta: Alpha's books, as on the statement page.
+  ok(await call("GET", "/zelle/pay-info?studentId=s1", "p1"), "p1");
+  member("s1", "sB", "student");
+  activate("s1", "sB", "student");
+  const p1 = ok(await call("GET", "/zelle/pay-info?studentId=s1", "p1"), "p1, s1 active at Beta");
+  expect(p1.schoolName === "Alpha" && p1.amounts.outstandingCents === 50000, "p1 follows its own school: " + JSON.stringify(p1).slice(0, 200));
+  const pxb = await call("GET", "/zelle/pay-info?studentId=s1", "pX");
+  expect(pxb.status === 200 && pxb.json.schoolName === "Beta" && !/50000/.test(pxb.text), "pX now sees Beta's (empty) books: " + show(pxb));
+  for (const who of ["mm", "sup", "orph", "adminB", "tA"]) {
+    const r = await call("GET", "/zelle/pay-info?studentId=s1", who);
+    expect(r.status >= 400 && !/50000/.test(r.text), `${who}: ${show(r)}`);
+  }
+});
+
 await check("transcript shares: an admin's share is tied to its school; it lists and revokes only its own shares", async () => {
   member("s1", "sB", "student");
   const sh = ok(await call("POST", "/transcripts/shares", "adminA", { studentId: "mm", expiresInDays: 7 }), "share for mm (Alpha student, active at Beta)", 201);

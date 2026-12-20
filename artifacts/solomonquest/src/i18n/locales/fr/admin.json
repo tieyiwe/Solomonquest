@@ -256,7 +256,8 @@
       "shareInstead": "En attendant l'e-mail, vous pouvez copier le lien de connexion et l'envoyer par message.",
       "done": "Terminé",
       "showSummary": "Récapitulatif de l'admission",
-      "summaryFailed": "Impossible de charger le récapitulatif de l'admission"
+      "summaryFailed": "Impossible de charger le récapitulatif de l'admission",
+      "flexible": "Flexible : n'importe quel montant, à tout moment, jusqu'au solde"
     },
     "answers": "Réponses de la candidature",
     "applicantMessage": "Message du candidat",
@@ -935,7 +936,11 @@
     "chooseProgram": "Choisir un programme",
     "noProgramsYet": "Vous n'avez encore aucun programme.",
     "createProgramFirst": "Créez d'abord un programme",
-    "standaloneHint": "Définissez les frais de scolarité de ce cours dans Frais de scolarité → Tarifs. Les élèves s'inscrivent uniquement à ce cours."
+    "standaloneHint": "Définissez les frais de scolarité de ce cours dans Frais de scolarité → Tarifs. Les élèves s'inscrivent uniquement à ce cours.",
+    "tuitionFromProgram": "Ce cours fait partie du programme {{program}}. Ses élèves paient une seule fois les frais de scolarité du programme : le cours n'a donc pas de prix propre.",
+    "tuitionFromProgramUnnamed": "Ce cours fait partie d'un programme. Ses élèves paient une seule fois les frais de scolarité du programme : le cours n'a donc pas de prix propre.",
+    "ownPriceUnused": "Un prix de {{amount}} a été enregistré sur ce cours auparavant. Il n'est pas facturé : les élèves paient les frais du programme.",
+    "setProgramPrice": "Définir le prix du programme"
   },
   "danger": {
     "areYouSure": "En êtes-vous vraiment sûr ?",

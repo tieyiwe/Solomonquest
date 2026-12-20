@@ -113,7 +113,7 @@
         { "action": "Laissez-le Actif pour qu'il puisse être choisi pour les cours et les invitations d'élèves, puis créez-le.", "tip": "Une discussion pour tout le programme est créée automatiquement, avec toutes ses classes." },
         { "action": "Dans la ligne du programme, touchez son prix (Gratuit par défaut)." },
         { "action": "Choisissez Payant, saisissez le montant et la devise. Ajoutez une courte note si vous le souhaitez ; les candidats la voient à côté du prix." },
-        { "action": "Autorisez le paiement en une fois, en plusieurs fois ou les deux, et choisissez le nombre d'échéances." },
+        { "action": "Autorisez le paiement intégral, les échéances ou les deux. Pour les échéances, choisissez Un nombre fixe d'échéances (et combien) ou Flexible : autant que la famille le souhaite (n'importe quel montant, à tout moment, jusqu'au solde, avec une date facultative Solde total dû avant le)." },
         { "action": "Touchez Enregistrer le prix.", "warning": "Le prix est facturé quand un élève est accepté ou inscrit dans ce programme. Le modifier ensuite ne change pas ce qui a déjà été facturé. Vous pouvez aussi fixer les tarifs de tous les programmes et cours indépendants sur la page Frais de scolarité." }
       ],
       "done": [
@@ -314,12 +314,13 @@
       "summary": "Décidez du prix de chaque programme et cours indépendant, et si les nouveaux élèves paient des frais d'inscription uniques. Les montants dus sont ensuite créés automatiquement.",
       "before": [
         "Vos programmes et cours indépendants existent.",
-        "Connaissez chaque tarif, la devise et si vous acceptez le paiement en plusieurs fois."
+        "Connaissez chaque prix, la devise et si vous autorisez les échéances (un nombre fixe, ou flexible : n'importe quel montant, à tout moment)."
       ],
       "steps": [
         { "action": "Ouvrez Frais de scolarité. Sous Tarifs, vous voyez les frais d'inscription et une seule liste de vos programmes et cours indépendants.", "where": "Frais de scolarité > Tarifs" },
         { "action": "Sous Frais d'inscription (une seule fois), saisissez le montant et la devise, puis touchez Enregistrer. Laissez vide ou 0 pour ne rien facturer.", "tip": "Ce ne sont pas les frais de candidature. Les candidats les paient pour postuler (Admissions > Paramètres d'admission) ; les frais d'inscription sont facturés une fois, à l'admission ou à la première inscription de l'élève." },
         { "action": "Sur la ligne d'un programme ou d'un cours, touchez Fixer le tarif (ou Modifier). Choisissez Payant, saisissez le montant et la devise, et autorisez le paiement intégral, échelonné ou les deux." },
+        { "action": "Si vous autorisez les échéances, choisissez leur fonctionnement : Un nombre fixe d'échéances (mensualités égales) ou Flexible : autant que la famille le souhaite. En flexible, le montant total est facturé une fois ; la famille paie n'importe quel montant, à tout moment (carte, Zelle ou paiements que vous enregistrez) jusqu'à ce que le solde soit à 0. Vous pouvez fixer Solde total dû avant le.", "tip": "Laissez cette date vide pour ne fixer aucune limite : un solde flexible sans date n'est jamais en retard. Les familles peuvent toujours payer tout le solde en une fois." },
         { "action": "Si ce programme ou ce cours a besoin d'autres frais d'inscription, choisissez Un autre montant (0 = aucuns ici). Touchez Enregistrer." },
         { "action": "Vérifiez la liste Montants dus par élève en dessous : les nouveaux élèves reçoivent leurs montants dus dès leur admission ou inscription.", "warning": "Les élèves déjà inscrits ne sont pas facturés quand vous fixez ou modifiez un tarif. Ajoutez ou ajustez leurs montants dans Comptabilité si besoin." }
       ],
@@ -328,7 +329,8 @@
         "Un élève nouvellement inscrit voit ses montants dus sur sa page Scolarité et dans Comptabilité > Soldes des élèves."
       ],
       "problems": [
-        { "q": "Un cours d'un programme a son propre tarif.", "a": "Les élèves d'un programme paient seulement les frais du programme, jamais ceux de ses cours. La page Frais de scolarité liste ces tarifs pour que vous puissiez les retirer." },
+        { "q": "Un cours d'un programme a son propre tarif.", "a": "Les élèves d'un programme paient uniquement les frais du programme, jamais les prix de ses cours. Un cours d'un programme ne peut plus recevoir de prix propre (sa page le précise) ; un ancien prix reste enregistré mais n'est jamais facturé, et la page Frais de scolarité le liste." },
+        { "q": "J'ai passé un prix de fixe à flexible (ou l'inverse). Que se passe-t-il pour les élèves déjà facturés ?", "a": "Rien : ils gardent la facturation et l'échéancier avec lesquels ils ont été facturés et ne sont jamais facturés deux fois. Seuls les élèves admis ou inscrits ensuite ont les nouvelles conditions. Ajustez la facturation d'un élève existant depuis Comptabilité si besoin." },
         { "q": "La section des frais d'inscription indique qu'ils ne sont pas activés.", "a": "Demandez à l'administrateur de la plateforme d'exécuter fees-and-tuition.sql. Les tarifs de scolarité fonctionnent déjà." }
       ]
     },
@@ -354,7 +356,8 @@
       ],
       "problems": [
         { "q": "J'ai saisi le mauvais montant.", "a": "Ne supprimez rien : annulez l'écriture avec un motif et enregistrez-la à nouveau." },
-        { "q": "La famille a payé en ligne par carte.", "a": "Les paiements par carte via Stripe sont enregistrés automatiquement. Ne les saisissez pas une seconde fois." }
+        { "q": "La famille a payé en ligne par carte.", "a": "Les paiements par carte via Stripe sont enregistrés automatiquement. Ne les saisissez pas une seconde fois." },
+        { "q": "L'élève a un plan flexible (n'importe quel montant, à tout moment).", "a": "Enregistrez ce qui est arrivé, chaque fois que cela arrive. Chaque paiement réduit le solde restant et donne un reçu ; à 0, le plan apparaît Entièrement payé. Plus que ce qui reste est refusé, sauf si vous gardez l'excédent en crédit." }
       ]
     },
     "admin-adjust-ledger": {
@@ -396,7 +399,8 @@
         "Chaque élève relancé affiche « Rappelé » avec l'heure sur sa ligne."
       ],
       "problems": [
-        { "q": "Les rappels ne sont partis que dans l'application.", "a": "L'e-mail n'est pas encore configuré sur la plateforme. Prévenez l'équipe de la plateforme ; les rappels dans l'application atteignent quand même tout le monde." }
+        { "q": "Les rappels ne sont partis que dans l'application.", "a": "L'e-mail n'est pas encore configuré sur la plateforme. Prévenez l'équipe de la plateforme ; les rappels dans l'application atteignent quand même tout le monde." },
+        { "q": "Que dit un rappel pour un plan flexible ?", "a": "Le solde restant, que la famille peut payer n'importe quel montant, à tout moment, et la date avant laquelle tout le solde est dû si le prix en a une. Il ne cite jamais de numéros d'échéance. Sans date, un solde flexible n'est jamais en retard." }
       ]
     },
     "admin-payment-instructions": {

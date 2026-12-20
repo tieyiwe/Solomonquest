@@ -41,6 +41,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Program } from "@workspace/api-client-react";
 import { LoadingRows } from "@/components/common/States";
 import { CURRENCIES, formatMoney } from "@/lib/admissions";
+import { InstallmentChoice, installmentFields, MAX_INSTALLMENTS, type InstallmentMode } from "@/components/accounting/InstallmentChoice";
+import { day } from "@/components/accounting/shared";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "@/i18n";
 import { BackLink } from "@/components/layout/BackLink";
@@ -145,6 +147,8 @@ interface TuitionPlan {
   allowFullPayment: boolean;
   allowInstallments: boolean;
   installmentCount: number;
+  installmentMode?: InstallmentMode;
+  balanceDueDate?: string | null;
   pricingNote?: string | null;
 }
 
@@ -161,9 +165,12 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
   const [allowFull, setAllowFull] = useState(true);
   const [allowInstallments, setAllowInstallments] = useState(false);
   const [installmentCount, setInstallmentCount] = useState("2");
+  const [installmentMode, setInstallmentMode] = useState<InstallmentMode>("fixed");
+  const [dueDate, setDueDate] = useState("");
   const [existingPlanId, setExistingPlanId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const flexible = allowInstallments && installmentMode === "flexible";
 
   useEffect(() => {
     apiFetch(`/api/tuition-plans?programId=${programId}`)
@@ -179,6 +186,8 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
           setAllowFull(plan.allowFullPayment);
           setAllowInstallments(plan.allowInstallments);
           setInstallmentCount(String(Math.max(2, plan.installmentCount)));
+          setInstallmentMode(plan.installmentMode === "flexible" ? "flexible" : "fixed");
+          setDueDate(plan.balanceDueDate ?? "");
         }
       })
       .catch(() => {})
@@ -194,7 +203,7 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
         if (existingPlanId) {
           const res = await apiFetch("/api/tuition-plans", {
             method: "POST",
-            body: JSON.stringify({ programId, amountCents: 0, currency, pricingNote: null, allowFullPayment: true, allowInstallments: false, installmentCount: 1 }),
+            body: JSON.stringify({ programId, amountCents: 0, currency, pricingNote: null, allowFullPayment: true, allowInstallments: false, installmentCount: 1, installmentMode: "fixed", balanceDueDate: null }),
           });
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
@@ -214,6 +223,10 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
         toast.error(t("admin.programs.enableOption"));
         return;
       }
+      if (!flexible && allowInstallments && parseInt(installmentCount, 10) > MAX_INSTALLMENTS) {
+        toast.error(t("accounting.fees.badInstallmentCount", { max: MAX_INSTALLMENTS }));
+        return;
+      }
       const res = await apiFetch("/api/tuition-plans", {
         method: "POST",
         body: JSON.stringify({
@@ -221,9 +234,9 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
           amountCents: Math.round(value * 100),
           currency,
           pricingNote: note.trim() || null,
-          allowFullPayment: allowFull,
+          allowFullPayment: allowFull || flexible,
           allowInstallments,
-          installmentCount: Math.max(2, parseInt(installmentCount, 10) || 2),
+          ...installmentFields(allowInstallments, installmentMode, installmentCount, dueDate),
         }),
       });
       if (!res.ok) {
@@ -294,7 +307,7 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
               <p className="text-sm font-medium">{t("admin.programs.allowFull")}</p>
               <p className="text-xs text-muted-foreground">{t("admin.programs.allowFullHint")}</p>
             </div>
-            <Switch checked={allowFull} onCheckedChange={setAllowFull} aria-label={t("admin.programs.allowFull")} />
+            <Switch checked={allowFull || flexible} disabled={flexible} onCheckedChange={setAllowFull} aria-label={t("admin.programs.allowFull")} />
           </div>
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
@@ -304,10 +317,15 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
             <Switch checked={allowInstallments} onCheckedChange={setAllowInstallments} aria-label={t("admin.programs.allowInstallments")} />
           </div>
           {allowInstallments && (
-            <div className="space-y-1.5 pl-3 border-l-2">
-              <Label htmlFor="adminprograms-number-of-installments">{t("admin.programs.installmentCount")}</Label>
-              <Input id="adminprograms-number-of-installments" type="number" min="2" value={installmentCount} onChange={(e) => setInstallmentCount(e.target.value)} className="max-w-[120px]" />
-            </div>
+            <InstallmentChoice
+              idPrefix="adminprograms-installments"
+              mode={installmentMode}
+              onModeChange={setInstallmentMode}
+              count={installmentCount}
+              onCountChange={setInstallmentCount}
+              dueDate={dueDate}
+              onDueDateChange={setDueDate}
+            />
           )}
         </>
       )}
@@ -334,7 +352,11 @@ function ProgramPriceCell({ plan, onClick }: { plan: TuitionPlan | undefined; on
     >
       <span className={`text-sm font-medium ${plan && plan.amountCents > 0 ? "text-foreground" : "text-success"}`}>{label}</span>
       {plan && plan.amountCents > 0 && plan.allowInstallments && (
-        <span className="text-[11px] text-muted-foreground">{plan.allowFullPayment ? t("admin.programs.orInstallments", { count: plan.installmentCount }) : t("admin.programs.installments", { count: plan.installmentCount })}</span>
+        <span className="text-[11px] text-muted-foreground">
+          {plan.installmentMode === "flexible"
+            ? plan.balanceDueDate ? t("accounting.fees.flexibleTermsDue", { date: day(plan.balanceDueDate) }) : t("accounting.fees.flexibleTerms")
+            : plan.allowFullPayment ? t("admin.programs.orInstallments", { count: plan.installmentCount }) : t("admin.programs.installments", { count: plan.installmentCount })}
+        </span>
       )}
       {plan?.pricingNote && <span className="text-[11px] text-muted-foreground line-clamp-1 max-w-[160px]">{plan.pricingNote}</span>}
     </button>

@@ -356,7 +356,7 @@ export const adminGuides: Guide[] = [
     format: "animated",
     path: "/dashboard/admin/tuition",
     where: "Sidebar → Tuition",
-    keywords: ["tuition", "price", "fees", "registration fee", "installments", "program", "course", "charges", "mark paid"],
+    keywords: ["tuition", "price", "fees", "registration fee", "installments", "flexible", "any amount", "as many payments", "program", "course", "charges", "mark paid"],
     screens: {
       plan: screen("admin", "Tuition", "Tuition & fees", [
         card("reg", "Registration fee (one-time)", [
@@ -371,6 +371,7 @@ export const adminGuides: Guide[] = [
           field("amt", "Amount", undefined, "0.00"),
           toggle("full", "Allow full payment", true, "The whole amount, due when the student starts."),
           toggle("inst", "Allow installments", false, "Split into equal monthly payments."),
+          select("mode", "How installments work", "A fixed number of installments"),
           field("n", "Number of installments"),
           row([btn("save", "Save")], "end"),
         ]),
@@ -385,6 +386,7 @@ export const adminGuides: Guide[] = [
       { title: "Registration fee", text: "Enter the one-time registration fee and tap Save (leave it empty for none). It is not the application fee, which applicants pay to apply.", target: "regamt", set: { regamt: { value: "100.00" } } },
       { title: "Price a program or course", text: "Programs and stand-alone courses are in one list. Tap Set price on a row. A course inside a program uses the program's tuition.", target: "tbl:0:3" },
       { title: "Amount and installments", text: "Enter the tuition, then allow full payment, installments or both.", target: "inst", set: { d: { open: true }, amt: { value: "1500.00" }, inst: { on: true }, n: { value: "3" } } },
+      { title: "Fixed or flexible", text: "Under installments, pick A fixed number of installments (equal monthly payments) or Flexible: as many as the family wants. Flexible bills the whole amount once; families pay any amount, any time, until the balance is paid, by card, Zelle or money you record. You can add a date the whole balance is due by.", target: "mode", set: { mode: { value: "Flexible: as many as the family wants" } }, tip: "Changing a price, or switching between fixed and flexible, never bills students already enrolled again: they keep the charge they have." },
       { title: "Save", text: "Save it. Students admitted or enrolled from now on are charged automatically; students already enrolled are not billed again.", target: "save", set: { d: { open: false }, ok: { open: true } } },
       { title: "Student charges", text: "Every charge shows what's been paid (cash, bank transfer, Zelle, discounts) and what's left, the same as Accounting. Paid by cash or bank? Tap Record payment.", screen: "pay", target: "ptbl:0:4", set: { ok2: { open: true } } },
     ],

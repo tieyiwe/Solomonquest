@@ -69,6 +69,12 @@ export interface BillItem {
   paymentCreatedAt?: string | null;
   /** 'registration' for the one-time registration fee; tuition otherwise. */
   chargeKind?: "tuition" | "registration";
+  /**
+   * A flexible charge (flexible-installments.sql): the whole amount as one
+   * item, paid in any amounts, any number of times. dueDate is the plan's
+   * optional "pay by" date (null = never overdue).
+   */
+  flexible?: boolean;
 }
 
 export interface LedgerEntryLite {
@@ -472,6 +478,8 @@ export interface ReminderItemLine {
   currency: string;
   dueDate: string | null;
   overdue: boolean;
+  /** A flexible balance: any amount, any time (no installment numbers). */
+  flexible?: boolean;
 }
 
 export interface ReminderContent {
@@ -525,17 +533,25 @@ export function buildReminder(input: {
     currency: a.item.currency,
     dueDate: a.item.dueDate,
     overdue: a.overdue,
+    ...(a.item.flexible ? { flexible: true } : {}),
   }));
   const owed = st.totals.filter((t) => t.outstandingCents > 0);
   const totals = owed.map((t) => ({ currency: t.currency, outstandingCents: t.outstandingCents, label: formatMoney(t.outstandingCents, t.currency) }));
   const plans = Array.from(new Set(open.map((a) => a.item.planLabel)));
   const name = input.firstName.trim() || "there";
-  const count = open.length;
+  // A flexible balance isn't counted as an installment.
+  const count = open.filter((a) => !a.item.flexible).length;
   const amount = joinList(totals.map((t) => t.label)) || formatMoney(0, st.primaryCurrency);
   const forPlans = plans.length ? ` for ${joinList(plans)}` : "";
   const whose = input.childName?.trim() ? `${input.childName.trim()}'s` : "your";
   let summary = `Hi ${name}, ${whose} balance${forPlans} is ${amount}${count ? ` (${count} ${count === 1 ? "installment" : "installments"})` : ""}.`;
-  if (st.nextDue) {
+  const nextFlexible = st.nextDue ? st.items.find((a) => a.item.id === st.nextDue!.itemId)?.item.flexible === true : false;
+  if (st.nextDue && nextFlexible) {
+    const owedHere = formatMoney(st.nextDue.amountCents, st.nextDue.currency);
+    summary += st.nextDue.dueDate
+      ? ` You can pay any amount, any time; the whole balance of ${owedHere} ${st.nextDue.dueDate < today ? "was" : "is"} due by ${formatDay(st.nextDue.dueDate)}.`
+      : " You can pay any amount, any time, until the balance is paid.";
+  } else if (st.nextDue) {
     const verb = st.nextDue.dueDate && st.nextDue.dueDate < today ? "was due on" : "is due on";
     summary += st.nextDue.dueDate
       ? ` Next payment of ${formatMoney(st.nextDue.amountCents, st.nextDue.currency)} ${verb} ${formatDay(st.nextDue.dueDate)}.`

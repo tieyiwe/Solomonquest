@@ -1,6 +1,6 @@
 import type { Audience, Guide, MockEl } from "../types";
 import {
-  area, badge, btn, card, dialog, list, progress, row, screen, small, stats, tabs, text, toast, upload, video,
+  area, badge, btn, card, dialog, field, list, progress, row, screen, small, stats, tabs, text, toast, upload, video,
 } from "../mock";
 
 // Staff use the student portal (StudentLayout) and can open courses,
@@ -284,7 +284,7 @@ export const studentGuides: Guide[] = [
     format: "animated",
     path: "/dashboard/student/tuition",
     where: "Sidebar → Tuition",
-    keywords: ["tuition", "fees", "pay", "payment", "installments", "balance", "receipt", "stripe"],
+    keywords: ["tuition", "fees", "pay", "payment", "installments", "flexible", "any amount", "partial payment", "balance", "receipt", "stripe"],
     screens: {
       t: screen("student", "Tuition", "Tuition", [
         text("Your balance, payment schedule and receipts."),
@@ -297,6 +297,10 @@ export const studentGuides: Guide[] = [
           ]),
           row([btn("pay", "Pay $1,500.00", "gold", "card")], "end"),
         ]),
+        card("flex", "Flexible payments: pay any amount, any time, until your balance is paid.", [
+          field("amt", "Amount to pay now", "500.00"),
+          row([btn("payflex", "Pay $500.00", "gold", "card")], "end"),
+        ]),
       ]),
     },
     steps: [
@@ -304,6 +308,7 @@ export const studentGuides: Guide[] = [
       { title: "Check your balance", text: "See your total, what you've paid, and what's left.", target: "bal" },
       { title: "See the schedule", text: "On an installment plan, each payment and its due date is listed.", target: "p2" },
       { title: "Pay", text: "Tap Pay. You're taken to a secure Stripe checkout, and your receipt appears here afterwards.", target: "pay", tip: "Paying by cash or bank transfer instead? Your school records it, and it shows as Paid." },
+      { title: "Pay any amount", text: "If your school lets families pay as many times as they like, enter any amount from 1.00 up to what's left and tap Pay. Repeat until your balance is paid.", target: "amt", tip: "Zelle and payments your school records work for any amount too." },
     ],
   },
   {

@@ -259,7 +259,13 @@
       "failed": "échoué",
       "refunded": "remboursé",
       "waived": "exonéré"
-    }
+    },
+    "flexiblePlan": "Paiements flexibles : payez n'importe quel montant, à tout moment, jusqu'à ce que votre solde soit réglé.",
+    "remainingBalance": "Solde restant",
+    "flexibleDueBy": "Solde total dû avant le {{date}}",
+    "flexibleWasDueBy": "Solde total dû avant le {{date}} (en retard)",
+    "flexibleAmountLabel": "Montant à payer maintenant",
+    "flexibleAmountRange": "N'importe quel montant de {{min}} à {{max}}."
   },
   "quiz": {
     "true": "Vrai",

@@ -259,7 +259,13 @@
       "failed": "fallido",
       "refunded": "reembolsado",
       "waived": "exento"
-    }
+    },
+    "flexiblePlan": "Pagos flexibles: paga cualquier importe, en cualquier momento, hasta saldar tu balance.",
+    "remainingBalance": "Saldo restante",
+    "flexibleDueBy": "Saldo total a pagar antes del {{date}}",
+    "flexibleWasDueBy": "Saldo total a pagar antes del {{date}} (vencido)",
+    "flexibleAmountLabel": "Importe a pagar ahora",
+    "flexibleAmountRange": "Cualquier importe de {{min}} a {{max}}."
   },
   "quiz": {
     "true": "Verdadero",

@@ -226,7 +226,10 @@
       "note_line": "A note from {{school}}: {{note}}",
       "how_to_pay_colon": "How to pay:",
       "already_paid": "If you've already paid, thank you, and please ignore this reminder; it can take a little while for a payment to show.",
-      "your_student": "your student"
+      "your_student": "your student",
+      "flexible_any_time": "You can pay any amount, any time, until the balance is paid.",
+      "flexible_due": "You can pay any amount, any time; the whole balance of {{amount}} is due by {{date}}.",
+      "flexible_was_due": "You can pay any amount, any time; the whole balance of {{amount}} was due by {{date}}."
     },
     "receipt": {
       "title_payment": "Payment receipt {{number}}",
@@ -260,7 +263,8 @@
       "online": "Online (card)",
       "other": "Other",
       "zelle": "Zelle"
-    }
+    },
+    "flexible_line": "Pay any amount, any time"
   },
   "admission": {
     "subject": "Congratulations! You've been admitted to {{school}}",
@@ -317,7 +321,8 @@
         "description": "Use the button in this email to choose your password. Then you can see your courses, timetable and announcements."
       }
     },
-    "term_value": "{{term}}, starting {{date}}"
+    "term_value": "{{term}}, starting {{date}}",
+    "flexible": "(pay any amount, any time, until it's paid)"
   },
   "digest": {
     "period": {

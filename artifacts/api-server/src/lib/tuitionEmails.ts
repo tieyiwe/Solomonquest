@@ -91,19 +91,28 @@ export function buildReminderL(input: {
     currency: a.item.currency,
     dueDate: a.item.dueDate,
     overdue: a.overdue,
+    ...(a.item.flexible ? { flexible: true } : {}),
   }));
   const owed = st.totals.filter((x) => x.outstandingCents > 0);
   const totals = owed.map((x) => ({ currency: x.currency, outstandingCents: x.outstandingCents, label: formatMoneyL(x.outstandingCents, x.currency, loc) }));
   const plans = Array.from(new Set(open.map((a) => a.item.planLabel)));
   const name = input.firstName.trim();
-  const count = open.length;
+  // A flexible balance (any amount, any time) isn't counted as an installment.
+  const count = open.filter((a) => !a.item.flexible).length;
   const amount = formatListL(totals.map((x) => x.label), loc) || formatMoneyL(0, normCurrency(st.primaryCurrency), loc);
   const child = input.childName?.trim() || "";
   const amountWithCount = count ? `${amount} ${t(loc, "tuition.reminder.installment_count", { count })}` : amount;
   const balanceKey = `tuition.reminder.balance_${child ? "child" : "own"}${plans.length ? "_plans" : ""}`;
   const hi = name ? t(loc, "tuition.reminder.hi", { name }) : t(loc, "tuition.reminder.hi_anon");
   let summary = `${hi} ${t(loc, balanceKey, { child, plans: formatListL(plans, loc), amount: amountWithCount })}`;
-  if (st.nextDue) {
+  const nextFlexible = st.nextDue ? st.items.find((a) => a.item.id === st.nextDue!.itemId)?.item.flexible === true : false;
+  if (st.nextDue && nextFlexible) {
+    // Flexible: no "next payment", the remaining balance and its pay-by date if any.
+    const owedHere = formatMoneyL(st.nextDue.amountCents, st.nextDue.currency, loc);
+    summary += st.nextDue.dueDate
+      ? ` ${t(loc, st.nextDue.dueDate < today ? "tuition.reminder.flexible_was_due" : "tuition.reminder.flexible_due", { amount: owedHere, date: formatDayL(st.nextDue.dueDate, loc) })}`
+      : ` ${t(loc, "tuition.reminder.flexible_any_time")}`;
+  } else if (st.nextDue) {
     const next = formatMoneyL(st.nextDue.amountCents, st.nextDue.currency, loc);
     summary += st.nextDue.dueDate
       ? ` ${t(loc, st.nextDue.dueDate < today ? "tuition.reminder.next_was_due" : "tuition.reminder.next_due", { amount: next, date: formatDayL(st.nextDue.dueDate, loc) })}`
@@ -154,8 +163,9 @@ export function reminderEmailHtml(input: {
   const url = `${appUrl()}${input.linkPath}`;
   const rows = content.lines
     .map((l, idx) => {
-      const planHtml =
-        l.installmentCount > 1
+      const planHtml = l.flexible
+        ? `${escapeHtml(l.planLabel)}<br/><span style="color:#666666;font-size:12px;">${t(loc, "tuition.flexible_line")}</span>`
+        : l.installmentCount > 1
           ? `${escapeHtml(l.planLabel)} &middot; ${t(loc, "tuition.installment_of", { n: l.installmentNumber, total: l.installmentCount })}`
           : escapeHtml(l.planLabel);
       const date = escapeHtml(formatDayL(l.dueDate, loc));

@@ -35,6 +35,8 @@
       "paid": "Pago",
       "partial": "Pago em parte",
       "pending": "Em aberto"
-    }
+    },
+    "flexibleItem": "Pague qualquer valor, a qualquer momento",
+    "dueBy": "Saldo total vence em {{date}}"
   }
 }

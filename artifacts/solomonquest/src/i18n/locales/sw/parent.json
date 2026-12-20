@@ -35,6 +35,8 @@
       "paid": "Imelipwa",
       "partial": "Imelipwa sehemu",
       "pending": "Haijalipwa"
-    }
+    },
+    "flexibleItem": "Lipa kiasi chochote, wakati wowote",
+    "dueBy": "Salio lote lilipwe kabla ya {{date}}"
   }
 }

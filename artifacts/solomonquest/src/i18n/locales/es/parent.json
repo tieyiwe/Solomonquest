@@ -35,6 +35,8 @@
       "paid": "Pagado",
       "partial": "Pago parcial",
       "pending": "Sin pagar"
-    }
+    },
+    "flexibleItem": "Paga cualquier importe, en cualquier momento",
+    "dueBy": "Saldo total a pagar antes del {{date}}"
   }
 }

@@ -256,7 +256,8 @@
       "shareInstead": "Hadi barua pepe itakapotumwa, unaweza kunakili kiungo cha kuingia na kukituma kwa ujumbe.",
       "done": "Imekamilika",
       "showSummary": "Muhtasari wa udahili",
-      "summaryFailed": "Muhtasari wa udahili haukuweza kupakiwa"
+      "summaryFailed": "Muhtasari wa udahili haukuweza kupakiwa",
+      "flexible": "Huru: kiasi chochote, wakati wowote, hadi ilipwe"
     },
     "answers": "Majibu ya maombi",
     "applicantMessage": "Ujumbe kutoka kwa mwombaji",
@@ -935,7 +936,11 @@
     "chooseProgram": "Chagua programu",
     "noProgramsYet": "Bado huna programu yoyote.",
     "createProgramFirst": "Unda programu kwanza",
-    "standaloneHint": "Weka ada ya kozi hii kwenye Ada → Bei. Wanafunzi wanajiandikisha kwenye kozi hii pekee."
+    "standaloneHint": "Weka ada ya kozi hii kwenye Ada → Bei. Wanafunzi wanajiandikisha kwenye kozi hii pekee.",
+    "tuitionFromProgram": "Kozi hii ni sehemu ya programu {{program}}. Wanafunzi wake hutozwa ada ya programu mara moja, kwa hiyo kozi haina bei yake yenyewe.",
+    "tuitionFromProgramUnnamed": "Kozi hii ni sehemu ya programu. Wanafunzi wake hutozwa ada ya programu mara moja, kwa hiyo kozi haina bei yake yenyewe.",
+    "ownPriceUnused": "Bei ya {{amount}} ilihifadhiwa kwenye kozi hii hapo awali. Haitozwi: wanafunzi hulipa ada ya programu.",
+    "setProgramPrice": "Weka bei ya programu"
   },
   "danger": {
     "areYouSure": "Una uhakika kabisa?",

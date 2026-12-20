@@ -256,7 +256,8 @@
       "shareInstead": "Até o e-mail sair, você pode copiar o link de acesso e enviá-lo por mensagem.",
       "done": "Concluir",
       "showSummary": "Resumo da admissão",
-      "summaryFailed": "Não foi possível carregar o resumo da admissão"
+      "summaryFailed": "Não foi possível carregar o resumo da admissão",
+      "flexible": "Flexível: qualquer valor, a qualquer momento, até quitar"
     },
     "answers": "Respostas da candidatura",
     "applicantMessage": "Mensagem do candidato",
@@ -935,7 +936,11 @@
     "chooseProgram": "Escolha um programa",
     "noProgramsYet": "Você ainda não tem programas.",
     "createProgramFirst": "Crie um programa primeiro",
-    "standaloneHint": "Defina a mensalidade deste curso em Mensalidades → Preços. Os alunos se matriculam apenas neste curso."
+    "standaloneHint": "Defina a mensalidade deste curso em Mensalidades → Preços. Os alunos se matriculam apenas neste curso.",
+    "tuitionFromProgram": "Este curso faz parte do programa {{program}}. Os alunos são cobrados uma vez pela mensalidade do programa, por isso o curso não tem preço próprio.",
+    "tuitionFromProgramUnnamed": "Este curso faz parte de um programa. Os alunos são cobrados uma vez pela mensalidade do programa, por isso o curso não tem preço próprio.",
+    "ownPriceUnused": "Um preço de {{amount}} foi salvo neste curso antes. Ele não é cobrado: os alunos pagam a mensalidade do programa.",
+    "setProgramPrice": "Definir o preço do programa"
   },
   "danger": {
     "areYouSure": "Tem certeza absoluta?",

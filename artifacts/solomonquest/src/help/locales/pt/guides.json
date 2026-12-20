@@ -2644,5 +2644,21 @@
   "Paid by Zelle without a report (applicants without an account can't file one)? Open the application and tap Mark Zelle payment received.": "Pago por Zelle sem aviso (candidatos sem conta não conseguem enviar um)? Abra a inscrição e toque em Marcar pagamento Zelle como recebido.",
   "Closed the payment page? Open your application again (applied without an account? use the private link in your email) and tap Pay now. The school reviews it once the fee is paid.": "Fechou a página de pagamento? Abra sua inscrição de novo (inscreveu-se sem conta? use o link pessoal do seu e-mail) e toque em Pagar agora. A escola analisa a inscrição depois que a taxa for paga.",
   "There's no card payment, only Zelle or the school's instructions": "Não há pagamento com cartão, só Zelle ou as instruções da escola",
-  "Pay the way your application page shows, with its reference in the memo. The school marks the fee as received once the money arrives.": "Pague como mostra a página da sua inscrição, com a referência dela no memo. A escola marca a taxa como recebida quando o dinheiro chega."
+  "Pay the way your application page shows, with its reference in the memo. The school marks the fee as received once the money arrives.": "Pague como mostra a página da sua inscrição, com a referência dela no memo. A escola marca a taxa como recebida quando o dinheiro chega.",
+  "flexible": "flexível",
+  "any amount": "qualquer valor",
+  "as many payments": "quantos pagamentos quiser",
+  "Pay any amount": "Pague qualquer valor",
+  "If your school lets families pay as many times as they like, enter any amount from 1.00 up to what's left and tap Pay. Repeat until your balance is paid.": "Se a sua escola permite que as famílias paguem quantas vezes quiserem, digite qualquer valor a partir de 1,00 até o que falta e toque em Pagar. Repita até quitar o seu saldo.",
+  "Zelle and payments your school records work for any amount too.": "Zelle e os pagamentos que a sua escola registra também funcionam para qualquer valor.",
+  "Flexible payments: pay any amount, any time, until your balance is paid.": "Pagamentos flexíveis: pague qualquer valor, a qualquer momento, até quitar o seu saldo.",
+  "Amount to pay now": "Valor a pagar agora",
+  "Pay $500.00": "Pagar US$ 500,00",
+  "Fixed or flexible": "Fixo ou flexível",
+  "Under installments, pick A fixed number of installments (equal monthly payments) or Flexible: as many as the family wants. Flexible bills the whole amount once; families pay any amount, any time, until the balance is paid, by card, Zelle or money you record. You can add a date the whole balance is due by.": "Em parcelas, escolha Um número fixo de parcelas (parcelas mensais iguais) ou Flexível: quantas a família quiser. No flexível, o valor total é cobrado uma vez; as famílias pagam qualquer valor, a qualquer momento, até quitar o saldo, por cartão, Zelle ou com pagamentos que você registra. Você pode definir uma data até a qual o saldo total deve ser pago.",
+  "Changing a price, or switching between fixed and flexible, never bills students already enrolled again: they keep the charge they have.": "Mudar um preço, ou trocar entre fixo e flexível, nunca cobra de novo os alunos já matriculados: eles mantêm a cobrança que já têm.",
+  "How installments work": "Como funcionam as parcelas",
+  "A fixed number of installments": "Um número fixo de parcelas",
+  "Flexible: as many as the family wants": "Flexível: quantas a família quiser",
+  "On a flexible plan you see Pay any amount, any time, until your balance is paid, with the remaining balance and the date it's due by, if your school set one.": "Num plano flexível, você vê Pague qualquer valor, a qualquer momento, até quitar o seu saldo, com o saldo restante e a data de vencimento, se a escola definiu uma."
 }

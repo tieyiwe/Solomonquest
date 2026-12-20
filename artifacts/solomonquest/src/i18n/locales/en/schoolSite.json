@@ -22,7 +22,8 @@
     "orInstallments_one": "or {{count}} installment of about {{amount}}",
     "orInstallments_other": "or {{count}} installments of about {{amount}}",
     "installments_one": "{{count}} installment of about {{amount}}",
-    "installments_other": "{{count}} installments of about {{amount}}"
+    "installments_other": "{{count}} installments of about {{amount}}",
+    "flexible": "Pay in full or in any amounts, any time, until it's paid"
   },
   "apply": {
     "steps": {
@@ -46,7 +47,8 @@
       "alreadyPaid": "This tuition is already paid in full",
       "payFailed": "Payment failed",
       "paidTest": "Payment complete (test mode)",
-      "installmentPaidTest": "Installment paid (test mode)"
+      "installmentPaidTest": "Installment paid (test mode)",
+      "partlyPaid": "Partly paid"
     },
     "enterField": "Enter {{field}}",
     "selectOption": "Select an option",
