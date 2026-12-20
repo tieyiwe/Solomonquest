@@ -940,7 +940,29 @@
     "tuitionFromProgram": "Kozi hii ni sehemu ya programu {{program}}. Wanafunzi wake hutozwa ada ya programu mara moja, kwa hiyo kozi haina bei yake yenyewe.",
     "tuitionFromProgramUnnamed": "Kozi hii ni sehemu ya programu. Wanafunzi wake hutozwa ada ya programu mara moja, kwa hiyo kozi haina bei yake yenyewe.",
     "ownPriceUnused": "Bei ya {{amount}} ilihifadhiwa kwenye kozi hii hapo awali. Haitozwi: wanafunzi hulipa ada ya programu.",
-    "setProgramPrice": "Weka bei ya programu"
+    "setProgramPrice": "Weka bei ya programu",
+    "records": {
+      "title": "Futa “{{title}}”?",
+      "intro": "Kozi hii bado ina:",
+      "students_one": "Mwanafunzi {{count}} aliyesajiliwa",
+      "students_other": "Wanafunzi {{count}} waliosajiliwa",
+      "assignments_one": "Kazi {{count}} (pamoja na zilizowasilishwa)",
+      "assignments_other": "Kazi {{count}} (pamoja na zilizowasilishwa)",
+      "attendance_one": "Rekodi {{count}} ya mahudhurio",
+      "attendance_other": "Rekodi {{count}} za mahudhurio",
+      "names": "Wanafunzi: {{names}}",
+      "warning": "Kuifuta kunaondoa haya yote kabisa.",
+      "kept": "Alama za wanafunzi zinabaki kwenye nakala zao za alama na malipo yanabaki kwenye Uhasibu.",
+      "passwordLabel": "Weka nenosiri lako ili kuifuta",
+      "titleLabel": "Andika “{{title}}” ili kuifuta",
+      "confirm": "Futa kozi na rekodi zake",
+      "passwordIncorrect": "Nenosiri si sahihi.",
+      "titleMismatch": "Andika jina la kozi kama lilivyo.",
+      "tooMany": "Nenosiri zisizo sahihi ni nyingi mno. Subiri dakika 15 kisha ujaribu tena.",
+      "unavailable": "Imeshindwa kukagua nenosiri lako sasa hivi. Jaribu tena baada ya dakika moja.",
+      "setupMissing": "Endesha course-delete.sql kwenye kihariri cha SQL cha Supabase kwanza.",
+      "askAdmin": "Ni msimamizi wa shule pekee anayeweza kufuta kozi yenye rekodi. Mwombe msimamizi wako, au ondoa kozi isionekane."
+    }
   },
   "danger": {
     "areYouSure": "Una uhakika kabisa?",

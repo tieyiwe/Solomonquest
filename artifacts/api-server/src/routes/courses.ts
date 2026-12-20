@@ -6,6 +6,7 @@ import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { activeCourseIdsOf, learnersOf } from "../lib/courseAccess";
 import { logPlatformAction } from "../lib/auditLog";
+import { accountHasPassword, reauthRetryAfterSeconds, verifyCurrentPassword } from "../lib/reauth";
 
 function canManageCourses(role: string | undefined): boolean {
   return role === "admin" || role === "super_admin" || role === "teacher";
@@ -474,47 +475,118 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
     return;
   }
 
-  const hasRecordsBody = {
-    code: "course_has_records",
-    error: "This course still has students, assignments or attendance. Remove them first, or unpublish the course to hide it.",
-  };
-  // Only students, assignments and attendance keep a course. Its
-  // announcements and reminders are course content like its modules (which
-  // the database removes with it), but their foreign keys have no ON DELETE
-  // CASCADE: a course whose only "record" was a welcome announcement could
-  // never be deleted, and the 409 sent the teacher looking for students and
-  // assignments that weren't there.
-  const blockers = await Promise.all(
-    (["course_enrollments", "assignments", "attendance"] as const).map((table) =>
-      supabaseAdmin.from(table).select("course_id", { count: "exact", head: true }).eq("course_id", id)
-    )
-  );
-  if (blockers.some((r) => (r.count ?? 0) > 0)) {
-    res.status(409).json(hasRecordsBody);
-    return;
-  }
+  // Never log the body: it can carry the admin's password.
+  const body = (req.body ?? {}) as { password?: unknown; confirmName?: unknown };
+
+  // What still belongs to the course. Only ACTIVE enrollments of people who
+  // are still in the school count as students: dropped enrollments and
+  // people removed from the school (a deleted teacher's or student's
+  // leftovers) used to block the delete with a message that named nothing.
   const { data: courseRow } = await supabaseAdmin.from("courses").select("title, school_id").eq("id", id).maybeSingle();
-  for (const table of ["announcements", "reminders"] as const) {
-    const { error: contentError } = await supabaseAdmin.from(table).delete().eq("course_id", id);
-    if (contentError) {
-      res.status(500).json({ error: contentError.message });
-      return;
-    }
+  const schoolId = (courseRow?.school_id as string | null | undefined) ?? access.schoolId;
+  const { data: enrolledRows } = await supabaseAdmin
+    .from("course_enrollments")
+    .select("student_id, status")
+    .eq("course_id", id);
+  const activeIds = Array.from(new Set((enrolledRows ?? []).filter((r) => r.status === "active").map((r) => r.student_id as string)));
+  let studentIds: string[] = [];
+  if (activeIds.length > 0 && schoolId) {
+    const roles = await Promise.all(activeIds.map((sid) => schoolRoleOf(sid, schoolId).catch(() => null)));
+    studentIds = activeIds.filter((_, i) => roles[i] !== null);
   }
+  const [assignmentsRes, attendanceRes] = await Promise.all([
+    supabaseAdmin.from("assignments").select("id", { count: "exact", head: true }).eq("course_id", id),
+    supabaseAdmin.from("attendance").select("course_id", { count: "exact", head: true }).eq("course_id", id),
+  ]);
+  const impact = {
+    students: studentIds.length,
+    assignments: assignmentsRes.count ?? 0,
+    attendance: attendanceRes.count ?? 0,
+    studentNames: [] as string[],
+  };
+  if (studentIds.length > 0) {
+    const { data: people } = await supabaseAdmin.from("profiles").select("first_name, last_name").in("id", studentIds.slice(0, 5));
+    impact.studentNames = (people ?? []).map((p) => `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()).filter(Boolean);
+  }
+  const hasRecords = impact.students > 0 || impact.assignments > 0 || impact.attendance > 0;
 
-  // Grades are kept for transcripts by the database itself (final-fixes.sql:
-  // a trigger copies them to archived_course_grades before the row goes).
-  const { error } = await supabaseAdmin.from("courses").delete().eq("id", id);
-
-  if (error) {
-    // Enrollments, assignments or attendance still point at it: the course
-    // is not deleted. This used to answer "Course not found".
-    if (error.code === "23503") {
-      res.status(409).json(hasRecordsBody);
+  let purged: unknown = null;
+  if (!hasRecords) {
+    // Empty (left-over enrollments only): remove those rows and the course's
+    // announcements and reminders (no ON DELETE CASCADE on them), then the course.
+    const { error: leftoverErr } = await supabaseAdmin.from("course_enrollments").delete().eq("course_id", id);
+    if (leftoverErr) {
+      res.status(500).json({ error: "Could not delete the course. Nothing was changed." });
       return;
     }
-    res.status(404).json({ error: "Course not found" });
-    return;
+    for (const table of ["announcements", "reminders"] as const) {
+      const { error: contentError } = await supabaseAdmin.from(table).delete().eq("course_id", id);
+      if (contentError) {
+        res.status(500).json({ error: "Could not delete the course. Nothing was changed." });
+        return;
+      }
+    }
+    // Grades are kept for transcripts by the database itself (final-fixes.sql:
+    // a trigger copies them to archived_course_grades before the row goes).
+    const { error } = await supabaseAdmin.from("courses").delete().eq("id", id);
+    if (error) {
+      if (error.code === "23503") {
+        res.status(409).json({ code: "course_has_records", impact, error: "This course still has records in it." });
+        return;
+      }
+      res.status(404).json({ error: "Course not found" });
+      return;
+    }
+  } else {
+    // People or records: only a school admin (never the course's teacher),
+    // and only after confirming it's really them.
+    const isAdmin = req.userRole === "super_admin" || req.userRole === "admin";
+    const withConfirmation = body.password !== undefined || body.confirmName !== undefined;
+    if (!isAdmin || !withConfirmation) {
+      const check = isAdmin ? await accountHasPassword(req.userId ?? "") : null;
+      res.status(409).json({
+        code: "course_has_records",
+        impact,
+        canForce: isAdmin,
+        confirmWith: !isAdmin ? "none" : check?.hasPassword === false ? "course_title" : "password",
+        error: "This course still has students, assignments or attendance.",
+      });
+      return;
+    }
+    const check = await verifyCurrentPassword(req.userId ?? "", body.password);
+    if (check === "no_password") {
+      const typed = typeof body.confirmName === "string" ? body.confirmName.trim().toLowerCase() : "";
+      if (!typed || typed !== String(courseRow?.title ?? "").trim().toLowerCase()) {
+        res.status(403).json({ code: "confirm_name_mismatch", error: "Type the course's title exactly to confirm." });
+        return;
+      }
+    } else if (check === "rate_limited") {
+      res.setHeader("Retry-After", String(reauthRetryAfterSeconds(req.userId ?? "")));
+      res.status(429).json({ code: "too_many_attempts", error: "Too many wrong passwords. Wait 15 minutes and try again." });
+      return;
+    } else if (check === "unavailable") {
+      res.status(503).json({ code: "password_check_unavailable", error: "Couldn't check your password right now. Try again in a minute." });
+      return;
+    } else if (check === "incorrect") {
+      const missing = typeof body.password !== "string" || body.password.length === 0;
+      res.status(missing ? 401 : 403).json({
+        code: missing ? "password_required" : "password_incorrect",
+        error: missing ? "Enter your password to delete this course." : "Password incorrect.",
+      });
+      return;
+    }
+    const { data, error } = await supabaseAdmin.rpc("purge_course", { p_course: id });
+    if (error) {
+      const missing = /function .*purge_course|Could not find the function/i.test(error.message ?? "") || error.code === "PGRST202";
+      req.log?.warn?.({ err: error.message, code: error.code }, "purge_course failed");
+      res.status(missing ? 503 : 500).json(
+        missing
+          ? { code: "setup_missing", error: "Run course-delete.sql in the Supabase SQL editor first." }
+          : { error: "Could not delete the course. Nothing was changed." },
+      );
+      return;
+    }
+    purged = (data as { rows?: unknown } | null)?.rows ?? null;
   }
 
   // Admin > Audit log: who deleted which course (nothing recorded it).
@@ -524,7 +596,7 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
     targetType: "course",
     targetId: id,
     targetName: (courseRow?.title as string | undefined) ?? undefined,
-    metadata: { schoolId: courseRow?.school_id ?? access.schoolId },
+    metadata: { schoolId, impact: { students: impact.students, assignments: impact.assignments, attendance: impact.attendance }, ...(purged ? { rows: purged } : {}) },
   });
   res.sendStatus(204);
 });

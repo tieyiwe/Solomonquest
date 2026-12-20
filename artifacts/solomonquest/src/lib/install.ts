@@ -10,7 +10,9 @@
  *     prompt was accepted, or (1)/(2) was ever seen on this device,
  *  4. navigator.getInstalledRelatedApps() listing this web app (Chrome on
  *     Android, when the manifest's related_applications names it).
- * Once installed, nothing ever prompts again. A dismissal is remembered for
+ * Inside the installed app nothing ever prompts. In a browser tab a sighting
+ * counts for INSTALLED_FRESH_MS, and Chrome's beforeinstallprompt (the app is
+ * not installed) overrides it, so deleting the app brings the offer back. A dismissal is remembered for
  * DISMISS_COOLDOWN_MS. Every storage access is best-effort (private mode).
  *
  * The `beforeinstallprompt` listener is attached when this module loads, so
@@ -79,12 +81,28 @@ function dismissedNow(): boolean {
   return !!until && Date.now() < until;
 }
 
+/**
+ * How long a sighting of the installed app counts as "still installed" in a
+ * browser tab. INSTALLED_KEY used to be a permanent "1": after someone
+ * deleted the app from their phone the browser never offered it again.
+ * Now it holds the last time the app was seen installed (opened from the
+ * home screen, or just installed); Chrome's own `beforeinstallprompt` (which
+ * only fires when the app is NOT installed) clears it at once, and on iPhone,
+ * where Safari can't tell, it simply expires.
+ */
+export const INSTALLED_FRESH_MS = 60 * 24 * 60 * 60 * 1000; // 60 days (renewed every time the app is opened)
+
+function seenInstalledRecently(): boolean {
+  const at = Number(read(INSTALLED_KEY) ?? 0); // the old "1" reads as long ago
+  return at > 1 && Date.now() - at < INSTALLED_FRESH_MS;
+}
+
 const state: State = {
-  installed: read(INSTALLED_KEY) === "1" || isRunningStandalone(),
+  installed: isRunningStandalone() || seenInstalledRecently(),
   dismissed: dismissedNow(),
   deferred: null,
 };
-if (state.installed) write(INSTALLED_KEY, "1");
+if (isRunningStandalone()) write(INSTALLED_KEY, String(Date.now()));
 
 const listeners = new Set<() => void>();
 let version = 0;
@@ -104,7 +122,7 @@ export function installVersion() {
 }
 
 export function markInstalled() {
-  write(INSTALLED_KEY, "1");
+  write(INSTALLED_KEY, String(Date.now()));
   state.installed = true;
   state.deferred = null;
   emit();
@@ -119,8 +137,14 @@ export function dismissInstall() {
 /** What can be offered right now (ignores the dismissal cool-down: the More
  *  sheet row stays available on request). */
 export function installMode(): InstallMode {
-  if (state.installed) return null;
+  // Inside the installed app there is nothing to offer.
+  if (isRunningStandalone()) return null;
+  // Chrome only fires beforeinstallprompt when the app is not installed.
   if (state.deferred) return "prompt";
+  // Safari on iPhone can't tell whether the app is on the home screen: the
+  // banner stays quiet while we've seen it installed recently (mayNudge), but
+  // the menu's "Install app" row stays available, so someone who deleted the
+  // app can add it back right away.
   if (isIosSafari()) return "ios";
   return null;
 }
@@ -151,7 +175,18 @@ if (typeof window !== "undefined") {
   window.addEventListener("beforeinstallprompt", (event) => {
     // Our own banner asks at a better moment than the browser's mini-infobar.
     event.preventDefault();
-    if (state.installed) return;
+    // The browser only offers installing when the app is NOT installed, so
+    // this beats our own memory of an earlier install (e.g. the app was
+    // deleted from the phone since). Not inside the installed app itself.
+    if (isRunningStandalone()) return;
+    if (state.installed) {
+      try {
+        localStorage.removeItem(INSTALLED_KEY);
+      } catch {
+        /* private mode */
+      }
+      state.installed = false;
+    }
     state.deferred = event as BeforeInstallPromptEvent;
     emit();
   });

@@ -556,7 +556,12 @@ select * from (values
     and exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname='public' and p.proname='can_view_forum_topic' and p.prosrc like '%sq-student-isolation%')
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.is_channel_member(uuid)'), 'execute'), false)
-    and coalesce(has_function_privilege('authenticated', to_regprocedure('public.can_view_forum_topic(uuid)'), 'execute'), false))
+    and coalesce(has_function_privilege('authenticated', to_regprocedure('public.can_view_forum_topic(uuid)'), 'execute'), false)),
+  ('course-delete.sql: purge_course() (keeps grades for transcripts and payments) service role only; removed people no longer hold active enrollments',
+    to_regprocedure('public.purge_course(uuid)') is not null
+    and exists (select 1 from pg_proc where proname='purge_course' and prosrc like '%archive_course_grades%' and prosecdef)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.purge_course(uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.purge_course(uuid)'), 'execute'), false))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

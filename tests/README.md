@@ -37,6 +37,7 @@ Postgres cluster: a run truncates every table of its database before each check.
 | `rc` | the release-candidate audit findings (each failed before its fix), the platform-supervisor sweep (every route as a supervisor with only the default permission), supervisor revoke/suspend timing, the multi-school member sweep and the orphan sweep (accounts with a role but no school) over every GET route, account states, races |
 | `join` | apply-first join: codes, guest applications, status links, approval, invitations, open sign-up, multi-school apply |
 | `delete-users`, `delete-errors` | who may delete whom; the real cause of a failed delete reaches the admin |
+| `course-delete` | a removed teacher's or student's leftovers never block deleting a course; a course with records says what's in it and an admin can delete it with their password (grades kept on transcripts); removing someone from a school drops their enrollments; re-adding re-activates |
 | `courses` | a course is in one of its own school's programs or standalone; switching to standalone clears the program |
 | `schools` | super admin deletes schools (empty: permanent; with people: archived); the list, dashboard stats and billing agree afterwards; lifecycle: archived keeps programs/courses/enrollments, restore brings them all back, after the 30 days the school is purged with its programs and courses |
 | `rls` | direct PostgREST with the anon key and user JWTs: table reads/writes per role, privilege escalation, rpc reachability, forged JWT |

@@ -114,6 +114,7 @@ export async function removeMembership(userId: string, schoolId: string): Promis
   const { error } = await supabaseAdmin.from("school_memberships").delete().eq("user_id", userId).eq("school_id", schoolId);
   if (error && !missingTable(error)) throw new Error(error.message);
   await unassignFromSchoolCourses(userId, schoolId);
+  await endSchoolEnrollments(userId, schoolId);
   const { data: p } = await supabaseAdmin.from("profiles").select("school_id, role").eq("id", userId).maybeSingle();
   if (p?.school_id && p.school_id !== schoolId) return p.school_id as string;
   const rest = error ? [] : await listMemberships(userId);
@@ -129,6 +130,36 @@ export async function removeMembership(userId: string, schoolId: string): Promis
   }
   invalidateCachedProfile(userId);
   return null;
+}
+
+/**
+ * Someone removed from a school stops being a student of its courses and a
+ * member of its chats. Their enrollments become "dropped" (history and grades
+ * kept); before, they stayed active, so a removed person kept blocking course
+ * deletion and stayed on rosters. Logged, not thrown: the membership change stands.
+ */
+export async function endSchoolEnrollments(userId: string, schoolId: string): Promise<void> {
+  const { data: courses, error: cErr } = await supabaseAdmin.from("courses").select("id").eq("school_id", schoolId);
+  if (cErr) {
+    logger.warn({ err: cErr.message, userId, schoolId }, "[memberships] could not list the school's courses to drop enrollments");
+    return;
+  }
+  const courseIds = (courses ?? []).map((c) => c.id as string);
+  if (courseIds.length > 0) {
+    const { error } = await supabaseAdmin
+      .from("course_enrollments")
+      .update({ status: "dropped" })
+      .eq("student_id", userId)
+      .eq("status", "active")
+      .in("course_id", courseIds);
+    if (error) logger.warn({ err: error.message, userId, schoolId }, "[memberships] dropping enrollments failed");
+  }
+  const { data: channels } = await supabaseAdmin.from("chat_channels").select("id").eq("school_id", schoolId);
+  const channelIds = (channels ?? []).map((c) => c.id as string);
+  if (channelIds.length > 0) {
+    const { error } = await supabaseAdmin.from("chat_channel_members").delete().eq("user_id", userId).in("channel_id", channelIds);
+    if (error) logger.warn({ err: error.message, userId, schoolId }, "[memberships] removing chat memberships failed");
+  }
 }
 
 /**

@@ -78,6 +78,7 @@ import type { Course } from "@workspace/api-client-react";
 import { generateSemesterOptions, CUSTOM_SEMESTER_VALUE } from "@/lib/semesters";
 import { LoadingRows } from "@/components/common/States";
 import { Rich } from "@/components/accounting/Rich";
+import { DeleteCourseRecordsDialog, type CourseImpact, type CourseRecordsInfo } from "@/components/admin/DeleteCourseRecordsDialog";
 import { InstallmentChoice, installmentFields, MAX_INSTALLMENTS, type InstallmentMode } from "@/components/accounting/InstallmentChoice";
 import { money } from "@/components/accounting/shared";
 import { t } from "@/i18n";
@@ -970,6 +971,7 @@ export default function AdminCourses() {
   const { data: courses, isLoading } = useListCourses();
   const { data: programs } = useListPrograms();
   const deleteCourse = useDeleteCourse();
+  const [recordsInfo, setRecordsInfo] = useState<CourseRecordsInfo | null>(null);
 
   const programNameById = (programs ?? []).reduce<Record<string, string>>((acc, p) => {
     acc[p.id] = p.name;
@@ -989,7 +991,14 @@ export default function AdminCourses() {
           toast.success(t("admin.courses.deleted", { title }));
           queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
         },
-        onError: (err: any) => toast.error(err?.data?.code === "course_has_records" ? t("admin.courses.deleteHasRecords") : err.message || t("admin.courses.deleteFailed")),
+        onError: (err: any) => {
+          const data = err?.data as { code?: string; impact?: CourseImpact; canForce?: boolean; confirmWith?: CourseRecordsInfo["confirmWith"] } | undefined;
+          if (data?.code === "course_has_records" && data.impact) {
+            setRecordsInfo({ id, title, impact: data.impact, canForce: !!data.canForce, confirmWith: data.confirmWith ?? "password" });
+          } else {
+            toast.error(data?.code === "course_has_records" ? t("admin.courses.deleteHasRecords") : err.message || t("admin.courses.deleteFailed"));
+          }
+        },
       }
     );
   };
@@ -997,6 +1006,7 @@ export default function AdminCourses() {
   return (
     <AdminLayout>
       <BackLink href="/dashboard/admin" label={t("admin.courses.backToDashboard")} />
+      <DeleteCourseRecordsDialog info={recordsInfo} onClose={() => setRecordsInfo(null)} />
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
