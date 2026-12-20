@@ -257,14 +257,14 @@
       "phone": "Mwanafunzi kwenye simu"
     },
     "hsmm": {
-      "label": "SolomonQuest kutoka Harvest School of Ministries and Missions",
-      "eyebrow": "Imetengenezwa na shule",
-      "body": "HSMM ilitengeneza SolomonQuest na huitumia kila siku kwa udahili, kozi, nakala za alama na ada zake yenyewe.",
+      "label": "Shule mwanzilishi: Harvest School of Ministries and Missions",
+      "eyebrow": "Shule mwanzilishi",
+      "body": "Shule ya kwanza kwenye SolomonQuest: udahili, kozi, nakala za alama na ada, vyote mahali pamoja.",
       "admissions": "Udahili",
       "courses": "Kozi",
       "transcripts": "Nakala za alama",
       "tuition": "Ada ya masomo",
-      "byline": "Jukwaa la HSMM",
+      "byline": "Shule mwanzilishi ya SolomonQuest",
       "visit": "Tembelea HSMM"
     },
     "attendance": {

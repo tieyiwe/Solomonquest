@@ -257,14 +257,14 @@
       "phone": "Estudiante en el celular"
     },
     "hsmm": {
-      "label": "SolomonQuest, de Harvest School of Ministries and Missions",
-      "eyebrow": "Hecho por una escuela",
-      "body": "HSMM creó SolomonQuest y gestiona en él, cada día, sus propias admisiones, cursos, certificados de notas y colegiaturas.",
+      "label": "Escuela fundadora: Harvest School of Ministries and Missions",
+      "eyebrow": "Escuela fundadora",
+      "body": "La primera escuela en SolomonQuest: admisiones, cursos, expedientes académicos y matrícula, todo en un solo lugar.",
       "admissions": "Admisiones",
       "courses": "Cursos",
       "transcripts": "Certificados de notas",
       "tuition": "Colegiatura",
-      "byline": "Una plataforma de HSMM",
+      "byline": "Escuela fundadora de SolomonQuest",
       "visit": "Visitar HSMM"
     },
     "attendance": {
