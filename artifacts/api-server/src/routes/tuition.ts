@@ -71,11 +71,46 @@ router.get("/tuition-plans", requireAuth, async (req: AuthenticatedRequest, res)
   // them). Any student or parent could read every course's and program's
   // price, installment terms and internal pricing note. A student's own
   // charges come from GET /tuition/me/statement.
+  const { courseId, programId } = req.query as { courseId?: string; programId?: string };
   if (!canManageTuition(req.userRole)) {
-    res.status(403).json({ error: "Forbidden" });
+    // Everyone else (applicants on the apply page's tuition step) may read
+    // the PUBLIC price of one published stand-alone course at a time — the
+    // same price the school's public page shows. Never a whole listing, never
+    // a draft course, a program course (priced by its program) or a deleted
+    // or suspended school. Listing every plan stays staff-only.
+    if (!courseId || programId || !/^[0-9a-f-]{36}$/i.test(String(courseId))) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+    const { data: course } = await supabaseAdmin
+      .from("courses")
+      .select("id, school_id, program_id, is_published")
+      .eq("id", courseId)
+      .maybeSingle();
+    const c = course as { id: string; school_id: string; program_id: string | null; is_published: boolean | null } | null;
+    if (!c || !c.is_published || c.program_id) {
+      res.json([]);
+      return;
+    }
+    const { data: school } = await supabaseAdmin
+      .from("schools").select("is_active, deleted_at").eq("id", c.school_id).maybeSingle();
+    const sch = school as { is_active: boolean | null; deleted_at: string | null } | null;
+    if (!sch || sch.deleted_at || sch.is_active === false) {
+      res.json([]);
+      return;
+    }
+    const { data: plans, error: plansErr } = await supabaseAdmin
+      .from("tuition_plans").select("*").eq("school_id", c.school_id).eq("course_id", c.id);
+    if (plansErr) {
+      res.status(500).json({ error: "Could not load the price." });
+      return;
+    }
+    res.json((plans ?? []).map((p) => {
+      const { schoolId: _s, createdAt: _c, ...pub } = mapPlan(p);
+      return pub;
+    }));
     return;
   }
-  const { courseId, programId } = req.query as { courseId?: string; programId?: string };
   // No school, no prices.
   if (!req.schoolId) {
     res.json([]);

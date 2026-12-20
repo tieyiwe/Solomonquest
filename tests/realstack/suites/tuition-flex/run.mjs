@@ -551,9 +551,29 @@ await check("teachers no longer set prices, list every student's tuition or mark
   ok(await call("POST", `/tuition-payments/${c.id}/simulate-pay`, "adminA", {}), "admin marks paid (offline money)");
   expect(usd(await statement()).outstandingCents === 0, "marked paid = the whole remaining balance");
   const orph = await call("GET", "/tuition-plans", "orph");
-  expect(orph.status === 200 && Array.isArray(orph.json) && orph.json.length === 0, "no-school account lists plans: " + show(orph));
+  // A teacher (here one with no school) can't manage prices, so can't read them either (student-isolation fix).
+  expect(orph.status === 403, "teacher without a school reads plans: " + show(orph));
+  expect((await call("GET", "/tuition-plans", "tA")).status === 403, "teacher reads every price");
 });
 
+await check("applicants see the public price of ONE published stand-alone course, nothing more", async () => {
+  ok(await setPlan({ courseId: "cS", amountCents: 25000, currency: "usd", allowFullPayment: true, allowInstallments: false, pricingNote: "Public note" }), "admin prices the stand-alone course");
+  ok(await setPlan({ ...FLEX }), "admin prices the program");
+  // the apply page's tuition step, as a student of this school and a parent of another school
+  const mine = await call("GET", "/tuition-plans?courseId=cS", "s1");
+  expect(mine.status === 200 && mine.json.length === 1 && mine.json[0].amountCents === 25000, "stand-alone price: " + show(mine));
+  expect(!("schoolId" in mine.json[0]) && !("createdAt" in mine.json[0]), "extra fields: " + JSON.stringify(mine.json[0]));
+  const other = await call("GET", "/tuition-plans?courseId=cS", "pX");
+  expect(other.status === 200 && other.json.length === 1, "someone from another school sees the public price too: " + show(other));
+  // never a listing, a program, a program course, or a draft
+  expect((await call("GET", "/tuition-plans", "s1")).status === 403, "student lists every plan");
+  expect((await call("GET", "/tuition-plans?programId=pA", "s1")).status === 403, "student reads a program's plan directly");
+  const progCourse = await call("GET", "/tuition-plans?courseId=cP1", "s1");
+  expect(progCourse.status === 200 && progCourse.json.length === 0, "program course priced on its own: " + show(progCourse));
+  sql(`update public.courses set is_published=false where id='${A.toU.get("cS")}'`);
+  const draft = await call("GET", "/tuition-plans?courseId=cS", "s1");
+  expect(draft.status === 200 && draft.json.length === 0, "draft course price: " + show(draft));
+});
 const failed = ctx.finish();
 https.request = realHttpsRequest;
 fakeStripe.close();

@@ -152,10 +152,16 @@ await check("program roster: only the school's admins list a program's students 
   expect(a.some((s) => s.firstName === "Olga") && a.some((s) => s.firstName === "Pria"), "admin's roster " + JSON.stringify(a));
 });
 
-await check("tuition plans (read): prices and pricing notes of the school's courses are for staff, not students or parents", async () => {
+await check("tuition plans (read): students and parents never list plans; only one published stand-alone course's public price (as on the public admissions page)", async () => {
   for (const who of ["sOne", "sProg", "pOne", "sTwo"]) {
-    const r = await call("GET", "/tuition-plans?courseId=cS2", who);
-    expect(r.status === 403, `${who} reads tuition plans: ${show(r)}`);
+    const all = await call("GET", "/tuition-plans", who);
+    expect(all.status === 403, `${who} lists every tuition plan: ${show(all)}`);
+    const prog = await call("GET", "/tuition-plans?programId=progP", who);
+    expect(prog.status === 403, `${who} reads a program plan directly: ${show(prog)}`);
+    // The apply page shows a published stand-alone course's price, like the
+    // public admissions page shows program prices (pricing note included).
+    const one = await call("GET", "/tuition-plans?courseId=cS2", who);
+    expect(one.status === 200 && Array.isArray(one.json) && one.json.length <= 1 && !JSON.stringify(one.json).includes("schoolId"), `${who} single public price: ${show(one)}`);
   }
   const a = ok(await call("GET", "/tuition-plans?courseId=cS2", "adminA"), "admin");
   expect(JSON.stringify(a).includes("QX_cS2_pricing"), "admin reads the plan");
