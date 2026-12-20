@@ -94,6 +94,8 @@ function mapPrice(plan: Record<string, unknown> | null | undefined) {
     allowFullPayment: plan.allow_full_payment as boolean,
     allowInstallments: plan.allow_installments as boolean,
     installmentCount: plan.installment_count as number,
+    // Flexible (flexible-installments.sql): pay any amount, any time.
+    installmentMode: plan.installment_mode === "flexible" ? "flexible" : "fixed",
     pricingNote: (plan.pricing_note as string | null) ?? null,
   };
 }
@@ -392,6 +394,7 @@ async function renderForAdmin(req: AuthenticatedRequest, schoolId: string) {
           amountCents: plan.amount_cents as number,
           currency: (plan.currency as string) || "usd",
           installmentCount: plan.allow_full_payment || !plan.allow_installments ? 1 : (plan.installment_count as number),
+          flexible: plan.installment_mode === "flexible" && plan.allow_installments !== false,
           pricingNote: (plan.pricing_note as string | null) ?? null,
           url: `${APP_URL}/dashboard/student/tuition`,
         };

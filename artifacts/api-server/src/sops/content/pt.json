@@ -113,7 +113,7 @@
         { "action": "Deixe-o Ativo para que possa ser escolhido em cursos e convites de alunos e crie o programa.", "tip": "Um chat de todo o programa é criado automaticamente, reunindo todas as turmas dele." },
         { "action": "Na linha do programa, toque no preço (Gratuito por padrão)." },
         { "action": "Escolha Pago, digite o valor e selecione a moeda. Se quiser, acrescente uma observação curta; os candidatos a veem ao lado do preço." },
-        { "action": "Permita pagamento à vista, parcelado ou ambos, e escolha o número de parcelas." },
+        { "action": "Permita pagamento integral, parcelas ou ambos. Para parcelas, escolha Um número fixo de parcelas (e quantas) ou Flexível: quantas a família quiser (qualquer valor, a qualquer momento, até quitar o saldo, com uma data opcional Saldo total vence em)." },
         { "action": "Toque em Salvar preço.", "warning": "O preço é cobrado quando um aluno é aprovado ou matriculado neste programa. Mudá-lo depois não altera o que já foi cobrado. Você também pode definir os preços de todos os programas e cursos avulsos na página Mensalidades." }
       ],
       "done": [
@@ -314,12 +314,13 @@
       "summary": "Decida quanto custa cada programa e curso avulso e se os novos alunos pagam uma taxa de matrícula única. As cobranças passam a ser criadas automaticamente.",
       "before": [
         "Os seus programas e cursos avulsos já existem.",
-        "Saiba cada preço, a moeda e se você aceita parcelamento."
+        "Saiba cada preço, a moeda e se permite parcelas (um número fixo ou flexível: qualquer valor, a qualquer momento)."
       ],
       "steps": [
         { "action": "Abra Mensalidades. Em Preços você vê a taxa de matrícula e uma lista única dos seus programas e cursos avulsos.", "where": "Mensalidades > Preços" },
         { "action": "Em Taxa de matrícula (única), informe o valor e a moeda e toque em Salvar. Deixe vazio ou 0 para não cobrar.", "tip": "Não é a taxa do processo seletivo. Os candidatos pagam essa taxa para se candidatar (Admissões > Configurações de admissão); a taxa de matrícula é cobrada uma vez, quando o aluno é admitido ou se matricula pela primeira vez." },
         { "action": "Na linha de um programa ou curso, toque em Definir preço (ou Editar). Escolha Pago, informe o valor e a moeda e permita pagamento integral, parcelado ou ambos." },
+        { "action": "Se permitir parcelas, escolha como funcionam: Um número fixo de parcelas (parcelas mensais iguais) ou Flexível: quantas a família quiser. No flexível, o valor total é cobrado uma vez; a família paga qualquer valor, a qualquer momento (cartão, Zelle ou pagamentos que você registra) até o saldo chegar a 0. Você pode definir Saldo total vence em.", "tip": "Deixe essa data em branco para não ter prazo: um saldo flexível sem data nunca fica em atraso. As famílias sempre podem pagar o saldo inteiro de uma vez." },
         { "action": "Se esse programa ou curso precisar de outra taxa de matrícula, escolha Um valor diferente (0 = nenhuma aqui). Toque em Salvar." },
         { "action": "Confira a lista Cobranças dos alunos logo abaixo: os novos alunos recebem as cobranças assim que são admitidos ou matriculados.", "warning": "Alunos já matriculados não são cobrados quando você define ou muda um preço. Adicione ou ajuste as cobranças deles em Contabilidade, se precisar." }
       ],
@@ -328,7 +329,8 @@
         "Um aluno recém-matriculado vê as cobranças na página Mensalidades e em Contabilidade > Saldos dos alunos."
       ],
       "problems": [
-        { "q": "Um curso dentro de um programa tem preço próprio.", "a": "Os alunos de um programa pagam só a mensalidade do programa, nunca os preços dos cursos. A página Mensalidades lista esses preços para que você possa removê-los." },
+        { "q": "Um curso dentro de um programa tem preço próprio.", "a": "Os alunos de um programa pagam apenas a mensalidade do programa, nunca os preços dos cursos. Um curso dentro de um programa não pode mais receber preço próprio (a página do curso explica isso); um preço antigo continua salvo mas nunca é cobrado, e a página Mensalidades o lista." },
+        { "q": "Troquei um preço entre fixo e flexível. O que acontece com os alunos já cobrados?", "a": "Nada: eles mantêm a cobrança e o calendário com que foram cobrados e nunca são cobrados duas vezes. Só os alunos admitidos ou matriculados depois recebem as novas condições. Ajuste a cobrança de um aluno existente em Contabilidade, se necessário." },
         { "q": "A seção da taxa de matrícula diz que ainda não está ativada.", "a": "Peça ao administrador da plataforma para executar fees-and-tuition.sql. Os preços de mensalidade já funcionam." }
       ]
     },
@@ -354,7 +356,8 @@
       ],
       "problems": [
         { "q": "Registrei o valor errado.", "a": "Não apague: anule o lançamento com um motivo e registre de novo." },
-        { "q": "A família pagou online com cartão.", "a": "Pagamentos com cartão pelo Stripe são registrados automaticamente. Não registre de novo." }
+        { "q": "A família pagou online com cartão.", "a": "Pagamentos com cartão pelo Stripe são registrados automaticamente. Não registre de novo." },
+        { "q": "O aluno está num plano flexível (qualquer valor, a qualquer momento).", "a": "Registre o que chegou, sempre que chegar. Cada pagamento reduz o saldo restante e gera um recibo; em 0 o plano aparece como Quitado. Um valor maior do que o que falta é recusado, a não ser que você guarde o excedente como crédito." }
       ]
     },
     "admin-adjust-ledger": {
@@ -396,7 +399,8 @@
         "Cada aluno lembrado mostra \"Lembrado\" com o horário na própria linha."
       ],
       "problems": [
-        { "q": "Os lembretes foram só pelo app.", "a": "O e-mail ainda não está configurado na plataforma. Fale com a equipe da plataforma; os lembretes no app chegam a todos mesmo assim." }
+        { "q": "Os lembretes foram só pelo app.", "a": "O e-mail ainda não está configurado na plataforma. Fale com a equipe da plataforma; os lembretes no app chegam a todos mesmo assim." },
+        { "q": "O que um lembrete diz num plano flexível?", "a": "O saldo restante, que a família pode pagar qualquer valor, a qualquer momento, e a data de vencimento do saldo total, se o preço tiver uma. Nunca lista números de parcelas. Sem data, um saldo flexível nunca fica em atraso." }
       ]
     },
     "admin-payment-instructions": {

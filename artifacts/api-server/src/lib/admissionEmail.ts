@@ -24,7 +24,7 @@ export interface AdmissionEmailInput {
   programName: string | null;
   school: { name: string; logoUrl?: string | null };
   /** Set when the approved program is priced. */
-  tuition?: { amountCents: number; currency: string; installmentCount?: number; pricingNote?: string | null; url: string } | null;
+  tuition?: { amountCents: number; currency: string; installmentCount?: number; flexible?: boolean; pricingNote?: string | null; url: string } | null;
   /**
    * Where the student goes next: their student dashboard (`sign_in`), or a
    * one-time link to choose a password (`set_up`). With `kind`, the label
@@ -156,8 +156,9 @@ export function renderAdmissionEmail(input: AdmissionEmailInput): RenderedEmail 
   }
   if (startDate) summaryRows.push([t(l, "admission.label.start"), startDate]);
   if (input.tuition) {
-    const plan =
-      input.tuition.installmentCount && input.tuition.installmentCount > 1
+    const plan = input.tuition.flexible
+      ? ` ${t(l, "admission.flexible")}`
+      : input.tuition.installmentCount && input.tuition.installmentCount > 1
         ? ` ${t(l, "admission.installments", { count: input.tuition.installmentCount })}`
         : "";
     summaryRows.push([t(l, "admission.label.tuition"), `${money(input.tuition.amountCents, input.tuition.currency)}${plan}`]);

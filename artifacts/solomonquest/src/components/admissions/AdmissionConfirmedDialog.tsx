@@ -28,7 +28,7 @@ export interface AdmissionSummary {
   school: { id: string; name: string };
   program: { id: string; name: string } | null;
   enrolment: { courseCount: number; courses: { id: string; title: string }[] };
-  tuition: { amountCents: number; currency: string; installmentCount: number | null } | null;
+  tuition: { amountCents: number; currency: string; installmentCount: number | null; flexible?: boolean } | null;
   email: {
     status: "sent" | "failed" | null;
     sentAt: string | null;
@@ -295,7 +295,9 @@ export function AdmissionConfirmedDialog({
                     : t("admin.admissions.confirm.noTuition")
                 }
               >
-                {tuitionCreated && a.tuition!.installmentCount && a.tuition!.installmentCount > 1
+                {tuitionCreated && a.tuition!.flexible
+                  ? t("admin.admissions.confirm.flexible")
+                  : tuitionCreated && a.tuition!.installmentCount && a.tuition!.installmentCount > 1
                   ? t("admin.admissions.confirm.installments", { count: a.tuition!.installmentCount })
                   : tuitionCreated
                   ? t("admin.admissions.confirm.paidInFull")

@@ -2644,5 +2644,21 @@
   "Paid by Zelle without a report (applicants without an account can't file one)? Open the application and tap Mark Zelle payment received.": "Amelipa kwa Zelle bila kuripoti (waombaji wasio na akaunti hawawezi kuripoti)? Fungua ombi kisha gusa Weka alama malipo ya Zelle yamepokelewa.",
   "Closed the payment page? Open your application again (applied without an account? use the private link in your email) and tap Pay now. The school reviews it once the fee is paid.": "Umefunga ukurasa wa malipo? Fungua ombi lako tena (uliomba bila akaunti? tumia kiungo cha faragha kilicho kwenye barua pepe yako) kisha gusa Lipa sasa. Shule hukagua ombi baada ya ada kulipwa.",
   "There's no card payment, only Zelle or the school's instructions": "Hakuna malipo kwa kadi, ni Zelle au maelekezo ya shule tu",
-  "Pay the way your application page shows, with its reference in the memo. The school marks the fee as received once the money arrives.": "Lipa kama ukurasa wa ombi lako unavyoonyesha, ukiweka kumbukumbu yake kwenye maelezo (memo). Shule huweka alama kuwa ada imepokelewa pesa zikifika."
+  "Pay the way your application page shows, with its reference in the memo. The school marks the fee as received once the money arrives.": "Lipa kama ukurasa wa ombi lako unavyoonyesha, ukiweka kumbukumbu yake kwenye maelezo (memo). Shule huweka alama kuwa ada imepokelewa pesa zikifika.",
+  "flexible": "huru",
+  "any amount": "kiasi chochote",
+  "as many payments": "malipo mengi kadri unavyotaka",
+  "Pay any amount": "Lipa kiasi chochote",
+  "If your school lets families pay as many times as they like, enter any amount from 1.00 up to what's left and tap Pay. Repeat until your balance is paid.": "Ikiwa shule yako inaruhusu familia kulipa mara nyingi kadri wanavyotaka, weka kiasi chochote kuanzia 1.00 hadi kilichobaki kisha gusa Lipa. Rudia hadi salio lako lilipwe.",
+  "Zelle and payments your school records work for any amount too.": "Zelle na malipo ambayo shule yako inarekodi pia yanakubali kiasi chochote.",
+  "Flexible payments: pay any amount, any time, until your balance is paid.": "Malipo huru: lipa kiasi chochote, wakati wowote, hadi salio lako lilipwe.",
+  "Amount to pay now": "Kiasi cha kulipa sasa",
+  "Pay $500.00": "Lipa $500.00",
+  "Fixed or flexible": "Maalum au huru",
+  "Under installments, pick A fixed number of installments (equal monthly payments) or Flexible: as many as the family wants. Flexible bills the whole amount once; families pay any amount, any time, until the balance is paid, by card, Zelle or money you record. You can add a date the whole balance is due by.": "Chini ya awamu, chagua Idadi maalum ya awamu (malipo sawa ya kila mwezi) au Huru: mara nyingi kadri familia itakavyo. Kwa huru, kiasi chote kinatozwa mara moja; familia hulipa kiasi chochote, wakati wowote, hadi salio lilipwe, kwa kadi, Zelle au malipo unayorekodi. Unaweza kuongeza tarehe ambayo salio lote linapaswa kulipwa kabla yake.",
+  "Changing a price, or switching between fixed and flexible, never bills students already enrolled again: they keep the charge they have.": "Kubadilisha bei, au kubadili kati ya maalum na huru, hakuwatozi tena wanafunzi waliokwisha kusajiliwa: wanabaki na malipo waliyonayo.",
+  "How installments work": "Jinsi awamu zinavyofanya kazi",
+  "A fixed number of installments": "Idadi maalum ya awamu",
+  "Flexible: as many as the family wants": "Huru: mara nyingi kadri familia itakavyo",
+  "On a flexible plan you see Pay any amount, any time, until your balance is paid, with the remaining balance and the date it's due by, if your school set one.": "Kwenye mpango huru utaona Lipa kiasi chochote, wakati wowote, hadi salio lako lilipwe, pamoja na salio lililobaki na tarehe ya mwisho, kama shule yako iliweka."
 }

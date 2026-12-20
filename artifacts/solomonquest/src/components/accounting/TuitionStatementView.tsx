@@ -1,8 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { FileText, Landmark } from "lucide-react";
-import { day, entryEffect, entryTitle, money, statusLabel, STATUS_STYLE, type StatementPayload } from "./shared";
+import { FileText, Landmark, Wallet } from "lucide-react";
+import { day, entryEffect, entryTitle, money, planName, statusLabel, STATUS_STYLE, type StatementPayload } from "./shared";
 import { t } from "@/i18n";
 
 /**
@@ -11,6 +11,10 @@ import { t } from "@/i18n";
  */
 export function BalanceSummary({ data, who = "your" }: { data: StatementPayload; who?: string }) {
   const st = data.statement;
+  // The next thing owed is a flexible balance: no "next payment", just what's
+  // left and its pay-by date if the school set one.
+  const nextItem = st.nextDue ? st.items.find((i) => i.id === st.nextDue!.itemId) : undefined;
+  const flexibleNext = nextItem?.flexible === true;
   return (
     <div className="space-y-3" data-testid="balance-summary">
       {st.totals.map((tot) => (
@@ -29,7 +33,16 @@ export function BalanceSummary({ data, who = "your" }: { data: StatementPayload;
       {st.totals.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Badge variant="outline" className={STATUS_STYLE[st.status]}>{statusLabel(st.status)}</Badge>
-          {st.nextDue ? (
+          {st.nextDue && flexibleNext ? (
+            <span className={st.isOverdue ? "text-destructive" : "text-muted-foreground"} data-testid="flexible-next">
+              {st.nextDue.dueDate
+                ? t(st.isOverdue ? "accounting.statement.flexibleWasDueBy" : "accounting.statement.flexibleDueBy", {
+                    amount: money(st.nextDue.amountCents, st.nextDue.currency),
+                    date: day(st.nextDue.dueDate),
+                  })
+                : t("accounting.statement.flexibleRemaining", { amount: money(st.nextDue.amountCents, st.nextDue.currency) })}
+            </span>
+          ) : st.nextDue ? (
             <span className={st.isOverdue ? "text-destructive" : "text-muted-foreground"}>
               {st.nextDue.dueDate
                 ? t(st.isOverdue ? "accounting.statement.nextPaymentWasDue" : "accounting.statement.nextPaymentDue", {
@@ -45,6 +58,42 @@ export function BalanceSummary({ data, who = "your" }: { data: StatementPayload;
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * "Pay any amount, any time, until your balance is paid", with what's left on
+ * each flexible balance. Shown when the student has one (a plan whose
+ * installments are flexible).
+ */
+export function FlexibleBalanceNote({ data, parent = false }: { data: StatementPayload; parent?: boolean }) {
+  const flex = data.statement.items.filter((i) => i.flexible);
+  if (!flex.length) return null;
+  return (
+    <Card className="border-primary/30 bg-primary/5" data-testid="flexible-balance-note">
+      <CardContent className="p-4 space-y-2">
+        <p className="text-sm font-semibold flex items-center gap-2">
+          <Wallet className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+          {t(parent ? "accounting.statement.flexibleBannerParent" : "accounting.statement.flexibleBanner")}
+        </p>
+        <ul className="space-y-1 text-sm">
+          {flex.map((i) => (
+            <li key={i.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+              <span className="min-w-0 break-words">{planName(i)}</span>
+              <span className="tabular-nums">
+                <span className="text-muted-foreground">{t("accounting.statement.remainingLabel")} </span>
+                <span className={`font-semibold ${i.remainingCents > 0 ? "" : "text-success"}`} data-testid="flexible-remaining">{money(i.remainingCents, i.currency)}</span>
+              </span>
+              {i.dueDate && i.remainingCents > 0 && (
+                <span className={`basis-full text-xs ${i.overdue ? "text-destructive" : "text-muted-foreground"}`}>
+                  {t(i.overdue ? "accounting.statement.flexibleItemWasDue" : "accounting.statement.flexibleItemDue", { date: day(i.dueDate) })}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }
 

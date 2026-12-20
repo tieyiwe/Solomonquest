@@ -11,7 +11,8 @@ export interface InstallmentRow {
   payment_id: string;
   installment_number: number;
   amount_cents: number;
-  due_date: string;
+  /** null only for a flexible charge with no "pay by" date (flexible-installments.sql). */
+  due_date: string | null;
   status: "pending";
 }
 
@@ -51,6 +52,24 @@ export interface PlanRow {
   allow_full_payment: boolean;
   allow_installments: boolean;
   installment_count: number;
+  /** 'flexible' = pay any amount, any number of times (flexible-installments.sql); missing = 'fixed'. */
+  installment_mode?: string | null;
+  /** Flexible plans only: the whole balance is due by this date (YYYY-MM-DD). */
+  balance_due_date?: string | null;
+}
+
+/** A plan whose installments are "as many as the family wants" (flexible-installments.sql). */
+export function isFlexiblePlan(plan: Pick<PlanRow, "installment_mode" | "allow_installments"> | null | undefined): boolean {
+  return !!plan && plan.installment_mode === "flexible" && plan.allow_installments !== false;
+}
+
+/**
+ * The single installment row of a flexible charge: the whole amount, due by
+ * the plan's "pay by" date, or with no due date at all (never overdue).
+ */
+export function buildFlexibleInstallmentRow(paymentId: string, amountCents: number, balanceDueDate: string | null | undefined): InstallmentRow {
+  const due = typeof balanceDueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(balanceDueDate) ? balanceDueDate : null;
+  return { payment_id: paymentId, installment_number: 1, amount_cents: amountCents, due_date: due, status: "pending" };
 }
 
 export interface TuitionRepo {
@@ -70,7 +89,7 @@ export interface TuitionRepo {
 
 export type EnsureTuitionResult =
   | { outcome: "free" }
-  | { outcome: "existing" | "created"; paymentId: string; amountCents: number; currency: string; installmentCount: number }
+  | { outcome: "existing" | "created"; paymentId: string; amountCents: number; currency: string; installmentCount: number; flexible?: boolean }
   | { outcome: "error"; message: string };
 
 /**
@@ -131,9 +150,17 @@ async function ensurePlanTuitionPaymentLocked(
   const plan = args.plan;
 
   const currency = (plan.currency || "usd").toLowerCase();
-  const method: "full" | "installments" = plan.allow_full_payment || !plan.allow_installments ? "full" : "installments";
+  // Flexible: one charge for the whole amount, paid in any amounts. Fixed
+  // plans are billed exactly as before.
+  const flexible = isFlexiblePlan(plan);
+  const method: "full" | "installments" | "flexible" = flexible
+    ? "flexible"
+    : plan.allow_full_payment || !plan.allow_installments ? "full" : "installments";
   const installmentCount = method === "installments" ? Math.max(2, plan.installment_count || 2) : 1;
 
+  // A student already billed for this plan (or this program / course under
+  // an earlier plan, or before the plan switched between fixed and flexible)
+  // keeps that charge: never a second one.
   const existing = await repo.findPayment(args.studentId, plan.id, { programId: plan.program_id, courseId: plan.course_id });
   if (existing) {
     return {
@@ -167,7 +194,10 @@ async function ensurePlanTuitionPaymentLocked(
     return { outcome: "error", message: "Failed to create the tuition record" };
   }
 
-  const ok = await repo.insertInstallments(buildInstallmentRows(payment.id, plan.amount_cents, installmentCount, args.now));
+  const rows = flexible
+    ? [buildFlexibleInstallmentRow(payment.id, plan.amount_cents, plan.balance_due_date)]
+    : buildInstallmentRows(payment.id, plan.amount_cents, installmentCount, args.now);
+  const ok = await repo.insertInstallments(rows);
   if (!ok) {
     // No transaction spans the two inserts; without this an orphan payment
     // with no installments would read as "already paid".
@@ -175,5 +205,5 @@ async function ensurePlanTuitionPaymentLocked(
     return { outcome: "error", message: "Failed to create the tuition installments" };
   }
 
-  return { outcome: "created", paymentId: payment.id, amountCents: plan.amount_cents, currency, installmentCount };
+  return { outcome: "created", paymentId: payment.id, amountCents: plan.amount_cents, currency, installmentCount, ...(flexible ? { flexible: true } : {}) };
 }

@@ -120,6 +120,8 @@ export interface StatementItem {
   planLabel: string;
   /** 'registration' = the one-time registration fee (newer servers). */
   chargeKind?: "tuition" | "registration";
+  /** A flexible balance: pay any amount, any time, until it's paid (newer servers). */
+  flexible?: boolean;
   amountCents: number;
   currency: string;
   dueDate: string | null;

@@ -114,7 +114,13 @@
       "failed": "failed",
       "refunded": "refunded",
       "waived": "waived"
-    }
+    },
+    "flexiblePlan": "Flexible payments: pay any amount, any time, until your balance is paid.",
+    "remainingBalance": "Remaining balance",
+    "flexibleDueBy": "Whole balance due by {{date}}",
+    "flexibleWasDueBy": "Whole balance was due by {{date}} (overdue)",
+    "flexibleAmountLabel": "Amount to pay now",
+    "flexibleAmountRange": "Any amount from {{min}} to {{max}}."
   },
   "quiz": {
     "true": "True",

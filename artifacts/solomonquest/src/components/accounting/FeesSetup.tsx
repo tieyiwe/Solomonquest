@@ -14,7 +14,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState } from "@/components/common/States";
 import { CURRENCIES } from "@/lib/admissions";
-import { apiJson, money, toCents } from "./shared";
+import { apiJson, day, money, toCents } from "./shared";
+import { InstallmentChoice, installmentFields, MAX_INSTALLMENTS, type InstallmentMode } from "./InstallmentChoice";
 import { t } from "@/i18n";
 
 /**
@@ -31,6 +32,9 @@ export interface PricePlan {
   allowFullPayment: boolean;
   allowInstallments: boolean;
   installmentCount: number;
+  /** "flexible": any amount, any time (older servers don't send it: fixed). */
+  installmentMode?: InstallmentMode;
+  balanceDueDate?: string | null;
   pricingNote: string | null;
 }
 interface Fee {
@@ -70,6 +74,12 @@ export const pricingKey = (schoolId: string) => ["tuition-pricing", schoolId];
 
 function planSummary(plan: PricePlan | null): { price: string; terms: string } {
   if (!plan || plan.amountCents <= 0) return { price: t("accounting.fees.free"), terms: "" };
+  if (plan.allowInstallments && plan.installmentMode === "flexible") {
+    return {
+      price: money(plan.amountCents, plan.currency),
+      terms: plan.balanceDueDate ? t("accounting.fees.flexibleTermsDue", { date: day(plan.balanceDueDate) }) : t("accounting.fees.flexibleTerms"),
+    };
+  }
   const terms = [
     plan.allowFullPayment ? t("accounting.fees.fullPayment") : null,
     plan.allowInstallments ? t("accounting.fees.installmentsN", { count: plan.installmentCount }) : null,
@@ -358,6 +368,10 @@ function PriceDialog({ row, data, onClose, onSaved }: { row: Row; data: PricingR
   const [allowFull, setAllowFull] = useState(plan ? plan.allowFullPayment : true);
   const [allowInst, setAllowInst] = useState(plan ? plan.allowInstallments : false);
   const [instCount, setInstCount] = useState(String(Math.max(2, plan?.installmentCount ?? 2)));
+  const [instMode, setInstMode] = useState<InstallmentMode>(plan?.installmentMode === "flexible" ? "flexible" : "fixed");
+  const [dueDate, setDueDate] = useState(plan?.balanceDueDate ?? "");
+  // Flexible includes paying it all at once.
+  const flexible = allowInst && instMode === "flexible";
   const [note, setNote] = useState(plan?.pricingNote ?? "");
   const own = row.item.registrationFee;
   const [regMode, setRegMode] = useState<"default" | "custom">(own ? "custom" : "default");
@@ -375,6 +389,10 @@ function PriceDialog({ row, data, onClose, onSaved }: { row: Row; data: PricingR
       }
       if (!allowFull && !allowInst) {
         toast.error(t("accounting.fees.enableOption"));
+        return;
+      }
+      if (!flexible && allowInst && parseInt(instCount, 10) > MAX_INSTALLMENTS) {
+        toast.error(t("accounting.fees.badInstallmentCount", { max: MAX_INSTALLMENTS }));
         return;
       }
       cents = c;
@@ -396,8 +414,8 @@ function PriceDialog({ row, data, onClose, onSaved }: { row: Row; data: PricingR
           method: "POST",
           body: JSON.stringify(
             paid
-              ? { ...scope, amountCents: cents, currency, pricingNote: note.trim() || null, allowFullPayment: allowFull, allowInstallments: allowInst, installmentCount: Math.max(2, parseInt(instCount, 10) || 2) }
-              : { ...scope, amountCents: 0, currency, pricingNote: null, allowFullPayment: true, allowInstallments: false, installmentCount: 1 }
+              ? { ...scope, amountCents: cents, currency, pricingNote: note.trim() || null, allowFullPayment: allowFull || flexible, allowInstallments: allowInst, ...installmentFields(allowInst, instMode, instCount, dueDate) }
+              : { ...scope, amountCents: 0, currency, pricingNote: null, allowFullPayment: true, allowInstallments: false, installmentCount: 1, installmentMode: "fixed", balanceDueDate: null }
           ),
         });
       }
@@ -465,7 +483,7 @@ function PriceDialog({ row, data, onClose, onSaved }: { row: Row; data: PricingR
                     <p className="text-sm font-medium">{t("accounting.fees.allowFull")}</p>
                     <p className="text-xs text-muted-foreground">{t("accounting.fees.allowFullHint")}</p>
                   </div>
-                  <Switch checked={allowFull} onCheckedChange={setAllowFull} aria-label={t("accounting.fees.allowFull")} />
+                  <Switch checked={allowFull || flexible} disabled={flexible} onCheckedChange={setAllowFull} aria-label={t("accounting.fees.allowFull")} />
                 </div>
                 <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
                   <div className="min-w-0">
@@ -475,10 +493,15 @@ function PriceDialog({ row, data, onClose, onSaved }: { row: Row; data: PricingR
                   <Switch checked={allowInst} onCheckedChange={setAllowInst} aria-label={t("accounting.fees.allowInstallments")} />
                 </div>
                 {allowInst && (
-                  <div className="space-y-1.5 pl-3 border-l-2">
-                    <Label htmlFor="fees-price-count">{t("accounting.fees.installmentCount")}</Label>
-                    <Input id="fees-price-count" type="number" min="2" max="24" value={instCount} onChange={(e) => setInstCount(e.target.value)} className="max-w-[120px]" />
-                  </div>
+                  <InstallmentChoice
+                    idPrefix="fees-price"
+                    mode={instMode}
+                    onModeChange={setInstMode}
+                    count={instCount}
+                    onCountChange={setInstCount}
+                    dueDate={dueDate}
+                    onDueDateChange={setDueDate}
+                  />
                 )}
                 <div className="space-y-1.5">
                   <Label htmlFor="fees-price-note">{t("accounting.fees.note")}</Label>

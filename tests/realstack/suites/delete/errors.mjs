@@ -45,7 +45,7 @@ const ctx = await makeCtx({ name: "delete-errors", seedObject: () => ({
     ],
     tuition_plans: [{ id: "planA", school_id: "sA", course_id: "cA", amount_cents: 1000, currency: "usd" }],
     tuition_payments: [{ id: "payA", school_id: "sA", student_id: "stuA", tuition_plan_id: "planA", payment_method: "full", amount_cents: 1000, currency: "usd", status: "pending" }],
-    tuition_installments: [{ id: "inst1", payment_id: "payA", installment_number: 1, status: "pending", amount_cents: 1000 }],
+    tuition_installments: [{ id: "inst1", payment_id: "payA", installment_number: 1, status: "pending", amount_cents: 1000, due_date: "2026-12-01" }],
     assignments: [{ id: "draftA", course_id: "cA", is_published: false, title: "Draft" }],
     course_enrollments: [{ course_id: "cA", student_id: "stuA", status: "active" }],
     internal_messages: [],

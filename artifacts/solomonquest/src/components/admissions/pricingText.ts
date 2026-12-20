@@ -12,6 +12,7 @@ export function priceText(price: ProgramPrice | null | undefined): string {
 }
 
 export function installmentText(price: ProgramPrice | null | undefined): string | null {
+  if (price && price.amountCents > 0 && price.allowInstallments && price.installmentMode === "flexible") return t("schoolSite.pricing.flexible");
   if (!price || !(price.amountCents > 0) || !price.allowInstallments || price.installmentCount < 2) return null;
   const each = formatMoneyCents(Math.ceil(price.amountCents / price.installmentCount), price.currency);
   const n = price.installmentCount;

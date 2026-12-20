@@ -3,16 +3,47 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { getStripe, isStripeConfigured } from "../lib/stripe";
 import { requireSchoolFeature } from "../lib/featureFlags";
-import { buildInstallmentRows } from "../lib/programTuition";
+import { buildFlexibleInstallmentRow, buildInstallmentRows, isFlexiblePlan } from "../lib/programTuition";
 import { isSupportedCurrency } from "../lib/admissions";
 import { recordInstallmentPayment, remainingForInstallment } from "../lib/tuitionLedgerHooks";
-import { hasChargeKind, loadStudentLedgers } from "../lib/tuitionLedger";
+import { hasChargeKind, hasFlexibleInstallments, loadStudentLedgers } from "../lib/tuitionLedger";
+import { formatMoney } from "../lib/tuitionLedgerCore";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
+// Prices, the school-wide charge list and "Mark paid" are accounting: school
+// admins (and super admin) only, like every Accounting route. Teachers used
+// to pass here too, although no teacher screen uses these routes: a teacher
+// could change their school's prices, list every student's tuition, and mark
+// a student's tuition paid (a manual payment in the books).
 function canManageTuition(role: string | undefined): boolean {
-  return role === "admin" || role === "super_admin" || role === "teacher";
+  return role === "admin" || role === "super_admin";
+}
+
+/** Largest number of fixed installments a plan may have (monthly: 10 years). */
+const MAX_INSTALLMENTS = 120;
+/** Smallest card payment toward a flexible balance (or the rest, when less is left). */
+const MIN_FLEXIBLE_CARD_CENTS = 100;
+
+/**
+ * The live program a course belongs to (same school, not being deleted), or
+ * null for a stand-alone course. Its tuition is the program's: a price of
+ * its own would never be charged on enrolment (lib/enrollment.ts) and, where
+ * a student could still start it, would bill them on top of the program.
+ */
+async function liveProgramOfCourse(courseId: string, schoolId: string): Promise<string | null> {
+  const { data: course } = await supabaseAdmin.from("courses").select("program_id, school_id").eq("id", courseId).maybeSingle();
+  const programId = (course?.program_id as string | null | undefined) ?? null;
+  if (!course || course.school_id !== schoolId || !programId) return null;
+  let { data: program, error } = await supabaseAdmin.from("programs").select("id, school_id, deleted_at").eq("id", programId).maybeSingle();
+  // program-soft-delete.sql not run yet: no deleted_at column.
+  if (error && /deleted_at/.test(error.message ?? "")) {
+    ({ data: program } = await supabaseAdmin.from("programs").select("id, school_id").eq("id", programId).maybeSingle());
+  }
+  const row = program as { id: string; school_id: string; deleted_at?: string | null } | null;
+  if (!row || row.school_id !== schoolId || row.deleted_at) return null;
+  return row.id;
 }
 
 function mapPlan(p: Record<string, unknown>) {
@@ -26,6 +57,9 @@ function mapPlan(p: Record<string, unknown>) {
     allowFullPayment: p.allow_full_payment,
     allowInstallments: p.allow_installments,
     installmentCount: p.installment_count,
+    // Before flexible-installments.sql every plan is fixed.
+    installmentMode: p.installment_mode === "flexible" ? "flexible" : "fixed",
+    balanceDueDate: (p.balance_due_date as string | null | undefined) ?? null,
     pricingNote: p.pricing_note ?? null,
     createdAt: p.created_at,
   };
@@ -34,6 +68,11 @@ function mapPlan(p: Record<string, unknown>) {
 // ─── GET /tuition-plans?courseId=&programId= ─────────────────────────────────
 router.get("/tuition-plans", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const { courseId, programId } = req.query as { courseId?: string; programId?: string };
+  // No school, no prices.
+  if (!req.schoolId) {
+    res.json([]);
+    return;
+  }
 
   let query = supabaseAdmin.from("tuition_plans").select("*").eq("school_id", req.schoolId ?? "");
   if (courseId) query = query.eq("course_id", courseId);
@@ -55,7 +94,7 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
     return;
   }
 
-  const { courseId, programId, amountCents, allowFullPayment, allowInstallments, installmentCount, currency, pricingNote } = req.body as {
+  const { courseId, programId, amountCents, allowFullPayment, allowInstallments, installmentCount, currency, pricingNote, installmentMode, balanceDueDate } = req.body as {
     courseId?: string;
     programId?: string;
     amountCents?: number;
@@ -64,6 +103,10 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
     installmentCount?: number;
     currency?: string;
     pricingNote?: string | null;
+    /** "fixed" (default: a set number of equal monthly payments) or "flexible" (any amounts, any number of times). */
+    installmentMode?: string;
+    /** Flexible only: optional "pay the whole balance by" date (YYYY-MM-DD). */
+    balanceDueDate?: string | null;
   };
 
   if ((!courseId && !programId) || (courseId && programId)) {
@@ -90,6 +133,37 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
     res.status(400).json({ error: "Pricing note must be 200 characters or fewer" });
     return;
   }
+  if (installmentMode !== undefined && installmentMode !== "fixed" && installmentMode !== "flexible") {
+    res.status(400).json({ error: "installmentMode must be fixed or flexible" });
+    return;
+  }
+  const flexible = installmentMode === "flexible";
+  if (flexible && !allowInstallments) {
+    res.status(400).json({ error: "Flexible payments are a kind of installments: turn installments on.", code: "flexible_needs_installments" });
+    return;
+  }
+  // A fixed count is a whole number (fewer than 2 still becomes 2, as before);
+  // a huge one would create that many rows for every student billed.
+  if (allowInstallments && !flexible && installmentCount !== undefined && installmentCount !== null) {
+    if (typeof installmentCount !== "number" || !Number.isInteger(installmentCount) || installmentCount > MAX_INSTALLMENTS) {
+      res.status(400).json({ error: `The number of installments must be a whole number from 2 to ${MAX_INSTALLMENTS}.`, code: "installment_count" });
+      return;
+    }
+  }
+  let dueBy: string | null = null;
+  if (balanceDueDate !== undefined && balanceDueDate !== null && balanceDueDate !== "") {
+    if (!flexible) {
+      res.status(400).json({ error: "A pay-by date is only for flexible installments.", code: "due_date_fixed" });
+      return;
+    }
+    // A real calendar day (Date.parse would roll 2027-02-30 over to March).
+    const realDay = typeof balanceDueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(balanceDueDate) && !Number.isNaN(Date.parse(balanceDueDate)) && new Date(`${balanceDueDate}T00:00:00Z`).toISOString().slice(0, 10) === balanceDueDate;
+    if (!realDay || balanceDueDate < "2000-01-01" || balanceDueDate > "2100-12-31") {
+      res.status(400).json({ error: "The pay-by date must be a date (YYYY-MM-DD).", code: "due_date_invalid" });
+      return;
+    }
+    dueBy = balanceDueDate;
+  }
 
   const scopeColumn = courseId ? "course_id" : "program_id";
   const scopeId = courseId ?? programId;
@@ -109,6 +183,18 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
     return;
   }
 
+  // School > program > course: a price saved on a course inside a program is
+  // kept (as it always was) but never charged: enrolment bills the program
+  // (lib/enrollment.ts) and POST /tuition-payments refuses it. The course
+  // editor no longer offers one (it explains the program's price is used).
+
+  // installment_mode / balance_due_date exist once flexible-installments.sql has run.
+  const modeColumns = await hasFlexibleInstallments();
+  if (flexible && !modeColumns) {
+    res.status(503).json({ error: "Run flexible-installments.sql in the Supabase SQL editor first.", code: "migration_required" });
+    return;
+  }
+
   const { data: existing } = await supabaseAdmin
     .from("tuition_plans")
     .select("id")
@@ -121,12 +207,19 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
     course_id: courseId ?? null,
     program_id: programId ?? null,
     amount_cents: amountCents,
-    allow_full_payment: allowFullPayment ?? true,
+    // Flexible includes paying it all at once, and has no fixed count.
+    allow_full_payment: flexible ? true : allowFullPayment ?? true,
     allow_installments: allowInstallments ?? false,
-    installment_count: allowInstallments ? Math.max(2, installmentCount ?? 2) : 1,
+    installment_count: flexible ? 1 : allowInstallments ? Math.max(2, installmentCount ?? 2) : 1,
     created_by: req.userId,
     updated_at: new Date().toISOString(),
   };
+  // Saving a plan replaces it in place (same id): students already billed
+  // keep their charge and schedule, whichever mode they were billed under.
+  if (modeColumns) {
+    row.installment_mode = flexible ? "flexible" : "fixed";
+    row.balance_due_date = flexible ? dueBy : null;
+  }
   // Only sent when the caller set them, so older clients (course tuition
   // dialog) keep working on a database without the pricing_note column.
   if (currency !== undefined) row.currency = currency.toLowerCase();
@@ -182,10 +275,10 @@ function mapPayment(p: Record<string, unknown>, installments: Record<string, unk
 // only records intent so the flow can be tested end-to-end before a real
 // payment processor and the "must pay to enroll" condition are turned on.
 router.post("/tuition-payments", requireAuth, requireSchoolFeature("tuition"), async (req: AuthenticatedRequest, res): Promise<void> => {
-  const { tuitionPlanId, paymentMethod } = req.body as { tuitionPlanId?: string; paymentMethod?: "full" | "installments" };
+  const { tuitionPlanId, paymentMethod } = req.body as { tuitionPlanId?: string; paymentMethod?: "full" | "installments" | "flexible" };
 
-  if (!tuitionPlanId || (paymentMethod !== "full" && paymentMethod !== "installments")) {
-    res.status(400).json({ error: "tuitionPlanId and paymentMethod ('full' or 'installments') are required" });
+  if (!tuitionPlanId || (paymentMethod !== "full" && paymentMethod !== "installments" && paymentMethod !== "flexible")) {
+    res.status(400).json({ error: "tuitionPlanId and paymentMethod ('full', 'installments' or 'flexible') are required" });
     return;
   }
 
@@ -207,16 +300,30 @@ router.post("/tuition-payments", requireAuth, requireSchoolFeature("tuition"), a
     res.status(403).json({ error: "This tuition plan does not belong to your school" });
     return;
   }
-  if (paymentMethod === "full" && !plan.allow_full_payment) {
+  // A course inside a program is billed the program's tuition: a price left
+  // on the course itself must not become a second charge.
+  if (plan.course_id && (await liveProgramOfCourse(plan.course_id as string, plan.school_id as string))) {
+    res.status(400).json({ error: "This course is part of a program: its tuition is the program's.", code: "program_course" });
+    return;
+  }
+  // A flexible plan is always one charge for the whole amount, paid in any
+  // amounts (paying it all at once included), whichever option was picked.
+  const flexible = isFlexiblePlan(plan as { installment_mode?: string | null; allow_installments: boolean });
+  if (paymentMethod === "flexible" && !flexible) {
+    res.status(400).json({ error: "Flexible payment is not offered for this plan" });
+    return;
+  }
+  if (!flexible && paymentMethod === "full" && !plan.allow_full_payment) {
     res.status(400).json({ error: "Full payment is not offered for this plan" });
     return;
   }
-  if (paymentMethod === "installments" && !plan.allow_installments) {
+  if (!flexible && paymentMethod === "installments" && !plan.allow_installments) {
     res.status(400).json({ error: "Installment payment is not offered for this plan" });
     return;
   }
 
-  const installmentCount = paymentMethod === "installments" ? plan.installment_count : 1;
+  const method = flexible ? "flexible" : paymentMethod;
+  const installmentCount = method === "installments" ? plan.installment_count : 1;
 
   // Idempotent per (student, plan): the apply page only remembers the
   // payment it created in React state, so a reload (which is exactly what
@@ -255,7 +362,7 @@ router.post("/tuition-payments", requireAuth, requireSchoolFeature("tuition"), a
       program_id: plan.program_id,
       amount_cents: plan.amount_cents,
       currency: plan.currency,
-      payment_method: paymentMethod,
+      payment_method: method,
       installment_count: installmentCount,
       status: "pending",
       provider: "manual",
@@ -270,7 +377,9 @@ router.post("/tuition-payments", requireAuth, requireSchoolFeature("tuition"), a
 
   // Even split, remainder on the last one, due monthly from today (UTC,
   // day-of-month clamped) -- see buildInstallmentRows.
-  const installmentRows = buildInstallmentRows(payment.id as string, plan.amount_cents as number, installmentCount);
+  const installmentRows = flexible
+    ? [buildFlexibleInstallmentRow(payment.id as string, plan.amount_cents as number, plan.balance_due_date as string | null | undefined)]
+    : buildInstallmentRows(payment.id as string, plan.amount_cents as number, installmentCount);
 
   const { data: installments, error: installmentsError } = await supabaseAdmin
     .from("tuition_installments")
@@ -405,7 +514,9 @@ router.post(
 // ─── POST /tuition-payments/:id/checkout-session — real Stripe checkout ────
 // Creates a Stripe Checkout Session for the next unpaid installment (or the
 // full amount, for a one-shot payment) and returns its URL for the client
-// to redirect to. The actual "mark as paid" happens in the webhook handler
+// to redirect to. A flexible charge takes { amountCents }: any amount from
+// 1.00 (or what's left, when less) up to the remaining balance; without it,
+// the whole remaining balance. The actual "mark as paid" happens in the webhook handler
 // once Stripe confirms the payment — this route only starts the session.
 // Returns 503 with a clear message if Stripe isn't connected yet, so the
 // frontend can fall back to (or just disable) real checkout until it is,
@@ -451,7 +562,10 @@ router.post(
       return;
     }
 
-    const nextUnpaid = (installments ?? []).find((i) => i.status !== "paid");
+    // A flexible charge has one installment row for the whole amount; its
+    // stored status is only a hint (the ledger decides what's left below).
+    const flexible = payment.payment_method === "flexible";
+    const nextUnpaid = flexible ? (installments ?? [])[0] : (installments ?? []).find((i) => i.status !== "paid");
     if (!nextUnpaid) {
       res.status(400).json({ error: "Already fully paid" });
       return;
@@ -483,8 +597,30 @@ router.post(
       nextUnpaid.amount_cents as number
     );
     if (amountDue <= 0) {
-      res.status(400).json({ error: "This installment is already covered." });
+      res.status(400).json({ error: flexible ? "This balance is already paid." : "This installment is already covered." });
       return;
+    }
+    let chargeCents = amountDue;
+    if (flexible) {
+      const raw = (req.body as { amountCents?: unknown } | undefined)?.amountCents;
+      if (raw !== undefined && raw !== null && raw !== "") {
+        const n = Number(raw);
+        const cur = (payment.currency as string) || "usd";
+        if (!Number.isInteger(n) || n <= 0) {
+          res.status(400).json({ error: "Enter the amount you want to pay.", code: "invalid_amount" });
+          return;
+        }
+        const min = Math.min(MIN_FLEXIBLE_CARD_CENTS, amountDue);
+        if (n < min) {
+          res.status(400).json({ error: `Pay at least ${formatMoney(min, cur)}.`, code: "too_small", minCents: min });
+          return;
+        }
+        if (n > amountDue) {
+          res.status(400).json({ error: `That's more than the remaining balance of ${formatMoney(amountDue, cur)}.`, code: "over_balance", remainingCents: amountDue });
+          return;
+        }
+        chargeCents = n;
+      }
     }
 
     const appUrl = process.env.APP_URL ?? "";
@@ -513,7 +649,7 @@ router.post(
                       ? `Tuition installment ${nextUnpaid.installment_number} of ${payment.installment_count}`
                       : "Tuition payment",
                 },
-                unit_amount: amountDue,
+                unit_amount: chargeCents,
               },
               quantity: 1,
             },
@@ -522,6 +658,7 @@ router.post(
           metadata: {
             tuition_payment_id: payment.id as string,
             tuition_installment_id: nextUnpaid.id as string,
+            ...(flexible ? { tuition_flexible: "true" } : {}),
           },
           success_url: `${appUrl}${returnPath}?checkout=success`,
           cancel_url: `${appUrl}${returnPath}?checkout=cancelled`,

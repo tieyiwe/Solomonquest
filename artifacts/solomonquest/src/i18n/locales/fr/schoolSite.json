@@ -22,7 +22,8 @@
     "orInstallments_one": "ou {{count}} versement d'environ {{amount}}",
     "orInstallments_other": "ou {{count}} versements d'environ {{amount}}",
     "installments_one": "{{count}} versement d'environ {{amount}}",
-    "installments_other": "{{count}} versements d'environ {{amount}}"
+    "installments_other": "{{count}} versements d'environ {{amount}}",
+    "flexible": "Payez en une fois ou en plusieurs montants, à tout moment, jusqu'au solde"
   },
   "apply": {
     "steps": {
@@ -46,7 +47,8 @@
       "alreadyPaid": "Ces frais sont déjà entièrement payés",
       "payFailed": "Le paiement a échoué",
       "paidTest": "Paiement effectué (mode test)",
-      "installmentPaidTest": "Versement payé (mode test)"
+      "installmentPaidTest": "Versement payé (mode test)",
+      "partlyPaid": "Payé en partie"
     },
     "enterField": "Saisissez : {{field}}",
     "selectOption": "Choisissez une option",

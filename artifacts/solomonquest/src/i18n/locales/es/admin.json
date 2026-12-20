@@ -256,7 +256,8 @@
       "shareInstead": "Hasta que salga el correo, puedes copiar el enlace de acceso y enviarlo por mensaje.",
       "done": "Listo",
       "showSummary": "Resumen de la admisión",
-      "summaryFailed": "No se pudo cargar el resumen de la admisión"
+      "summaryFailed": "No se pudo cargar el resumen de la admisión",
+      "flexible": "Flexible: cualquier importe, en cualquier momento, hasta saldarlo"
     },
     "answers": "Respuestas de la solicitud",
     "applicantMessage": "Mensaje del solicitante",
@@ -935,7 +936,11 @@
     "chooseProgram": "Elige un programa",
     "noProgramsYet": "Todavía no tienes programas.",
     "createProgramFirst": "Crea un programa primero",
-    "standaloneHint": "Define la matrícula de este curso en Colegiaturas → Precios. Los estudiantes se inscriben solo en este curso."
+    "standaloneHint": "Define la matrícula de este curso en Colegiaturas → Precios. Los estudiantes se inscriben solo en este curso.",
+    "tuitionFromProgram": "Este curso forma parte del programa {{program}}. A sus estudiantes se les cobra una vez la matrícula del programa, así que el curso no tiene precio propio.",
+    "tuitionFromProgramUnnamed": "Este curso forma parte de un programa. A sus estudiantes se les cobra una vez la matrícula del programa, así que el curso no tiene precio propio.",
+    "ownPriceUnused": "Antes se guardó un precio de {{amount}} en este curso. No se cobra: los estudiantes pagan la matrícula del programa.",
+    "setProgramPrice": "Fijar el precio del programa"
   },
   "danger": {
     "areYouSure": "¿Está completamente seguro?",

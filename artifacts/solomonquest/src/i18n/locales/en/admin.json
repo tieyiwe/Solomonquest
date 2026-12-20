@@ -256,7 +256,8 @@
       "shareInstead": "Until the email goes out, you can copy the sign-in link and share it by message.",
       "done": "Done",
       "showSummary": "Admission summary",
-      "summaryFailed": "Couldn't load the admission summary"
+      "summaryFailed": "Couldn't load the admission summary",
+      "flexible": "Flexible: any amount, any time, until it's paid"
     },
     "answers": "Application answers",
     "applicantMessage": "Message from the applicant",
@@ -935,7 +936,11 @@
     "chooseProgram": "Choose a program",
     "noProgramsYet": "You don't have any programs yet.",
     "createProgramFirst": "Create a program first",
-    "standaloneHint": "Set this course's tuition in Tuition → Prices. Students enrol in this course only."
+    "standaloneHint": "Set this course's tuition in Tuition → Prices. Students enrol in this course only.",
+    "tuitionFromProgram": "This course is part of the program {{program}}. Its students are charged the program's tuition once, so the course has no price of its own.",
+    "tuitionFromProgramUnnamed": "This course is part of a program. Its students are charged the program's tuition once, so the course has no price of its own.",
+    "ownPriceUnused": "A price of {{amount}} was saved on this course earlier. It is not charged: students pay the program's tuition.",
+    "setProgramPrice": "Set the program's price"
   },
   "danger": {
     "areYouSure": "Are you absolutely sure?",

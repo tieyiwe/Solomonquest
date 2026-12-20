@@ -22,7 +22,8 @@
     "orInstallments_one": "au awamu {{count}} ya takriban {{amount}}",
     "orInstallments_other": "au awamu {{count}} za takriban {{amount}}",
     "installments_one": "Awamu {{count}} ya takriban {{amount}}",
-    "installments_other": "Awamu {{count}} za takriban {{amount}}"
+    "installments_other": "Awamu {{count}} za takriban {{amount}}",
+    "flexible": "Lipa yote au kwa kiasi chochote, wakati wowote, hadi ilipwe"
   },
   "apply": {
     "steps": {
@@ -46,7 +47,8 @@
       "alreadyPaid": "Ada hii tayari imelipwa yote",
       "payFailed": "Malipo yameshindikana",
       "paidTest": "Malipo yamekamilika (hali ya majaribio)",
-      "installmentPaidTest": "Awamu imelipwa (hali ya majaribio)"
+      "installmentPaidTest": "Awamu imelipwa (hali ya majaribio)",
+      "partlyPaid": "Imelipwa sehemu"
     },
     "enterField": "Weka {{field}}",
     "selectOption": "Chagua chaguo",

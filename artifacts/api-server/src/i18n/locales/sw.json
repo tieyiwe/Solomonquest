@@ -226,7 +226,10 @@
       "note_line": "Ujumbe kutoka {{school}}: {{note}}",
       "how_to_pay_colon": "Jinsi ya kulipa:",
       "already_paid": "Ikiwa tayari umelipa, asante, na tafadhali puuza kikumbusho hiki; malipo yanaweza kuchukua muda kidogo kuonekana.",
-      "your_student": "mwanafunzi wako"
+      "your_student": "mwanafunzi wako",
+      "flexible_any_time": "Unaweza kulipa kiasi chochote, wakati wowote, hadi salio lilipwe.",
+      "flexible_due": "Unaweza kulipa kiasi chochote, wakati wowote; salio lote la {{amount}} linapaswa kulipwa kabla ya {{date}}.",
+      "flexible_was_due": "Unaweza kulipa kiasi chochote, wakati wowote; salio lote la {{amount}} lilipaswa kulipwa kabla ya {{date}}."
     },
     "receipt": {
       "title_payment": "Risiti ya malipo {{number}}",
@@ -260,7 +263,8 @@
       "online": "Mtandaoni (kadi)",
       "other": "Nyingine",
       "zelle": "Zelle"
-    }
+    },
+    "flexible_line": "Lipa kiasi chochote, wakati wowote"
   },
   "admission": {
     "subject": "Hongera! Umekubaliwa kujiunga na {{school}}",
@@ -317,7 +321,8 @@
         "description": "Tumia kitufe kilicho kwenye barua pepe hii kuchagua nenosiri lako. Kisha utaona kozi zako, ratiba na matangazo."
       }
     },
-    "term_value": "{{term}}, kuanzia {{date}}"
+    "term_value": "{{term}}, kuanzia {{date}}",
+    "flexible": "(lipa kiasi chochote, wakati wowote, hadi ilipwe)"
   },
   "digest": {
     "period": {

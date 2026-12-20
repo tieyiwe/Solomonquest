@@ -22,7 +22,8 @@
     "orInstallments_one": "ou {{count}} parcela de cerca de {{amount}}",
     "orInstallments_other": "ou {{count}} parcelas de cerca de {{amount}}",
     "installments_one": "{{count}} parcela de cerca de {{amount}}",
-    "installments_other": "{{count}} parcelas de cerca de {{amount}}"
+    "installments_other": "{{count}} parcelas de cerca de {{amount}}",
+    "flexible": "Pague à vista ou em quaisquer valores, a qualquer momento, até quitar"
   },
   "apply": {
     "steps": {
@@ -46,7 +47,8 @@
       "alreadyPaid": "Esta mensalidade já está totalmente paga",
       "payFailed": "O pagamento falhou",
       "paidTest": "Pagamento concluído (modo de teste)",
-      "installmentPaidTest": "Parcela paga (modo de teste)"
+      "installmentPaidTest": "Parcela paga (modo de teste)",
+      "partlyPaid": "Parcialmente pago"
     },
     "enterField": "Informe {{field}}",
     "selectOption": "Selecione uma opção",

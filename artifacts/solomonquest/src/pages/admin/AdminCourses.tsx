@@ -78,6 +78,8 @@ import type { Course } from "@workspace/api-client-react";
 import { generateSemesterOptions, CUSTOM_SEMESTER_VALUE } from "@/lib/semesters";
 import { LoadingRows } from "@/components/common/States";
 import { Rich } from "@/components/accounting/Rich";
+import { InstallmentChoice, installmentFields, MAX_INSTALLMENTS, type InstallmentMode } from "@/components/accounting/InstallmentChoice";
+import { money } from "@/components/accounting/shared";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
 import { BackLink } from "@/components/layout/BackLink";
@@ -149,19 +151,32 @@ async function apiFetch(path: string, options: RequestInit = {}) {
 interface TuitionPlan {
   id: string;
   amountCents: number;
+  currency?: string | null;
   allowFullPayment: boolean;
   allowInstallments: boolean;
   installmentCount: number;
+  installmentMode?: InstallmentMode;
+  balanceDueDate?: string | null;
 }
 
-function TuitionTab({ courseId }: { courseId: string }) {
+/**
+ * A stand-alone course's own price. A course inside a program has none: its
+ * students are charged the program's tuition once (school > program >
+ * course), so for those this only explains where the price is set, and
+ * mentions an old price saved on the course that is not charged.
+ */
+function TuitionTab({ courseId, programId, programName }: { courseId: string; programId?: string | null; programName?: string | null }) {
   const [amount, setAmount] = useState("");
   const [allowFull, setAllowFull] = useState(true);
   const [allowInstallments, setAllowInstallments] = useState(false);
   const [installmentCount, setInstallmentCount] = useState("2");
+  const [installmentMode, setInstallmentMode] = useState<InstallmentMode>("fixed");
+  const [dueDate, setDueDate] = useState("");
+  const [existingPlan, setExistingPlan] = useState<TuitionPlan | null>(null);
   const [existingPlanId, setExistingPlanId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const flexible = allowInstallments && installmentMode === "flexible";
 
   useEffect(() => {
     apiFetch(`/api/tuition-plans?courseId=${courseId}`)
@@ -169,11 +184,14 @@ function TuitionTab({ courseId }: { courseId: string }) {
       .then((plans: TuitionPlan[]) => {
         const plan = plans?.[0];
         if (plan) {
+          setExistingPlan(plan);
           setExistingPlanId(plan.id);
           setAmount((plan.amountCents / 100).toFixed(2));
           setAllowFull(plan.allowFullPayment);
           setAllowInstallments(plan.allowInstallments);
-          setInstallmentCount(String(plan.installmentCount));
+          setInstallmentCount(String(Math.max(2, plan.installmentCount)));
+          setInstallmentMode(plan.installmentMode === "flexible" ? "flexible" : "fixed");
+          setDueDate(plan.balanceDueDate ?? "");
         }
       })
       .catch(() => {})
@@ -189,6 +207,10 @@ function TuitionTab({ courseId }: { courseId: string }) {
       toast.error(t("admin.courses.enableOption"));
       return;
     }
+    if (!flexible && allowInstallments && parseInt(installmentCount, 10) > MAX_INSTALLMENTS) {
+      toast.error(t("accounting.fees.badInstallmentCount", { max: MAX_INSTALLMENTS }));
+      return;
+    }
     setSaving(true);
     try {
       const res = await apiFetch("/api/tuition-plans", {
@@ -196,9 +218,9 @@ function TuitionTab({ courseId }: { courseId: string }) {
         body: JSON.stringify({
           courseId,
           amountCents: Math.round(parseFloat(amount) * 100),
-          allowFullPayment: allowFull,
+          allowFullPayment: allowFull || flexible,
           allowInstallments,
-          installmentCount: parseInt(installmentCount, 10) || 2,
+          ...installmentFields(allowInstallments, installmentMode, installmentCount, dueDate),
         }),
       });
       if (!res.ok) {
@@ -217,6 +239,22 @@ function TuitionTab({ courseId }: { courseId: string }) {
 
   if (loading) return <LoadingRows rows={3} />;
 
+  if (programId) {
+    return (
+      <div className="space-y-2 rounded-lg border p-3 text-sm" data-testid="course-tuition-from-program">
+        <p>{programName ? t("admin.courses.tuitionFromProgram", { program: programName }) : t("admin.courses.tuitionFromProgramUnnamed")}</p>
+        {existingPlan && existingPlan.amountCents > 0 && (
+          <p className="text-xs text-muted-foreground" data-testid="course-own-price-unused">
+            {t("admin.courses.ownPriceUnused", { amount: money(existingPlan.amountCents, existingPlan.currency) })}
+          </p>
+        )}
+        <Button size="sm" variant="outline" asChild>
+          <Link href="/dashboard/admin/programs">{t("admin.courses.setProgramPrice")}</Link>
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground">
@@ -231,7 +269,7 @@ function TuitionTab({ courseId }: { courseId: string }) {
           <p className="text-sm font-medium">{t("admin.courses.allowFull")}</p>
           <p className="text-xs text-muted-foreground">{t("admin.courses.allowFullHint")}</p>
         </div>
-        <Switch checked={allowFull} onCheckedChange={setAllowFull} aria-label={t("admin.courses.allowFull")} />
+        <Switch checked={allowFull || flexible} disabled={flexible} onCheckedChange={setAllowFull} aria-label={t("admin.courses.allowFull")} />
       </div>
       <div className="flex items-center justify-between rounded-lg border p-3">
         <div>
@@ -241,16 +279,15 @@ function TuitionTab({ courseId }: { courseId: string }) {
         <Switch checked={allowInstallments} onCheckedChange={setAllowInstallments} aria-label={t("admin.courses.allowInstallments")} />
       </div>
       {allowInstallments && (
-        <div className="space-y-1.5 pl-3 border-l-2">
-          <Label htmlFor="admincourses-number-of-installments">{t("admin.courses.installmentCount")}</Label>
-          <Input id="admincourses-number-of-installments"
-            type="number"
-            min="2"
-            value={installmentCount}
-            onChange={(e) => setInstallmentCount(e.target.value)}
-            className="max-w-[120px]"
-          />
-        </div>
+        <InstallmentChoice
+          idPrefix="admincourses-installments"
+          mode={installmentMode}
+          onModeChange={setInstallmentMode}
+          count={installmentCount}
+          onCountChange={setInstallmentCount}
+          dueDate={dueDate}
+          onDueDateChange={setDueDate}
+        />
       )}
       <Button onClick={handleSave} disabled={saving} size="sm">
         {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -823,7 +860,11 @@ function CourseFormDialog({
               </div>
               <div className="space-y-2 pt-2 border-t">
                 <Label className="text-sm font-semibold">{t("admin.courses.tuition")}</Label>
-                <TuitionTab courseId={course.id} />
+                <TuitionTab
+                  courseId={course.id}
+                  programId={(course as any).programId ?? null}
+                  programName={(programs ?? []).find((p) => p.id === (course as any).programId)?.name ?? null}
+                />
               </div>
             </>
           )}

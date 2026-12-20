@@ -354,7 +354,9 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
                   <p className="text-xs text-muted-foreground">
                     {r.nextDueDate
                       ? t(r.isOverdue ? "accounting.balances.nextLineWasDue" : "accounting.balances.nextLine", { amount: money(r.nextDueAmountCents, r.currency), date: day(r.nextDueDate) })
-                      : t("accounting.balances.nothingDue")}
+                      : r.balanceCents > 0
+                        ? t("accounting.balances.owedNoDate", { amount: money(r.balanceCents, r.currency) })
+                        : t("accounting.balances.nothingDue")}
                     {" · "}{t("accounting.balances.lastPaid", { date: day(r.lastPaymentAt) })}{" · "}{t("accounting.balances.remindedWhen", { when: relTime(r.lastRemindedAt).toLowerCase() })}
                   </p>
                   <div className="flex gap-2">

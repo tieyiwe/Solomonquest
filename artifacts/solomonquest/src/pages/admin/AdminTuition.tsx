@@ -37,7 +37,7 @@ interface Charge {
   programId: string | null;
   amountCents: number;
   currency?: string;
-  paymentMethod: "full" | "installments";
+  paymentMethod: "full" | "installments" | "flexible";
   installmentCount: number;
   status: "pending" | "partial" | "paid" | "failed";
   createdAt: string;
@@ -227,6 +227,9 @@ export default function AdminTuition() {
                                 {chargeName(c)}
                                 {c.paymentMethod === "installments" && c.installmentCount > 1 && (
                                   <span className="block text-xs text-muted-foreground">{t("accounting.tuition.installments", { count: c.installmentCount })}</span>
+                                )}
+                                {c.paymentMethod === "flexible" && (
+                                  <span className="block text-xs text-muted-foreground" data-testid="charge-flexible">{t("accounting.tuition.flexible")}</span>
                                 )}
                               </TableCell>
                               <TableCell className="text-right tabular-nums">{money(c.billedCents ?? c.amountCents, cur)}</TableCell>

@@ -131,7 +131,7 @@
       "category": "academics",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-19",
+      "updated": "2026-12-20",
       "title": "Create a program and set its price",
       "summary": "Group courses into a program families apply for, and decide what it costs and how it can be paid.",
       "before": [
@@ -142,7 +142,7 @@
         { "action": "Keep it Active so it can be chosen for courses and student invitations, then create it.", "tip": "A program-wide chat is created for you, covering all of the program's classes." },
         { "action": "In the program's row, tap its price (Free by default)." },
         { "action": "Choose Paid, type the amount and pick the currency. Add a short note if you like; applicants see it next to the price." },
-        { "action": "Allow full payment, installments or both, and choose how many installments." },
+        { "action": "Allow full payment, installments or both. For installments, choose A fixed number of installments (and how many) or Flexible: as many as the family wants (any amount, any time, until the balance is paid, with an optional Whole balance due by date)." },
         { "action": "Tap Save price.", "warning": "The price is billed when a student is approved into, or enrolled in, this program. Changing it later doesn't change what was already billed. You can also set prices for all programs and stand-alone courses on the Tuition page." }
       ],
       "done": [
@@ -386,17 +386,18 @@
       "category": "finance",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-18",
+      "updated": "2026-12-20",
       "title": "Set tuition and the registration fee",
       "summary": "Decide what each program and stand-alone course costs and whether new students pay a one-time registration fee. Charges are then created automatically.",
       "before": [
         "Your programs and stand-alone courses exist.",
-        "Know each price, the currency and whether you allow installments."
+        "Know each price, the currency and whether you allow installments (a fixed number, or flexible: any amount, any time)."
       ],
       "steps": [
         { "action": "Open Tuition. Under Prices you see the registration fee and one list of your programs and stand-alone courses.", "where": "Tuition > Prices", "link": "/dashboard/admin/tuition" },
         { "action": "Under Registration fee (one-time), enter the amount and currency and tap Save. Leave it empty or 0 for none.", "tip": "This is not the application fee. Applicants pay the application fee to apply (Admissions > Admission settings); the registration fee is charged once, when a student is admitted or first enrolled." },
         { "action": "On a program or course row, tap Set price (or Edit). Choose Paid, enter the amount and currency, and allow full payment, installments or both." },
+        { "action": "If you allow installments, choose how they work: A fixed number of installments (equal monthly payments) or Flexible: as many as the family wants. Flexible bills the whole amount once; the family pays any amount, any time (card, Zelle or money you record) until the balance is 0. You can set Whole balance due by.", "tip": "Leave that date empty for no deadline: a flexible balance with no date is never overdue. Families can always pay the whole balance at once." },
         { "action": "If this program or course needs a different registration fee, choose A different amount (0 = none here). Tap Save." },
         { "action": "Check the Student charges list below: new students get their charges as soon as they are admitted or enrolled.", "warning": "Students already enrolled are not billed when you set or change a price. Add or adjust their charges from Accounting if needed." }
       ],
@@ -405,7 +406,8 @@
         "A newly enrolled student sees the charges on their Tuition page and in Accounting > Student Balances."
       ],
       "problems": [
-        { "q": "A course inside a program has its own price.", "a": "Students in a program pay the program's tuition only, never its courses' prices. The Tuition page lists such course prices so you can clear them." },
+        { "q": "A course inside a program has its own price.", "a": "Students in a program pay the program's tuition only, never its courses' prices. A course inside a program can't get a price of its own any more (its course page says so); an old one stays saved but is never charged, and the Tuition page lists it." },
+        { "q": "I switched a price between fixed and flexible. What happens to students already billed?", "a": "Nothing: they keep the charge and schedule they were billed with and are never billed twice. Only students admitted or enrolled afterwards get the new terms. Adjust an existing student's charge from Accounting if needed." },
         { "q": "The registration fee section says it isn't switched on.", "a": "Ask your platform administrator to run fees-and-tuition.sql. Tuition prices already work." }
       ],
       "related": ["admin-programs-pricing", "admin-record-payment", "admin-admissions-setup"]
@@ -415,7 +417,7 @@
       "category": "finance",
       "audience": "admin",
       "minutes": 5,
-      "updated": "2026-12-18",
+      "updated": "2026-12-20",
       "title": "Record a payment and give a receipt",
       "summary": "Record money received outside the app (cash, bank transfer, cheque, mobile money) so balances and receipts stay right.",
       "before": [
@@ -437,7 +439,8 @@
       ],
       "problems": [
         { "q": "I recorded the wrong amount.", "a": "Don't delete it: Void the entry with a reason and record it again." },
-        { "q": "The family paid online by card.", "a": "Card payments through Stripe are recorded automatically. Don't record them again." }
+        { "q": "The family paid online by card.", "a": "Card payments through Stripe are recorded automatically. Don't record them again." },
+        { "q": "The student is on a flexible plan (any amount, any time).", "a": "Record whatever arrived, as often as it arrives. Each payment lowers the remaining balance and gets a receipt; at 0 the plan shows Paid in full. More than what's left is refused unless you keep the extra as credit." }
       ],
       "related": ["admin-adjust-ledger", "admin-balance-reminders", "admin-payment-instructions"]
     },
@@ -473,7 +476,7 @@
       "category": "finance",
       "audience": "admin",
       "minutes": 5,
-      "updated": "2026-12-18",
+      "updated": "2026-12-20",
       "title": "Send balance reminders",
       "summary": "Remind students (and their parents) exactly what they owe, item by item, by email and in the app.",
       "before": [
@@ -491,7 +494,8 @@
         "Each reminded student shows \"Reminded\" with the time on their row."
       ],
       "problems": [
-        { "q": "Reminders went in-app only.", "a": "Email isn't set up on the platform yet. Ask the platform team; in-app reminders still reach everyone." }
+        { "q": "Reminders went in-app only.", "a": "Email isn't set up on the platform yet. Ask the platform team; in-app reminders still reach everyone." },
+        { "q": "What does a reminder say for a flexible plan?", "a": "The remaining balance, that the family can pay any amount, any time, and the date the whole balance is due by if the price has one. It never lists installment numbers. Without a date, a flexible balance is never overdue." }
       ],
       "related": ["admin-payment-instructions", "admin-record-payment"]
     },

@@ -35,6 +35,8 @@
       "paid": "Paid",
       "partial": "Part paid",
       "pending": "Unpaid"
-    }
+    },
+    "flexibleItem": "Pay any amount, any time",
+    "dueBy": "Whole balance due by {{date}}"
   }
 }

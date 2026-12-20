@@ -193,7 +193,7 @@ export const accountingGuides: Guide[] = [
     format: "animated",
     path: "/dashboard/student/tuition",
     where: "Students: Sidebar → Tuition · Parents: Overview → Balance, payments and receipts",
-    keywords: ["balance", "receipt", "how much do i owe", "fees", "tuition", "payment history", "due date", "overdue", "parent", "bank details"],
+    keywords: ["balance", "receipt", "how much do i owe", "fees", "tuition", "payment history", "due date", "overdue", "parent", "bank details", "flexible", "any amount"],
     screens: {
       t: screen("student", "Tuition", "Tuition", [
         stats([{ label: "Total billed", value: "$675" }, { label: "Paid", value: "$225", tone: "success" }, { label: "Discounts", value: "$0" }, { label: "Outstanding", value: "$450", tone: "danger" }], "bal"),
@@ -207,7 +207,7 @@ export const accountingGuides: Guide[] = [
     steps: [
       { title: "Open Tuition", text: "Students: tap Tuition in the sidebar. Parents: on your overview, tap Balance, payments and receipts under your child.", target: "nav:Tuition" },
       { title: "Your balance", text: "See the total billed, what's been paid, any discounts, and what's still outstanding.", target: "bal" },
-      { title: "What's next", text: "The status shows Paid in full, Partially paid, Owing or Overdue, with the next amount and due date.", target: "next" },
+      { title: "What's next", text: "The status shows Paid in full, Partially paid, Owing or Overdue, with the next amount and due date.", target: "next", tip: "On a flexible plan you see Pay any amount, any time, until your balance is paid, with the remaining balance and the date it's due by, if your school set one." },
       { title: "How to pay", text: "If your school takes payment outside the app, its instructions (bank details, where to pay cash) are shown here.", target: "how" },
       { title: "Receipts", text: "Every payment the school records appears in Payment history. Tap Receipt to view or print it.", target: "p1", tip: "Reminders from your school show the same numbers, item by item." },
     ],

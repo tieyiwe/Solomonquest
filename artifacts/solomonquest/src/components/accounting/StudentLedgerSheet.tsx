@@ -146,8 +146,9 @@ export function StudentLedgerSheet({
                     <div key={i.id} className="flex items-start justify-between gap-3 p-3">
                       <div className="min-w-0">
                         <p className="font-medium truncate">{itemLabel(i)}</p>
+                        {i.flexible && <p className="text-xs text-primary" data-testid="ledger-flexible">{t("accounting.ledger.flexible")}</p>}
                         <p className={`text-xs ${i.overdue ? "text-destructive" : "text-muted-foreground"}`}>
-                          {i.dueDate ? t("accounting.ledger.dueOn", { date: day(i.dueDate) }) : t("accounting.ledger.noDueDate")}{i.overdue ? t("accounting.ledger.overdueSuffix") : ""}
+                          {i.dueDate ? t(i.flexible ? "accounting.ledger.flexibleDueBy" : "accounting.ledger.dueOn", { date: day(i.dueDate) }) : t("accounting.ledger.noDueDate")}{i.overdue ? t("accounting.ledger.overdueSuffix") : ""}
                         </p>
                       </div>
                       <div className="text-right shrink-0">

@@ -107,6 +107,7 @@ interface TuitionPlanInfo {
   allowFullPayment: boolean;
   allowInstallments: boolean;
   installmentCount: number;
+  installmentMode?: "fixed" | "flexible";
 }
 
 interface TuitionPaymentResult {
@@ -120,10 +121,12 @@ interface TuitionPaymentResult {
  * condition for submitting the application. That gate gets turned on later
  * once real payment processing is wired up.
  */
+const isFlexible = (p: TuitionPlanInfo) => p.allowInstallments && p.installmentMode === "flexible";
+
 function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; accessToken: string }) {
   const [plans, setPlans] = useState<TuitionPlanInfo[]>([]);
   const [loading, setLoading] = useState(true);
-  const [methodByPlan, setMethodByPlan] = useState<Record<string, "full" | "installments">>({});
+  const [methodByPlan, setMethodByPlan] = useState<Record<string, "full" | "installments" | "flexible">>({});
   const [paymentByPlan, setPaymentByPlan] = useState<Record<string, { id: string; result: TuitionPaymentResult }>>({});
   const [payingPlanId, setPayingPlanId] = useState<string | null>(null);
 
@@ -140,7 +143,7 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
       const found = results.flat().filter((p: TuitionPlanInfo) => p.amountCents > 0);
       setPlans(found);
       setMethodByPlan(
-        Object.fromEntries(found.map((p: TuitionPlanInfo) => [p.id, p.allowFullPayment ? "full" : "installments"])),
+        Object.fromEntries(found.map((p: TuitionPlanInfo) => [p.id, isFlexible(p) ? "flexible" : p.allowFullPayment ? "full" : "installments"])),
       );
       setLoading(false);
     });
@@ -228,6 +231,7 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
         {plans.map((plan) => {
           const payment = paymentByPlan[plan.id];
           const isPaidInFull = payment?.result.status === "paid";
+          const flexible = isFlexible(plan);
           return (
             <div key={plan.id} className="rounded-lg border p-3 space-y-2">
               <div className="flex items-center justify-between text-sm">
@@ -236,6 +240,8 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
                   <Badge variant={isPaidInFull ? "default" : "outline"} className="text-xs">
                     {isPaidInFull
                       ? t("schoolSite.apply.tuition.paid")
+                      : flexible
+                      ? t("schoolSite.apply.tuition.partlyPaid")
                       : t("schoolSite.apply.tuition.installmentProgress", {
                           paid: payment.result.installments.filter((i) => i.status === "paid").length,
                           total: payment.result.installments.length,
@@ -243,9 +249,10 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
                   </Badge>
                 )}
               </div>
+              {flexible && <p className="text-xs text-muted-foreground">{t("schoolSite.pricing.flexible")}</p>}
               {!isPaidInFull && (
                 <>
-                  {plan.allowFullPayment && plan.allowInstallments && (
+                  {!flexible && plan.allowFullPayment && plan.allowInstallments && (
                     <div className="flex gap-3 text-xs">
                       <label className="flex items-center gap-1.5">
                         <input
@@ -458,6 +465,7 @@ export default function SchoolApply() {
     return only ? (programs.find((p) => p.id === only) ?? null) : null;
   })();
   const fee: FeeInfo | null = impliedProgram ? impliedProgram.applicationFee : (admissions?.applicationFee ?? null);
+  const standaloneSelected = selectedCourseIds.filter((id) => !schoolCourses.find((c) => c.id === id)?.programId);
   const feeDue = !!fee?.required;
   // The fee can only be paid by Zelle (no card checkout yet): word it that way.
   const zelleOnly = !!admissions?.paymentOptions && !admissions.paymentOptions.card && admissions.paymentOptions.zelle;
@@ -1044,8 +1052,10 @@ export default function SchoolApply() {
               </Card>
             )}
 
-            {session && selectedCourseIds.length > 0 && !impliedProgram && (
-              <TuitionSummary courseIds={selectedCourseIds} accessToken={session.access_token} />
+            {/* Stand-alone courses only: a course inside a program is billed the
+                program's tuition, never a price of its own (the server refuses it too). */}
+            {session && standaloneSelected.length > 0 && !impliedProgram && (
+              <TuitionSummary courseIds={standaloneSelected} accessToken={session.access_token} />
             )}
 
             {formConfig?.fields && formConfig.fields.length > 0 && (

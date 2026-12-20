@@ -12,8 +12,10 @@ import { toast } from "sonner";
 import { CreditCard, Loader2, Wallet } from "lucide-react";
 import { t, hasKey, getLocale } from "@/i18n";
 import { formatDate, formatMoneyCents } from "@/i18n/format";
-import { BalanceSummary, PaymentHistory, PaymentInstructions } from "@/components/accounting/TuitionStatementView";
-import { planName, type StatementPayload } from "@/components/accounting/shared";
+import { BalanceSummary, FlexibleBalanceNote, PaymentHistory, PaymentInstructions } from "@/components/accounting/TuitionStatementView";
+import { planName, toCents, type StatementPayload } from "@/components/accounting/shared";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { ZellePayPanel } from "@/components/payments/zelle/ZellePayPanel";
 
 // Shape of GET /tuition-payments/me (mapPayment in routes/tuition.ts).
@@ -52,6 +54,9 @@ function safeDate(d: string | null) {
 
 const capFirst = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
 
+/** Smallest card payment toward a flexible balance (the server's rule: 1.00, or what's left). */
+const MIN_FLEXIBLE_CENTS = 100;
+
 /**
  * The student's own tuition: what's owed, what's paid, and a button to pay
  * the next installment through the school's Stripe account. GET
@@ -62,6 +67,8 @@ export default function StudentTuition() {
   const search = useSearch();
   const queryClient = useQueryClient();
   const [payingId, setPayingId] = useState<string | null>(null);
+  // Flexible balances: the amount the student chose to pay now, per charge.
+  const [flexAmount, setFlexAmount] = useState<Record<string, string>>({});
 
   const { data: payments, isLoading, isError } = useQuery<TuitionPayment[]>({
     queryKey: ["tuition-payments-me"],
@@ -104,13 +111,13 @@ export default function StudentTuition() {
     }
   }, [search, queryClient]);
 
-  const payNext = async (paymentId: string) => {
+  const payNext = async (paymentId: string, amountCents?: number) => {
     setPayingId(paymentId);
     try {
       const res = await fetch(`/api/tuition-payments/${paymentId}/checkout-session`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-        body: JSON.stringify({ returnTo: "dashboard" }),
+        body: JSON.stringify(amountCents ? { returnTo: "dashboard", amountCents } : { returnTo: "dashboard" }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.url) throw new Error(body.error ?? t("student.tuition.startFailed"));
@@ -160,6 +167,7 @@ export default function StudentTuition() {
             {statement ? (
               <>
                 <BalanceSummary data={statement} />
+                <FlexibleBalanceNote data={statement} />
                 <PaymentInstructions data={statement} />
                 <ZellePayPanel
                   purpose="tuition"
@@ -184,6 +192,24 @@ export default function StudentTuition() {
               const fullyPaid = p.installments.length ? !nextUnpaid : p.status === "paid";
               const item = p.installments.length ? remainingById.get(p.installments[0].id) : remainingById.get(`payment:${p.id}`);
               const name = item ? planName(item) : t("student.tuition.title");
+              if (p.paymentMethod === "flexible") {
+                return (
+                  <FlexibleChargeCard
+                    key={p.id}
+                    name={name}
+                    payment={p}
+                    remainingCents={item ? item.remainingCents : fullyPaid ? 0 : p.amountCents}
+                    dueDate={item?.dueDate ?? null}
+                    overdue={item?.overdue === true}
+                    canPayOnline={canPayOnline}
+                    paying={payingId === p.id}
+                    busy={payingId !== null}
+                    value={flexAmount[p.id]}
+                    onValue={(v) => setFlexAmount((m) => ({ ...m, [p.id]: v }))}
+                    onPay={(cents) => payNext(p.id, cents)}
+                  />
+                );
+              }
               return (
                 <Card key={p.id}>
                   <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0 p-4 sm:p-6">
@@ -237,5 +263,105 @@ export default function StudentTuition() {
         )}
       </div>
     </StudentLayout>
+  );
+}
+
+/**
+ * A flexible charge: one balance, paid in any amounts, any time. The student
+ * picks how much to pay by card now (from 1.00, or what's left when less, up
+ * to the remaining balance); Zelle and paying the school directly work for
+ * any amount too.
+ */
+function FlexibleChargeCard({
+  name,
+  payment,
+  remainingCents,
+  dueDate,
+  overdue,
+  canPayOnline,
+  paying,
+  busy,
+  value,
+  onValue,
+  onPay,
+}: {
+  name: string;
+  payment: TuitionPayment;
+  remainingCents: number;
+  dueDate: string | null;
+  overdue: boolean;
+  canPayOnline: boolean;
+  paying: boolean;
+  busy: boolean;
+  value: string | undefined;
+  onValue: (v: string) => void;
+  onPay: (cents: number) => void;
+}) {
+  const currency = payment.currency;
+  const min = Math.min(MIN_FLEXIBLE_CENTS, remainingCents);
+  const text = value ?? (remainingCents > 0 ? (remainingCents / 100).toFixed(2) : "");
+  const cents = toCents(text);
+  const invalid = cents === null || cents < min || cents > remainingCents;
+  const inputId = `flex-amount-${payment.id}`;
+  return (
+    <Card data-testid="flexible-charge">
+      <CardHeader className="space-y-1 p-4 sm:p-6">
+        <CardTitle className="text-base break-words">{name}</CardTitle>
+        <p className="text-xs text-muted-foreground">{t("student.tuition.flexiblePlan")}</p>
+        <p className="text-sm text-muted-foreground">{t("student.tuition.amountStarted", { amount: money(payment.amountCents, currency), date: safeDate(payment.createdAt) })}</p>
+      </CardHeader>
+      <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0 space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-md border px-3 py-2">
+          <span className="text-sm text-muted-foreground">{t("student.tuition.remainingBalance")}</span>
+          <span className={`text-lg font-semibold tabular-nums ${remainingCents > 0 ? "" : "text-success"}`} data-testid="flexible-charge-remaining">{money(remainingCents, currency)}</span>
+          {dueDate && remainingCents > 0 && (
+            <span className={`basis-full text-xs ${overdue ? "text-destructive" : "text-muted-foreground"}`}>
+              {t(overdue ? "student.tuition.flexibleWasDueBy" : "student.tuition.flexibleDueBy", { date: safeDate(dueDate) })}
+            </span>
+          )}
+        </div>
+        {remainingCents <= 0 ? (
+          <Badge className="bg-success/10 text-success">{t("student.tuition.paidInFull")}</Badge>
+        ) : !canPayOnline ? (
+          <Badge variant="outline">{t("student.tuition.payDirectly")}</Badge>
+        ) : (
+          <form
+            className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (invalid || cents === null) {
+                toast.error(t("student.tuition.flexibleAmountRange", { min: money(min, currency), max: money(remainingCents, currency) }));
+                return;
+              }
+              onPay(cents);
+            }}
+          >
+            <div className="space-y-1.5 sm:w-48">
+              <Label htmlFor={inputId}>{t("student.tuition.flexibleAmountLabel")}</Label>
+              <Input
+                id={inputId}
+                type="number"
+                inputMode="decimal"
+                min={(min / 100).toFixed(2)}
+                max={(remainingCents / 100).toFixed(2)}
+                step="0.01"
+                value={text}
+                onChange={(e) => onValue(e.target.value)}
+                aria-invalid={invalid}
+                aria-describedby={`${inputId}-help`}
+                data-testid="flexible-amount"
+              />
+            </div>
+            <Button type="submit" disabled={busy} className="gap-2 w-full sm:w-auto min-h-11 sm:min-h-10" data-testid="flexible-pay">
+              {paying ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
+              {t("student.tuition.payAmount", { amount: money(!invalid && cents !== null ? cents : remainingCents, currency) })}
+            </Button>
+            <p id={`${inputId}-help`} className={`text-xs sm:basis-full ${invalid && text.trim() !== "" ? "text-destructive" : "text-muted-foreground"}`}>
+              {t("student.tuition.flexibleAmountRange", { min: money(min, currency), max: money(remainingCents, currency) })}
+            </p>
+          </form>
+        )}
+      </CardContent>
+    </Card>
   );
 }

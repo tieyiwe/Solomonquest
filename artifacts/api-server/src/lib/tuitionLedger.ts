@@ -134,6 +134,20 @@ export async function hasChargeKind(): Promise<boolean> {
   return ok;
 }
 
+/**
+ * Whether flexible-installments.sql has run (tuition_plans.installment_mode
+ * exists). Cached like hasChargeKind: a "yes" sticks, a "no" is re-checked
+ * after a minute.
+ */
+let installmentModeKnown: { ok: boolean; at: number } | null = null;
+export async function hasFlexibleInstallments(): Promise<boolean> {
+  if (installmentModeKnown && (installmentModeKnown.ok || Date.now() - installmentModeKnown.at < 60_000)) return installmentModeKnown.ok;
+  const { error } = await supabaseAdmin.from("tuition_plans").select("installment_mode, balance_due_date").limit(0);
+  const ok = !error || !/installment_mode|balance_due_date|column/i.test(error.message);
+  installmentModeKnown = { ok, at: Date.now() };
+  return ok;
+}
+
 /** English fallback names; the apps translate by chargeKind. */
 export const REGISTRATION_FEE_LABEL = "Registration fee";
 
@@ -244,6 +258,8 @@ export async function loadStudentLedgers(
   const legacyEntries = new Map<string, LedgerRow[]>();
   for (const p of payments) {
     const chargeKind: "tuition" | "registration" = p.charge_kind === "registration" ? "registration" : "tuition";
+    // Flexible charge: pay any amount, any time (flexible-installments.sql).
+    const flexible = p.payment_method === "flexible";
     const planLabel = chargeKind === "registration" ? REGISTRATION_FEE_LABEL : titles.get((p.program_id ?? p.course_id) as string) ?? "Tuition";
     const list = itemsByStudent.get(p.student_id) ?? [];
     const insts = (instByPayment.get(p.id) ?? []).sort((a, b) => a.installment_number - b.installment_number);
@@ -253,6 +269,7 @@ export async function loadStudentLedgers(
         id: `payment:${p.id}`, paymentId: p.id, installmentNumber: 1, installmentCount: 1, amountCents: p.amount_cents,
         dueDate: p.created_at ? p.created_at.slice(0, 10) : null, currency: normCurrency(p.currency), planLabel,
         programId: p.program_id, courseId: p.course_id, storedStatus: p.status === "paid" ? "paid" : "pending", paymentCreatedAt: p.created_at, chargeKind,
+        ...(flexible ? { flexible: true } : {}),
       });
       if (legacy && p.status === "paid") {
         const l = legacyEntries.get(p.student_id) ?? [];
@@ -265,6 +282,7 @@ export async function loadStudentLedgers(
         id: i.id, paymentId: p.id, installmentNumber: i.installment_number, installmentCount: count, amountCents: i.amount_cents,
         dueDate: i.due_date, currency: normCurrency(p.currency), planLabel, programId: p.program_id, courseId: p.course_id,
         storedStatus: i.status, paymentCreatedAt: p.created_at, chargeKind,
+        ...(flexible ? { flexible: true } : {}),
       });
       if (legacy && i.status === "paid") {
         const l = legacyEntries.get(p.student_id) ?? [];
@@ -554,6 +572,7 @@ export function mapStatement(st: Statement) {
       programId: a.item.programId ?? null,
       courseId: a.item.courseId ?? null,
       chargeKind: a.item.chargeKind ?? "tuition",
+      flexible: a.item.flexible === true,
       amountCents: a.item.amountCents,
       currency: a.item.currency,
       dueDate: a.item.dueDate,
