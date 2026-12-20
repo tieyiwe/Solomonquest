@@ -418,6 +418,8 @@ router.post(
         userIds: [request.requester_id as string],
         type: "school_request_approved",
         category: "platform",
+        // A decision on their own request: sent whatever their notification settings.
+        transactional: true,
         title: msg("notifications.school_request_approved.title"),
         body: msg("notifications.school_request_approved.body_setup", { school: school.name }),
         link: "/dashboard/admin",
@@ -486,6 +488,8 @@ router.post(
         userIds: [request.requester_id as string],
         type: "school_request_rejected",
         category: "platform",
+        // A decision on their own request: sent whatever their notification settings.
+        transactional: true,
         title: msg("notifications.school_request_rejected.title"),
         body: notes?.trim()
           ? msg("notifications.school_request_rejected.body_notes", { school: request.suggested_school_name, notes: notes.trim() })

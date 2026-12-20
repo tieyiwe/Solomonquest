@@ -43,6 +43,9 @@ function seedObject() {
     { id: "super", role: "super_admin", school_id: null, first_name: "Sue", last_name: "Per", email: "super@x.test" },
     { id: "newT", role: "student", school_id: null, first_name: "Nia", last_name: "NewTeacher", email: "newt@x.test" },
     { id: "newS", role: "student", school_id: null, first_name: "Ned", last_name: "NewStudent", email: "news@x.test" },
+    // Asks for a school; the profile has no e-mail (only the sign-in has: reqNoMail@seed.test).
+    { id: "reqNoMail", role: null, school_id: null, first_name: "Rae", last_name: "Requester", email: null },
+    { id: "reqNo", role: null, school_id: null, first_name: "Ron", last_name: "Refused", email: "reqno@x.test" },
   );
   S.course_enrollments.push(
     { course_id: "cA", student_id: "sMul", status: "active" },
@@ -424,6 +427,26 @@ await check("custom domain request: platform staff get a link to a real page", a
   expect(r[0].link === "/super_admin", `link ${r[0].link}`);
   linksAreRealPages();
   schoolNamedEverywhere();
+});
+
+await check("school request decided: the requester is e-mailed (sign-in address when the profile has none), whatever their settings", async () => {
+  setPrefs("reqNoMail", { email: false, platform: false });
+  setPrefs("reqNo", { email: false, platform: false });
+  const made = ok(await call("POST", "/school-requests", "reqNoMail", { name: "Rae Requester", suggestedSchoolName: "Riverbend Academy" }), "request");
+  const refused = ok(await call("POST", "/school-requests", "reqNo", { name: "Ron Refused", suggestedSchoolName: "Nope College" }), "request 2");
+  const before = emails.length;
+  ok(await call("POST", `/school-requests/${made.id}/approve`, "super", {}), "approve");
+  ok(await call("POST", `/school-requests/${refused.id}/reject`, "super", { notes: "Not this year" }), "reject");
+  await until(() => rowsOfType("school_request_approved").length && rowsOfType("school_request_rejected").length, "decision notices");
+  await quiet();
+  const sent = emails.slice(before);
+  const approvedMail = sent.filter((m) => String(m.to).toLowerCase() === "reqnomail@seed.test");
+  expect(approvedMail.length === 1, `approval e-mailed to the sign-in address once: ${JSON.stringify(sent.map((m) => m.to))}`);
+  expect(/Riverbend Academy/.test(JSON.stringify(approvedMail[0] ?? {})), "the e-mail names the new school");
+  expect(sent.filter((m) => String(m.to).toLowerCase() === "reqno@x.test").length === 1, "rejection e-mailed even with e-mail off");
+  const ap = rowsOfType("school_request_approved");
+  sameSet(ap.map((r) => r.user), ["reqNoMail"], "approval notice");
+  linksAreRealPages();
 });
 
 // ── scheduled ───────────────────────────────────────────────────────────────
