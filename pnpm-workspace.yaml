@@ -59,7 +59,9 @@ catalog:
   react-dom: 19.1.0
   tailwind-merge: ^3.3.1
   tailwindcss: ^4.1.14
-  vite: ^7.3.2
+  # >=7.3.8: earlier 7.x has a critical advisory (GHSA-p4f5-76q4-ffq7) and
+  # Replit's package firewall refuses to download it.
+  vite: ^7.3.8
   wouter: ^3.3.5
   zod: ^3.25.76
 
@@ -155,3 +157,20 @@ overrides:
   # drizzle-kit uses esbuild internally on an older version that's vulnerable, this overrides it
   "@esbuild-kit/esm-loader": "npm:tsx@^4.21.0"
   esbuild: "0.27.3"
+  # Patched versions of build-time dependencies with known advisories. Replit's
+  # package firewall refuses vulnerable versions, which breaks `pnpm install`.
+  # Same major version as before, so nothing that uses them changes.
+  "cross-spawn@<7.1.1": "7.1.1"
+  "brace-expansion@>=5 <5.0.12": "5.0.12"
+  "js-yaml@>=4 <4.3.2": "4.3.2"
+  "linkify-it@>=5 <5.0.2": "5.0.2"
+  "fast-uri@>=3 <3.1.9": "3.1.9"
+  "postcss@>=8 <8.5.23": "8.5.23"
+  "nanoid@>=3 <3.3.18": "3.3.18"
+  "browserslist@>=4 <4.28.7": "4.28.7"
+  "source-map-js@>=1 <1.2.2": "1.2.2"
+  "markdown-it@>=14 <14.3.3": "14.3.3"
+  "baseline-browser-mapping@>=2 <2.11.0": "2.11.0"
+  "fast-copy@>=4 <4.1.0": "4.1.0"
+  "postcss-selector-parser@>=6 <6.1.5": "6.1.5"
+  "semver@>=6 <6.3.2": "6.3.2"
