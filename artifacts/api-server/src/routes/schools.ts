@@ -268,7 +268,7 @@ router.post("/schools/create", requireAuth, async (req: AuthenticatedRequest, re
         : creator?.email
         ? msg("notifications.school_created.body", { school: name, creator: creator.email })
         : msg("notifications.school_created.body_unknown", { school: name }),
-      link: "/super_admin",
+      link: "/super_admin?section=schools",
     }).catch((err) => logger.error({ err }, "Failed to notify super admins of new school"));
   }
 
@@ -487,7 +487,7 @@ router.post(
         title: msg("notifications.domain_request.title"),
         body: msg("notifications.domain_request.body", { school: school.name, domain: normalizedDomain }),
         // The super admin console (/super-admin/... isn't a page: it opened "school not found").
-        link: "/super_admin",
+        link: "/super_admin?section=domain-requests",
       });
     }
 
@@ -964,7 +964,7 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
       category: "platform",
       title: msg("notifications.school_deletion.title"),
       body: msg("notifications.school_deletion.body", { school: school.name }),
-      link: "/super_admin",
+      link: "/super_admin?section=deletion-requests",
       metadata: { school_id: id, request_id: deletionRequest.id },
       dedupeKey: `school_deletion_requested:${deletionRequest.id}`,
     }).catch((err) => logger.error({ err }, "Failed to notify super admins of school deletion request"));

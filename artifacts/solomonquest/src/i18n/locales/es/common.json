@@ -63,5 +63,9 @@
     "parent": "Padre/Madre o tutor"
   },
   "items_one": "{{count}} elemento",
-  "items_other": "{{count}} elementos"
+  "items_other": "{{count}} elementos",
+  "countryPick": "Elige un país",
+  "countrySearch": "Buscar país…",
+  "countryNone": "No se encontró ningún país",
+  "countryClear": "Borrar"
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PhoneInput } from "@/components/forms/PhoneInput";
+import { CountrySelect } from "@/components/forms/CountrySelect";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -453,7 +454,7 @@ export default function OnboardingSetup() {
                             {t("auth.setup.country")} <span className="font-normal text-ink-soft">{t("auth.fields.optional")}</span>
                           </FormLabel>
                           <FormControl>
-                            <Input placeholder={t("auth.setup.countryPlaceholder")} autoComplete="country-name" className={authInput} {...field} />
+                            <CountrySelect value={field.value} onChange={field.onChange} className={authInput} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>

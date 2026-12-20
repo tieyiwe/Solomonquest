@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
+import { CountrySelect } from "@/components/forms/CountrySelect";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -744,10 +745,7 @@ function SchoolSettingsTab() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="adminsettings-country">{t("admin.settings.country")}</Label>
-              <Input id="adminsettings-country" maxLength={80}
-                value={form.country}
-                onChange={(e) => set("country", e.target.value)}
-              />
+              <CountrySelect id="adminsettings-country" value={form.country} onChange={(v) => set("country", v)} />
             </div>
           </div>
         </CardContent>

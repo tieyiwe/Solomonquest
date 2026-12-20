@@ -63,5 +63,9 @@
     "parent": "Parent"
   },
   "items_one": "{{count}} item",
-  "items_other": "{{count}} items"
+  "items_other": "{{count}} items",
+  "countryPick": "Choose a country",
+  "countrySearch": "Search countries…",
+  "countryNone": "No country found",
+  "countryClear": "Clear"
 }

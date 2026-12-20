@@ -63,5 +63,9 @@
     "parent": "Responsável"
   },
   "items_one": "{{count}} item",
-  "items_other": "{{count}} itens"
+  "items_other": "{{count}} itens",
+  "countryPick": "Escolha um país",
+  "countrySearch": "Pesquisar país…",
+  "countryNone": "Nenhum país encontrado",
+  "countryClear": "Limpar"
 }

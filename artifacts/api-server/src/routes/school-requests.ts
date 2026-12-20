@@ -226,7 +226,8 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
         body: requesterEmail
           ? msg("notifications.school_request.body", { name, email: requesterEmail, school: suggestedSchoolName })
           : msg("notifications.school_request.body_no_email", { name, school: suggestedSchoolName }),
-        link: "/super_admin",
+        // Straight to the requests waiting for review (the console opens that section).
+        link: "/super_admin?section=school-requests",
       }).catch((err) => logger.error({ err }, "Failed to notify super admins of new school request"));
     }
 

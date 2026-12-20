@@ -426,7 +426,7 @@ await check("custom domain request: platform staff get a link to a real page", a
   await until(() => rowsOfType("domain_request").length, "domain notice");
   const r = rowsOfType("domain_request");
   sameSet(r.map((x) => x.user), ["super"], "super admin only (the supervisor lacks domains.manage)");
-  expect(r[0].link === "/super_admin", `link ${r[0].link}`);
+  expect(r[0].link === "/super_admin?section=domain-requests", `link ${r[0].link}`);
   linksAreRealPages();
   schoolNamedEverywhere();
 });
@@ -441,6 +441,9 @@ await check("school request decided: the requester is e-mailed (sign-in address 
   ok(await call("POST", `/school-requests/${refused.id}/reject`, "super", { notes: "Not this year" }), "reject");
   await until(() => rowsOfType("school_request_approved").length && rowsOfType("school_request_rejected").length, "decision notices");
   await quiet();
+  const created = rowsOfType("school_request_created");
+  expect(created.length > 0 && created.every((r) => r.link === "/super_admin?section=school-requests"), `request notice opens the requests page: ${JSON.stringify(created.map((r) => r.link))}`);
+  expect(emails.some((m) => /super_admin\?section=school-requests/.test(JSON.stringify(m))), "the e-mail's button opens the requests page");
   const sent = emails.slice(before);
   const approvedMail = sent.filter((m) => String(m.to).toLowerCase() === "reqnomail@seed.test");
   expect(approvedMail.length === 1, `approval e-mailed to the sign-in address once: ${JSON.stringify(sent.map((m) => m.to))}`);

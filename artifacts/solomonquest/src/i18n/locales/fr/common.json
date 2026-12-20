@@ -63,5 +63,9 @@
     "parent": "Parent"
   },
   "items_one": "{{count}} élément",
-  "items_other": "{{count}} éléments"
+  "items_other": "{{count}} éléments",
+  "countryPick": "Choisir un pays",
+  "countrySearch": "Rechercher un pays…",
+  "countryNone": "Aucun pays trouvé",
+  "countryClear": "Effacer"
 }

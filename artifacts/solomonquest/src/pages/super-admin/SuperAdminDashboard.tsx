@@ -363,7 +363,23 @@ export default function SuperAdminDashboard() {
     [can, isSuper],
   );
   const firstSection = SECTION_ORDER.find((s) => canSee(s)) ?? "profile";
-  const [activeSection, setActiveSection] = useState<Section>(firstSection);
+  // A link can name the section to open (/super_admin?section=school-requests, from the
+  // notification e-mails); the address follows the section so reload and Back keep it.
+  const linkedSection = (() => {
+    const v = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("section") : null;
+    return v && (SECTION_ORDER as readonly string[]).includes(v) && canSee(v as Section) ? (v as Section) : null;
+  })();
+  const [activeSection, setActiveSectionState] = useState<Section>(linkedSection ?? firstSection);
+  const setActiveSection = useCallback((section: Section) => {
+    setActiveSectionState(section);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("section", section);
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    } catch {
+      /* address bar unchanged; the section still opens */
+    }
+  }, []);
   const [teamRefresh, setTeamRefresh] = useState(0);
   // Permissions changed (or this section was never allowed): move to one that is.
   useEffect(() => {

@@ -63,5 +63,9 @@
     "parent": "Mzazi"
   },
   "items_one": "Kipengele {{count}}",
-  "items_other": "Vipengele {{count}}"
+  "items_other": "Vipengele {{count}}",
+  "countryPick": "Chagua nchi",
+  "countrySearch": "Tafuta nchi…",
+  "countryNone": "Hakuna nchi iliyopatikana",
+  "countryClear": "Futa"
 }
