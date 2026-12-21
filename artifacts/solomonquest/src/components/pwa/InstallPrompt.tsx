@@ -135,6 +135,17 @@ export function InstallPrompt() {
             </li>
           </ol>
         )}
+        {/* A clear way to say "not now" besides the small ×: keep using the site in the browser. */}
+        <div className="mt-2 flex justify-center border-t pt-2">
+          <button
+            type="button"
+            onClick={close}
+            className="min-h-10 rounded-full px-3 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            data-testid="install-continue-web"
+          >
+            {t("system.install.continueWeb")}
+          </button>
+        </div>
       </div>
     </div>
   );
