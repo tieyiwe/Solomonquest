@@ -571,6 +571,7 @@
         { "action": "Ouvrez Autorisations par rôle et choisissez un rôle : Enseignant, Élève ou Personnel.", "where": "Paramètres > Autorisations par rôle" },
         { "action": "Désactivez la discussion, le forum ou les messages pour un rôle qui ne doit pas les utiliser (par exemple les élèves des petites classes). Ils disparaissent aussitôt de son menu, et l'application indique que l'école les a désactivés s'il ouvre un ancien lien." },
         { "action": "Connaissez les canaux : chaque cours a son canal et chaque programme une discussion générale. Les messages directs concernent deux personnes.", "where": "Discussion" },
+        { "action": "Pour écrire à une personne, touchez Écrire sur sa ligne dans Utilisateurs (ou dans le menu ⋯ de la ligne), ou sur sa fiche élève ou enseignant. Cela ouvre votre conversation privée avec elle, toujours la même, ou la démarre.", "where": "Utilisateurs", "tip": "Écrire ne concerne que les membres de votre école. Le bouton n'apparaît pas pour vous-même, pour un compte suspendu, ni quand vous consultez une école en lecture seule." },
         { "action": "Présentez la traduction à l'équipe : dans une conversation, le bouton de traduction (« Traduire les messages dans ma langue ») affiche les messages dans la langue de chacun. Chacun l'active pour soi.", "tip": "Les messages traduits indiquent « Traduit de… » et peuvent revenir au texte d'origine avec Voir l'original." }
       ],
       "done": [
@@ -866,6 +867,7 @@
       "steps": [
         { "action": "Ouvrez Discussion. Chaque cours a son canal ; les messages directs concernent deux personnes.", "where": "Discussion" },
         { "action": "Pour une conversation à deux, touchez Nouveau message direct et choisissez la personne." },
+        { "action": "Ou démarrez-la là où vous voyez la personne : touchez Écrire à côté d'un élève dans l'onglet Élèves d'un cours, le carnet de notes ou les présences, ou sur sa fiche élève. Vous arrivez dans votre conversation avec elle, toujours la même.", "tip": "Vous pouvez écrire à toute personne de l'école où vous travaillez : élèves, parents, collègues et administrateurs." },
         { "action": "Écrivez en bas et appuyez sur Entrée pour envoyer (Maj+Entrée pour aller à la ligne). Vous pouvez joindre un fichier, réagir ou répondre dans un fil." },
         { "action": "Dans une conversation, touchez le bouton de traduction (Traduire les messages dans ma langue). Les messages des autres s'affichent alors dans votre langue.", "tip": "Touchez Voir l'original pour lire les mots exacts de l'auteur." },
         { "action": "Pour un message privé plus long, avec un objet, utilisez Messages et touchez Rédiger.", "where": "Messages" }

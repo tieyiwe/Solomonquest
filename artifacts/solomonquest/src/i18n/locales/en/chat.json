@@ -217,7 +217,8 @@
     "deleteMessageTitle": "Delete this message?",
     "their": "their",
     "deleteOthers": "This removes {{name}}'s message for everyone. Replies in its thread stay. This can't be undone.",
-    "deleteOwn": "This removes the message for everyone. Replies in its thread stay. This can't be undone."
+    "deleteOwn": "This removes the message for everyone. Replies in its thread stay. This can't be undone.",
+    "conversationGone": "That conversation isn't available any more."
   },
   "translate": {
     "translatedFrom": "Translated from {{lang}}",

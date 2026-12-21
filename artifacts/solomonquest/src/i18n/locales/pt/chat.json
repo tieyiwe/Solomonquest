@@ -217,7 +217,8 @@
     "deleteMessageTitle": "Excluir esta mensagem?",
     "their": "dessa pessoa",
     "deleteOthers": "Isso remove a mensagem de {{name}} para todos. As respostas na conversa permanecem. Não é possível desfazer.",
-    "deleteOwn": "Isso remove a mensagem para todos. As respostas na conversa permanecem. Não é possível desfazer."
+    "deleteOwn": "Isso remove a mensagem para todos. As respostas na conversa permanecem. Não é possível desfazer.",
+    "conversationGone": "Esta conversa não está mais disponível."
   },
   "translate": {
     "translatedFrom": "Traduzido do {{lang}}",

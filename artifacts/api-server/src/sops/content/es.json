@@ -571,6 +571,7 @@
         { "action": "Abre Permisos por rol y elige un rol: Docente, Estudiante o Personal.", "where": "Configuración > Permisos por rol" },
         { "action": "Desactive el chat, el foro o los mensajes para un rol que no deba usarlos (por ejemplo, estudiantes de cursos inferiores). Desaparecen de su menú al instante, y la aplicación indica que la escuela los desactivó si abre un enlace antiguo." },
         { "action": "Conoce los canales: cada curso tiene su canal y cada programa un chat general. Los mensajes directos son entre dos personas.", "where": "Chat" },
+        { "action": "Para escribir a una persona, toca Mensaje en su fila de Usuarios (o en el menú ⋯ de la fila), o en su ficha de estudiante o docente. Abre tu conversación individual con ella, siempre la misma, o la inicia.", "where": "Usuarios", "tip": "Mensaje es solo para miembros de tu escuela. No aparece para ti mismo, para una cuenta suspendida ni mientras ves una escuela en modo de solo lectura." },
         { "action": "Explica la traducción al equipo: en una conversación, el botón de traducir (\"Traducir los mensajes a mi idioma\") muestra los mensajes en el idioma de cada quien. Cada persona lo activa para sí.", "tip": "Los mensajes traducidos dicen \"Traducido del…\" y pueden volver al texto original con Ver original." }
       ],
       "done": [
@@ -866,6 +867,7 @@
       "steps": [
         { "action": "Abre el Chat. Cada curso tiene su canal; los mensajes directos son entre dos personas.", "where": "Chat" },
         { "action": "Para empezar una conversación a solas, toca Nuevo mensaje directo y elige a la persona." },
+        { "action": "O iníciala donde ves a la persona: toca Mensaje junto a un estudiante en la pestaña Estudiantes de un curso, el libro de calificaciones o la asistencia, o en su ficha. Llegas a tu conversación con esa persona, siempre la misma.", "tip": "Puedes escribir a cualquier persona de la escuela en la que trabajas: estudiantes, padres, colegas y administradores." },
         { "action": "Escribe abajo y pulsa Intro para enviar (Mayús+Intro para una línea nueva). Puedes adjuntar un archivo, reaccionar o responder en un hilo." },
         { "action": "En una conversación, toca el botón de traducir (Traducir los mensajes a mi idioma). Los mensajes de los demás se muestran en tu idioma.", "tip": "Toca Ver original para leer las palabras exactas de quien escribió." },
         { "action": "Para un mensaje privado más largo, con asunto, usa Mensajes y toca Redactar.", "where": "Mensajes" }

@@ -571,6 +571,7 @@
         { "action": "Abra Permissões por função e escolha uma função: Professor, Aluno ou Funcionário.", "where": "Configurações > Permissões por função" },
         { "action": "Desligue o chat, o fórum ou as mensagens para uma função que não deva usá-los (por exemplo, alunos das turmas mais novas). Eles somem do menu na hora, e o aplicativo avisa que a escola os desligou se a pessoa abrir um link antigo." },
         { "action": "Conheça os canais: cada curso tem o seu canal e cada programa tem um chat geral. As conversas diretas são entre duas pessoas.", "where": "Chat" },
+        { "action": "Para escrever a uma pessoa, toque em Mensagem na linha dela em Usuários (ou no menu ⋯ da linha), ou na ficha de aluno ou professor. Isso abre a sua conversa individual com ela, sempre a mesma, ou a inicia.", "where": "Usuários", "tip": "Mensagem é só para membros da sua escola. O botão não aparece para você mesmo, para uma conta suspensa nem quando você vê uma escola somente para leitura." },
         { "action": "Explique a tradução à equipe: numa conversa, o botão de tradução (\"Traduzir mensagens para o meu idioma\") mostra as mensagens no idioma de cada um. Cada pessoa ativa para si.", "tip": "As mensagens traduzidas mostram \"Traduzido do…\" e podem voltar ao texto original com Ver original." }
       ],
       "done": [
@@ -866,6 +867,7 @@
       "steps": [
         { "action": "Abra o Chat. Cada curso tem o seu canal; as conversas diretas são entre duas pessoas.", "where": "Chat" },
         { "action": "Para começar uma conversa individual, toque em Nova conversa direta e escolha a pessoa." },
+        { "action": "Ou inicie onde você vê a pessoa: toque em Mensagem ao lado de um aluno na aba Alunos de um curso, no diário de notas ou na frequência, ou na ficha do aluno. Você chega à sua conversa com ele, sempre a mesma.", "tip": "Você pode enviar mensagens a qualquer pessoa da escola em que está trabalhando: alunos, responsáveis, colegas e administradores." },
         { "action": "Escreva embaixo e pressione Enter para enviar (Shift+Enter para nova linha). Você pode anexar arquivos, reagir ou responder em uma conversa encadeada." },
         { "action": "Numa conversa, toque no botão de tradução (Traduzir mensagens para o meu idioma). As mensagens dos outros passam a aparecer no seu idioma.", "tip": "Toque em Ver original para ler exatamente o que a pessoa escreveu." },
         { "action": "Para uma mensagem privada mais longa, com assunto, use Mensagens e toque em Escrever.", "where": "Mensagens" }

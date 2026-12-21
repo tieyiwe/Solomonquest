@@ -48,7 +48,9 @@ router.get("/users", requireAuth, async (req: AuthenticatedRequest, res): Promis
   // Email is denormalized onto profiles (kept in sync by a DB trigger — see
   // supabase-perf-denormalize-email.sql) specifically so a list of users
   // doesn't cost one Auth Admin API call per row.
-  const profiles = (data ?? []).map((p) => mapProfile(p, p.email as string | null));
+  // isSuspended: a super admin suspended the account (it can't sign in), so
+  // the list doesn't offer to message it.
+  const profiles = (data ?? []).map((p) => ({ ...mapProfile(p, p.email as string | null), isSuspended: p.is_suspended === true }));
 
   // Members of this school whose active school is another one right now
   // (school-memberships.sql), with their role here. They used to be missing
@@ -64,7 +66,7 @@ router.get("/users", requireAuth, async (req: AuthenticatedRequest, res): Promis
     const { data: more } = await supabaseAdmin.from("profiles").select("*").in("id", ids.slice(i, i + 200));
     for (const p of more ?? []) {
       if (p.role === "super_admin" || p.role === "platform_supervisor") continue;
-      profiles.push({ ...mapProfile(p, p.email as string | null), schoolId: req.schoolId, role: roleOf.get(p.id as string) ?? null, activeElsewhere: true } as ReturnType<typeof mapProfile>);
+      profiles.push({ ...mapProfile(p, p.email as string | null), isSuspended: p.is_suspended === true, schoolId: req.schoolId, role: roleOf.get(p.id as string) ?? null, activeElsewhere: true } as (typeof profiles)[number]);
     }
   }
 

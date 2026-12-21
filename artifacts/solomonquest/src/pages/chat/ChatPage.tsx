@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearch } from "wouter";
 import { ArrowLeft, Hash, Languages, Lock, MessageSquare, Phone, Upload, Video } from "lucide-react";
 import { adoptAccountSetting, setAutoTranslate, useAutoTranslate } from "@/components/chat/translation";
 import { toast } from "sonner";
@@ -60,6 +61,18 @@ function toggleReactionLocally(msg: ChatMessage, emoji: string, userId: string):
 }
 
 /** Preview patch when the conversation's latest message was deleted. */
+/** Takes ?channel= off the address once it has been opened (reloading then shows the list as usual). */
+function dropChannelParam() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("channel")) return;
+    url.searchParams.delete("channel");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  } catch {
+    /* nothing to tidy */
+  }
+}
+
 function deletedPreview(c: Channel, messageId: string): Partial<Channel> {
   const lm = c.lastMessage;
   return lm && lm.id === messageId ? { lastMessage: { ...lm, content: "", attachmentName: null, deleted: true } } : {};
@@ -118,6 +131,9 @@ export default function ChatPage() {
   activeCallRef.current = activeCall;
   const isMobileRef = useRef(isMobile);
   isMobileRef.current = isMobile;
+  const deepLinkRef = useRef<string | null>(
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("channel")
+  );
 
   // -------------------------------------------------------------------------
   // Channels
@@ -135,6 +151,19 @@ export default function ChatPage() {
       if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.loadChannels")));
       const data: Channel[] = ((await res.json()) as any[]).map(normalizeChannel);
       setChannels(data);
+      // A link to one conversation (/chat?channel=<id>: "Message" on a
+      // person, a chat notification) opens it, on phones too.
+      const wanted = deepLinkRef.current;
+      if (wanted) {
+        deepLinkRef.current = null;
+        dropChannelParam();
+        const found = data.find((c) => c.id === wanted);
+        if (found) {
+          if (activeChannelRef.current?.id !== found.id) openChannel(found, { pushHistory: false });
+          return data;
+        }
+        toast.error(t("chat.page.conversationGone"));
+      }
       // Desktop opens the first conversation; phones start on the list.
       if (!activeChannelRef.current && !isPhoneWidth()) {
         const firstActive = data.find((c) => !c.isArchived);
@@ -153,6 +182,23 @@ export default function ChatPage() {
   useEffect(() => {
     fetchChannels();
   }, [fetchChannels]);
+
+  // ?channel=<id>: read when the page opens and whenever a link changes it
+  // while the page is open (a notification clicked on the chat page itself).
+  const search = useSearch();
+  const linkedChannel = useMemo(() => new URLSearchParams(search).get("channel"), [search]);
+  const firstLink = useRef(true);
+  useEffect(() => {
+    if (!linkedChannel) return;
+    deepLinkRef.current = linkedChannel;
+    // The first load (above) opens it; later links refresh the list first,
+    // so a conversation started a moment ago is in it.
+    if (firstLink.current) {
+      firstLink.current = false;
+      return;
+    }
+    fetchChannels();
+  }, [linkedChannel, fetchChannels]);
 
   // -------------------------------------------------------------------------
   // Opening / leaving a conversation (phones: list ⇄ conversation screens,
@@ -263,9 +309,9 @@ export default function ChatPage() {
         body: JSON.stringify({ name, type: "direct", memberIds: [userId] }),
       });
       const body = await res.json().catch(() => ({}));
-      if (res.status === 409) {
+      if (res.status === 409 || (res.ok && body.existing)) {
         // DM already exists — select it (re-fetching the list if it's new to us).
-        const existingId: string = body.channelId;
+        const existingId: string = body.channelId ?? body.id;
         const local = channelsRef.current.find((c) => c.id === existingId);
         if (local) selectChannel(local);
         else {

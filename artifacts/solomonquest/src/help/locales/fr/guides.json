@@ -2709,5 +2709,20 @@
   "The payment arrived but the account couldn't be enrolled, for example because it is staff or a parent at your school. Open the enrollment in Admissions: enroll them, or decline and refund.": "Le paiement est arrivé mais le compte n'a pas pu être inscrit, par exemple parce qu'il est membre du personnel ou parent dans votre établissement. Ouvrez l'inscription dans Admissions : inscrivez la personne, ou refusez et remboursez.",
   "The course's teacher and the school's admins (both on by default), and any staff members you tick.": "L'enseignant du cours et les administrateurs de l'école (tous deux activés par défaut), et les membres du personnel que vous cochez.",
   "Turn features on or off for teachers, students and staff: chat, messages, assignments, grades, live classes, notes, the assistant and more.": "Activez ou désactivez des fonctionnalités pour les enseignants, les élèves et le personnel : discussion, messages, devoirs, notes, cours en direct, notes personnelles, l'assistant et plus.",
-  "Changes save at once, with no Save button. A feature you switch off disappears from that role's menu, and its pages say your school turned it off. Admins are never affected.": "Les changements sont enregistrés aussitôt, sans bouton Enregistrer. Une fonctionnalité désactivée disparaît du menu de ce rôle, et ses pages indiquent que l'école l'a désactivée. Les administrateurs ne sont jamais concernés."
+  "Changes save at once, with no Save button. A feature you switch off disappears from that role's menu, and its pages say your school turned it off. Admins are never affected.": "Les changements sont enregistrés aussitôt, sans bouton Enregistrer. Une fonctionnalité désactivée disparaît du menu de ce rôle, et ses pages indiquent que l'école l'a désactivée. Les administrateurs ne sont jamais concernés.",
+  "Message someone from a list of people": "Écrire à quelqu'un depuis une liste de personnes",
+  "Admins and teachers can open a one-to-one chat with a person straight from where they see them.": "Les administrateurs et les enseignants peuvent ouvrir une discussion privée avec une personne directement là où ils la voient.",
+  "Users, student and teacher cards, a course's Students tab, the gradebook, attendance": "Utilisateurs, fiches élève et enseignant, onglet Élèves d'un cours, carnet de notes, présences",
+  "chat with": "discuter avec",
+  "contact student": "contacter un élève",
+  "contact parent": "contacter un parent",
+  "contact teacher": "contacter un enseignant",
+  "Open Users (admins), a course's Students tab, the gradebook or attendance, or open someone's student or teacher card.": "Ouvrez Utilisateurs (administrateurs), l'onglet Élèves d'un cours, le carnet de notes ou les présences, ou ouvrez la fiche élève ou enseignant de la personne.",
+  "Tap Message": "Touchez Écrire",
+  "Tap Message beside their name, or Message in the row's ⋯ menu. On phones the button is the speech-bubble icon.": "Touchez Écrire à côté de son nom, ou Écrire dans le menu ⋯ de la ligne. Sur téléphone, le bouton est l'icône de bulle.",
+  "You're in the conversation": "Vous êtes dans la conversation",
+  "Chat opens on your one-to-one conversation with them. If you have written to each other before, it's the same conversation, never a second one.": "La Discussion s'ouvre sur votre conversation privée avec cette personne. Si vous vous êtes déjà écrit, c'est la même conversation, jamais une deuxième.",
+  "Who you can message": "À qui pouvez-vous écrire",
+  "Anyone who is a member of the school you're working in right now: students, parents, teachers, staff and admins. Not yourself, not someone whose account is suspended, and not people of another school.": "À tout membre de l'école dans laquelle vous travaillez en ce moment : élèves, parents, enseignants, personnel et administrateurs. Pas à vous-même, pas à une personne dont le compte est suspendu, ni aux personnes d'une autre école.",
+  "No Message button? Your school may have chat turned off, or you're viewing the school read-only.": "Pas de bouton Écrire ? Votre école a peut-être désactivé la Discussion, ou vous consultez l'école en lecture seule."
 }

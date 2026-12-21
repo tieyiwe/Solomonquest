@@ -217,7 +217,8 @@
     "deleteMessageTitle": "Futa ujumbe huu?",
     "their": "mtu huyu",
     "deleteOthers": "Hii inaondoa ujumbe wa {{name}} kwa kila mtu. Majibu kwenye mfululizo wake yatabaki. Haiwezi kutenduliwa.",
-    "deleteOwn": "Hii inaondoa ujumbe kwa kila mtu. Majibu kwenye mfululizo wake yatabaki. Haiwezi kutenduliwa."
+    "deleteOwn": "Hii inaondoa ujumbe kwa kila mtu. Majibu kwenye mfululizo wake yatabaki. Haiwezi kutenduliwa.",
+    "conversationGone": "Mazungumzo hayo hayapatikani tena."
   },
   "translate": {
     "translatedFrom": "Imetafsiriwa kutoka {{lang}}",

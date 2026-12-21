@@ -2709,5 +2709,20 @@
   "The payment arrived but the account couldn't be enrolled, for example because it is staff or a parent at your school. Open the enrollment in Admissions: enroll them, or decline and refund.": "Malipo yamefika lakini akaunti haikuweza kusajiliwa, kwa mfano kwa sababu ni mfanyakazi au mzazi katika shule yako. Fungua usajili katika Udahili: msajili, au kataa na urudishe pesa.",
   "The course's teacher and the school's admins (both on by default), and any staff members you tick.": "Mwalimu wa kozi na wasimamizi wa shule (wote wamewashwa kwa chaguo-msingi), na wafanyakazi utakaowachagua.",
   "Turn features on or off for teachers, students and staff: chat, messages, assignments, grades, live classes, notes, the assistant and more.": "Washa au zima vipengele kwa walimu, wanafunzi na wafanyakazi: mazungumzo, ujumbe, kazi, alama, madarasa ya moja kwa moja, madokezo, msaidizi na zaidi.",
-  "Changes save at once, with no Save button. A feature you switch off disappears from that role's menu, and its pages say your school turned it off. Admins are never affected.": "Mabadiliko yanahifadhiwa mara moja, bila kitufe cha Hifadhi. Kipengele unachozima kinatoweka kwenye menyu ya nafasi hiyo, na kurasa zake zinasema shule imekizima. Wasimamizi hawaathiriki kamwe."
+  "Changes save at once, with no Save button. A feature you switch off disappears from that role's menu, and its pages say your school turned it off. Admins are never affected.": "Mabadiliko yanahifadhiwa mara moja, bila kitufe cha Hifadhi. Kipengele unachozima kinatoweka kwenye menyu ya nafasi hiyo, na kurasa zake zinasema shule imekizima. Wasimamizi hawaathiriki kamwe.",
+  "Message someone from a list of people": "Mtumie mtu ujumbe kutoka kwenye orodha ya watu",
+  "Admins and teachers can open a one-to-one chat with a person straight from where they see them.": "Wasimamizi na walimu wanaweza kufungua gumzo la mtu mmoja mmoja moja kwa moja pale wanapomwona.",
+  "Users, student and teacher cards, a course's Students tab, the gradebook, attendance": "Watumiaji, kadi za mwanafunzi na mwalimu, kichupo cha Wanafunzi cha kozi, daftari la alama, mahudhurio",
+  "chat with": "zungumza na",
+  "contact student": "wasiliana na mwanafunzi",
+  "contact parent": "wasiliana na mzazi",
+  "contact teacher": "wasiliana na mwalimu",
+  "Open Users (admins), a course's Students tab, the gradebook or attendance, or open someone's student or teacher card.": "Fungua Watumiaji (wasimamizi), kichupo cha Wanafunzi cha kozi, daftari la alama au mahudhurio, au fungua kadi ya mwanafunzi au mwalimu ya mtu huyo.",
+  "Tap Message": "Gusa Ujumbe",
+  "Tap Message beside their name, or Message in the row's ⋯ menu. On phones the button is the speech-bubble icon.": "Gusa Ujumbe kando ya jina lake, au Ujumbe kwenye menyu ya ⋯ ya mstari. Kwenye simu, kitufe ni aikoni ya kiputo cha maneno.",
+  "You're in the conversation": "Uko kwenye mazungumzo",
+  "Chat opens on your one-to-one conversation with them. If you have written to each other before, it's the same conversation, never a second one.": "Gumzo linafunguka kwenye mazungumzo yako ya ana kwa ana naye. Kama mmeshaandikiana awali, ni mazungumzo yale yale, kamwe si mapya.",
+  "Who you can message": "Unaweza kumtumia nani ujumbe",
+  "Anyone who is a member of the school you're working in right now: students, parents, teachers, staff and admins. Not yourself, not someone whose account is suspended, and not people of another school.": "Mwanachama yeyote wa shule unayofanyia kazi sasa hivi: wanafunzi, wazazi, walimu, wafanyakazi na wasimamizi. Si wewe mwenyewe, si mtu ambaye akaunti yake imesimamishwa, na si watu wa shule nyingine.",
+  "No Message button? Your school may have chat turned off, or you're viewing the school read-only.": "Hakuna kitufe cha Ujumbe? Huenda shule yako imezima gumzo, au unaitazama shule kwa kusoma tu."
 }

@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Mail, Phone, BookOpen, Users, CalendarDays } from "lucide-react";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
+import { MessagePersonButton } from "@/components/chat/MessagePerson";
 
 interface TeacherDetail {
   id: string;
@@ -156,6 +157,13 @@ export function TeacherDetailDialog({
                 <p className="text-sm text-muted-foreground">{t("people.notTeaching")}</p>
               )}
             </div>
+
+            {teacherId && (
+              <MessagePersonButton
+                target={{ id: teacherId, name: [detail.firstName, detail.lastName].filter(Boolean).join(" ") || null, role: "teacher" }}
+                className="w-full"
+              />
+            )}
           </div>
         )}
       </DialogContent>

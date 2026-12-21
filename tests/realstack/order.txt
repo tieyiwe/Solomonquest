@@ -75,4 +75,5 @@ standalone-enrollment.sql
 application-form-types.sql
 email-code-limits.sql
 school-request-email-codes.sql
+chat-direct-channels.sql
 member-numbers.sql

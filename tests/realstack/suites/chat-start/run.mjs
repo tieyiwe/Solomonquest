@@ -1,0 +1,295 @@
+// "Message" from a person (the Users list, the people cards, the rosters):
+// POST /chat/channels { type: "direct", memberIds: [id] } opens the 1:1
+// conversation of the two people in the caller's active school, or starts
+// it, and the web app lands in it (/chat?channel=<id>).
+//
+//  * an admin and a teacher start a conversation and the second start (from
+//    either side) opens the same one; twenty starts at once make ONE;
+//  * whom: any current member of the caller's active school, by membership
+//    (someone of this school working in another of their schools counts,
+//    someone who left doesn't), never yourself, never a suspended account;
+//  * the awkward accounts: admin here / student there (from each side), a
+//    parent of a child at another school, a platform supervisor with the
+//    default permission, an account with a role but no school; and people
+//    who share two schools get one conversation per school;
+//  * students and parents get exactly what chat already gave them (people of
+//    their school), no more; "View school (read only)" can't start one;
+//  * each member sees the conversation under the OTHER person's name; the
+//    archived conversation comes back; the message notification opens it.
+//
+//   node suites/chat-start/run.mjs [filter]
+import fs from "node:fs";
+import path from "node:path";
+import { makeCtx } from "../../realctx.mjs";
+import { alias } from "../../harness.mjs";
+import { seedObject as coreSeed } from "../seed-core.mjs";
+
+const HERE = path.dirname(new URL(import.meta.url).pathname);
+const MIGRATION = fs.readFileSync(path.join(HERE, "../../../../chat-direct-channels.sql"), "utf8");
+
+function seedObject() {
+  const S = coreSeed();
+  S.profiles.push(
+    // admin at Alpha and student at Beta, working in Alpha / the same kind of person working in Beta
+    { id: "mmA", role: "admin", school_id: "sA", first_name: "Max", last_name: "MultiA", email: "mma@x.test" },
+    { id: "mmB", role: "student", school_id: "sB", first_name: "Mo", last_name: "MultiB", email: "mmb@x.test" },
+    // parent at Alpha of a child at Beta
+    { id: "pX", role: "parent", school_id: "sA", first_name: "Pax", last_name: "Elsewhere", email: "px@x.test" },
+    // teacher at Alpha, working in Beta as a student right now
+    { id: "eA", role: "student", school_id: "sB", first_name: "Eve", last_name: "Elsewhere", email: "ea@x.test" },
+    // left Alpha (now only at Beta)
+    { id: "left", role: "student", school_id: "sB", first_name: "Lee", last_name: "Left", email: "left@x.test" },
+    { id: "susp", role: "student", school_id: "sA", first_name: "Sus", last_name: "Pended", email: "susp@x.test", is_suspended: true },
+    { id: "sup", role: "platform_supervisor", school_id: null, first_name: "Sal", last_name: "Sup", email: "sup@x.test" },
+    { id: "orph", role: "teacher", school_id: null, first_name: "Orla", last_name: "Orphan", email: "orph@x.test" },
+    { id: "super", role: "super_admin", school_id: null, first_name: "Sue", last_name: "Per", email: "super@x.test" },
+    // two people in both schools, both working in Beta now
+    { id: "two1", role: "teacher", school_id: "sB", first_name: "Tw", last_name: "One", email: "two1@x.test" },
+    { id: "two2", role: "student", school_id: "sB", first_name: "Tw", last_name: "Two", email: "two2@x.test" },
+  );
+  S.parent_student_links.push({ id: "lX", parent_id: "pX", student_id: "sB1" });
+  return S;
+}
+
+const ctx = await makeCtx({
+  name: "chat-start",
+  seedObject,
+  afterSeed: () => {
+    const q = (a) => ctx.A.toU.get(a);
+    ctx.sql(`insert into school_memberships (user_id, school_id, role) values
+               ('${q("mmA")}', '${q("sB")}', 'student'),
+               ('${q("mmB")}', '${q("sA")}', 'admin'),
+               ('${q("eA")}', '${q("sA")}', 'teacher'),
+               ('${q("two1")}', '${q("sA")}', 'teacher'),
+               ('${q("two2")}', '${q("sA")}', 'student')
+             on conflict (user_id, school_id) do update set role = excluded.role;`);
+  },
+});
+const { call, check, expect, ok, show, sql, A } = ctx;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const u = (a) => (UUID.test(a) ? a : A.toU.get(a) ?? alias(a));
+const one = (q) => sql(q).trim();
+const V = (token) => ({ "X-View-Session": token });
+
+// The buttons send the person's name, as the chat page does (the server no longer needs it).
+const start = (who, target, extra = {}) => call("POST", "/chat/channels", who, { name: "DM", type: "direct", memberIds: [target], ...extra });
+/** Direct channels of the pair, in every school. */
+const dmsOf = (a, b) =>
+  Number(one(`select count(*) from chat_channels c where c.type = 'direct'
+                and exists (select 1 from chat_channel_members m where m.channel_id = c.id and m.user_id = '${u(a)}')
+                and exists (select 1 from chat_channel_members m where m.channel_id = c.id and m.user_id = '${u(b)}')`));
+const directCount = () => Number(one(`select count(*) from chat_channels where type = 'direct'`));
+const membersOf = (id) => one(`select string_agg(user_id::text, ',' order by user_id) from chat_channel_members where channel_id = '${u(id)}'`);
+const pairIds = (a, b) => [u(a), u(b)].sort().join(",");
+
+// ── starting and reopening ──────────────────────────────────────────────────
+
+await check("admin: Message on a student starts the conversation, the second click opens the same one", async () => {
+  const first = start("adminA", "s1", { name: "Sam One" });
+  const r1 = await first;
+  expect(r1.status === 201 && r1.json?.id && r1.json.existing === false, "first start: " + show(r1));
+  expect(r1.json.schoolId === "sA" && r1.json.type === "direct", "in Alpha: " + show(r1));
+  const r2 = await start("adminA", "s1", { name: "Sam One" });
+  expect(r2.status === 200 && r2.json?.id === r1.json.id && r2.json.existing === true && r2.json.channelId === r1.json.id, "second start reuses: " + show(r2));
+  // From the other side (the chat page's "New message") too.
+  const r3 = await start("s1", "adminA", { name: "Ada Admin" });
+  expect(r3.status === 200 && r3.json?.id === r1.json.id, "the student's start opens it as well: " + show(r3));
+  expect(dmsOf("adminA", "s1") === 1, `conversations of the pair: ${dmsOf("adminA", "s1")}`);
+  expect(membersOf(r1.json.id) === pairIds("adminA", "s1"), "exactly the two of them: " + membersOf(r1.json.id));
+  // Both land in it: it's in each one's list, named after the other person.
+  const mine = ok(await call("GET", "/chat/channels", "adminA"), "admin's list").find((c) => c.id === r1.json.id);
+  const theirs = ok(await call("GET", "/chat/channels", "s1"), "student's list").find((c) => c.id === r1.json.id);
+  expect(mine && mine.otherUser?.id === "s1" && mine.name === "Sam One", "admin sees it as Sam One: " + JSON.stringify(mine));
+  expect(theirs && theirs.otherUser?.id === "adminA" && theirs.name === "Ada Admin", "student sees it under the admin's name, not their own: " + JSON.stringify(theirs));
+});
+
+await check("teacher: Message on a student, a parent, a colleague and an admin of the school; again opens each one", async () => {
+  for (const target of ["s1", "p1", "tA2", "adminA", "s3"]) {
+    const r1 = await start("tA", target);
+    expect(r1.status === 201, `tA → ${target}: ${show(r1)}`);
+    const r2 = await start("tA", target);
+    expect(r2.status === 200 && r2.json.id === r1.json.id, `tA → ${target} again: ${show(r2)}`);
+    expect(dmsOf("tA", target) === 1, `tA/${target}: ${dmsOf("tA", target)} conversations`);
+  }
+  // No name sent at all: still a conversation, and each side sees the other's name.
+  const bare = await call("POST", "/chat/channels", "tA", { type: "direct", memberIds: ["s2"] });
+  expect(bare.status === 201, "tA → s2 without a name: " + show(bare));
+  const list = ok(await call("GET", "/chat/channels", "tA"), "teacher's list").filter((c) => c.type === "direct");
+  expect(list.length === 6 && list.every((c) => c.name && !["DM", "Direct message", "Tom Teach"].includes(c.name)), "names: " + list.map((c) => c.name).join(", "));
+});
+
+await check("twenty starts at once make ONE conversation (same side, and both sides at once)", async () => {
+  const rs = await Promise.all(Array.from({ length: 20 }, () => start("adminA", "s2")));
+  const ids = new Set(rs.map((r) => r.json?.id));
+  expect(rs.every((r) => r.status === 200 || r.status === 201), "statuses: " + rs.map((r) => r.status).join(","));
+  expect(rs.filter((r) => r.status === 201).length === 1, "created: " + rs.filter((r) => r.status === 201).length);
+  expect(ids.size === 1 && dmsOf("adminA", "s2") === 1, `ids ${ids.size}, conversations ${dmsOf("adminA", "s2")}`);
+  expect(membersOf([...ids][0]) === pairIds("adminA", "s2"), "members: " + membersOf([...ids][0]));
+  const both = await Promise.all(Array.from({ length: 20 }, (_, i) => (i % 2 ? start("tA", "s2") : start("s2", "tA"))));
+  expect(new Set(both.map((r) => r.json?.id)).size === 1 && dmsOf("tA", "s2") === 1, `both sides: ${dmsOf("tA", "s2")} conversations, ${both.map((r) => r.status).join(",")}`);
+});
+
+await check("the database allows one keyed conversation per pair and school (a second insert is refused)", async () => {
+  const r = ok(await start("adminA", "s1"), "start");
+  const key = one(`select direct_key from chat_channels where id = '${u(r.id)}'`);
+  expect(key === `${u("sA")}:${pairIds("adminA", "s1").replace(",", ":")}`, "key: " + key);
+  const dup = sql(`insert into chat_channels (name, type, school_id, direct_key) values ('dup', 'direct', '${u("sA")}', '${key}') on conflict do nothing returning id`).trim();
+  expect(dup === "", "a second channel with the key was stored: " + dup);
+});
+
+await check("an archived conversation comes back when someone presses Message", async () => {
+  const r = ok(await start("tA", "s1"), "start");
+  ok(await call("PUT", `/chat/channels/${r.id}/archive`, "s1", { archived: true }), "archive");
+  const again = await start("tA", "s1");
+  expect(again.status === 200 && again.json.id === r.id, "reopened: " + show(again));
+  expect(one(`select is_archived from chat_channels where id = '${u(r.id)}'`) === "f", "still archived");
+  const listed = ok(await call("GET", "/chat/channels", "tA"), "list").find((c) => c.id === r.id);
+  expect(listed && !listed.isArchived, "listed as active: " + JSON.stringify(listed));
+});
+
+await check("older duplicate conversations (before the key): Message opens the oldest; the migration keys it and is safe to run twice", async () => {
+  sql(`insert into chat_channels (id, name, type, school_id, created_at) values
+         ('${u("dmOld")}', 'old', 'direct', '${u("sA")}', now() - interval '2 days'),
+         ('${u("dmNew")}', 'new', 'direct', '${u("sA")}', now() - interval '1 day'),
+         ('${u("dmOtherSchool")}', 'beta', 'direct', '${u("sB")}', now() - interval '3 days');
+       insert into chat_channel_members (channel_id, user_id) values
+         ('${u("dmOld")}', '${u("tA")}'), ('${u("dmOld")}', '${u("s2")}'),
+         ('${u("dmNew")}', '${u("tA")}'), ('${u("dmNew")}', '${u("s2")}'),
+         ('${u("dmOtherSchool")}', '${u("tA")}'), ('${u("dmOtherSchool")}', '${u("s2")}');`);
+  sql(MIGRATION);
+  sql(MIGRATION);
+  const keyed = one(`select string_agg(id::text, ',') from chat_channels where direct_key is not null and id in ('${u("dmOld")}', '${u("dmNew")}', '${u("dmOtherSchool")}')`);
+  expect(keyed.split(",").sort().join(",") === [u("dmOld"), u("dmOtherSchool")].sort().join(","), "keyed: the oldest per school");
+  const r = await start("s2", "tA");
+  expect(r.status === 200 && r.json.id === "dmOld", "opens the oldest of this school: " + show(r));
+  expect(dmsOf("tA", "s2") === 3, "nothing new made: " + dmsOf("tA", "s2"));
+  // Without the key (a database that hasn't run the file yet): still the oldest.
+  sql(`update chat_channels set direct_key = null`);
+  const r2 = await start("tA", "s2");
+  expect(r2.status === 200 && r2.json.id === "dmOld", "unkeyed: the oldest of this school: " + show(r2));
+});
+
+// ── whom ────────────────────────────────────────────────────────────────────
+
+await check("a member of this school working in another of their schools can be messaged (by membership, not profile)", async () => {
+  const r = await start("adminA", "eA");
+  expect(r.status === 201 && r.json.schoolId === "sA", "adminA → eA (teacher here, active in Beta): " + show(r));
+  const r2 = await start("tA", "mmB");
+  expect(r2.status === 201 && r2.json.schoolId === "sA", "tA → mmB (admin here, active in Beta): " + show(r2));
+});
+
+await check("never yourself, never a suspended account, never someone who left the school", async () => {
+  const self = await start("adminA", "adminA");
+  expect(self.status === 400 && self.json?.code === "self", "yourself: " + show(self));
+  const susp = await start("adminA", "susp");
+  expect(susp.status === 403 && susp.json?.code === "suspended" && /suspended/i.test(susp.json.error), "suspended: " + show(susp));
+  const left = await start("tA", "left");
+  expect(left.status === 400 && left.json?.code === "not_in_school", "left the school: " + show(left));
+  const ghost = await start("tA", u("nobody"));
+  expect(ghost.status === 400, "no such account: " + show(ghost));
+  const two = await call("POST", "/chat/channels", "tA", { type: "direct", memberIds: ["s1", "s2"] });
+  expect(two.status === 400, "two others in a direct message: " + show(two));
+  expect(directCount() === 0, "conversations made: " + directCount());
+});
+
+await check("cross-school targets are refused, for every awkward account", async () => {
+  const refused = [
+    ["adminA", "sB1"], ["adminA", "adminB"], ["tA", "tB"], ["adminB", "s1"], ["tB", "tA"],
+    // admin at Alpha / student at Beta, working in Alpha: Beta's people are not Alpha's
+    ["mmA", "sB1"], ["mmA", "tB"],
+    // the same kind of account working in Beta (as a student): Alpha's people are not Beta's
+    ["mmB", "adminA"], ["mmB", "s1"],
+    // a parent at Alpha of a child at Beta: not the child, not the child's teacher
+    ["pX", "sB1"], ["pX", "tB"],
+    // a teacher of Alpha working in Beta: Alpha's people wait until they switch back
+    ["eA", "tA"],
+  ];
+  for (const [who, target] of refused) {
+    const r = await start(who, target);
+    expect(r.status === 400 || r.status === 403, `${who} → ${target}: ${show(r)}`);
+  }
+  for (const [who, target] of [["sup", "s1"], ["orph", "s1"], ["orph", "tA"]]) {
+    const r = await start(who, target);
+    expect(r.status === 403 && r.json?.code === "no_school", `${who} → ${target}: ${show(r)}`);
+  }
+  expect(directCount() === 0, "conversations made: " + directCount());
+  // What they may do: the people of the school they're working in.
+  expect((await start("mmA", "s1")).status === 201, "mmA → s1");
+  expect((await start("mmB", "sB1")).status === 201, "mmB → sB1");
+  expect((await start("pX", "tA")).status === 201, "pX → tA");
+  // The super admin keeps platform-wide chat (support), outside any school.
+  const sa = await start("super", "sB1");
+  expect(sa.status === 201 && sa.json.schoolId == null, "super admin: " + show(sa));
+});
+
+await check("people in two schools get one conversation per school; a DM of the other school is never reopened here", async () => {
+  // Their conversation at Alpha, from before.
+  sql(`insert into chat_channels (id, name, type, school_id) values ('${u("dmAlpha")}', 'alpha dm', 'direct', '${u("sA")}');
+       insert into chat_channel_members (channel_id, user_id) values ('${u("dmAlpha")}', '${u("two1")}'), ('${u("dmAlpha")}', '${u("two2")}');`);
+  // Both are working in Beta now.
+  const r = await start("two1", "two2");
+  expect(r.status === 201 && r.json.id !== "dmAlpha" && r.json.schoolId === "sB", "a new conversation in Beta: " + show(r));
+  const list = ok(await call("GET", "/chat/channels", "two1"), "list");
+  expect(list.some((c) => c.id === r.json.id) && !list.some((c) => c.id === "dmAlpha"), "Beta's list shows Beta's conversation only: " + list.map((c) => c.id).join(","));
+});
+
+await check("students and parents: chat's own rule (people of their school) and no more", async () => {
+  // Chat always let them message the people of their school.
+  for (const [who, target] of [["s1", "s2"], ["s1", "tA"], ["p1", "tA"], ["p1", "adminA"]]) {
+    const r = await start(who, target);
+    expect(r.status === 201, `${who} → ${target}: ${show(r)}`);
+  }
+  // Nobody outside it, nobody suspended, and no group made out of a "direct" start.
+  for (const [who, target] of [["s1", "sB1"], ["s1", "adminB"], ["p1", "sB1"], ["s1", "susp"], ["p2", "left"]]) {
+    const r = await start(who, target);
+    expect(r.status === 400 || r.status === 403, `${who} → ${target}: ${show(r)}`);
+  }
+  const grp = await call("POST", "/chat/channels", "s1", { type: "direct", memberIds: ["s2", "s3"] });
+  expect(grp.status === 400, "s1 direct with two: " + show(grp));
+  const grpB = await call("POST", "/chat/channels", "s1", { name: "mix", type: "private", memberIds: ["s2", "sB1"] });
+  expect(grpB.status === 400, "group with a Beta student: " + show(grpB));
+  expect(directCount() === 4, "conversations: " + directCount());
+});
+
+await check("a group conversation takes members of this school working elsewhere, and refuses other schools", async () => {
+  const g = await call("POST", "/chat/channels", "tA", { name: "Mixed", type: "private", memberIds: ["s1", "eA"] });
+  expect(g.status === 201, "tA group with s1 and eA (teacher here, active in Beta): " + show(g));
+  const bad = await call("POST", "/chat/channels", "tA", { name: "Bad", type: "private", memberIds: ["s1", "tB"] });
+  expect(bad.status === 400, "with Beta's teacher: " + show(bad));
+});
+
+await check("View school (read only) can't start a conversation", async () => {
+  const v = await call("POST", "/super-admin/schools/sA/view", "super", {});
+  expect(v.status === 201 && v.json?.token, "start viewing: " + show(v));
+  const before = Number(one(`select count(*) from chat_channels`));
+  for (const target of ["s1", "tA", "adminA"]) {
+    const r = await call("POST", "/chat/channels", "super", { type: "direct", memberIds: [target] }, V(v.json.token));
+    expect(r.status === 403 && r.json?.code === "view_only", `viewing → ${target}: ${show(r)}`);
+  }
+  // Reopening an existing one changes nothing either (it would unarchive it).
+  ok(await start("tA", "s1"), "a conversation exists");
+  const after = Number(one(`select count(*) from chat_channels`));
+  const r = await call("POST", "/chat/channels", "super", { type: "direct", memberIds: ["s1"] }, V(v.json.token));
+  expect(r.status === 403 && Number(one(`select count(*) from chat_channels`)) === after && after === before + 1, "channels: " + show(r));
+});
+
+await check("the school's chat switch: off means no conversation can be started", async () => {
+  sql(`update schools set enabled_features = '{"chat": false}'::jsonb where id = '${u("sA")}'`);
+  // (Each check's school ids are fresh, so the feature-flag cache has nothing for this one yet.)
+  for (const who of ["adminA", "tA"]) {
+    const r = await start(who, "s1");
+    expect(r.status === 403, `${who} with chat switched off: ${show(r)}`);
+  }
+  expect(directCount() === 0, "conversations: " + directCount());
+});
+
+await check("a message in the conversation notifies the other person with a link that opens it", async () => {
+  const r = ok(await start("adminA", "s1"), "start");
+  ok(await call("POST", `/chat/channels/${r.id}/messages`, "s1", { content: "Hello" }), "message");
+  await new Promise((res) => setTimeout(res, 400));
+  const link = one(`select link from notifications where user_id = '${u("adminA")}' and type = 'chat_message' order by created_at desc limit 1`);
+  // (deliver() adds the school, so it opens in Alpha.)
+  expect(link === `/chat?channel=${u(r.id)}&school=${u("sA")}`, "link: " + link);
+});
+
+process.exit(ctx.finish() ? 1 : 0);
