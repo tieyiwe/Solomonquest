@@ -16,6 +16,8 @@ const seedObject = () => {
   s.profiles.push(
     { id: "adminA2", role: "admin", school_id: "sA", first_name: "Second", last_name: "Admin", email: "adminA2@x.test" },
     { id: "loner", role: null, school_id: null, first_name: "Lou", last_name: "Loner", email: "loner@x.test" },
+    { id: "superP", role: "platform_supervisor", school_id: null, first_name: "Pat", last_name: "Platform", email: "superp@x.test" },
+    { id: "boss", role: "super_admin", school_id: null, first_name: "Bo", last_name: "Boss", email: "boss@x.test" },
   );
   s.school_memberships = [
     { user_id: "adminA", school_id: "sA", role: "admin" }, { user_id: "adminA2", school_id: "sA", role: "admin" },
@@ -311,8 +313,12 @@ await check("reject guest: no account; rejection email with the status link; sta
   const m = emails.find((x) => x.to === "gina@x.test" && /updated/i.test(x.subject));
   expect(m && /Class is full/.test(m.html) && m.html.includes(app.statusToken), "rejection email");
   expect(ok(await status(app.statusToken), "status").status === "rejected", "status page");
-  // Approving after a rejection still works (admitted once)
-  ok(await approve("adminA", app.id), "approve after reject");
+  // A rejected application is re-opened before it can be approved (the owner's decision, 2026-12-21); then admitted once.
+  const direct = await approve("adminA", app.id);
+  expect(direct.status === 409 && direct.json.code === "application_rejected", "approved straight from rejected " + show(direct));
+  expect(authUsers("gina@x.test") === 0, "an account made for a rejected application");
+  ok(await call("PATCH", `/applications/${app.id}/status`, "adminA", { status: "under_review" }), "re-open");
+  ok(await approve("adminA", app.id), "approve after re-opening");
   expect(authUsers("gina@x.test") === 1, "one account");
 });
 
@@ -422,6 +428,213 @@ await check("signed-in multi-school apply: a student of Beta applies to Alpha as
   const ms = sql(`select string_agg(s.slug || ':' || m.role, ',' order by s.slug) from school_memberships m join schools s on s.id = m.school_id where m.user_id='${u("sB1")}'`).trim();
   expect(ms === "alpha:student,beta:student", "memberships " + ms);
   expect(n(`select count(*) from auth.users where lower(email)='sb1@x.test'`) === 1, "same account");
+});
+
+// ── School requests: the requester confirms their sign-in email with a code (school-request-email-codes.sql) ──
+const at = (ip) => (ip ? { "X-Forwarded-For": ip } : {});
+const schoolCode = (who, ip) => call("POST", "/school-requests/send-code", who, { suggestedSchoolName: "Lou Academy" }, at(ip));
+const requestSchool = (who, emailCode, ip, extra = {}) => call("POST", "/school-requests", who, { name: "Lou Loner", suggestedSchoolName: "Lou Academy", ...(emailCode === undefined ? {} : { emailCode }), ...extra }, at(ip));
+const ageCodes = (email) => sql(`update application_email_codes set created_at = created_at - interval '61 seconds' where email='${email}'`);
+const requests = () => n(`select count(*) from school_creation_requests`);
+
+await check("school request: refused without a code; the code goes to the sign-in email; the request records the verified email; a code works once", async () => {
+  for (const code of [undefined, "", "12345", "abcdef"]) {
+    const r = await requestSchool("loner", code);
+    expect(r.status === 400 && r.json.code === "email_code_required", `no code (${code}): ${show(r)}`);
+  }
+  expect(requests() === 0, "a request was stored without a code");
+  const sent = ok(await schoolCode("loner"), "send code");
+  expect(sent.email === "loner@x.test" && sent.expiresInMinutes === 15, "sent " + JSON.stringify(sent));
+  const mail = codeMails("loner@x.test").at(-1);
+  expect(mail && /Lou Academy/.test(mail.subject + mail.html), "code email names the school");
+  const code = lastCode("loner@x.test");
+  const r = await requestSchool("loner", code);
+  expect(r.status === 201 && r.json.emailVerifiedAt && r.json.requesterEmail === "loner@x.test", "request " + show(r));
+  expect(n(`select count(*) from school_creation_requests where email_verified_at is not null`) === 1, "verified on the row");
+  // Once only: with the request gone, the same code no longer works.
+  sql(`delete from school_creation_requests`);
+  const again = await requestSchool("loner", code);
+  expect(again.status === 400 && again.json.code === "no_code", "code re-used " + show(again));
+  expect(requests() === 0, "stored with a used code");
+});
+
+await check("school request: twenty submits with one code at once make one request", async () => {
+  ok(await schoolCode("loner"), "send code");
+  const code = lastCode("loner@x.test");
+  const rs = await Promise.all(Array.from({ length: 20 }, () => requestSchool("loner", code)));
+  expect(rs.filter((x) => x.status === 201).length === 1, "created " + rs.map((x) => x.status).join());
+  expect(rs.every((x) => x.status === 201 || x.status === 409 || x.status === 400), "answers " + rs.map((x) => `${x.status}:${x.json?.code ?? ""}`).join());
+  expect(requests() === 1, "requests " + requests());
+});
+
+await check("school request: a wrong code is refused and the try limit holds (also twelve guesses at once); an expired code is refused", async () => {
+  ok(await schoolCode("loner"), "send code");
+  const code = lastCode("loner@x.test");
+  const st = [];
+  for (let i = 0; i < 5; i++) { const x = await requestSchool("loner", wrongCode(code)); st.push(`${x.status}:${x.json?.attemptsLeft ?? x.json?.code}`); }
+  expect(st.join() === "400:4,400:3,400:2,400:1,429:too_many_attempts", "tries " + st.join());
+  const right = await requestSchool("loner", code);
+  expect(right.status === 429 && right.json.code === "too_many_attempts", "the right code after five wrong " + show(right));
+  // A new code, twelve wrong guesses at once: still at most five counted (twelve keeps
+  // this account under the 20-an-hour submission limit, which would answer 429 itself).
+  ageCodes("loner@x.test");
+  ok(await schoolCode("loner"), "new code");
+  const code2 = lastCode("loner@x.test");
+  await Promise.all(Array.from({ length: 12 }, () => requestSchool("loner", wrongCode(code2))));
+  const counted = n(`select attempts from application_email_codes where email='loner@x.test' order by created_at desc limit 1`);
+  expect(counted <= 5, "attempts over the limit: " + counted);
+  const after = await requestSchool("loner", code2);
+  // Five counted: locked. Fewer (parallel tries that collided are refused, not counted): the right code still works.
+  expect(counted === 5 ? after.status === 429 : after.status === 201, `the right code after twelve wrong at once (${counted} counted): ` + show(after));
+  sql(`delete from school_creation_requests`);
+  // Expired.
+  ageCodes("loner@x.test");
+  ok(await schoolCode("loner"), "third code");
+  sql(`update application_email_codes set expires_at = now() - interval '1 minute' where email='loner@x.test'`);
+  const old = await requestSchool("loner", lastCode("loner@x.test"));
+  expect(old.status === 400 && old.json.code === "code_expired", "expired " + show(old));
+  expect(requests() === 0, "a request was stored");
+});
+
+await check("school request: a code for one account can't be used by another, and a guest code can't stand in for it", async () => {
+  ok(await schoolCode("loner"), "loner's code");
+  const lonerCode = lastCode("loner@x.test");
+  const other = await requestSchool("s2", lonerCode, undefined, { suggestedSchoolName: "Sue School" });
+  expect(other.status === 400 && other.json.code === "no_code", "another account with loner's code " + show(other));
+  ok(await schoolCode("s2"), "s2's own code goes to s2");
+  expect(codeMails("s2@x.test").length === 1, "s2's code to s2's address");
+  const wrongUser = await requestSchool("s2", lonerCode, undefined, { suggestedSchoolName: "Sue School" });
+  expect(wrongUser.status === 400 && wrongUser.json.code === "wrong_code", "loner's code for s2 " + show(wrongUser));
+  // A guest-application code for the same address is not a school-request code (and vice versa).
+  ageCodes("loner@x.test");
+  ok(await sendCode("loner@x.test", "sA", {}), "guest code for loner's address");
+  const guestCode = lastCode("loner@x.test");
+  const viaGuest = await requestSchool("loner", guestCode);
+  expect(viaGuest.status === 400 && viaGuest.json.code === "wrong_code" || guestCode === lonerCode, "guest code accepted for a school request " + show(viaGuest));
+  ok(await requestSchool("loner", lonerCode), "loner's own code still works", 201);
+});
+
+await check("school request: resending is limited (cooldown, five an hour per address and network, fifteen per address); platform accounts get no code", async () => {
+  ok(await schoolCode("loner"), "first");
+  const cool = await schoolCode("loner");
+  expect(cool.status === 429 && cool.json.code === "code_cooldown" && cool.json.email === "loner@x.test", "cooldown " + show(cool));
+  for (let i = 0; i < 4; i++) { ageCodes("loner@x.test"); ok(await schoolCode("loner"), `resend ${i + 2}`); }
+  ageCodes("loner@x.test");
+  const six = await schoolCode("loner");
+  expect(six.status === 429 && six.json.code === "too_many_codes", "6th " + show(six));
+  expect(codeMails("loner@x.test").length === 5, "codes emailed " + codeMails("loner@x.test").length);
+  const sup = await call("POST", "/school-requests/send-code", "superP", {});
+  expect(sup.status === 400 || sup.status === 403, "platform account " + show(sup));
+});
+
+await check("school request: a stranger can't lock someone out of their own code (guest codes and guesses at their address)", async () => {
+  const STRANGER = "10.203.0.1", OWNER = "10.203.0.2";
+  for (let i = 0; i < 5; i++) { ageCodes("loner@x.test"); await call("POST", "/guest-applications/send-code", null, { email: "loner@x.test", schoolId: "sA" }, at(STRANGER)); }
+  for (let i = 0; i < 6; i++) await call("POST", "/guest-applications/verify-code", null, { email: "loner@x.test", code: "000000" }, at(STRANGER));
+  ageCodes("loner@x.test");
+  ok(await schoolCode("loner", OWNER), "the owner of the address still gets a code");
+  const r = await requestSchool("loner", lastCode("loner@x.test"), OWNER);
+  expect(r.status === 201, "request with their own code " + show(r));
+});
+
+// ── Confirming the email of requesters, owners and admins who came before codes (lib/accountEmail.ts) ──
+const verifyMe = (who, code, ip) => call("POST", "/me/email-verification/verify", who, { code }, at(ip));
+const myStatus = async (who) => ok(await call("GET", "/me/email-verification", who), "status " + who);
+const mailsTo = (addr) => emails.filter((m) => String(m.to).toLowerCase() === addr.toLowerCase());
+const oldRequest = () => one(`insert into school_creation_requests (requester_id, requester_name, requester_email, suggested_school_name, status) values ('${u("loner")}', 'Lou Loner', 'loner@x.test', 'Old Academy', 'pending') returning id`).split("\n")[0];
+
+await check("old request: a pending request sent before codes can't be approved until the requester confirms; the console's Send code emails a link; codes are single-use and the account's own", async () => {
+  const id = oldRequest();
+  const early = await call("POST", `/school-requests/${id}/approve`, "boss", {});
+  expect(early.status === 409 && early.json.code === "email_not_verified", "approved unverified " + show(early));
+  expect(n(`select count(*) from schools where name='Old Academy'`) === 0, "school created");
+  // Only reviewers may send the code.
+  for (const who of ["superP", "adminA", "loner"]) {
+    const x = await call("POST", `/school-requests/${id}/send-code`, who, {});
+    expect(x.status === 403, `${who} sent a request code: ${show(x)}`);
+  }
+  const st = await myStatus("loner");
+  expect(st.required === true && st.verified === false && st.email === "loner@x.test", "requester's status " + JSON.stringify(st));
+  const sent = ok(await call("POST", `/school-requests/${id}/send-code`, "boss", {}), "send code");
+  const again = await call("POST", `/school-requests/${id}/send-code`, "boss", {});
+  expect(sent.sent === true && (again.status === 429 || again.json?.sent === false), "double click " + show(again));
+  const mails = mailsTo("loner@x.test").filter((m) => /\b\d{6}\b/.test(m.subject ?? ""));
+  expect(mails.length === 1 && /\/verify-email/.test(mails[0].html), "one code email with the link: " + mails.length);
+  const code = lastCode("loner@x.test");
+  // Another account can't use it.
+  const other = await verifyMe("s2", code);
+  expect(other.status === 400 && other.json.code === "no_code", "s2 used loner's code " + show(other));
+  ok(await verifyMe("loner", code), "loner confirms");
+  const twice = await verifyMe("loner", code);
+  expect(twice.status === 400 && twice.json.code === "no_code", "code used twice " + show(twice));
+  expect(n(`select count(*) from school_creation_requests where id='${id}' and email_verified_at is not null`) === 1, "request marked verified");
+  expect((await myStatus("loner")).verified === true, "account verified");
+  ok(await call("POST", `/school-requests/${id}/approve`, "boss", {}), "approve after confirming");
+});
+
+await check("old request: the requester can ask for the code from their request page themselves", async () => {
+  const id = oldRequest();
+  ok(await call("POST", "/me/email-verification/send-code", "loner", {}), "loner asks");
+  ok(await verifyMe("loner", lastCode("loner@x.test")), "loner confirms");
+  ok(await call("POST", `/school-requests/${id}/approve`, "boss", {}), "approve");
+});
+
+await check("owners: an unverified owner gets exactly one automatic code on sign-in (twenty at once), the banner goes after confirming; nobody is locked out", async () => {
+  sql(`update schools set owner_id='${u("adminA")}' where id='${u("sA")}'`);
+  const st = await myStatus("adminA");
+  expect(st.required === true && st.verified === false, "owner status " + JSON.stringify(st));
+  const rs = await Promise.all(Array.from({ length: 20 }, () => call("POST", "/me/email-verification/send-code", "adminA", { auto: true })));
+  // Beyond ten a minute from one network the per-IP code limit answers 429 (nothing sent).
+  expect(rs.every((r) => r.status === 200 || r.status === 429) && rs.some((r) => r.status === 200), "auto answers " + rs.map((r) => r.status).join());
+  expect(mailsTo("admina@x.test").filter((m) => /\b\d{6}\b/.test(m.subject ?? "")).length === 1, "automatic codes: " + mailsTo("admina@x.test").length);
+  // Next sign-in (codes aged past the cooldown): no second automatic email.
+  ageCodes("admina@x.test");
+  ok(await call("POST", "/me/email-verification/send-code", "adminA", { auto: true }, at("10.204.0.1")), "auto again");
+  expect(mailsTo("admina@x.test").length === 1, "a second automatic email");
+  // The school still works for them meanwhile.
+  ok(await call("GET", "/applications", "adminA"), "admin works while unverified");
+  ok(await verifyMe("adminA", lastCode("admina@x.test"), "10.204.0.1"), "confirm");
+  const after = await myStatus("adminA");
+  expect(after.verified === true && after.required === false, "banner still required " + JSON.stringify(after));
+});
+
+await check("owners: the console's bulk send reaches only unverified owners and admins of live schools, once each; super admin only", async () => {
+  // Alpha: owner adminA (also owner of Beta), admin adminA2; Beta's adminB confirmed; Gamma owned by s1 (a student at Alpha);
+  // an archived school owned by loner (left out).
+  const sC = one(`insert into schools (name, slug, is_active) values ('Gamma', 'gamma', true) returning id`).split("\n")[0];
+  const sD = one(`insert into schools (name, slug, is_active, deleted_at) values ('Delta', 'delta', false, now()) returning id`).split("\n")[0];
+  sql(`update schools set owner_id='${u("adminA")}' where id in ('${u("sA")}', '${u("sB")}');
+       update schools set owner_id='${u("s1")}' where id='${sC}';
+       update schools set owner_id='${u("loner")}' where id='${sD}';
+       update profiles set email_verified_at=now(), email_verified_address='adminb@x.test' where id='${u("adminB")}'`);
+  for (const who of ["adminA", "superP", "s1", "loner"]) {
+    const x = await call("POST", "/super-admin/email-verification/send-owner-codes", who, {});
+    expect(x.status === 403, `${who} ran the bulk send: ${show(x)}`);
+  }
+  sql(`insert into platform_supervisor_permissions (user_id, permissions) values ('${u("superP")}', array['school_requests.review','users.view','schools.view']) on conflict (user_id) do update set permissions = excluded.permissions`);
+  expect((await call("POST", "/super-admin/email-verification/send-owner-codes", "superP", {})).status === 403, "a supervisor with other permissions ran it");
+  expect(emails.filter((m) => /\b\d{6}\b/.test(m.subject ?? "")).length === 0, "codes sent by a refused call");
+  const r = ok(await call("POST", "/super-admin/email-verification/send-owner-codes", "boss", {}), "bulk");
+  expect(r.sent === 3 && r.alreadyVerified >= 1, "bulk result " + JSON.stringify(r));
+  const coded = (addr) => mailsTo(addr).filter((m) => /\b\d{6}\b/.test(m.subject ?? "")).length;
+  expect(coded("admina@x.test") === 1 && coded("admina2@x.test") === 1 && coded("s1@x.test") === 1, `once each: ${coded("admina@x.test")}/${coded("admina2@x.test")}/${coded("s1@x.test")}`);
+  expect(coded("adminb@x.test") === 0 && coded("loner@x.test") === 0 && coded("ta@x.test") === 0, "verified, archived-school or non-owner emailed");
+  // Double click: nothing new.
+  const r2 = ok(await call("POST", "/super-admin/email-verification/send-owner-codes", "boss", {}), "bulk again");
+  expect(r2.sent === 0 && r2.skipped === 3, "second run " + JSON.stringify(r2));
+  expect(coded("admina@x.test") === 1, "sent twice");
+  // The console's school list shows each owner's status.
+  const list = ok(await call("GET", "/super-admin/schools", "boss"), "schools");
+  const byName = Object.fromEntries(list.map((x) => [x.name, x.ownerEmailVerified]));
+  expect(byName.Alpha === false && byName.Gamma === false, "owner status " + JSON.stringify(byName));
+  // The owner who is a student elsewhere confirms like anyone; a no-school account is never asked.
+  const s1 = await myStatus("s1");
+  expect(s1.required === true, "s1 (owner of Gamma, student at Alpha) " + JSON.stringify(s1));
+  ok(await verifyMe("s1", lastCode("s1@x.test")), "s1 confirms");
+  const lo = await myStatus("loner");
+  expect(lo.required === false, "owner of an archived school only, asked: " + JSON.stringify(lo));
+  const auto = ok(await call("POST", "/me/email-verification/send-code", "loner", { auto: true }), "loner auto");
+  expect(auto.sent === false && coded("loner@x.test") === 0, "a no-school account got an automatic code");
 });
 
 if (!hasGuest) console.log("NOTE: apply-first-join.sql not applied on this DB");

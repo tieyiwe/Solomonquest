@@ -21,6 +21,7 @@ import { acceptInvite, PENDING_INVITE_KEY, PENDING_SCHOOL_KEY } from "@/lib/join
 import { dashboardPathForRole } from "@/lib/roleHome";
 import { rich } from "@/components/public/RichText";
 import { SUPPORTED_LANGUAGES, t } from "@/i18n";
+import { EmailCodeBox, useEmailVerification } from "@/components/account/EmailVerification";
 
 // Built at render so validation messages are in the current language.
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$/;
@@ -69,6 +70,8 @@ interface SchoolRequest {
   requestedSlug?: string | null;
   reviewNotes: string | null;
   createdAt: string;
+  /** The requester confirmed their sign-in email (school-request-email-codes.sql). */
+  emailVerifiedAt?: string | null;
 }
 
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
@@ -86,8 +89,10 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    const e = new Error((err as any).error ?? (err as any).message ?? `Request failed: ${res.status}`) as Error & { field?: string };
+    const e = new Error((err as any).error ?? (err as any).message ?? `Request failed: ${res.status}`) as Error & { field?: string; code?: string; data?: Record<string, unknown> };
     e.field = (err as any).field;
+    e.code = (err as any).code;
+    e.data = err as Record<string, unknown>;
     throw e;
   }
   return res.json() as Promise<T>;
@@ -95,6 +100,8 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
 
 export default function OnboardingSetup() {
   const [existingRequest, setExistingRequest] = useState<SchoolRequest | null | undefined>(undefined);
+  // A request sent before codes existed waits for the email to be confirmed.
+  const emailVerification = useEmailVerification();
   const [submitting, setSubmitting] = useState(false);
   const [joiningPending, setJoiningPending] = useState(false);
   const { user, session } = useAuth();
@@ -183,24 +190,106 @@ export default function OnboardingSetup() {
     return () => clearTimeout(timer);
   }, [slug]);
 
+  // The request's email is confirmed with a 6-digit code sent to the
+  // sign-in email (POST /school-requests/send-code), then sent with it.
+  const [codeStep, setCodeStep] = useState<{ values: RequestFormValues; email: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState("");
+  const [resendWait, setResendWait] = useState(0);
+  const [sendingCode, setSendingCode] = useState(false);
+  // On a phone the form is long: bring the code step into view and focus the box.
+  const codeStepRef = useRef<HTMLDivElement | null>(null);
+  const showingCodeStep = !!codeStep;
+  useEffect(() => {
+    if (!showingCodeStep) return;
+    codeStepRef.current?.scrollIntoView({ block: "center" });
+    (document.getElementById("setup-code") as HTMLInputElement | null)?.focus({ preventScroll: true });
+  }, [showingCodeStep]);
+  useEffect(() => {
+    if (resendWait <= 0) return;
+    const timer = setTimeout(() => setResendWait((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resendWait]);
+
+  const codeErrorText = (error: any): string => {
+    switch (error?.code) {
+      case "wrong_code": return t("auth.setup.code.wrong", { count: Number(error?.data?.attemptsLeft ?? 0) });
+      case "code_expired": return t("auth.setup.code.expired");
+      case "too_many_attempts": return t("auth.setup.code.tooMany");
+      case "no_code": case "code_used": return t("auth.setup.code.noCode");
+      case "email_code_required": return t("auth.setup.code.required");
+      case "too_many_codes": return t("auth.setup.code.tooManyCodes");
+      case "code_cooldown": return t("auth.setup.code.cooldown", { seconds: Number(error?.data?.retryAfterSeconds ?? 60) });
+      default: return error?.message || t("auth.setup.code.sendFailed");
+    }
+  };
+
+  /** Emails a code; true when one was sent now or a minute ago (the person can type it). */
+  async function sendCode(values: RequestFormValues, resend: boolean): Promise<boolean> {
+    setSendingCode(true);
+    setCodeError("");
+    try {
+      const r = await apiFetch<{ email: string; resendAfterSeconds: number }>("/api/school-requests/send-code", {
+        method: "POST",
+        body: JSON.stringify({ suggestedSchoolName: values.suggestedSchoolName }),
+      });
+      setCodeStep({ values, email: r.email });
+      setResendWait(r.resendAfterSeconds ?? 60);
+      if (resend) toast.success(t("auth.setup.code.resent", { email: r.email }));
+      return true;
+    } catch (error: any) {
+      if (error?.code === "code_cooldown" && typeof error?.data?.email === "string") {
+        // A code went out less than a minute ago: type that one.
+        setCodeStep({ values, email: error.data.email });
+        setResendWait(Number(error.data.retryAfterSeconds ?? 60));
+        if (resend) setCodeError(codeErrorText(error));
+        return true;
+      }
+      if (codeStep) setCodeError(codeErrorText(error));
+      else toast.error(codeErrorText(error));
+      return false;
+    } finally {
+      setSendingCode(false);
+    }
+  }
+
   async function onSubmit(data: RequestFormValues) {
     if (slugState === "taken" || slugState === "reserved") {
       form.setError("requestedSlug", { message: t(slugState === "taken" ? "auth.setup.slugTaken" : "auth.setup.slugReserved") });
       return;
     }
+    setCode("");
+    await sendCode(data, false);
+  }
+
+  async function confirmCode() {
+    if (!codeStep) return;
+    if (!/^\d{6}$/.test(code.trim())) {
+      setCodeError(t("auth.setup.code.required"));
+      return;
+    }
+    const data = codeStep.values;
     setSubmitting(true);
+    setCodeError("");
     try {
       const created = await apiFetch<SchoolRequest>("/api/school-requests", {
         method: "POST",
-        body: JSON.stringify({ ...data, expectedStudents: data.expectedStudents ? Number(data.expectedStudents) : null }),
+        body: JSON.stringify({ ...data, expectedStudents: data.expectedStudents ? Number(data.expectedStudents) : null, emailCode: code.trim() }),
       });
       setExistingRequest(created);
+      setCodeStep(null);
       toast.success(t("auth.setup.submittedToast"));
     } catch (error: any) {
       if (error?.field === "requestedSlug" || error?.field === "suggestedSchoolName") {
+        // A detail to fix: back to the form (the code still works).
+        setCodeStep(null);
         form.setError(error.field, { message: error.message });
+        toast.error(error.message || t("auth.setup.submitFailed"));
+      } else if (error?.code) {
+        setCodeError(codeErrorText(error));
+      } else {
+        toast.error(error.message || t("auth.setup.submitFailed"));
       }
-      toast.error(error.message || t("auth.setup.submitFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -249,6 +338,21 @@ export default function OnboardingSetup() {
                     <p className="mx-auto mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-hairline px-4 py-1.5 text-sm text-ink-soft">
                       <span className="truncate">{t("auth.setup.addressPending", { address: `${window.location.host}/${existingRequest.requestedSlug}` })}</span>
                     </p>
+                  )}
+                  {!existingRequest.emailVerifiedAt && emailVerification.status?.available && emailVerification.status.email && !emailVerification.status.verified && (
+                    <div className="mx-auto mt-8 max-w-md rounded-2xl border border-gold-fill/40 bg-gold-fill/10 p-5 text-left" data-testid="request-email-unverified">
+                      <p className="font-semibold text-ink">{t("auth.emailVerify.requestTitle")}</p>
+                      <p className="mt-1 mb-3 text-sm text-ink-soft">{t("auth.emailVerify.requestBody")}</p>
+                      <EmailCodeBox
+                        email={emailVerification.status.email}
+                        sent={false}
+                        testId="request-verify"
+                        onVerified={() => {
+                          emailVerification.setVerified();
+                          setExistingRequest({ ...existingRequest, emailVerifiedAt: new Date().toISOString() });
+                        }}
+                      />
+                    </div>
                   )}
                   {user?.schoolId && (
                     <div className="mt-8">
@@ -352,6 +456,54 @@ export default function OnboardingSetup() {
             )}
 
             <PaperCard className="p-6 sm:p-10">
+              {codeStep ? (
+                <div ref={codeStepRef} className="space-y-5 scroll-mt-24" data-testid="setup-code-step">
+                  <div>
+                    <h2 className="font-serif text-2xl text-ink">{t("auth.setup.code.title")}</h2>
+                    <p className="mt-2 text-ink-soft">
+                      {rich(t("auth.setup.code.sentTo", { email: codeStep.email }), { b: (s) => <strong className="break-all text-ink">{s}</strong> })}
+                    </p>
+                    <p className="mt-1 text-sm text-ink-soft">{t("auth.setup.code.hint")}</p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="setup-code" className={authLabel}>{t("auth.setup.code.label")}</label>
+                    <Input
+                      id="setup-code"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      placeholder="000000"
+                      className={`${authInput} font-mono tracking-[0.4em]`}
+                      value={code}
+                      onChange={(e) => { setCode(e.target.value.replace(/\D/g, "").slice(0, 6)); setCodeError(""); }}
+                      onKeyDown={(e) => { if (e.key === "Enter") void confirmCode(); }}
+                      aria-invalid={!!codeError}
+                      aria-describedby={codeError ? "setup-code-error" : undefined}
+                    />
+                    {codeError && (
+                      <p id="setup-code-error" role="alert" className="text-sm text-destructive" data-testid="setup-code-error">{codeError}</p>
+                    )}
+                  </div>
+                  <button type="button" className={authSubmit} onClick={() => void confirmCode()} disabled={submitting || code.length !== 6} data-testid="setup-code-confirm">
+                    {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                    {t("auth.setup.code.confirm")}
+                  </button>
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                    <button
+                      type="button"
+                      className={`${inlineLink} disabled:cursor-not-allowed disabled:opacity-60`}
+                      onClick={() => void sendCode(codeStep.values, true)}
+                      disabled={sendingCode || resendWait > 0}
+                      data-testid="setup-code-resend"
+                    >
+                      {resendWait > 0 ? t("auth.setup.code.resendIn", { seconds: resendWait }) : t("auth.setup.code.resend")}
+                    </button>
+                    <button type="button" className={inlineLink} onClick={() => { setCodeStep(null); setCodeError(""); }} data-testid="setup-code-back">
+                      {t("auth.setup.code.back")}
+                    </button>
+                  </div>
+                </div>
+              ) : (
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>
                   <div className="grid gap-5 sm:grid-cols-2">
@@ -532,13 +684,14 @@ export default function OnboardingSetup() {
                     )}
                   />
                   <div className="pt-2">
-                    <button type="submit" className={authSubmit} disabled={submitting}>
-                      {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                    <button type="submit" className={authSubmit} disabled={submitting || sendingCode} data-testid="setup-submit">
+                      {(submitting || sendingCode) && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                       {t("auth.setup.submit")}
                     </button>
                   </div>
                 </form>
               </Form>
+              )}
             </PaperCard>
           </div>
         </Container>

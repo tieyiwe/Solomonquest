@@ -378,16 +378,18 @@ export interface ApplicationCodeParams {
   code: string;
   schoolName: string;
   expiresInMinutes: number;
-  /** "enroll": the code is for enrolling in a stand-alone course (standalone-enrollment.sql). */
-  purpose?: 'apply' | 'enroll';
+  /** "enroll": the code is for enrolling in a stand-alone course (standalone-enrollment.sql). "school": confirming a new-school request (schoolName = the school asked for). */
+  purpose?: 'apply' | 'enroll' | 'school' | 'account';
+  /** "account": the page where the code is typed (a button under the code). */
+  linkUrl?: string;
 }
 
 /** The 6-digit code that confirms a guest applicant's email. Throws when it can't be sent. */
-export async function sendApplicationCodeEmail({ to, code, schoolName, expiresInMinutes, purpose = 'apply', locale: l = DEFAULT_LOCALE }: ApplicationCodeParams): Promise<void> {
+export async function sendApplicationCodeEmail({ to, code, schoolName, expiresInMinutes, purpose = 'apply', linkUrl, locale: l = DEFAULT_LOCALE }: ApplicationCodeParams): Promise<void> {
   const tr = getTransporter();
   if (!tr) throw new Error("Email is not set up on this platform (SMTP is not configured)");
-  const subjectKey = purpose === 'enroll' ? 'email.enroll_code.subject' : 'email.apply_code.subject';
-  const bodyKey = purpose === 'enroll' ? 'email.enroll_code.body' : 'email.apply_code.body';
+  const subjectKey = purpose === 'enroll' ? 'email.enroll_code.subject' : purpose === 'school' ? 'email.school_code.subject' : purpose === 'account' ? 'email.account_code.subject' : 'email.apply_code.subject';
+  const bodyKey = purpose === 'enroll' ? 'email.enroll_code.body' : purpose === 'school' ? 'email.school_code.body' : purpose === 'account' ? 'email.account_code.body' : 'email.apply_code.body';
   const subject = t(l, subjectKey, { code, school: schoolName });
   const school = escapeHtml(schoolName);
   const body = `
@@ -396,6 +398,7 @@ export async function sendApplicationCodeEmail({ to, code, schoolName, expiresIn
     <div style="margin:24px 0;text-align:center;">
       <span style="display:inline-block;padding:14px 28px;background:#f4f1ea;border:1px solid #e4dccb;border-radius:8px;font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:bold;letter-spacing:8px;color:${PRIMARY};">${escapeHtml(code)}</span>
     </div>
+    ${linkUrl ? `<div style="text-align:center;margin-bottom:16px;">${button(escapeHtml(linkUrl), t(l, 'email.account_code.button'))}</div>` : ''}
     ${paragraph(t(l, 'email.apply_code.expires', { minutes: String(expiresInMinutes) }))}
     ${paragraph(t(l, 'email.apply_code.ignore'))}
   `;
@@ -406,6 +409,7 @@ export async function sendApplicationCodeEmail({ to, code, schoolName, expiresIn
     '',
     code,
     '',
+    ...(linkUrl ? [`${t(l, 'email.account_code.button')}: ${linkUrl}`, ''] : []),
     t(l, 'email.apply_code.expires', { minutes: String(expiresInMinutes) }),
     t(l, 'email.apply_code.ignore'),
   ].join('\n');

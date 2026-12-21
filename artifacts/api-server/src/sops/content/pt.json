@@ -25,7 +25,8 @@
       ],
       "problems": [
         { "q": "Uma tarefa continua desmarcada mesmo depois de concluída.", "a": "Recarregue a Visão geral. A identidade visual só é marcada depois que o logotipo é enviado, e as admissões só quando as candidaturas estão abertas." },
-        { "q": "Não consigo escolher um programa ao criar um curso.", "a": "Só aparecem programas Ativos. Abra Programas e confira se o programa está Ativo." }
+        { "q": "Não consigo escolher um programa ao criar um curso.", "a": "Só aparecem programas Ativos. Abra Programas e confira se o programa está Ativo." },
+        { "q": "Um aviso pede para confirmar meu e-mail.", "a": "Enviamos um código de 6 dígitos para seu e-mail de acesso. Digite-o no aviso ou toque em Reenviar código para receber um novo. Tudo continua funcionando enquanto isso; o aviso some quando seu e-mail é confirmado." }
       ]
     },
     "admin-branding": {
@@ -613,7 +614,7 @@
         { "action": "Use o seletor de escola no topo da página para passar de uma escola a outra. Tudo o que você vê passa a ser dessa escola.", "tip": "No celular, o seletor fica no lugar do nome da escola, na barra superior." },
         { "action": "Abra Todas as minhas escolas no menu lateral (em Suas escolas) para ver os principais números de cada escola lado a lado.", "where": "Suas escolas > Todas as minhas escolas" },
         { "action": "Toque em Ir para o painel numa escola para trabalhar nela." },
-        { "action": "Para abrir uma nova escola, escolha Adicionar outra escola no seletor e siga a configuração.", "warning": "Análises, Atividade e Contabilidade de cada escola continuam separadas. Valores em moedas diferentes nunca são somados." },
+        { "action": "Para abrir uma nova escola, escolha Adicionar outra escola no seletor e siga a configuração.", "tip": "Você confirma seu e-mail de acesso com um código de 6 dígitos antes de o pedido ser enviado. Depois um administrador da plataforma o analisa.", "warning": "Análises, Atividade e Contabilidade de cada escola continuam separadas. Valores em moedas diferentes nunca são somados." },
         { "action": "Usuários também lista membros desta escola que estão trabalhando agora em outra das suas escolas. Você pode mudar a função deles aqui ou removê-los desta escola; a outra escola não é afetada.", "where": "Usuários" }
       ],
       "done": [

@@ -50,7 +50,7 @@ export const superAdminGuides: Guide[] = [
       ]),
     },
     steps: [
-      { title: "School Requests", text: "New requests from people who tapped Create a School land in School Requests.", target: "nav:School Requests" },
+      { title: "School Requests", text: "New requests from people who tapped Create a School land in School Requests. Email verified means the requester confirmed their sign-in email with a 6-digit code before sending it. A request sent before codes existed shows Email not verified: tap Send code, and approve it once they have entered the code. Under Schools, Email a code to every unverified owner reaches each owner and admin who never confirmed, once.", target: "nav:School Requests" },
       { title: "Review", text: "Read the requester, contact, and their reason and goal.", target: "rt:0:2" },
       { title: "Approve", text: "Tap Approve, confirm the school name and Create. The requester becomes the school's admin.", target: "create", set: { d: { open: true }, ok: { open: true } } },
       { title: "All schools", text: "Schools lists every school with users, courses and status. Filter by Active or Inactive.", screen: "s", target: "st2:0:3" },

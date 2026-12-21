@@ -35,7 +35,7 @@ Postgres cluster: a run truncates every table of its database before each check.
 | suite | checks |
 |---|---|
 | `rc` | the release-candidate audit findings (each failed before its fix), the platform-supervisor sweep (every route as a supervisor with only the default permission), supervisor revoke/suspend timing, the multi-school member sweep and the orphan sweep (accounts with a role but no school) over every GET route, account states, races |
-| `join` | apply-first join: codes, guest applications, status links, approval, invitations, open sign-up, multi-school apply |
+| `join` | apply-first join: codes, guest applications, status links, approval, invitations, open sign-up, multi-school apply; school requests confirm the sign-in email with a code (school-request-email-codes.sql: no / wrong / expired / used / another account's code refused, twenty at once, resend limits, a stranger can't lock the address); requests made before codes can't be approved until confirmed (console Send code, /verify-email); unverified owners and admins get one automatic code (twenty sign-ins at once), the banner, and the super admin's bulk send (unverified only, once each, super admin only) |
 | `delete-users`, `delete-errors` | who may delete whom; the real cause of a failed delete reaches the admin |
 | `course-delete` | a removed teacher's or student's leftovers never block deleting a course; a course with records says what's in it and an admin can delete it with their password (grades kept on transcripts); removing someone from a school drops their enrollments; re-adding re-activates |
 | `courses` | a course is in one of its own school's programs or standalone; switching to standalone clears the program |

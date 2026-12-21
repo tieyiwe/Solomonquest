@@ -25,7 +25,8 @@
       ],
       "problems": [
         { "q": "Kazi moja haijawekwa alama ingawa nimeimaliza.", "a": "Pakia upya Muhtasari. Utambulisho huwekwa alama tu nembo ikishapakiwa, na udahili tu maombi yakiwa wazi." },
-        { "q": "Siwezi kuchagua programu ninapounda kozi.", "a": "Programu zilizowekwa Inatumika pekee ndizo huonekana. Fungua Programu na uhakikishe programu imewekwa Inatumika." }
+        { "q": "Siwezi kuchagua programu ninapounda kozi.", "a": "Programu zilizowekwa Inatumika pekee ndizo huonekana. Fungua Programu na uhakikishe programu imewekwa Inatumika." },
+        { "q": "Bango linaniomba nithibitishe barua pepe yangu.", "a": "Tumetuma msimbo wa tarakimu 6 kwa barua pepe yako ya kuingia. Uandike kwenye bango, au gusa Tuma msimbo tena upate mpya. Kila kitu kinaendelea kufanya kazi; bango linatoweka barua pepe yako ikishathibitishwa." }
       ]
     },
     "admin-branding": {
@@ -613,7 +614,7 @@
         { "action": "Tumia kibadilishaji cha shule juu ya ukurasa kuhama kati ya shule zako. Kila unachokiona kinakuwa cha shule hiyo.", "tip": "Kwenye simu, kibadilishaji kinachukua nafasi ya jina la shule kwenye upau wa juu." },
         { "action": "Fungua Shule zangu zote kwenye utepe wa pembeni (chini ya Shule zako) kuona takwimu muhimu za kila shule kando kwa kando.", "where": "Shule zako > Shule zangu zote" },
         { "action": "Gusa Nenda kwenye dashibodi kwenye shule kufanya kazi ndani yake." },
-        { "action": "Kuanzisha shule mpya, chagua Ongeza shule nyingine kwenye kibadilishaji na ufuate maandalizi.", "warning": "Takwimu, Shughuli na Uhasibu wa kila shule hubaki tofauti. Kiasi cha sarafu tofauti hakijumlishwi kamwe." },
+        { "action": "Kuanzisha shule mpya, chagua Ongeza shule nyingine kwenye kibadilishaji na ufuate maandalizi.", "tip": "Unathibitisha barua pepe yako ya kuingia kwa msimbo wa tarakimu 6 kabla ombi halijatumwa. Kisha msimamizi wa jukwaa analikagua.", "warning": "Takwimu, Shughuli na Uhasibu wa kila shule hubaki tofauti. Kiasi cha sarafu tofauti hakijumlishwi kamwe." },
         { "action": "Watumiaji pia huorodhesha wanachama wa shule hii wanaofanya kazi sasa katika shule nyingine kati ya shule zao. Unaweza kubadilisha jukumu lao hapa au kuwaondoa kwenye shule hii; shule yao nyingine haiguswi.", "where": "Watumiaji" }
       ],
       "done": [

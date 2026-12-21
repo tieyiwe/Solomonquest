@@ -294,7 +294,8 @@ app.use("/api", limitWrites(publicSubmissionLimiter, PUBLIC_SUBMISSION_PATHS));
 app.use("/api", limitWrites(heavyWorkLimiter, HEAVY_WORK_PATHS));
 app.use("/api", limitWrites(uploadLimiter, UPLOAD_PATHS));
 app.use("/api", limitWrites(accountChangeLimiter, ACCOUNT_CHANGE_PATHS));
-app.use("/api", limitWrites(guestCodeLimiter, [/^\/guest-applications\/send-code\/?$/]));
+// The same per-IP limit for a school request's email code (routes/school-requests.ts).
+app.use("/api", limitWrites(guestCodeLimiter, [/^\/guest-applications\/send-code\/?$/, /^\/school-requests\/send-code\/?$/, /^\/me\/email-verification\/send-code\/?$/]));
 app.use("/api", limitWrites(guestVerifyLimiter, [/^\/guest-applications\/verify-code\/?$/]));
 app.use("/api", limitWrites(guestStatusLimiter, [/^\/guest-applications\/(status|fee-checkout(\/confirm)?)\/?$/]));
 

@@ -25,7 +25,8 @@
       ],
       "problems": [
         { "q": "Una tarea sigue sin marcar aunque ya la hice.", "a": "Recarga el Resumen. La identidad visual solo se marca cuando hay un logotipo, y las admisiones solo cuando las solicitudes están abiertas." },
-        { "q": "No puedo elegir un programa al crear un curso.", "a": "Solo aparecen los programas Activos. Abre Programas y comprueba que el programa esté Activo." }
+        { "q": "No puedo elegir un programa al crear un curso.", "a": "Solo aparecen los programas Activos. Abre Programas y comprueba que el programa esté Activo." },
+        { "q": "Un aviso me pide confirmar mi correo.", "a": "Enviamos un código de 6 dígitos a tu correo de inicio de sesión. Escríbelo en el aviso o toca Reenviar código para recibir uno nuevo. Todo sigue funcionando mientras tanto; el aviso desaparece cuando tu correo está confirmado." }
       ]
     },
     "admin-branding": {
@@ -613,7 +614,7 @@
         { "action": "Usa el selector de escuela en la parte superior para pasar de una escuela a otra. Todo lo que ves pasa a ser de esa escuela.", "tip": "En el teléfono, el selector ocupa el lugar del nombre de la escuela en la barra superior." },
         { "action": "Abre Todas mis escuelas en la barra lateral (en Sus escuelas) para ver las cifras clave de cada escuela lado a lado.", "where": "Sus escuelas > Todas mis escuelas" },
         { "action": "Toca Ir al panel en una escuela para trabajar en ella." },
-        { "action": "Para crear una escuela nueva, elige Añadir otra escuela en el selector y sigue la configuración.", "warning": "Las Analíticas, la Actividad y la Contabilidad de cada escuela siguen separadas. Los montos en monedas distintas nunca se suman." },
+        { "action": "Para crear una escuela nueva, elige Añadir otra escuela en el selector y sigue la configuración.", "tip": "Confirmas tu correo de inicio de sesión con un código de 6 dígitos antes de enviar la solicitud. Después la revisa un administrador de la plataforma.", "warning": "Las Analíticas, la Actividad y la Contabilidad de cada escuela siguen separadas. Los montos en monedas distintas nunca se suman." },
         { "action": "Usuarios también muestra a los miembros de esta escuela que ahora trabajan en otra de sus escuelas. Puedes cambiar su rol aquí o quitarlos de esta escuela; su otra escuela no se ve afectada.", "where": "Usuarios" }
       ],
       "done": [

@@ -190,6 +190,15 @@
       "no_account": "Bado huhitaji akaunti. Ukikubaliwa, tutakutumia kiungo cha kuweka nenosiri lako na kuingia.",
       "private": "Kiungo hiki ni cha faragha: yeyote aliye nacho anaweza kuona hali ya ombi lako. Tafadhali usikishiriki."
     },
+    "school_code": {
+      "subject": "{{code}} ni msimbo wako wa kuthibitisha ombi la {{school}}",
+      "body": "Weka msimbo huu kwenye ukurasa wa Unda shule yako ili kuthibitisha barua pepe yako na kutuma ombi la {{school}}."
+    },
+    "account_code": {
+      "subject": "{{code}} ni msimbo wako wa kuthibitisha barua pepe yako",
+      "body": "Weka msimbo huu kwenye SolomonQuest ili kuthibitisha barua pepe ya akaunti yako. Tunawaomba wamiliki na wasimamizi wa shule, na wanaoomba shule mpya, kuthibitisha barua pepe zao.",
+      "button": "Weka msimbo wangu"
+    },
     "enroll_code": {
       "subject": "{{code}} ndiyo nambari yako ya kujisajili katika {{school}}",
       "body": "Weka nambari hii kwenye ukurasa wa usajili ili kuthibitisha barua pepe yako na kujisajili katika {{school}}."

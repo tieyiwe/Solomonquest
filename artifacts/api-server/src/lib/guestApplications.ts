@@ -84,6 +84,19 @@ export async function hasRequesterLimits(): Promise<boolean> {
   return !error;
 }
 
+let schoolCodesKnown: { ok: boolean; at: number } | null = null;
+/** Whether school-request-email-codes.sql has run. A "yes" sticks; a "no" is re-checked after a minute. */
+export async function hasSchoolRequestCodes(): Promise<boolean> {
+  if (schoolCodesKnown && (schoolCodesKnown.ok || Date.now() - schoolCodesKnown.at < 60_000)) return schoolCodesKnown.ok;
+  const [a, b] = await Promise.all([
+    supabaseAdmin.from("application_email_codes").select("purpose, account_id").limit(0),
+    supabaseAdmin.from("school_creation_requests").select("email_verified_at").limit(0),
+  ]);
+  const ok = !a.error && !b.error;
+  schoolCodesKnown = { ok, at: Date.now() };
+  return ok;
+}
+
 /** A fresh 6-digit code ("000000"-"999999"). */
 export function newCode(): string {
   return String(randomInt(0, 1_000_000)).padStart(6, "0");
@@ -231,4 +244,53 @@ export async function pruneOldCodes(): Promise<void> {
   const cutoff = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString();
   const { error } = await supabaseAdmin.from("application_email_codes").delete().lt("created_at", cutoff);
   if (error && !guestSetupMissing(error)) logger.warn({ err: error.message }, "[guest-applications] could not prune old codes");
+}
+
+export interface CodeRefusal {
+  status: number;
+  body: Record<string, unknown>;
+  /** Seconds, for a Retry-After header. */
+  retryAfter?: number;
+}
+
+/**
+ * Whether one more 6-digit code may be emailed to `email` for this requester
+ * now (every kind of code counts: applying, enrolling, school requests).
+ * Per address AND requester: one a minute, GUEST_CODES_PER_EMAIL_PER_HOUR an
+ * hour; per address alone, GUEST_CODES_PER_ADDRESS_PER_HOUR. A stranger
+ * asking for someone else's address uses up only their own share
+ * (email-code-limits.sql; before it has run, per address only).
+ */
+export async function codeSendLimit(email: string, requester: string): Promise<{ ok: true; perRequester: boolean } | { ok: false; refusal: CodeRefusal }> {
+  const perRequester = await hasRequesterLimits();
+  const hourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
+  const { data: recentRows, error } = await supabaseAdmin
+    .from("application_email_codes")
+    .select(perRequester ? "id, created_at, requester_hash" : "id, created_at")
+    .eq("email", email)
+    .gte("created_at", hourAgo)
+    .order("created_at", { ascending: false })
+    .limit(GUEST_CODES_PER_ADDRESS_PER_HOUR + 1);
+  if (error) {
+    return {
+      ok: false,
+      refusal: guestSetupMissing(error)
+        ? { status: 503, body: GUEST_SETUP_ERROR }
+        : { status: 500, body: { error: "Could not send a code right now. Try again in a moment." } },
+    };
+  }
+  const all = (recentRows ?? []) as unknown as { id: string; created_at: string; requester_hash?: string | null }[];
+  const mine = perRequester ? all.filter((r) => r.requester_hash === requester) : all;
+  const latest = mine[0]?.created_at ? new Date(mine[0].created_at).getTime() : 0;
+  const waitSeconds = Math.ceil((latest + GUEST_CODE_RESEND_SECONDS * 1000 - Date.now()) / 1000);
+  if (waitSeconds > 0) {
+    return {
+      ok: false,
+      refusal: { status: 429, retryAfter: waitSeconds, body: { code: "code_cooldown", retryAfterSeconds: waitSeconds, error: `Please wait ${waitSeconds} seconds before asking for another code.` } },
+    };
+  }
+  if (mine.length >= GUEST_CODES_PER_EMAIL_PER_HOUR || (perRequester && all.length >= GUEST_CODES_PER_ADDRESS_PER_HOUR)) {
+    return { ok: false, refusal: { status: 429, retryAfter: 3600, body: { code: "too_many_codes", error: "Too many codes were sent to this address. Try again in an hour." } } };
+  }
+  return { ok: true, perRequester };
 }

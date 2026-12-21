@@ -30,7 +30,8 @@
       ],
       "problems": [
         { "q": "A task stays unticked after I finished it.", "a": "Reload the Overview. Branding is only ticked once a logo is uploaded, and admissions only once applications are open." },
-        { "q": "I can't pick a program when I create a course.", "a": "Only Active programs are offered. Open Programs and make sure the program is Active." }
+        { "q": "I can't pick a program when I create a course.", "a": "Only Active programs are offered. Open Programs and make sure the program is Active." },
+        { "q": "A banner asks me to confirm my email.", "a": "We emailed a 6-digit code to your sign-in email. Type it in the banner, or tap Resend code for a new one. Everything keeps working while you do; the banner goes once your email is confirmed." }
       ],
       "related": ["admin-branding", "admin-school-settings", "admin-courses-terms", "admin-programs-pricing", "admin-invite-users", "admin-admissions-setup"]
     },
@@ -768,7 +769,7 @@
         { "action": "Use the school switcher at the top of the page to move between your schools. Everything you see then belongs to that school.", "tip": "On a phone, the switcher replaces the school name in the top bar." },
         { "action": "Open All my schools in the sidebar (under Your schools) for key figures from every school side by side.", "where": "Your schools > All my schools", "link": "/dashboard/admin/schools" },
         { "action": "Tap Go to dashboard on a school to work in it." },
-        { "action": "To start a new school, choose Add another school in the switcher and follow the setup.", "warning": "Each school's Analytics, Activity and Accounting stay separate. Amounts in different currencies are never added together." },
+        { "action": "To start a new school, choose Add another school in the switcher and follow the setup.", "tip": "You confirm your sign-in email with a 6-digit code before the request is sent. A platform administrator then reviews it.", "warning": "Each school's Analytics, Activity and Accounting stay separate. Amounts in different currencies are never added together." },
         { "action": "Users also lists members of this school who are working in another of their schools right now. You can change their role here or remove them from this school; their other school isn't affected.", "where": "Users", "link": "/dashboard/admin/users" }
       ],
       "done": [

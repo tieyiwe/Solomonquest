@@ -204,7 +204,7 @@
       },
       "start": {
         "q": "How do I start a school?",
-        "a": "Create an account, then send a request with your school's name. A platform administrator reviews each new school before it goes live, and you'll be told by email when yours is ready."
+        "a": "Create an account, then send a request with your school's name. A platform administrator reviews each new school before it goes live, and you'll be told by email when yours is ready. Before it is sent, you confirm your sign-in email with a 6-digit code we email you."
       },
       "join": {
         "q": "I'm a student, teacher or parent. How do I get in?",

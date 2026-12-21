@@ -615,7 +615,15 @@ select * from (values
     exists (select 1 from information_schema.columns where table_schema='public' and table_name='application_email_codes' and column_name='requester_hash')
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='application_email_codes' and column_name='foreign_attempts')
     and exists (select 1 from pg_constraint where conrelid=to_regclass('public.application_email_codes') and conname='application_email_codes_foreign_attempts_check')
-    and to_regclass('public.application_email_codes_requester_idx') is not null)
+    and to_regclass('public.application_email_codes_requester_idx') is not null),
+  ('school-request-email-codes.sql: requesters, owners and admins confirm the sign-in email with a code (purpose, account_id, email_verified_at, profiles.email_verified_*)',
+    exists (select 1 from information_schema.columns where table_schema='public' and table_name='application_email_codes' and column_name='purpose')
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='application_email_codes' and column_name='account_id')
+    and exists (select 1 from pg_constraint where conrelid=to_regclass('public.application_email_codes') and conname='application_email_codes_purpose_check')
+    and to_regclass('public.application_email_codes_account_idx') is not null
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='school_creation_requests' and column_name='email_verified_at')
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='email_verified_at')
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='email_verified_address'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

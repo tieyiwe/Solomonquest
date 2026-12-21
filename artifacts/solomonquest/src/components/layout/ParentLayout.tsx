@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EmailVerifyBanner } from "@/components/account/EmailVerification";
 import { HeaderBack } from "@/components/layout/HeaderBack";
 import { useAuth } from "@/contexts/AuthContext";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
@@ -67,7 +68,8 @@ export function ParentLayout({ children }: ParentLayoutProps) {
       </header>
 
       <main className="sq-page flex-1 px-4 py-5 md:p-6 lg:p-8 overflow-y-auto bg-background max-w-5xl w-full mx-auto has-bottom-nav md:pb-8">
-        {children}
+        <EmailVerifyBanner />
+          {children}
       </main>
 
       <BottomNav

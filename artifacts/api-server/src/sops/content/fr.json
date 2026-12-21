@@ -25,7 +25,8 @@
       ],
       "problems": [
         { "q": "Une tâche reste non cochée alors que je l'ai faite.", "a": "Rechargez l'Aperçu. L'image de marque n'est cochée qu'une fois le logo importé, et les admissions seulement quand les candidatures sont ouvertes." },
-        { "q": "Je ne peux pas choisir de programme en créant un cours.", "a": "Seuls les programmes Actifs sont proposés. Ouvrez Programmes et vérifiez que le programme est Actif." }
+        { "q": "Je ne peux pas choisir de programme en créant un cours.", "a": "Seuls les programmes Actifs sont proposés. Ouvrez Programmes et vérifiez que le programme est Actif." },
+        { "q": "Une bannière me demande de confirmer mon e-mail.", "a": "Nous avons envoyé un code à 6 chiffres à votre e-mail de connexion. Saisissez-le dans la bannière, ou touchez Renvoyer le code pour en recevoir un nouveau. Tout continue de fonctionner ; la bannière disparaît une fois votre e-mail confirmé." }
       ]
     },
     "admin-branding": {
@@ -613,7 +614,7 @@
         { "action": "Utilisez le sélecteur d'école en haut de la page pour passer d'une école à l'autre. Tout ce que vous voyez appartient alors à cette école.", "tip": "Sur téléphone, le sélecteur remplace le nom de l'école dans la barre du haut." },
         { "action": "Ouvrez Toutes mes écoles dans le menu latéral (sous Vos écoles) pour voir les chiffres clés de chaque école côte à côte.", "where": "Vos écoles > Toutes mes écoles" },
         { "action": "Touchez Aller au tableau de bord sur une école pour y travailler." },
-        { "action": "Pour créer une nouvelle école, choisissez Ajouter une autre école dans le sélecteur et suivez la configuration.", "warning": "Statistiques, Activité et Comptabilité restent séparées pour chaque école. Les montants dans des devises différentes ne sont jamais additionnés." },
+        { "action": "Pour créer une nouvelle école, choisissez Ajouter une autre école dans le sélecteur et suivez la configuration.", "tip": "Vous confirmez votre e-mail de connexion avec un code à 6 chiffres avant l'envoi de la demande. Un administrateur de la plateforme l'examine ensuite.", "warning": "Statistiques, Activité et Comptabilité restent séparées pour chaque école. Les montants dans des devises différentes ne sont jamais additionnés." },
         { "action": "Utilisateurs liste aussi les membres de cette école qui travaillent en ce moment dans une autre de leurs écoles. Vous pouvez changer leur rôle ici ou les retirer de cette école ; leur autre école n'est pas touchée.", "where": "Utilisateurs" }
       ],
       "done": [

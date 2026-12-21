@@ -8,9 +8,10 @@ import {
   GUEST_CODE_MAX_ATTEMPTS,
   GUEST_CODE_RESEND_SECONDS,
   GUEST_CODE_TTL_MINUTES,
-  GUEST_CODES_PER_EMAIL_PER_HOUR,
   GUEST_CODES_PER_ADDRESS_PER_HOUR,
   GUEST_CODE_MAX_FOREIGN_ATTEMPTS,
+  codeSendLimit,
+  hasSchoolRequestCodes,
   hasRequesterLimits,
   requesterKey,
   GUEST_SETUP_ERROR,
@@ -506,39 +507,16 @@ router.post("/guest-applications/send-code", async (req, res): Promise<void> => 
     school = opened.school;
   }
 
-  // Per address AND requester: one code a minute, a few an hour; per address
-  // alone, a higher cap (across every school). A stranger asking for codes
-  // for someone else's address uses up only their own share
-  // (email-code-limits.sql; before it has run, per address only).
-  const perRequester = await hasRequesterLimits();
+  // Per address AND requester, with a higher cap per address alone
+  // (lib/guestApplications.ts codeSendLimit, email-code-limits.sql).
   const requester = requesterKey(req.ip);
-  const hourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
-  const { data: recentRows, error: recentError } = await supabaseAdmin
-    .from("application_email_codes")
-    .select(perRequester ? "id, created_at, requester_hash" : "id, created_at")
-    .eq("email", email)
-    .gte("created_at", hourAgo)
-    .order("created_at", { ascending: false })
-    .limit(GUEST_CODES_PER_ADDRESS_PER_HOUR + 1);
-  if (recentError) {
-    if (guestSetupMissing(recentError)) res.status(503).json(GUEST_SETUP_ERROR);
-    else res.status(500).json({ error: "Could not send a code right now. Try again in a moment." });
+  const limit = await codeSendLimit(email, requester);
+  if (!limit.ok) {
+    if (limit.refusal.retryAfter) res.setHeader("Retry-After", String(limit.refusal.retryAfter));
+    res.status(limit.refusal.status).json(limit.refusal.body);
     return;
   }
-  const all = (recentRows ?? []) as unknown as { id: string; created_at: string; requester_hash?: string | null }[];
-  const recent = perRequester ? all.filter((r) => r.requester_hash === requester) : all;
-  const latest = recent[0]?.created_at ? new Date(recent[0].created_at).getTime() : 0;
-  const waitSeconds = Math.ceil((latest + GUEST_CODE_RESEND_SECONDS * 1000 - Date.now()) / 1000);
-  if (waitSeconds > 0) {
-    res.setHeader("Retry-After", String(waitSeconds));
-    res.status(429).json({ code: "code_cooldown", retryAfterSeconds: waitSeconds, error: `Please wait ${waitSeconds} seconds before asking for another code.` });
-    return;
-  }
-  if (recent.length >= GUEST_CODES_PER_EMAIL_PER_HOUR || (perRequester && all.length >= GUEST_CODES_PER_ADDRESS_PER_HOUR)) {
-    res.setHeader("Retry-After", "3600");
-    res.status(429).json({ code: "too_many_codes", error: "Too many codes were sent to this address. Try again in an hour." });
-    return;
-  }
+  const perRequester = limit.perRequester;
 
   const code = newCode();
   const { data: row, error: insertError } = await supabaseAdmin
@@ -588,10 +566,14 @@ router.post("/guest-applications/verify-code", async (req, res): Promise<void> =
   // Before that migration: the newest code for the address, as before.
   const perRequester = await hasRequesterLimits();
   const requester = requesterKey(req.ip);
-  const { data: rows, error } = await supabaseAdmin
+  // Only codes for applying / enrolling (a school request's code is checked by
+  // POST /school-requests for its own account, school-request-email-codes.sql).
+  let codesQuery = supabaseAdmin
     .from("application_email_codes")
     .select(perRequester ? "id, school_id, code_hash, attempts, foreign_attempts, requester_hash, expires_at, verified_at" : "id, school_id, code_hash, attempts, expires_at, verified_at")
-    .eq("email", email)
+    .eq("email", email);
+  if (await hasSchoolRequestCodes()) codesQuery = codesQuery.is("purpose", null);
+  const { data: rows, error } = await codesQuery
     .order("created_at", { ascending: false })
     .limit(perRequester ? GUEST_CODES_PER_ADDRESS_PER_HOUR + 1 : 1);
   if (error) {
