@@ -42,6 +42,15 @@ function refuse(res: Response, refusal: Extract<SendResult, { ok: false }>["refu
   res.status(refusal.status).json(refusal.body);
 }
 
+/** Platform accounts never join a school, so they are never asked (and can't send themselves codes). */
+function platformRefusal(req: AuthenticatedRequest, res: Response): boolean {
+  if (req.userRole === "super_admin" || req.userRole === "platform_supervisor") {
+    res.status(403).json({ code: "platform_account", error: "Platform accounts don't confirm their email here." });
+    return true;
+  }
+  return false;
+}
+
 async function required(userId: string): Promise<boolean> {
   const [runs, pending] = await Promise.all([runsLiveSchool(userId), hasUnverifiedPendingRequest(userId)]);
   return runs || pending;
@@ -64,6 +73,7 @@ router.get("/me/email-verification", requireAuth, async (req: AuthenticatedReque
 });
 
 router.post("/me/email-verification/send-code", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  if (platformRefusal(req, res)) return;
   try {
     const body = (req.body ?? {}) as { auto?: unknown; locale?: unknown };
     const auto = body.auto === true;
@@ -101,6 +111,7 @@ router.post("/me/email-verification/send-code", requireAuth, async (req: Authent
 });
 
 router.post("/me/email-verification/verify", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  if (platformRefusal(req, res)) return;
   try {
     const raw = (req.body as { code?: unknown } | undefined)?.code;
     const code = typeof raw === "string" ? raw.replace(/\s+/g, "") : "";

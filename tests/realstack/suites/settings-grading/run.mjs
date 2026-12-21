@@ -309,8 +309,8 @@ await check("AI assistant: the school snapshot counts members by membership, nam
 
 await check("school request: approve and reject at once (or reject twice) decide it once and tell the requester once", async () => {
   // The requester confirms their sign-in email with the code first (school-request-email-codes.sql).
-  const sent = ok(await call("POST", "/school-requests/send-code", "req1", { suggestedSchoolName: "Raced Academy" }), "code");
-  const codeMail = mailsTo(sent.email).filter((m) => /\b\d{6}\b/.test(m.subject ?? "")).at(-1);
+  const codeSent = ok(await call("POST", "/school-requests/send-code", "req1", { suggestedSchoolName: "Raced Academy" }), "code");
+  const codeMail = mailsTo(codeSent.email).filter((m) => /\b\d{6}\b/.test(m.subject ?? "")).at(-1);
   const made = ok(await call("POST", "/school-requests", "req1", { name: "Rae Requester", suggestedSchoolName: "Raced Academy", emailCode: codeMail.subject.match(/\b(\d{6})\b/)[1] }), "request");
   const before = emails.length;
   const rs = await Promise.all([
