@@ -15,10 +15,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { Camera, Globe, KeyRound, Loader2, Mail, Save } from "lucide-react";
+import { Camera, Globe, KeyRound, Loader2, Mail, Save, School } from "lucide-react";
 import { SUPPORTED_LANGUAGES, getLocale, hasKey, setLocale, t, type Locale } from "@/i18n";
 import { getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useMySchools } from "@/lib/memberships";
 
 function getInitials(firstName?: string | null, lastName?: string | null) {
   return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase() || "U";
@@ -278,6 +279,59 @@ function LanguageCard() {
   );
 }
 
+/**
+ * "Your schools": every school the person belongs to, with their role there
+ * and their member number there (member-numbers.sql). One account, one
+ * login; each school gives its own number, and a school only ever sees its
+ * own. Platform staff belong to no school, so the card isn't shown to them.
+ */
+function YourSchoolsCard() {
+  const { data, isLoading } = useMySchools();
+  const schools = data?.schools ?? [];
+  if (isLoading) return <Skeleton className="h-32 w-full" />;
+  if (schools.length === 0) return null;
+  return (
+    <Card data-testid="profile-your-schools">
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <School className="h-4 w-4 text-primary" aria-hidden />
+          {t("profile.schools.title")}
+        </CardTitle>
+        <CardDescription>{t("profile.schools.description")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul className="divide-y rounded-md border">
+          {schools.map((s) => (
+            <li key={s.schoolId} data-testid="profile-school-row" className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
+              <Avatar className="h-9 w-9 shrink-0 rounded-md">
+                {s.logoUrl ? <AvatarImage src={s.logoUrl} alt="" className="object-contain" /> : null}
+                <AvatarFallback className="rounded-md text-xs font-semibold" style={s.primaryColor ? { backgroundColor: s.primaryColor, color: "#fff" } : undefined}>
+                  {(s.name || "?").slice(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 flex-1 basis-40">
+                <p className="font-medium text-foreground break-words" data-testid="profile-school-name">{s.name}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <Badge variant="secondary" data-testid="profile-school-role">{roleLabel(s.role)}</Badge>
+                  {s.isOwner && <Badge variant="outline">{t("schools.switcher.owner")}</Badge>}
+                  {s.active && <Badge variant="outline" className="border-primary/40 text-primary">{t("schools.switcher.current")}</Badge>}
+                  {s.suspended && <Badge variant="destructive">{t("schools.switcher.suspended")}</Badge>}
+                </div>
+              </div>
+              <div className="text-left sm:text-right min-w-0">
+                <p className="text-xs text-muted-foreground">{t("profile.schools.numberLabel")}</p>
+                <p className="font-mono text-sm font-semibold tracking-wide break-all" data-testid="profile-school-number">
+                  {s.memberNumber ?? t("profile.schools.noNumber")}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
 function ProfileForm() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -471,6 +525,7 @@ function ProfileForm() {
         </CardContent>
       </Card>
 
+      <YourSchoolsCard />
       <LanguageCard />
       <ChangeEmailCard email={user?.email || email || ""} />
       <ChangePasswordCard email={email || user?.email || ""} />

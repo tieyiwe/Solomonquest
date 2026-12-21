@@ -1171,13 +1171,15 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
     setImporting(true);
     try {
       const programByName = new Map((programs ?? []).map((p) => [p.name.toLowerCase(), p.id]));
-      // Matched by unique student ID first (unambiguous), falling back to
+      // Matched by the student's number in this school first (unambiguous;
+      // the T-/S- prefix and letter case don't matter), falling back to
       // full name (works for most rosters but can collide on common names —
-      // the unique ID column is the more reliable option when available).
+      // the number column is the more reliable option when available).
+      const numberKey = (v: string) => v.trim().replace(/^[ts]-/i, "").toLowerCase();
       const studentById = new Map(
         (students ?? [])
           .filter((s) => !!(s as any).uniqueStudentId)
-          .map((s): [string, string] => [String((s as any).uniqueStudentId).toLowerCase(), s.id])
+          .map((s): [string, string] => [numberKey(String((s as any).uniqueStudentId)), s.id])
       );
       const studentByName = new Map(
         (students ?? []).map((s) => [`${s.firstName ?? ""} ${s.lastName ?? ""}`.trim().toLowerCase(), s.id])
@@ -1190,7 +1192,7 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
           programId: r.programName ? programByName.get(r.programName.toLowerCase()) : undefined,
           studentId:
             r.role === "parent" && identifier
-              ? studentById.get(identifier) ?? studentByName.get(identifier)
+              ? studentById.get(numberKey(identifier)) ?? studentByName.get(identifier)
               : undefined,
         };
       });

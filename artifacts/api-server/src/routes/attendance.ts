@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { memberNumbersIn } from "../lib/memberNumbers";
 import { isValidTimezone } from "../lib/digestSchedule";
 import { getRiskThresholds } from "../lib/studentProgress";
 import {
@@ -65,7 +66,7 @@ async function profilesById(ids: string[]): Promise<Map<string, Row>> {
   for (let i = 0; i < unique.length; i += 150) {
     const { data } = await supabaseAdmin
       .from("profiles")
-      .select("id, first_name, last_name, avatar_url, unique_student_id")
+      .select("id, first_name, last_name, avatar_url")
       .in("id", unique.slice(i, i + 150));
     for (const p of data ?? []) out.set(p.id as string, p);
   }
@@ -154,6 +155,8 @@ async function buildRoll(course: CourseScheduleRow, date: string) {
   const byStudent = new Map<string, Row>((records ?? []).map((r: Row) => [r.student_id as string, r]));
   const markerIds = (records ?? []).map((r: Row) => r.marked_by as string).filter(Boolean);
   const people = await profilesById([...studentIds, ...markerIds, (session as Row | null)?.started_by as string]);
+  // Each student's number in the course's school (member-numbers.sql).
+  const numbers = await memberNumbersIn(course.school_id as string, studentIds);
   const students = studentIds
     .map((id) => {
       const p = people.get(id);
@@ -163,7 +166,7 @@ async function buildRoll(course: CourseScheduleRow, date: string) {
         firstName: (p?.first_name as string | null) ?? null,
         lastName: (p?.last_name as string | null) ?? null,
         avatarUrl: (p?.avatar_url as string | null) ?? null,
-        uniqueStudentId: (p?.unique_student_id as string | null) ?? null,
+        uniqueStudentId: numbers.get(id) ?? null,
         ...recordJson(byStudent.get(id), people),
       };
     })
@@ -571,6 +574,7 @@ router.get("/courses/:courseId/attendance/export.csv", requireAuth, async (req: 
   ]);
   const startOf = new Map((sessions ?? []).map((s) => [s.session_date as string, s.starts_at as string | null]));
   const people = await profilesById([...records.map((r) => r.student_id as string), ...records.map((r) => r.marked_by as string)]);
+  const numbers = await memberNumbersIn(course.school_id as string, records.map((r) => r.student_id as string));
   const header = [
     "session_date", "session_starts_at", "student_id", "student_number", "student_name", "status", "note", "source",
     "checked_in_at", "last_joined_at", "join_count", "marked_by", "marked_at", "created_at", "updated_at",
@@ -583,7 +587,7 @@ router.get("/courses/:courseId/attendance/export.csv", requireAuth, async (req: 
         r.session_date,
         isoOrEmpty(startOf.get(r.session_date as string) ?? scheduledStart(course, r.session_date as string)),
         r.student_id,
-        p?.unique_student_id ?? "",
+        numbers.get(r.student_id as string) ?? "",
         fullName(p) ?? "",
         r.status,
         r.note ?? "",

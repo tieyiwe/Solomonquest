@@ -89,5 +89,11 @@
     "body": "SolomonQuest, arifa zako na barua pepe zako zitatumia lugha hii.",
     "later": "Unaweza kuibadilisha wakati wowote kwenye menyu ya akaunti yako.",
     "continue": "Endelea"
+  },
+  "schools": {
+    "title": "Shule zako",
+    "description": "Akaunti moja na kuingia mara moja kwa shule zako zote. Kila shule inakupa namba yake, na shule huona namba yake tu.",
+    "numberLabel": "Namba yako hapa",
+    "noNumber": "Bado haijatolewa"
   }
 }

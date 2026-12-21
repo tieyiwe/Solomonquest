@@ -7,6 +7,7 @@ import { PLATFORM_STAFF_ROLES } from "../lib/platformPermissions";
 import { TtlCache } from "../lib/ttlCache";
 import { ONLINE_WINDOW_MS } from "../lib/userActivity";
 import { listMemberships, setActiveSchool, type Membership } from "../lib/memberships";
+import { myMemberNumbers } from "../lib/memberNumbers";
 import { tuitionRevenueForRange } from "../lib/tuitionLedger";
 import { buildBalanceRows } from "../lib/tuitionBalances";
 import { normCurrency } from "../lib/tuitionLedgerCore";
@@ -78,7 +79,7 @@ router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest
       const v = req.viewSession;
       res.json({
         activeSchoolId: v.schoolId,
-        schools: [{ schoolId: v.schoolId, name: v.schoolName, slug: null, logoUrl: null, primaryColor: null, role: "admin", active: true, suspended: !v.schoolActive, isOwner: false }],
+        schools: [{ schoolId: v.schoolId, name: v.schoolName, slug: null, logoUrl: null, primaryColor: null, role: "admin", active: true, suspended: !v.schoolActive, isOwner: false, memberNumber: null }],
         adminSchoolCount: 1,
         canViewOverview: false,
       });
@@ -88,7 +89,7 @@ router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest
       res.json({ activeSchoolId: null, schools: [], adminSchoolCount: 0, canViewOverview: false });
       return;
     }
-    const rows = await myLiveMemberships(req.userId!);
+    const [rows, numbers] = await Promise.all([myLiveMemberships(req.userId!), myMemberNumbers(req.userId)]);
     const adminSchoolCount = rows.filter((r) => r.m.role === "admin").length;
     res.json({
       activeSchoolId: req.schoolId ?? null,
@@ -102,6 +103,9 @@ router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest
         active: s.id === req.schoolId,
         suspended: s.is_active === false,
         isOwner: s.owner_id === req.userId,
+        // Their own number in that school (member-numbers.sql): the profile's
+        // "Your schools" list shows each school's number side by side.
+        memberNumber: numbers.get(s.id) ?? null,
       })),
       adminSchoolCount,
       canViewOverview: adminSchoolCount >= 2,

@@ -87,7 +87,7 @@ export default function StudentProfilePage() {
   }, [user]);
 
   function copyUniqueId() {
-    const uid = profile?.uniqueStudentId ?? profile?.id ?? "";
+    const uid = profile?.uniqueStudentId ?? "";
     navigator.clipboard.writeText(uid).then(() => toast.success(t("profile.student.idCopied")));
   }
 

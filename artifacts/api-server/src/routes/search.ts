@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { availableFromOf, isNotOpenYet } from "../lib/availability";
+import { memberNumbersIn, usersWithMemberNumberLike } from "../lib/memberNumbers";
 
 const router: IRouter = Router();
 
@@ -236,35 +237,58 @@ async function searchUsers(req: AuthenticatedRequest, q: string): Promise<UserRe
     return [];
   }
 
-  let query = supabaseAdmin
-    .from("profiles")
-    .select("id, first_name, last_name, role, internal_email, unique_student_id");
-
-  if (req.userRole === "super_admin") {
-    // super_admin is platform-wide, same as users.ts's /users/search route.
-  } else {
-    if (!req.schoolId) return [];
-    query = query.eq("school_id", req.schoolId);
-  }
-
-  if (req.userId) {
-    query = query.neq("id", req.userId);
-  }
-
-  query = query.or(
-    `first_name.ilike.%${q}%,last_name.ilike.%${q}%,unique_student_id.ilike.%${q}%,internal_email.ilike.%${q}%`
-  );
-
-  const { data, error } = await query.limit(USER_LIMIT);
+  // A school's members (by membership, with their role HERE), or for a super
+  // admin the whole platform. The ID shown is the person's member number in
+  // the caller's school: never another school's.
+  const schoolId = req.userRole === "super_admin" ? null : req.schoolId;
+  if (req.userRole !== "super_admin" && !schoolId) return [];
+  const cols = schoolId
+    ? "id, first_name, last_name, internal_email, school_memberships!inner(role, school_id)"
+    : "id, first_name, last_name, internal_email, role, school_id";
+  const base = () => {
+    let query = supabaseAdmin.from("profiles").select(cols);
+    if (schoolId) query = query.eq("school_memberships.school_id", schoolId);
+    if (req.userId) query = query.neq("id", req.userId);
+    return query;
+  };
+  const { data, error } = await base()
+    .or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,internal_email.ilike.%${q}%`)
+    .limit(USER_LIMIT);
   if (error || !data) return [];
+  const rows = data as unknown as Record<string, unknown>[];
+  if (schoolId) {
+    const seen = new Set(rows.map((r) => r.id as string));
+    const ids = (await usersWithMemberNumberLike(schoolId, q, USER_LIMIT)).filter((id) => !seen.has(id) && id !== req.userId);
+    if (ids.length > 0) {
+      const { data: more } = await base().in("id", ids);
+      rows.push(...((more ?? []) as unknown as Record<string, unknown>[]));
+    }
+  }
+  const shown = rows.slice(0, USER_LIMIT);
+  const roleOf = (p: Record<string, unknown>): string => {
+    if (!schoolId) return (p.role as string | null) ?? "";
+    const m = Array.isArray(p.school_memberships) ? p.school_memberships[0] : p.school_memberships;
+    return ((m as { role?: string } | undefined)?.role) ?? "";
+  };
+  const numbers = new Map<string, string>();
+  if (schoolId) {
+    for (const [k, v] of await memberNumbersIn(schoolId, shown.map((p) => p.id as string))) numbers.set(k, v);
+  } else {
+    const bySchool = new Map<string, string[]>();
+    for (const p of shown) if (p.school_id) bySchool.set(p.school_id as string, [...(bySchool.get(p.school_id as string) ?? []), p.id as string]);
+    for (const [sid, ids] of bySchool) for (const [k, v] of await memberNumbersIn(sid, ids)) numbers.set(k, v);
+  }
 
-  return data.map((p) => ({
-    type: "user" as const,
-    id: p.id as string,
-    title: [p.first_name, p.last_name].filter(Boolean).join(" ") || (p.internal_email as string) || "Unknown user",
-    subtitle: `${(p.role as string) ?? ""}${p.unique_student_id ? ` · ${p.unique_student_id}` : ""}`,
-    role: p.role as string,
-  }));
+  return shown.map((p) => {
+    const number = numbers.get(p.id as string);
+    return {
+      type: "user" as const,
+      id: p.id as string,
+      title: [p.first_name, p.last_name].filter(Boolean).join(" ") || (p.internal_email as string) || "Unknown user",
+      subtitle: `${roleOf(p)}${number ? ` · ${number}` : ""}`,
+      role: roleOf(p),
+    };
+  });
 }
 
 async function searchCourses(req: AuthenticatedRequest, q: string): Promise<CourseResult[]> {

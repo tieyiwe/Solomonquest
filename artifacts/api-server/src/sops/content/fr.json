@@ -623,7 +623,8 @@
       "problems": [
         { "q": "Je ne vois pas Toutes mes écoles.", "a": "Cette page apparaît dès que vous êtes administrateur d'au moins deux écoles." },
         { "q": "Un élève étudie dans deux écoles. Quelles notes est-ce que je vois ?", "a": "Seulement celles de l'école où vous travaillez : ses relevés, codes de partage, rapports de progression et la vue d'ensemble des parents montrent les cours et les notes de cette école. L'élève voit toujours toutes les siennes." },
-        { "q": "Je ne peux pas utiliser Voir en tant que ni le Mode test avec une personne qui est dans deux écoles.", "a": "C'est voulu : une session en tant que cette personne pourrait servir dans son autre école. Seul un administrateur de la plateforme peut voir en tant qu'elle." }
+        { "q": "Je ne peux pas utiliser Voir en tant que ni le Mode test avec une personne qui est dans deux écoles.", "a": "C'est voulu : une session en tant que cette personne pourrait servir dans son autre école. Seul un administrateur de la plateforme peut voir en tant qu'elle." },
+        { "q": "L'identifiant d'une personne ici est différent de celui qu'elle a dans son autre école.", "a": "C'est voulu : chaque école donne à ses membres son propre numéro, composé des deux premières lettres de l'école et de huit chiffres (T- devant pour un enseignant, S- pour le personnel, par ex. T-AL-12345678). Il ne change jamais quand la personne change d'école ; seule la partie T-/S- suit son rôle ici. Votre école ne voit jamais le numéro de l'autre école. Utilisez le numéro de votre école dans les imports." }
       ]
     },
     "admin-school-deletion": {

@@ -623,7 +623,8 @@
       "problems": [
         { "q": "Sioni Shule zangu zote.", "a": "Huonekana ukiwa msimamizi wa shule mbili au zaidi." },
         { "q": "Mwanafunzi anasoma katika shule mbili. Ninaona alama zipi?", "a": "Zile za shule unayofanyia kazi tu: nakala za alama, misimbo ya kushiriki, ripoti za maendeleo na muhtasari wa mzazi huonyesha kozi na alama za shule hiyo. Mwanafunzi bado anaona alama zake zote." },
-        { "q": "Siwezi kutumia Ona kama wala Hali ya majaribio kwa mtu aliye katika shule mbili.", "a": "Ni makusudi: kipindi kama yeye kingeweza kutumiwa katika shule yake nyingine. Ni msimamizi wa jukwaa pekee anayeweza kutazama kama yeye." }
+        { "q": "Siwezi kutumia Ona kama wala Hali ya majaribio kwa mtu aliye katika shule mbili.", "a": "Ni makusudi: kipindi kama yeye kingeweza kutumiwa katika shule yake nyingine. Ni msimamizi wa jukwaa pekee anayeweza kutazama kama yeye." },
+        { "q": "Kitambulisho cha mtu hapa ni tofauti na alicho nacho katika shule yake nyingine.", "a": "Ni makusudi: kila shule huwapa wanachama wake namba yake, yenye herufi mbili za kwanza za shule na tarakimu nane (T- mbele kwa mwalimu, S- kwa wafanyakazi, mfano T-AL-12345678). Haibadiliki anapohamia shule nyingine; sehemu ya T-/S- pekee hufuata jukumu lake hapa. Shule yako haioni kamwe namba ya shule yake nyingine. Tumia namba ya shule yako katika uingizaji." }
       ]
     },
     "admin-school-deletion": {

@@ -1680,7 +1680,7 @@
     "archivedInvitations": "Invitaciones archivadas.",
     "backToDashboard": "Volver al panel",
     "bulkFailed": "Error en la importación masiva",
-    "bulkHelp": "CSV con las columnas <c>email</c>, <c>role</c> (teacher/staff/student/parent; por defecto student — puede mezclar roles en un mismo archivo), <c>program</c> (nombre del programa, obligatorio para estudiantes) y <c>student</c> (ID único o nombre completo del estudiante, obligatorio para padres). Todos reciben una invitación por correo, igual que al invitar de uno en uno.",
+    "bulkHelp": "CSV con las columnas <c>email</c>, <c>role</c> (teacher/staff/student/parent; por defecto student — puede mezclar roles en un mismo archivo), <c>program</c> (nombre del programa, obligatorio para estudiantes) y <c>student</c> (número del estudiante en tu escuela, o su nombre completo, obligatorio para padres). Todos reciben una invitación por correo, igual que al invitar de uno en uno.",
     "bulkTitle": "Importar lista masiva",
     "changeRoleFor": "Cambiar el rol de {{name}}",
     "colAcceptedExpires": "Aceptada / vence",

@@ -1680,7 +1680,7 @@
     "archivedInvitations": "Mialiko iliyohifadhiwa.",
     "backToDashboard": "Rudi kwenye dashibodi",
     "bulkFailed": "Uingizaji wa wingi umeshindwa",
-    "bulkHelp": "CSV yenye safu <c>email</c>, <c>role</c> (teacher/staff/student/parent, chaguo-msingi ni student — changanya majukumu kwenye faili moja), <c>program</c> (jina la programu, lazima kwa wanafunzi) na <c>student</c> (namba ya kipekee au jina kamili la mwanafunzi, lazima kwa wazazi). Kila mtu hupata mwaliko kwa barua pepe, kama kualika mmoja mmoja.",
+    "bulkHelp": "CSV yenye safu <c>email</c>, <c>role</c> (teacher/staff/student/parent, chaguo-msingi ni student — changanya majukumu kwenye faili moja), <c>program</c> (jina la programu, lazima kwa wanafunzi) na <c>student</c> (namba ya mwanafunzi katika shule yako, au jina lake kamili, lazima kwa wazazi). Kila mtu hupata mwaliko kwa barua pepe, kama kualika mmoja mmoja.",
     "bulkTitle": "Ingiza orodha kwa wingi",
     "changeRoleFor": "Badilisha jukumu la {{name}}",
     "colAcceptedExpires": "Imekubaliwa / inaisha",

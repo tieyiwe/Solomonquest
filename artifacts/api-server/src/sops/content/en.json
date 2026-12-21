@@ -758,7 +758,7 @@
       "category": "setup",
       "audience": "admin",
       "minutes": 5,
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "title": "Run several schools from one account",
       "summary": "Switch between your schools, see them side by side and add another one.",
       "before": [
@@ -778,7 +778,8 @@
       "problems": [
         { "q": "I don't see All my schools.", "a": "It appears once you are an admin of two or more schools." },
         { "q": "A student studies at two schools. Which grades do I see?", "a": "Only those of the school you're working in: its transcripts, share codes, progress reports and parent overview show that school's courses and grades. The student still sees all of theirs." },
-        { "q": "I can't use View As or Test Mode with someone who is in two schools.", "a": "That's on purpose: a session as them could be used in their other school. Only a platform administrator can view as them." }
+        { "q": "I can't use View As or Test Mode with someone who is in two schools.", "a": "That's on purpose: a session as them could be used in their other school. Only a platform administrator can view as them." },
+        { "q": "A person's ID here is different from the one they have at their other school.", "a": "That's on purpose: each school gives its members their own number, made of the school's first two letters and eight digits (T- in front for a teacher, S- for staff, e.g. T-AL-12345678). It never changes when they switch school; only the T-/S- part follows their role here. Your school never sees their other school's number. Use your school's number in imports." }
       ],
       "related": ["admin-launch-checklist", "admin-school-deletion", "admin-roles-and-removal"]
     },

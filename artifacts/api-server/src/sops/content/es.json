@@ -623,7 +623,8 @@
       "problems": [
         { "q": "No veo Todas mis escuelas.", "a": "Aparece cuando eres administrador de dos o más escuelas." },
         { "q": "Un estudiante estudia en dos escuelas. ¿Qué calificaciones veo?", "a": "Solo las de la escuela en la que estás trabajando: sus expedientes, códigos para compartir, informes de progreso y el resumen para padres muestran los cursos y calificaciones de esa escuela. El estudiante sigue viendo todas las suyas." },
-        { "q": "No puedo usar Ver como ni el Modo de prueba con alguien que está en dos escuelas.", "a": "Es a propósito: una sesión como esa persona podría usarse en su otra escuela. Solo un administrador de la plataforma puede ver como ella." }
+        { "q": "No puedo usar Ver como ni el Modo de prueba con alguien que está en dos escuelas.", "a": "Es a propósito: una sesión como esa persona podría usarse en su otra escuela. Solo un administrador de la plataforma puede ver como ella." },
+        { "q": "El ID de una persona aquí es diferente del que tiene en su otra escuela.", "a": "Es intencionado: cada escuela da a sus miembros su propio número, formado por las dos primeras letras de la escuela y ocho dígitos (T- delante para un profesor, S- para el personal, p. ej. T-AL-12345678). Nunca cambia cuando la persona cambia de escuela; solo la parte T-/S- sigue su rol aquí. Tu escuela nunca ve el número de la otra escuela. Usa el número de tu escuela en las importaciones." }
       ]
     },
     "admin-school-deletion": {

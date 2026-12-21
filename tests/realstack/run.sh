@@ -17,7 +17,7 @@ export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postg
 export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-54721}
 export API_ROOT="$REPO/artifacts/api-server"
 POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
-ALL="rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation viewonly multi-owner notifications standalone money settings-grading public"
+ALL="rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation viewonly multi-owner notifications standalone money settings-grading public member-ids"
 SUITES=${*:-$ALL}
 mkdir -p logs out
 
@@ -76,6 +76,7 @@ for s in $SUITES; do
     money)         cmd=(timeout 1200 node suites/money/run.mjs) ;;
     settings-grading) cmd=(timeout 900 node suites/settings-grading/run.mjs) ;;
     public)        cmd=(timeout 600 node suites/public/run.mjs) ;;
+    member-ids)    cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/member-ids/run.mjs) ;;
     # Opt-in (not in ALL): needs Playwright and `pnpm run build` (tests/ui/run.mjs).
     ui)            cmd=(timeout 2400 node ../ui/run.mjs ${UI_FILTER:-}) ;;
     *) echo "unknown suite: $s (known: $ALL ui)"; failed=1; continue ;;

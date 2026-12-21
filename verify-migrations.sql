@@ -610,7 +610,24 @@ select * from (values
     and to_regclass('public.student_applications_one_enrollment_per_email') is not null),
   ('application-form-types.sql: application form fields accept paragraph, dropdown and number',
     coalesce((select pg_get_constraintdef(oid) like '%paragraph%' and pg_get_constraintdef(oid) like '%dropdown%' and pg_get_constraintdef(oid) like '%number%'
-      from pg_constraint where conrelid = to_regclass('public.application_form_fields') and conname = 'application_form_fields_field_type_check'), false))
+      from pg_constraint where conrelid = to_regclass('public.application_form_fields') and conname = 'application_form_fields_field_type_check'), false)),
+  ('member-numbers.sql: a member number per school (school_member_numbers, RLS on, unique ignoring T-/S-), assigned on membership, old role-change ID trigger gone, sign-up makes no ID',
+    to_regclass('public.school_member_numbers') is not null
+    and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.school_member_numbers')), false)
+    and to_regclass('public.school_member_numbers_number_key') is not null
+    and to_regclass('public.school_member_numbers_user_idx') is not null
+    and coalesce(not has_table_privilege('authenticated', to_regclass('public.school_member_numbers'), 'select'), false)
+    and coalesce(not has_table_privilege('anon', to_regclass('public.school_member_numbers'), 'select'), false)
+    and to_regprocedure('public.sq_member_prefix(text)') is not null
+    and to_regprocedure('public.sq_school_code(uuid)') is not null
+    and to_regprocedure('public.sq_assign_member_number(uuid, uuid, text)') is not null
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_assign_member_number(uuid, uuid, text)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_assign_member_number(uuid, uuid, text)'), 'execute'), false)
+    and to_regprocedure('public.sq_member_number_on_membership()') is not null
+    and exists (select 1 from pg_trigger where tgname = 'sq_member_number_on_membership' and tgrelid = to_regclass('public.school_memberships'))
+    and to_regprocedure('public.handle_role_change_id()') is null
+    and not exists (select 1 from pg_trigger where tgname = 'on_role_change_update_id')
+    and coalesce((select prosrc not like '%unique_student_id%' and prosrc like '%unique_violation%' from pg_proc where oid = to_regprocedure('public.handle_new_user()')), false))
 
 ) as checks(migration, ok)
 order by ok asc, migration;
