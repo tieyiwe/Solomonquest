@@ -439,6 +439,14 @@ html, body {
   touch-action: pan-y;
 }
 
+/* Public pages: a grid column is never wider than the screen. Grid items
+   default to their content's minimum width, so a wide picture or a long word
+   (bigger with the phone's text-size setting) widened the whole hero column
+   and the text and buttons ran off the right edge. */
+.sq-public .grid > *,
+.sq-public .flex > * { min-width: 0; }
+.sq-public h1, .sq-public h2, .sq-public h3, .sq-public p, .sq-public a, .sq-public li { overflow-wrap: anywhere; }
+
 /* Bottom nav safe area */
 .bottom-nav {
   padding-bottom: env(safe-area-inset-bottom, 0px);
