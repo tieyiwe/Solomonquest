@@ -1592,7 +1592,7 @@
     "tabPermissions": "Permisos por rol",
     "tabReminders": "Recordatorios",
     "tabSchool": "Configuración de la escuela",
-    "teacherField": "Docente (ID de usuario o correo)",
+    "teacherPick": "Docente",
     "teacherRequired": "El docente es obligatorio",
     "title": "Configuración",
     "to": "Para: {{to}}",

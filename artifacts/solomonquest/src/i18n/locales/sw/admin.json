@@ -1592,7 +1592,7 @@
     "tabPermissions": "Ruhusa kwa majukumu",
     "tabReminders": "Vikumbusho",
     "tabSchool": "Mipangilio ya shule",
-    "teacherField": "Mwalimu (kitambulisho au barua pepe)",
+    "teacherPick": "Mwalimu",
     "teacherRequired": "Mwalimu anahitajika",
     "title": "Mipangilio",
     "to": "Kwa: {{to}}",

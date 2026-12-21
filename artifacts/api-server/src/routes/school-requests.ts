@@ -489,7 +489,8 @@ router.post(
   async (req: AuthenticatedRequest, res): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-      const { notes } = req.body as { notes?: string };
+      const rawNotes = (req.body as { notes?: unknown } | undefined)?.notes;
+      const notes = typeof rawNotes === "string" ? rawNotes.slice(0, 2000) : undefined;
 
       const { data: request, error: fetchError } = await supabaseAdmin
         .from("school_creation_requests")
@@ -507,7 +508,11 @@ router.post(
         return;
       }
 
-      const { error: updateError } = await supabaseAdmin
+      // Claimed like approval (pending -> rejected): a second reject, or a
+      // reject racing an approve, used to pass the check above too, so the
+      // requester was told twice, or told "refused" about a school that had
+      // just been created.
+      const { data: claimed, error: updateError } = await supabaseAdmin
         .from("school_creation_requests")
         .update({
           status: "rejected",
@@ -515,10 +520,18 @@ router.post(
           reviewed_at: new Date().toISOString(),
           review_notes: notes?.trim() || null,
         })
-        .eq("id", id);
+        .eq("id", id)
+        .eq("status", "pending")
+        .select("id")
+        .maybeSingle();
 
       if (updateError) {
-        res.status(500).json({ error: updateError.message });
+        logger.error({ err: updateError.message }, "Failed to reject school request");
+        res.status(500).json({ error: "The request could not be refused. Please try again." });
+        return;
+      }
+      if (!claimed) {
+        res.status(409).json({ error: "This request was already reviewed." });
         return;
       }
 

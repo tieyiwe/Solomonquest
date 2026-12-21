@@ -111,8 +111,16 @@ function PermissionsTab({ schoolId }: { schoolId: string | undefined }) {
     apiFetch(`/api/permissions?school_id=${schoolId}`)
       .then((r) => r.json())
       .then((data) => {
-        if (data && typeof data === "object") {
-          setPerms((prev) => ({ ...prev, ...data }));
+        // The API answers { permissions: { teacher: { chat: false, ... } } }:
+        // merging the reply itself kept every switch at its default, so a
+        // saved change looked undone after a reload.
+        const saved = data?.permissions;
+        if (saved && typeof saved === "object") {
+          setPerms((prev) => {
+            const next = { ...prev };
+            for (const r of ROLES) next[r.key] = { ...prev[r.key], ...(saved[r.key] ?? {}) };
+            return next;
+          });
         }
       })
       .catch(() => {})
@@ -660,7 +668,8 @@ function SchoolSettingsTab() {
         id: school.id,
         data: {
           name: form.name,
-          logoUrl: form.logoUrl || undefined,
+          // A cleared box removes the logo (undefined left the old one in place).
+          logoUrl: form.logoUrl.trim() || null,
           description: form.description.trim(),
           website: form.website.trim(),
           country: form.country.trim(),
@@ -846,18 +855,26 @@ function SchoolSettingsTab() {
 
 // ─── Reminders Tab ────────────────────────────────────────────────────────────
 
+// What GET/POST /api/reminders return (camelCase; the tab used to read
+// target_user_id / send_at, so every row showed "To:" and no date).
 interface Reminder {
   id: string;
-  target_user_id: string;
+  targetUserId: string | null;
+  targetUserName: string | null;
+  targetRole: string | null;
   message: string;
-  send_at: string;
-  type: string;
+  sendAt: string;
+  sent: boolean | null;
 }
+
+const ALL_TEACHERS = "__all__";
 
 function RemindersTab({ schoolId }: { schoolId: string | undefined }) {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
+  // The school's teachers to choose from (the API takes an id, never an e-mail).
+  const [teachers, setTeachers] = useState<Array<{ id: string; firstName?: string | null; lastName?: string | null; email?: string | null }>>([]);
 
   const [form, setForm] = useState({
     target_user_id: "",
@@ -877,9 +894,15 @@ function RemindersTab({ schoolId }: { schoolId: string | undefined }) {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
+    apiFetch(`/api/users?school_id=${schoolId}&role=teacher`)
+      .then((r) => r.json())
+      .then((data) => setTeachers(Array.isArray(data) ? data : []))
+      .catch(() => {});
   }, [schoolId]);
 
   const setF = (key: string, value: string) => setForm((f) => ({ ...f, [key]: value }));
+  const teacherName = (m: { firstName?: string | null; lastName?: string | null; email?: string | null }) =>
+    [m.firstName, m.lastName].filter(Boolean).join(" ") || m.email || "";
 
   const handleAdd = async () => {
     if (!form.target_user_id.trim()) { toast.error(t("admin.settings.teacherRequired")); return; }
@@ -895,7 +918,7 @@ function RemindersTab({ schoolId }: { schoolId: string | undefined }) {
         method: "POST",
         body: JSON.stringify({
           school_id: schoolId,
-          target_user_id: form.target_user_id.trim(),
+          ...(form.target_user_id === ALL_TEACHERS ? { target_role: "teacher" } : { target_user_id: form.target_user_id }),
           message: form.message.trim(),
           send_at: sendAt.toISOString(),
           type: "admin_to_teacher",
@@ -922,12 +945,18 @@ function RemindersTab({ schoolId }: { schoolId: string | undefined }) {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="adminsettings-teacher-user-id-or-email">{t("admin.settings.teacherField")}</Label>
-            <Input id="adminsettings-teacher-user-id-or-email"
-              value={form.target_user_id}
-              onChange={(e) => setF("target_user_id", e.target.value)}
-              placeholder="teacher@example.com"
-            />
+            <Label htmlFor="adminsettings-teacher-user-id-or-email">{t("admin.settings.teacherPick")}</Label>
+            <Select value={form.target_user_id} onValueChange={(v) => setF("target_user_id", v)}>
+              <SelectTrigger id="adminsettings-teacher-user-id-or-email" data-testid="reminder-teacher">
+                <SelectValue placeholder={t("admin.reminders.selectTeacher")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_TEACHERS}>{t("admin.reminders.allTeachers")}</SelectItem>
+                {teachers.map((m) => (
+                  <SelectItem key={m.id} value={m.id}>{teacherName(m)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="adminsettings-message">{t("admin.settings.message")}</Label>
@@ -990,15 +1019,17 @@ function RemindersTab({ schoolId }: { schoolId: string | undefined }) {
               >
                 <div className="space-y-0.5">
                   <p className="text-sm font-medium text-foreground">{r.message}</p>
-                  <p className="text-xs text-muted-foreground">{t("admin.settings.to", { to: r.target_user_id })}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("admin.settings.to", { to: r.targetUserName ?? (r.targetRole === "teacher" ? t("admin.reminders.allTeachers") : t("admin.reminders.unknown")) })}
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     {t("admin.settings.sendAt", {
-                      when: formatDate(r.send_at, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
+                      when: formatDate(r.sendAt, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
                     })}
                   </p>
                 </div>
                 <Badge variant="outline" className="text-xs shrink-0">
-                  {r.type}
+                  {r.sent ? t("admin.reminders.sent") : t("admin.reminders.pending")}
                 </Badge>
               </div>
             ))}

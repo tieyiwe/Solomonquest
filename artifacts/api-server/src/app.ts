@@ -161,6 +161,10 @@ const guestCodeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, message:
 const guestVerifyLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: tooMany });
 const guestStatusLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 120, message: tooMany });
 const HEAVY_WORK_PATHS = [/^\/convert\//];
+// Files go to storage (10 MB each): without its own limit one student could
+// send 300 a minute. 30 in 15 minutes is far more than handing in needs.
+const uploadLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, keyGenerator: verifiedUserOrIp, message: tooMany });
+const UPLOAD_PATHS = [/^\/assignments\/[^/]+\/submissions\/upload\/?$/i];
 
 // Request logging. Every log line is paid CPU + log volume on a
 // usage-billed deployment, so: health checks are never logged, and in
@@ -288,6 +292,7 @@ app.use("/api", apiLimiter);
 app.use("/api", limitWrites(emailSendingLimiter, EMAIL_SENDING_PATHS));
 app.use("/api", limitWrites(publicSubmissionLimiter, PUBLIC_SUBMISSION_PATHS));
 app.use("/api", limitWrites(heavyWorkLimiter, HEAVY_WORK_PATHS));
+app.use("/api", limitWrites(uploadLimiter, UPLOAD_PATHS));
 app.use("/api", limitWrites(accountChangeLimiter, ACCOUNT_CHANGE_PATHS));
 app.use("/api", limitWrites(guestCodeLimiter, [/^\/guest-applications\/send-code\/?$/]));
 app.use("/api", limitWrites(guestVerifyLimiter, [/^\/guest-applications\/verify-code\/?$/]));

@@ -91,7 +91,7 @@ async function assertStudentCanSubmit(
   req: AuthenticatedRequest,
   assignmentId: string
 ): Promise<
-  | { ok: true; lateFields: Record<string, unknown>; assignment: Record<string, unknown> }
+  | { ok: true; lateFields: Record<string, unknown>; assignment: Record<string, unknown>; priorId: string | null }
   | { ok: false; status: number; error: string; code: string; opensAt?: string }
 > {
   if (req.userRole !== "student") {
@@ -170,7 +170,7 @@ async function assertStudentCanSubmit(
     lateFields = { submitted_late: mins > 0, minutes_late: mins };
   }
 
-  return { ok: true, lateFields, assignment };
+  return { ok: true, lateFields, assignment, priorId: (prior?.id as string | undefined) ?? null };
 }
 
 /** Verifies the caller may see/grade submissions for this assignment's course. */
@@ -287,33 +287,42 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
     return;
   }
 
-  // Upsert submission
-  const { data, error } = await supabaseAdmin
-    .from("submissions")
-    .upsert(
-      {
-        assignment_id: assignmentId,
-        student_id: req.userId,
-        content: content ?? null,
-        // Only touch the file columns when the client sent a file, so plain
-        // text/link submissions keep working even before submission-files.sql
-        // has been applied.
-        ...(fileRef !== undefined
-          ? { file_url: storedFilePath, file_name: storedFilePath && typeof fileName === "string" ? fileName.slice(0, 255) : null }
-          : {}),
-        ...allowed.lateFields,
-        status: "submitted",
-        // The column default only fires on insert — a resubmission kept the
-        // first attempt's timestamp, so late resubmits looked on time.
-        submitted_at: new Date().toISOString(),
-      },
-      { onConflict: "assignment_id,student_id" }
-    )
-    .select()
-    .single();
+  const work = {
+    content: content ?? null,
+    // Only touch the file columns when the client sent a file, so plain
+    // text/link submissions keep working even before submission-files.sql
+    // has been applied.
+    ...(fileRef !== undefined
+      ? { file_url: storedFilePath, file_name: storedFilePath && typeof fileName === "string" ? fileName.slice(0, 255) : null }
+      : {}),
+    ...allowed.lateFields,
+    status: "submitted",
+    // The column default only fires on insert — a resubmission kept the
+    // first attempt's timestamp, so late resubmits looked on time.
+    submitted_at: new Date().toISOString(),
+  };
+  // Handing in again only replaces work that is still ungraded, in the same
+  // write: the "already graded" check above runs earlier, so a grade saved in
+  // between used to end up on work the teacher never saw (and the row went
+  // back to "submitted" with the mark on it).
+  const replaceUngraded = (id: string) =>
+    supabaseAdmin.from("submissions").update(work).eq("id", id).is("grade", null).is("graded_at", null).select().maybeSingle();
+  let { data, error } = allowed.priorId
+    ? await replaceUngraded(allowed.priorId)
+    : await supabaseAdmin.from("submissions").insert({ assignment_id: assignmentId, student_id: req.userId, ...work }).select().single();
+  if (error?.code === "23505") {
+    // Two first hand-ins at once: the other one made the row; replace it if still ungraded.
+    const { data: existing } = await supabaseAdmin.from("submissions").select("id").eq("assignment_id", assignmentId).eq("student_id", req.userId ?? "").maybeSingle();
+    ({ data, error } = existing ? await replaceUngraded(existing.id as string) : { data: null, error });
+  }
 
   if (error) {
-    res.status(400).json({ error: error.message });
+    req.log?.error?.({ err: error.message }, "submission save failed");
+    res.status(400).json({ error: "Your work could not be saved. Please try again." });
+    return;
+  }
+  if (!data) {
+    res.status(409).json({ error: "This submission has already been graded and can no longer be changed", code: "already_graded" });
     return;
   }
 

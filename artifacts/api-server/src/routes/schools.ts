@@ -114,7 +114,7 @@ router.get("/schools/by-domain/:domain", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(mapSchool(data));
+  res.json(publicSchool(data));
 });
 
 // Slug availability check for the branding page's live "URL is available /
@@ -126,7 +126,7 @@ router.get("/schools/slug-check", requireAuth, async (req: AuthenticatedRequest,
   const slug = String(req.query.slug ?? "").trim().toLowerCase();
   const exclude = typeof req.query.exclude === "string" ? req.query.exclude : "";
 
-  if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
+  if (!slug || !/^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])$/.test(slug)) {
     res.json({ available: false, reason: "invalid" });
     return;
   }
@@ -163,7 +163,7 @@ router.get("/schools/:slug", optionalAuth, async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(mapSchool(data));
+  res.json(publicSchool(data));
 });
 
 // Create school — super_admin only. Everyone else asks for a school through
@@ -291,7 +291,7 @@ router.get("/schools/slug/:slug", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(mapSchool(data));
+  res.json(publicSchool(data));
 });
 
 // Update school branding (admin only)
@@ -307,7 +307,10 @@ router.put("/schools/:id/branding", requireAuth, async (req: AuthenticatedReques
   }
 
   const raw = (req.body ?? {}) as Record<string, unknown>;
-  const { slug } = raw;
+  // The page sends the web address with every save: an unchanged one (even
+  // one made before the rule below) is left alone.
+  const { data: slugRow } = await supabaseAdmin.from("schools").select("slug").eq("id", id).maybeSingle();
+  const slug = raw.slug !== undefined && raw.slug !== slugRow?.slug ? raw.slug : undefined;
   const checked = validateBranding(raw);
   if (!checked.ok) {
     res.status(400).json({ error: checked.error });
@@ -318,8 +321,10 @@ router.put("/schools/:id/branding", requireAuth, async (req: AuthenticatedReques
 
   // Validate slug if provided
   if (slug !== undefined) {
-    if (typeof slug !== "string" || !/^[a-z0-9-]+$/.test(slug)) {
-      res.status(400).json({ error: "Slug must be lowercase alphanumeric with hyphens only" });
+    // The same rule as a school request's web address: 2-50 characters, no
+    // hyphen at either end (any length used to be stored).
+    if (typeof slug !== "string" || !/^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])$/.test(slug)) {
+      res.status(400).json({ error: "The web address can only use lowercase letters, numbers and hyphens (2 to 50 characters, not starting or ending with a hyphen)." });
       return;
     }
     if (isReservedSlug(slug)) {
@@ -699,6 +704,11 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
     res.status(503).json({ error: "This field can't be saved until the platform runs school-profile.sql.", code: "migration_missing" });
     return;
   }
+  if (error?.code === "23505") {
+    // School names are unique (schools_name_unique): this used to answer "School not found".
+    res.status(409).json({ error: "Another school already has this name. Please choose a different one.", field: "name" });
+    return;
+  }
   if (error || !data) {
     res.status(404).json({ error: "School not found" });
     return;
@@ -997,6 +1007,17 @@ router.get("/schools/:id/deletion-status", requireAuth, async (req: Authenticate
 
   res.json({ request: request ?? null });
 });
+
+/**
+ * A school as its public pages (and anyone signed out) see it: everything the
+ * public page, apply and enroll pages draw, without the owner's account id,
+ * the staff chosen for submission copies or the custom-domain request. Those
+ * are for the school's own admins (GET /schools/my).
+ */
+function publicSchool(s: Record<string, unknown>) {
+  const { ownerId: _o, assignment_routing: _r, customDomain: _d, customDomainStatus: _ds, ...rest } = mapSchool(s);
+  return rest;
+}
 
 function mapSchool(s: Record<string, unknown>) {
   return {
