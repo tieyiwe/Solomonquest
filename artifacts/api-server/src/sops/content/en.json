@@ -300,7 +300,7 @@
         { "action": "To remove someone, open the row's actions menu, choose Delete user, type their name exactly as shown, then tap Delete permanently.", "warning": "This permanently removes their submissions, grades, messages and enrolments. It can't be undone.", "tip": "Someone who also belongs to another school is only removed from yours: their account and their other school stay." },
         { "action": "If the student has payments recorded in Accounting, a red warning says how many. Deleting the student also deletes those payments from your books (revenue, receipts and exports). To keep them, remove the student from their courses instead; to go ahead, tap Delete student and payments." },
         { "action": "To delete several people, tick them, tap Delete in the bar that appears and type the number of people to confirm.", "tip": "Admins, school owners and students with payments in Accounting are skipped, each with the reason in the summary. Delete such a student on their own to confirm the payments." },
-        { "action": "Decide what each role may use (for example whether teachers see student contact info) on Role Permissions. Changes apply at once.", "where": "Settings > Role Permissions", "link": "/dashboard/admin/settings" }
+        { "action": "Decide what each role may use on Role Permissions: chat, messages, assignments, grades, live classes, notes, the assistant and more, grouped by area. A switched-off feature disappears from that role's menu and the server refuses it; admins are never affected. Changes apply at once.", "where": "Settings > Role Permissions", "link": "/dashboard/admin/settings" }
       ],
       "done": [
         "The person's new role shows in Users.",
@@ -712,7 +712,7 @@
       ],
       "steps": [
         { "action": "Open Role Permissions and choose a role: Teacher, Student or Staff.", "where": "Settings > Role Permissions", "link": "/dashboard/admin/settings" },
-        { "action": "Switch Chat or Forum off for a role if they shouldn't use it (for example students in younger classes). Changes apply at once." },
+        { "action": "Switch Chat, Forum or Messages off for a role if they shouldn't use it (for example students in younger classes). It disappears from their menu at once, and the app tells them it is turned off by the school if they open an old link." },
         { "action": "Know the channels: every course has its own channel and each program gets a program-wide chat. Direct messages are between two people.", "where": "Chat", "link": "/chat" },
         { "action": "Tell staff about translation: in a conversation, the translate button (\"Translate messages into my language\") shows messages in their own language. Each person turns it on for themselves.", "tip": "Translated messages say \"Translated from…\" and can be switched back with See original." }
       ],

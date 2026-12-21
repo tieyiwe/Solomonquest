@@ -1,4 +1,5 @@
 import { logger } from "../lib/logger";
+import { roleFeatureRefusal } from "../lib/roleFeatures";
 import { type Request, type Response, type NextFunction } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { getCachedProfile, setCachedProfile } from "../lib/profileCache";
@@ -211,6 +212,14 @@ async function authenticate(
     req.userRole = cached?.role ?? undefined;
     req.schoolId = cached?.schoolId ?? undefined;
 
+    // Settings → Role Permissions: a feature the school switched off for this
+    // role (in the active school) is refused on every route under it.
+    const off = await roleFeatureRefusal(req.method, apiPathOf(req), cached?.schoolId ?? null, cached?.role ?? null);
+    if (off) {
+      res.status(off.status).json(off.body);
+      return;
+    }
+
     // Presence + daily activity (throttled, fire-and-forget; see lib/userActivity.ts).
     recordUserActivity(verified.id, cached?.schoolId ?? null, cached?.role ?? null);
 
@@ -262,4 +271,10 @@ export async function optionalAuth(
     // Ignore errors in optional auth — just proceed unauthenticated
   }
   next();
+}
+
+/** The request's path under /api (whichever router it reached). */
+function apiPathOf(req: Request): string {
+  const url = (req.originalUrl || req.url || "").split("?")[0];
+  return url.replace(/^\/api(?=\/|$)/i, "") || "/";
 }

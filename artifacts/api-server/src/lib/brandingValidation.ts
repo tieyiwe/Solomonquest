@@ -6,7 +6,8 @@
  *   - URLs are http(s) (a slide's button may also link to a site path "/…")
  *   - fonts come from the same lists the branding page offers
  *   - text and lists are length-capped, list items keep only known keys
- *   - custom CSS cannot contain "<" (so no "</style>"), @import or script URLs
+ *   - custom CSS cannot contain "<" (so no "</style>"), @import or script URLs,
+ *     and its images (url(...)) must be the school's own uploads
  * Returns the cleaned values, or the first problem found.
  */
 
@@ -66,16 +67,90 @@ function list(v: unknown, field: string, max: number): Record<string, unknown>[]
 const id = (v: unknown) => (typeof v === "string" && v.length <= 64 ? v : undefined);
 const icon = (v: unknown) => (typeof v === "string" && /^[A-Za-z]{1,32}$/.test(v) ? v : undefined);
 
-export function cleanCustomCss(v: unknown): string {
+/**
+ * Where a school's own uploaded images live: the platform's storage
+ * (SUPABASE_URL), public school-assets bucket, the school's folder
+ * (storage-buckets.sql lets only its admins write there).
+ */
+export function schoolImagePrefix(schoolId: string): { origin: string; path: string } | null {
+  const base = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
+  if (!base) return null;
+  try {
+    return { origin: new URL(base).origin, path: `/storage/v1/object/public/school-assets/school-logos/${schoolId}/` };
+  } catch {
+    return null;
+  }
+}
+
+/** True when `raw` (a url(...) argument) is one of this school's uploaded files. */
+export function isSchoolImage(raw: string, schoolId: string): boolean {
+  const where = schoolImagePrefix(schoolId);
+  if (!where) return false;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (u.origin !== where.origin || u.username || u.password || u.hash) return false;
+  if (!u.pathname.startsWith(where.path)) return false;
+  const rest = u.pathname.slice(where.path.length);
+  return /^[A-Za-z0-9._-]+$/.test(rest) && !rest.includes("..");
+}
+
+/** Every url(...) in the CSS, with its argument (quotes removed). Null when one isn't closed. */
+function cssUrls(css: string): { whole: string; arg: string }[] | null {
+  const out: { whole: string; arg: string }[] = [];
+  const re = /url\(/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(css))) {
+    const end = css.indexOf(")", m.index);
+    if (end < 0) return null;
+    const whole = css.slice(m.index, end + 1);
+    const arg = css.slice(m.index + 4, end).trim().replace(/^(['"])(.*)\1$/s, "$2").trim();
+    out.push({ whole, arg });
+    re.lastIndex = end + 1;
+  }
+  return out;
+}
+
+/**
+ * Custom CSS for a school's public page. Images (url(...)) may only be the
+ * school's own uploaded files: an image from anywhere else let a school
+ * track every visitor (their address, when they looked) through a server it
+ * chose. Backslash escapes and image-set() could spell a URL that a plain
+ * search for url( misses, so they are refused too.
+ */
+export function cleanCustomCss(v: unknown, schoolId?: string): string {
   const css = text(v, "Custom CSS", 20000);
   if (css.includes("<")) fail("Custom CSS can't contain '<' (HTML tags aren't allowed)");
   if (/@import/i.test(css)) fail("Custom CSS can't use @import");
   if (/expression\s*\(|javascript:|behavior\s*:|-moz-binding/i.test(css)) fail("Custom CSS contains a disallowed construct");
+  if (css.includes("\\")) fail("Custom CSS can't use backslash escapes");
+  if (/image-set\s*\(|(^|[^a-z-])src\s*\(|@font-face|@namespace/i.test(css)) fail("Custom CSS can't use image-set(), src(), @font-face or @namespace");
+  const urls = cssUrls(css);
+  if (!urls) fail("Custom CSS has a url( without its closing bracket");
+  for (const { arg } of urls ?? []) {
+    if (!schoolId || !isSchoolImage(arg, schoolId)) {
+      fail(`Images in custom CSS must be files uploaded to your school (Branding > Upload). This one isn't: ${arg.slice(0, 120)}`);
+    }
+  }
   return css;
 }
 
+/** Stored CSS as the public page gets it: any image that isn't the school's own becomes "none". */
+export function publicCustomCss(v: unknown, schoolId: string): string | null {
+  if (typeof v !== "string" || !v) return null;
+  if (v.includes("<") || v.includes("\\") || /@import|image-set\s*\(|@font-face|@namespace|expression\s*\(|javascript:|-moz-binding|behavior\s*:/i.test(v)) return null;
+  const urls = cssUrls(v);
+  if (!urls) return null;
+  let out = v;
+  for (const { whole, arg } of urls) if (!isSchoolImage(arg, schoolId)) out = out.split(whole).join("none");
+  return out;
+}
+
 /** Cleans the fields of a branding request body that are present. */
-export function validateBranding(body: Record<string, unknown>):
+export function validateBranding(body: Record<string, unknown>, schoolId?: string):
   | { ok: true; values: Record<string, unknown> }
   | { ok: false; error: string } {
   const out: Record<string, unknown> = {};
@@ -146,7 +221,7 @@ export function validateBranding(body: Record<string, unknown>):
     for (const k of ["social_website", "social_facebook", "social_twitter", "social_instagram", "social_linkedin", "social_youtube"]) {
       if (has(k)) out[k] = url(body[k], k.replace("social_", "") + " link");
     }
-    if (has("custom_css")) out.custom_css = cleanCustomCss(body.custom_css);
+    if (has("custom_css")) out.custom_css = cleanCustomCss(body.custom_css, schoolId);
     return { ok: true, values: out };
   } catch (e) {
     if (e instanceof BrandingError) return { ok: false, error: e.message };

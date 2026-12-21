@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useMyFeatures, withFeatures } from "@/lib/roleFeatures";
 import { TeacherBottomNav } from "@/components/layout/TeacherLayout";
 import { APP_BAR_CLASS } from "@/components/layout/MobileAppBar";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
@@ -147,7 +148,7 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
 
       {/* Nav */}
       <nav aria-label={t("teacher.nav.mainNavigation")} className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
-        {NAV_LINKS.map(({ href, label, icon: Icon, exact }, idx) => {
+        {withFeatures(NAV_LINKS).map(({ href, label, icon: Icon, exact }, idx) => {
           const active = exact ? location === href : location.startsWith(href);
           // Deduplicate My Courses / Dashboard — show Dashboard as first active match only
           return (
@@ -244,6 +245,10 @@ export default function TeacherOverview() {
 
   const [startingSession, setStartingSession] = useState<string | null>(null);
 
+  // Role Permissions: grading list (GET /submissions) is part of "Grades".
+  const features = useMyFeatures();
+  const gradesOnRef = useRef(features.grades);
+  gradesOnRef.current = features.grades;
   useEffect(() => {
     apiFetch<TeacherStats>("/api/dashboard/teacher/stats")
       .then(setStats)
@@ -260,7 +265,7 @@ export default function TeacherOverview() {
         setCoursesLoading(false);
         // One request for all courses, only the 5 newest ungraded rows
         // (this used to download every submission of every course).
-        const recent = list.length
+        const recent = list.length && gradesOnRef.current
           ? await apiFetch<{ submissions?: (Submission & { grade?: number | null })[] }>(
               `/api/submissions?course_ids=${encodeURIComponent(list.map((c) => c.id).join(","))}&ungraded=1&limit=5`
             )
@@ -345,7 +350,7 @@ export default function TeacherOverview() {
             </div>
 
             {/* Session day: take attendance */}
-            <TakeAttendanceCard showEmpty />
+            {features.attendance && <TakeAttendanceCard showEmpty />}
 
             {/* Stats */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -390,11 +395,13 @@ export default function TeacherOverview() {
               <div className="lg:col-span-2 space-y-6">
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-semibold text-foreground">{t("teacher.nav.myCourses")}</h3>
-                  <Link href="/dashboard/teacher/assignments">
-                    <Button variant="ghost" size="sm" className="text-xs text-muted-foreground gap-1">
-                      {t("teacher.overview.viewAssignments")} <ArrowRight className="h-3 w-3" />
-                    </Button>
-                  </Link>
+                  {features.assignments && (
+                    <Link href="/dashboard/teacher/assignments">
+                      <Button variant="ghost" size="sm" className="text-xs text-muted-foreground gap-1">
+                        {t("teacher.overview.viewAssignments")} <ArrowRight className="h-3 w-3" />
+                      </Button>
+                    </Link>
+                  )}
                 </div>
 
                 {coursesLoading ? (
@@ -497,8 +504,8 @@ export default function TeacherOverview() {
                 )}
               </div>
 
-              {/* Right: Recent submissions */}
-              <div className="space-y-4">
+              {/* Right: Recent submissions (part of "Grades") */}
+              {features.grades && <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-semibold text-foreground">{t("teacher.analytics.recentSubmissions")}</h3>
                   <Link href="/dashboard/teacher/gradebook">
@@ -555,7 +562,7 @@ export default function TeacherOverview() {
                     )}
                   </CardContent>
                 </Card>
-              </div>
+              </div>}
             </div>
 
           </div>

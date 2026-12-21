@@ -1,4 +1,5 @@
 import { reportLiveSessionJoin } from "@/lib/attendance";
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { useState } from "react";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { useParams, Link } from "wouter";
@@ -424,6 +425,7 @@ export default function StudentCourseDetail() {
   const params = useParams();
   const courseId = params.id || "";
   const [activeTab, setActiveTab] = useState("overview");
+  const features = useMyFeatures();
 
   const { data: course, isLoading: isCourseLoading } = useGetCourse(courseId, {
     query: { enabled: !!courseId },
@@ -509,11 +511,11 @@ export default function StudentCourseDetail() {
           <TabsList className="w-full grid grid-cols-4 sm:grid-cols-7 h-auto p-1 gap-y-1">
             <TabsTrigger value="overview" className="text-xs sm:text-sm">{t("student.course.tabs.overview")}</TabsTrigger>
             <TabsTrigger value="modules" className="text-xs sm:text-sm">{t("student.course.tabs.modules")}</TabsTrigger>
-            <TabsTrigger value="resources" className="text-xs sm:text-sm">{t("student.course.tabs.resources")}</TabsTrigger>
-            <TabsTrigger value="assignments" className="text-xs sm:text-sm">{t("student.course.tabs.assignments")}</TabsTrigger>
-            <TabsTrigger value="quizzes" className="text-xs sm:text-sm">{t("student.course.tabs.quizzes")}</TabsTrigger>
-            <TabsTrigger value="classmates" className="text-xs sm:text-sm">{t("student.course.tabs.classmates")}</TabsTrigger>
-            <TabsTrigger value="video" className="text-xs sm:text-sm">{t("student.course.tabs.live")}</TabsTrigger>
+            {features.resources && <TabsTrigger value="resources" className="text-xs sm:text-sm">{t("student.course.tabs.resources")}</TabsTrigger>}
+            {features.assignments && <TabsTrigger value="assignments" className="text-xs sm:text-sm">{t("student.course.tabs.assignments")}</TabsTrigger>}
+            {features.quizzes && <TabsTrigger value="quizzes" className="text-xs sm:text-sm">{t("student.course.tabs.quizzes")}</TabsTrigger>}
+            {features.classmates && <TabsTrigger value="classmates" className="text-xs sm:text-sm">{t("student.course.tabs.classmates")}</TabsTrigger>}
+            {features.video && <TabsTrigger value="video" className="text-xs sm:text-sm">{t("student.course.tabs.live")}</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="overview" className="mt-6 space-y-4">
@@ -576,11 +578,11 @@ export default function StudentCourseDetail() {
               </Card>
             </div>
 
-            <AnnouncementsPanel courseId={courseId} title={t("student.course.announcements")} />
+            {features.announcements && <AnnouncementsPanel courseId={courseId} title={t("student.course.announcements")} />}
           </TabsContent>
 
           <TabsContent value="modules" className="mt-6">
-            <StudentModulesView courseId={courseId} onOpenAssignment={() => setActiveTab("assignments")} />
+            <StudentModulesView courseId={courseId} onOpenAssignment={() => setActiveTab(features.assignments ? "assignments" : "modules")} />
           </TabsContent>
 
           <TabsContent value="resources" className="mt-6">

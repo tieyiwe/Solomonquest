@@ -938,7 +938,8 @@ function AssignmentFormDialog({
   );
 }
 
-function CourseAssignmentsPanel({
+/** One course's assignments and their submissions (also on the admin's course page, without edit/delete). */
+export function CourseAssignmentsPanel({
   courseId,
   courseName,
   onEdit,
@@ -946,8 +947,8 @@ function CourseAssignmentsPanel({
 }: {
   courseId: string;
   courseName: string;
-  onEdit: (assignment: Assignment) => void;
-  onDelete: (assignment: Assignment) => void;
+  onEdit?: (assignment: Assignment) => void;
+  onDelete?: (assignment: Assignment) => void;
 }) {
   // A "new submission" notice links here with ?assignment=<id>: open its submissions.
   const [viewSubmissionsFor, setViewSubmissionsFor] = useState<string | null>(() => {
@@ -1028,24 +1029,28 @@ function CourseAssignmentsPanel({
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => onEdit(assignment)}
-                      className="h-8 px-2"
-                      aria-label={t("common.edit")}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => onDelete(assignment)}
-                      className="h-8 px-2 text-destructive hover:text-destructive"
-                      aria-label={t("common.delete")}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    {onEdit && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onEdit(assignment)}
+                        className="h-8 px-2"
+                        aria-label={t("common.edit")}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                    {onDelete && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onDelete(assignment)}
+                        className="h-8 px-2 text-destructive hover:text-destructive"
+                        aria-label={t("common.delete")}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant={viewSubmissionsFor === assignment.id ? "default" : "outline"}

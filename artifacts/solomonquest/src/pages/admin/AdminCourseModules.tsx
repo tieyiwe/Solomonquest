@@ -1,4 +1,4 @@
-import { Link, useParams } from "wouter";
+import { Link, useParams, useSearch } from "wouter";
 import { ArrowLeft } from "lucide-react";
 import { useGetCourse, getGetCourseQueryKey } from "@workspace/api-client-react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
@@ -8,11 +8,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CourseModulesManager } from "@/components/modules/CourseModulesManager";
 import { CourseProgressTable } from "@/components/modules/CourseProgressTable";
 import { t } from "@/i18n";
+import { CourseAssignmentsPanel } from "@/pages/teacher/TeacherAssignments";
 
 /** Admin view of one course's modules and per-student progress. */
 export default function AdminCourseModules() {
   const params = useParams();
   const courseId = params.id || "";
+  // ?tab=assignments&assignment=<id>: a "new submission" notice opens that
+  // assignment's submissions here (lib/submissionCopies.ts).
+  const tab = new URLSearchParams(useSearch()).get("tab");
   const { data: course, isLoading } = useGetCourse(courseId, {
     query: { enabled: !!courseId, queryKey: getGetCourseQueryKey(courseId) },
   });
@@ -33,11 +37,15 @@ export default function AdminCourseModules() {
           )}
           <p className="text-sm text-muted-foreground">{t("admin.courseModules.subtitle")}</p>
         </div>
-        <Tabs defaultValue="modules" className="space-y-4">
+        <Tabs defaultValue={tab === "assignments" || tab === "progress" ? tab : "modules"} className="space-y-4">
           <TabsList>
             <TabsTrigger value="modules">{t("admin.courseModules.modules")}</TabsTrigger>
+            <TabsTrigger value="assignments">{t("admin.courseModules.assignments")}</TabsTrigger>
             <TabsTrigger value="progress">{t("admin.courseModules.progress")}</TabsTrigger>
           </TabsList>
+          <TabsContent value="assignments">
+            <CourseAssignmentsPanel courseId={courseId} courseName={course?.title ?? ""} />
+          </TabsContent>
           <TabsContent value="modules">
             <CourseModulesManager courseId={courseId} />
           </TabsContent>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { featureOfHref, useMyFeatures } from "@/lib/roleFeatures";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { MyCertificatesCard } from "@/components/certificates/MyCertificatesCard";
 import { Link } from "wouter";
@@ -203,7 +204,8 @@ function StatCard({
  * a student on a phone sees it without scrolling.
  */
 function UpNext() {
-  const { data: pending, isLoading, isError } = useListPendingAssignments();
+  const { assignments: assignmentsOn } = useMyFeatures();
+  const { data: pending, isLoading, isError } = useListPendingAssignments({ query: { enabled: assignmentsOn } as never });
   const [target, setTarget] = useState<Assignment | null>(null);
   // Work that can be handed in now comes first; anything whose start date is
   // still ahead is listed after it as "Opens …" and can't be opened.
@@ -212,6 +214,7 @@ function UpNext() {
   const items = [...all.filter((a) => !isLocked(a)), ...all.filter(isLocked)].slice(0, 3);
   const more = Math.max(0, all.length - items.length);
 
+  if (!assignmentsOn) return null;
   return (
     <section aria-labelledby="up-next-title" className="space-y-3" data-testid="up-next">
       <div className="flex items-center justify-between gap-2">
@@ -318,6 +321,7 @@ function UpNext() {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function StudentOverview() {
+  const features = useMyFeatures();
   const { user } = useAuth();
   const [helpOpen, setHelpOpen] = useState(false);
   const { showTour, launchTour, closeTour } = useTour(user?.role as "student" | "staff" | null);
@@ -336,11 +340,12 @@ export default function StudentOverview() {
   // Courses that meet today by their weekly schedule or a session started today.
   const [meetingToday, setMeetingToday] = useState<{ id: string; title: string | null; today: string; startsAt: string | null; status: string | null; checkedInAt: string | null }[]>([]);
   useEffect(() => {
+    if (!features.attendance) return;
     apiFetch<{ courses: typeof meetingToday }>("/api/attendance/my-today")
       .then((d) => setMeetingToday(d.courses ?? []))
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [features.attendance]);
   // course id -> live video session id (to record attendance on join)
   const liveSessionIds = useRef<Record<string, string>>({});
 
@@ -355,16 +360,21 @@ export default function StudentOverview() {
       .catch(() => {})
       .finally(() => setCoursesLoading(false));
 
-    apiFetch<Grade[]>("/api/grades/recent")
-      .then((data) => setGrades(data.slice(0, 5)))
-      .catch(() => {})
-      .finally(() => setGradesLoading(false));
-  }, []);
+    if (features.grades) {
+      apiFetch<Grade[]>("/api/grades/recent")
+        .then((data) => setGrades(data.slice(0, 5)))
+        .catch(() => {})
+        .finally(() => setGradesLoading(false));
+    } else {
+      setGrades([]);
+      setGradesLoading(false);
+    }
+  }, [features.grades]);
 
   // Active video sessions for every enrolled course, in one batched request
   // (previously one request per course).
   useEffect(() => {
-    if (!courses.length) return;
+    if (!courses.length || !features.video) return;
     (async () => {
       try {
         const ids = courses.map((c) => c.id).join(",");
@@ -451,7 +461,7 @@ export default function StudentOverview() {
         {/* Live-class self check-in, first when there is a class today: it is
             the most time-sensitive thing on the page. (POST /attendance/checkin
             only accepts a course that is live with class_date = today.) */}
-        <AttendanceCheckin
+        {features.attendance && <AttendanceCheckin
           courses={[
             ...liveToday.map((c) => ({ id: c.id, name: c.title, class_date: c.classDate as string })),
             // Weekly-schedule days and sessions the teacher started today.
@@ -459,15 +469,15 @@ export default function StudentOverview() {
               .filter((m) => !liveToday.some((c) => c.id === m.id))
               .map((m) => ({ id: m.id, name: m.title ?? "", class_date: m.startsAt ?? m.today, checked_in_at: m.checkedInAt, status: m.status })),
           ]}
-        />
+        />}
 
         <UpNext />
 
-        <MyCertificatesCard />
+        {features.certificates && <MyCertificatesCard />}
 
         {/* Stats */}
         <div className={cn("grid grid-cols-2 gap-3 sm:gap-4", appStatus ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
-          <Link href="/dashboard/student/assignments" className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {features.assignments && <Link href="/dashboard/student/assignments" className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <StatCard
               title={t("student.overview.pendingAssignments")}
               value={pendingAssignments}
@@ -477,8 +487,8 @@ export default function StudentOverview() {
               loading={statsLoading}
               highlight={pendingAssignments > 0}
             />
-          </Link>
-          <Link href="/dashboard/student/transcript" className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          </Link>}
+          {features.grades && <Link href="/dashboard/student/transcript" className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <StatCard
               title={t("student.overview.averageGrade")}
               value={avgGrade != null ? `${avgGrade}%` : t("student.overview.na")}
@@ -487,7 +497,7 @@ export default function StudentOverview() {
               bg="bg-success/10"
               loading={statsLoading}
             />
-          </Link>
+          </Link>}
           <a href="#my-courses" className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <StatCard
               title={t("student.overview.enrolledCourses")}
@@ -680,10 +690,10 @@ export default function StudentOverview() {
           {/* Right: Recent Grades + Quick Links */}
           <div className="space-y-6 sm:space-y-8">
 
-            <AnnouncementsPanel title={t("student.overview.announcements")} limit={5} />
+            {features.announcements && <AnnouncementsPanel title={t("student.overview.announcements")} limit={5} />}
 
             {/* Recent Grades */}
-            <section aria-labelledby="grades-title" className="space-y-3 sm:space-y-4">
+            {features.grades && <section aria-labelledby="grades-title" className="space-y-3 sm:space-y-4">
               <h2 id="grades-title" className="text-lg font-semibold text-foreground flex items-center gap-2">
                 <Star className="h-5 w-5 text-primary" aria-hidden="true" />
                 {t("student.overview.recentGrades")}
@@ -744,7 +754,7 @@ export default function StudentOverview() {
                   </div>
                 )}
               </Card>
-            </section>
+            </section>}
 
             {/* Quick Links */}
             <section aria-labelledby="quick-links-title" className="space-y-3">
@@ -755,7 +765,7 @@ export default function StudentOverview() {
                   { label: t("student.nav.quizzes"), href: "/dashboard/student/quizzes", icon: HelpCircle },
                   { label: t("student.nav.transcript"), href: "/dashboard/student/transcript", icon: FileText },
                   { label: t("student.nav.forum"), href: "/forum", icon: MessageSquare },
-                ].map(({ label, href, icon: Icon }) => (
+                ].filter(({ href }) => { const f = featureOfHref(href); return !f || features[f]; }).map(({ label, href, icon: Icon }) => (
                   <Button
                     key={href}
                     variant="outline"

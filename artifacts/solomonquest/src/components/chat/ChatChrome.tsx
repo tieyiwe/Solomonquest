@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { withFeatures } from "@/lib/roleFeatures";
 import { Link, useLocation } from "wouter";
 import {
   AlarmClock,
@@ -77,6 +78,7 @@ export function DashboardRail({ role }: { role?: string | null }) {
       : role === "parent"
       ? PARENT_LINKS
       : STUDENT_LINKS;
+  const shownLinks = withFeatures(links);
   const dashboardHref = dashboardPathForRole(role);
 
   return (
@@ -101,7 +103,7 @@ export function DashboardRail({ role }: { role?: string | null }) {
         {expanded && <span className="text-sidebar-foreground/70 text-xs font-medium truncate">{t("layout.dashboard")}</span>}
       </div>
       <div className="flex-1 overflow-y-auto py-2 space-y-0.5 px-2">
-        {links.map((link) => {
+        {shownLinks.map((link) => {
           const Icon = link.icon;
           const isActive = link.href === dashboardHref ? location === link.href : location.startsWith(link.href);
           return (

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { SafeImage } from "@/components/common/SafeImage";
 import { useAuth } from "@/contexts/AuthContext";
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { supabase } from "@/lib/supabase";
 import { Bell, School } from "lucide-react";
 import { Link, useLocation } from "wouter";
@@ -111,6 +112,8 @@ export function NotificationBell() {
   const [, navigate] = useLocation();
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>("notifications");
+  // Role Permissions: internal messages switched off for this role.
+  const { messages: messagesOn } = useMyFeatures();
   const [notifCount, setNotifCount] = useState(0);
   const [msgCount, setMsgCount] = useState(0);
   const [flashing, setFlashing] = useState(false);
@@ -292,9 +295,9 @@ export function NotificationBell() {
     setOpen(nextOpen);
     if (nextOpen) {
       fetchNotifications();
-      fetchMessages();
+      if (messagesOn) fetchMessages();
     }
-  }, [open, fetchNotifications, fetchMessages]);
+  }, [open, fetchNotifications, fetchMessages, messagesOn]);
 
   const handleNotifClick = useCallback(
     (notif: NotificationItem) => {
@@ -401,7 +404,7 @@ export function NotificationBell() {
                 </span>
               )}
             </button>
-            <button
+            {messagesOn && <button
               onClick={() => setActiveTab("messages")}
               className={[
                 "flex-1 py-2 text-sm font-medium transition-colors",
@@ -416,7 +419,7 @@ export function NotificationBell() {
                   {msgCount > 99 ? "99+" : msgCount}
                 </span>
               )}
-            </button>
+            </button>}
           </div>
 
           {/* Tab content */}

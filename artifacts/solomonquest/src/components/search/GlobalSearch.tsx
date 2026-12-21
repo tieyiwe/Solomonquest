@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { latestFeatures } from "@/lib/roleFeatures";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Command as CommandPrimitive } from "cmdk";
@@ -107,7 +108,7 @@ function useHelpHits(open: boolean, role: string | null | undefined, query: stri
   const { data: sops } = useQuery({
     queryKey: ["sops", lang],
     queryFn: () => apiJson<{ locale: string; sops: { id: string; title: string; summary: string; category: string }[] }>(`/api/sops?lang=${lang}`),
-    enabled: open && staff,
+    enabled: open && staff && latestFeatures().sops,
     staleTime: 10 * 60_000,
   });
   return useMemo(() => {

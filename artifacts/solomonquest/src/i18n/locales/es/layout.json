@@ -99,5 +99,10 @@
     "label": "Herramientas rápidas",
     "hide": "Ocultar las herramientas rápidas",
     "show": "Mostrar Notas y Sol"
+  },
+  "featureOff": {
+    "title": "Esta función está desactivada",
+    "body": "Su escuela la desactivó para su rol. Pida al administrador de la escuela si la necesita.",
+    "back": "Volver a mi panel"
   }
 }

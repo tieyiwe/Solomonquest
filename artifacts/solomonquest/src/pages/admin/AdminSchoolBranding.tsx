@@ -153,7 +153,7 @@ const isWebUrl = (v: string) => /^https?:\/\/[^\s]+$/i.test(v);
 
 /** Mirrors the server's checks (api-server lib/brandingValidation.ts) so the
  *  admin hears about a bad value before the request goes out. */
-function brandingProblem(b: Branding): string | null {
+function brandingProblem(b: Branding, schoolId?: string): string | null {
   const colours: [string, string][] = [
     [t("admin.branding.colourPrimary"), b.primary_color], [t("admin.branding.colourSecondary"), b.secondary_color],
     [t("admin.branding.colourAccent"), b.accent_color], [t("admin.branding.colourHeading"), b.heading_text_color],
@@ -176,6 +176,13 @@ function brandingProblem(b: Branding): string | null {
   }
   if (b.custom_css.includes("<")) return t("admin.branding.cssNoTags");
   if (/@import/i.test(b.custom_css)) return t("admin.branding.cssNoImport");
+  // Images may only be the school's own uploads (the API refuses others): an
+  // outside image would let the page track its visitors.
+  if (b.custom_css.includes("\\") || /image-set\s*\(|@font-face|@namespace/i.test(b.custom_css)) return t("admin.branding.cssNoEscapes");
+  const own = `${new URL(supabase.storage.from("school-assets").getPublicUrl("x").data.publicUrl).origin}/storage/v1/object/public/school-assets/school-logos/${schoolId ?? ""}/`;
+  for (const m of b.custom_css.matchAll(/url\(\s*(['"]?)([^'")]*)\1\s*\)/gi)) {
+    if (!schoolId || !m[2].startsWith(own)) return t("admin.branding.cssImagesOwn");
+  }
   return null;
 }
 
@@ -761,7 +768,7 @@ export default function AdminSchoolBranding() {
       toast.error(t("admin.branding.loadError"));
       return;
     }
-    const problem = brandingProblem(branding);
+    const problem = brandingProblem(branding, schoolId);
     if (problem) {
       toast.error(problem);
       return;

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { EmailVerifyBanner } from "@/components/account/EmailVerification";
+import { useMyFeatures, withFeatures } from "@/lib/roleFeatures";
 import { HeaderBack } from "@/components/layout/HeaderBack";
 import { useAuth } from "@/contexts/AuthContext";
 import { TourOverlay, useTour } from "@/components/lazyOverlays";
@@ -59,7 +60,8 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
   const { data: school } = useGetMySchool({ query: { enabled: !!user?.schoolId } });
   const { data: courses, isLoading: isCoursesLoading } = useGetMyCourses();
 
-  const navLinks = getTeacherLinks();
+  const myFeatures = useMyFeatures();
+  const navLinks = withFeatures(getTeacherLinks(), myFeatures);
 
   const isActive = (href: string, exact?: boolean) => {
     if (exact) return location === href;
@@ -246,7 +248,8 @@ export function TeacherBottomNav() {
   const { user, signOut } = useAuth();
   const { data: school } = useGetMySchool({ query: { enabled: !!user?.schoolId } as never });
   const { data: courses } = useGetMyCourses();
-  const navLinks = getTeacherLinks();
+  const myFeatures = useMyFeatures();
+  const navLinks = withFeatures(getTeacherLinks(), myFeatures);
   const primary = pickTabs(navLinks, TEACHER_TAB_HREFS);
   const primaryHrefs = new Set(primary.map((l) => l.href));
   const overflow = navLinks.filter((l) => !primaryHrefs.has(l.href) && l.href !== "/help");

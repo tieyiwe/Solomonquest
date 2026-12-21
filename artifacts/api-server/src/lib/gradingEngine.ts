@@ -132,15 +132,19 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
     updates.grade = finalGrade;
   }
 
-  const { data: updated, error: updateError } = await supabaseAdmin
-    .from("submissions")
-    .update(updates)
-    .eq("id", submissionId)
-    .select()
-    .single();
+  // The mark is for the work read above: if the student handed in again
+  // between that read and this write, nothing is written (the teacher reloads
+  // and grades what is there now).
+  let write = supabaseAdmin.from("submissions").update(updates).eq("id", submissionId);
+  write = existing.submitted_at ? write.eq("submitted_at", existing.submitted_at as string) : write.is("submitted_at", null);
+  const { data: updated, error: updateError } = await write.select().maybeSingle();
 
-  if (updateError || !updated) {
-    return { ok: false, status: 500, error: updateError?.message ?? "Failed to update submission" };
+  if (updateError) {
+    console.warn("[gradingEngine] grade update failed:", updateError.message);
+    return { ok: false, status: 500, error: "The grade could not be saved. Please try again." };
+  }
+  if (!updated) {
+    return { ok: false, status: 409, error: "The student handed in this work again just now. Reload to see it, then grade it." };
   }
 
   // Fire-and-forget: transcript row + notification. Never block the grade

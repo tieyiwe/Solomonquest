@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { roleFeatureAllowed } from "../lib/roleFeatures";
 
 const router: IRouter = Router();
 
@@ -96,7 +97,9 @@ router.get("/notifications/unread-count", requireAuth, async (req: Authenticated
   }
 
   const notifications = notifResult.count ?? 0;
-  const messages = msgResult.count ?? 0;
+  // Role Permissions: messages switched off for this role aren't counted (they can't be opened).
+  const messagesOn = await roleFeatureAllowed(req.schoolId, req.userRole, "messages").catch(() => false);
+  const messages = messagesOn ? msgResult.count ?? 0 : 0;
 
   res.json({ notifications, messages, total: notifications + messages });
 });

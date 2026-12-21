@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -31,6 +32,8 @@ const NotesContext = createContext<NotesContextValue | null>(null);
 
 export function NotesProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  // Role Permissions: notes switched off for this role (the API refuses them).
+  const { notes: notesOn } = useMyFeatures();
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
   const notesRef = useRef<Note[]>([]);
@@ -41,7 +44,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     if (!user) return;
     // Notes belong to a school: an account without one (super admin,
     // platform supervisor) has none, and asking only got a 400.
-    if (!user.schoolId) {
+    if (!user.schoolId || !notesOn) {
       setNotes([]);
       setLoading(false);
       return;
@@ -61,6 +64,9 @@ export function NotesProvider({ children }: { children: ReactNode }) {
           const unsaved = pendingRef.current.get(n.id);
           return unsaved ? { ...n, ...unsaved } : n;
         }));
+      } else if (data?.code === "feature_off") {
+        // Switched off for this role (the answer can arrive before the switches do).
+        setNotes([]);
       } else {
         console.error("[notes] Failed to load notes:", data?.error);
       }
@@ -71,7 +77,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     }
     // Keyed on the id and school, not the profile object: a profile refetch
     // (e.g. after an avatar change) must not reload every note.
-  }, [user?.id, user?.schoolId]);
+  }, [user?.id, user?.schoolId, notesOn]);
 
   useEffect(() => {
     refresh();

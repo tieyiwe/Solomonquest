@@ -911,7 +911,6 @@
   "rules": "reglas",
   "flag": "señalar",
   "Choose what each role can use": "Elige qué puede usar cada rol",
-  "Switch features like Chat, Forum or student contact info on or off for teachers, students and staff.": "Activa o desactiva funciones como Chat, Foro o los datos de contacto de estudiantes para profesores, estudiantes y personal.",
   "Sidebar → Settings → Role Permissions": "Barra lateral → Configuración → Permisos por rol",
   "Open Settings": "Abre Configuración",
   "Tap Settings in the sidebar. Role Permissions is the first tab.": "Toca Configuración en la barra lateral. Permisos por rol es la primera pestaña.",
@@ -921,7 +920,6 @@
   "For example, let teachers see student contact info.": "Por ejemplo, deja que los profesores vean los datos de contacto de los estudiantes.",
   "Students too": "También estudiantes",
   "On Student you can turn off Chat or Forum, for example for younger learners.": "En Estudiante puedes desactivar Chat o Foro, por ejemplo para alumnos más pequeños.",
-  "Changes save and take effect immediately. There's no Save button.": "Los cambios se guardan y aplican de inmediato. No hay botón Guardar.",
   "Role Permissions": "Permisos por rol",
   "School Settings": "Configuración de la escuela",
   "AI Assistant": "Asistente de IA",
@@ -1055,7 +1053,6 @@
   "Open School Settings": "Abre Configuración de la escuela",
   "Go to Settings and choose the School Settings tab.": "Ve a Configuración y elige la pestaña Configuración de la escuela.",
   "Choose who gets copies": "Elegir quién recibe copias",
-  "The course's teacher (on by default), the school's admins, and any staff members you tick.": "El profesor del curso (activado por defecto), los administradores de la escuela y los miembros del personal que marques.",
   "Tap Save copy settings. Each new submission then sends them an in-app notice and an e-mail with the details. Add staff first under Users if the list is empty.": "Toca Guardar copias. Cada nueva entrega les envía un aviso en la aplicación y un correo con los detalles. Si la lista está vacía, añade personal primero en Usuarios.",
   "review": "revisión",
   "copy": "copia",
@@ -2709,5 +2706,8 @@
   "Someone paid twice": "Alguien pagó dos veces",
   "The second payment is kept as credit on their Tuition page and you get a notification. Refund it from your Stripe dashboard if they want the money back.": "El segundo pago queda como crédito en su página de Colegiaturas y recibes una notificación. Reembólsalo desde tu panel de Stripe si quiere su dinero.",
   "Paid, not enrolled yet": "Pagada, aún sin matricular",
-  "The payment arrived but the account couldn't be enrolled, for example because it is staff or a parent at your school. Open the enrollment in Admissions: enroll them, or decline and refund.": "El pago llegó pero la cuenta no se pudo matricular, por ejemplo porque es personal o familia en tu escuela. Abre la matrícula en Admisiones: matricúlala, o rechaza y reembolsa."
+  "The payment arrived but the account couldn't be enrolled, for example because it is staff or a parent at your school. Open the enrollment in Admissions: enroll them, or decline and refund.": "El pago llegó pero la cuenta no se pudo matricular, por ejemplo porque es personal o familia en tu escuela. Abre la matrícula en Admisiones: matricúlala, o rechaza y reembolsa.",
+  "The course's teacher and the school's admins (both on by default), and any staff members you tick.": "El profesor del curso y los administradores de la escuela (ambos activados por defecto), y los miembros del personal que marque.",
+  "Turn features on or off for teachers, students and staff: chat, messages, assignments, grades, live classes, notes, the assistant and more.": "Active o desactive funciones para profesores, estudiantes y personal: chat, mensajes, tareas, calificaciones, clases en vivo, notas, el asistente y más.",
+  "Changes save at once, with no Save button. A feature you switch off disappears from that role's menu, and its pages say your school turned it off. Admins are never affected.": "Los cambios se guardan al instante, sin botón Guardar. Una función que desactive desaparece del menú de ese rol, y sus páginas indican que la escuela la desactivó. Los administradores nunca se ven afectados."
 }

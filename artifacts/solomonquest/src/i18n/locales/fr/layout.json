@@ -99,5 +99,10 @@
     "label": "Outils rapides",
     "hide": "Ranger les outils rapides",
     "show": "Afficher Notes et Sol"
+  },
+  "featureOff": {
+    "title": "Cette fonctionnalité est désactivée",
+    "body": "Votre école l'a désactivée pour votre rôle. Demandez à l'administrateur de l'école si vous en avez besoin.",
+    "back": "Retour à mon tableau de bord"
   }
 }

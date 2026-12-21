@@ -4,6 +4,7 @@ import { checkNewVideoLink } from "../lib/videoLinks";
 import { logPlatformAction } from "../lib/auditLog";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { activeCourseIdsOf } from "../lib/courseAccess";
+import { roleFeatureAllowed } from "../lib/roleFeatures";
 import { gradeSubmission } from "../lib/gradingEngine";
 import {
   parseLatePolicyInput,
@@ -261,7 +262,8 @@ function parseAssignmentInput(
  */
 async function withStudentView<T extends { id: unknown; dueDate: unknown }>(
   items: T[],
-  studentId: string
+  studentId: string,
+  hideGrades = false
 ): Promise<(T & Record<string, unknown>)[]> {
   const ids = items.map((a) => a.id as string);
   if (ids.length === 0) return items as (T & Record<string, unknown>)[];
@@ -278,6 +280,8 @@ async function withStudentView<T extends { id: unknown; dueDate: unknown }>(
     const shown = isNotOpenYet({ available_from: (a as Record<string, unknown>).availableFrom })
       ? lockAssignmentView(a as Record<string, unknown>)
       : { ...a, notOpenYet: false, opensAt: null };
+    // Role Permissions: "Grades" off for this role hides the mark, feedback and penalty.
+    const graded = hideGrades ? undefined : sub;
     return {
       ...(shown as T),
       dueDate: effectiveDueDate(a.dueDate as string | null, ext),
@@ -286,18 +290,26 @@ async function withStudentView<T extends { id: unknown; dueDate: unknown }>(
       penaltyWaived: ext?.waivePenalty ?? false,
       hasSubmitted: handedIn,
       submissionStatus: handedIn ? sub!.status : null,
-      grade: sub?.grade ?? null,
+      grade: graded?.grade ?? null,
       // The student's own feedback: it was saved by the teacher and
       // emailed about, but no student screen could ever show it.
-      feedback: sub?.status === "graded" ? (sub.feedback as string | null) ?? null : null,
-      rubricScores: sub?.status === "graded" ? sub.rubric_scores ?? null : null,
-      gradedAt: sub?.graded_at ?? null,
+      feedback: graded?.status === "graded" ? (graded.feedback as string | null) ?? null : null,
+      rubricScores: graded?.status === "graded" ? graded.rubric_scores ?? null : null,
+      gradedAt: graded?.graded_at ?? null,
       submittedAt: handedIn ? sub!.submitted_at ?? null : null,
       ...(sub
-        ? submissionLateFields(sub)
+        ? { ...submissionLateFields(sub), ...(hideGrades ? { rawGrade: null, latePenaltyPercent: 0 } : {}) }
         : { submittedLate: false, minutesLate: 0, daysLate: 0, rawGrade: null, latePenaltyPercent: 0 }),
     };
   });
+}
+
+async function gradesHidden(req: AuthenticatedRequest): Promise<boolean> {
+  try {
+    return !(await roleFeatureAllowed(req.schoolId, req.userRole, "grades"));
+  } catch {
+    return true; // can't tell: don't show a mark the school may have hidden
+  }
 }
 
 function isStudentViewer(role?: string): boolean {
@@ -379,7 +391,7 @@ router.get("/assignments/pending", requireAuth, async (req: AuthenticatedRequest
     (a: Record<string, unknown>) => !submittedIds.has(a.id as string)
   );
 
-  const view = await withStudentView(await enrichAssignments(pending), userId ?? "");
+  const view = await withStudentView(await enrichAssignments(pending), userId ?? "", await gradesHidden(req));
   // Re-sort by the effective (possibly extended) due date.
   view.sort((a, b) => {
     if (!a.dueDate) return 1;
@@ -561,7 +573,7 @@ router.get("/courses/:courseId/assignments", requireAuth, async (req: Authentica
   }
 
   const enriched = await enrichAssignments(data ?? []);
-  res.json(isStudentViewer(req.userRole) && req.userId ? await withStudentView(enriched, req.userId) : enriched);
+  res.json(isStudentViewer(req.userRole) && req.userId ? await withStudentView(enriched, req.userId, await gradesHidden(req)) : enriched);
 });
 
 // Create assignment (legacy route by path param — TeacherAssignments.tsx sends
@@ -636,7 +648,7 @@ router.get("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, re
   }
 
   const one = await enrichAssignment(data);
-  res.json(isStudentViewer(req.userRole) && req.userId ? (await withStudentView([one], req.userId))[0] : one);
+  res.json(isStudentViewer(req.userRole) && req.userId ? (await withStudentView([one], req.userId, await gradesHidden(req)))[0] : one);
 });
 
 interface WatchAssignmentRow {

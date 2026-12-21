@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { featuresFor } from "../lib/roleFeatures";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { availableFromOf, isNotOpenYet } from "../lib/availability";
@@ -464,7 +465,19 @@ router.get("/search", requireAuth, async (req: AuthenticatedRequest, res): Promi
 
   // Lists are scrubbed of anything in a deleted program by deletedProgramGate
   // (every item carries its id / courseId).
-  res.json({ users, courses, submissions, assignments, quizzes, programs, applications, announcements });
+  // Role Permissions: no results from a feature switched off for this role.
+  const f = await featuresFor(req.schoolId, req.userRole).catch(() => null);
+  const on = (k: "assignments" | "quizzes" | "announcements" | "applications" | "grades") => (f ? f[k] : false);
+  res.json({
+    users,
+    courses,
+    submissions: on("assignments") ? submissions : [],
+    assignments: on("assignments") ? assignments : [],
+    quizzes: on("quizzes") ? quizzes : [],
+    programs,
+    applications: on("applications") ? applications : [],
+    announcements: on("announcements") ? announcements : [],
+  });
 });
 
 export default router;

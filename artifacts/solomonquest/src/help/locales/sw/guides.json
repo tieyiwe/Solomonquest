@@ -911,7 +911,6 @@
   "rules": "kanuni",
   "flag": "onyesha",
   "Choose what each role can use": "Chagua kila jukumu linaweza kutumia nini",
-  "Switch features like Chat, Forum or student contact info on or off for teachers, students and staff.": "Washa au zima vipengele kama Gumzo, Jukwaa au mawasiliano ya wanafunzi kwa walimu, wanafunzi na wafanyakazi.",
   "Sidebar → Settings → Role Permissions": "Upau wa pembeni → Mipangilio → Ruhusa za majukumu",
   "Open Settings": "Fungua Mipangilio",
   "Tap Settings in the sidebar. Role Permissions is the first tab.": "Gusa Mipangilio kwenye upau wa pembeni. Ruhusa za majukumu ni kichupo cha kwanza.",
@@ -921,7 +920,6 @@
   "For example, let teachers see student contact info.": "Kwa mfano, waruhusu walimu kuona mawasiliano ya wanafunzi.",
   "Students too": "Wanafunzi pia",
   "On Student you can turn off Chat or Forum, for example for younger learners.": "Kwenye Mwanafunzi unaweza kuzima Gumzo au Jukwaa, mfano kwa wanafunzi wadogo.",
-  "Changes save and take effect immediately. There's no Save button.": "Mabadiliko yanahifadhiwa na kuanza kufanya kazi papo hapo. Hakuna kitufe cha Hifadhi.",
   "Role Permissions": "Ruhusa za majukumu",
   "School Settings": "Mipangilio ya shule",
   "AI Assistant": "Msaidizi wa AI",
@@ -1055,7 +1053,6 @@
   "Open School Settings": "Fungua Mipangilio ya shule",
   "Go to Settings and choose the School Settings tab.": "Nenda Mipangilio na uchague kichupo cha Mipangilio ya shule.",
   "Choose who gets copies": "Chagua wanaopokea nakala",
-  "The course's teacher (on by default), the school's admins, and any staff members you tick.": "Mwalimu wa kozi (imewashwa kwa chaguo-msingi), wasimamizi wa shule, na wafanyakazi utakaowachagua.",
   "Tap Save copy settings. Each new submission then sends them an in-app notice and an e-mail with the details. Add staff first under Users if the list is empty.": "Gusa Hifadhi mipangilio ya nakala. Kila kazi mpya itawatumia arifa ndani ya programu na barua pepe yenye maelezo. Ongeza wafanyakazi kwanza kwenye Watumiaji ikiwa orodha ni tupu.",
   "review": "ukaguzi",
   "copy": "nakala",
@@ -2709,5 +2706,8 @@
   "Someone paid twice": "Mtu amelipa mara mbili",
   "The second payment is kept as credit on their Tuition page and you get a notification. Refund it from your Stripe dashboard if they want the money back.": "Malipo ya pili yanahifadhiwa kama salio kwenye ukurasa wake wa Ada na unapata arifa. Yarudishe kupitia dashibodi yako ya Stripe ikiwa anataka pesa zake.",
   "Paid, not enrolled yet": "Imelipwa, bado hajasajiliwa",
-  "The payment arrived but the account couldn't be enrolled, for example because it is staff or a parent at your school. Open the enrollment in Admissions: enroll them, or decline and refund.": "Malipo yamefika lakini akaunti haikuweza kusajiliwa, kwa mfano kwa sababu ni mfanyakazi au mzazi katika shule yako. Fungua usajili katika Udahili: msajili, au kataa na urudishe pesa."
+  "The payment arrived but the account couldn't be enrolled, for example because it is staff or a parent at your school. Open the enrollment in Admissions: enroll them, or decline and refund.": "Malipo yamefika lakini akaunti haikuweza kusajiliwa, kwa mfano kwa sababu ni mfanyakazi au mzazi katika shule yako. Fungua usajili katika Udahili: msajili, au kataa na urudishe pesa.",
+  "The course's teacher and the school's admins (both on by default), and any staff members you tick.": "Mwalimu wa kozi na wasimamizi wa shule (wote wamewashwa kwa chaguo-msingi), na wafanyakazi utakaowachagua.",
+  "Turn features on or off for teachers, students and staff: chat, messages, assignments, grades, live classes, notes, the assistant and more.": "Washa au zima vipengele kwa walimu, wanafunzi na wafanyakazi: mazungumzo, ujumbe, kazi, alama, madarasa ya moja kwa moja, madokezo, msaidizi na zaidi.",
+  "Changes save at once, with no Save button. A feature you switch off disappears from that role's menu, and its pages say your school turned it off. Admins are never affected.": "Mabadiliko yanahifadhiwa mara moja, bila kitufe cha Hifadhi. Kipengele unachozima kinatoweka kwenye menyu ya nafasi hiyo, na kurasa zake zinasema shule imekizima. Wasimamizi hawaathiriki kamwe."
 }

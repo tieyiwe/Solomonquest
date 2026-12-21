@@ -483,17 +483,37 @@ await check("school settings: description, website and country are saved and rea
   expect(one(`select coalesce(description, '<null>') || '|' || coalesce(website, '<null>') from schools where id = '${u("sA")}'`) === "<null>|<null>", "cleared to empty");
 });
 
-await check("submission copies: the teacher by default; then the admins and chosen staff, with the details; never the student, another school's staff or people who left", async () => {
+await check("submission copies: the teacher and every admin by default; then chosen staff, with the details; never the student, another school's staff or people who left", async () => {
   sql(`insert into assignments (id, course_id, title, points_possible, is_published) values ('${u("asgCopy")}', '${u("cA")}', 'Cell essay', 10, true), ('${u("asgCopy2")}', '${u("cA")}', 'Second essay', 10, true)`);
   ok(await call("POST", "/assignments/asgCopy/submissions", "s1", { content: "Cells are the basic unit of life." }), "s1 hands in");
   await until(() => rowsOfType("submission_received").length, "copy notice");
   await quiet();
   let got = rowsOfType("submission_received");
-  sameSet(usersOf(got), ["tA"], "default: the course's teacher only");
-  expect(/Sam One/.test(got[0].title) && /Cell essay/.test(got[0].title) && /Biology/.test(got[0].body) && /basic unit of life/.test(got[0].body), `details in the notice: ${JSON.stringify(got[0])}`);
-  expect(got[0].school === "sA" && /\/dashboard\/teacher\/courses\/.+\/assignments/.test(got[0].link ?? ""), `teacher's link grades it in Alpha: ${got[0].link}`);
+  // Default (never saved): the course's teacher and every Alpha admin by membership, mAdm
+  // working in Beta included; never the student, adminB (Beta) or Beta's staff.
+  sameSet(usersOf(got), ["tA", "adminA", "mAdm"], "default: the course's teacher and the school's admins");
+  const tRow = got.find((r) => r.user === "tA") ?? {};
+  expect(/Sam One/.test(tRow.title) && /Cell essay/.test(tRow.title) && /Biology/.test(tRow.body) && /basic unit of life/.test(tRow.body), `details in the notice: ${JSON.stringify(tRow)}`);
+  expect(tRow.school === "sA" && /\/dashboard\/teacher\/courses\/.+\/assignments/.test(tRow.link ?? ""), `teacher's link grades it in Alpha: ${tRow.link}`);
   const mail = mailsTo("tA@x.test").filter((m) => /Cell essay/.test(JSON.stringify(m)));
   expect(mail.length === 1 && /basic unit of life/.test(JSON.stringify(mail[0])), "the teacher is e-mailed the details once");
+  // The old saved default ({ mode: "teacher" }) means the same.
+  sql(`update schools set assignment_routing = '{"mode":"teacher"}' where id = '${u("sA")}'`);
+  sql(`delete from notifications where type = 'submission_received'`);
+  ok(await call("POST", "/assignments/asgCopy2/submissions", "s2", { content: "Old default." }), "s2 hands in");
+  await until(() => rowsOfType("submission_received").length >= 3, "copies under the old saved default");
+  await quiet();
+  sameSet(usersOf(rowsOfType("submission_received")), ["tA", "adminA", "mAdm"], "old { mode: teacher } = teacher and admins");
+  // A school that saved admins off keeps them off.
+  ok(await call("PATCH", "/schools/sA", "adminA", { assignment_routing: { copies: { teacher: true, admins: false, staffIds: [] } } }), "admins off");
+  sql(`delete from notifications where type = 'submission_received'`);
+  ok(await call("POST", "/assignments/asgCopy2/submissions", "s1", { content: "Admins off." }), "s1 hands in");
+  await until(() => rowsOfType("submission_received").length >= 1, "teacher copy");
+  await quiet();
+  sameSet(usersOf(rowsOfType("submission_received")), ["tA"], "saved admins off: teacher only");
+  sql(`update schools set assignment_routing = null where id = '${u("sA")}'`);
+  sql(`delete from notifications where type = 'submission_received'`);
+
 
   // Only this school's staff can be chosen.
   expect((await call("PATCH", "/schools/sA", "adminA", { assignment_routing: { copies: { teacher: true, admins: true, staffIds: [u("stB")] } } })).status === 400, "another school's staff refused");

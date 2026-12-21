@@ -99,5 +99,10 @@
     "label": "Ferramentas rápidas",
     "hide": "Recolher as ferramentas rápidas",
     "show": "Mostrar Notas e Sol"
+  },
+  "featureOff": {
+    "title": "Este recurso está desativado",
+    "body": "Sua escola o desativou para a sua função. Peça ao administrador da escola se precisar dele.",
+    "back": "Voltar ao meu painel"
   }
 }

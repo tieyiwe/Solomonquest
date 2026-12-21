@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { withFeatures } from "@/lib/roleFeatures";
 import { TeacherBottomNav } from "@/components/layout/TeacherLayout";
 import { APP_BAR_CLASS } from "@/components/layout/MobileAppBar";
 import { HeaderBack } from "@/components/layout/HeaderBack";
@@ -153,7 +154,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
       </div>
 
       <nav aria-label={t("teacher.nav.mainNavigation")} className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
-        {NAV_LINKS.map(({ href, label, icon: Icon, exact }) => {
+        {withFeatures(NAV_LINKS).map(({ href, label, icon: Icon, exact }) => {
           const active = exact ? location === href : location.startsWith(href);
           return (
             <Link key={href} href={href}>

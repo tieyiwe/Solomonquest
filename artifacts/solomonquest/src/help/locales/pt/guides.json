@@ -911,7 +911,6 @@
   "rules": "regras",
   "flag": "destacar",
   "Choose what each role can use": "Escolha o que cada perfil pode usar",
-  "Switch features like Chat, Forum or student contact info on or off for teachers, students and staff.": "Ative ou desative recursos como Chat, Fórum ou contato dos alunos para professores, alunos e funcionários.",
   "Sidebar → Settings → Role Permissions": "Barra lateral → Configurações → Permissões por perfil",
   "Open Settings": "Abra Configurações",
   "Tap Settings in the sidebar. Role Permissions is the first tab.": "Toque em Configurações na barra lateral. Permissões por perfil é a primeira aba.",
@@ -921,7 +920,6 @@
   "For example, let teachers see student contact info.": "Por exemplo, deixe os professores verem o contato dos alunos.",
   "Students too": "Alunos também",
   "On Student you can turn off Chat or Forum, for example for younger learners.": "Em Aluno, você pode desativar Chat ou Fórum, por exemplo para alunos mais novos.",
-  "Changes save and take effect immediately. There's no Save button.": "As alterações são salvas e valem na hora. Não há botão Salvar.",
   "Role Permissions": "Permissões por perfil",
   "School Settings": "Configurações da escola",
   "AI Assistant": "Assistente de IA",
@@ -1055,7 +1053,6 @@
   "Open School Settings": "Abra Configurações da escola",
   "Go to Settings and choose the School Settings tab.": "Vá em Configurações e escolha a aba Configurações da escola.",
   "Choose who gets copies": "Escolher quem recebe cópias",
-  "The course's teacher (on by default), the school's admins, and any staff members you tick.": "O professor do curso (ligado por padrão), os administradores da escola e os membros da equipe que você marcar.",
   "Tap Save copy settings. Each new submission then sends them an in-app notice and an e-mail with the details. Add staff first under Users if the list is empty.": "Toque em Salvar cópias. Cada nova entrega envia a eles um aviso no aplicativo e um e-mail com os detalhes. Se a lista estiver vazia, adicione a equipe primeiro em Usuários.",
   "review": "revisão",
   "copy": "cópia",
@@ -2709,5 +2706,8 @@
   "Someone paid twice": "Alguém pagou duas vezes",
   "The second payment is kept as credit on their Tuition page and you get a notification. Refund it from your Stripe dashboard if they want the money back.": "O segundo pagamento fica como crédito na página de Mensalidades da pessoa e você recebe uma notificação. Reembolse pelo painel do Stripe se ela quiser o dinheiro de volta.",
   "Paid, not enrolled yet": "Paga, ainda não matriculado",
-  "The payment arrived but the account couldn't be enrolled, for example because it is staff or a parent at your school. Open the enrollment in Admissions: enroll them, or decline and refund.": "O pagamento chegou, mas a conta não pôde ser matriculada, por exemplo por ser de equipe ou responsável na sua escola. Abra a matrícula em Admissões: matricule a pessoa ou recuse e reembolse."
+  "The payment arrived but the account couldn't be enrolled, for example because it is staff or a parent at your school. Open the enrollment in Admissions: enroll them, or decline and refund.": "O pagamento chegou, mas a conta não pôde ser matriculada, por exemplo por ser de equipe ou responsável na sua escola. Abra a matrícula em Admissões: matricule a pessoa ou recuse e reembolse.",
+  "The course's teacher and the school's admins (both on by default), and any staff members you tick.": "O professor do curso e os administradores da escola (ambos ligados por padrão), e os membros da equipe que você marcar.",
+  "Turn features on or off for teachers, students and staff: chat, messages, assignments, grades, live classes, notes, the assistant and more.": "Ligue ou desligue recursos para professores, alunos e equipe: chat, mensagens, tarefas, notas, aulas ao vivo, anotações, o assistente e mais.",
+  "Changes save at once, with no Save button. A feature you switch off disappears from that role's menu, and its pages say your school turned it off. Admins are never affected.": "As alterações são salvas na hora, sem botão Salvar. Um recurso desligado some do menu dessa função, e suas páginas avisam que a escola o desligou. Os administradores nunca são afetados."
 }

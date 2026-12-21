@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { EmailVerifyBanner } from "@/components/account/EmailVerification";
+import { useMyFeatures, withFeatures } from "@/lib/roleFeatures";
 import { HeaderBack } from "@/components/layout/HeaderBack";
 import { useAuth } from "@/contexts/AuthContext";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
@@ -65,7 +66,8 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
 
   const unreadCount = notifications?.filter((n) => !n.isRead).length ?? 0;
 
-  const navLinks = getStudentLinks(user?.role);
+  const myFeatures = useMyFeatures();
+  const navLinks = withFeatures(getStudentLinks(user?.role), myFeatures);
 
   // Only the 4 most-used destinations get their own bottom-nav tab — the
   // rest live behind "More", a bottom sheet (with the student's courses).

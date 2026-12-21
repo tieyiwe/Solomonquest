@@ -241,7 +241,7 @@
         { "action": "Para remover alguém, abra o menu de ações da linha, escolha Excluir usuário, digite o nome exatamente como aparece e toque em Excluir definitivamente.", "warning": "Isso apaga para sempre as entregas, notas, mensagens e matrículas da pessoa. Não dá para desfazer.", "tip": "Quem também pertence a outra escola é removido só da sua: a conta e a outra escola continuam." },
         { "action": "Se o aluno tiver pagamentos registrados na Contabilidade, um aviso vermelho mostra quantos. Excluir o aluno também exclui esses pagamentos dos seus registros (receita, recibos e exportações). Para mantê-los, remova o aluno dos cursos; para continuar, toque em Excluir aluno e pagamentos." },
         { "action": "Para excluir várias pessoas, marque-as, toque em Excluir na barra que aparece e digite o número de pessoas para confirmar.", "tip": "Administradores, donos de escola e alunos com pagamentos na Contabilidade são ignorados, cada um com o motivo no resumo. Exclua um aluno assim individualmente para confirmar os pagamentos." },
-        { "action": "Decida o que cada função pode usar (por exemplo, se professores veem o contato dos alunos) em Permissões por função. As mudanças valem na hora.", "where": "Configurações > Permissões por função" }
+        { "action": "Decida o que cada função pode usar em Permissões por função: chat, mensagens, tarefas, notas, aulas ao vivo, anotações, o assistente e mais, agrupados por área. Um recurso desligado some do menu dessa função e o servidor o recusa; os administradores nunca são afetados. As alterações valem na hora.", "where": "Configurações > Permissões por função" }
       ],
       "done": [
         "A nova função da pessoa aparece em Usuários.",
@@ -569,7 +569,7 @@
       ],
       "steps": [
         { "action": "Abra Permissões por função e escolha uma função: Professor, Aluno ou Funcionário.", "where": "Configurações > Permissões por função" },
-        { "action": "Desative o Chat ou o Fórum de uma função que não deve usá-los (por exemplo, alunos das turmas mais novas). As mudanças valem na hora." },
+        { "action": "Desligue o chat, o fórum ou as mensagens para uma função que não deva usá-los (por exemplo, alunos das turmas mais novas). Eles somem do menu na hora, e o aplicativo avisa que a escola os desligou se a pessoa abrir um link antigo." },
         { "action": "Conheça os canais: cada curso tem o seu canal e cada programa tem um chat geral. As conversas diretas são entre duas pessoas.", "where": "Chat" },
         { "action": "Explique a tradução à equipe: numa conversa, o botão de tradução (\"Traduzir mensagens para o meu idioma\") mostra as mensagens no idioma de cada um. Cada pessoa ativa para si.", "tip": "As mensagens traduzidas mostram \"Traduzido do…\" e podem voltar ao texto original com Ver original." }
       ],

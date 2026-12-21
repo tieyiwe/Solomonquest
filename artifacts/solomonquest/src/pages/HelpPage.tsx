@@ -83,7 +83,9 @@ function HelpCenter() {
   const slug = params?.slug;
 
   const forParam = qs.get("for") as Audience | "all" | null;
-  const audience: Audience | "all" = isAdmin && forParam && (SWITCHER_ORDER as string[]).includes(forParam) ? forParam : viewer;
+  // A school admin may look at any school role's guides; the console's (super_admin) only a super admin.
+  const allowedFor = SWITCHER_ORDER.filter((a) => viewer === "super_admin" || a !== "super_admin");
+  const audience: Audience | "all" = isAdmin && forParam && (allowedFor as string[]).includes(forParam) ? forParam : viewer;
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [slug]);
 
@@ -113,7 +115,7 @@ function HelpHome({ viewer, audience, firstName, onAudience }: {
     setPageMeta({ title: t("help.meta.title"), description: t("help.meta.description") });
   }, []);
 
-  const pool = useMemo(() => guidesFor(audience), [audience]);
+  const pool = useMemo(() => guidesFor(audience, viewer), [audience, viewer]);
   const results = useMemo(() => searchGuides(pool, q), [pool, q]);
   const popular = useMemo(() => {
     const key = audience === "all" ? viewer : audience;
@@ -173,7 +175,7 @@ function HelpHome({ viewer, audience, firstName, onAudience }: {
         <section className="mt-5 rounded-xl border border-border bg-card p-3 sm:p-4" data-testid="role-switcher">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("help.home.browseAs")}</p>
           <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={t("help.home.showGuidesFor")}>
-            {SWITCHER_ORDER.map((a) => (
+            {SWITCHER_ORDER.filter((a) => viewer === "super_admin" || a !== "super_admin").map((a) => (
               <button
                 key={a}
                 type="button"

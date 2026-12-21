@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { isVideoOrAudio, videoUploadHint, COURSE_RESOURCE_ACCEPT } from "@/lib/uploadPolicy";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { useParams, Link, useSearch } from "wouter";
@@ -118,6 +119,7 @@ export default function TeacherCourseDetail() {
   const [resourcePublishNow, setResourcePublishNow] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const features = useMyFeatures();
   const { data: course, isLoading: isCourseLoading } = useGetCourse(courseId, {
     query: { enabled: !!courseId, queryKey: getGetCourseQueryKey(courseId) },
   });
@@ -127,7 +129,7 @@ export default function TeacherCourseDetail() {
   });
 
   const { data: assignments, isLoading: isAssignmentsLoading } = useListAssignments(courseId, {
-    query: { enabled: !!courseId },
+    query: { enabled: !!courseId && features.assignments },
   });
 
   const { data: submissions, isLoading: isSubmissionsLoading } = useListSubmissions(
@@ -153,7 +155,7 @@ export default function TeacherCourseDetail() {
       if (!res.ok) throw new Error(t("teacher.resources.loadError"));
       return res.json();
     },
-    enabled: !!courseId && !!session,
+    enabled: !!courseId && !!session && features.resources,
   });
 
   const { data: quizzes, isLoading: isQuizzesLoading } = useQuery<any[]>({
@@ -165,7 +167,7 @@ export default function TeacherCourseDetail() {
       if (!res.ok) throw new Error(t("course.detail.quizzesLoadError"));
       return res.json();
     },
-    enabled: !!courseId && !!session,
+    enabled: !!courseId && !!session && features.quizzes,
   });
 
   const [publishOnCreate, setPublishOnCreate] = useState(false);
@@ -493,7 +495,7 @@ export default function TeacherCourseDetail() {
         </div>
 
         {/* Session day: take the roll for this course (or start a session ad hoc). */}
-        <TakeAttendanceCard courseId={courseId} showEmpty />
+        {features.attendance && <TakeAttendanceCard courseId={courseId} showEmpty />}
 
         {/* Tabs */}
         <Tabs defaultValue={defaultTab} className="space-y-4">
@@ -504,15 +506,19 @@ export default function TeacherCourseDetail() {
             </TabsTrigger>
             <TabsTrigger value="modules">{t("course.detail.tabs.modules")}</TabsTrigger>
             <TabsTrigger value="progress">{t("course.detail.tabs.progress")}</TabsTrigger>
-            <TabsTrigger value="resources">{t("course.detail.tabs.resources")}</TabsTrigger>
-            <TabsTrigger value="assignments">
-              {t("course.detail.tabs.assignments")} {assignments ? `(${assignments.length})` : ""}
-            </TabsTrigger>
-            <TabsTrigger value="quizzes">{t("course.detail.tabs.quizzes")}</TabsTrigger>
-            <TabsTrigger value="video">
-              <Video className="h-3.5 w-3.5 mr-1.5" />
-              {t("course.detail.tabs.video")}
-            </TabsTrigger>
+            {features.resources && <TabsTrigger value="resources">{t("course.detail.tabs.resources")}</TabsTrigger>}
+            {features.assignments && (
+              <TabsTrigger value="assignments">
+                {t("course.detail.tabs.assignments")} {assignments ? `(${assignments.length})` : ""}
+              </TabsTrigger>
+            )}
+            {features.quizzes && <TabsTrigger value="quizzes">{t("course.detail.tabs.quizzes")}</TabsTrigger>}
+            {features.video && (
+              <TabsTrigger value="video">
+                <Video className="h-3.5 w-3.5 mr-1.5" />
+                {t("course.detail.tabs.video")}
+              </TabsTrigger>
+            )}
           </TabsList>
 
           {/* MODULES TAB */}
@@ -658,7 +664,7 @@ export default function TeacherCourseDetail() {
               </Card>
             </div>
 
-            <AnnouncementsPanel courseId={courseId} canPost title={t("course.detail.announcements")} />
+            {features.announcements && <AnnouncementsPanel courseId={courseId} canPost title={t("course.detail.announcements")} />}
           </TabsContent>
 
           {/* STUDENTS TAB */}

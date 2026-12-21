@@ -196,6 +196,9 @@ await check("submission copies: resubmitting again and again doesn't flood the t
   }
   // The teacher's copy opens this assignment's submissions, in Alpha.
   const link = one(`select link from notifications where type = 'submission_received' and user_id = '${u("tA")}'`);
+  // The admin's copy opens the admin's page for this course, on its Assignments tab with this one open.
+  const adminLink = one(`select link from notifications where type = 'submission_received' and user_id = '${u("adminA")}'`);
+  expect(adminLink.startsWith(`/dashboard/admin/courses/${u("cA")}/modules?tab=assignments&assignment=${u("aF")}`) && adminLink.includes(`school=${u("sA")}`), `admin's link: ${adminLink}`);
   expect(link.startsWith(`/dashboard/teacher/courses/${u("cA")}/assignments?assignment=${u("aF")}`) && link.includes(`school=${u("sA")}`), `teacher's link: ${link}`);
   // The unread copy shows the latest version.
   expect(/draft 5/.test(one(`select body from notifications where type = 'submission_received' and user_id = '${u("tA")}'`)), "the copy shows the latest answer");
@@ -306,6 +309,53 @@ await check("AI assistant: the school snapshot counts members by membership, nam
 });
 
 // ── school requests ─────────────────────────────────────────────────────────
+
+// ── branding: custom CSS images ─────────────────────────────────────────────
+
+await check("custom CSS: images only from the school's own uploads; anything else refused on save and dropped from older saved CSS", async () => {
+  const own = (school, file = "logo.png") => `${process.env.SUPABASE_URL}/storage/v1/object/public/school-assets/school-logos/${u(school)}/${file}`;
+  const good = `.hero { background-image: url("${own("sA")}"); } .x { background: url(${own("sA", "logo.webp")}) no-repeat; }`;
+  ok(await call("PUT", "/schools/sA/branding", "adminA", { custom_css: good }), "own uploads");
+  for (const [css, what] of [
+    ["body { background: url(https://tracker.example/p.gif) }", "another site"],
+    ["body { background: URL('https://tracker.example/p.gif') }", "upper-case URL("],
+    ["body { background: url(//tracker.example/p.gif) }", "protocol-relative"],
+    ["body { background: url(data:image/svg+xml;base64,PHN2Zz4=) }", "data:"],
+    [`body { background: url(${own("sB")}) }`, "another school's upload"],
+    [`body { background: url(${own("sA", "../../sB/logo.png")}) }`, "climbing out of the folder"],
+    ["body { background: url(/storage/v1/object/public/school-assets/x.png) }", "a relative path"],
+    ["body { background: u\\72l(https://tracker.example/p.gif) }", "a backslash escape"],
+    ['body { background: image-set("https://tracker.example/p.gif" 1x) }', "image-set()"],
+    ["@font-face { font-family: X; src: url(https://tracker.example/f.woff) }", "@font-face"],
+    ["body { background: url(https://tracker.example/p.gif", "an unclosed url("],
+  ]) {
+    const r = await call("PUT", "/schools/sA/branding", "adminA", { custom_css: css });
+    expect(r.status === 400 && typeof r.json?.error === "string" && r.json.error.length > 10, `${what}: ${r.status} ${r.text.slice(0, 140)}`);
+  }
+  const stored = JSON.parse(one(`select branding::text from schools where id = '${u("sA")}'`)).custom_css;
+  expect(stored === good, "a refused save changed the stored CSS");
+  // CSS saved before the rule: the public page gets "none" for outside images, keeps the school's own.
+  const legacy = `.a { background: url(https://tracker.example/p.gif) } .b { background: url(${own("sA")}) }`;
+  sql(`update schools set custom_css = $q$${legacy}$q$, branding = jsonb_set(coalesce(branding, '{}'), '{custom_css}', to_jsonb($q$${legacy}$q$::text)) where id = '${u("sA")}'`);
+  for (const p of ["/schools/alpha", "/schools/slug/alpha"]) {
+    const pub = ok(await call("GET", p, null), p);
+    for (const css of [pub.custom_css, pub.branding?.custom_css]) {
+      expect(css && !css.includes("tracker.example") && css.includes("background: none") && css.includes(own("sA").replace(u("sA"), "sA")), `${p} public CSS: ${css}`);
+    }
+  }
+});
+
+// ── AI assistant broadcast ──────────────────────────────────────────────────
+
+await check("AI broadcast e-mail: the school writing directly reaches people who switched notification e-mails off (by design)", async () => {
+  sql(`update profiles set notification_prefs = '{"email": false, "in_app": false}'::jsonb where id = '${u("s2")}'`);
+  const before = emails.length;
+  const r = ok(await call("POST", "/agent/execute-action", "adminA", { tool: "send_broadcast", input: { target_role: "student", method: "email", subject: "Closed Friday", message: "The school is closed on Friday." } }), "broadcast");
+  expect(r.success === true, JSON.stringify(r));
+  const sent = emails.slice(before);
+  expect(sent.some((m) => String(m.to).toLowerCase() === "s2@x.test"), `s2 (e-mail off) not e-mailed: ${sent.map((m) => m.to)}`);
+  expect(!sent.some((m) => /sb1@x\.test/i.test(String(m.to))), "another school's student e-mailed");
+});
 
 await check("school request: approve and reject at once (or reject twice) decide it once and tell the requester once", async () => {
   // The requester confirms their sign-in email with the code first (school-request-email-codes.sql).
