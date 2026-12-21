@@ -23,7 +23,7 @@
   },
   "footer": {
     "tagline": "Un solo lugar para dirigir una escuela: admisiones, enseñanza, expedientes, cuotas escolares y comunicación con las familias, con el nombre de la propia escuela.",
-    "byline": "Escuela fundadora: Harvest School of Missions and Ministries (HSMM).",
+    "byline": "Escuela fundadora: Harvest School of Missions and Ministry (HSMM).",
     "start": "Comenzar",
     "checkRecord": "Consultar un registro",
     "viewTranscript": "Ver su historial académico",
@@ -228,13 +228,13 @@
       },
       "maker": {
         "q": "¿Quién hace SolomonQuest?",
-        "a": "SolomonQuest se construye y opera con TIBLOGICS. Su escuela fundadora es Harvest School of Missions and Ministries (HSMM)."
+        "a": "SolomonQuest se construye y opera con TIBLOGICS. Su escuela fundadora es Harvest School of Missions and Ministry (HSMM)."
       }
     },
     "about": {
       "eyebrow": "Acerca de",
       "title": "Empezó con una escuela, hecho para muchas.",
-      "body": "La escuela fundadora de SolomonQuest es Harvest School of Missions and Ministries (HSMM). La plataforma lleva el nombre de Salomón, que pidió sabiduría:",
+      "body": "La escuela fundadora de SolomonQuest es Harvest School of Missions and Ministry (HSMM). La plataforma lleva el nombre de Salomón, que pidió sabiduría:",
       "quote": "“Sabiduría ante todo; adquiere sabiduría.”",
       "reference": "(Proverbios 4:7)",
       "visitHsmm": "Visite HSMM en SolomonQuest"
@@ -257,7 +257,7 @@
       "phone": "Estudiante en el celular"
     },
     "hsmm": {
-      "label": "Escuela fundadora: Harvest School of Missions and Ministries",
+      "label": "Escuela fundadora: Harvest School of Missions and Ministry",
       "eyebrow": "Escuela fundadora",
       "body": "La primera escuela en SolomonQuest: admisiones, cursos, expedientes académicos y matrícula, todo en un solo lugar.",
       "admissions": "Admisiones",

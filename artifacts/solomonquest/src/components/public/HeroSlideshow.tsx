@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import {
   ArrowUpRight,
@@ -21,7 +21,7 @@ import { t } from "@/i18n";
 /**
  * The home hero's slideshow: the admin dashboard picture, HSMM (the school
  * behind SolomonQuest), a teacher's roll call and a student's phone.
- * Auto-advances, pauses on hover / focus / touch, swipeable, keyboard
+ * Auto-advances, pauses on hover / focus / touch, keyboard
  * friendly, and never auto-advances for people who prefer reduced motion.
  * All slides share one grid cell so the hero never jumps in height.
  */
@@ -51,7 +51,7 @@ const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 const INTERVAL_MS = 5000; // owner asked for a slightly faster slideshow (was 7 s)
 /** Proper name: never translated. */
-const HSMM_NAME = "Harvest School of Missions and Ministries";
+const HSMM_NAME = "Harvest School of Missions and Ministry";
 
 function prefersReducedMotion(): boolean {
   try {
@@ -351,25 +351,8 @@ export function HeroSlideshow({ hsmm, schools = [] }: { hsmm?: HsmmSchool | null
   const [keyboardFocus, setKeyboardFocus] = useState(false);
   const paused = hovering || touching || keyboardFocus;
   const [reduced] = useState(prefersReducedMotion);
-  const touchX = useRef<number | null>(null);
-  const lastTouchX = useRef<number | null>(null);
-  const touchY = useRef<number | null>(null);
-  const lastTouchY = useRef<number | null>(null);
 
   const go = useCallback((i: number) => setIndex(((i % count) + count) % count), [count]);
-  // A swipe changes slide only when it is clearly sideways: far enough, and
-  // mostly horizontal. A fast scroll flick curves sideways too; counting the
-  // sideways part alone flipped the slides left/right while the page scrolled.
-  const finishSwipe = (endX: number | null | undefined, endY: number | null | undefined) => {
-    setTouching(false);
-    const sx = touchX.current;
-    const sy = touchY.current;
-    touchX.current = lastTouchX.current = touchY.current = lastTouchY.current = null;
-    if (sx == null || endX == null) return;
-    const dx = endX - sx;
-    const dy = sy != null && endY != null ? endY - sy : 0;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) go(index + (dx < 0 ? 1 : -1));
-  };
   useEffect(() => {
     if (index >= count) setIndex(0);
   }, [index, count]);
@@ -387,10 +370,9 @@ export function HeroSlideshow({ hsmm, schools = [] }: { hsmm?: HsmmSchool | null
   return (
     <section
       className="relative"
-      // Sideways swipes are ours (change slide); vertical moves still scroll
-      // the page. Without this the browser can claim a sideways swipe as its
-      // own gesture and cancel the touch, so the swipe never registered.
-      style={{ touchAction: "pan-y pinch-zoom" }}
+      // No swiping between slides: on phones the page only scrolls up and down
+      // (a fast scroll flick used to flip the slides sideways). The arrows,
+      // dots and autoplay change slides; a finger on it pauses autoplay.
       aria-roledescription="carousel"
       aria-label={t("public.slides.label")}
       onPointerEnter={(e) => {
@@ -413,24 +395,9 @@ export function HeroSlideshow({ hsmm, schools = [] }: { hsmm?: HsmmSchool | null
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setKeyboardFocus(false);
       }}
-      onTouchStart={(e) => {
-        touchX.current = e.touches[0]?.clientX ?? null;
-        touchY.current = e.touches[0]?.clientY ?? null;
-        lastTouchX.current = touchX.current;
-        lastTouchY.current = touchY.current;
-        setTouching(true);
-      }}
-      onTouchMove={(e) => {
-        lastTouchX.current = e.touches[0]?.clientX ?? lastTouchX.current;
-        lastTouchY.current = e.touches[0]?.clientY ?? lastTouchY.current;
-      }}
-      onTouchCancel={() => {
-        // A cancelled touch still counts if the finger clearly swiped sideways.
-        finishSwipe(lastTouchX.current, lastTouchY.current);
-      }}
-      onTouchEnd={(e) => {
-        finishSwipe(e.changedTouches[0]?.clientX ?? lastTouchX.current, e.changedTouches[0]?.clientY ?? lastTouchY.current);
-      }}
+      onTouchStart={() => setTouching(true)}
+      onTouchEnd={() => setTouching(false)}
+      onTouchCancel={() => setTouching(false)}
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") go(index + 1);
         else if (e.key === "ArrowLeft") go(index - 1);
