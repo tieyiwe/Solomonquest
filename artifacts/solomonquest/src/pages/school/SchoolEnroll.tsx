@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { Link, useLocation, useParams } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getGetSchoolBySlugQueryKey, useGetSchoolBySlug } from "@workspace/api-client-react";
@@ -123,9 +124,9 @@ export default function SchoolEnroll() {
           window.location.href = co.body.url;
           return;
         }
-        toast.error(co.body.code === "card_unavailable" ? t("schoolSite.guestStatus.cardUnavailable") : t("schoolSite.status.openFailed"));
+        toast.error(co.body.code === "card_unavailable" ? t("schoolSite.guestStatus.cardUnavailable") : paymentCodeMessage(co.body.code) ?? t("schoolSite.status.openFailed"));
       } catch (err) {
-        toast.error((err as Error)?.message || t("schoolSite.status.openFailed"));
+        toast.error(paymentCodeMessage((err as { code?: string })?.code) ?? ((err as Error)?.message || t("schoolSite.status.openFailed")));
       }
     }
     setLocation(isGuest ? `/applications/status#${r.statusToken}` : `/applications/${r.id}`);

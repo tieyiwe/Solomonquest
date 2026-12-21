@@ -148,7 +148,9 @@ await check("Stripe webhook fails closed without saying why: no webhook secret, 
     process.env.STRIPE_SECRET_KEY = "sk_test_public_suite";
     delete process.env.STRIPE_WEBHOOK_SECRET;
     const noSecret = await raw("POST", "/stripe/webhook", { headers: { "Stripe-Signature": "t=1,v1=abc" }, body: event });
-    expect(noSecret.status === 400, `no webhook secret: ${noSecret.status}`);
+    // Refused either way: 503 (the payments sweep: a server setting is missing,
+    // Stripe retries until it is fixed) or 400; never accepted, never explained.
+    expect(noSecret.status === 400 || noSecret.status === 503, `no webhook secret: ${noSecret.status}`);
     expect(!/STRIPE_|secret|not set/i.test(noSecret.text), `the refusal tells anyone how the server is configured: ${noSecret.text}`);
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_public_suite";
     const badSig = await raw("POST", "/stripe/webhook", { headers: { "Stripe-Signature": "t=1,v1=abc" }, body: event });

@@ -149,7 +149,8 @@
     "tableHint": "Set the tuition and, if you like, a registration fee different from the school's for each one.",
     "tableTitle": "Programs and stand-alone courses",
     "unpublished": "Not published",
-    "useDefault": "Use the school's registration fee"
+    "useDefault": "Use the school's registration fee",
+    "installmentTooSmall": "Each payment must be at least {{min}}. Use fewer installments or a higher price."
   },
   "instructions": {
     "descOffline": "Shown on each student's Tuition page and in balance reminders. Include bank details, mobile money numbers and where to pay cash.",
@@ -226,7 +227,6 @@
     "addedBy": "Added by",
     "allCategories": "All categories",
     "amount": "Amount",
-    "amountUsd": "Amount ($)",
     "byCategory": "Expenses by category",
     "catApplicationFees": "Application fees",
     "catTuition": "Tuition",
@@ -265,7 +265,9 @@
     "title": "Accounting",
     "to": "To",
     "tuitionNet": "Tuition: {{collected}} collected − {{refunded}} refunded",
-    "tuitionRevenue": "Tuition revenue"
+    "tuitionRevenue": "Tuition revenue",
+    "inCurrency": "In {{currency}}",
+    "currency": "Currency"
   },
   "payOptions": {
     "card": {
@@ -444,5 +446,10 @@
     "student": "Student",
     "title": "Tuition & fees"
   },
-  "tuitionCharge": "Tuition"
+  "tuitionCharge": "Tuition",
+  "payErrors": {
+    "paymentPending": "A bank payment for this is still being processed (this can take a few days). You can pay again only if it fails.",
+    "paymentProcessing": "A card payment for this is already going through. Refresh this page in a minute.",
+    "notAStudent": "Only the student (or the applicant) can start a tuition payment, from their own account."
+  }
 }

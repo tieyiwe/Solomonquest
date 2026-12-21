@@ -677,6 +677,14 @@
       "title": "Nova inscrição em {{school}}",
       "body": "{{name}} se inscreveu em {{what}} na {{school}}. Abra a inscrição em Admissões para analisá-la.",
       "body_general": "{{name}} se inscreveu na {{school}}. Abra a inscrição em Admissões para analisá-la."
+    },
+    "tuition_refunded": {
+      "title": "Reembolso feito no Stripe: {{amount}}",
+      "body": "Um reembolso de {{amount}} para {{name}} foi feito no Stripe (referência {{reference}}). Ele agora está nos registros de mensalidades como reembolso, e o saldo volta a incluí-lo."
+    },
+    "tuition_refund_failed": {
+      "title": "Reembolso no Stripe falhou: {{amount}}",
+      "body": "O reembolso de {{amount}} para {{name}} falhou no Stripe (referência {{reference}}). Ele foi retirado novamente dos registros de mensalidades."
     }
   },
   "zelle": {

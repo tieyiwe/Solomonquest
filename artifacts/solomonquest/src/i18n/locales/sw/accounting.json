@@ -149,7 +149,8 @@
     "tableHint": "Weka ada ya masomo ya kila moja na, ukipenda, ada ya usajili tofauti na ya shule.",
     "tableTitle": "Programu na kozi zinazojitegemea",
     "unpublished": "Haijachapishwa",
-    "useDefault": "Tumia ada ya usajili ya shule"
+    "useDefault": "Tumia ada ya usajili ya shule",
+    "installmentTooSmall": "Kila malipo lazima yawe angalau {{min}}. Tumia awamu chache au bei kubwa zaidi."
   },
   "instructions": {
     "descOffline": "Huonyeshwa kwenye ukurasa wa Ada wa kila mwanafunzi na katika vikumbusho vya salio. Weka maelezo ya benki, namba za pesa kwa simu na mahali pa kulipa taslimu.",
@@ -226,7 +227,6 @@
     "addedBy": "Imeongezwa na",
     "allCategories": "Aina zote",
     "amount": "Kiasi",
-    "amountUsd": "Kiasi ($)",
     "byCategory": "Gharama kwa aina",
     "catApplicationFees": "Ada za maombi",
     "catTuition": "Ada",
@@ -265,7 +265,9 @@
     "title": "Uhasibu",
     "to": "Hadi",
     "tuitionNet": "Ada: {{collected}} zimekusanywa − {{refunded}} zimerejeshwa",
-    "tuitionRevenue": "Mapato ya ada"
+    "tuitionRevenue": "Mapato ya ada",
+    "inCurrency": "Kwa {{currency}}",
+    "currency": "Sarafu"
   },
   "payOptions": {
     "card": {
@@ -444,5 +446,10 @@
     "student": "Mwanafunzi",
     "title": "Ada ya masomo na usajili"
   },
-  "tuitionCharge": "Ada ya masomo"
+  "tuitionCharge": "Ada ya masomo",
+  "payErrors": {
+    "paymentPending": "Malipo ya benki kwa hili bado yanashughulikiwa (huenda yakachukua siku chache). Unaweza kulipa tena tu yakishindwa.",
+    "paymentProcessing": "Malipo ya kadi kwa hili tayari yanaendelea. Onyesha upya ukurasa huu baada ya dakika moja.",
+    "notAStudent": "Ni mwanafunzi tu (au mwombaji) anayeweza kuanza malipo ya ada, kutoka kwenye akaunti yake mwenyewe."
+  }
 }

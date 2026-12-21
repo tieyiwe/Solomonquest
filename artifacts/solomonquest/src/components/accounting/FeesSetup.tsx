@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { installmentProblem, paymentCodeMessage } from "@/lib/paymentErrors";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -310,7 +311,7 @@ function RegistrationDefaultCard({ data, onSaved }: { data: PricingResponse; onS
       toast.success(cents > 0 ? t("accounting.fees.registrationSaved") : t("accounting.fees.registrationOff"));
       onSaved();
     } catch (e: any) {
-      toast.error(e.message || t("accounting.fees.saveFailed"));
+      toast.error(paymentCodeMessage((e?.body as { code?: string } | undefined)?.code, currency) ?? (e.message || t("accounting.fees.saveFailed")));
     } finally {
       setSaving(false);
     }
@@ -393,6 +394,11 @@ function PriceDialog({ row, data, onClose, onSaved }: { row: Row; data: PricingR
       }
       if (!flexible && allowInst && parseInt(instCount, 10) > MAX_INSTALLMENTS) {
         toast.error(t("accounting.fees.badInstallmentCount", { max: MAX_INSTALLMENTS }));
+        return;
+      }
+      const small = installmentProblem(c, { flexible, allowInstallments: allowInst, count: instCount, currency });
+      if (small) {
+        toast.error(small);
         return;
       }
       cents = c;
@@ -501,6 +507,8 @@ function PriceDialog({ row, data, onClose, onSaved }: { row: Row; data: PricingR
                     onCountChange={setInstCount}
                     dueDate={dueDate}
                     onDueDateChange={setDueDate}
+                    amountCents={toCents(amount)}
+                    currency={currency}
                   />
                 )}
                 <div className="space-y-1.5">

@@ -675,6 +675,14 @@
       "title": "Ombi jipya kwa {{school}}",
       "body": "{{name}} ameomba {{what}} katika {{school}}. Fungua ombi kwenye Udahili ili ulikague.",
       "body_general": "{{name}} ameomba kujiunga na {{school}}. Fungua ombi kwenye Udahili ili ulikague."
+    },
+    "tuition_refunded": {
+      "title": "Marejesho yamefanywa kwenye Stripe: {{amount}}",
+      "body": "Marejesho ya {{amount}} kwa {{name}} yamefanywa kwenye Stripe (rejea {{reference}}). Sasa yamo kwenye hesabu za ada kama marejesho, na salio linayajumuisha tena."
+    },
+    "tuition_refund_failed": {
+      "title": "Marejesho ya Stripe yameshindwa: {{amount}}",
+      "body": "Marejesho ya {{amount}} kwa {{name}} yameshindwa kwenye Stripe (rejea {{reference}}). Yameondolewa tena kwenye hesabu za ada."
     }
   },
   "zelle": {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { StudentLayout } from "@/components/layout/StudentLayout";
@@ -120,7 +121,7 @@ export default function StudentTuition() {
         body: JSON.stringify(amountCents ? { returnTo: "dashboard", amountCents } : { returnTo: "dashboard" }),
       });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body.url) throw new Error(body.error ?? t("student.tuition.startFailed"));
+      if (!res.ok || !body.url) throw new Error(paymentCodeMessage(body.code) ?? body.error ?? t("student.tuition.startFailed"));
       window.location.href = body.url;
     } catch (err: any) {
       toast.error(err.message || t("student.tuition.startFailed"));

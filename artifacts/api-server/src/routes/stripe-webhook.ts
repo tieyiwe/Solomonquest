@@ -11,6 +11,7 @@ import { loadStudentLedger } from "../lib/tuitionLedger";
 import { moneyFor } from "../lib/zellePayments";
 import { alertAdmissions } from "../lib/admissionsAlerts";
 import { inTurn } from "../lib/checkoutGuard";
+import { applyStripeRefund, refundsOfCharge, type RefundLike } from "../lib/stripeRefunds";
 
 const router: IRouter = Router();
 
@@ -49,6 +50,20 @@ router.post(
     }
 
     try {
+      // Refunds made in the school's Stripe dashboard become ledger refunds,
+      // once each (lib/stripeRefunds.ts), partial refunds included.
+      if (event.type === "charge.refunded") {
+        const charge = event.data.object as unknown as Parameters<typeof refundsOfCharge>[0];
+        for (const r of await refundsOfCharge(charge, event.account)) await applyStripeRefund(event.account, r);
+        res.json({ received: true });
+        return;
+      }
+      if (event.type === "refund.created" || event.type === "refund.updated" || event.type === "refund.failed" || (event.type as string) === "charge.refund.updated") {
+        await applyStripeRefund(event.account, event.data.object as unknown as RefundLike);
+        res.json({ received: true });
+        return;
+      }
+
       // Application fees (routes/admissions.ts). Validated against our own
       // rows -- account, amount, currency, paid status, replay -- in
       // lib/admissions.ts evaluateApplicationFeeSession. Async payment

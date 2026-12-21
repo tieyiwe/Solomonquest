@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { Link, useParams, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PublicLayout } from "@/components/layout/PublicLayout";
@@ -121,7 +122,7 @@ export default function ApplicationStatus() {
       }
       toast.error(t("schoolSite.status.openFailedRetry"));
     } catch (err: any) {
-      toast.error(err?.message || t("schoolSite.status.openFailed"));
+      toast.error(paymentCodeMessage(err?.code) ?? (err?.message || t("schoolSite.status.openFailed")));
     } finally {
       setPaying(false);
     }

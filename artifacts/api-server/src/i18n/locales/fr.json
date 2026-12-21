@@ -677,6 +677,14 @@
       "title": "Nouvelle candidature à {{school}}",
       "body": "{{name}} a postulé à {{what}} chez {{school}}. Ouvrez la candidature dans Admissions pour l'étudier.",
       "body_general": "{{name}} a postulé chez {{school}}. Ouvrez la candidature dans Admissions pour l'étudier."
+    },
+    "tuition_refunded": {
+      "title": "Remboursement effectué dans Stripe : {{amount}}",
+      "body": "Un remboursement de {{amount}} à {{name}} a été effectué dans Stripe (référence {{reference}}). Il figure maintenant dans la comptabilité des frais de scolarité comme remboursement, et le solde l'inclut de nouveau."
+    },
+    "tuition_refund_failed": {
+      "title": "Échec du remboursement Stripe : {{amount}}",
+      "body": "Le remboursement de {{amount}} à {{name}} a échoué dans Stripe (référence {{reference}}). Il a été retiré de la comptabilité des frais de scolarité."
     }
   },
   "zelle": {

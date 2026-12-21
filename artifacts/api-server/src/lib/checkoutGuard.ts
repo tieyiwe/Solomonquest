@@ -12,7 +12,9 @@ import { logger } from "./logger";
  * on the school's own Stripe account:
  *   open                  -> expired (it can no longer be paid)
  *   paid, not recorded    -> refused: that payment is still going through
- *   anything else         -> fine
+ *   finished unpaid, its payment still processing (a bank debit takes days)
+ *                         -> refused: a second checkout could pay it twice
+ *   anything else         -> fine (a failed or cancelled payment can be retried)
  * Requests for the same thing run one after the other on this instance, and
  * re-read the previous session inside that turn, so two at once can't both
  * miss it. (Across instances a payment can still overshoot; the webhook then
@@ -62,7 +64,7 @@ export async function withSingleCheckout<T extends { id: string }>(opts: {
   stillDue?: () => Promise<boolean>;
   create: () => Promise<T>;
   store: (session: T) => Promise<void>;
-}): Promise<{ ok: true; session: T } | { ok: false; code: "payment_processing" | "nothing_due" }> {
+}): Promise<{ ok: true; session: T } | { ok: false; code: "payment_processing" | "payment_pending" | "nothing_due" }> {
   return inTurn(opts.lockKey, async () => {
     if (opts.stillDue && !(await opts.stillDue())) return { ok: false as const, code: "nothing_due" as const };
     const prevId = await opts.currentSessionId();
@@ -90,6 +92,26 @@ export async function withSingleCheckout<T extends { id: string }>(opts: {
       if (prev?.status === "complete" && prev.payment_status === "paid") {
         const pi = piOf(prev);
         if (pi && !(await opts.isRecorded(pi))) return { ok: false as const, code: "payment_processing" as const };
+      }
+      // Checkout finished but the money hasn't arrived yet (bank debit and
+      // other delayed methods): ask Stripe about the payment itself. While it
+      // is processing, a second checkout could take the money twice. Can't
+      // tell (Stripe unreachable): refuse rather than risk it.
+      if (prev?.status === "complete" && prev.payment_status !== "paid") {
+        const pi = piOf(prev);
+        if (pi) {
+          let piStatus: string | null = null;
+          try {
+            const intent = (await stripe.paymentIntents.retrieve(pi, undefined, { stripeAccount: opts.stripeAccount })) as unknown as { status?: string };
+            piStatus = intent.status ?? null;
+          } catch (err) {
+            logger.warn({ err: (err as Error)?.message }, "[checkout] could not look up the previous payment");
+            return { ok: false as const, code: "payment_processing" as const };
+          }
+          if (piStatus === "processing" || piStatus === "requires_capture" || piStatus === "succeeded") {
+            return { ok: false as const, code: piStatus === "succeeded" ? ("payment_processing" as const) : ("payment_pending" as const) };
+          }
+        }
       }
     }
     const session = await opts.create();

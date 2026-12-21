@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { installmentProblem, paymentCodeMessage } from "@/lib/paymentErrors";
 import { Link } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { supabase } from "@/lib/supabase";
@@ -227,6 +228,11 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
         toast.error(t("accounting.fees.badInstallmentCount", { max: MAX_INSTALLMENTS }));
         return;
       }
+      const small = installmentProblem(Math.round(value * 100), { flexible, allowInstallments, count: installmentCount, currency });
+      if (small) {
+        toast.error(small);
+        return;
+      }
       const res = await apiFetch("/api/tuition-plans", {
         method: "POST",
         body: JSON.stringify({
@@ -241,7 +247,7 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || t("admin.programs.savePriceFailed"));
+        throw new Error(paymentCodeMessage(err.code, currency) ?? (err.error || t("admin.programs.savePriceFailed")));
       }
       const data = await res.json();
       setExistingPlanId(data.id);
@@ -325,6 +331,8 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
               onCountChange={setInstallmentCount}
               dueDate={dueDate}
               onDueDateChange={setDueDate}
+              amountCents={Number.isFinite(parseFloat(amount)) ? Math.round(parseFloat(amount) * 100) : null}
+              currency={currency}
             />
           )}
         </>

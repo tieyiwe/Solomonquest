@@ -677,6 +677,14 @@
       "title": "Nueva solicitud en {{school}}",
       "body": "{{name}} solicitó {{what}} en {{school}}. Abre la solicitud en Admisiones para revisarla.",
       "body_general": "{{name}} presentó una solicitud en {{school}}. Abre la solicitud en Admisiones para revisarla."
+    },
+    "tuition_refunded": {
+      "title": "Reembolso hecho en Stripe: {{amount}}",
+      "body": "Se hizo un reembolso de {{amount}} a {{name}} en Stripe (referencia {{reference}}). Ahora figura en la contabilidad de matrículas como reembolso, y el saldo lo vuelve a incluir."
+    },
+    "tuition_refund_failed": {
+      "title": "Falló el reembolso en Stripe: {{amount}}",
+      "body": "El reembolso de {{amount}} a {{name}} falló en Stripe (referencia {{reference}}). Se ha quitado de nuevo de la contabilidad de matrículas."
     }
   },
   "zelle": {

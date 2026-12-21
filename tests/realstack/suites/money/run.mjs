@@ -10,7 +10,10 @@
 import crypto from "node:crypto";
 import http from "node:http";
 import https from "node:https";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { makeCtx } from "../../realctx.mjs";
+import { tokenFor, translatePath, toDb, HERE as RS_HERE } from "../../harness.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
 function seedObject() {
@@ -24,6 +27,9 @@ function seedObject() {
     { id: "sup", role: "platform_supervisor", school_id: null, first_name: "Sal", last_name: "Sup", email: "sup@x.test" },
     { id: "orph", role: "teacher", school_id: null, first_name: "Orla", last_name: "Orphan", email: "orph@x.test" },
     { id: "staffA", role: "staff", school_id: "sA", first_name: "Stu", last_name: "Staff", email: "staffA@x.test" },
+    // appl: applied to Alpha (no school yet); applR: applied and was turned down.
+    { id: "appl", role: null, school_id: null, first_name: "Abe", last_name: "Applicant", email: "appl@x.test" },
+    { id: "applR", role: null, school_id: null, first_name: "Rae", last_name: "Rejected", email: "applr@x.test" },
   );
   S.programs = [{ id: "pF", school_id: "sA", name: "Diploma Fixed" }];
   S.courses.push(
@@ -73,7 +79,7 @@ const rawDbError = (r) => /integer|out of range|invalid input syntax|violates|co
 const stripeCalls = [];
 const sessions = new Map();
 let seq = 0;
-const fake = { accountDelayMs: 0 };
+const fake = { accountDelayMs: 0, intents: new Map(), refunds: new Map(), intentsDown: false };
 const fakeStripe = http.createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
@@ -98,6 +104,18 @@ const fakeStripe = http.createServer((req, res) => {
       if (sess) sess.status = "expired";
       out = sess ?? { id: req.url.split("/")[4], object: "checkout.session", status: "expired" };
     } else if (req.url.startsWith("/v1/checkout/sessions/")) out = sessions.get(req.url.split("/")[4].split("?")[0]) ?? { id: req.url.split("/")[4], object: "checkout.session", status: "open" };
+    else if (req.url.startsWith("/v1/payment_intents/")) {
+      if (fake.intentsDown) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: { type: "api_error", message: "down" } }));
+        return;
+      }
+      const id = req.url.split("/")[3].split("?")[0];
+      out = { id, object: "payment_intent", status: fake.intents.get(id) ?? "succeeded" };
+    } else if (req.url.startsWith("/v1/refunds")) {
+      const pi = new URL(req.url, "http://x").searchParams.get("payment_intent");
+      out = { object: "list", data: fake.refunds.get(pi) ?? [], has_more: false, url: "/v1/refunds" };
+    }
     else out = { id: `obj_${seq}`, object: "unknown" };
     res.writeHead(200, { "Content-Type": "application/json", "Request-Id": `req_${seq}` });
     res.end(JSON.stringify(out));
@@ -550,6 +568,191 @@ await check("the Stripe webhook refuses an unsigned, forged or replayed-with-ano
     expect(good.status === 200 && ledgerSum() === 30000, "the real event: " + good.text + " " + ledgerSum());
   } finally {
     stripeOff();
+  }
+});
+
+
+// ── Owner's follow-ups (Dec 2026): each failed before its change ────────────
+
+await check("the P&L is one per currency: USD and EUR are never added together, expenses carry their currency, the expenses export names it", async () => {
+  ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "price", 201);
+  ok(await enroll("cS", "s1"), "enrol", 201);
+  ok(await record(20000), "usd 200", 201);
+  ok(await record(7000, { currency: "eur", allowCredit: true }), "eur 70", 201);
+  ok(await call("POST", "/accounting/expenses", "adminA", { description: "Rent", amountCents: 5000 }), "usd expense", 201);
+  ok(await call("POST", "/accounting/expenses", "adminA", { description: "Loyer", amountCents: 3000, currency: "eur" }), "eur expense", 201);
+  expect(one(`select currency from expenses where description = 'Loyer'`) === "eur", "the expense's currency wasn't kept");
+  const bad = await call("POST", "/accounting/expenses", "adminA", { description: "x", amountCents: 1, currency: "xyz" });
+  expect(bad.status === 400, "unknown currency accepted: " + show(bad));
+  const today = new Date().toISOString().slice(0, 10);
+  const pl = ok(await call("GET", `/accounting/summary?from=${today}&to=${today}`, "adminA"), "P&L");
+  const byCur = Object.fromEntries((pl.currencies ?? []).map((c) => [c.currency, c]));
+  expect(byCur.usd && byCur.eur, "no per-currency P&L: " + JSON.stringify(pl).slice(0, 300));
+  expect(byCur.usd.revenueCents === 20000 && byCur.usd.expensesCents === 5000 && byCur.usd.netCents === 15000, "USD " + JSON.stringify(byCur.usd));
+  expect(byCur.eur.revenueCents === 7000 && byCur.eur.expensesCents === 3000 && byCur.eur.netCents === 4000, "EUR " + JSON.stringify(byCur.eur));
+  expect(byCur.usd.revenueByMethod.every((m) => m.amountCents === 20000) && byCur.eur.expensesByCategory.every((c) => c.amountCents === 3000), "methods/categories mixed");
+  expect(pl.currency === "usd" && pl.revenueCents === 20000 && pl.expensesCents === 5000, "top-level figures mix currencies: " + JSON.stringify({ c: pl.currency, r: pl.revenueCents, e: pl.expensesCents }));
+  const months = [...byCur.usd.monthly, ...byCur.eur.monthly];
+  expect(months.length === 2 && byCur.usd.monthly[0].revenueCents === 20000 && byCur.eur.monthly[0].revenueCents === 7000, "monthly mixed " + JSON.stringify(months));
+  const csv = await ctx.callText("GET", `/accounting/export/expenses?from=${today}&to=${today}`, "adminA");
+  expect(/^Category,Description,Currency,Amount,Date/.test(csv.text) && /Loyer,EUR,30\.00/.test(csv.text) && /Rent,USD,50\.00/.test(csv.text), "expenses CSV " + csv.text);
+});
+
+await check("only a student or an applicant starts a tuition charge on their own account; parents, teachers, staff and admins are refused", async () => {
+  const plan = ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "price", 201);
+  sql(`insert into student_applications (school_id, applicant_id, status, kind) values ('${u("sA")}', '${u("appl")}', 'received', 'application'), ('${u("sA")}', '${u("applR")}', 'rejected', 'application')`);
+  const start = (who) => call("POST", "/tuition-payments", who, { tuitionPlanId: plan.id, paymentMethod: "full" });
+  for (const who of ["p1", "tA", "staffA", "adminA", "applR", "pX", "adminB", "sup", "orph"]) {
+    const r = await start(who);
+    expect(r.status === 403, `${who} starts a tuition charge on their own account: ${show(r)}`);
+  }
+  expect(one(`select count(*) from tuition_payments`) === "0", "charges were made: " + one(`select count(*) from tuition_payments`));
+  const st = await start("s3");
+  expect(st.status === 201, "the student: " + show(st));
+  // mm teaches at Beta (working there now) and is a student at Alpha: their own Alpha charge is fine.
+  expect((await start("mm")).status === 201, "a student of Alpha who works at Beta");
+  const ap = await start("appl");
+  expect(ap.status === 201 && one(`select school_id from tuition_payments where student_id = '${u("appl")}'`) === u("sA"), "the applicant: " + show(ap));
+  // ... and can pay it: their own charge, by card.
+  stripeOn();
+  try {
+    ok(await call("POST", `/tuition-payments/${ap.json.id}/checkout-session`, "appl", {}), "applicant checkout");
+  } finally {
+    stripeOff();
+  }
+  // The student's and the parent's payment screens still work.
+  ok(await call("GET", "/tuition-payments/me", "s3"), "student's charges");
+  ok(await call("GET", "/tuition/me/statement", "s3"), "student statement");
+  ok(await enroll("cS", "s1"), "enrol s1", 201);
+  ok(await call("GET", "/tuition/students/s1/statement", "p1"), "parent statement");
+});
+
+await check("no installment below 0.50: plans that would produce one are refused (fixed, one payment, flexible), and a student can't pick the split on an older plan", async () => {
+  const tries = [
+    [{ courseId: "cS", amountCents: 100, currency: "usd", allowFullPayment: false, allowInstallments: true, installmentCount: 3 }, "1.00 in 3"],
+    [{ courseId: "cS", amountCents: 500, currency: "usd", allowFullPayment: true, allowInstallments: true, installmentCount: 12 }, "5.00 in 12"],
+    [{ courseId: "cS", amountCents: 40, currency: "usd", allowFullPayment: true, allowInstallments: false }, "0.40 in one payment"],
+    [{ courseId: "cS", amountCents: 30, currency: "eur", allowFullPayment: true, allowInstallments: true, installmentMode: "flexible" }, "flexible 0.30"],
+  ];
+  for (const [b, what] of tries) {
+    const r = await setPlan(b);
+    expect(r.status === 400 && r.json?.code === "installment_too_small", `${what}: ${show(r)}`);
+  }
+  expect(one(`select count(*) from tuition_plans`) === "0", "a plan was saved");
+  ok(await setPlan({ courseId: "cS", amountCents: 150, currency: "usd", allowFullPayment: false, allowInstallments: true, installmentCount: 3 }), "1.50 in 3 (0.50 each)", 201);
+  ok(await setPlan({ programId: "pF", amountCents: 0, currency: "usd", allowFullPayment: true, allowInstallments: false }), "free", 201);
+  // A plan saved before the rule (written directly): the student can't choose its split.
+  sql(`update tuition_plans set amount_cents = 100, installment_count = 3, allow_full_payment = true where course_id = '${u("cS")}'`);
+  const planId = one(`select id from tuition_plans where course_id = '${u("cS")}'`);
+  const r = await call("POST", "/tuition-payments", "s3", { tuitionPlanId: planId, paymentMethod: "installments" });
+  expect(r.status === 400 && r.json?.code === "installment_too_small", "split of an old plan: " + show(r));
+  ok(await call("POST", "/tuition-payments", "s3", { tuitionPlanId: planId, paymentMethod: "full" }), "paying it all at once still works", 201);
+});
+
+await check("refunds made in Stripe land in the books once each (partial ones too), a failed refund is undone, and the school is told", async () => {
+  const c = await fixedBilled("s1");
+  stripeOn();
+  try {
+    const pi = "pi_refund_me";
+    await webhook({ paymentId: c.id, installmentId: c.inst[0].id, amount: 30000, pi });
+    expect(ledgerSum() === 30000, "card payment");
+    const refunds = () => JSON.parse(one(`select coalesce(json_agg(json_build_object('ref', reference, 'cents', amount_cents, 'void', voided_at is not null, 'src', source, 'pay', payment_id) order by recorded_at), '[]') from tuition_ledger_entries where kind = 'refund'`));
+    sql(`delete from notifications`);
+    // A partial refund (charge.refunded carrying it).
+    const charge = { id: "ch_1", object: "charge", payment_intent: pi, amount: 30000, amount_refunded: 10000, currency: "usd", refunds: { object: "list", data: [{ id: "re_1", object: "refund", amount: 10000, currency: "usd", status: "succeeded", payment_intent: pi }] } };
+    const ev = (type, object, account = "acct_alpha") => sendEvent(object, account, type);
+    expect((await ev("charge.refunded", charge)).status === 200, "event");
+    expect(refunds().length === 1 && refunds()[0].cents === 10000 && refunds()[0].ref === "re_1" && refunds()[0].pay === u(c.id), "partial refund not recorded: " + JSON.stringify(refunds()));
+    // The same refund again, by both event types, 10 deliveries at once: still once.
+    await Promise.all([...Array(5)].flatMap(() => [ev("charge.refunded", charge), ev("refund.created", charge.refunds.data[0])]));
+    expect(refunds().length === 1, "recorded twice: " + JSON.stringify(refunds()));
+    // A second partial refund, pending first, then succeeded, then failed.
+    const re2 = { id: "re_2", object: "refund", amount: 5000, currency: "usd", status: "pending", payment_intent: pi };
+    await ev("refund.created", re2);
+    expect(refunds().length === 1, "a pending refund was recorded");
+    await ev("refund.updated", { ...re2, status: "succeeded" });
+    expect(refunds().length === 2 && refunds()[1].cents === 5000 && !refunds()[1].void, "succeeded refund: " + JSON.stringify(refunds()));
+    await ev("refund.failed", { ...re2, status: "failed" });
+    expect(refunds()[1].void, "a failed refund stayed in the books: " + JSON.stringify(refunds()));
+    // charge.refunded without the list: the refunds are asked from Stripe.
+    fake.refunds.set(pi, [{ id: "re_1", object: "refund", amount: 10000, currency: "usd", status: "succeeded", payment_intent: pi }, { id: "re_3", object: "refund", amount: 2500, currency: "usd", status: "succeeded", payment_intent: pi }]);
+    await ev("charge.refunded", { ...charge, amount_refunded: 12500, refunds: null });
+    expect(refunds().filter((r) => !r.void).map((r) => r.ref).sort().join(",") === "re_1,re_3", "listed refunds: " + JSON.stringify(refunds()));
+    // From another school's account: ignored.
+    await ev("refund.created", { id: "re_beta", object: "refund", amount: 100, currency: "usd", status: "succeeded", payment_intent: pi }, "acct_beta");
+    expect(!refunds().some((r) => r.ref === "re_beta"), "a refund from Beta's account changed Alpha's books");
+    // The books: 300 paid, 125 refunded.
+    const t = usd(await statement());
+    expect(t.refundCents === 12500 && t.outstandingCents === 90000 - 30000 + 12500, "statement " + JSON.stringify(t));
+    const today = new Date().toISOString().slice(0, 10);
+    const pl = ok(await call("GET", `/accounting/summary?from=${today}&to=${today}`, "adminA"), "P&L");
+    expect(pl.refundsCents === 12500 && pl.tuitionRevenueCents === 30000 - 12500, "P&L " + JSON.stringify(pl).slice(0, 300));
+    await ctx.settle(300);
+    const told = JSON.parse(one(`select coalesce(json_agg(json_build_object('t', type, 's', school_id, 'l', link, 'u', user_id)), '[]') from notifications where type like 'tuition_refund%'`));
+    const ok1 = told.filter((x) => x.t === "tuition_refunded");
+    expect(ok1.length === 3 && ok1.every((x) => x.s === u("sA") && x.l.includes(`student=${u("s1")}`)), "refund alerts (re_1, re_2, re_3 once each): " + JSON.stringify(told));
+    expect(told.some((x) => x.t === "tuition_refund_failed"), "no alert for the failed refund");
+    expect(!told.some((x) => x.u === u("adminB")), "Beta told");
+  } finally {
+    stripeOff();
+  }
+});
+
+await check("while a bank debit for a charge is still processing, a second checkout for it is refused; once it fails, paying again works", async () => {
+  const c = await fixedBilled("s1");
+  stripeOn();
+  try {
+    ok(await call("POST", `/tuition-payments/${c.id}/checkout-session`, "s1", { returnTo: "dashboard" }), "first checkout");
+    const s = [...sessions.values()].at(-1);
+    Object.assign(s, { status: "complete", payment_status: "unpaid", payment_intent: "pi_debit" });
+    fake.intents.set("pi_debit", "processing");
+    const again = await call("POST", `/tuition-payments/${c.id}/checkout-session`, "s1", { returnTo: "dashboard" });
+    expect(again.status === 409 && again.json?.code === "payment_pending", "second checkout while the debit is processing: " + show(again));
+    // Stripe can't be asked: refused too, never a second checkout.
+    fake.intentsDown = true;
+    const down = await call("POST", `/tuition-payments/${c.id}/checkout-session`, "s1", { returnTo: "dashboard" });
+    fake.intentsDown = false;
+    expect(down.status === 409, "Stripe unreachable: " + show(down));
+    // The debit failed: a new checkout is fine.
+    fake.intents.set("pi_debit", "requires_payment_method");
+    const retry = ok(await call("POST", `/tuition-payments/${c.id}/checkout-session`, "s1", { returnTo: "dashboard" }), "after the debit failed");
+    expect(/checkout\.stripe\.test/.test(retry.url), "url " + JSON.stringify(retry));
+    // The application fee path refuses the same way.
+    const appId = one(`insert into student_applications (school_id, applicant_id, status, kind, fee_status, fee_amount_cents, fee_currency)
+                       values ('${u("sA")}', '${u("s3")}', 'received', 'application', 'awaiting_payment', 2500, 'usd') returning id`);
+    ok(await call("POST", `/applications/${appId}/fee-checkout`, "s3", {}), "fee checkout");
+    Object.assign([...sessions.values()].at(-1), { status: "complete", payment_status: "unpaid", payment_intent: "pi_fee_debit" });
+    fake.intents.set("pi_fee_debit", "processing");
+    const fee2 = await call("POST", `/applications/${appId}/fee-checkout`, "s3", {});
+    expect(fee2.status === 409 && fee2.json?.code === "payment_pending", "second fee checkout: " + show(fee2));
+  } finally {
+    stripeOff();
+  }
+});
+
+await check("two server instances: Mark paid and starting a charge are claimed in the database, never twice", async () => {
+  // A second, independent copy of the API (its own in-memory locks), like a second server.
+  const mod2 = await import(pathToFileURL(process.env.APP_OUT || path.join(RS_HERE, "out/app.mjs")).href + "?instance=2");
+  const server2 = mod2.app.listen(0);
+  await new Promise((r) => server2.once("listening", r));
+  const base2 = `http://127.0.0.1:${server2.address().port}/api`;
+  let ipN = 0;
+  const callOn = async (b, method, p, who, body) => {
+    const r = await fetch(b + translatePath(p), { method, headers: { Authorization: `Bearer ${tokenFor(who)}`, "Content-Type": "application/json", "X-Forwarded-For": `10.88.0.${++ipN % 250}` }, body: body ? JSON.stringify(toDb(body)) : undefined });
+    return { status: r.status, json: await r.json().catch(() => null) };
+  };
+  try {
+    const c = await fixedBilled("s1");
+    const rs = await Promise.all([...Array(8)].map((_, i) => callOn(i % 2 ? base2 : base, "POST", `/tuition-payments/${c.id}/simulate-pay`, "adminA", {})));
+    const okN = rs.filter((r) => r.status === 200).length;
+    expect(ledgerSum() === okN * 30000 && ledgerSum() <= 90000 && usd(await statement()).creditCents === 0, `8 clicks on two servers: ${okN} accepted, ${ledgerSum()} recorded: ${rs.map((r) => r.status)}`);
+    expect(charges("s1")[0].inst.filter((i) => i.status === "paid").length === okN, "installments paid vs accepted");
+    const plan = ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: true, installmentCount: 4 }), "price", 201);
+    const starts = await Promise.all([...Array(10)].map((_, i) => callOn(i % 2 ? base2 : base, "POST", "/tuition-payments", "s3", { tuitionPlanId: plan.id, paymentMethod: "installments" })));
+    expect(starts.every((r) => r.status < 300) && new Set(starts.map((r) => r.json?.id)).size === 1, "starts: " + starts.map((r) => `${r.status}:${r.json?.id ?? r.json?.error}`).join(" "));
+    expect(charges("s3").length === 1 && charges("s3")[0].inst.length === 4, "charges " + JSON.stringify(charges("s3")));
+  } finally {
+    server2.close();
   }
 });
 

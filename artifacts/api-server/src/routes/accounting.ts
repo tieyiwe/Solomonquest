@@ -7,6 +7,7 @@ import { buildBalanceRows } from "../lib/tuitionBalances";
 import { sendReminders } from "../lib/tuitionReminders";
 import { isCalendarDate, MAX_MONEY_CENTS, METHOD_LABEL, toCsvCell, type PaymentMethod } from "../lib/tuitionLedgerCore";
 import { logger } from "../lib/logger";
+import { isSupportedCurrency } from "../lib/admissions";
 
 const router: IRouter = Router();
 
@@ -67,6 +68,11 @@ function cleanExpense(body: unknown, partial: boolean): { ok: true; value: Recor
       return { ok: false, error: "amountCents must be a whole number of cents from 0 to 10,000,000.00", field: "amountCents" };
     }
     out.amount_cents = n;
+  }
+  // Each expense is in one currency (the P&L is per currency); default USD as the column does.
+  if (b.currency !== undefined && b.currency !== null && b.currency !== "") {
+    if (!isSupportedCurrency(b.currency)) return { ok: false, error: "Unsupported currency", field: "currency" };
+    out.currency = (b.currency as string).toLowerCase();
   }
   if (b.expenseDate !== undefined && b.expenseDate !== null && b.expenseDate !== "") {
     if (!isCalendarDate(b.expenseDate)) return { ok: false, error: "expenseDate must be a date (YYYY-MM-DD)", field: "expenseDate" };
@@ -205,142 +211,169 @@ router.delete("/accounting/expenses/:id", requireAuth, async (req: Authenticated
 });
 
 // ─── P&L SUMMARY ────────────────────────────────────────────────────────────
-// Revenue = sum of paid tuition_installments within range (timestamped by
-// paid_at, so it reflects actual cash received, not when the plan/payment
-// was created). Expenses = sum of expenses within range by expense_date.
+// Cash basis, ONE P&L PER CURRENCY: tuition revenue from the ledger (payments
+// minus refunds by the date received, voids excluded; before tuition-ledger.sql,
+// the paid installments), paid application fees by the day they were paid,
+// and expenses by expense_date, each in its own currency. Adding cents of
+// different currencies together (and showing them all as "$") made the
+// figures meaningless for a school billing in more than one.
+//
+// `currencies` lists each currency's P&L (the one with the most activity
+// first). The top-level figures are that first currency's, with `currency`
+// naming it, so older readers keep working for a one-currency school.
+interface CurrencyPL {
+  currency: string;
+  revenueCents: number;
+  expensesCents: number;
+  netCents: number;
+  tuitionRevenueCents: number;
+  applicationFeesCents: number;
+  revenueByCategory: { category: string; amountCents: number }[];
+  tuitionCollectedCents: number;
+  refundsCents: number;
+  discountsCents: number;
+  revenueByMethod: { method: string; label: string; amountCents: number }[];
+  expensesByCategory: { category: string; amountCents: number }[];
+  monthly: { month: string; revenueCents: number; expensesCents: number; netCents: number }[];
+}
+
 router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   if (!requireAccountingAccess(req, res)) return;
   const { from, to } = parseRange(req);
   const schoolId = req.schoolId ?? "";
-
-  const toExclusive = new Date(to);
-  toExclusive.setDate(toExclusive.getDate() + 1);
+  const toExclusive = new Date(`${to}T00:00:00Z`);
+  toExclusive.setUTCDate(toExclusive.getUTCDate() + 1);
+  const toExcl = toExclusive.toISOString().slice(0, 10) + "T00:00:00.000Z";
 
   const [paidInstallmentsRes, expensesRes] = await Promise.all([
     supabaseAdmin
       .from("tuition_installments")
-      .select("amount_cents, paid_at, payment_id, tuition_payments!inner(school_id)")
+      .select("amount_cents, paid_at, payment_id, tuition_payments!inner(school_id, currency)")
       .eq("status", "paid")
       .eq("tuition_payments.school_id", schoolId)
       .gte("paid_at", `${from}T00:00:00.000Z`)
-      .lt("paid_at", toExclusive.toISOString().slice(0, 10) + "T00:00:00.000Z"),
-    supabaseAdmin.from("expenses").select("amount_cents, category, expense_date").eq("school_id", schoolId).gte("expense_date", from).lte("expense_date", to),
+      .lt("paid_at", toExcl),
+    supabaseAdmin.from("expenses").select("amount_cents, currency, category, expense_date").eq("school_id", schoolId).gte("expense_date", from).lte("expense_date", to),
   ]);
-
-  if (paidInstallmentsRes.error) {
-    logger.error({ err: paidInstallmentsRes.error }, "accounting: query failed");
-    res.status(500).json({ error: "Could not load the figures. Try again in a moment." });
-    return;
-  }
-  if (expensesRes.error) {
-    logger.error({ err: expensesRes.error }, "accounting: query failed");
+  if (paidInstallmentsRes.error || expensesRes.error) {
+    logger.error({ err: paidInstallmentsRes.error ?? expensesRes.error }, "accounting: query failed");
     res.status(500).json({ error: "Could not load the figures. Try again in a moment." });
     return;
   }
 
-  // Paid application fees (admissions-pricing.sql), by the day they were
-  // paid. A database without that migration simply has none.
-  // What a stand-alone course enrollment cost to enroll (standalone-enrollment.sql)
-  // is tuition, recorded in the ledger below: it isn't an application fee.
-  const paidFeeRows = async (cols: string) => {
+  // Paid application fees (admissions-pricing.sql). What a stand-alone course
+  // enrollment cost (standalone-enrollment.sql) is tuition, in the ledger.
+  const feeRows = async (): Promise<Record<string, unknown>[]> => {
     const q = (c: string) =>
-      supabaseAdmin
-        .from("student_applications")
-        .select(c)
-        .eq("school_id", schoolId)
-        .eq("fee_status", "paid")
-        .gte("fee_paid_at", `${from}T00:00:00.000Z`)
-        .lt("fee_paid_at", toExclusive.toISOString().slice(0, 10) + "T00:00:00.000Z");
-    const withKind = await q(`${cols}, kind`);
-    if (!withKind.error) return { data: ((withKind.data ?? []) as unknown as Record<string, unknown>[]).filter((r) => r.kind !== "enrollment"), error: null };
-    const plain = await q(cols);
-    return { data: (plain.data ?? []) as unknown as Record<string, unknown>[], error: plain.error };
+      supabaseAdmin.from("student_applications").select(c).eq("school_id", schoolId).eq("fee_status", "paid").gte("fee_paid_at", `${from}T00:00:00.000Z`).lt("fee_paid_at", toExcl);
+    for (const cols of ["fee_amount_cents, fee_currency, fee_paid_at, fee_payment_method, kind", "fee_amount_cents, fee_currency, fee_paid_at, kind", "fee_amount_cents, fee_currency, fee_paid_at"]) {
+      const r = await q(cols);
+      if (!r.error) return ((r.data ?? []) as unknown as Record<string, unknown>[]).filter((x) => x.kind !== "enrollment");
+    }
+    return [];
   };
-  const feesRes = await paidFeeRows("fee_amount_cents, fee_paid_at");
-  const paidFees = feesRes.error ? [] : ((feesRes.data ?? []) as unknown as { fee_amount_cents: number | null; fee_paid_at: string }[]);
-  const applicationFeesCents = paidFees.reduce((sum, f) => sum + (f.fee_amount_cents ?? 0), 0);
+  const paidFees = await feeRows();
 
-  // Tuition revenue comes from the ledger (payments minus refunds, by the
-  // date received, voids excluded). Before tuition-ledger.sql is run, fall
-  // back to the paid installments queried above.
   const ledgerRevenue = await tuitionRevenueForRange(schoolId, from, to).catch(() => null);
-  const revenueRows: { amount_cents: number; paid_at: string }[] = ledgerRevenue
-    ? ledgerRevenue.rows.map((r) => ({ amount_cents: r.amountCents, paid_at: r.date }))
-    : ((paidInstallmentsRes.data ?? []) as Record<string, unknown>[]).map((r) => ({ amount_cents: r.amount_cents as number, paid_at: r.paid_at as string }));
-  const tuitionRevenueCents = revenueRows.reduce((sum, r) => sum + r.amount_cents, 0);
+  const ledgerEntries = ledgerRevenue ? await ledgerEntriesInRange(schoolId, from, to).catch(() => null) : null;
 
-  // Revenue by how it was paid (cash basis, refunds subtracted from their
-  // method): tuition from the ledger, application fees by fee_payment_method
-  // (zelle-payments.sql; a fee paid before it, or by card, counts as "online").
-  const byMethod = new Map<string, number>();
-  const addMethod = (m: string | null | undefined, cents: number) => byMethod.set(m || "other", (byMethod.get(m || "other") ?? 0) + cents);
+  const norm = (c: unknown) => String(c || "usd").toLowerCase();
+  const by = new Map<string, CurrencyPL>();
+  const pl = (cur: unknown): CurrencyPL => {
+    const c = norm(cur);
+    let v = by.get(c);
+    if (!v) {
+      v = { currency: c, revenueCents: 0, expensesCents: 0, netCents: 0, tuitionRevenueCents: 0, applicationFeesCents: 0, revenueByCategory: [], tuitionCollectedCents: 0, refundsCents: 0, discountsCents: 0, revenueByMethod: [], expensesByCategory: [], monthly: [] };
+      by.set(c, v);
+    }
+    return v;
+  };
+  const methods = new Map<string, Map<string, number>>();
+  const cats = new Map<string, Map<string, number>>();
+  const months = new Map<string, Map<string, { revenueCents: number; expensesCents: number }>>();
+  const bump = (m: Map<string, Map<string, number>>, cur: string, key: string, cents: number) => {
+    const inner = m.get(cur) ?? new Map<string, number>();
+    inner.set(key, (inner.get(key) ?? 0) + cents);
+    m.set(cur, inner);
+  };
+  const month = (cur: string, day: string, rev: number, exp: number) => {
+    const inner = months.get(cur) ?? new Map();
+    const k = day.slice(0, 7);
+    const e = inner.get(k) ?? { revenueCents: 0, expensesCents: 0 };
+    e.revenueCents += rev;
+    e.expensesCents += exp;
+    inner.set(k, e);
+    months.set(cur, inner);
+  };
+
+  // Tuition.
   if (ledgerRevenue) {
-    const entries = await ledgerEntriesInRange(schoolId, from, to).catch(() => null);
-    for (const e of entries ?? []) {
-      if (e.voided_at || (e.kind !== "payment" && e.kind !== "refund")) continue;
-      addMethod(e.method, e.kind === "refund" ? -Math.abs(e.amount_cents) : e.amount_cents);
+    for (const r of ledgerRevenue.rows) {
+      const p = pl(r.currency);
+      p.tuitionRevenueCents += r.amountCents;
+      month(p.currency, r.date, r.amountCents, 0);
+    }
+    for (const e of ledgerEntries ?? []) {
+      if (e.voided_at) continue;
+      const p = pl(e.currency);
+      if (e.kind === "payment") p.tuitionCollectedCents += e.amount_cents;
+      else if (e.kind === "refund") p.refundsCents += Math.abs(e.amount_cents);
+      else if (e.kind === "discount" || e.kind === "waiver" || (e.kind === "adjustment" && e.amount_cents > 0)) p.discountsCents += e.amount_cents;
+      if (e.kind === "payment" || e.kind === "refund") bump(methods, p.currency, e.method || "other", e.kind === "refund" ? -Math.abs(e.amount_cents) : e.amount_cents);
+    }
+  } else {
+    for (const r of (paidInstallmentsRes.data ?? []) as Record<string, unknown>[]) {
+      const tp = r.tuition_payments as { currency?: string } | { currency?: string }[] | null;
+      const p = pl(Array.isArray(tp) ? tp[0]?.currency : tp?.currency);
+      const cents = r.amount_cents as number;
+      p.tuitionRevenueCents += cents;
+      p.tuitionCollectedCents += cents;
+      month(p.currency, r.paid_at as string, cents, 0);
     }
   }
-  if (paidFees.length) {
-    const feeMethods = await paidFeeRows("fee_amount_cents, fee_payment_method");
-    const list = feeMethods.error ? paidFees.map((f) => ({ fee_amount_cents: f.fee_amount_cents, fee_payment_method: null })) : feeMethods.data ?? [];
-    for (const f of list) addMethod((f.fee_payment_method as string | null) === "zelle" ? "zelle" : "online", (f.fee_amount_cents as number | null) ?? 0);
-  }
-  const revenueCents = tuitionRevenueCents + applicationFeesCents;
-  const expensesCents = (expensesRes.data ?? []).reduce((sum, r) => sum + (r.amount_cents as number), 0);
-
-  const expensesByCategory = new Map<string, number>();
-  for (const e of expensesRes.data ?? []) {
-    const key = (e.category as string) || "other";
-    expensesByCategory.set(key, (expensesByCategory.get(key) ?? 0) + (e.amount_cents as number));
-  }
-
-  // Monthly breakdown for a simple trend chart.
-  const monthly = new Map<string, { revenueCents: number; expensesCents: number }>();
-  for (const r of revenueRows) {
-    const key = r.paid_at.slice(0, 7);
-    const entry = monthly.get(key) ?? { revenueCents: 0, expensesCents: 0 };
-    entry.revenueCents += r.amount_cents;
-    monthly.set(key, entry);
-  }
+  // Application fees (a fee paid before zelle-payments.sql, or by card, counts as "online").
   for (const f of paidFees) {
-    const key = f.fee_paid_at.slice(0, 7);
-    const entry = monthly.get(key) ?? { revenueCents: 0, expensesCents: 0 };
-    entry.revenueCents += f.fee_amount_cents ?? 0;
-    monthly.set(key, entry);
+    const p = pl(f.fee_currency);
+    const cents = (f.fee_amount_cents as number | null) ?? 0;
+    p.applicationFeesCents += cents;
+    bump(methods, p.currency, f.fee_payment_method === "zelle" ? "zelle" : "online", cents);
+    month(p.currency, f.fee_paid_at as string, cents, 0);
   }
+  // Expenses.
   for (const e of expensesRes.data ?? []) {
-    const key = (e.expense_date as string).slice(0, 7);
-    const entry = monthly.get(key) ?? { revenueCents: 0, expensesCents: 0 };
-    entry.expensesCents += e.amount_cents as number;
-    monthly.set(key, entry);
+    const p = pl(e.currency);
+    const cents = e.amount_cents as number;
+    p.expensesCents += cents;
+    bump(cats, p.currency, (e.category as string) || "other", cents);
+    month(p.currency, e.expense_date as string, 0, cents);
   }
+
+  const currencies = Array.from(by.values()).map((p) => {
+    p.revenueCents = p.tuitionRevenueCents + p.applicationFeesCents;
+    p.netCents = p.revenueCents - p.expensesCents;
+    p.revenueByCategory = [
+      { category: "Tuition", amountCents: p.tuitionRevenueCents },
+      { category: "Application fees", amountCents: p.applicationFeesCents },
+    ];
+    p.revenueByMethod = Array.from(methods.get(p.currency) ?? new Map<string, number>())
+      .filter(([, cents]) => cents !== 0)
+      .map(([method, amountCents]) => ({ method, label: METHOD_LABEL[method as PaymentMethod] ?? method, amountCents }))
+      .sort((a, b) => b.amountCents - a.amountCents);
+    p.expensesByCategory = Array.from(cats.get(p.currency) ?? new Map<string, number>(), ([category, amountCents]) => ({ category, amountCents }));
+    p.monthly = Array.from(months.get(p.currency) ?? new Map(), ([m, v]: [string, { revenueCents: number; expensesCents: number }]) => ({ month: m, ...v, netCents: v.revenueCents - v.expensesCents }))
+      .sort((a, b) => a.month.localeCompare(b.month));
+    return p;
+  });
+  const activity = (p: CurrencyPL) => Math.abs(p.revenueCents) + p.expensesCents + p.tuitionCollectedCents + p.discountsCents;
+  currencies.sort((a, b) => activity(b) - activity(a) || a.currency.localeCompare(b.currency));
+  const first = currencies[0] ?? pl("usd");
 
   res.json({
     from,
     to,
-    revenueCents,
-    expensesCents,
-    netCents: revenueCents - expensesCents,
-    tuitionRevenueCents,
-    applicationFeesCents,
-    revenueByCategory: [
-      { category: "Tuition", amountCents: tuitionRevenueCents },
-      { category: "Application fees", amountCents: applicationFeesCents },
-    ],
-    // Tuition breakdown: tuitionRevenueCents = tuitionCollectedCents - refundsCents.
-    tuitionCollectedCents: ledgerRevenue ? ledgerRevenue.grossCents : tuitionRevenueCents,
-    refundsCents: ledgerRevenue ? ledgerRevenue.refundsCents : 0,
-    discountsCents: ledgerRevenue ? ledgerRevenue.discountsCents : 0,
+    ...first,
     revenueSource: ledgerRevenue ? "ledger" : "installments",
-    revenueByMethod: Array.from(byMethod.entries())
-      .filter(([, cents]) => cents !== 0)
-      .map(([method, amountCents]) => ({ method, label: METHOD_LABEL[method as PaymentMethod] ?? method, amountCents }))
-      .sort((a, b) => b.amountCents - a.amountCents),
-    expensesByCategory: Array.from(expensesByCategory.entries()).map(([category, amountCents]) => ({ category, amountCents })),
-    monthly: Array.from(monthly.entries())
-      .map(([month, v]) => ({ month, ...v, netCents: v.revenueCents - v.expensesCents }))
-      .sort((a, b) => a.month.localeCompare(b.month)),
+    currencies,
   });
 });
 
@@ -435,7 +468,7 @@ router.get("/accounting/export/expenses", requireAuth, async (req: Authenticated
 
   const { data, error } = await supabaseAdmin
     .from("expenses")
-    .select("category, description, amount_cents, expense_date")
+    .select("category, description, amount_cents, currency, expense_date")
     .eq("school_id", req.schoolId ?? "")
     .gte("expense_date", from)
     .lte("expense_date", to)
@@ -447,9 +480,9 @@ router.get("/accounting/export/expenses", requireAuth, async (req: Authenticated
     return;
   }
 
-  const rows: (string | number | null)[][] = [["Category", "Description", "Amount", "Date"]];
+  const rows: (string | number | null)[][] = [["Category", "Description", "Currency", "Amount", "Date"]];
   for (const e of data ?? []) {
-    rows.push([e.category as string, e.description as string, ((e.amount_cents as number) / 100).toFixed(2), e.expense_date as string]);
+    rows.push([e.category as string, e.description as string, String(e.currency || "usd").toUpperCase(), ((e.amount_cents as number) / 100).toFixed(2), e.expense_date as string]);
   }
 
   res.setHeader("Content-Type", "text/csv");

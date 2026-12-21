@@ -2,7 +2,8 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { getStripe, isStripeConfigured } from "../lib/stripe";
-import { requireSchoolFeature } from "../lib/featureFlags";
+import { isFeatureEnabled, requireSchoolFeature } from "../lib/featureFlags";
+import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
 import { buildFlexibleInstallmentRow, buildInstallmentRows, isFlexiblePlan } from "../lib/programTuition";
 import { isSupportedCurrency } from "../lib/admissions";
 import { recordInstallmentPayment, remainingForInstallment } from "../lib/tuitionLedgerHooks";
@@ -18,6 +19,8 @@ const router: IRouter = Router();
 // to pass here too, although no teacher screen uses these routes: a teacher
 // could change their school's prices, list every student's tuition, and mark
 // a student's tuition paid (a manual payment in the books).
+const isPlatformStaff = (role: string | null | undefined) => role === "super_admin" || role === "platform_supervisor";
+
 function canManageTuition(role: string | undefined): boolean {
   return role === "admin" || role === "super_admin";
 }
@@ -26,6 +29,29 @@ function canManageTuition(role: string | undefined): boolean {
 const MAX_INSTALLMENTS = 120;
 /** Smallest card payment toward a flexible balance (or the rest, when less is left). */
 const MIN_FLEXIBLE_CARD_CENTS = 100;
+/**
+ * Smallest installment a plan may produce (Stripe's card minimum is about
+ * 0.50 in every supported currency). A plan of 1.00 in 3, or 5.00 in 120,
+ * made installments nobody could pay by card.
+ */
+export const MIN_INSTALLMENT_CENTS = 50;
+
+/** The smallest installment a priced plan would bill (0 for a free plan). */
+function smallestInstallment(amountCents: number, opts: { flexible: boolean; allowFull: boolean; allowInstallments: boolean; count: number }): number {
+  if (amountCents <= 0) return 0;
+  if (!opts.flexible && opts.allowInstallments) return Math.floor(amountCents / Math.max(2, opts.count));
+  return amountCents;
+}
+
+function tooSmallError(amountCents: number, count: number | null) {
+  return {
+    code: "installment_too_small",
+    minCents: MIN_INSTALLMENT_CENTS,
+    error: count
+      ? `Each installment would be less than 0.50 (${amountCents / 100} in ${count}). Use fewer installments or a higher price.`
+      : "A price must be at least 0.50.",
+  };
+}
 
 /**
  * The live program a course belongs to (same school, not being deleted), or
@@ -227,6 +253,15 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
     res.status(404).json({ error: courseId ? "Course not found" : "Program not found" });
     return;
   }
+  // No installment below 0.50 (fixed: the even split; flexible or one payment: the whole price).
+  {
+    const count = allowInstallments && !flexible ? Math.max(2, (installmentCount as number | undefined) ?? 2) : 1;
+    const least = smallestInstallment(amountCents, { flexible, allowFull: !!allowFullPayment, allowInstallments: !!allowInstallments, count });
+    if (amountCents > 0 && least < MIN_INSTALLMENT_CENTS) {
+      res.status(400).json(tooSmallError(amountCents, count > 1 ? count : null));
+      return;
+    }
+  }
 
   // School > program > course: a price saved on a course inside a program is
   // kept (as it always was) but never charged: enrolment bills the program
@@ -320,7 +355,7 @@ function mapPayment(p: Record<string, unknown>, installments: Record<string, unk
 // Not enforced anywhere yet (doesn't gate enrollment/applications) -- this
 // only records intent so the flow can be tested end-to-end before a real
 // payment processor and the "must pay to enroll" condition are turned on.
-router.post("/tuition-payments", requireAuth, requireSchoolFeature("tuition"), async (req: AuthenticatedRequest, res): Promise<void> => {
+router.post("/tuition-payments", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const { tuitionPlanId, paymentMethod } = req.body as { tuitionPlanId?: string; paymentMethod?: "full" | "installments" | "flexible" };
 
   if (!tuitionPlanId || (paymentMethod !== "full" && paymentMethod !== "installments" && paymentMethod !== "flexible")) {
@@ -342,8 +377,35 @@ router.post("/tuition-payments", requireAuth, requireSchoolFeature("tuition"), a
   // tuition_payments row scoped to that school with themselves as the
   // student — cross-tenant data pollution (and, once Stripe is wired up,
   // a real charge tied to someone else's tuition plan).
-  if (plan.school_id !== req.schoolId) {
-    res.status(403).json({ error: "This tuition plan does not belong to your school" });
+  // Only a student of the school, or an applicant to it, starts a charge on
+  // their own account. A parent, teacher, staff member or admin clicking Pay
+  // on the apply page used to put a tuition debt on their own account.
+  const callerRole = await schoolRoleOf(req.userId, plan.school_id as string).catch(() => undefined);
+  if (callerRole === undefined) {
+    tenantLookupFailed(res);
+    return;
+  }
+  let applicant = false;
+  if (!callerRole && !isPlatformStaff(req.userRole)) {
+    const { data: apps } = await supabaseAdmin
+      .from("student_applications")
+      .select("id")
+      .eq("school_id", plan.school_id as string)
+      .eq("applicant_id", req.userId ?? "")
+      .neq("status", "rejected")
+      .limit(1);
+    applicant = (apps ?? []).length > 0;
+  }
+  if (callerRole !== "student" && !applicant) {
+    res.status(403).json({
+      code: callerRole || isPlatformStaff(req.userRole) ? "not_a_student" : "not_your_school",
+      error: callerRole || isPlatformStaff(req.userRole) ? "Only a student (or an applicant) can start a tuition payment." : "This tuition plan does not belong to your school",
+    });
+    return;
+  }
+  // The plan's school, whichever school the caller is working in (an applicant may have none yet).
+  if (!(await isFeatureEnabled(plan.school_id as string, "tuition"))) {
+    res.status(403).json({ error: "This feature has been turned off for this school by the platform administrator." });
     return;
   }
   // A course inside a program is billed the program's tuition: a price left
@@ -370,6 +432,11 @@ router.post("/tuition-payments", requireAuth, requireSchoolFeature("tuition"), a
 
   const method = flexible ? "flexible" : paymentMethod;
   const installmentCount = method === "installments" ? plan.installment_count : 1;
+  // A plan saved before the 0.50 rule: refuse the split rather than bill installments nobody can pay by card.
+  if (method === "installments" && (plan.amount_cents as number) > 0 && Math.floor((plan.amount_cents as number) / Math.max(2, installmentCount as number)) < MIN_INSTALLMENT_CENTS) {
+    res.status(400).json(tooSmallError(plan.amount_cents as number, installmentCount as number));
+    return;
+  }
 
   // Idempotent per (student, plan): the apply page only remembers the
   // payment it created in React state, so a reload (which is exactly what
@@ -512,24 +579,37 @@ router.post(
     // each found the same unpaid installment and each recorded it, so the
     // student was credited the installment several times over.
     const outcome = await inTurn(`tuition:${id}`, async (): Promise<{ status: number; error: string } | { updatedPayment: Record<string, unknown> }> => {
-      const { data: installments, error: instError } = await supabaseAdmin
-        .from("tuition_installments")
-        .select("*")
-        .eq("payment_id", id)
-        .order("installment_number", { ascending: true });
-      if (instError) {
-        logger.error({ err: instError }, "simulate-pay: installments lookup failed");
-        return { status: 500, error: "Could not load this payment." };
+      // Claim the installment in the database (a conditional update), so two
+      // clicks on two server instances can't both record it: the loser
+      // looks again and takes the next one, or finds nothing left.
+      let installments: Record<string, unknown>[] = [];
+      let nextUnpaid: Record<string, unknown> | undefined;
+      for (let attempt = 0; attempt < 5 && !nextUnpaid; attempt++) {
+        const { data, error: instError } = await supabaseAdmin
+          .from("tuition_installments")
+          .select("*")
+          .eq("payment_id", id)
+          .order("installment_number", { ascending: true });
+        if (instError) {
+          logger.error({ err: instError }, "simulate-pay: installments lookup failed");
+          return { status: 500, error: "Could not load this payment." };
+        }
+        installments = (data ?? []) as Record<string, unknown>[];
+        const candidate = installments.find((i) => i.status !== "paid");
+        if (!candidate) return { status: 400, error: "Already fully paid" };
+        const { data: claimed } = await supabaseAdmin
+          .from("tuition_installments")
+          .update({ status: "paid", paid_at: new Date().toISOString() })
+          .eq("id", candidate.id as string)
+          .neq("status", "paid")
+          .select("id")
+          .maybeSingle();
+        if (claimed) nextUnpaid = candidate;
       }
-      const nextUnpaid = (installments ?? []).find((i) => i.status !== "paid");
-      if (!nextUnpaid) return { status: 400, error: "Already fully paid" };
+      if (!nextUnpaid) return { status: 409, error: "This payment was just changed by someone else. Refresh to see it." };
+      const claimedInst = nextUnpaid;
 
-      await supabaseAdmin
-        .from("tuition_installments")
-        .update({ status: "paid", paid_at: new Date().toISOString() })
-        .eq("id", nextUnpaid.id);
-
-      const allPaid = (installments ?? []).every((i) => i.id === nextUnpaid.id || i.status === "paid");
+      const allPaid = (installments ?? []).every((i) => i.id === claimedInst.id || i.status === "paid");
       const { data: updatedPayment, error: updateError } = await supabaseAdmin
         .from("tuition_payments")
         .update({ status: allPaid ? "paid" : "partial", updated_at: new Date().toISOString() })
@@ -548,7 +628,7 @@ router.post(
         schoolId: payment.school_id as string,
         studentId: payment.student_id as string,
         paymentId: payment.id as string,
-        installmentId: nextUnpaid.id as string,
+        installmentId: claimedInst.id as string,
         currency: payment.currency as string,
         source: isSchoolStaff && !isOwnPayment ? "manual" : "simulated",
         method: "other",
@@ -753,6 +833,8 @@ router.post(
         res.status(made.code === "nothing_due" ? 400 : 409).json(
           made.code === "nothing_due"
             ? { code: "nothing_due", error: "That's more than is still owed now. Refresh to see the balance." }
+            : made.code === "payment_pending"
+            ? { code: "payment_pending", error: "A bank payment for this is still being processed (this can take a few days). You can pay again only if it fails." }
             : { code: "payment_processing", error: "A card payment for this is already going through. Refresh this page in a minute." }
         );
         return;

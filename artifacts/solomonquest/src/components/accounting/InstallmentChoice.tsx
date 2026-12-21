@@ -1,6 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { t } from "@/i18n";
+import { installmentProblem } from "@/lib/paymentErrors";
 
 /**
  * How a price's installments work, shown under "Allow installments" in every
@@ -26,6 +27,8 @@ export function InstallmentChoice({
   onCountChange,
   dueDate,
   onDueDateChange,
+  amountCents,
+  currency,
 }: {
   idPrefix: string;
   mode: InstallmentMode;
@@ -34,7 +37,11 @@ export function InstallmentChoice({
   onCountChange: (v: string) => void;
   dueDate: string;
   onDueDateChange: (v: string) => void;
+  /** The price being set: shows, as the count is chosen, when an installment would be below 0.50. */
+  amountCents?: number | null;
+  currency?: string;
 }) {
+  const tooSmall = mode === "fixed" ? installmentProblem(amountCents, { flexible: false, allowInstallments: true, count, currency }) : null;
   const options: { v: InstallmentMode; label: string; hint: string }[] = [
     { v: "fixed", label: t("accounting.fees.modeFixed"), hint: t("accounting.fees.modeFixedHint") },
     { v: "flexible", label: t("accounting.fees.modeFlexible"), hint: t("accounting.fees.modeFlexibleHint") },
@@ -68,7 +75,14 @@ export function InstallmentChoice({
             value={count}
             onChange={(e) => onCountChange(e.target.value)}
             className="max-w-[120px]"
+            aria-invalid={tooSmall ? true : undefined}
+            aria-describedby={tooSmall ? `${idPrefix}-count-small` : undefined}
           />
+          {tooSmall && (
+            <p id={`${idPrefix}-count-small`} className="text-xs text-destructive" role="alert" data-testid="installment-too-small">
+              {tooSmall}
+            </p>
+          )}
         </div>
       ) : (
         <div className="space-y-1.5">

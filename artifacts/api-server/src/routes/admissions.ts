@@ -587,6 +587,8 @@ async function startFeeCheckout(app: Record<string, unknown>, res: Response, url
       res.status(made.code === "nothing_due" ? 400 : 409).json(
         made.code === "nothing_due"
           ? { error: "This is already paid." }
+          : made.code === "payment_pending"
+          ? { code: "payment_pending", error: "A bank payment for this is still being processed (this can take a few days). You can pay again only if it fails." }
           : { code: "payment_processing", error: "A payment for this is already going through. Refresh this page in a minute." }
       );
       return;

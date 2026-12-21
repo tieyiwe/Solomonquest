@@ -675,6 +675,14 @@
       "title": "New application to {{school}}",
       "body": "{{name}} applied to {{what}} at {{school}}. Open the application in Admissions to review it.",
       "body_general": "{{name}} applied to {{school}}. Open the application in Admissions to review it."
+    },
+    "tuition_refunded": {
+      "title": "Refunded in Stripe: {{amount}}",
+      "body": "A refund of {{amount}} to {{name}} was made in Stripe (reference {{reference}}). It is now in the tuition books as a refund, so their balance includes it again."
+    },
+    "tuition_refund_failed": {
+      "title": "Stripe refund failed: {{amount}}",
+      "body": "The refund of {{amount}} to {{name}} failed in Stripe (reference {{reference}}). It has been taken out of the tuition books again."
     }
   },
   "zelle": {
