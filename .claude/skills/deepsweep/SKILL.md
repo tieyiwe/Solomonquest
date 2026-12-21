@@ -223,6 +223,8 @@ For every role, on desktop (1280px) and phone (390px), in English and at least o
 
 ## 6. Work method
 
+- **Model.** Run every sweep helper on Fable (`model: "fable"` in the Agent tool), at full depth. Real schools and people use this platform: hold nothing back.
+
 - **Split the work.** Give independent areas to parallel helpers, each in its own worktree with its own database and ports. Merge their work, then rerun everything on the merged code myself.
 - **Don't damage the environment.** Never change shared databases. Stop the servers you start, and avoid broad `pkill` commands.
 - **Distrust what comes back.** Re-check surprising results, and every helper's claims, before reporting them.

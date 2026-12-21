@@ -277,7 +277,7 @@ export function PublicLayout({
         )}
       </header>
 
-      <main id="main" className="flex flex-1 flex-col">
+      <main id="main" className="sq-public flex flex-1 flex-col">
         {children}
       </main>
 
