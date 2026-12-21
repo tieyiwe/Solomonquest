@@ -18,6 +18,30 @@ function assertOwnSchool(req: AuthenticatedRequest, schoolIdParam: string | stri
   return schoolId;
 }
 
+// The question types the Settings page offers and the apply page draws
+// (application-form-types.sql lets the database store them all).
+const FIELD_TYPES = ["text", "paragraph", "dropdown", "checkbox", "date", "file", "number"];
+const MAX_FIELDS = 100;
+const MAX_OPTIONS = 100;
+
+/** What's wrong with a field's sent values (only those present), or null. */
+function fieldProblem(b: Record<string, unknown>, creating: boolean): string | null {
+  if (creating || b.label !== undefined) {
+    if (typeof b.label !== "string" || !b.label.trim() || b.label.length > 500) return "Each question needs a label of at most 500 characters";
+  }
+  if (creating || b.fieldType !== undefined) {
+    if (typeof b.fieldType !== "string" || !FIELD_TYPES.includes(b.fieldType)) return "Unknown question type";
+  }
+  if (b.isRequired !== undefined && typeof b.isRequired !== "boolean") return "isRequired must be true or false";
+  if (b.options !== undefined && b.options !== null) {
+    if (!Array.isArray(b.options) || b.options.length > MAX_OPTIONS || b.options.some((o) => typeof o !== "string" || o.length > 200)) {
+      return `A question can have at most ${MAX_OPTIONS} choices of at most 200 characters`;
+    }
+  }
+  if (b.sortOrder !== undefined && b.sortOrder !== null && !Number.isInteger(b.sortOrder)) return "sortOrder must be a whole number";
+  return null;
+}
+
 // ─── GET /schools/:schoolId/application-form ─────────────────────────────────
 // Public: get form fields for a school ordered by sort_order
 router.get(
@@ -65,8 +89,17 @@ router.post(
 
     const { label, fieldType, isRequired, options, sortOrder } = req.body;
 
-    if (!label || !fieldType) {
-      res.status(400).json({ error: "label and fieldType are required" });
+    const problem = fieldProblem(req.body ?? {}, true);
+    if (problem) {
+      res.status(400).json({ error: problem });
+      return;
+    }
+    const { count: existing } = await supabaseAdmin
+      .from("application_form_fields")
+      .select("id", { count: "exact", head: true })
+      .eq("school_id", schoolId);
+    if ((existing ?? 0) >= MAX_FIELDS) {
+      res.status(400).json({ error: `An application form can have at most ${MAX_FIELDS} questions` });
       return;
     }
 
@@ -94,7 +127,8 @@ router.post(
       .single();
 
     if (error) {
-      res.status(400).json({ error: error.message });
+      req.log?.error?.({ err: error.message }, "application form field insert failed");
+      res.status(400).json({ error: "The question could not be saved" });
       return;
     }
 
@@ -125,6 +159,11 @@ router.patch(
     }
 
     const { label, fieldType, isRequired, options, sortOrder } = req.body;
+    const problem = fieldProblem(req.body ?? {}, false);
+    if (problem) {
+      res.status(400).json({ error: problem });
+      return;
+    }
 
     const updates: Record<string, unknown> = {};
     if (label !== undefined) updates.label = label;

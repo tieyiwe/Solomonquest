@@ -84,8 +84,7 @@ router.get("/submissions", requireAuth, async (req: AuthenticatedRequest, res) =
         profiles:student_id (
           id,
           first_name,
-          last_name,
-          email
+          last_name
         ),
         assignments:assignment_id!inner (
           id,
@@ -125,7 +124,6 @@ router.get("/submissions", requireAuth, async (req: AuthenticatedRequest, res) =
       graded_by: s.graded_by,
       student_id: s.student_id,
       student_name: s.profiles ? [s.profiles.first_name, s.profiles.last_name].filter(Boolean).join(" ") || null : null,
-      student_email: s.profiles?.email ?? null,
       assignment_id: s.assignment_id,
       assignment_title: s.assignments?.title ?? null,
     }));
@@ -185,7 +183,9 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
               school_id
             )
           `)
-          .eq("student_id", student_id);
+          .eq("student_id", student_id)
+          // Taking the course now: a student who dropped it is no longer theirs.
+          .eq("status", "active");
 
         if (sharedCoursesError) throw sharedCoursesError;
 
@@ -447,8 +447,7 @@ router.get("/gradebook", requireAuth, async (req: AuthenticatedRequest, res) => 
         profiles:student_id (
           id,
           first_name,
-          last_name,
-          email
+          last_name
         )
       `)
       .eq("course_id", course_id as string)
@@ -509,7 +508,6 @@ router.get("/gradebook", requireAuth, async (req: AuthenticatedRequest, res) => 
         return {
           student_id: studentId,
           student_name: profile ? [profile.first_name, profile.last_name].filter(Boolean).join(" ") || null : null,
-          student_email: profile?.email ?? null,
           course_average: breakdown.overallPercent,
           grades,
         };

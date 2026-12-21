@@ -3,6 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { checkNewVideoLink } from "../lib/videoLinks";
 import { logPlatformAction } from "../lib/auditLog";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { activeCourseIdsOf } from "../lib/courseAccess";
 import { gradeSubmission } from "../lib/gradingEngine";
 import {
   parseLatePolicyInput,
@@ -338,14 +339,15 @@ async function courseViewAccess(
 router.get("/assignments/pending", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const userId = req.userId;
 
-  // Get enrolled courses
-  const { data: enrollments } = await supabaseAdmin
-    .from("course_enrollments")
-    .select("course_id")
-    .eq("student_id", userId ?? "")
-    .eq("status", "active");
-
-  const courseIds = (enrollments ?? []).map((e: Record<string, unknown>) => e.course_id as string);
+  // Enrolled courses of the school they are working in: a student of two
+  // schools saw (and was counted "due") both schools' work in each.
+  let courseIds: string[];
+  try {
+    courseIds = [...(await activeCourseIdsOf([userId ?? ""], req.schoolId ?? null))];
+  } catch {
+    res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+    return;
+  }
 
   if (courseIds.length === 0) {
     res.json([]);

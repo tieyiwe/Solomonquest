@@ -1592,7 +1592,7 @@
     "tabPermissions": "Permissões por função",
     "tabReminders": "Lembretes",
     "tabSchool": "Configurações da escola",
-    "teacherField": "Professor (ID de usuário ou e-mail)",
+    "teacherPick": "Professor",
     "teacherRequired": "O professor é obrigatório",
     "title": "Configurações",
     "to": "Para: {{to}}",

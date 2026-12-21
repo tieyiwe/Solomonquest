@@ -8,8 +8,12 @@ const router: IRouter = Router();
 router.post("/reminders", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const { target_user_id, target_role, course_id, message, send_at, type } = req.body;
 
-  if (!message) {
+  if (typeof message !== "string" || !message.trim()) {
     res.status(400).json({ error: "message is required" });
+    return;
+  }
+  if (message.length > 2000) {
+    res.status(400).json({ error: "A reminder can be at most 2,000 characters" });
     return;
   }
 
@@ -103,6 +107,21 @@ router.post("/reminders", requireAuth, async (req: AuthenticatedRequest, res): P
       res.status(400).json({ error: "Teacher reminders require target_user_id or target_role='student'" });
       return;
     }
+    // One person: a student of this course (any member of the school used to
+    // be accepted: another teacher, the admin or a parent).
+    if (target_user_id) {
+      const { data: takes } = await supabaseAdmin
+        .from("course_enrollments")
+        .select("student_id")
+        .eq("course_id", course_id)
+        .eq("student_id", String(target_user_id))
+        .eq("status", "active")
+        .maybeSingle();
+      if (!takes) {
+        res.status(400).json({ error: "That person is not a student of this course" });
+        return;
+      }
+    }
 
     const { data, error } = await supabaseAdmin
       .from("reminders")
@@ -136,6 +155,8 @@ router.get("/reminders", requireAuth, async (req: AuthenticatedRequest, res): Pr
     .from("reminders")
     .select("*")
     .eq("created_by", req.userId ?? "")
+    // The school this page is about: someone in two schools saw both lists in each.
+    .eq("school_id", req.schoolId ?? "00000000-0000-0000-0000-000000000000")
     .order("send_at", { ascending: true });
 
   if (error) {

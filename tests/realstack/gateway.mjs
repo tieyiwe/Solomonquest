@@ -182,7 +182,7 @@ async function handleAuth(req, res, path, url) {
 
 async function handleStorage(req, res, path, url) {
   stats.storage++;
-  gw.storageLog.push({ method: req.method, path });
+  gw.storageLog.push({ method: req.method, path, type: req.headers["content-type"] ?? null });
   const raw = ["POST", "PUT", "DELETE"].includes(req.method) ? await readBody(req) : Buffer.alloc(0);
   const json = (() => { try { return JSON.parse(raw.toString()); } catch { return {}; } })();
   if (!isService(req)) return send(res, 403, { statusCode: "403", error: "Unauthorized", message: "service role only in this gateway" });

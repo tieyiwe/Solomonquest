@@ -1592,7 +1592,7 @@
     "tabPermissions": "Role Permissions",
     "tabReminders": "Reminders",
     "tabSchool": "School Settings",
-    "teacherField": "Teacher (user ID or email)",
+    "teacherPick": "Teacher",
     "teacherRequired": "Teacher is required",
     "title": "Settings",
     "to": "To: {{to}}",

@@ -122,7 +122,8 @@ export async function sendSubmissionCopies(submission: Record<string, unknown>):
     ].filter((d): d is (locale: Locale) => string => d !== null);
     const fullBody = (locale: Locale) => [body(locale), ...details.map((d) => d(locale))].join("\n");
 
-    const gradebook = `/dashboard/teacher/courses/${encodeURIComponent(course.id)}/assignments`;
+    // Opens this assignment's submissions (TeacherAssignments reads ?assignment=).
+    const gradebook = `/dashboard/teacher/courses/${encodeURIComponent(course.id)}/assignments?assignment=${encodeURIComponent(String(assignment.id))}`;
     const recipients = [
       ...teacherIds.map((userId) => ({ userId, link: gradebook })),
       ...adminIds.map((userId) => ({ userId, link: "/dashboard/admin/courses" })),
@@ -139,6 +140,9 @@ export async function sendSubmissionCopies(submission: Record<string, unknown>):
       membersOnly: ["teacher", "admin", "staff"],
       excludeUserId: submission.student_id as string,
       dedupeKey: `submission:${submission.id}:${submittedAt}`,
+      // Handing in again (and again) before anyone read the copy updates that
+      // copy instead of adding a notice and an e-mail each time.
+      collapseKey: `submission:${submission.id}`,
       metadata: { submissionId: submission.id, assignmentId: assignment.id, courseId: course.id },
     });
   } catch (err) {

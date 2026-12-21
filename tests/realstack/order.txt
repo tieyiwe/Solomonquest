@@ -72,3 +72,4 @@ platform-analytics.sql
 notifications-delivery.sql
 school-profile.sql
 standalone-enrollment.sql
+application-form-types.sql

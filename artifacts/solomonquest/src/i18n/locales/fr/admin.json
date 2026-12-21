@@ -1592,7 +1592,7 @@
     "tabPermissions": "Autorisations par rôle",
     "tabReminders": "Rappels",
     "tabSchool": "Paramètres de l'école",
-    "teacherField": "Enseignant (ID utilisateur ou e-mail)",
+    "teacherPick": "Enseignant",
     "teacherRequired": "L'enseignant est obligatoire",
     "title": "Paramètres",
     "to": "À : {{to}}",

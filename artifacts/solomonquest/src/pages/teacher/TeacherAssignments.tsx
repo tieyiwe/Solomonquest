@@ -13,7 +13,10 @@ import {
   useListSubmissions,
   useGradeSubmission,
   getListAssignmentsQueryKey,
+  getListAssignmentsQueryOptions,
 } from "@workspace/api-client-react";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { authedApi } from "@/lib/authedApi";
 import type { Assignment } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -946,7 +949,14 @@ function CourseAssignmentsPanel({
   onEdit: (assignment: Assignment) => void;
   onDelete: (assignment: Assignment) => void;
 }) {
-  const [viewSubmissionsFor, setViewSubmissionsFor] = useState<string | null>(null);
+  // A "new submission" notice links here with ?assignment=<id>: open its submissions.
+  const [viewSubmissionsFor, setViewSubmissionsFor] = useState<string | null>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get("assignment");
+    } catch {
+      return null;
+    }
+  });
 
   const { data: assignments, isLoading } = useListAssignments(courseId, {
     query: { enabled: !!courseId },
@@ -1085,6 +1095,22 @@ export default function TeacherAssignments() {
   const [deleteTarget, setDeleteTarget] = useState<Assignment | null>(null);
 
   const { data: courses, isLoading: isCoursesLoading } = useGetMyCourses();
+  // The two summary tiles (they were a fixed "—"): every assignment of the
+  // teacher's courses (the same lists the course panels load) and the
+  // handed-in work still waiting for a mark.
+  const courseIds = (courses ?? []).map((c) => c.id);
+  const assignmentLists = useQueries({ queries: courseIds.map((id) => getListAssignmentsQueryOptions(id)) });
+  const totalAssignments = assignmentLists.every((q) => q.isSuccess)
+    ? assignmentLists.reduce((n, q) => n + (q.data?.length ?? 0), 0)
+    : null;
+  const { data: ungraded } = useQuery({
+    queryKey: ["teacher-ungraded", courseIds.join(",")],
+    enabled: courseIds.length > 0,
+    queryFn: () =>
+      authedApi<{ submissions?: unknown[] }>(`/submissions?course_ids=${encodeURIComponent(courseIds.join(","))}&ungraded=1&limit=1000`).then(
+        (d) => d.submissions?.length ?? 0
+      ),
+  });
   const deleteAssignment = useDeleteAssignment();
 
   const handleCreate = () => {
@@ -1196,7 +1222,7 @@ export default function TeacherAssignments() {
                   <FileText className="h-4 w-4 text-primary" />
                 </div>
                 <div>
-                  <div className="text-2xl font-bold">—</div>
+                  <div className="text-2xl font-bold" data-testid="total-assignments">{totalAssignments ?? "—"}</div>
                   <div className="text-xs text-muted-foreground">{t("assignment.list.totalAssignments")}</div>
                 </div>
               </div>
@@ -1207,7 +1233,7 @@ export default function TeacherAssignments() {
                   <Users className="h-4 w-4 text-warning" />
                 </div>
                 <div>
-                  <div className="text-2xl font-bold">—</div>
+                  <div className="text-2xl font-bold" data-testid="pending-grading">{ungraded ?? "—"}</div>
                   <div className="text-xs text-muted-foreground">{t("teacher.overview.pendingGrading")}</div>
                 </div>
               </div>

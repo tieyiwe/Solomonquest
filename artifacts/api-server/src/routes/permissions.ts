@@ -20,6 +20,8 @@ const DEFAULT_FEATURES = [
   "student_attendance",
 ];
 
+const ROLES = ["teacher", "student", "staff"];
+
 // GET /permissions/my: removed (never called by the web app).
 
 // GET /permissions?school_id=X - get all permissions for a school (admin only)
@@ -74,6 +76,11 @@ router.put("/permissions", requireAuth, async (req: AuthenticatedRequest, res) =
 
     if (!school_id || !role || !feature || enabled === undefined) {
       return res.status(400).json({ error: "school_id, role, feature, and enabled are required" });
+    }
+    // Only the switches the Settings page shows: any other role or feature
+    // name stored a row of its own (no limit), and "yes" was stored as true.
+    if (!ROLES.includes(role) || !DEFAULT_FEATURES.includes(feature) || typeof enabled !== "boolean") {
+      return res.status(400).json({ error: "Unknown role or feature, or enabled is not true/false" });
     }
 
     if (!callerHasSchoolRole(req, req.schoolId, ["admin"])) {
