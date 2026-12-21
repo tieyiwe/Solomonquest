@@ -778,25 +778,17 @@ export async function markApplicationFeePaid(
   if (!updated) return null;
 
   if (opts.notifyAdmins !== false) {
-    const { data: admins } = await supabaseAdmin
-      .from("profiles")
-      .select("id")
-      .eq("school_id", updated.school_id as string)
-      .eq("role", "admin");
-    if (admins && admins.length) {
-      const locales = await recipientLocales(admins.map((a) => a.id as string));
-      await supabaseAdmin.from("notifications").insert(
-        admins.map((a) => ({
-          user_id: a.id,
-          type: "application_fee_paid",
-          title: t(locales.get(a.id as string), "notifications.application_fee_paid.title"),
-          body: t(locales.get(a.id as string), "notifications.application_fee_paid.body"),
-          link: "/dashboard/admin/admissions",
-          metadata: { applicationId },
-          is_read: false,
-        }))
-      );
-    }
+    // Every admin of THAT school (by membership) and its owner, through the
+    // shared delivery, once. Picking admins by profiles.school_id/role missed
+    // an admin working in another of their schools (and the owner).
+    await alertAdmissions({
+      schoolId: updated.school_id as string,
+      applicationId,
+      type: "application_fee_paid",
+      titleKey: "notifications.application_fee_paid.title",
+      bodyKey: "notifications.application_fee_paid.body",
+      params: () => ({}),
+    });
   }
   return updated as { id: string; applicant_id: string; school_id: string };
 }

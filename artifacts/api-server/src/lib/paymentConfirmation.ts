@@ -1,4 +1,4 @@
-import { supabaseAdmin } from "./supabase";
+import { deliver } from "./notifications";
 import { logger } from "./logger";
 import { isSmtpConfigured, sendEmailStrict } from "./email";
 import { getSchoolPaymentInfo, type LedgerRow } from "./tuitionLedger";
@@ -33,16 +33,21 @@ export async function sendPaymentConfirmation(entry: LedgerRow): Promise<void> {
       ? t(locale, "notifications.payment_received.remaining", { amounts: owing.map((r) => formatMoneyL(r.outstandingCents, r.currency, locale)).join(" + ") })
       : t(locale, "notifications.payment_received.paid_in_full");
 
-    const { error: notifyError } = await supabaseAdmin.from("notifications").insert({
-      user_id: entry.student_id,
+    // In-app through the shared delivery: it names the school and its link
+    // opens in it (a student of two schools landed in the other one). The
+    // e-mail is the school-branded receipt below.
+    await deliver({
+      recipients: [{ userId: entry.student_id }],
       type: "tuition_payment_received",
-      title: t(locale, "notifications.payment_received.title", { amount: paid }),
+      category: "tuition",
+      title: (l) => t(l, "notifications.payment_received.title", { amount: formatMoneyL(receipt.amountCents, receipt.currency, l) }),
       body: t(locale, "notifications.payment_received.body", { school: school.name, amount: paid, remaining: remainingText }),
       link: path,
+      schoolId: entry.school_id,
       metadata: { ledgerEntryId: entry.id, receiptNumber: entry.receipt_number },
-      is_read: false,
-    });
-    if (notifyError) logger.error({ err: notifyError }, "payment confirmation: notification insert failed");
+      transactional: true,
+      email: false,
+    }).catch((err) => logger.error({ err }, "payment confirmation: notification failed"));
 
     if (receipt.studentEmail && isSmtpConfigured()) {
       const subject = receipt.receiptNumber

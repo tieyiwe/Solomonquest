@@ -21,7 +21,11 @@ router.post(
   "/stripe/webhook",
   express.raw({ type: "application/json" }),
   async (req, res): Promise<void> => {
-    if (!isStripeConfigured()) {
+    // Without the key or the webhook secret nothing can be checked: refused
+    // (Stripe retries later), without telling the caller which setting is
+    // missing. A missing secret used to answer 400 naming STRIPE_WEBHOOK_SECRET.
+    if (!isStripeConfigured() || !process.env.STRIPE_WEBHOOK_SECRET) {
+      if (isStripeConfigured()) logger.error("Stripe webhook received but STRIPE_WEBHOOK_SECRET is not set: payments can't be recorded");
       res.status(503).json({ error: "Stripe is not connected" });
       return;
     }
@@ -38,7 +42,7 @@ router.post(
       event = stripe.webhooks.constructEvent(req.body, signature, getStripeWebhookSecret());
     } catch (err: any) {
       logger.warn({ err }, "Stripe webhook signature verification failed");
-      res.status(400).json({ error: `Webhook signature verification failed: ${err?.message}` });
+      res.status(400).json({ error: "Webhook signature verification failed" });
       return;
     }
 
@@ -63,7 +67,10 @@ router.post(
         return;
       }
 
-      if (event.type === "checkout.session.completed") {
+      // Tuition. A bank debit or another delayed method completes the
+      // checkout unpaid and pays days later with async_payment_succeeded:
+      // only listening to `completed` took that money and never recorded it.
+      if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
         const session = event.data.object as Stripe.Checkout.Session;
         const installmentId = session.metadata?.tuition_installment_id;
         const paymentId = session.metadata?.tuition_payment_id;
@@ -206,7 +213,8 @@ router.post(
               titleKey: "notifications.tuition_overpaid.title",
               bodyKey: "notifications.tuition_overpaid.body",
               params: (locale) => ({ name, amount: moneyFor(locale, extra, currency), reference }),
-              link: "/dashboard/admin/accounting",
+              // The student's statement, where the admin refunds it or keeps it as credit.
+              link: `/dashboard/admin/accounting?tab=students&student=${studentId}`,
               category: "tuition",
               transactional: true,
               dedupeKey: `tuition_overpaid:${reference}`,

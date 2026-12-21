@@ -12,7 +12,9 @@ import {
   computeStatement,
   allocationDiff,
   formatMoney,
+  isCalendarDate,
   LEDGER_KINDS,
+  MAX_MONEY_CENTS,
   normCurrency,
   PAYMENT_METHODS,
   todayUtc,
@@ -39,6 +41,7 @@ import { MAX_REMINDER_BATCH, previewReminders, sendReminders } from "../lib/tuit
 import { receiptEmailHtml, receiptEmailSubject } from "../lib/tuitionEmails";
 import { recipientLocales } from "../i18n";
 import { sendPaymentConfirmation } from "../lib/paymentConfirmation";
+import { parentBooksSchool, parentsForSchool } from "../lib/parentBooks";
 import zelleRouter from "./zelle";
 
 /**
@@ -81,8 +84,9 @@ function fail(res: Response, err: unknown, fallback: string): void {
     res.status(503).json({ error: err.message });
     return;
   }
+  // The detail goes to the log; the browser gets what failed, never a database message.
   logger.error({ err }, fallback);
-  res.status(500).json({ error: (err as Error)?.message || fallback });
+  res.status(500).json({ error: fallback });
 }
 
 /** The person, when they are a member of `schoolId` (they may be working in another of their schools right now). */
@@ -238,8 +242,8 @@ router.post(
       return;
     }
     const raw = Number(body.amountCents);
-    if (!Number.isInteger(raw) || raw === 0 || Math.abs(raw) > 100_000_000_00) {
-      res.status(400).json({ error: "amountCents must be a whole number of cents (not zero)." });
+    if (!Number.isInteger(raw) || raw === 0 || Math.abs(raw) > MAX_MONEY_CENTS) {
+      res.status(400).json({ error: "amountCents must be a whole number of cents (not zero), at most 10,000,000.00.", code: "invalid_amount" });
       return;
     }
     if (kind !== "adjustment" && raw < 0) {
@@ -257,7 +261,7 @@ router.post(
       return;
     }
     const paidOn = typeof body.paidOn === "string" && body.paidOn ? body.paidOn : todayUtc();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(paidOn) || Number.isNaN(Date.parse(paidOn))) {
+    if (!isCalendarDate(paidOn)) {
       res.status(400).json({ error: "paidOn must be a date (YYYY-MM-DD)." });
       return;
     }
@@ -440,7 +444,7 @@ router.put("/accounting/payment-instructions", requireAuth, async (req: Authenti
     .eq("id", req.schoolId as string);
   if (error) {
     res.status(/payment_instructions/.test(error.message) ? 503 : 400).json({
-      error: /payment_instructions/.test(error.message) ? "Run tuition-ledger.sql in the Supabase SQL editor first." : error.message,
+      error: /payment_instructions/.test(error.message) ? "Run tuition-ledger.sql in the Supabase SQL editor first." : "Failed to save the payment instructions.",
     });
     return;
   }
@@ -501,11 +505,18 @@ router.post("/accounting/reminders/send", requireAuth, async (req: Authenticated
 });
 
 // ─── Receipts ────────────────────────────────────────────────────────────────
-/** Admin of the entry's school, the student it belongs to, or a linked parent. */
+/**
+ * Admin of the entry's school, the student it belongs to, or a linked parent
+ * who reads that school's books for the child (lib/parentBooks.ts): a parent
+ * linked by another school read this school's receipts, with the remaining
+ * balance on them, which the statement page already refused.
+ */
 async function canSeeEntry(req: AuthenticatedRequest, entry: LedgerRow): Promise<boolean> {
   if (canManageAccounting(req.userRole) && req.schoolId === entry.school_id) return true;
   if (req.userId === entry.student_id) return true;
-  if (req.userRole === "parent" && req.userId) return isParentOf(req.userId, entry.student_id);
+  if (req.userRole === "parent" && req.userId && (await isParentOf(req.userId, entry.student_id))) {
+    return (await parentBooksSchool(req.schoolId, entry.student_id)) === entry.school_id;
+  }
   return false;
 }
 
@@ -546,7 +557,8 @@ router.post("/tuition/receipts/:entryId/email", requireAuth, async (req: Authent
     if (receipt.studentEmail) recipients.push({ id: entry.student_id, email: receipt.studentEmail, path: `/receipts/${entry.id}` });
     if (req.body?.includeParents === true) {
       const { data: links } = await supabaseAdmin.from("parent_student_links").select("parent_id").eq("student_id", entry.student_id);
-      const pids = (links ?? []).map((l) => l.parent_id as string);
+      // Only parents at this school: a parent linked by another school isn't told this school's balance.
+      const pids = await parentsForSchool((links ?? []).map((l) => l.parent_id as string), entry.student_id, entry.school_id);
       if (pids.length) {
         const { data: parents } = await supabaseAdmin.from("profiles").select("id, email").in("id", pids);
         for (const p of parents ?? []) if (p.email) recipients.push({ id: p.id as string, email: p.email as string, path: `/receipts/${entry.id}` });

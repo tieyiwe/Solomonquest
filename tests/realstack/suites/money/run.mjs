@@ -1,0 +1,559 @@
+// Payments deep sweep (Dec 2026): Stripe, Zelle, tuition and the ledger.
+// One check per finding (each failed on the code before its fix), plus the
+// probes that found nothing (they stay as regression checks): the books agree,
+// formulas in exports, twenty at once, the webhook refusing safely.
+//   node suites/money/run.mjs [filter]
+//
+// Card payments: the real Stripe SDK runs in-process; its HTTPS calls to
+// api.stripe.com are answered by a small local server (no network), and
+// webhooks are signed with a test secret exactly as Stripe signs them.
+import crypto from "node:crypto";
+import http from "node:http";
+import https from "node:https";
+import { makeCtx } from "../../realctx.mjs";
+import { seedObject as coreSeed } from "../seed-core.mjs";
+
+function seedObject() {
+  const S = coreSeed();
+  S.profiles.push(
+    // pX: a parent at Beta, linked to s1 (who studies at Alpha).
+    { id: "pX", role: "parent", school_id: "sB", first_name: "Paz", last_name: "Elsewhere", email: "px@x.test" },
+    // pN: a parent with no school, linked to s1.
+    { id: "pN", role: "parent", school_id: null, first_name: "Nia", last_name: "Noschool", email: "pn@x.test" },
+    { id: "mm", role: "teacher", school_id: "sB", first_name: "Max", last_name: "Multi", email: "mm@x.test" },
+    { id: "sup", role: "platform_supervisor", school_id: null, first_name: "Sal", last_name: "Sup", email: "sup@x.test" },
+    { id: "orph", role: "teacher", school_id: null, first_name: "Orla", last_name: "Orphan", email: "orph@x.test" },
+    { id: "staffA", role: "staff", school_id: "sA", first_name: "Stu", last_name: "Staff", email: "staffA@x.test" },
+  );
+  S.programs = [{ id: "pF", school_id: "sA", name: "Diploma Fixed" }];
+  S.courses.push(
+    { id: "cF1", school_id: "sA", teacher_id: "tA", title: "Fixed One", is_published: true, program_id: "pF" },
+    { id: "cS", school_id: "sA", teacher_id: "tA", title: "Short Course", is_published: true },
+  );
+  S.parent_student_links.push({ id: "lX", parent_id: "pX", student_id: "s1" }, { id: "lN", parent_id: "pN", student_id: "s1" });
+  return S;
+}
+
+const ctx = await makeCtx({
+  name: "money",
+  seedObject,
+  afterSeed: () => {
+    // mm: a teacher at Beta who is a student at Alpha.
+    ctx.sql(`insert into school_memberships (user_id, school_id, role) values ('${ctx.A.toU.get("mm")}', '${ctx.A.toU.get("sA")}', 'student') on conflict (user_id, school_id) do update set role = excluded.role;
+             insert into platform_supervisor_permissions (user_id, permissions) values ('${ctx.A.toU.get("sup")}', array['schools.toggle_active']) on conflict (user_id) do update set permissions = excluded.permissions;`);
+  },
+});
+const { call, check, expect, ok, show, sql, A, base, emails } = ctx;
+const u = (a) => A.toU.get(a) ?? a;
+const one = (q) => sql(q).trim();
+const AWKWARD = ["mm", "pX", "pN", "sup", "orph", "staffA", "tA"];
+
+const setPlan = (body, who = "adminA") => call("POST", "/tuition-plans", who, body);
+const enroll = (course, student) => call("POST", `/courses/${course}/enroll`, "adminA", { studentId: student });
+const charges = (student) =>
+  JSON.parse(one(`select coalesce(json_agg(json_build_object('id', p.id, 'method', p.payment_method, 'amount', p.amount_cents, 'status', p.status,
+      'inst', (select json_agg(json_build_object('id', i.id, 'n', i.installment_number, 'amount', i.amount_cents, 'status', i.status) order by i.installment_number) from tuition_installments i where i.payment_id = p.id))
+      order by p.created_at), '[]') from tuition_payments p where p.student_id = '${u(student)}' and p.charge_kind = 'tuition'`));
+const statement = async (student = "s1") => ok(await call("GET", `/accounting/students/${student}/statement`, "adminA"), "statement");
+const usd = (st) => st.statement.totals.find((x) => x.currency === "usd") ?? { outstandingCents: 0, paidCents: 0, creditCents: 0, billedCents: 0 };
+const record = (amountCents, extra = {}, student = "s1", who = "adminA") =>
+  call("POST", `/accounting/students/${student}/ledger`, who, { kind: "payment", amountCents, method: "cash", ...extra });
+const ledgerSum = (student = "s1") => Number(one(`select coalesce(sum(amount_cents), 0) from tuition_ledger_entries where student_id = '${u(student)}' and kind = 'payment' and voided_at is null`));
+/** A fixed plan of 3 x 300.00 on program pF, s1 billed. */
+async function fixedBilled(student = "s1") {
+  ok(await setPlan({ programId: "pF", amountCents: 90000, currency: "usd", allowFullPayment: false, allowInstallments: true, installmentCount: 3 }), "fixed plan", 201);
+  ok(await enroll("cF1", student), "enrol", 201);
+  const c = charges(student);
+  expect(c.length === 1 && c[0].inst.length === 3, "one charge of 3: " + JSON.stringify(c));
+  return c[0];
+}
+const rawDbError = (r) => /integer|out of range|invalid input syntax|violates|constraint|date\/time|PGRST|22P02|22003|22008|23505/i.test(r.text ?? "");
+
+// ── Stripe, in-process: api.stripe.com -> a local fake; signed webhooks ─────
+const stripeCalls = [];
+const sessions = new Map();
+let seq = 0;
+const fake = { accountDelayMs: 0 };
+const fakeStripe = http.createServer((req, res) => {
+  let body = "";
+  req.on("data", (c) => (body += c));
+  req.on("end", async () => {
+    const params = Object.fromEntries(new URLSearchParams(body));
+    stripeCalls.push({ method: req.method, path: req.url, account: req.headers["stripe-account"], params });
+    seq += 1;
+    let out;
+    if (req.method === "POST" && req.url === "/v1/accounts") {
+      // Creating an account takes a moment at Stripe: long enough for a second click to arrive.
+      await new Promise((r) => setTimeout(r, fake.accountDelayMs));
+      out = { id: `acct_new_${seq}`, object: "account" };
+    } else if (req.url === "/v1/account_links") out = { object: "account_link", url: `https://connect.stripe.test/${seq}` };
+    else if (req.url.startsWith("/v1/accounts/")) out = { id: req.url.split("/")[3], object: "account", details_submitted: true, charges_enabled: true, requirements: { currently_due: [] } };
+    else if (req.method === "POST" && req.url === "/v1/checkout/sessions") {
+      const metadata = Object.fromEntries(Object.entries(params).filter(([k]) => /^metadata\[/.test(k)).map(([k, v]) => [k.slice(9, -1), v]));
+      out = { id: `cs_test_${seq}`, object: "checkout.session", status: "open", payment_status: "unpaid", url: `https://checkout.stripe.test/cs_test_${seq}`,
+        amount_total: Number(params["line_items[0][price_data][unit_amount]"]), currency: params["line_items[0][price_data][currency]"], metadata, account: req.headers["stripe-account"] };
+      sessions.set(out.id, out);
+    } else if (/^\/v1\/checkout\/sessions\/[^/]+\/expire$/.test(req.url)) {
+      const sess = sessions.get(req.url.split("/")[4]);
+      if (sess) sess.status = "expired";
+      out = sess ?? { id: req.url.split("/")[4], object: "checkout.session", status: "expired" };
+    } else if (req.url.startsWith("/v1/checkout/sessions/")) out = sessions.get(req.url.split("/")[4].split("?")[0]) ?? { id: req.url.split("/")[4], object: "checkout.session", status: "open" };
+    else out = { id: `obj_${seq}`, object: "unknown" };
+    res.writeHead(200, { "Content-Type": "application/json", "Request-Id": `req_${seq}` });
+    res.end(JSON.stringify(out));
+  });
+});
+await new Promise((r) => fakeStripe.listen(0, "127.0.0.1", r));
+const fakePort = fakeStripe.address().port;
+const realHttpsRequest = https.request;
+https.request = function (opts, ...rest) {
+  if (opts && typeof opts === "object" && !(opts instanceof URL) && opts.host === "api.stripe.com") {
+    const req = http.request({ host: "127.0.0.1", port: fakePort, path: opts.path, method: opts.method, headers: opts.headers }, ...rest);
+    req.once("socket", (sock) => (sock.connecting ? sock.once("connect", () => sock.emit("secureConnect")) : setImmediate(() => sock.emit("secureConnect"))));
+    return req;
+  }
+  return realHttpsRequest.call(this, opts, ...rest);
+};
+const WHSEC = "whsec_realstack_test";
+function stripeOn({ connected = true } = {}) {
+  process.env.STRIPE_SECRET_KEY = "sk_test_realstack";
+  process.env.STRIPE_WEBHOOK_SECRET = WHSEC;
+  if (connected) {
+    sql(`update schools set stripe_connect_account_id = 'acct_alpha', stripe_connect_charges_enabled = true where id = '${u("sA")}';
+         update schools set stripe_connect_account_id = 'acct_beta', stripe_connect_charges_enabled = true where id = '${u("sB")}'`);
+  }
+}
+function stripeOff() {
+  delete process.env.STRIPE_SECRET_KEY;
+  delete process.env.STRIPE_WEBHOOK_SECRET;
+}
+let evSeq = 0;
+async function webhook({ type = "checkout.session.completed", paymentStatus = "paid", paymentId, installmentId, amount, account = "acct_alpha", pi, session }) {
+  evSeq += 1;
+  const event = {
+    id: `evt_m${evSeq}`, object: "event", type, account,
+    data: { object: { id: session ?? `cs_paid_m${evSeq}`, object: "checkout.session", payment_status: paymentStatus, status: "complete", amount_total: amount, currency: "usd",
+      payment_intent: pi ?? `pi_m${evSeq}`, metadata: { tuition_payment_id: u(paymentId), tuition_installment_id: u(installmentId) } } },
+  };
+  const payload = JSON.stringify(event);
+  const ts = Math.floor(Date.now() / 1000);
+  const sig = crypto.createHmac("sha256", WHSEC).update(`${ts}.${payload}`).digest("hex");
+  const r = await fetch(`${base}/stripe/webhook`, { method: "POST", headers: { "Content-Type": "application/json", "Stripe-Signature": `t=${ts},v1=${sig}` }, body: payload });
+  await ctx.settle(150);
+  return { status: r.status, text: await r.text(), pi: event.data.object.payment_intent };
+}
+
+async function sendEvent(session, account = "acct_alpha", type = "checkout.session.completed") {
+  evSeq += 1;
+  const payload = JSON.stringify({ id: `evt_g${evSeq}`, object: "event", type, account, data: { object: { object: "checkout.session", ...session } } });
+  const ts = Math.floor(Date.now() / 1000);
+  const sig = crypto.createHmac("sha256", WHSEC).update(`${ts}.${payload}`).digest("hex");
+  const r = await fetch(`${base}/stripe/webhook`, { method: "POST", headers: { "Content-Type": "application/json", "Stripe-Signature": `t=${ts},v1=${sig}` }, body: payload });
+  await ctx.settle(200);
+  return { status: r.status, text: await r.text() };
+}
+
+// ── 1. Card payments that settle later ───────────────────────────────────────
+await check("a card checkout paid by bank debit (settles later) is recorded once when Stripe says it succeeded, never when it failed", async () => {
+  const c = await fixedBilled("s1");
+  const inst = c.inst[0];
+  stripeOn();
+  try {
+    // Checkout finishes, the bank debit is still processing: nothing yet.
+    const pi = "pi_async_ok";
+    const w0 = await webhook({ paymentId: c.id, installmentId: inst.id, amount: 30000, pi, paymentStatus: "unpaid", session: "cs_async_ok" });
+    expect(w0.status === 200 && ledgerSum() === 0, "unpaid session recorded: " + ledgerSum());
+    // Days later the debit succeeds.
+    const w1 = await webhook({ type: "checkout.session.async_payment_succeeded", paymentId: c.id, installmentId: inst.id, amount: 30000, pi, session: "cs_async_ok" });
+    expect(w1.status === 200, "webhook " + w1.text);
+    expect(ledgerSum() === 30000, "a settled bank debit was never recorded (money taken, balance unchanged): " + ledgerSum());
+    expect(usd(await statement()).outstandingCents === 60000, "balance after the debit");
+    expect(charges("s1")[0].inst[0].status === "paid", "installment 1 paid: " + JSON.stringify(charges("s1")[0].inst));
+    // Stripe retries it: still once.
+    await webhook({ type: "checkout.session.async_payment_succeeded", paymentId: c.id, installmentId: inst.id, amount: 30000, pi, session: "cs_async_ok" });
+    expect(one(`select count(*) from tuition_ledger_entries where reference = '${pi}'`) === "1", "retried event recorded twice");
+    // Another debit fails: nothing recorded.
+    await webhook({ type: "checkout.session.async_payment_failed", paymentId: c.id, installmentId: c.inst[1].id, amount: 30000, pi: "pi_async_failed", paymentStatus: "unpaid" });
+    expect(ledgerSum() === 30000, "a failed debit was recorded: " + ledgerSum());
+    // The same events from another school's account are ignored.
+    await webhook({ type: "checkout.session.async_payment_succeeded", paymentId: c.id, installmentId: c.inst[1].id, amount: 30000, pi: "pi_async_beta", account: "acct_beta" });
+    expect(ledgerSum() === 30000, "an event from Beta's account paid Alpha's installment: " + ledgerSum());
+  } finally {
+    stripeOff();
+  }
+});
+
+// ── 2. Receipts: a parent of a child in another school ──────────────────────
+await check("a parent from another school can't open the child's receipts at this school; the child's own parent (and a parent with no school) can", async () => {
+  ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "price", 201);
+  ok(await enroll("cS", "s1"), "enrol", 201);
+  const r = ok(await record(12345, { note: "PRIVATE_ALPHA_NOTE" }), "record", 201);
+  const id = r.entry.id;
+  for (const who of ["pX", "s2", "p2", "tA", "staffA", "adminB", "sB1", "mm", "sup", "orph"]) {
+    const g = await call("GET", `/tuition/receipts/${id}`, who);
+    expect(g.status === 404 && !/12345|PRIVATE_ALPHA_NOTE|Alpha/.test(g.text), `${who} reads s1's Alpha receipt: ${show(g)}`);
+  }
+  // s1 also studies at Beta (and pX works there): still not Alpha's books.
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("s1")}', '${u("sB")}', 'student') on conflict do nothing`);
+  const g2 = await call("GET", `/tuition/receipts/${id}`, "pX");
+  expect(g2.status === 404, "pX reads Alpha's receipt once s1 is at Beta too: " + show(g2));
+  // The child's own parent at Alpha, the student, Alpha's admin, and a parent with no school (the child's active school's books).
+  for (const who of ["p1", "s1", "adminA", "pN"]) {
+    const g = ok(await call("GET", `/tuition/receipts/${id}`, who), `${who} receipt`);
+    expect(g.amountCents === 12345, `${who} receipt amount`);
+  }
+});
+
+await check("emailing a receipt or a balance reminder to parents reaches only parents at that school", async () => {
+  ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "price", 201);
+  ok(await enroll("cS", "s1"), "enrol", 201);
+  const r = ok(await record(10000), "record", 201);
+  emails.length = 0;
+  const sent = ok(await call("POST", `/tuition/receipts/${r.entry.id}/email`, "adminA", { includeParents: true }), "email receipt");
+  const to = emails.map((m) => m.to);
+  expect(to.includes("p1@x.test") && to.includes("s1@x.test"), "student and their Alpha parent: " + to.join(", "));
+  expect(!to.includes("px@x.test"), "Alpha's receipt e-mailed to a Beta parent: " + to.join(", ") + " " + JSON.stringify(sent));
+  // Balance reminders with "notify parents".
+  emails.length = 0;
+  sql(`delete from notifications`);
+  ok(await call("POST", "/accounting/reminders/send", "adminA", { studentIds: [u("s1")], notifyParents: true, override: true }), "reminders");
+  await ctx.settle(300);
+  const rto = emails.map((m) => m.to);
+  expect(rto.includes("p1@x.test") && rto.includes("s1@x.test"), "reminder to the student and their Alpha parent: " + rto.join(", "));
+  expect(!rto.includes("px@x.test"), "Alpha's balance reminder e-mailed to a Beta parent: " + rto.join(", "));
+  expect(one(`select count(*) from notifications where user_id = '${u("pX")}'`) === "0", "Alpha's balance reminder in a Beta parent's bell");
+  // The rows that did go out carry the school.
+  expect(one(`select count(*) from notifications where type = 'tuition_reminder' and school_id is distinct from '${u("sA")}'`) === "0", "reminder rows without the school: " + one(`select json_agg(json_build_object('u', user_id, 's', school_id, 'l', link)) from notifications`));
+});
+
+// ── 3. Stripe Connect ────────────────────────────────────────────────────────
+await check("connecting Stripe with two clicks (or two admins) at once makes one Stripe account, not two", async () => {
+  stripeOn({ connected: false });
+  sql(`update schools set stripe_connect_account_id = null, stripe_connect_charges_enabled = false where id = '${u("sA")}'`);
+  fake.accountDelayMs = 300;
+  try {
+    stripeCalls.length = 0;
+    const rs = await Promise.all([1, 2, 3, 4, 5].map(() => call("POST", "/schools/sA/stripe/connect", "adminA", {})));
+    const created = stripeCalls.filter((c) => c.method === "POST" && c.path === "/v1/accounts").length;
+    expect(rs.every((r) => r.status === 200), "responses: " + rs.map(show).join(" | "));
+    expect(created === 1, `${created} Stripe accounts created for one school`);
+    const stored = one(`select stripe_connect_account_id from schools where id = '${u("sA")}'`);
+    const linked = new Set(stripeCalls.filter((c) => c.path === "/v1/account_links").map((c) => c.params.account));
+    expect(linked.size === 1 && linked.has(stored), `onboarding links for ${[...linked].join(", ")}, stored ${stored}`);
+    // Once connected, connecting again reuses the account.
+    stripeCalls.length = 0;
+    ok(await call("POST", "/schools/sA/stripe/connect", "adminA", {}), "again");
+    expect(stripeCalls.filter((c) => c.path === "/v1/accounts").length === 0, "a second account on a later click");
+    // Nobody else may start or open it.
+    for (const who of ["adminB", ...AWKWARD]) {
+      for (const p of ["/schools/sA/stripe/connect", "/schools/sA/stripe/dashboard-link"]) {
+        const r = await call("POST", p, who, {});
+        expect(r.status === 403, `${who} POST ${p}: ${show(r)}`);
+      }
+      const g = await call("GET", "/schools/sA/stripe/status", who);
+      expect(g.status === 403, `${who} reads Alpha's Stripe status: ${show(g)}`);
+    }
+    expect(one(`select stripe_connect_account_id from schools where id = '${u("sA")}'`) === stored, "account changed");
+  } finally {
+    fake.accountDelayMs = 0;
+    stripeOff();
+  }
+});
+
+// ── 4. "Mark paid" (no card payments yet) ────────────────────────────────────
+await check("a double click on Mark paid never records more than is owed", async () => {
+  const c = await fixedBilled("s1");
+  const rs = await Promise.all([1, 2, 3, 4, 5].map(() => call("POST", `/tuition-payments/${c.id}/simulate-pay`, "adminA", {})));
+  const okN = rs.filter((r) => r.status < 300).length;
+  const st = await statement();
+  expect(usd(st).creditCents === 0 && ledgerSum() <= 90000, `5 clicks at once recorded ${ledgerSum()} on a 900.00 charge (credit ${usd(st).creditCents}): ${rs.map((r) => r.status)}`);
+  expect(ledgerSum() === okN * 30000, `${okN} accepted, ${ledgerSum()} recorded`);
+  const paid = charges("s1")[0].inst.filter((i) => i.status === "paid").length;
+  expect(paid === okN, `${paid} installments paid for ${okN} accepted clicks`);
+  // Nobody else marks it paid.
+  for (const who of ["adminB", "s1", "p1", ...AWKWARD]) {
+    const before = ledgerSum();
+    const r = await call("POST", `/tuition-payments/${c.id}/simulate-pay`, who, {});
+    expect(r.status === 403 || r.status === 400 || r.status === 503, `${who} marks paid: ${show(r)}`);
+    expect(ledgerSum() === before || who === "s1", `${who} changed the books`);
+  }
+});
+
+// ── 5. Starting a payment twice at once ──────────────────────────────────────
+await check("starting the same tuition payment from two tabs at once gives one charge and never an error", async () => {
+  const plan = ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: true, installmentCount: 4 }), "price", 201);
+  const rs = await Promise.all(Array.from({ length: 10 }, () => call("POST", "/tuition-payments", "s3", { tuitionPlanId: plan.id, paymentMethod: "installments" })));
+  expect(rs.every((r) => r.status < 300), "some clicks failed: " + rs.filter((r) => r.status >= 300).map(show).join(" | "));
+  expect(new Set(rs.map((r) => r.json?.id)).size === 1, "different charges handed back: " + [...new Set(rs.map((r) => r.json?.id))].join(", "));
+  expect(charges("s3").length === 1, "charges: " + JSON.stringify(charges("s3")));
+  expect(charges("s3")[0].inst.length === 4, "4 installments");
+  // Mass assignment: amount, status and school in the body are ignored.
+  const m = await call("POST", "/tuition-payments", "s2", { tuitionPlanId: plan.id, paymentMethod: "full", amountCents: 1, amount_cents: 1, status: "paid", schoolId: u("sB"), school_id: u("sB"), student_id: u("s1") });
+  ok(m, "s2 starts", 201);
+  const row = charges("s2")[0];
+  expect(row && row.amount === 50000 && row.status === "pending" && one(`select school_id from tuition_payments where id = '${row.id}'`) === u("sA"), "mass assignment: " + JSON.stringify(row));
+  // Another school's people can't start a charge on Alpha's plan.
+  for (const who of ["adminB", "sB1", "pX", "orph", "sup"]) {
+    const r = await call("POST", "/tuition-payments", who, { tuitionPlanId: plan.id, paymentMethod: "full" });
+    expect(r.status >= 400 && r.status < 500, `${who} starts a charge on Alpha's plan: ${show(r)}`);
+  }
+  expect(one(`select count(*) from tuition_payments where school_id = '${u("sA")}'`) === "2", "charges: " + one(`select count(*) from tuition_payments`));
+});
+
+// ── 6. Amounts and dates the books can't hold ───────────────────────────────
+await check("amounts beyond what the books hold and impossible dates are refused with a clear message, never a database error", async () => {
+  ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "price", 201);
+  ok(await enroll("cS", "s1"), "enrol", 201);
+  const tries = [
+    ["POST", "/tuition-plans", { courseId: "cS", amountCents: 3_000_000_000, currency: "usd", allowFullPayment: true, allowInstallments: false }],
+    ["POST", "/accounting/students/s1/ledger", { kind: "payment", amountCents: 3_000_000_000, method: "cash", allowCredit: true }],
+    ["POST", "/accounting/students/s1/ledger", { kind: "adjustment", amountCents: -3_000_000_000, note: "big" }],
+    ["POST", "/accounting/students/s1/ledger", { kind: "payment", amountCents: 100, method: "cash", paidOn: "2026-02-30" }],
+    ["POST", "/accounting/expenses", { description: "Rent", amountCents: 3_000_000_000 }],
+    ["POST", "/accounting/expenses", { description: "Rent", amountCents: "abc" }],
+    ["POST", "/accounting/expenses", { description: "Rent", amountCents: 12.5 }],
+    ["POST", "/accounting/expenses", { description: "Rent", amountCents: 100, expenseDate: "2026-02-30" }],
+    ["POST", "/accounting/expenses", { description: "Rent", amountCents: 100, expenseDate: "soon" }],
+    ["POST", "/accounting/expenses", { description: 42, amountCents: 100 }],
+    ["POST", "/accounting/expenses", { description: "Rent", amountCents: 100, category: { x: 1 } }],
+  ];
+  for (const [m, p, b] of tries) {
+    const r = await call(m, p, "adminA", b);
+    expect(r.status === 400 && !rawDbError(r), `${p} ${JSON.stringify(b)}: ${show(r)}`);
+  }
+  const exp = ok(await call("POST", "/accounting/expenses", "adminA", { description: "Rent", amountCents: 100 }), "a real expense", 201);
+  for (const b of [{ amountCents: 3_000_000_000 }, { amountCents: "abc" }, { expenseDate: "2026-02-30" }, { description: 7 }]) {
+    const r = await call("PUT", `/accounting/expenses/${exp.id}`, "adminA", b);
+    expect(r.status === 400 && !rawDbError(r), `PUT expense ${JSON.stringify(b)}: ${show(r)}`);
+  }
+  // Zelle: what arrived in the bank, too big for the books.
+  ok(await call("PUT", "/accounting/zelle/settings", "adminA", { enabled: true, recipientName: "Alpha School", handle: "pay@alpha.test", instructions: "" }), "zelle on");
+  const info = ok(await call("GET", "/zelle/pay-info", "s1"), "pay-info");
+  const rep = ok(await call("POST", "/zelle/reports", "s1", { purpose: "tuition", memoCode: info.memoCode, memoToken: info.memoToken, option: "custom", amountCents: 10000 }), "report", 201);
+  for (const b of [{ receivedAmountCents: 3_000_000_000 }, { receivedOn: "2026-02-30" }]) {
+    const r = await call("POST", `/accounting/zelle/reports/${rep.report.id}/confirm`, "adminA", b);
+    expect(r.status === 400 && !rawDbError(r), `confirm ${JSON.stringify(b)}: ${show(r)}`);
+  }
+  expect(one(`select status from manual_payment_reports where id = '${u(rep.report.id)}'`) === "pending", "the report stays pending");
+  expect(ledgerSum() === 0 && one(`select count(*) from expenses`) === "1", "nothing recorded");
+  // An export asked for with an impossible date is still the ledger export.
+  for (const qs of ["from=2026-02-30", "to=2026-13-01", "from=abc"]) {
+    const x = await ctx.callText("GET", `/accounting/export/payments?${qs}`, "adminA");
+    expect(x.status === 200 && x.text.startsWith("Date Received,"), `export ?${qs}: ${x.status} ${x.text.slice(0, 80)}`);
+  }
+});
+
+// ── 7. The application fee, back from Stripe before the webhook ─────────────
+await check("an application fee confirmed on the way back from Stripe is recorded like the webhook's (method, session) and tells every admin of the school once", async () => {
+  // adminB is also an admin at Alpha, working at Beta right now.
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("adminB")}', '${u("sA")}', 'admin') on conflict (user_id, school_id) do update set role = 'admin'`);
+  const appId = one(`insert into student_applications (school_id, applicant_id, status, kind, fee_status, fee_amount_cents, fee_currency)
+                     values ('${u("sA")}', '${u("s3")}', 'received', 'application', 'awaiting_payment', 2500, 'usd') returning id`);
+  stripeOn();
+  try {
+    ok(await call("POST", `/applications/${appId}/fee-checkout`, "s3", {}), "checkout");
+    const s = [...sessions.values()].at(-1);
+    expect(s && s.account === "acct_alpha" && s.amount_total === 2500, "session " + JSON.stringify(s));
+    Object.assign(s, { status: "complete", payment_status: "paid", payment_intent: "pi_fee_redirect" });
+    sql(`delete from notifications`);
+    const c = ok(await call("POST", `/applications/${appId}/fee-checkout/confirm`, "s3", {}), "confirm");
+    expect(c.feeStatus === "paid", "confirm " + JSON.stringify(c));
+    const row = JSON.parse(one(`select json_build_object('m', fee_payment_method, 's', fee_stripe_session_id, 'pi', fee_stripe_payment_intent_id) from student_applications where id = '${appId}'`));
+    expect(row.m === "stripe" && row.s === s.id && row.pi === "pi_fee_redirect", "recorded as: " + JSON.stringify(row));
+    await ctx.settle(300);
+    const told = () => JSON.parse(one(`select coalesce(json_agg(json_build_object('u', user_id, 's', school_id)), '[]') from notifications where type = 'application_fee_paid'`));
+    const t1 = told();
+    expect(t1.some((x) => x.u === u("adminA")) && t1.some((x) => x.u === u("adminB")), "admins told: " + JSON.stringify(t1));
+    expect(t1.every((x) => x.s === u("sA")), "told without the school: " + JSON.stringify(t1));
+    // The webhook arrives afterwards: no second payment, no second notice.
+    await sendEvent({ ...s });
+    expect(told().length === t1.length, "told again by the webhook: " + JSON.stringify(told()));
+    expect(one(`select fee_status from student_applications where id = '${appId}'`) === "paid", "still paid once");
+    // The P&L counts it once, as a card payment.
+    const today = new Date().toISOString().slice(0, 10);
+    const pl = ok(await call("GET", `/accounting/summary?from=${today}&to=${today}`, "adminA"), "P&L");
+    expect(pl.applicationFeesCents === 2500 && pl.revenueByMethod.some((m) => m.method === "online" && m.amountCents === 2500), "P&L: " + JSON.stringify(pl).slice(0, 400));
+  } finally {
+    stripeOff();
+  }
+});
+
+// ── 8. Payment notices name their school ─────────────────────────────────────
+await check("payment notices (receipt, Zelle reported / confirmed / not received / undone) name their school and open in it", async () => {
+  ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "price", 201);
+  ok(await enroll("cS", "s1"), "enrol", 201);
+  ok(await call("PUT", "/accounting/zelle/settings", "adminA", { enabled: true, recipientName: "Alpha School", handle: "pay@alpha.test", instructions: "" }), "zelle on");
+  sql(`delete from notifications`);
+  // p1 pays by Zelle, the admin confirms, undoes, confirms again; another is not received.
+  const info = ok(await call("GET", "/zelle/pay-info?studentId=s1", "p1"), "pay-info");
+  const rep = ok(await call("POST", "/zelle/reports", "p1", { purpose: "tuition", studentId: "s1", memoCode: info.memoCode, memoToken: info.memoToken, option: "custom", amountCents: 10000 }), "report", 201);
+  ok(await call("POST", `/accounting/zelle/reports/${rep.report.id}/confirm`, "adminA", {}), "confirm");
+  ok(await call("POST", `/accounting/zelle/reports/${rep.report.id}/reopen`, "adminA", { reason: "by mistake" }), "undo");
+  ok(await call("POST", `/accounting/zelle/reports/${rep.report.id}/confirm`, "adminA", {}), "confirm again");
+  const info2 = ok(await call("GET", "/zelle/pay-info", "s1"), "pay-info 2");
+  const rep2 = ok(await call("POST", "/zelle/reports", "s1", { purpose: "tuition", memoCode: info2.memoCode, memoToken: info2.memoToken, option: "custom", amountCents: 5000 }), "report 2", 201);
+  ok(await call("POST", `/accounting/zelle/reports/${rep2.report.id}/reject`, "adminA", { reason: "nothing arrived" }), "not received");
+  await ctx.settle(400);
+  // The books: confirm, undo, confirm = one live payment.
+  expect(ledgerSum() === 10000, "confirm, undo, confirm: " + ledgerSum());
+  const rows = JSON.parse(one(`select coalesce(json_agg(json_build_object('type', type, 'user', user_id, 'school', school_id, 'link', link)), '[]') from notifications`));
+  const types = new Set(rows.map((r) => r.type));
+  for (const t of ["zelle_payment_reported", "zelle_payment_confirmed", "zelle_payment_reopened", "zelle_payment_not_received", "tuition_payment_received"]) {
+    expect(types.has(t), `no ${t} notice: ${[...types].join(", ")}`);
+  }
+  const bad = rows.filter((r) => r.school !== u("sA") || !String(r.link ?? "").includes(`school=${u("sA")}`));
+  expect(bad.length === 0, "notices without their school or a link into it: " + JSON.stringify(bad.slice(0, 4)));
+  // Nobody outside Alpha was told.
+  expect(!rows.some((r) => [u("pX"), u("adminB")].includes(r.user)), "a Beta account was told about Alpha's payment");
+  // A card payment beyond the balance: the admins' alert opens that student's statement.
+  sql(`delete from notifications`);
+  stripeOn();
+  try {
+    const ch = JSON.parse(one(`select json_build_object('p', p.id, 'i', i.id) from tuition_payments p join tuition_installments i on i.payment_id = p.id where p.student_id = '${u("s1")}' limit 1`));
+    await webhook({ paymentId: ch.p, installmentId: ch.i, amount: 60000, pi: "pi_over" });
+  } finally {
+    stripeOff();
+  }
+  await ctx.settle(300);
+  const over = JSON.parse(one(`select coalesce(json_agg(json_build_object('u', user_id, 's', school_id, 'l', link)), '[]') from notifications where type = 'tuition_overpaid'`));
+  expect(over.length >= 1 && over.every((r) => r.s === u("sA") && r.l.includes("tab=students") && r.l.includes(`student=${u("s1")}`)), "overpaid alert: " + JSON.stringify(over));
+});
+
+// ── 9. Twenty at once ────────────────────────────────────────────────────────
+await check("20 confirms, 20 undos, 20 voids and 20 refunds at once: each happens once, and refunds never exceed what was paid", async () => {
+  ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "price", 201);
+  ok(await enroll("cS", "s1"), "enrol", 201);
+  ok(await call("PUT", "/accounting/zelle/settings", "adminA", { enabled: true, recipientName: "Alpha School", handle: "pay@alpha.test", instructions: "" }), "zelle on");
+  const info = ok(await call("GET", "/zelle/pay-info", "s1"), "pay-info");
+  const rep = ok(await call("POST", "/zelle/reports", "s1", { purpose: "tuition", memoCode: info.memoCode, memoToken: info.memoToken, option: "custom", amountCents: 30000 }), "report", 201);
+  const twenty = (fn) => Promise.all(Array.from({ length: 20 }, fn));
+  const confirms = await twenty(() => call("POST", `/accounting/zelle/reports/${rep.report.id}/confirm`, "adminA", {}));
+  expect(confirms.filter((r) => r.status === 200).length === 1 && ledgerSum() === 30000, `confirms: ${confirms.map((r) => r.status)} ledger ${ledgerSum()}`);
+  const undos = await twenty(() => call("POST", `/accounting/zelle/reports/${rep.report.id}/reopen`, "adminA", { reason: "by mistake" }));
+  expect(undos.filter((r) => r.status === 200).length === 1 && ledgerSum() === 0, `undos: ${undos.map((r) => r.status)} ledger ${ledgerSum()}`);
+  const again = await twenty(() => call("POST", `/accounting/zelle/reports/${rep.report.id}/confirm`, "adminA", {}));
+  expect(again.filter((r) => r.status === 200).length === 1 && ledgerSum() === 30000, `confirm again: ${again.map((r) => r.status)} ledger ${ledgerSum()}`);
+  expect(one(`select count(*) from tuition_ledger_entries where student_id = '${u("s1")}' and voided_at is not null`) === "1", "one voided entry from the undo");
+  // Refunds: 300 was paid; 20 refunds of 100 at once -> at most 3.
+  const refunds = await twenty(() => call("POST", "/accounting/students/s1/ledger", "adminA", { kind: "refund", amountCents: 10000, method: "cash" }));
+  const refunded = Number(one(`select coalesce(sum(amount_cents), 0) from tuition_ledger_entries where student_id = '${u("s1")}' and kind = 'refund' and voided_at is null`));
+  expect(refunded <= 30000 && refunded === refunds.filter((r) => r.status === 201).length * 10000, `refunds: ${refunds.map((r) => r.status)} refunded ${refunded}`);
+  // Voids: one entry voided by 20 requests at once.
+  const pay = ok(await record(5000), "cash 50", 201);
+  const voids = await twenty(() => call("POST", `/accounting/ledger/${pay.entry.id}/void`, "adminA", { reason: "duplicate" }));
+  expect(voids.filter((r) => r.status === 200).length === 1, `voids: ${voids.map((r) => r.status)}`);
+  const st = await statement();
+  expect(usd(st).creditCents >= 0 && usd(st).outstandingCents === 50000 - 30000 + refunded, "balance after it all " + JSON.stringify(usd(st)));
+});
+
+// ── 10. The books agree ──────────────────────────────────────────────────────
+await check("ledger = statement = receipts = balances = charges list = exports = P&L after payments by every path, a refund, a void, a discount and credit", async () => {
+  const c = await fixedBilled("s1");
+  ok(await record(20000), "cash 200", 201);
+  const voidMe = ok(await record(5000, { method: "bank_transfer" }), "transfer 50", 201);
+  ok(await call("POST", `/accounting/ledger/${voidMe.entry.id}/void`, "adminA", { reason: "entered twice" }), "void");
+  ok(await call("POST", `/accounting/students/s1/ledger`, "adminA", { kind: "discount", amountCents: 3000, label: "Sibling" }), "discount 30", 201);
+  stripeOn();
+  try {
+    await webhook({ paymentId: c.id, installmentId: c.inst[1].id, amount: 30000, pi: "pi_books" });
+  } finally {
+    stripeOff();
+  }
+  ok(await call("PUT", "/accounting/zelle/settings", "adminA", { enabled: true, recipientName: "Alpha School", handle: "pay@alpha.test", instructions: "" }), "zelle on");
+  const info = ok(await call("GET", "/zelle/pay-info", "s1"), "pay-info");
+  const rep = ok(await call("POST", "/zelle/reports", "s1", { purpose: "tuition", memoCode: info.memoCode, memoToken: info.memoToken, option: "custom", amountCents: 15000 }), "report", 201);
+  ok(await call("POST", `/accounting/zelle/reports/${rep.report.id}/confirm`, "adminA", {}), "zelle 150");
+  ok(await call("POST", `/accounting/students/s1/ledger`, "adminA", { kind: "refund", amountCents: 4000, method: "cash" }), "refund 40", 201);
+  // What's left (900 - 200 - 300 - 150 + 40 - 30 = 260) plus 100 as credit.
+  const last = ok(await record(36000, { allowCredit: true }), "pay the rest + 100 credit", 201);
+
+  const st = await statement();
+  const t = usd(st);
+  expect(t.billedCents === 90000 && t.outstandingCents === 0 && t.creditCents === 10000 && t.discountCents === 3000, "statement totals " + JSON.stringify(t));
+  // Every payment path in the SQL books, voids excluded.
+  const payments = Number(one(`select coalesce(sum(case when kind = 'refund' then -amount_cents else amount_cents end), 0) from tuition_ledger_entries where student_id = '${u("s1")}' and kind in ('payment', 'refund') and voided_at is null`));
+  expect(payments === 20000 + 30000 + 15000 - 4000 + 36000, "SQL net payments " + payments);
+  // The P&L (today), the ledger CSV and the statement agree.
+  const today = new Date().toISOString().slice(0, 10);
+  const pl = ok(await call("GET", `/accounting/summary?from=${today}&to=${today}`, "adminA"), "P&L");
+  expect(pl.tuitionRevenueCents === payments && pl.refundsCents === 4000 && pl.tuitionCollectedCents === payments + 4000 && pl.discountsCents === 3000, "P&L " + JSON.stringify(pl).slice(0, 400));
+  const byMethod = Object.fromEntries(pl.revenueByMethod.map((m) => [m.method, m.amountCents]));
+  expect(byMethod.cash === 20000 - 4000 + 36000 && byMethod.online === 30000 && byMethod.zelle === 15000 && !byMethod.bank_transfer, "P&L by method " + JSON.stringify(byMethod));
+  const csv = await ctx.callText("GET", "/accounting/export/payments", "adminA");
+  const lines = csv.text.split("\n").slice(1).map((l) => l.split(","));
+  const signedActive = lines.filter((l) => l[11] === "active" && (l[4] === "payment" || l[4] === "refund")).reduce((s, l) => s + Math.round(Number(l[10]) * 100), 0);
+  expect(signedActive === payments, `ledger CSV ${signedActive} vs ${payments}`);
+  expect(lines.some((l) => l[11] === "void" && l[9] === "50.00"), "the void is in the CSV, marked");
+  // Balances (screen and CSV) and the charges list.
+  const bal = ok(await call("GET", "/accounting/balances", "adminA"), "balances").rows.find((r) => r.studentId === "s1");
+  expect(bal.totalBilledCents === 90000 && bal.balanceCents === 0 && bal.creditCents === 10000 && bal.totalDiscountCents === 3000 && bal.totalPaidCents === t.paidCents && bal.status === "paid", "balances row " + JSON.stringify(bal));
+  const bcsv = await ctx.callText("GET", "/accounting/export/balances", "adminA");
+  expect(new RegExp(`Sam One,s1@x\\.test,Paid in full,USD,900\\.00,${(t.paidCents / 100).toFixed(2)},30\\.00,0\\.00,100\\.00`).test(bcsv.text), "balances CSV " + bcsv.text.slice(0, 400));
+  const list = ok(await call("GET", "/tuition-payments", "adminA"), "charges").find((x) => x.studentId === "s1");
+  expect(list.remainingCents === 0 && list.status === "paid" && list.billedCents === 90000, "charges list " + JSON.stringify(list));
+  expect(charges("s1")[0].status === "paid" && charges("s1")[0].inst.every((i) => i.status === "paid"), "stored statuses " + JSON.stringify(charges("s1")));
+  // The student, the parent and the last receipt see the same.
+  const mine = ok(await call("GET", "/tuition/me/statement", "s1"), "own");
+  const par = ok(await call("GET", "/tuition/students/s1/statement", "p1"), "parent");
+  for (const [who, x] of [["student", mine], ["parent", par]]) {
+    expect(JSON.stringify(usd(x)) === JSON.stringify(t), `${who} totals ${JSON.stringify(usd(x))} vs ${JSON.stringify(t)}`);
+  }
+  const rc = ok(await call("GET", `/tuition/receipts/${last.entry.id}`, "s1"), "receipt");
+  expect(rc.amountCents === 36000 && rc.remaining[0].outstandingCents === 0 && rc.remaining[0].creditCents === 10000, "last receipt " + JSON.stringify(rc).slice(0, 300));
+  // The void shows to the family as void, the discount only to the admin's view of entries? (discounts are shown to both)
+  expect(mine.entries.some((e) => e.id === voidMe.entry.id && e.voidedAt), "the student sees the voided payment as void");
+});
+
+await check("exports neutralise spreadsheet formulas in every free-text cell (names, notes, references, Zelle notes)", async () => {
+  sql(`update profiles set first_name = '=HYPERLINK("http://evil.test","x")', last_name = '+1' where id = '${u("s1")}'`);
+  ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "price", 201);
+  ok(await enroll("cS", "s1"), "enrol", 201);
+  ok(await record(1000, { reference: "@SUM(1+1)", note: "-2+3+cmd|' /C calc'!A0" }), "record", 201);
+  ok(await call("POST", "/accounting/expenses", "adminA", { description: "=1+1", category: "\t=cmd", amountCents: 100 }), "expense", 201);
+  ok(await call("PUT", "/accounting/zelle/settings", "adminA", { enabled: true, recipientName: "Alpha School", handle: "pay@alpha.test", instructions: "" }), "zelle on");
+  const info = ok(await call("GET", "/zelle/pay-info", "s1"), "pay-info");
+  ok(await call("POST", "/zelle/reports", "s1", { purpose: "tuition", memoCode: info.memoCode, memoToken: info.memoToken, option: "custom", amountCents: 1000, note: "=IMPORTXML(\"http://evil.test\")", confirmationRef: "+44" }), "report", 201);
+  for (const p of ["/accounting/export/payments", "/accounting/export/balances", "/accounting/export/expenses", "/accounting/export/zelle"]) {
+    const r = await ctx.callText("GET", p, "adminA");
+    expect(r.status === 200, `${p}: ${r.status}`);
+    // A cell that starts (after an optional quote) with = + - @ or a tab is a formula.
+    const cells = r.text.split("\n").slice(1).flatMap((l) => l.match(/("([^"]|"")*"|[^,]*)/g) ?? []);
+    const bad = cells.map((c) => c.replace(/^"|"$/g, "")).filter((c) => /^[=+@\t]/.test(c) || (/^-/.test(c) && !/^-?\d+(\.\d+)?$/.test(c)));
+    expect(bad.length === 0, `${p} formula cells: ${JSON.stringify(bad)}`);
+  }
+});
+
+await check("the Stripe webhook refuses an unsigned, forged or replayed-with-another-secret event, and a missing secret without saying which setting", async () => {
+  const c = await fixedBilled("s1");
+  const body = JSON.stringify({ id: "evt_x", object: "event", type: "checkout.session.completed", account: "acct_alpha",
+    data: { object: { id: "cs_x", object: "checkout.session", payment_status: "paid", amount_total: 30000, currency: "usd", payment_intent: "pi_x",
+      metadata: { tuition_payment_id: u(c.id), tuition_installment_id: u(c.inst[0].id) } } } });
+  const post = (headers) => fetch(`${base}/stripe/webhook`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body }).then(async (r) => ({ status: r.status, text: await r.text() }));
+  const ts = Math.floor(Date.now() / 1000);
+  const signed = (secret, t = ts) => `t=${t},v1=${crypto.createHmac("sha256", secret).update(`${t}.${body}`).digest("hex")}`;
+  // Stripe not set up at all.
+  stripeOff();
+  expect((await post({ "Stripe-Signature": signed(WHSEC) })).status === 503, "no Stripe: not 503");
+  // The key is set but the webhook secret isn't: refused, and the reply doesn't name the setting.
+  process.env.STRIPE_SECRET_KEY = "sk_test_realstack";
+  sql(`update schools set stripe_connect_account_id = 'acct_alpha', stripe_connect_charges_enabled = true where id = '${u("sA")}'`);
+  try {
+    const noSecret = await post({ "Stripe-Signature": signed(WHSEC) });
+    expect(noSecret.status >= 500 && !/STRIPE_|whsec|secret/i.test(noSecret.text), "missing secret: " + noSecret.status + " " + noSecret.text);
+    process.env.STRIPE_WEBHOOK_SECRET = WHSEC;
+    for (const [what, h] of [["no signature", {}], ["garbage", { "Stripe-Signature": "t=1,v1=00" }], ["another secret", { "Stripe-Signature": signed("whsec_other") }], ["old timestamp", { "Stripe-Signature": signed(WHSEC, ts - 3600) }]]) {
+      const r = await post(h);
+      expect(r.status === 400, `${what}: ${r.status} ${r.text}`);
+    }
+    expect(ledgerSum() === 0, "a refused event recorded money");
+    const good = await post({ "Stripe-Signature": signed(WHSEC) });
+    expect(good.status === 200 && ledgerSum() === 30000, "the real event: " + good.text + " " + ledgerSum());
+  } finally {
+    stripeOff();
+  }
+});
+
+const failed = ctx.finish();
+https.request = realHttpsRequest;
+fakeStripe.close();
+process.exit(failed ? 1 : 0);

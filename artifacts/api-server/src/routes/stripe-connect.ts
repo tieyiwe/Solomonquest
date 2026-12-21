@@ -10,6 +10,7 @@ import {
 } from "../lib/stripe";
 import { logger } from "../lib/logger";
 import { isViewOnly } from "../lib/viewSession";
+import { inTurn } from "../lib/checkoutGuard";
 
 const router: IRouter = Router();
 
@@ -108,16 +109,30 @@ router.post("/schools/:id/stripe/connect", requireAuth, async (req: Authenticate
   }
 
   try {
-    let accountId = school.stripe_connect_account_id as string | null;
-
-    if (!accountId) {
-      const { data: owner } = school ? await supabaseAdmin.from("profiles").select("email").eq("id", req.userId).maybeSingle() : { data: null };
-      accountId = await createConnectAccount(school.name as string, owner?.email ?? null);
-      await supabaseAdmin
+    // One Stripe account per school. A double click (or two admins) used to
+    // create one account each, the last one overwriting the first, so the
+    // account someone was onboarding stopped being the school's. Requests for
+    // the same school run one after the other here, and the account is only
+    // stored where none is yet (across server instances too).
+    const accountId = await inTurn(`stripe-connect:${id}`, async () => {
+      const { data: fresh } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", id).maybeSingle();
+      const existing = (fresh?.stripe_connect_account_id as string | null | undefined) ?? null;
+      if (existing) return existing;
+      const { data: owner } = await supabaseAdmin.from("profiles").select("email").eq("id", req.userId ?? "").maybeSingle();
+      const created = await createConnectAccount(school.name as string, (owner?.email as string | null | undefined) ?? null);
+      const { data: stored } = await supabaseAdmin
         .from("schools")
-        .update({ stripe_connect_account_id: accountId, stripe_connect_status: "pending" })
-        .eq("id", id);
-    }
+        .update({ stripe_connect_account_id: created, stripe_connect_status: "pending" })
+        .eq("id", id)
+        .is("stripe_connect_account_id", null)
+        .select("stripe_connect_account_id")
+        .maybeSingle();
+      if (stored) return created;
+      // Another server stored one first: use the school's, leave this one unused.
+      logger.warn({ schoolId: id, unused: created }, "[stripe-connect] a second Stripe account was created at the same moment; keeping the school's");
+      const { data: winner } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", id).maybeSingle();
+      return (winner?.stripe_connect_account_id as string | null | undefined) ?? created;
+    });
 
     const appUrl = process.env.APP_URL ?? "";
     // Card payments are set up with the other payment options (Accounting > Settings).

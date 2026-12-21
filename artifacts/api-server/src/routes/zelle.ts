@@ -6,7 +6,7 @@ import { logger } from "../lib/logger";
 import { isSmtpConfigured } from "../lib/email";
 import { logPlatformAction } from "../lib/auditLog";
 import { LedgerUnavailableError, getSchoolPaymentInfo, loadStudentLedger, profileNames, recordLedgerEntry, voidLedgerEntry } from "../lib/tuitionLedger";
-import { normCurrency, todayUtc, toCsvCell } from "../lib/tuitionLedgerCore";
+import { isCalendarDate, MAX_MONEY_CENTS, normCurrency, todayUtc, toCsvCell } from "../lib/tuitionLedgerCore";
 import { sendPaymentConfirmation } from "../lib/paymentConfirmation";
 import { markApplicationFeePaid } from "../lib/admissionApproval";
 import { afterEnrollmentFeePaid } from "../lib/standaloneEnrollment";
@@ -437,6 +437,7 @@ router.post("/zelle/reports", reportLimiter, requireAuth, async (req: Authentica
     const payerName = names.get(payerId) ?? "";
     const studentName = names.get(tg.studentId) ?? "";
     void notifyPeople({
+      schoolId: tg.schoolId,
       userIds: await schoolAdminIds(tg.schoolId),
       type: "zelle_payment_reported",
       titleKey: "zelle.admin_reported.title",
@@ -644,7 +645,7 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
     let received = report.amount_cents;
     if (body.receivedAmountCents !== undefined && body.receivedAmountCents !== null && body.receivedAmountCents !== "") {
       const n = Number(body.receivedAmountCents);
-      if (!Number.isInteger(n) || n <= 0 || n > 100_000_000_00) {
+      if (!Number.isInteger(n) || n <= 0 || n > MAX_MONEY_CENTS) {
         res.status(400).json({ error: "Enter the amount that arrived in your bank.", field: "receivedAmountCents" });
         return;
       }
@@ -655,7 +656,7 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
       received = n;
     }
     const receivedOn = typeof body.receivedOn === "string" && body.receivedOn ? body.receivedOn : todayUtc();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(receivedOn) || Number.isNaN(Date.parse(receivedOn))) {
+    if (!isCalendarDate(receivedOn)) {
       res.status(400).json({ error: "The date received must be a date (YYYY-MM-DD).", field: "receivedOn" });
       return;
     }
@@ -739,6 +740,7 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
       void sendPaymentConfirmation(entry);
       if (report.payer_id !== report.student_id) {
         void notifyPeople({
+          schoolId: schoolId,
           userIds: [report.payer_id],
           type: "zelle_payment_confirmed",
           titleKey: "zelle.payer_confirmed.title",
@@ -793,6 +795,7 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
       await supabaseAdmin.from("manual_payment_reports").update({ ledger_entry_id: enrollment.ledgerEntryId }).eq("id", report.id);
     }
     void notifyPeople({
+      schoolId: schoolId,
       userIds: [report.payer_id],
       type: "application_fee_received",
       titleKey: "zelle.payer_confirmed.title",
@@ -848,6 +851,7 @@ router.post("/accounting/zelle/reports/:id/reject", requireAuth, async (req: Aut
     const school = await getSchoolPaymentInfo(schoolId);
     const names = await profileNames([report.payer_id, report.student_id]);
     void notifyPeople({
+      schoolId: schoolId,
       userIds: [report.payer_id],
       type: "zelle_payment_not_received",
       titleKey: "zelle.payer_rejected.title",
@@ -975,6 +979,7 @@ router.post("/accounting/zelle/reports/:id/reopen", requireAuth, async (req: Aut
     const names = await profileNames([report.payer_id, report.student_id]);
     const notifyIds = [...new Set([report.payer_id, ...(report.purpose === "tuition" && wasConfirmed ? [report.student_id] : [])])];
     void notifyPeople({
+      schoolId: schoolId,
       userIds: notifyIds,
       type: "zelle_payment_reopened",
       titleKey: "zelle.payer_reopened.title",

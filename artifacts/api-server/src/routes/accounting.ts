@@ -5,7 +5,8 @@ import { requireSchoolFeature } from "../lib/featureFlags";
 import { tuitionRevenueForRange, ledgerEntriesInRange, profileNames } from "../lib/tuitionLedger";
 import { buildBalanceRows } from "../lib/tuitionBalances";
 import { sendReminders } from "../lib/tuitionReminders";
-import { METHOD_LABEL, toCsvCell, type PaymentMethod } from "../lib/tuitionLedgerCore";
+import { isCalendarDate, MAX_MONEY_CENTS, METHOD_LABEL, toCsvCell, type PaymentMethod } from "../lib/tuitionLedgerCore";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
@@ -42,6 +43,38 @@ function parseRange(req: AuthenticatedRequest): { from: string; to: string } {
   return { from: valid(from) ? from : defaultFrom, to: valid(to) ? to : defaultTo };
 }
 
+/**
+ * An expense's fields, checked before they reach the database: a wrong type
+ * (a number for the description, "abc" for the amount), an amount too big
+ * for the column or an impossible date came back as the raw database error
+ * (or a 500). `partial` for an edit: only the fields sent.
+ */
+function cleanExpense(body: unknown, partial: boolean): { ok: true; value: Record<string, unknown> } | { ok: false; error: string; field: string } {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  if (b.description !== undefined || !partial) {
+    if (typeof b.description !== "string" || !b.description.trim()) return { ok: false, error: partial ? "description cannot be empty" : "description is required", field: "description" };
+    if (b.description.trim().length > 1000) return { ok: false, error: "Keep the description under 1,000 characters.", field: "description" };
+    out.description = b.description.trim();
+  }
+  if (b.category !== undefined && b.category !== null) {
+    if (typeof b.category !== "string" || b.category.length > 100) return { ok: false, error: "category must be text (up to 100 characters)", field: "category" };
+    out.category = b.category.trim() || "other";
+  } else if (!partial) out.category = "other";
+  if (b.amountCents !== undefined || !partial) {
+    const n = b.amountCents;
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > MAX_MONEY_CENTS) {
+      return { ok: false, error: "amountCents must be a whole number of cents from 0 to 10,000,000.00", field: "amountCents" };
+    }
+    out.amount_cents = n;
+  }
+  if (b.expenseDate !== undefined && b.expenseDate !== null && b.expenseDate !== "") {
+    if (!isCalendarDate(b.expenseDate)) return { ok: false, error: "expenseDate must be a date (YYYY-MM-DD)", field: "expenseDate" };
+    out.expense_date = b.expenseDate;
+  } else if (!partial) out.expense_date = new Date().toISOString().slice(0, 10);
+  return { ok: true, value: out };
+}
+
 function mapExpense(e: Record<string, unknown>, creatorName?: string | null) {
   return {
     id: e.id,
@@ -74,7 +107,8 @@ router.get("/accounting/expenses", requireAuth, async (req: AuthenticatedRequest
 
   const { data, error } = await query;
   if (error) {
-    res.status(500).json({ error: error.message });
+    logger.error({ err: error }, "accounting: query failed");
+    res.status(500).json({ error: "Could not load the figures. Try again in a moment." });
     return;
   }
 
@@ -94,37 +128,21 @@ router.post(
   async (req: AuthenticatedRequest, res): Promise<void> => {
     if (!requireAccountingAccess(req, res)) return;
 
-    const { category, description, amountCents, expenseDate } = req.body as {
-      category?: string;
-      description?: string;
-      amountCents?: number;
-      expenseDate?: string;
-    };
-
-    if (!description || !description.trim()) {
-      res.status(400).json({ error: "description is required" });
-      return;
-    }
-    if (amountCents === undefined || amountCents < 0) {
-      res.status(400).json({ error: "amountCents is required and must be >= 0" });
+    const v = cleanExpense(req.body, false);
+    if (!v.ok) {
+      res.status(400).json({ error: v.error, field: v.field });
       return;
     }
 
     const { data, error } = await supabaseAdmin
       .from("expenses")
-      .insert({
-        school_id: req.schoolId,
-        category: category?.trim() || "other",
-        description: description.trim(),
-        amount_cents: amountCents,
-        expense_date: expenseDate || new Date().toISOString().slice(0, 10),
-        created_by: req.userId,
-      })
+      .insert({ ...v.value, school_id: req.schoolId, created_by: req.userId })
       .select()
       .single();
 
     if (error || !data) {
-      res.status(400).json({ error: error?.message ?? "Failed to create expense" });
+      logger.error({ err: error }, "expenses: insert failed");
+      res.status(400).json({ error: "Failed to create expense" });
       return;
     }
 
@@ -136,30 +154,12 @@ router.put("/accounting/expenses/:id", requireAuth, async (req: AuthenticatedReq
   if (!requireAccountingAccess(req, res)) return;
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-  const { category, description, amountCents, expenseDate } = req.body as {
-    category?: string;
-    description?: string;
-    amountCents?: number;
-    expenseDate?: string;
-  };
-
-  const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (category !== undefined) update.category = category.trim() || "other";
-  if (description !== undefined) {
-    if (!description.trim()) {
-      res.status(400).json({ error: "description cannot be empty" });
-      return;
-    }
-    update.description = description.trim();
+  const v = cleanExpense(req.body, true);
+  if (!v.ok) {
+    res.status(400).json({ error: v.error, field: v.field });
+    return;
   }
-  if (amountCents !== undefined) {
-    if (amountCents < 0) {
-      res.status(400).json({ error: "amountCents must be >= 0" });
-      return;
-    }
-    update.amount_cents = amountCents;
-  }
-  if (expenseDate !== undefined) update.expense_date = expenseDate;
+  const update: Record<string, unknown> = { ...v.value, updated_at: new Date().toISOString() };
 
   const { data, error, count } = await supabaseAdmin
     .from("expenses")
@@ -170,7 +170,8 @@ router.put("/accounting/expenses/:id", requireAuth, async (req: AuthenticatedReq
     .maybeSingle();
 
   if (error) {
-    res.status(400).json({ error: error.message });
+    logger.error({ err: error }, "expenses: update failed");
+    res.status(400).json({ error: "Failed to update the expense" });
     return;
   }
   if (!count || !data) {
@@ -192,7 +193,8 @@ router.delete("/accounting/expenses/:id", requireAuth, async (req: Authenticated
     .eq("school_id", req.schoolId ?? "");
 
   if (error) {
-    res.status(400).json({ error: error.message });
+    logger.error({ err: error }, "expenses: delete failed");
+    res.status(400).json({ error: "Failed to delete the expense" });
     return;
   }
   if (!count) {
@@ -226,11 +228,13 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
   ]);
 
   if (paidInstallmentsRes.error) {
-    res.status(500).json({ error: paidInstallmentsRes.error.message });
+    logger.error({ err: paidInstallmentsRes.error }, "accounting: query failed");
+    res.status(500).json({ error: "Could not load the figures. Try again in a moment." });
     return;
   }
   if (expensesRes.error) {
-    res.status(500).json({ error: expensesRes.error.message });
+    logger.error({ err: expensesRes.error }, "accounting: query failed");
+    res.status(500).json({ error: "Could not load the figures. Try again in a moment." });
     return;
   }
 
@@ -360,7 +364,9 @@ router.get("/accounting/export/payments", requireAuth, async (req: Authenticated
   const schoolId = req.schoolId ?? "";
   const q = req.query as { from?: string; to?: string };
 
-  const ledger = await ledgerEntriesInRange(schoolId, q.from || "1900-01-01", q.to || "2999-12-31").catch(() => null);
+  // A date that isn't a real day (?from=2026-02-30) failed the query and the
+  // export silently fell back to the old one-row-per-plan format: ignore it.
+  const ledger = await ledgerEntriesInRange(schoolId, isCalendarDate(q.from) ? q.from : "1900-01-01", isCalendarDate(q.to) ? q.to : "2999-12-31").catch(() => null);
   if (ledger) {
     const names = await profileNames([...ledger.map((e) => e.student_id), ...ledger.map((e) => e.recorded_by ?? "")]);
     const ids = Array.from(new Set(ledger.map((e) => e.student_id)));
@@ -394,7 +400,8 @@ router.get("/accounting/export/payments", requireAuth, async (req: Authenticated
     .order("created_at", { ascending: false });
 
   if (error) {
-    res.status(500).json({ error: error.message });
+    logger.error({ err: error }, "accounting: query failed");
+    res.status(500).json({ error: "Could not load the figures. Try again in a moment." });
     return;
   }
 
@@ -435,7 +442,8 @@ router.get("/accounting/export/expenses", requireAuth, async (req: Authenticated
     .order("expense_date", { ascending: false });
 
   if (error) {
-    res.status(500).json({ error: error.message });
+    logger.error({ err: error }, "accounting: query failed");
+    res.status(500).json({ error: "Could not load the figures. Try again in a moment." });
     return;
   }
 

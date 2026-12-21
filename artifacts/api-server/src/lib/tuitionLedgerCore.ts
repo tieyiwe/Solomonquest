@@ -133,6 +133,20 @@ export function todayUtc(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
+/**
+ * The largest single amount the books take (10,000,000.00). Money columns are
+ * Postgres `integer` (at most 2,147,483,647 cents): larger amounts passed the
+ * old checks (100,000,000.00) and came back as the raw database error.
+ */
+export const MAX_MONEY_CENTS = 1_000_000_000;
+
+/** A real calendar day as YYYY-MM-DD (Date.parse accepts 2026-02-30 and rolls it into March). */
+export function isCalendarDate(v: unknown): v is string {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const t = Date.parse(`${v}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === v && v >= "1900-01-01" && v <= "2999-12-31";
+}
+
 /** Positive = credit to the student, negative = debit. */
 export function signedEffect(e: Pick<LedgerEntryLite, "kind" | "amountCents">): number {
   if (e.kind === "refund") return -Math.abs(e.amountCents);
