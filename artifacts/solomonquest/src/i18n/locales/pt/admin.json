@@ -669,7 +669,11 @@
     "yourSchoolSlug": "sua-escola",
     "youtubeUrl": "URL do YouTube",
     "cssImagesOwn": "As imagens do CSS personalizado devem ser arquivos enviados para sua escola aqui (Enviar logotipo). Imagens de outros sites não são permitidas, porque poderiam rastrear seus visitantes.",
-    "cssNoEscapes": "O CSS personalizado não pode usar escapes com barra invertida, image-set(), @font-face nem @namespace."
+    "cssNoEscapes": "O CSS personalizado não pode usar escapes com barra invertida, image-set(), @font-face nem @namespace.",
+    "slideImageHint": "Tamanho ideal: uma imagem larga na horizontal, com pelo menos 1920 × 1080 px (16:9), JPG ou WebP com menos de 1 MB. Mantenha rostos e textos na faixa do meio: a página da escola corta as laterais no celular, e o seu cartão na página inicial do SolomonQuest mostra só uma faixa fina do meio, com o seu logo sobre o canto inferior esquerdo.",
+    "homeCardTitle": "O seu cartão na página inicial do SolomonQuest",
+    "homeCardHint": "Ele usa a imagem do seu primeiro slide: uma faixa larga do meio, com o seu logo sobre o canto inferior esquerdo.",
+    "homeCardEmpty": "Adicione um slide com uma imagem (https) para preencher o topo do seu cartão. Até lá, ele mostra a sua cor principal."
   },
   "bulk": {
     "allRows": "Todas as linhas",

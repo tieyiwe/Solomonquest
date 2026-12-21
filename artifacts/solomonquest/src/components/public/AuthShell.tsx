@@ -45,7 +45,7 @@ export function AuthShell({
   footer?: ReactNode;
 }) {
   return (
-    <div className="grid min-h-screen bg-paper text-ink lg:grid-cols-[minmax(0,1fr)_minmax(0,0.92fr)]">
+    <div className="sq-public grid min-h-screen grid-cols-[minmax(0,1fr)] bg-paper text-ink lg:grid-cols-[minmax(0,1fr)_minmax(0,0.92fr)]">
       <div className="relative isolate flex flex-col">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
           <div className="absolute -left-40 -top-48 h-[30rem] w-[30rem] rounded-full bg-[radial-gradient(closest-side,rgba(201,160,84,0.12),transparent)] dark:bg-[radial-gradient(closest-side,rgba(201,160,84,0.07),transparent)]" />

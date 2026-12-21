@@ -1,0 +1,377 @@
+// Public pages on phones, the installed app and shared devices: the BUILT web
+// app (vite preview of artifacts/solomonquest/dist/public) in real Chromium
+// with phone emulation, against the REAL API and database of the real-stack
+// harness (tests/realstack). Run through tests/ui/run.sh (see tests/README.md).
+//   node tests/ui/run.mjs [filter]
+import fs from "node:fs";
+import net from "node:net";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { spawn, execSync } from "node:child_process";
+import { makeCtx } from "../realstack/realctx.mjs";
+import { seedObject as coreSeed } from "../realstack/suites/seed-core.mjs";
+import { tokenFor, sql } from "../realstack/harness.mjs";
+
+const HERE = path.dirname(new URL(import.meta.url).pathname);
+const REPO = path.resolve(HERE, "../..");
+const WEB = path.join(REPO, "artifacts/solomonquest");
+const SHOTS = path.join(HERE, "out");
+fs.mkdirSync(SHOTS, { recursive: true });
+if (!fs.existsSync(path.join(WEB, "dist/public/index.html"))) {
+  console.error("No web build: run `pnpm run build` first.");
+  process.exit(1);
+}
+
+// Playwright: the repo doesn't depend on it (CI installs it globally, see checks.yml).
+function loadPlaywright() {
+  const from = [process.env.PLAYWRIGHT_FROM, path.join(REPO, "package.json")];
+  try { from.push(path.join(execSync("npm root -g", { encoding: "utf8" }).trim(), "noop.js")); } catch { /* no npm */ }
+  for (const f of from.filter(Boolean)) {
+    try { return createRequire(f)("playwright"); } catch { /* next */ }
+  }
+  console.error("Playwright not found: npm install -g playwright@1.63.0 && npx playwright install chromium");
+  process.exit(1);
+}
+const { chromium, devices } = loadPlaywright();
+
+// The world: the core seed, a live course, an assignment, a super admin and a
+// platform supervisor with only the default permission.
+const DAY = 86400000;
+const seedObject = () => {
+  const S = coreSeed();
+  S.profiles.push(
+    { id: "superP", role: "super_admin", school_id: null, first_name: "Sue", last_name: "Per", email: "super@x.test" },
+    { id: "supP", role: "platform_supervisor", school_id: null, first_name: "Sal", last_name: "Sup", email: "sup@x.test" },
+  );
+  S.assignments.push({ id: "essay", course_id: "cA", title: "QX_essay", is_published: true, points_possible: 100, due_date: new Date(Date.now() + 5 * DAY).toISOString() });
+  return S;
+};
+const ctx = await makeCtx({ name: "ui", seedObject, afterSeed: () => {
+  sql(`insert into platform_supervisor_permissions (user_id, permissions) select id, array['schools.toggle_active'] from profiles where email = 'sup@x.test' on conflict do nothing`);
+} });
+const { check, expect, A } = ctx;
+const GW = process.env.SUPABASE_URL;
+const API = ctx.base.replace(/\/api$/, "");
+const u = (a) => A.toU.get(a) ?? a;
+
+// vite preview of the built app on a free port.
+const port = await new Promise((resolve) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); }); });
+const preview = spawn(process.execPath, [path.join(WEB, "node_modules/vite/bin/vite.js"), "preview", "--config", "vite.config.ts", "--port", String(port), "--strictPort", "--host", "127.0.0.1"], { cwd: WEB, stdio: ["ignore", "pipe", "pipe"] });
+const BASE = `http://127.0.0.1:${port}`;
+for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + "/")).ok) break; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 500)); }
+const SB_KEY = (() => {
+  // supabase-js keeps the session under sb-<project ref>-auth-token.
+  const env = fs.readFileSync(path.join(WEB, ".env.local"), "utf8");
+  return `sb-${new URL(env.match(/VITE_SUPABASE_URL=(.*)/)[1].trim()).hostname.split(".")[0]}-auth-token`;
+})();
+
+const browser = await chromium.launch();
+const PHONES = {
+  "iPhone SE": { ...devices["iPhone SE"], viewport: { width: 320, height: 568 } },
+  "iPhone 13": devices["iPhone 13"],
+  "Pixel 7": devices["Pixel 7"],
+};
+const DEVICES = { ...PHONES, Desktop: { viewport: { width: 1280, height: 900 } } };
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+const RAW_KEY = /(?<![\w/@.-])(?:admin|auth|public|schools|schoolSite|school|common|layout|ui|nav|teacher|student|parent|help|apply|standalone|onboarding|system|superAdmin)\.[a-z][A-Za-z0-9]*\.[a-zA-Z][A-Za-z0-9._]*(?![\w/-])/g;
+
+/** A browser context wired to the real API and gateway; nothing else on the internet is reachable. */
+async function newContext(dev, { lang = "en", sw = "block", dismissInstall = true } = {}) {
+  const c = await browser.newContext({ ...DEVICES[dev], serviceWorkers: sw, reducedMotion: "reduce" });
+  await c.addInitScript(([l, dismiss]) => {
+    try {
+      localStorage.setItem("sq_locale", l);
+      if (dismiss) localStorage.setItem("sq_install_dismissed", String(Date.now()));
+      for (const x of ["admin", "teacher", "staff", "student", "parent", "super_admin", "platform_supervisor"]) localStorage.setItem("tour_done_" + x, "true");
+    } catch { /* storage blocked */ }
+  }, [lang, dismissInstall]);
+  c.__problems = [];
+  await c.route(/^https?:\/\//, async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (url.host === `127.0.0.1:${port}` && url.pathname.startsWith("/api/")) {
+      try {
+        const resp = await route.fetch({ url: API + url.pathname + url.search, headers: { ...req.headers(), "x-forwarded-for": `10.44.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` } });
+        if (resp.status() >= 500) c.__problems.push(`api ${resp.status()} ${req.method()} ${url.pathname}`);
+        return route.fulfill({ response: resp });
+      } catch { return route.abort(); }
+    }
+    if (url.host === `127.0.0.1:${port}`) return route.continue();
+    if (/\.supabase\.co$/.test(url.hostname)) {
+      if (req.method() === "OPTIONS") return route.fulfill({ status: 200, headers: CORS, body: "" });
+      if (url.pathname.startsWith("/realtime")) return route.abort();
+      try { const resp = await route.fetch({ url: GW + url.pathname + url.search }); return route.fulfill({ response: resp, headers: { ...resp.headers(), ...CORS } }); } catch { return route.abort(); }
+    }
+    return route.abort();
+  });
+  await c.route("wss://**", (r) => r.abort());
+  return c;
+}
+async function newPage(c) {
+  const page = await c.newPage();
+  page.on("pageerror", (e) => c.__problems.push("pageerror: " + e.message.split("\n")[0]));
+  page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR|WebSocket|realtime/i.test(m.text())) c.__problems.push("console: " + m.text().slice(0, 200)); });
+  return page;
+}
+async function sessionFor(alias) {
+  const token = tokenFor(alias);
+  const user = await (await fetch(GW + "/auth/v1/user", { headers: { Authorization: `Bearer ${token}` } })).json();
+  return { access_token: token, token_type: "bearer", expires_in: 7200, expires_at: Math.floor(Date.now() / 1000) + 7200, refresh_token: "r", user };
+}
+async function signInScript(c, alias) {
+  const s = await sessionFor(alias);
+  await c.addInitScript(([key, session, id]) => { localStorage.setItem("sq_lang_chosen_" + id, "1"); if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(session)); }, [SB_KEY, s, u(alias)]);
+}
+async function settle(page, ms = 700) {
+  await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(ms);
+}
+/** Untranslated keys, undefined/NaN on screen, sideways scroll, small tap targets (phones), page errors. */
+async function audit(page, c, label, { phone }) {
+  const text = await page.evaluate(() => document.body.innerText);
+  const raw = [...new Set(text.match(RAW_KEY) ?? [])];
+  const junk = [...new Set(text.match(/\b(undefined|NaN|Invalid Date|\[object Object\])\b/g) ?? [])];
+  const geo = await page.evaluate((isPhone) => {
+    const overflow = document.documentElement.scrollWidth - window.innerWidth;
+    const small = [];
+    if (isPhone) for (const el of document.querySelectorAll("a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=tab],[role=radio],[role=checkbox]")) {
+      const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+      if (!r.width || !r.height || cs.visibility === "hidden" || el.closest("[aria-hidden=true]") || el.classList.contains("sr-only")) continue;
+      if (el.tagName === "A" && cs.display === "inline" && el.closest("p,li,span,label")) continue; // links inside text
+      if (r.width < 24 || r.height < 24) small.push(`${el.tagName.toLowerCase()}[${(el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 24)}] ${Math.round(r.width)}x${Math.round(r.height)}`);
+    }
+    return { overflow, small: [...new Set(small)].slice(0, 6) };
+  }, phone);
+  const all = [...c.__problems.splice(0), ...raw.map((k) => "raw key: " + k), ...junk.map((j) => "on screen: " + j), ...(geo.overflow > 2 ? [`sideways scroll ${geo.overflow}px`] : []), ...geo.small.map((s) => "tap target < 24px: " + s)];
+  expect(all.length === 0, `${label}: ${all.join(" | ")}`);
+}
+/** At the very bottom of the page, nothing tappable is hidden under a fixed bar. */
+async function nothingUnderFixedBars(page, label) {
+  const covered = await page.evaluate(async () => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    await new Promise((r) => setTimeout(r, 300));
+    const bars = [...document.querySelectorAll("body *")].filter((el) => { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.position === "fixed" && r.height > 0 && r.height < window.innerHeight / 2 && r.bottom >= window.innerHeight - 2 && cs.display !== "none" && cs.visibility !== "hidden"; });
+    const out = [];
+    for (const el of document.querySelectorAll("a[href],button,input,select,textarea")) {
+      if (bars.some((b) => b.contains(el))) continue;
+      const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+      for (const b of bars) { const br = b.getBoundingClientRect(); if (r.bottom > br.top + 1 && r.top < br.bottom && r.right > br.left && r.left < br.right) out.push((el.textContent || el.getAttribute("aria-label") || el.tagName).trim().slice(0, 24)); }
+    }
+    return out.slice(0, 5);
+  });
+  expect(covered.length === 0, `${label}: under a fixed bar at the bottom of the page: ${covered.join(" | ")}`);
+}
+
+// ── 1. Every public page on three phones and a desktop, in English and French ──
+const PUBLIC_PAGES = () => ["/", "/alpha", "/alpha/apply", `/alpha/enroll/${u("cA")}`, "/schools/alpha", "/auth/login", "/auth/register", "/onboarding/join", "/help", "/verify", "/applications/status"];
+for (const dev of Object.keys(DEVICES)) {
+  await check(`${dev}: public pages in English and French: no sideways scroll, raw keys, undefined/NaN, hidden controls or tiny tap targets`, async () => {
+    for (const lang of ["en", "fr"]) {
+      const c = await newContext(dev, { lang });
+      try {
+        const page = await newPage(c);
+        for (const p of PUBLIC_PAGES()) {
+          await page.goto(BASE + p, { waitUntil: "load" });
+          await settle(page);
+          await audit(page, c, `${lang} ${p} (top)`, { phone: dev !== "Desktop" });
+          await nothingUnderFixedBars(page, `${lang} ${p}`);
+          await audit(page, c, `${lang} ${p} (bottom)`, { phone: dev !== "Desktop" });
+        }
+      } finally { await c.close(); }
+    }
+  });
+}
+
+// ── 2. The home slideshow on phones: no gesture flips slides; the page never moves sideways ──
+const line = (x0, y0, x1, y1, n = 8) => Array.from({ length: n + 1 }, (_, i) => [x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n]);
+async function touchPath(page, cdp, pts, stepMs) {
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: pts[0][0], y: pts[0][1] }] });
+  for (const [x, y] of pts.slice(1)) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }] }); await page.waitForTimeout(stepMs); }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+for (const dev of Object.keys(PHONES)) {
+  await check(`${dev}: home slideshow: no flick or sideways swipe changes the slide (owner's rule: up/down only); Join/Create bar balanced`, async () => {
+    const c = await newContext(dev);
+    try {
+      const page = await newPage(c);
+      await page.goto(BASE + "/", { waitUntil: "load" });
+      await settle(page, 1500);
+      const bar = await page.evaluate(() => [...[...document.querySelectorAll('a[href="/onboarding/join"]')].map((a) => a.closest("div.fixed")).find(Boolean).querySelectorAll("a,button")].map((a) => { const r = a.getBoundingClientRect(); return { l: r.left, r: r.right, w: r.width, h: r.height }; }));
+      const vw = await page.evaluate(() => window.innerWidth);
+      expect(bar.length === 2 && Math.abs(bar[0].w - bar[1].w) < 1 && Math.abs(bar[0].l - (vw - bar[1].r)) < 1 && bar.every((b) => b.h >= 44), `bar: ${JSON.stringify(bar)}`);
+      const active = () => page.evaluate(() => document.querySelector('[data-testid^="hero-slide-"][aria-hidden="false"]')?.getAttribute("data-testid"));
+      const cdp = await c.newCDPSession(page);
+      const centre = async () => { await page.getByTestId("hero-slideshow").scrollIntoViewIfNeeded(); await page.waitForTimeout(150); const b = await page.getByTestId("hero-slideshow").boundingBox(); const vh = await page.evaluate(() => window.innerHeight); return [b.x + b.width / 2, Math.max(b.y + 20, Math.min(b.y + b.height / 2, vh - 140))]; };
+      let [cx, cy] = await centre();
+      const start = await active();
+      expect(start, "a slide is showing");
+      for (const [dx, dy] of [[60, -320], [-70, -260], [45, 300], [-55, -400]]) {
+        await touchPath(page, cdp, line(cx, cy, cx + dx, cy + dy, 5), 8);
+        await page.waitForTimeout(150);
+        expect((await active()) === start, `flick ${dx},${dy} changed the slide`);
+        [cx, cy] = await centre();
+      }
+      // Swiping sideways was removed on purpose (arrows, dots and autoplay change slides).
+      await touchPath(page, cdp, line(cx + 80, cy, cx - 80, cy + 12, 8), 20);
+      await page.waitForTimeout(200);
+      expect((await active()) === start, "a sideways swipe changed the slide");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && window.scrollX === 0), "no sideways page shift");
+    } finally { await c.close(); }
+  });
+}
+
+// ── 3. The install card never hides the home page's Join / Create buttons ──
+for (const dev of Object.keys(PHONES)) {
+  await check(`${dev}: the install card sits above the home page's Join / Create bar, never on it`, async () => {
+    const c = await newContext(dev, { dismissInstall: false });
+    try {
+      const page = await newPage(c);
+      await page.goto(BASE + "/", { waitUntil: "load" });
+      if (dev === "Pixel 7") await page.evaluate(() => { const e = new Event("beforeinstallprompt"); e.prompt = async () => {}; e.userChoice = Promise.resolve({ outcome: "dismissed" }); window.dispatchEvent(e); });
+      await settle(page);
+      // The card waits for a second page (or 12 s): go to the help page and back.
+      await page.evaluate(() => { history.pushState(null, "", "/help"); dispatchEvent(new PopStateEvent("popstate")); });
+      await page.waitForTimeout(300);
+      await page.evaluate(() => { history.pushState(null, "", "/"); dispatchEvent(new PopStateEvent("popstate")); });
+      await page.waitForSelector('[data-testid^="install-"]', { timeout: 15000 });
+      await page.waitForTimeout(500);
+      const overlap = await page.evaluate(() => {
+        const card = document.querySelector('[data-testid^="install-"]').getBoundingClientRect();
+        return [...[...document.querySelectorAll('a[href="/onboarding/join"]')].map((a) => a.closest("div.fixed")).find(Boolean).querySelectorAll("a,button")].map((b) => b.getBoundingClientRect()).filter((b) => b.bottom > card.top && b.top < card.bottom).length;
+      });
+      expect(overlap === 0, `the install card covers ${overlap} of the Join / Create buttons`);
+    } finally { await c.close(); }
+  });
+}
+
+// ── 4. The installed app: service worker, offline, first visit ──
+await check("service worker: registered on the first visit, and that first visit is never reloaded under someone typing", async () => {
+  const c = await newContext("Pixel 7", { sw: "allow" });
+  try {
+    const page = await newPage(c);
+    let navigations = 0;
+    page.on("framenavigated", (f) => { if (f === page.mainFrame()) navigations++; });
+    await page.goto(BASE + "/auth/login", { waitUntil: "load" });
+    await page.locator("input[type=email], input[name=email]").first().fill("typing@x.test");
+    await page.waitForTimeout(4000);
+    const regs = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
+    expect(regs === 1, `service worker registrations after the first visit: ${regs}`);
+    expect(await page.evaluate(() => !!navigator.serviceWorker.controller), "the page is controlled (offline shell, asset cache)");
+    expect(navigations === 1, `the first visit was reloaded ${navigations - 1} time(s)`);
+    expect((await page.locator("input[type=email], input[name=email]").first().inputValue()) === "typing@x.test", "what was typed is still there");
+  } finally { await c.close(); }
+});
+
+await check("offline: a page opened before still opens from the installed app's cache; back online it works again", async () => {
+  const c = await newContext("iPhone 13", { sw: "allow" });
+  try {
+    const page = await newPage(c);
+    await page.goto(BASE + "/help", { waitUntil: "load" });
+    await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => true), null, { timeout: 15000 });
+    await page.reload({ waitUntil: "load" });
+    await settle(page);
+    const online = await page.evaluate(() => document.body.innerText.length);
+    await c.setOffline(true);
+    let offline = "";
+    try {
+      await page.goto(BASE + "/help", { waitUntil: "load", timeout: 15000 });
+      await page.waitForTimeout(1500);
+      offline = await page.evaluate(() => document.querySelector("#root")?.innerText ?? "");
+    } catch (e) { offline = "navigation failed: " + e.message.split("\n")[0]; }
+    expect(online > 50 && offline.length > 50 && !/navigation failed/.test(offline), `offline reload of /help: ${offline.slice(0, 120)}`);
+    await c.setOffline(false);
+    await page.goto(BASE + "/alpha", { waitUntil: "load" });
+    await settle(page);
+    expect((await page.evaluate(() => document.body.innerText)).includes("Alpha"), "back online, the school page loads");
+    c.__problems.length = 0; // offline fetch errors are expected
+  } finally { await c.close(); }
+});
+
+// ── 5. Shared device: the next person sees nothing of the previous one ──
+await check("shared computer: a classmate signing in after another student never sees that student's unsent assignment answer", async () => {
+  const c = await newContext("Desktop");
+  try {
+    const SAM = u("s1");
+    // Both have picked their language already (no first-visit picker over the page).
+    await c.addInitScript((ids) => { for (const id of ids) localStorage.setItem("sq_lang_chosen_" + id, "1"); }, [u("s1"), u("s2")]);
+    const first = await sessionFor("s1");
+    await c.addInitScript(([key, s]) => { if (!sessionStorage.getItem("__seeded")) { sessionStorage.setItem("__seeded", "1"); localStorage.setItem(key, JSON.stringify(s)); } }, [SB_KEY, first]);
+    const page = await newPage(c);
+    await page.goto(BASE + "/dashboard/student/assignments", { waitUntil: "load" });
+    await settle(page, 1200);
+    await page.getByText("QX_essay").first().waitFor({ timeout: 10000 }).catch(() => {});
+    await page.screenshot({ path: path.join(SHOTS, "shared-1.png"), fullPage: true });
+    await page.getByRole("button", { name: /submit/i }).first().click({ timeout: 10000 });
+    await page.locator("#comment").fill("QX_private_answer_of_s1");
+    await page.waitForTimeout(400);
+    await page.keyboard.press("Escape");
+    // Sam signs out the way anyone does (the sidebar's Sign Out); Sue signs in on the same browser.
+    await page.getByRole("button", { name: /^sign out$/i }).last().click();
+    await page.waitForFunction(() => location.pathname.startsWith("/auth/login"), null, { timeout: 15000 }).catch(async (e) => {
+      await page.screenshot({ path: path.join(SHOTS, "shared-2.png") });
+      throw new Error(`signing out didn't reach the login page (${page.url()}): ${e.message.split("\n")[0]}`);
+    });
+    const second = await sessionFor("s2");
+    await page.evaluate(([key, s]) => localStorage.setItem(key, JSON.stringify(s)), [SB_KEY, second]);
+    await page.goto(BASE + "/dashboard/student/assignments", { waitUntil: "load" });
+    await settle(page, 1200);
+    await page.getByText("QX_essay").first().waitFor({ timeout: 10000 });
+    await page.getByRole("button", { name: /submit/i }).first().click();
+    const shown = await page.locator("#comment").inputValue();
+    expect(shown === "", `Sue's answer box opens with Sam's draft: "${shown}"`);
+    // On the device, Sam's draft is kept only under Sam's own account.
+    const stored = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("sq_draft:")).map((k) => [k, localStorage.getItem(k)]));
+    const loose = stored.filter(([k, v]) => /QX_private_answer_of_s1/.test(v) && !k.includes(SAM));
+    expect(loose.length === 0, `Sam's draft is kept where any account reads it: ${JSON.stringify(loose)}`);
+  } finally { await c.close(); }
+});
+
+// ── 6. The school's public page shows what the API sends ──
+await check("public school page: a live course shows its Live badge and next class (phone and desktop)", async () => {
+  // A course of a program (the page's course grid; stand-alone courses have their own section).
+  sql(`insert into programs (id, school_id, name) values (gen_random_uuid(), '${u("sA")}', 'QX_program')`);
+  sql(`update courses set is_live = true, class_date = now() + interval '1 day', program_id = (select id from programs where name = 'QX_program') where id = '${u("cA")}'`);
+  for (const dev of ["iPhone 13", "Desktop"]) {
+    const c = await newContext(dev);
+    try {
+      const page = await newPage(c);
+      await page.goto(BASE + "/alpha", { waitUntil: "load" });
+      await settle(page, 1000);
+      const card = page.locator("h3", { hasText: "Biology" }).locator("xpath=ancestor::*[.//button][1]");
+      const text = await card.innerText();
+      expect(/\bLive\b/.test(text) && /Next class:/.test(text), `${dev}: the Biology card says ${JSON.stringify(text.slice(0, 200))}`);
+    } finally { await c.close(); }
+  }
+});
+
+// ── 7. The platform console's ?section= link ──
+await check("console ?section= link: a supervisor with the default permission never lands on a section they can't use; a super admin does", async () => {
+  const visit = async (alias, qs) => {
+    const c = await newContext("Desktop");
+    await signInScript(c, alias);
+    const page = await newPage(c);
+    const calls = [];
+    page.on("response", (r) => { const p = new URL(r.url()).pathname; if (p.startsWith("/api/super-admin")) calls.push(`${r.status()} ${p}`); });
+    await page.goto(BASE + "/super_admin" + qs, { waitUntil: "load" });
+    await settle(page, 1200);
+    const current = await page.evaluate(() => document.querySelector('[aria-current="page"]')?.textContent?.trim() ?? null);
+    await c.close();
+    return { current, calls, problems: c.__problems };
+  };
+  const sup = await visit("supP", "?section=school-requests");
+  expect(sup.current && !/request/i.test(sup.current), `supervisor opened ${sup.current}`);
+  expect(!sup.calls.some((x) => /school-requests/.test(x)), `supervisor's console asked for school requests: ${sup.calls.join(", ")}`);
+  for (const qs of ["?section=platform-team", "?section=__proto__", "?section=users&section=school-requests", "?section=%3Cscript%3E"]) {
+    const v = await visit("supP", qs);
+    expect(v.current && !/team|user|request/i.test(v.current) && !v.calls.some((x) => /^(4|5)\d\d/.test(x)), `supervisor ${qs}: ${v.current} ${v.calls.join(", ")}`);
+  }
+  const sa = await visit("superP", "?section=school-requests");
+  expect(/request/i.test(sa.current ?? ""), `super admin lands on ${sa.current}`);
+  const mixed = await visit("superP", "?section=users&section=school-requests");
+  expect(/user/i.test(mixed.current ?? ""), `super admin with two sections lands on ${mixed.current}`);
+});
+
+await browser.close();
+preview.kill();
+const failed = ctx.finish();
+process.exit(failed ? 1 : 0);

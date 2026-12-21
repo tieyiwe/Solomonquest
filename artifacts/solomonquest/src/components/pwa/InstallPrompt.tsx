@@ -66,8 +66,10 @@ export function InstallPrompt() {
 
   useEffect(() => {
     if (!visible) return;
-    const nav = document.querySelector("nav.bottom-nav");
-    setAboveTabBar(!!nav && getComputedStyle(nav).display !== "none");
+    // The app's tab bar, or a page's own fixed bar (the home page's Join /
+    // Create buttons on phones): the card sat on top of those buttons.
+    const bars = Array.from(document.querySelectorAll("nav.bottom-nav, [data-bottom-bar]"));
+    setAboveTabBar(bars.some((bar) => getComputedStyle(bar).display !== "none"));
   }, [visible, location]);
 
   if (!visible || !mode) return null;
@@ -133,6 +135,17 @@ export function InstallPrompt() {
             </li>
           </ol>
         )}
+        {/* A clear way to say "not now" besides the small ×: keep using the site in the browser. */}
+        <div className="mt-2 flex justify-center border-t pt-2">
+          <button
+            type="button"
+            onClick={close}
+            className="min-h-10 rounded-full px-3 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            data-testid="install-continue-web"
+          >
+            {t("system.install.continueWeb")}
+          </button>
+        </div>
       </div>
     </div>
   );

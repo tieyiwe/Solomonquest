@@ -19,7 +19,10 @@ export function registerServiceWorker() {
 
   if (!("serviceWorker" in navigator)) return;
 
-  window.addEventListener("load", () => {
+  // Called from App's first effect, which often runs after the page's
+  // "load" event has already fired: waiting for it then never registered
+  // the worker at all (no offline shell, no asset cache, no update toast).
+  const register = () => {
     navigator.serviceWorker
       .register("/sw.js")
       .then((registration) => {
@@ -54,10 +57,20 @@ export function registerServiceWorker() {
         // Non-fatal — the app still works without a service worker, just
         // without install prompts or offline asset caching.
       });
-  });
+  };
+  if (document.readyState === "complete") register();
+  else window.addEventListener("load", register, { once: true });
 
+  // The very first worker takes control of this page too (clients.claim()
+  // in sw.js): that is not an update, and reloading then would wipe what a
+  // first-time visitor is typing (an application form).
+  let controlled = !!navigator.serviceWorker.controller;
   let hasReloaded = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!controlled) {
+      controlled = true;
+      return;
+    }
     if (hasReloaded) return;
     hasReloaded = true;
     try {

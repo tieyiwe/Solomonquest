@@ -669,7 +669,11 @@
     "yourSchoolSlug": "your-school",
     "youtubeUrl": "YouTube URL",
     "cssImagesOwn": "Images in custom CSS must be files uploaded to your school here (Upload logo). Pictures from other sites aren't allowed, because they could track your visitors.",
-    "cssNoEscapes": "Custom CSS can't use backslash escapes, image-set(), @font-face or @namespace."
+    "cssNoEscapes": "Custom CSS can't use backslash escapes, image-set(), @font-face or @namespace.",
+    "slideImageHint": "Best fit: a wide landscape picture, at least 1920 × 1080 px (16:9), JPG or WebP under 1 MB. Keep faces and text in the middle band: your school page crops the sides on phones, and your card on the SolomonQuest home page shows only a thin strip across the middle, with your logo over the bottom-left corner.",
+    "homeCardTitle": "Your card on the SolomonQuest home page",
+    "homeCardHint": "It uses your first slide's picture: a wide strip from the middle of it, with your logo over the bottom-left corner.",
+    "homeCardEmpty": "Add a slide with a picture (https) to fill the top of your card. Until then it shows your main colour."
   },
   "bulk": {
     "allRows": "All rows",

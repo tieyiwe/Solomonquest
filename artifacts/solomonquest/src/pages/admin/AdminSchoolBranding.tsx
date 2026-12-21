@@ -1031,6 +1031,37 @@ export default function AdminSchoolBranding() {
                     ))}
                   </div>
 
+                  {/* How the school's card on the SolomonQuest home page will look: it shows the
+                      first slide's picture as a wide strip (about 560 × 128 on a computer, 350 × 112 on a
+                      phone), cropped to the middle, with the logo over its bottom-left corner. */}
+                  {(() => {
+                    const img = branding.banner_slides.find((sl) => /^https:\/\//i.test(sl.image_url ?? ""))?.image_url
+                      || (addingSlide && /^https:\/\//i.test(newSlide.image_url) ? newSlide.image_url : "");
+                    const color = /^#[0-9a-f]{6}$/i.test(branding.primary_color ?? "") ? branding.primary_color : "#141d33";
+                    return (
+                      <div className="mt-4 rounded-lg border border-border p-3" data-testid="home-card-preview">
+                        <p className="text-sm font-semibold text-foreground/80">{t("admin.branding.homeCardTitle")}</p>
+                        <p className="mb-3 text-xs text-muted-foreground">{t("admin.branding.homeCardHint")}</p>
+                        <div className="grid gap-3 sm:grid-cols-[350px_1fr] sm:items-start">
+                          <div className="w-full max-w-[350px] overflow-hidden rounded-xl border border-border bg-card">
+                            <div className="relative h-28 overflow-hidden" style={{ background: `linear-gradient(135deg, ${color}, ${color}cc)` }}>
+                              {img && <SafeImage src={sizedImageUrl(img, 720)} alt="" className="h-full w-full object-cover opacity-80" />}
+                            </div>
+                            <div className="flex items-start gap-3 p-4">
+                              {branding.logo_url ? (
+                                <SafeImage src={sizedImageUrl(branding.logo_url, 128)} alt="" className="-mt-11 h-14 w-14 shrink-0 rounded-xl border-4 border-card bg-white object-contain p-1" />
+                              ) : (
+                                <span className="-mt-11 h-14 w-14 shrink-0 rounded-xl border-4 border-card" style={{ background: color }} />
+                              )}
+                              <p className="min-w-0 truncate font-serif text-base font-semibold text-foreground">{branding.school_name || "—"}</p>
+                            </div>
+                          </div>
+                          {!img && <p className="text-xs text-muted-foreground">{t("admin.branding.homeCardEmpty")}</p>}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   {addingSlide && (
                     <div className="mt-4 p-4 border border-primary/30 rounded-lg bg-primary/10 space-y-3">
                       <h3 className="text-sm font-semibold text-primary">{t("admin.branding.newSlide")}</h3>
@@ -1040,7 +1071,11 @@ export default function AdminSchoolBranding() {
                           placeholder="https://example.com/hero.jpg"
                           value={newSlide.image_url}
                           onChange={(e) => setNewSlide((p) => ({ ...p, image_url: e.target.value }))}
+                          aria-describedby="adminschoolbranding-image-hint"
                         />
+                        <p id="adminschoolbranding-image-hint" className="mt-1 text-xs text-muted-foreground" data-testid="cover-size-hint">
+                          {t("admin.branding.slideImageHint")}
+                        </p>
                         {newSlide.image_url && (
                           <SafeImage src={newSlide.image_url} alt="" className="mt-2 h-20 rounded object-cover w-full" />
                         )}

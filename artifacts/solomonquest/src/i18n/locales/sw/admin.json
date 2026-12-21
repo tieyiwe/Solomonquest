@@ -669,7 +669,11 @@
     "yourSchoolSlug": "shule-yako",
     "youtubeUrl": "URL ya YouTube",
     "cssImagesOwn": "Picha katika CSS maalum lazima ziwe faili zilizopakiwa kwa shule yako hapa (Pakia nembo). Picha kutoka tovuti nyingine haziruhusiwi, kwa sababu zingeweza kufuatilia wageni wako.",
-    "cssNoEscapes": "CSS maalum haiwezi kutumia mikwaruzo ya nyuma (backslash), image-set(), @font-face wala @namespace."
+    "cssNoEscapes": "CSS maalum haiwezi kutumia mikwaruzo ya nyuma (backslash), image-set(), @font-face wala @namespace.",
+    "slideImageHint": "Ukubwa bora: picha pana ya mlalo, angalau 1920 × 1080 px (16:9), JPG au WebP chini ya MB 1. Weka nyuso na maandishi kwenye ukanda wa katikati: ukurasa wa shule unakata pembeni kwenye simu, na kadi yako kwenye ukurasa wa mwanzo wa SolomonQuest inaonyesha ukanda mwembamba wa katikati tu, na nembo yako juu ya kona ya chini kushoto.",
+    "homeCardTitle": "Kadi yako kwenye ukurasa wa mwanzo wa SolomonQuest",
+    "homeCardHint": "Inatumia picha ya slaidi yako ya kwanza: ukanda mpana wa katikati yake, na nembo yako juu ya kona ya chini kushoto.",
+    "homeCardEmpty": "Ongeza slaidi yenye picha (https) ili kujaza sehemu ya juu ya kadi yako. Hadi hapo, inaonyesha rangi yako kuu."
   },
   "bulk": {
     "allRows": "Safu zote",
