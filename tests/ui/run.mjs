@@ -371,6 +371,139 @@ await check("console ?section= link: a supervisor with the default permission ne
   expect(/user/i.test(mixed.current ?? ""), `super admin with two sections lands on ${mixed.current}`);
 });
 
+// ── Role Permissions, Help Center layers, the admin's copy link ─────────────
+const ROLE_ALL = ["teacher", "student", "staff"];
+const SWITCHES = {
+  chat: ROLE_ALL, forum: ROLE_ALL, messages: ROLE_ALL, announcements: ROLE_ALL,
+  assignments: ROLE_ALL, quizzes: ROLE_ALL, question_banks: ["teacher"], resources: ROLE_ALL, video: ROLE_ALL, attendance: ROLE_ALL, classmates: ["student", "staff"],
+  grades: ROLE_ALL, certificates: ["student", "staff"], reports: ["teacher"],
+  calendar: ROLE_ALL, notes: ROLE_ALL, reminders: ["teacher"], ai_assistant: ["teacher", "staff"], sops: ["teacher", "staff"], terms: ["staff"], applications: ROLE_ALL,
+};
+const setSwitch = async (role, feature, enabled, school = "sA", admin = "adminA") => {
+  const r = await ctx.call("PUT", "/permissions", admin, { school_id: u(school), role, feature, enabled });
+  expect(r.status === 200, `switch ${role}:${feature}: ${r.status}`);
+};
+async function openAs(alias, p, width = "Desktop") {
+  const c = await newContext(width);
+  await signInScript(c, alias);
+  const page = await newPage(c);
+  await page.goto(BASE + p, { waitUntil: "load" });
+  await settle(page, 1200);
+  return { c, page };
+}
+const has = async (page, sel) => (await page.locator(sel).count()) > 0;
+// What each role shows for a feature: menu links, top-bar widgets, course tabs, home panels.
+const SHOWS = {
+  teacher: { page: () => `/dashboard/teacher/courses/${u("cA")}`, items: [
+    ["chat", 'a[href="/chat"]'], ["calendar", 'a[href="/calendar"]'], ["assignments", 'a[href="/dashboard/teacher/assignments"]'],
+    ["grades", 'a[href="/dashboard/teacher/gradebook"]'], ["attendance", 'a[href="/dashboard/teacher/attendance"]'], ["resources", 'a[href="/dashboard/teacher/resources"]'],
+    ["reports", 'a[href="/dashboard/teacher/analytics"]'], ["reminders", 'a[href="/dashboard/teacher/reminders"]'], ["question_banks", 'a[href="/dashboard/teacher/question-banks"]'],
+    ["sops", 'a[href="/sops"]'], ["announcements", '[data-testid="announcements-panel"]'],
+    ["notes", '[data-testid="header-dock"] button[aria-label*="ote" i]'], ["ai_assistant", '[data-testid="header-dock"] button[aria-label*="Sol" i], [data-testid="header-dock"] button[aria-label*="ssistant" i]'],
+  ], direct: ["/chat", "/calendar", "/dashboard/teacher/assignments", "/dashboard/teacher/gradebook", "/dashboard/teacher/attendance", "/dashboard/teacher/resources", "/dashboard/teacher/at-risk", "/dashboard/teacher/reminders", "/dashboard/teacher/question-banks", "/dashboard/teacher/quizzes", "/sops", "/messages"] },
+  student: { page: () => "/dashboard/student", items: [
+    ["chat", 'a[href="/chat"]'], ["calendar", 'a[href="/calendar"]'], ["assignments", 'a[href="/dashboard/student/assignments"]'], ["quizzes", 'a[href="/dashboard/student/quizzes"]'],
+    ["forum", 'a[href="/forum"]'], ["messages", 'a[href="/messages"]'], ["grades", 'a[href="/dashboard/student/transcript"]'], ["certificates", 'a[href="/dashboard/student/certificates"]'],
+    ["announcements", '[data-testid="announcements-panel"]'], ["notes", '[data-testid="header-dock"] button[aria-label*="ote" i]'],
+  ], direct: ["/chat", "/calendar", "/forum", "/messages", "/dashboard/student/assignments", "/dashboard/student/quizzes", "/dashboard/student/transcript", "/dashboard/student/certificates", "/reports/students/me"] },
+};
+SHOWS.staff = { page: SHOWS.student.page, items: [...SHOWS.student.items, ["terms", 'a[href="/dashboard/admin/terms"]'], ["sops", 'a[href="/sops"]'], ["ai_assistant", SHOWS.teacher.items.find(([f]) => f === "ai_assistant")[1]]], direct: [...SHOWS.student.direct.filter((x) => x !== "/reports/students/me"), "/dashboard/admin/terms", "/sops"] };
+const WHO = { teacher: "tA", student: "s1", staff: "stA" };
+const COURSE_TABS = [["resources", "Resources"], ["quizzes", "Quizzes"], ["classmates", "Classmates"], ["video", "Live"]];
+
+await check("Role Permissions in the browser: by default every feature shows; switched off it is gone from menus, top bar and course tabs, its pages say the school turned it off; on again it is back", async () => {
+  ctx.sql(`update profiles set role = 'staff' where id = '${u("p2")}'`); // p2 becomes Alpha's staff member
+  WHO.staff = "p2";
+  sql(`insert into course_enrollments (course_id, student_id, status) values ('${u("cA")}', '${u("p2")}', 'active') on conflict do nothing`);
+  for (const role of ROLE_ALL) {
+    const spec = SHOWS[role];
+    let { c, page } = await openAs(WHO[role], spec.page());
+    for (const [f, sel] of spec.items) expect(await has(page, sel), `${role}: ${f} not shown by default`);
+    await audit(page, c, `${role} defaults`, { phone: false });
+    await c.close();
+    for (const f of Object.keys(SWITCHES).filter((x) => SWITCHES[x].includes(role))) await setSwitch(role, f, false);
+    ({ c, page } = await openAs(WHO[role], spec.page()));
+    for (const [f, sel] of spec.items) expect(!(await has(page, sel)), `${role}: ${f} still shown with it off`);
+    c.__problems = c.__problems.filter((p) => !/ 403 /.test(p));
+    await audit(page, c, `${role} all off`, { phone: false });
+    for (const d of spec.direct) {
+      await page.goto(BASE + d); await settle(page, 900);
+      expect(await page.getByTestId("feature-off").isVisible().catch(() => false), `${role}: ${d} doesn't say it is turned off`);
+    }
+    c.__problems = c.__problems.filter((p) => !/ 403 /.test(p));
+    await audit(page, c, `${role} direct links`, { phone: false });
+    if (role !== "teacher") {
+      await page.goto(BASE + `/dashboard/student/courses/${u("cA")}`); await settle(page, 1000);
+      for (const [f, label] of COURSE_TABS) expect(!(await has(page, `[role="tab"]:has-text("${label}")`)), `${role}: course tab ${f} shown with it off`);
+    }
+    await c.close();
+    for (const f of Object.keys(SWITCHES).filter((x) => SWITCHES[x].includes(role))) await setSwitch(role, f, true);
+    ({ c, page } = await openAs(WHO[role], spec.page()));
+    for (const [f, sel] of spec.items) expect(await has(page, sel), `${role}: ${f} not back on`);
+    await c.close();
+  }
+});
+
+await check("Role Permissions in the browser: one switch, two schools (teacher at Alpha where it is off, at Beta where it is on), and the Settings page lists every switch in groups", async () => {
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("tA2")}', '${u("sB")}', 'teacher') on conflict (user_id, school_id) do update set role = excluded.role`);
+  await setSwitch("teacher", "grades", false);
+  let { c, page } = await openAs("tA2", `/dashboard/teacher/courses/${u("cA2")}`);
+  expect(!(await has(page, 'a[href="/dashboard/teacher/gradebook"]')) && await has(page, 'a[href="/dashboard/teacher/assignments"]'), "Alpha: only Gradebook hidden");
+  await c.close();
+  expect((await ctx.call("POST", "/me/active-school", "tA2", { schoolId: u("sB") })).status === 200, "switch to Beta");
+  ({ c, page } = await openAs("tA2", "/dashboard/teacher"));
+  expect(await has(page, 'a[href="/dashboard/teacher/gradebook"]'), "Beta (switch on) hides Gradebook");
+  await c.close();
+  ({ c, page } = await openAs("adminA", "/dashboard/admin/settings"));
+  const groups = await page.locator('[data-testid^="perm-group-"]:visible').count();
+  const switches = await page.locator('[data-testid^="perm-"][role="switch"]:visible').count();
+  expect(groups === 6 && switches === 21, `teacher tab: ${groups} groups, ${switches} switches`);
+  expect(await page.locator('[data-testid="perm-grades"]:visible').getAttribute("data-state") === "unchecked", "saved switch shows off");
+  await audit(page, c, "settings", { phone: false });
+  await c.close();
+});
+
+await check("Help Center layers: platform guides for super admins only; a school's people only their own; visitors only visitor guides", async () => {
+  const guide = async (alias, slug) => {
+    const { c, page } = alias ? await openAs(alias, `/help/${slug}`) : await (async () => { const c = await newContext("Desktop"); const page = await newPage(c); await page.goto(BASE + `/help/${slug}`); await settle(page, 1200); return { c, page }; })();
+    const opened = await page.getByTestId("guide-view").count() > 0;
+    await c.close();
+    return opened;
+  };
+  expect(await guide("superP", "super-schools"), "super admin can't open a console guide");
+  expect(!(await guide("adminA", "super-schools")), "a school admin opened a console guide");
+  expect(await guide("adminA", "teacher-gradebook-rubrics"), "a school admin can't open a teacher guide");
+  for (const [who, slug] of [["s1", "admin-roles-permissions"], ["tA", "admin-roles-permissions"], ["p1", "admin-invite-people"], [null, "admin-roles-permissions"], ["s1", "super-schools"]]) {
+    expect(!(await guide(who, slug)), `${who ?? "visitor"} opened ${slug}`);
+  }
+  const listing = async (alias, qs = "") => {
+    const { c, page } = await openAs(alias, `/help${qs}`);
+    const slugs = await page.locator('[data-testid^="guide-card-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").slice(11)));
+    await c.close();
+    return slugs;
+  };
+  for (const qs of ["?for=all", "?for=super_admin", ""]) {
+    const l = await listing("adminA", qs);
+    expect(!l.some((x) => x.startsWith("super-")), `admin /help${qs} lists ${l.filter((x) => x.startsWith("super-"))}`);
+  }
+  const st = await listing("s1");
+  expect(st.length > 0 && !st.some((x) => /^(admin|super|teacher)-/.test(x)), `student lists ${st.filter((x) => /^(admin|super|teacher)-/.test(x))}`);
+});
+
+await check("submission copy for an admin opens the course's Assignments tab with that work", async () => {
+  ctx.sql(`update schools set assignment_routing = null where id = '${u("sA")}'`);
+  const r = await ctx.call("POST", "/assignments/essay/submissions", "s1", { content: "QX_my_answer" });
+  expect(r.status === 201, `hand in ${r.status}`);
+  let link = "";
+  for (let i = 0; i < 40 && !link; i++) { link = sql(`select coalesce(link, '') from notifications where type = 'submission_received' and user_id = '${u("adminA")}'`).trim(); if (!link) await new Promise((res) => setTimeout(res, 100)); }
+  expect(link.startsWith(`/dashboard/admin/courses/${u("cA")}/modules?tab=assignments&assignment=${u("essay")}`), `admin's link: ${link}`);
+  const { c, page } = await openAs("adminA", link);
+  const text = await page.locator("body").innerText();
+  expect(/QX_essay/.test(text) && /QX_my_answer|Sam One/.test(text), `the admin's page: ${text.slice(0, 300)}`);
+  await audit(page, c, "admin copy link", { phone: false });
+  await c.close();
+});
+
 await browser.close();
 preview.kill();
 const failed = ctx.finish();

@@ -64,6 +64,9 @@ export function NotesProvider({ children }: { children: ReactNode }) {
           const unsaved = pendingRef.current.get(n.id);
           return unsaved ? { ...n, ...unsaved } : n;
         }));
+      } else if (data?.code === "feature_off") {
+        // Switched off for this role (the answer can arrive before the switches do).
+        setNotes([]);
       } else {
         console.error("[notes] Failed to load notes:", data?.error);
       }
