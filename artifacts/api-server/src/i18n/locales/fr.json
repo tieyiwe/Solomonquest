@@ -669,6 +669,10 @@
       "title": "Frais de candidature payés deux fois",
       "body": "Un deuxième paiement par carte de {{amount}} est arrivé pour des frais de candidature déjà payés ou annulés. Remboursez-le depuis votre tableau de bord Stripe (référence {{reference}})."
     },
+    "admissions_fee_paid": {
+      "title": "Frais de candidature payés : {{name}} ({{school}})",
+      "body": "{{name}} a payé les frais de candidature ({{amount}}) à {{school}}. La candidature est prête à être étudiée dans Admissions."
+    },
     "admissions_application": {
       "title": "Nouvelle candidature à {{school}}",
       "body": "{{name}} a postulé à {{what}} chez {{school}}. Ouvrez la candidature dans Admissions pour l'étudier.",

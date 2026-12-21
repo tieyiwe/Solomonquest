@@ -669,6 +669,10 @@
       "title": "Tasa de solicitud pagada dos veces",
       "body": "Llegó un segundo pago con tarjeta de {{amount}} para una tasa de solicitud que ya estaba pagada o exonerada. Reembólsalo desde tu panel de Stripe (referencia {{reference}})."
     },
+    "admissions_fee_paid": {
+      "title": "Cuota de solicitud pagada: {{name}} ({{school}})",
+      "body": "{{name}} pagó la cuota de solicitud ({{amount}}) a {{school}}. La solicitud está lista para revisarse en Admisiones."
+    },
     "admissions_application": {
       "title": "Nueva solicitud en {{school}}",
       "body": "{{name}} solicitó {{what}} en {{school}}. Abre la solicitud en Admisiones para revisarla.",

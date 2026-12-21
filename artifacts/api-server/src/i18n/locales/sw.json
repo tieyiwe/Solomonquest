@@ -667,6 +667,10 @@
       "title": "Ada ya maombi imelipwa mara mbili",
       "body": "Malipo ya pili ya kadi ya {{amount}} yamefika kwa ada ya maombi iliyokuwa imeshalipwa au kusamehewa. Yarudishe kupitia dashibodi yako ya Stripe (rejea {{reference}})."
     },
+    "admissions_fee_paid": {
+      "title": "Ada ya maombi imelipwa: {{name}} ({{school}})",
+      "body": "{{name}} amelipa ada ya maombi ({{amount}}) kwa {{school}}. Ombi liko tayari kukaguliwa kwenye Udahili."
+    },
     "admissions_application": {
       "title": "Ombi jipya kwa {{school}}",
       "body": "{{name}} ameomba {{what}} katika {{school}}. Fungua ombi kwenye Udahili ili ulikague.",

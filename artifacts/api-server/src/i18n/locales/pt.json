@@ -669,6 +669,10 @@
       "title": "Taxa de inscrição paga duas vezes",
       "body": "Chegou um segundo pagamento com cartão de {{amount}} para uma taxa de inscrição que já estava paga ou dispensada. Reembolse pelo painel do Stripe (referência {{reference}})."
     },
+    "admissions_fee_paid": {
+      "title": "Taxa de inscrição paga: {{name}} ({{school}})",
+      "body": "{{name}} pagou a taxa de inscrição ({{amount}}) à {{school}}. A inscrição está pronta para análise em Admissões."
+    },
     "admissions_application": {
       "title": "Nova inscrição em {{school}}",
       "body": "{{name}} se inscreveu em {{what}} na {{school}}. Abra a inscrição em Admissões para analisá-la.",

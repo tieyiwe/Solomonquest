@@ -7,7 +7,7 @@ import { invalidateCachedProfile } from "./profileCache";
 import { isFeatureEnabled } from "./featureFlags";
 import { escapeHtml, sendEmailOrThrow } from "./email";
 import { logPlatformAction } from "./auditLog";
-import { formatMoneyL, recipientLocale, recipientLocales, t } from "../i18n";
+import { formatMoneyL, recipientLocale, t } from "../i18n";
 import { renderAdmissionEmail, type RenderedEmail } from "./admissionEmail";
 import {
   applyProgramOverride,
@@ -22,6 +22,10 @@ import { ensureProgramTuitionPayment, isFlexiblePlan, type EnsureTuitionResult, 
 import { ensureRegistrationCharge } from "./enrollmentCharges";
 import { syncStudentStatuses } from "./tuitionLedger";
 import { alertAdmissions } from "./admissionsAlerts";
+import { isStripeConfigured } from "./stripe";
+import { closeOpenCheckout } from "./checkoutGuard";
+import { deliver } from "./notifications";
+import { schoolRoleOf } from "./tenant";
 
 /**
  * Database-side admissions work: what happens when an application is
@@ -571,8 +575,11 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
       .maybeSingle();
     if (profileError) logger.error({ err: profileError }, "[applications] Failed to update student profile");
     // A student of another school keeps that membership too (they can
-    // switch back); this school becomes their active one.
-    if (changed) await upsertMembership(applicantId, schoolId, "student");
+    // switch back); this school becomes their active one. A role they have
+    // HERE other than student (an admin, the owner, a teacher) is never
+    // overwritten: upsertMembership replaces the role.
+    const roleHere = changed ? await schoolRoleOf(applicantId, schoolId).catch(() => null) : null;
+    if (changed && (!roleHere || roleHere === "student")) await upsertMembership(applicantId, schoolId, "student");
     invalidateCachedProfile(applicantId);
     profileOutcome = { action: changed ? "make_student" : "keep_role", role: changed ? "student" : null, movedFromOtherSchool: !!changed && plan.movedFromOtherSchool };
     if (changed && plan.movedFromOtherSchool) {
@@ -604,24 +611,24 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
   }
 
   // 4. In-app notification.
-  const [{ data: school }, locale] = await Promise.all([
-    supabaseAdmin.from("schools").select("name").eq("id", schoolId).maybeSingle(),
-    recipientLocale(applicantId),
-  ]);
-  const schoolName = (school?.name as string) ?? t(locale, "notifications.common.your_school");
-  const { error: notifyError } = await supabaseAdmin.from("notifications").insert({
-    user_id: applicantId,
+  const { data: school } = await supabaseAdmin.from("schools").select("name").eq("id", schoolId).maybeSingle();
+  // Through the shared delivery (lib/notifications.ts): the row carries the
+  // school and its link opens in it (a student of several schools), once.
+  // In-app only: the congratulations email below is the email.
+  const owes = tuition.outcome === "created" || tuition.outcome === "existing";
+  await deliver({
+    recipients: [{ userId: applicantId }],
     type: "application_approved",
-    title: t(locale, "notifications.application_approved.title", { school: schoolName }),
-    body:
-      tuition.outcome === "created" || tuition.outcome === "existing"
-        ? t(locale, "notifications.application_approved.body_tuition")
-        : t(locale, "notifications.application_approved.body"),
-    link: tuition.outcome === "created" || tuition.outcome === "existing" ? "/dashboard/student/tuition" : "/dashboard/student",
+    category: "applications",
+    transactional: true,
+    email: false,
+    title: (l) => t(l, "notifications.application_approved.title", { school: (school?.name as string) ?? t(l, "notifications.common.your_school") }),
+    body: (l) => t(l, owes ? "notifications.application_approved.body_tuition" : "notifications.application_approved.body"),
+    link: owes ? "/dashboard/student/tuition" : "/dashboard/student",
+    schoolId,
     metadata: { applicationId },
-    is_read: false,
-  });
-  if (notifyError) logger.warn({ err: notifyError }, "[applications] Failed to create approval notification");
+    dedupeKey: `application_approved:${applicationId}`,
+  }).catch((err) => logger.warn({ err: String(err?.message ?? err) }, "[applications] Failed to create approval notification"));
 
   // 5. The school's congratulations email (with the account link).
   const congratsEmail = await sendCongratulationsEmail(app);
@@ -778,25 +785,46 @@ export async function markApplicationFeePaid(
   if (!updated) return null;
 
   if (opts.notifyAdmins !== false) {
-    const { data: admins } = await supabaseAdmin
-      .from("profiles")
-      .select("id")
-      .eq("school_id", updated.school_id as string)
-      .eq("role", "admin");
-    if (admins && admins.length) {
-      const locales = await recipientLocales(admins.map((a) => a.id as string));
-      await supabaseAdmin.from("notifications").insert(
-        admins.map((a) => ({
-          user_id: a.id,
-          type: "application_fee_paid",
-          title: t(locales.get(a.id as string), "notifications.application_fee_paid.title"),
-          body: t(locales.get(a.id as string), "notifications.application_fee_paid.body"),
-          link: "/dashboard/admin/admissions",
-          metadata: { applicationId },
-          is_read: false,
-        }))
-      );
+    // Every admin of THAT school and its owner, by membership, through the
+    // shared delivery (lib/admissionsAlerts.ts). It used to go to the profiles
+    // active in the school as admins only (an admin working in another of
+    // their schools, and the owner, never heard), with no school name and a
+    // link to the whole Admissions list.
+    const { data: row } = await supabaseAdmin
+      .from("student_applications")
+      .select("applicant_id, applicant_first_name, applicant_last_name, applicant_email, fee_amount_cents, fee_currency")
+      .eq("id", applicationId)
+      .maybeSingle();
+    let name = [row?.applicant_first_name, row?.applicant_last_name].filter(Boolean).join(" ");
+    if (row?.applicant_id) {
+      const { data: p } = await supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", row.applicant_id as string).maybeSingle();
+      name = [p?.first_name, p?.last_name].filter(Boolean).join(" ") || name;
     }
+    name = name || String(row?.applicant_email ?? "");
+    const { data: school } = await supabaseAdmin.from("schools").select("name").eq("id", updated.school_id as string).maybeSingle();
+    await alertAdmissions({
+      schoolId: updated.school_id as string,
+      applicationId,
+      type: "application_fee_paid",
+      titleKey: "notifications.admissions_fee_paid.title",
+      bodyKey: "notifications.admissions_fee_paid.body",
+      params: (locale) => ({
+        name,
+        school: (school?.name as string | undefined) ?? "",
+        amount: row?.fee_amount_cents != null ? formatMoneyL(Number(row.fee_amount_cents), String(row.fee_currency ?? "usd"), locale) : "",
+      }),
+    });
   }
   return updated as { id: string; applicant_id: string; school_id: string };
+}
+
+/**
+ * A declined enrollment or a rejected application is no longer paid for: an
+ * open card checkout for it is closed, so a page left open can't take money
+ * (one completed meanwhile is recorded by the webhook, and the school told).
+ */
+export async function closeApplicationCheckout(app: Record<string, unknown>): Promise<void> {
+  if (!app.fee_stripe_session_id || !isStripeConfigured()) return;
+  const { data: school } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", app.school_id as string).maybeSingle();
+  await closeOpenCheckout(app.fee_stripe_session_id as string, (school?.stripe_connect_account_id as string | null) ?? null);
 }

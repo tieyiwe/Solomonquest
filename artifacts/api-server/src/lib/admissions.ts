@@ -126,7 +126,7 @@ const STAFF_ROLES = new Set(["admin", "super_admin", "platform_supervisor", "tea
 export function planAdmissionProfile(
   profile: { role?: string | null; school_id?: string | null } | null | undefined,
   schoolId: string,
-  opts: { transferConfirmed?: boolean } = {}
+  opts: { transferConfirmed?: boolean; roleHere?: string | null } = {}
 ): AdmissionProfilePlan {
   if (!profile) {
     return { action: "block", code: "applicant_missing", reason: "The applicant's account no longer exists, so they can't be admitted." };
@@ -134,6 +134,13 @@ export function planAdmissionProfile(
   const role = profile.role ?? "";
   const sameSchool = profile.school_id === schoolId;
   if (role === "super_admin") return { action: "keep_role", role };
+  // The profile row is only the school someone is working in right now. A
+  // member of THIS school (school_memberships, lib/tenant.ts) keeps what they
+  // are here: an admin or the owner working in another school as a student
+  // was "made a student" here (their membership overwritten), and a student
+  // of this school who teaches elsewhere was refused as "staff elsewhere".
+  if (opts.roleHere && !sameSchool) return { action: "keep_role", role: opts.roleHere };
+  if (opts.roleHere && opts.roleHere !== "student") return { action: "keep_role", role: opts.roleHere };
   if (STAFF_ROLES.has(role)) {
     if (sameSchool) return { action: "keep_role", role };
     return {

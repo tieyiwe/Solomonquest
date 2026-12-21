@@ -8,7 +8,7 @@ import { ensureMembership, upsertMembership } from "./memberships";
 import { invalidateCachedProfile } from "./profileCache";
 import { ensureCourseTuitionPayment, isFlexiblePlan, type PlanRow } from "./programTuition";
 import { ensureRegistrationCharge, loadRegistrationFees, resolveRegistrationFee } from "./enrollmentCharges";
-import { accountLinkFor, APP_URL, loadCoursePlan, markApplicationFeePaid, supabaseTuitionRepo } from "./admissionApproval";
+import { accountLinkFor, APP_URL, closeApplicationCheckout, loadCoursePlan, markApplicationFeePaid, supabaseTuitionRepo } from "./admissionApproval";
 import { recordLedgerEntry, syncStudentStatuses, type LedgerRow } from "./tuitionLedger";
 import { sendPaymentConfirmation } from "./paymentConfirmation";
 import { ensureApplicantAccount, findAccountByEmail, sha256Hex, statusTokenFor, statusUrlFor } from "./guestApplications";
@@ -599,6 +599,10 @@ async function completeEnrollmentNow(applicationId: string, opts: { payment?: En
       bodyKey: pay && pay.amountCents > 0 ? "notifications.enrollment_done.body_paid" : "notifications.enrollment_done.body",
       params: (locale) => ({ name, course: course.title, school: course.schoolName, amount: pay ? moneyFor(locale, pay.amountCents, pay.currency) : "" }),
     });
+    // The enrollment fee is this school's one-time registration fee: other
+    // requests of theirs here that are waiting for it (asked for before this
+    // one was paid) owe nothing more, so they are enrolled too.
+    if (feePaymentId) await releaseSettledEnrollmentFees(course.schoolId, studentId, (app.applicant_email as string | null) ?? null, applicationId);
     void logPlatformAction({
       action: "course.self_enrolled",
       performedBy: opts.actorId ?? studentId,
@@ -612,6 +616,48 @@ async function completeEnrollmentNow(applicationId: string, opts: { payment?: En
     logger.error({ err: String((err as Error)?.message ?? err), applicationId }, "[enroll] enrollment could not be completed");
     await undo();
     return { outcome: "error", status: 500, code: "enroll_failed", error: "The enrollment could not be completed. Try again in a moment." };
+  }
+}
+
+/**
+ * After a student's registration (enrollment) fee exists at a school: their
+ * other open enrollment requests there that only wait for that fee are
+ * settled (fee no longer required) and completed. Two fee courses asked for
+ * before either was paid each asked for the fee, so the student paid it twice.
+ */
+async function releaseSettledEnrollmentFees(schoolId: string, studentId: string, email: string | null, doneId: string): Promise<void> {
+  try {
+    const open = () =>
+      supabaseAdmin
+        .from("student_applications")
+        .select("*")
+        .eq("kind", "enrollment")
+        .eq("school_id", schoolId)
+        .eq("fee_status", "awaiting_payment")
+        .not("status", "in", "(approved,rejected)")
+        .neq("id", doneId);
+    const [{ data: byId }, { data: byEmail }] = await Promise.all([
+      open().eq("applicant_id", studentId),
+      email ? open().eq("applicant_email", email).is("applicant_id", null) : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    ]);
+    const rows = new Map<string, Record<string, unknown>>();
+    for (const r of [...(byId ?? []), ...(byEmail ?? [])]) rows.set(r.id as string, r as Record<string, unknown>);
+    for (const r of rows.values()) {
+      const pricing = await standalonePricing(schoolId, r.enroll_course_id as string).catch(() => null);
+      if (!pricing || pricing.mode !== "fee") continue; // a course's price is still owed
+      const { data: released } = await supabaseAdmin
+        .from("student_applications")
+        .update({ fee_status: "not_required" })
+        .eq("id", r.id as string)
+        .eq("fee_status", "awaiting_payment")
+        .select("id")
+        .maybeSingle();
+      if (!released) continue;
+      await closeApplicationCheckout(r);
+      await completeEnrollment(r.id as string, {});
+    }
+  } catch (err) {
+    logger.warn({ err: String((err as Error)?.message ?? err) }, "[enroll] could not settle the student's other enrollment requests");
   }
 }
 
@@ -866,6 +912,14 @@ export async function declineEnrollment(app: Record<string, unknown>, reason: st
     .select()
     .maybeSingle();
   if (!updated) return null;
+  // Nothing is owed for a declined enrollment (it can't be re-opened: the
+  // person asks again). The status page kept offering "Pay now" and Zelle,
+  // the checkout opened, and an open checkout page could still take money.
+  if (updated.fee_status === "awaiting_payment") {
+    await supabaseAdmin.from("student_applications").update({ fee_status: "not_required" }).eq("id", app.id as string).eq("fee_status", "awaiting_payment");
+    (updated as Record<string, unknown>).fee_status = "not_required";
+  }
+  await closeApplicationCheckout(updated as Record<string, unknown>);
   const { data: c } = await supabaseAdmin.from("courses").select("title").eq("id", app.enroll_course_id as string).maybeSingle();
   const { data: s } = await supabaseAdmin.from("schools").select("name").eq("id", app.school_id as string).maybeSingle();
   let to = (app.applicant_email as string | null) ?? null;

@@ -69,7 +69,8 @@ export default function AcceptInvitePage() {
     fetch(`/api/invitations/accept/${token}`)
       .then((r) => r.json())
       .then((data) => {
-        if (data.error) setInviteError(data.error);
+        if (data.code === "school_unavailable") setInviteError(t("auth.invite.schoolUnavailable"));
+        else if (data.error) setInviteError(data.error);
         else setInvite(data);
       })
       .catch(() => setInviteError(t("auth.invite.loadFailed")))

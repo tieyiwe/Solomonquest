@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { otherSchoolsOf, tenantLookupFailed } from "../lib/tenant";
+import { otherSchoolsOf, schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
 import { getStripe, isStripeConfigured } from "../lib/stripe";
 import { logger } from "../lib/logger";
 import { sendEmailOrThrow } from "../lib/email";
@@ -520,7 +520,14 @@ router.get("/applications/:id/summary", requireAuth, async (req: AuthenticatedRe
  * Starts Stripe Checkout for an application's unpaid fee on the school's own
  * Stripe account. Shared by the signed-in applicant and the guest status page.
  */
+/** A declined enrollment or rejected application: nothing is paid, marked or waived for it. */
+const DECLINED = { code: "declined", error: "This was declined, so there is nothing to pay. Contact the school if you think this is a mistake." };
+
 async function startFeeCheckout(app: Record<string, unknown>, res: Response, urls: { success: string; cancel: string }): Promise<void> {
+  if (app.status === "rejected") {
+    res.status(409).json(DECLINED);
+    return;
+  }
   if (app.fee_status !== "awaiting_payment") {
     res.status(400).json({ error: app.fee_status === "paid" ? "This application fee is already paid." : "No application fee is due." });
     return;
@@ -545,7 +552,7 @@ async function startFeeCheckout(app: Record<string, unknown>, res: Response, url
   const meta: Record<string, string> = { type: "application_fee", applicationId: app.id as string, schoolId: app.school_id as string, ...(enrollment ? { kind: "enrollment" } : {}) };
   const productName = enrollment ? await enrollmentLineName(app) : `Application fee - ${String(school.name ?? "School").slice(0, 200)}`;
   const fresh = async () =>
-    ((await supabaseAdmin.from("student_applications").select("fee_status, fee_stripe_session_id, fee_stripe_payment_intent_id").eq("id", app.id as string).maybeSingle()).data ?? {}) as Record<string, unknown>;
+    ((await supabaseAdmin.from("student_applications").select("status, fee_status, fee_stripe_session_id, fee_stripe_payment_intent_id").eq("id", app.id as string).maybeSingle()).data ?? {}) as Record<string, unknown>;
   try {
     // One open checkout per fee: a second tab (or a second click after the
     // first page was left open) closes the earlier one, so it can't be paid
@@ -553,7 +560,10 @@ async function startFeeCheckout(app: Record<string, unknown>, res: Response, url
     const made = await withSingleCheckout({
       lockKey: `fee:${app.id as string}`,
       stripeAccount: school.stripe_connect_account_id as string,
-      stillDue: async () => (await fresh()).fee_status === "awaiting_payment",
+      stillDue: async () => {
+        const f = await fresh();
+        return f.fee_status === "awaiting_payment" && f.status !== "rejected";
+      },
       currentSessionId: async () => ((await fresh()).fee_stripe_session_id as string | null) ?? null,
       isRecorded: async (pi) => (await fresh()).fee_stripe_payment_intent_id === pi,
       create: () =>
@@ -711,7 +721,7 @@ router.post("/guest-applications/status", async (req: AuthenticatedRequest, res)
     accountReady: !!app.applicant_id && app.status === "approved",
     // How to pay a fee that is due: card (Stripe), the school's Zelle, and/or its own instructions.
     payment:
-      app.fee_status === "awaiting_payment"
+      app.fee_status === "awaiting_payment" && app.status !== "rejected"
         ? {
             zelle: zelle && usd ? zelle : null,
             instructions: payment?.paymentInstructions ?? null,
@@ -744,6 +754,10 @@ router.post("/applications/:id/fee-received", requireAuth, async (req: Authentic
   const loaded = await loadApplicationFor(req, res, "admin");
   if (!loaded) return;
   const { app } = loaded;
+  if (app.status === "rejected") {
+    res.status(409).json({ code: "declined", error: "This was declined, so its fee can't be marked as received. If money arrived, refund it from your bank." });
+    return;
+  }
   if (app.fee_status !== "awaiting_payment") {
     res.status(400).json({ error: "There's no unpaid application fee to mark as received." });
     return;
@@ -798,6 +812,10 @@ router.post("/applications/:id/waive-fee", requireAuth, async (req: Authenticate
   const loaded = await loadApplicationFor(req, res, "admin");
   if (!loaded) return;
   const { app } = loaded;
+  if (app.status === "rejected") {
+    res.status(409).json({ code: "declined", error: "This was declined. Re-open it before waiving its fee." });
+    return;
+  }
   if (app.fee_status !== "awaiting_payment") {
     res.status(400).json({ error: "There's no unpaid application fee to waive." });
     return;
@@ -888,27 +906,31 @@ router.post("/applications/:id/account-link", requireAuth, async (req: Authentic
     .select("id, email, role, school_id, first_name, last_name")
     .eq("id", app.applicant_id as string)
     .maybeSingle();
-  // The link is for the account as it is now: active in this school (one
-  // that has since moved on to another school gets nothing).
-  if (!applicant || applicant.school_id !== app.school_id) {
+  // The link is for the account as it is now: still a member of this school
+  // (school_memberships; the profile row is only where they work right now,
+  // so a student working in another of their schools was refused). One that
+  // has left the school gets nothing.
+  let roleHere: string | null;
+  let elsewhere: string[];
+  try {
+    roleHere = applicant ? await schoolRoleOf(applicant.id as string, app.school_id as string) : null;
+    elsewhere = applicant && roleHere ? await otherSchoolsOf(applicant.id as string, app.school_id as string) : [];
+  } catch {
+    tenantLookupFailed(res);
+    return;
+  }
+  if (!applicant || !roleHere) {
     res.status(409).json({ code: "not_in_school", error: "This applicant's account no longer belongs to this school." });
     return;
   }
   // A set-up link signs the account in, so it is only ever made for a
   // student who belongs to no other school (whose admins have a say too).
-  let elsewhere: string[];
-  try {
-    elsewhere = await otherSchoolsOf(applicant.id as string, app.school_id as string);
-  } catch {
-    tenantLookupFailed(res);
-    return;
-  }
   const email = ((applicant.email as string | null) ?? "").trim();
   if (!email) {
     res.status(409).json({ code: "no_email", error: "The applicant has no email address on file." });
     return;
   }
-  const link = await accountLinkFor(applicant.id as string, email, { allowSetUp: applicant.role === "student" && elsewhere.length === 0 });
+  const link = await accountLinkFor(applicant.id as string, email, { allowSetUp: roleHere === "student" && elsewhere.length === 0 });
   logPlatformAction({
     action: "applications.account_link_copied",
     performedBy: req.userId,
