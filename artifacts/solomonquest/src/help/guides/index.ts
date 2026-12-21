@@ -95,14 +95,27 @@ export const POPULAR: Record<Audience, string[]> = {
   super_admin: ["super-console-tour", "super-schools", "super-feature-flags", "super-usage-analytics", "super-advanced-settings"],
 };
 
-/** Guides written for an audience ("all" = every guide). */
-export function guidesFor(aud: Audience | "all"): Guide[] {
-  return (aud === "all" ? GUIDES : GUIDES.filter((g) => g.roles.includes(aud))).map(localize);
+/** A guide only for the platform console (written for super admins alone). */
+export const isPlatformOnly = (g: Pick<Guide, "roles">): boolean => g.roles.every((r) => r === "super_admin");
+
+/**
+ * Guides written for an audience ("all" = every guide). `viewer` is who is
+ * looking: only a super admin ever gets platform-only guides (a school
+ * admin's "all" and switcher used to list the console's guides too).
+ */
+export function guidesFor(aud: Audience | "all", viewer: Audience = aud === "all" ? "admin" : aud): Guide[] {
+  const pool = aud === "all" ? GUIDES : GUIDES.filter((g) => g.roles.includes(aud));
+  return pool.filter((g) => viewer === "super_admin" || !isPlatformOnly(g)).map(localize);
 }
 
-/** Whether a viewer may open a guide. Admins and super admins may open every guide. */
+/**
+ * Whether a viewer may open a guide: one written for them; a school admin
+ * also every guide for school roles (to help their people); only a super
+ * admin the platform console's guides.
+ */
 export function canView(viewer: Audience, g: Guide): boolean {
-  if (viewer === "admin" || viewer === "super_admin") return true;
+  if (viewer === "super_admin") return true;
+  if (viewer === "admin") return !isPlatformOnly(g);
   return g.roles.includes(viewer);
 }
 

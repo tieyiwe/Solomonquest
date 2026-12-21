@@ -13,7 +13,7 @@ import { requireSchoolFeature } from "../lib/featureFlags";
 import { notifyUsers } from "../lib/notifications";
 import { submissionCopiesProblem } from "../lib/submissionCopies";
 import { msg } from "../i18n";
-import { validateBranding } from "../lib/brandingValidation";
+import { publicCustomCss, validateBranding } from "../lib/brandingValidation";
 
 const router: IRouter = Router();
 
@@ -311,7 +311,7 @@ router.put("/schools/:id/branding", requireAuth, async (req: AuthenticatedReques
   // one made before the rule below) is left alone.
   const { data: slugRow } = await supabaseAdmin.from("schools").select("slug").eq("id", id).maybeSingle();
   const slug = raw.slug !== undefined && raw.slug !== slugRow?.slug ? raw.slug : undefined;
-  const checked = validateBranding(raw);
+  const checked = validateBranding(raw, id);
   if (!checked.ok) {
     res.status(400).json({ error: checked.error });
     return;
@@ -1016,7 +1016,13 @@ router.get("/schools/:id/deletion-status", requireAuth, async (req: Authenticate
  */
 function publicSchool(s: Record<string, unknown>) {
   const { ownerId: _o, assignment_routing: _r, customDomain: _d, customDomainStatus: _ds, ...rest } = mapSchool(s);
-  return rest;
+  // Custom CSS saved before images were limited to the school's own uploads:
+  // any other image is dropped here (lib/brandingValidation.ts).
+  const id = String(s.id ?? "");
+  const css = publicCustomCss(s.custom_css, id);
+  const branding = rest.branding && typeof rest.branding === "object" ? { ...(rest.branding as Record<string, unknown>) } : rest.branding;
+  if (branding && typeof branding === "object" && "custom_css" in branding) (branding as Record<string, unknown>).custom_css = publicCustomCss((branding as Record<string, unknown>).custom_css, id);
+  return { ...rest, custom_css: css, customCss: css, branding };
 }
 
 function mapSchool(s: Record<string, unknown>) {

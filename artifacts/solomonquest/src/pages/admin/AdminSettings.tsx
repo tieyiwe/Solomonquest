@@ -74,30 +74,41 @@ const ROLES = [
   { key: "staff", label: "admin.settings.roles.staff" },
 ] as const;
 
-const FEATURES = [
-  { key: "chat", label: "admin.settings.features.chat", roles: ["teacher", "student", "staff"] },
-  { key: "forum", label: "admin.settings.features.forum", roles: ["teacher", "student", "staff"] },
-  { key: "quizzes", label: "admin.settings.features.quizzes", roles: ["teacher", "student", "staff"] },
-  { key: "resources", label: "admin.settings.features.resources", roles: ["teacher", "student", "staff"] },
-  { key: "video", label: "admin.settings.features.video", roles: ["teacher", "student", "staff"] },
-  { key: "assignments", label: "admin.settings.features.assignments", roles: ["teacher", "student", "staff"] },
-  { key: "announcements", label: "admin.settings.features.announcements", roles: ["teacher", "student", "staff"] },
-  { key: "grades", label: "admin.settings.features.grades", roles: ["teacher", "student", "staff"] },
-  { key: "applications", label: "admin.settings.features.applications", roles: ["teacher", "student", "staff"] },
-  { key: "student_contact_info", label: "admin.settings.features.student_contact_info", roles: ["teacher"] },
-  { key: "student_program_info", label: "admin.settings.features.student_program_info", roles: ["teacher"] },
-  { key: "student_attendance", label: "admin.settings.features.student_attendance", roles: ["teacher"] },
-] as const;
+// Every Role Permissions switch, grouped by area, with the roles it is offered
+// for. Mirrors api-server lib/roleFeatures.ts FEATURE_ROLES (which enforces
+// them) plus the three "student …" details for teachers (routes/users.ts).
+const ALL3 = ["teacher", "student", "staff"] as const;
+const FEATURE_GROUPS: { key: string; items: { key: string; roles: readonly RoleKey[] }[] }[] = [
+  { key: "communication", items: [
+    { key: "chat", roles: ALL3 }, { key: "forum", roles: ALL3 }, { key: "messages", roles: ALL3 }, { key: "announcements", roles: ALL3 },
+  ] },
+  { key: "learning", items: [
+    { key: "assignments", roles: ALL3 }, { key: "quizzes", roles: ALL3 }, { key: "question_banks", roles: ["teacher"] },
+    { key: "resources", roles: ALL3 }, { key: "video", roles: ALL3 }, { key: "attendance", roles: ALL3 }, { key: "classmates", roles: ["student", "staff"] },
+  ] },
+  { key: "records", items: [
+    { key: "grades", roles: ALL3 }, { key: "certificates", roles: ["student", "staff"] }, { key: "reports", roles: ["teacher"] },
+  ] },
+  { key: "tools", items: [
+    { key: "calendar", roles: ALL3 }, { key: "notes", roles: ALL3 }, { key: "reminders", roles: ["teacher"] },
+    { key: "ai_assistant", roles: ["teacher", "staff"] }, { key: "sops", roles: ["teacher", "staff"] }, { key: "terms", roles: ["staff"] },
+  ] },
+  { key: "admissions", items: [{ key: "applications", roles: ALL3 }] },
+  { key: "studentInfo", items: [
+    { key: "student_contact_info", roles: ["teacher"] }, { key: "student_program_info", roles: ["teacher"] }, { key: "student_attendance", roles: ["teacher"] },
+  ] },
+];
+const FEATURES = FEATURE_GROUPS.flatMap((g) => g.items);
+const STUDENT_DETAILS = new Set(["student_contact_info", "student_program_info", "student_attendance"]);
 
 type RoleKey = (typeof ROLES)[number]["key"];
-type FeatureKey = (typeof FEATURES)[number]["key"];
-type PermissionMatrix = Record<RoleKey, Record<FeatureKey, boolean>>;
+type PermissionMatrix = Record<RoleKey, Record<string, boolean>>;
 
-const DEFAULT_PERMS: PermissionMatrix = {
-  teacher: { chat: true, forum: true, quizzes: true, resources: true, video: true, assignments: true, announcements: true, grades: true, applications: true, student_contact_info: false, student_program_info: false, student_attendance: false },
-  student: { chat: true, forum: true, quizzes: true, resources: true, video: true, assignments: true, announcements: false, grades: true, applications: false, student_contact_info: false, student_program_info: false, student_attendance: false },
-  staff: { chat: false, forum: true, quizzes: false, resources: true, video: false, assignments: false, announcements: true, grades: false, applications: true, student_contact_info: false, student_program_info: false, student_attendance: false },
-};
+// What a school gets before it changes anything (the API's defaults): every
+// feature switch is on (the server refuses a feature only once it is saved
+// off); the three "student …" details are off for teachers until allowed.
+const defaultsFor = (): Record<string, boolean> => Object.fromEntries(FEATURES.map((f) => [f.key, !STUDENT_DETAILS.has(f.key)]));
+const DEFAULT_PERMS: PermissionMatrix = { teacher: defaultsFor(), student: defaultsFor(), staff: defaultsFor() };
 
 function PermissionsTab({ schoolId }: { schoolId: string | undefined }) {
   const [perms, setPerms] = useState<PermissionMatrix>(DEFAULT_PERMS);
@@ -127,7 +138,7 @@ function PermissionsTab({ schoolId }: { schoolId: string | undefined }) {
       .finally(() => setLoading(false));
   }, [schoolId]);
 
-  const toggle = useCallback(async (role: RoleKey, feature: FeatureKey) => {
+  const toggle = useCallback(async (role: RoleKey, feature: string) => {
     const newValue = !perms[role]?.[feature];
     setPerms((p) => ({ ...p, [role]: { ...p[role], [feature]: newValue } }));
     const key = `${role}:${feature}`;
@@ -181,7 +192,7 @@ function PermissionsTab({ schoolId }: { schoolId: string | undefined }) {
             <CardContent>
               {loading ? (
                 <div className="space-y-4">
-                  {FEATURES.filter((f) => (f.roles as readonly string[]).includes(role.key)).map((f) => (
+                  {FEATURES.filter((f) => f.roles.includes(role.key)).map((f) => (
                     <div key={f.key} className="flex items-center justify-between">
                       <Skeleton className="h-4 w-32" />
                       <Skeleton className="h-6 w-10 rounded-full" />
@@ -189,23 +200,41 @@ function PermissionsTab({ schoolId }: { schoolId: string | undefined }) {
                   ))}
                 </div>
               ) : (
-                <div className="divide-y">
-                  {FEATURES.filter((feature) => (feature.roles as readonly string[]).includes(role.key)).map((feature) => {
-                    const key = `${role.key}:${feature.key}`;
-                    const isToggling = toggling === key;
+                <div className="space-y-6">
+                  {FEATURE_GROUPS.map((group) => {
+                    const items = group.items.filter((f) => f.roles.includes(role.key));
+                    if (!items.length) return null;
                     return (
-                      <div key={feature.key} className="flex items-center justify-between py-3.5">
-                        <p className="text-sm font-medium text-foreground">{t(feature.label)}</p>
-                        <div className="flex items-center gap-2">
-                          {isToggling && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
-                          <Switch
-                            checked={perms[role.key]?.[feature.key] ?? false}
-                            onCheckedChange={() => toggle(role.key, feature.key)}
-                            disabled={isToggling}
-                            aria-label={t(feature.label)}
-                          />
+                      <section key={group.key} aria-labelledby={`perm-group-${role.key}-${group.key}`} data-testid={`perm-group-${group.key}`}>
+                        <h3 id={`perm-group-${role.key}-${group.key}`} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">
+                          {t(`admin.settings.featureGroups.${group.key}`)}
+                        </h3>
+                        <div className="divide-y">
+                          {items.map((feature) => {
+                            const key = `${role.key}:${feature.key}`;
+                            const isToggling = toggling === key;
+                            const label = t(`admin.settings.features.${feature.key}`);
+                            return (
+                              <div key={feature.key} className="flex items-start justify-between gap-4 py-3">
+                                <div className="min-w-0">
+                                  <p className="text-sm font-medium text-foreground">{label}</p>
+                                  <p className="text-xs text-muted-foreground">{t(`admin.settings.featureDescs.${feature.key}`)}</p>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0 pt-0.5">
+                                  {isToggling && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
+                                  <Switch
+                                    checked={perms[role.key]?.[feature.key] ?? false}
+                                    onCheckedChange={() => toggle(role.key, feature.key)}
+                                    disabled={isToggling}
+                                    aria-label={label}
+                                    data-testid={`perm-${feature.key}`}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
-                      </div>
+                      </section>
                     );
                   })}
                 </div>
@@ -598,7 +627,7 @@ function SchoolSettingsTab() {
   // The school's default language, when the loaded school record carries it ("" = not known).
   const [defaultLocale, setDefaultLocale] = useState<string>("");
   // Who gets a copy of each submission (api-server lib/submissionCopies.ts).
-  const [copies, setCopies] = useState<{ teacher: boolean; admins: boolean; staffIds: string[] }>({ teacher: true, admins: false, staffIds: [] });
+  const [copies, setCopies] = useState<{ teacher: boolean; admins: boolean; staffIds: string[] }>({ teacher: true, admins: true, staffIds: [] });
   const [staffMembers, setStaffMembers] = useState<Array<{ id: string; firstName?: string | null; lastName?: string | null; email?: string | null }>>([]);
   const [routingSaving, setRoutingSaving] = useState(false);
 
@@ -619,7 +648,7 @@ function SchoolSettingsTab() {
       const meta = (school as any).assignment_routing;
       const c = meta?.copies;
       if (c && typeof c === "object") {
-        setCopies({ teacher: c.teacher !== false, admins: c.admins === true, staffIds: Array.isArray(c.staffIds) ? c.staffIds : [] });
+        setCopies({ teacher: c.teacher !== false, admins: c.admins !== false, staffIds: Array.isArray(c.staffIds) ? c.staffIds : [] });
       } else if (meta?.mode === "admin") {
         setCopies({ teacher: true, admins: true, staffIds: [] });
       } else if (meta?.mode === "staff" && meta.reviewer_id) {

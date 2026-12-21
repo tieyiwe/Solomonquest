@@ -67,7 +67,7 @@ jobs:
           - name: multi-owner
             suites: multi-owner viewonly notifications
           - name: enrollment
-            suites: standalone money settings-grading
+            suites: standalone money settings-grading role-permissions
     services:
       postgres:
         image: postgres:16

@@ -503,7 +503,7 @@
     "colourPrimary": "Couleur principale",
     "colourSecondary": "Couleur secondaire",
     "contrastNow": "Contraste actuel : boutons {{light}}:1 (clair), {{dark}}:1 (sombre). Votre page publique utilise toujours {{colour}}, comme choisi.",
-    "cssHint": "Ce CSS est injecté dans la page publique de votre école. Astuce : utilisez <c>{{example}}</c> pour remplacer des variables CSS.",
+    "cssHint": "Ce CSS est injecté dans la page publique de votre école. Astuce : utilisez <c>{{example}}</c> pour remplacer des variables CSS. Les images (url(...)) ne peuvent être que des fichiers téléversés ici.",
     "cssNoImport": "Le CSS personnalisé ne peut pas utiliser @import",
     "cssNoTags": "Le CSS personnalisé ne peut pas contenir « < » (balises HTML interdites)",
     "ctaText": "Texte du bouton",
@@ -667,7 +667,9 @@
     "yourDomain": "Votre domaine",
     "yourSchool": "Votre école",
     "yourSchoolSlug": "votre-ecole",
-    "youtubeUrl": "URL YouTube"
+    "youtubeUrl": "URL YouTube",
+    "cssImagesOwn": "Les images du CSS personnalisé doivent être des fichiers téléversés pour votre école ici (Téléverser le logo). Les images d'autres sites ne sont pas autorisées, car elles pourraient suivre vos visiteurs.",
+    "cssNoEscapes": "Le CSS personnalisé ne peut pas utiliser d'échappements par barre oblique inverse, image-set(), @font-face ni @namespace."
   },
   "bulk": {
     "allRows": "Toutes les lignes",
@@ -839,7 +841,8 @@
     "courses": "Cours",
     "modules": "Modules",
     "progress": "Progression",
-    "subtitle": "Modules, leçons et progression des élèves"
+    "subtitle": "Modules, leçons et progression des élèves",
+    "assignments": "Devoirs"
   },
   "courses": {
     "allowFull": "Autoriser le paiement intégral",
@@ -1513,7 +1516,19 @@
       "student_attendance": "Voir l'assiduité des élèves",
       "student_contact_info": "Voir les coordonnées des élèves (e-mail, téléphone)",
       "student_program_info": "Voir le programme et les cours des élèves",
-      "video": "Leçons vidéo"
+      "video": "Cours en direct",
+      "messages": "Messages",
+      "question_banks": "Banques de questions",
+      "attendance": "Assiduité",
+      "classmates": "Camarades de classe",
+      "certificates": "Certificats",
+      "reports": "Statistiques et élèves à risque",
+      "calendar": "Calendrier",
+      "notes": "Notes personnelles",
+      "reminders": "Rappels aux élèves",
+      "ai_assistant": "Assistant IA (Sol)",
+      "sops": "Procédures (guides de travail)",
+      "terms": "Trimestres et planning"
     },
     "fieldLabel": "Libellé du champ",
     "fieldType": "Type de champ",
@@ -1602,9 +1617,43 @@
       "teacher": "L'enseignant du cours",
       "teacherHint": "Dans l'application et par e-mail, avec un lien pour noter.",
       "admins": "Les administrateurs de l'école",
-      "adminsHint": "Chaque administrateur de cette école reçoit aussi une copie.",
+      "adminsHint": "Chaque administrateur de cette école reçoit aussi une copie (activé sauf si vous le désactivez), avec un lien vers les devoirs du cours.",
       "staff": "Membres du personnel qui reçoivent une copie",
       "what": "Chaque copie indique l'élève, le devoir et le cours, l'heure du rendu et s'il est en retard, le début de la réponse et le nom du fichier joint. Chacun peut couper les e-mails dans ses paramètres de notification (Devoirs)."
+    },
+    "featureDescs": {
+      "chat": "Discussions de cours, de programme et directes, et appels depuis la discussion.",
+      "forum": "Lire et publier des sujets et commentaires du forum.",
+      "messages": "La messagerie : messages privés avec les membres de l'école.",
+      "announcements": "Voir (et, pour les enseignants, publier) les annonces de l'école et des cours.",
+      "assignments": "Devoirs : rendre un travail et, pour les enseignants, créer, noter et accorder des délais.",
+      "quizzes": "Passer des quiz et, pour les enseignants, les créer et les noter.",
+      "question_banks": "Banques de questions réutilisables pour créer des quiz.",
+      "resources": "Fichiers et liens des cours, et ressources partagées de l'école.",
+      "video": "Lancer et rejoindre des cours en direct (sessions vidéo).",
+      "attendance": "Faire l'appel (enseignants) et pointer sa présence (élèves).",
+      "classmates": "Voir les autres élèves de chaque cours.",
+      "grades": "Notes, carnet de notes, relevés, codes de partage et bulletins de progression.",
+      "certificates": "Voir et télécharger leurs certificats.",
+      "reports": "Statistiques des cours et rapport des élèves à risque.",
+      "calendar": "Le calendrier des échéances, cours en direct et rappels.",
+      "notes": "Notes personnelles et leur partage.",
+      "reminders": "Programmer des rappels aux élèves d'un cours.",
+      "ai_assistant": "Sol, l'assistant IA de la barre du haut.",
+      "sops": "Les guides pas à pas de l'école pour le travail du personnel.",
+      "terms": "Gérer les trimestres et le planning des cours.",
+      "applications": "Le suivi de leurs propres candidatures dans cette école (postuler reste toujours possible).",
+      "student_contact_info": "E-mail et téléphone des élèves sur leur fiche.",
+      "student_program_info": "Programme et cours des élèves sur leur fiche.",
+      "student_attendance": "Assiduité des élèves sur leur fiche."
+    },
+    "featureGroups": {
+      "communication": "Communication",
+      "learning": "Enseignement et apprentissage",
+      "records": "Notes et dossiers",
+      "tools": "Outils",
+      "admissions": "Admissions",
+      "studentInfo": "Ce que les enseignants voient des élèves"
     }
   },
   "status": {

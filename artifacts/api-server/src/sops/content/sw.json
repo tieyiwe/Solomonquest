@@ -240,7 +240,7 @@
         { "action": "Kumwondoa mtu, fungua menyu ya vitendo ya safu, chagua Futa mtumiaji, andika jina lake kama linavyoonekana, kisha gusa Futa kabisa.", "warning": "Kazi alizowasilisha, alama, jumbe na usajili wake hufutwa kabisa. Haiwezi kutenduliwa.", "tip": "Aliye pia katika shule nyingine huondolewa kwenye shule yako tu: akaunti yake na shule yake nyingine hubaki." },
         { "action": "Ikiwa mwanafunzi ana malipo yaliyorekodiwa katika Uhasibu, onyo jekundu linaonyesha ni mangapi. Kumfuta mwanafunzi kunafuta pia malipo hayo kwenye hesabu zako (mapato, risiti na uhamishaji). Ili kuyabakiza, mwondoe mwanafunzi kwenye kozi zake badala yake; kuendelea, gusa Futa mwanafunzi na malipo." },
         { "action": "Kufuta watu kadhaa, weka tiki kwao, gusa Futa kwenye upau unaotokea na uandike idadi ya watu kuthibitisha.", "tip": "Wasimamizi, wamiliki wa shule na wanafunzi wenye malipo katika Uhasibu huachwa, kila mmoja na sababu yake kwenye muhtasari. Mfute mwanafunzi wa aina hiyo peke yake ili kuthibitisha malipo." },
-        { "action": "Amua kila jukumu linaweza kutumia nini (kwa mfano kama walimu wanaona mawasiliano ya wanafunzi) kwenye Ruhusa kwa majukumu. Mabadiliko hufanya kazi mara moja.", "where": "Mipangilio > Ruhusa kwa majukumu" }
+        { "action": "Amua kila nafasi inaweza kutumia nini kwenye Ruhusa za nafasi: mazungumzo, ujumbe, kazi, alama, madarasa ya moja kwa moja, madokezo, msaidizi na zaidi, vimepangwa kwa maeneo. Kipengele kilichozimwa kinatoweka kwenye menyu ya nafasi hiyo na seva inakikataa; wasimamizi hawaathiriki kamwe. Mabadiliko yanatumika mara moja.", "where": "Mipangilio > Ruhusa kwa majukumu" }
       ],
       "done": [
         "Jukumu jipya la mtu linaonekana kwenye Watumiaji.",
@@ -568,7 +568,7 @@
       ],
       "steps": [
         { "action": "Fungua Ruhusa kwa majukumu na uchague jukumu: Mwalimu, Mwanafunzi au Mfanyakazi.", "where": "Mipangilio > Ruhusa kwa majukumu" },
-        { "action": "Zima Gumzo au Jukwaa kwa jukumu lisilopaswa kuvitumia (kwa mfano wanafunzi wa madarasa ya chini). Mabadiliko hufanya kazi mara moja." },
+        { "action": "Zima Mazungumzo, Jukwaa au Ujumbe kwa nafasi isiyopaswa kuvitumia (kwa mfano wanafunzi wa madarasa ya chini). Vinatoweka kwenye menyu yao mara moja, na programu inawaambia shule imevizima wakifungua kiungo cha zamani." },
         { "action": "Fahamu chaneli: kila kozi ina chaneli yake na kila programu ina gumzo la programu nzima. Jumbe za moja kwa moja ni kati ya watu wawili.", "where": "Gumzo" },
         { "action": "Waeleze wafanyakazi kuhusu tafsiri: ndani ya mazungumzo, kitufe cha tafsiri (\"Tafsiri ujumbe kwa lugha yangu\") huonyesha jumbe kwa lugha ya kila mtu. Kila mtu hujiwashia mwenyewe.", "tip": "Jumbe zilizotafsiriwa husema \"Imetafsiriwa kutoka…\" na zinaweza kurudi kwenye maandishi asili kwa Ona asili." }
       ],

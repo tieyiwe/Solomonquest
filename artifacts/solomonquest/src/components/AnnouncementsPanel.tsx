@@ -119,7 +119,7 @@ export function AnnouncementsPanel({
   const isAdmin = user?.role === "admin" || user?.role === "super_admin";
 
   return (
-    <Card className="min-w-0">
+    <Card className="min-w-0" data-testid="announcements-panel">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="text-base flex items-center gap-2 min-w-0">

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { ChevronRight } from "lucide-react";
 import { AgentWidget } from "@/components/agent/AgentWidget";
 import { NotesWidget } from "@/components/notes/NotesWidget";
@@ -9,7 +10,8 @@ import { t } from "@/i18n";
 
 function useHasAssistant() {
   const { user } = useAuth();
-  return user?.role === "admin" || user?.role === "super_admin" || user?.role === "teacher" || user?.role === "staff";
+  const { ai_assistant } = useMyFeatures();
+  return ai_assistant && (user?.role === "admin" || user?.role === "super_admin" || user?.role === "teacher" || user?.role === "staff");
 }
 
 /**
@@ -19,6 +21,8 @@ function useHasAssistant() {
  */
 export function HeaderDock({ className }: { className?: string }) {
   const hasAssistant = useHasAssistant();
+  const { notes: hasNotes } = useMyFeatures();
+  if (!hasAssistant && !hasNotes) return null;
   return (
     <div
       role="toolbar"
@@ -26,7 +30,7 @@ export function HeaderDock({ className }: { className?: string }) {
       data-testid="header-dock"
       className={cn("hidden md:flex items-center gap-0.5 rounded-full border border-border bg-card/80 p-0.5 print:hidden", className)}
     >
-      <NotesWidget variant="header" />
+      {hasNotes && <NotesWidget variant="header" />}
       {hasAssistant && <AgentWidget variant="header" />}
     </div>
   );
@@ -40,6 +44,7 @@ export function HeaderDock({ className }: { className?: string }) {
  */
 export function FloatingDock({ bottomNav = true }: { bottomNav?: boolean } = {}) {
   const hasAssistant = useHasAssistant();
+  const { notes: hasNotes } = useMyFeatures();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -62,6 +67,8 @@ export function FloatingDock({ bottomNav = true }: { bottomNav?: boolean } = {})
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+
+  if (!hasAssistant && !hasNotes) return null;
 
   const bottom = bottomNav
     ? "bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))]"
@@ -98,7 +105,7 @@ export function FloatingDock({ bottomNav = true }: { bottomNav?: boolean } = {})
           open ? "translate-x-0 opacity-100" : "translate-x-[calc(100%+1rem)] opacity-0 pointer-events-none",
         )}
       >
-        <NotesWidget variant="dock" />
+        {hasNotes && <NotesWidget variant="dock" />}
         {hasAssistant && <AgentWidget variant="dock" />}
         <span aria-hidden="true" className="mx-0.5 h-6 w-px bg-border" />
         <button

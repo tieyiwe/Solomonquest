@@ -9,8 +9,8 @@ import { deliver, schoolMemberIds } from "./notifications";
  * ==================================
  * A school chooses (Settings → School Settings) who is told, with the
  * details, every time a student hands in an assignment: the course's
- * teacher (on unless switched off), the school's admins, and any staff
- * members it names. Stored in schools.assignment_routing (jsonb) as
+ * teacher and the school's admins (both on unless switched off), and any
+ * staff members it names. Stored in schools.assignment_routing (jsonb) as
  * { copies: { teacher, admins, staffIds } }.
  *
  * Older values of that column ({ mode: "teacher" | "staff" | "admin",
@@ -22,7 +22,8 @@ import { deliver, schoolMemberIds } from "./notifications";
  * settings, "Assignments") naming the student, the assignment and course,
  * when it came in and whether it was late, the start of the answer and the
  * attached file's name. Staff can't open submissions in the app, so the
- * copy itself carries the details; teachers and admins get a link to grade.
+ * copy itself carries the details; teachers and admins get a link that opens
+ * the assignment's submissions (the teacher's course page, or the admin's).
  */
 export interface SubmissionCopies {
   teacher: boolean;
@@ -30,7 +31,9 @@ export interface SubmissionCopies {
   staffIds: string[];
 }
 
-export const DEFAULT_COPIES: SubmissionCopies = { teacher: true, admins: false, staffIds: [] };
+// The default (a school that never saved the setting): the course's teacher
+// and every admin of the school.
+export const DEFAULT_COPIES: SubmissionCopies = { teacher: true, admins: true, staffIds: [] };
 const MAX_STAFF = 10;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -40,12 +43,14 @@ export function readCopies(routing: unknown): SubmissionCopies {
   if (c && typeof c === "object") {
     return {
       teacher: c.teacher !== false,
-      admins: c.admins === true,
+      // A saved choice stays (false = off); unsaved means the default.
+      admins: c.admins === undefined ? DEFAULT_COPIES.admins : c.admins === true,
       staffIds: Array.isArray(c.staffIds) ? [...new Set(c.staffIds.filter((x): x is string => typeof x === "string" && UUID.test(x)))].slice(0, MAX_STAFF) : [],
     };
   }
   if (r.mode === "admin") return { ...DEFAULT_COPIES, admins: true };
-  if (r.mode === "staff" && typeof r.reviewer_id === "string" && UUID.test(r.reviewer_id)) return { ...DEFAULT_COPIES, staffIds: [r.reviewer_id] };
+  // The older "staff reviews" choice was explicit: that staff member, not the admins.
+  if (r.mode === "staff" && typeof r.reviewer_id === "string" && UUID.test(r.reviewer_id)) return { ...DEFAULT_COPIES, admins: false, staffIds: [r.reviewer_id] };
   return { ...DEFAULT_COPIES };
 }
 
@@ -126,7 +131,8 @@ export async function sendSubmissionCopies(submission: Record<string, unknown>):
     const gradebook = `/dashboard/teacher/courses/${encodeURIComponent(course.id)}/assignments?assignment=${encodeURIComponent(String(assignment.id))}`;
     const recipients = [
       ...teacherIds.map((userId) => ({ userId, link: gradebook })),
-      ...adminIds.map((userId) => ({ userId, link: "/dashboard/admin/courses" })),
+      // The admin's page for this course, on its Assignments tab with this one's submissions open.
+      ...adminIds.map((userId) => ({ userId, link: `/dashboard/admin/courses/${encodeURIComponent(course.id)}/modules?tab=assignments&assignment=${encodeURIComponent(String(assignment.id))}` })),
       ...staffIds.map((userId) => ({ userId, link: "/notifications" })),
     ];
     await deliver({

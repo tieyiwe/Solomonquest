@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { featuresFor } from "../lib/roleFeatures";
 import { supabaseAdmin } from "../lib/supabase";
 import { activeCourseIdsOf } from "../lib/courseAccess";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -275,7 +276,12 @@ router.get("/calendar", requireAuth, async (req: AuthenticatedRequest, res): Pro
 
   events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
-  res.json(events);
+  // Role Permissions: nothing from a feature switched off for this role.
+  const feats = await featuresFor(req.schoolId, req.userRole).catch(() => null);
+  // (A failed lookup hides them rather than show what may be switched off.)
+  const shown = (type: string) =>
+    type.startsWith("assignment_") ? !!feats?.assignments : type === "video_session" ? !!feats?.video : true;
+  res.json(events.filter((e) => shown(String((e as { type?: unknown }).type ?? ""))));
 });
 
 export default router;

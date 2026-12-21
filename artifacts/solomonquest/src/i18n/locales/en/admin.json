@@ -503,7 +503,7 @@
     "colourPrimary": "Primary colour",
     "colourSecondary": "Secondary colour",
     "contrastNow": "Contrast now: buttons {{light}}:1 (light), {{dark}}:1 (dark). Your public page still uses {{colour}} as chosen.",
-    "cssHint": "This CSS is injected into your school's public page. Hint: Use <c>{{example}}</c> to override CSS variables.",
+    "cssHint": "This CSS is injected into your school's public page. Hint: Use <c>{{example}}</c> to override CSS variables. Images (url(...)) can only be files you uploaded here.",
     "cssNoImport": "Custom CSS can't use @import",
     "cssNoTags": "Custom CSS can't contain '<' (HTML tags aren't allowed)",
     "ctaText": "CTA Button Text",
@@ -667,7 +667,9 @@
     "yourDomain": "Your domain",
     "yourSchool": "Your school",
     "yourSchoolSlug": "your-school",
-    "youtubeUrl": "YouTube URL"
+    "youtubeUrl": "YouTube URL",
+    "cssImagesOwn": "Images in custom CSS must be files uploaded to your school here (Upload logo). Pictures from other sites aren't allowed, because they could track your visitors.",
+    "cssNoEscapes": "Custom CSS can't use backslash escapes, image-set(), @font-face or @namespace."
   },
   "bulk": {
     "allRows": "All rows",
@@ -839,7 +841,8 @@
     "courses": "Courses",
     "modules": "Modules",
     "progress": "Progress",
-    "subtitle": "Modules, lessons and student progress"
+    "subtitle": "Modules, lessons and student progress",
+    "assignments": "Assignments"
   },
   "courses": {
     "allowFull": "Allow Full Payment",
@@ -1513,7 +1516,19 @@
       "student_attendance": "View Student Attendance",
       "student_contact_info": "View Student Contact Info (email, phone)",
       "student_program_info": "View Student Program & Courses",
-      "video": "Video Lessons"
+      "video": "Live classes",
+      "messages": "Messages",
+      "question_banks": "Question banks",
+      "attendance": "Attendance",
+      "classmates": "Classmates",
+      "certificates": "Certificates",
+      "reports": "Analytics and at-risk report",
+      "calendar": "Calendar",
+      "notes": "Notes",
+      "reminders": "Reminders to students",
+      "ai_assistant": "AI assistant (Sol)",
+      "sops": "SOPs (how-we-work guides)",
+      "terms": "Terms & scheduling"
     },
     "fieldLabel": "Field Label",
     "fieldType": "Field Type",
@@ -1602,9 +1617,43 @@
       "teacher": "The course's teacher",
       "teacherHint": "In the app and by e-mail, with a link to grade it.",
       "admins": "The school's admins",
-      "adminsHint": "Every admin of this school gets a copy too.",
+      "adminsHint": "Every admin of this school gets a copy too (on unless you switch it off), with a link to the course's assignments.",
       "staff": "Staff members who get a copy",
       "what": "Each copy names the student, the assignment and course, when it came in and whether it was late, the start of the answer and the attached file's name. People can turn e-mails off in their notification settings (Assignments)."
+    },
+    "featureDescs": {
+      "chat": "Course, program and direct chat, and calls from chat.",
+      "forum": "Read and post forum topics and comments.",
+      "messages": "The inbox: private messages to and from people in the school.",
+      "announcements": "See (and, for teachers, post) school and course announcements.",
+      "assignments": "Assignments: handing in work, and for teachers creating, grading and extensions.",
+      "quizzes": "Taking quizzes, and for teachers building and grading them.",
+      "question_banks": "Reusable question banks for building quizzes.",
+      "resources": "Course files and links, and the school's shared resources.",
+      "video": "Starting and joining live classes (video sessions).",
+      "attendance": "Taking attendance (teachers) and checking in to class (students).",
+      "classmates": "See who else is in each course.",
+      "grades": "Marks, the gradebook, transcripts, share codes and progress reports.",
+      "certificates": "See and download their certificates.",
+      "reports": "Course analytics and the at-risk students report.",
+      "calendar": "The calendar of due dates, live classes and reminders.",
+      "notes": "Personal sticky notes, and sharing them.",
+      "reminders": "Scheduling reminders to the students of a course.",
+      "ai_assistant": "Sol, the AI assistant in the top bar.",
+      "sops": "The school's step-by-step guides for staff work.",
+      "terms": "Managing terms and the course schedule.",
+      "applications": "Their own applications' status in this school (applying is always allowed).",
+      "student_contact_info": "Students' e-mail and phone on the student card.",
+      "student_program_info": "Students' program and courses on the student card.",
+      "student_attendance": "Students' attendance record on the student card."
+    },
+    "featureGroups": {
+      "communication": "Communication",
+      "learning": "Teaching and learning",
+      "records": "Grades and records",
+      "tools": "Tools",
+      "admissions": "Admissions",
+      "studentInfo": "What teachers see about students"
     }
   },
   "status": {

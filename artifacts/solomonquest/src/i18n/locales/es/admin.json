@@ -503,7 +503,7 @@
     "colourPrimary": "Color primario",
     "colourSecondary": "Color secundario",
     "contrastNow": "Contraste actual: botones {{light}}:1 (claro), {{dark}}:1 (oscuro). Su página pública sigue usando {{colour}}, como lo eligió.",
-    "cssHint": "Este CSS se inserta en la página pública de su escuela. Sugerencia: use <c>{{example}}</c> para reemplazar variables CSS.",
+    "cssHint": "Este CSS se inserta en la página pública de su escuela. Sugerencia: use <c>{{example}}</c> para reemplazar variables CSS. Las imágenes (url(...)) solo pueden ser archivos subidos aquí.",
     "cssNoImport": "El CSS personalizado no puede usar @import",
     "cssNoTags": "El CSS personalizado no puede contener '<' (no se permiten etiquetas HTML)",
     "ctaText": "Texto del botón",
@@ -667,7 +667,9 @@
     "yourDomain": "Su dominio",
     "yourSchool": "Su escuela",
     "yourSchoolSlug": "su-escuela",
-    "youtubeUrl": "URL de YouTube"
+    "youtubeUrl": "URL de YouTube",
+    "cssImagesOwn": "Las imágenes del CSS personalizado deben ser archivos subidos para su escuela aquí (Subir logotipo). No se permiten imágenes de otros sitios, porque podrían rastrear a sus visitantes.",
+    "cssNoEscapes": "El CSS personalizado no puede usar escapes con barra invertida, image-set(), @font-face ni @namespace."
   },
   "bulk": {
     "allRows": "Todas las filas",
@@ -839,7 +841,8 @@
     "courses": "Cursos",
     "modules": "Módulos",
     "progress": "Progreso",
-    "subtitle": "Módulos, lecciones y progreso de los estudiantes"
+    "subtitle": "Módulos, lecciones y progreso de los estudiantes",
+    "assignments": "Tareas"
   },
   "courses": {
     "allowFull": "Permitir pago completo",
@@ -1513,7 +1516,19 @@
       "student_attendance": "Ver asistencia del estudiante",
       "student_contact_info": "Ver datos de contacto del estudiante (correo, teléfono)",
       "student_program_info": "Ver programa y cursos del estudiante",
-      "video": "Lecciones en video"
+      "video": "Clases en vivo",
+      "messages": "Mensajes",
+      "question_banks": "Bancos de preguntas",
+      "attendance": "Asistencia",
+      "classmates": "Compañeros de clase",
+      "certificates": "Certificados",
+      "reports": "Analíticas y estudiantes en riesgo",
+      "calendar": "Calendario",
+      "notes": "Notas",
+      "reminders": "Recordatorios a estudiantes",
+      "ai_assistant": "Asistente de IA (Sol)",
+      "sops": "Procedimientos (guías de trabajo)",
+      "terms": "Periodos y horarios"
     },
     "fieldLabel": "Etiqueta del campo",
     "fieldType": "Tipo de campo",
@@ -1602,9 +1617,43 @@
       "teacher": "El profesor del curso",
       "teacherHint": "En la aplicación y por correo, con un enlace para calificar.",
       "admins": "Los administradores de la escuela",
-      "adminsHint": "Cada administrador de esta escuela también recibe una copia.",
+      "adminsHint": "Cada administrador de esta escuela también recibe una copia (activado salvo que lo desactive), con un enlace a las tareas del curso.",
       "staff": "Miembros del personal que reciben una copia",
       "what": "Cada copia indica el estudiante, la tarea y el curso, cuándo llegó y si fue tarde, el inicio de la respuesta y el nombre del archivo adjunto. Cada persona puede desactivar los correos en sus ajustes de notificaciones (Tareas)."
+    },
+    "featureDescs": {
+      "chat": "Chat de curso, de programa y directo, y llamadas desde el chat.",
+      "forum": "Leer y publicar temas y comentarios del foro.",
+      "messages": "La bandeja de entrada: mensajes privados con personas de la escuela.",
+      "announcements": "Ver (y, los profesores, publicar) anuncios de la escuela y de los cursos.",
+      "assignments": "Tareas: entregar trabajos y, los profesores, crear, calificar y dar prórrogas.",
+      "quizzes": "Hacer cuestionarios y, los profesores, crearlos y calificarlos.",
+      "question_banks": "Bancos de preguntas reutilizables para crear cuestionarios.",
+      "resources": "Archivos y enlaces de los cursos, y recursos compartidos de la escuela.",
+      "video": "Iniciar y unirse a clases en vivo (sesiones de video).",
+      "attendance": "Pasar lista (profesores) y registrar la asistencia a clase (estudiantes).",
+      "classmates": "Ver quién más está en cada curso.",
+      "grades": "Calificaciones, libro de notas, expedientes, códigos para compartir e informes de progreso.",
+      "certificates": "Ver y descargar sus certificados.",
+      "reports": "Analíticas de los cursos e informe de estudiantes en riesgo.",
+      "calendar": "El calendario de entregas, clases en vivo y recordatorios.",
+      "notes": "Notas personales y compartirlas.",
+      "reminders": "Programar recordatorios a los estudiantes de un curso.",
+      "ai_assistant": "Sol, el asistente de IA de la barra superior.",
+      "sops": "Las guías paso a paso de la escuela para el trabajo del personal.",
+      "terms": "Gestionar los periodos y el horario de los cursos.",
+      "applications": "El estado de sus propias solicitudes en esta escuela (solicitar siempre está permitido).",
+      "student_contact_info": "Correo y teléfono de los estudiantes en su ficha.",
+      "student_program_info": "Programa y cursos de los estudiantes en su ficha.",
+      "student_attendance": "Asistencia de los estudiantes en su ficha."
+    },
+    "featureGroups": {
+      "communication": "Comunicación",
+      "learning": "Enseñanza y aprendizaje",
+      "records": "Calificaciones y expedientes",
+      "tools": "Herramientas",
+      "admissions": "Admisiones",
+      "studentInfo": "Lo que los profesores ven de los estudiantes"
     }
   },
   "status": {

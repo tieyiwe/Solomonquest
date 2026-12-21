@@ -12,6 +12,7 @@
  * Deep links: `?tab=` opens a tab, `?action=` presses the page's matching
  * data-sq-action button, `#id` scrolls to a section (components/search/DeepLinks).
  */
+import { withFeatures } from "@/lib/roleFeatures";
 import {
   ArrowRightLeft, Award, Bell, BookOpen, CalendarCheck, CreditCard, FileText, Globe, KeyRound, Layers, LayoutList,
   Mail, Megaphone, Palette, PlusCircle, Settings, Trash2, UserPlus, Users, Video, Wallet, type LucideIcon,
@@ -174,9 +175,9 @@ export function menuFor(role: string | null | undefined): NavLink[] {
     // Settings and its sub-pages sit outside the grouped list in the sidebar.
     return getAdminLinks();
   }
-  if (role === "teacher") return getTeacherLinks();
+  if (role === "teacher") return withFeatures(getTeacherLinks());
   if (role === "parent") return [...getParentLinks(), ...getParentMoreLinks()];
-  if (role === "student" || role === "staff") return getStudentLinks(role);
+  if (role === "student" || role === "staff") return withFeatures(getStudentLinks(role));
   return [];
 }
 

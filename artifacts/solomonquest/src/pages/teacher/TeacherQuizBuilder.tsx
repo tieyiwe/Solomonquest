@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { latestFeatures } from "@/lib/roleFeatures";
 import { Link } from "wouter";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
 import { useAuth } from "@/contexts/AuthContext";
@@ -1182,11 +1183,13 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
           </Card>
 
           {/* Question banks: copy picked questions in, or draw at random per attempt */}
-          <QuizBankTools
-            quizId={quiz.id}
-            courseId={quiz.course_id}
-            onQuestionsAdded={(rows) => setQuestions((prev) => [...prev, ...rows.map(fromApiQuestion)])}
-          />
+          {latestFeatures().question_banks && (
+            <QuizBankTools
+              quizId={quiz.id}
+              courseId={quiz.course_id}
+              onQuestionsAdded={(rows) => setQuestions((prev) => [...prev, ...rows.map(fromApiQuestion)])}
+            />
+          )}
 
           {loadingQuestions ? (
             <div className="space-y-3">

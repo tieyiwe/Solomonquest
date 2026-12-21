@@ -17,7 +17,7 @@ export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postg
 export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-54721}
 export API_ROOT="$REPO/artifacts/api-server"
 POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
-ALL="rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation viewonly multi-owner notifications standalone money settings-grading"
+ALL="rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation viewonly multi-owner notifications standalone money settings-grading role-permissions"
 SUITES=${*:-$ALL}
 mkdir -p logs out
 
@@ -75,6 +75,7 @@ for s in $SUITES; do
     standalone)    cmd=(timeout 1200 node suites/standalone/run.mjs) ;;
     money)         cmd=(timeout 1200 node suites/money/run.mjs) ;;
     settings-grading) cmd=(timeout 900 node suites/settings-grading/run.mjs) ;;
+    role-permissions) cmd=(timeout 1500 node suites/role-permissions/run.mjs) ;;
     *) echo "unknown suite: $s (known: $ALL)"; failed=1; continue ;;
   esac
   "${cmd[@]}" > "logs/$s.out" 2>&1

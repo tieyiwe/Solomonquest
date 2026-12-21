@@ -542,7 +542,7 @@ export const adminGuides: Guide[] = [
   {
     slug: "admin-roles-permissions",
     title: "Choose what each role can use",
-    summary: "Switch features like Chat, Forum or student contact info on or off for teachers, students and staff.",
+    summary: "Turn features on or off for teachers, students and staff: chat, messages, assignments, grades, live classes, notes, the assistant and more.",
     roles: AS,
     category: "school-setup",
     format: "animated",
@@ -567,7 +567,7 @@ export const adminGuides: Guide[] = [
       { title: "Open Settings", text: "Tap Settings in the sidebar. Role Permissions is the first tab.", target: "nav:Settings" },
       { title: "Pick a role", text: "Choose Teacher, Student or Staff.", target: "role:0" },
       { title: "Flip a switch", text: "For example, let teachers see student contact info.", target: "contact", set: { contact: { on: true }, ok: { open: true } } },
-      { title: "Students too", text: "On Student you can turn off Chat or Forum, for example for younger learners.", target: "role:1", set: { role: { active: 1 }, perm: { title: "Student Permissions" } }, tip: "Changes save and take effect immediately. There's no Save button." },
+      { title: "Students too", text: "On Student you can turn off Chat or Forum, for example for younger learners.", target: "role:1", set: { role: { active: 1 }, perm: { title: "Student Permissions" } }, tip: "Changes save at once, with no Save button. A feature you switch off disappears from that role's menu, and its pages say your school turned it off. Admins are never affected." },
     ],
   },
   {
@@ -700,7 +700,7 @@ export const adminGuides: Guide[] = [
     keywords: ["review", "copy", "notify", "submissions"],
     steps: [
       { title: "Open School Settings", text: "Go to Settings and choose the School Settings tab." },
-      { title: "Choose who gets copies", text: "The course's teacher (on by default), the school's admins, and any staff members you tick." },
+      { title: "Choose who gets copies", text: "The course's teacher and the school's admins (both on by default), and any staff members you tick." },
       { title: "Save", text: "Tap Save copy settings. Each new submission then sends them an in-app notice and an e-mail with the details. Add staff first under Users if the list is empty." },
     ],
   },

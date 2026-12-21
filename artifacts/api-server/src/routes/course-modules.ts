@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { featuresFor } from "../lib/roleFeatures";
 import { supabaseAdmin } from "../lib/supabase";
 import { checkNewVideoLink } from "../lib/videoLinks";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -215,7 +216,11 @@ router.get("/courses/:courseId/modules", requireAuth, async (req: AuthenticatedR
       return;
     }
     const state = await getStudentCourseState(courseId, req.userId ?? "");
-    res.json({ isManager: false, modules: state.modules, progress: state.progress });
+    // Role Permissions: assignments or quizzes switched off for this role aren't listed.
+    const feats = await featuresFor(req.schoolId, req.userRole);
+    const shown = (type: string) => (type === "assignment" ? feats.assignments : type === "quiz" ? feats.quizzes : true);
+    const modules = state.modules.map((m) => ({ ...m, items: m.items.filter((i) => shown(i.itemType)) }));
+    res.json({ isManager: false, modules, progress: state.progress });
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }

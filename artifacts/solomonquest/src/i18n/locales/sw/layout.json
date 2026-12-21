@@ -99,5 +99,10 @@
     "label": "Zana za haraka",
     "hide": "Ficha zana za haraka",
     "show": "Onyesha Madokezo na Sol"
+  },
+  "featureOff": {
+    "title": "Kipengele hiki kimezimwa",
+    "body": "Shule yako imekizima kwa nafasi yako. Muulize msimamizi wa shule ikiwa unakihitaji.",
+    "back": "Rudi kwenye dashibodi yangu"
   }
 }

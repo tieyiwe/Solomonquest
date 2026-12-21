@@ -240,7 +240,7 @@
         { "action": "Pour retirer quelqu'un, ouvrez le menu d'actions de la ligne, choisissez Supprimer l'utilisateur, tapez son nom exactement comme affiché, puis touchez Supprimer définitivement.", "warning": "Ses rendus, notes, messages et inscriptions sont supprimés pour toujours. C'est irréversible.", "tip": "Une personne qui appartient aussi à une autre école est seulement retirée de la vôtre : son compte et son autre école restent." },
         { "action": "Si l'élève a des paiements enregistrés dans la Comptabilité, un avertissement rouge indique combien. Supprimer l'élève supprime aussi ces paiements de vos comptes (recettes, reçus et exports). Pour les garder, retirez plutôt l'élève de ses cours ; pour continuer, touchez Supprimer l'élève et les paiements." },
         { "action": "Pour supprimer plusieurs personnes, cochez-les, touchez Supprimer dans la barre qui apparaît et tapez le nombre de personnes pour confirmer.", "tip": "Les administrateurs, les propriétaires d'école et les élèves ayant des paiements dans la Comptabilité sont ignorés, chacun avec sa raison dans le récapitulatif. Supprimez un tel élève individuellement pour confirmer les paiements." },
-        { "action": "Décidez ce que chaque rôle peut utiliser (par exemple si les enseignants voient les coordonnées des élèves) dans Autorisations par rôle. Les changements s'appliquent immédiatement.", "where": "Paramètres > Autorisations par rôle" }
+        { "action": "Choisissez ce que chaque rôle peut utiliser dans Autorisations par rôle : discussion, messages, devoirs, notes, cours en direct, notes personnelles, l'assistant, etc., regroupés par domaine. Une fonctionnalité désactivée disparaît du menu de ce rôle et le serveur la refuse ; les administrateurs ne sont jamais concernés. Les changements s'appliquent immédiatement.", "where": "Paramètres > Autorisations par rôle" }
       ],
       "done": [
         "Le nouveau rôle de la personne apparaît dans Utilisateurs.",
@@ -568,7 +568,7 @@
       ],
       "steps": [
         { "action": "Ouvrez Autorisations par rôle et choisissez un rôle : Enseignant, Élève ou Personnel.", "where": "Paramètres > Autorisations par rôle" },
-        { "action": "Désactivez la Discussion ou le Forum pour un rôle qui ne doit pas les utiliser (par exemple les élèves des petites classes). Les changements s'appliquent immédiatement." },
+        { "action": "Désactivez la discussion, le forum ou les messages pour un rôle qui ne doit pas les utiliser (par exemple les élèves des petites classes). Ils disparaissent aussitôt de son menu, et l'application indique que l'école les a désactivés s'il ouvre un ancien lien." },
         { "action": "Connaissez les canaux : chaque cours a son canal et chaque programme une discussion générale. Les messages directs concernent deux personnes.", "where": "Discussion" },
         { "action": "Présentez la traduction à l'équipe : dans une conversation, le bouton de traduction (« Traduire les messages dans ma langue ») affiche les messages dans la langue de chacun. Chacun l'active pour soi.", "tip": "Les messages traduits indiquent « Traduit de… » et peuvent revenir au texte d'origine avec Voir l'original." }
       ],

@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Switch, Route, useParams, useLocation } from "wouter";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
+import { FeatureGate } from "@/components/layout/FeatureOff";
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const Home = lazy(() => import("@/pages/Home"));
@@ -208,7 +209,7 @@ export function Router() {
           <ProtectedRoute allowedRoles={["admin", "super_admin"]}><AdminAccounting /></ProtectedRoute>
         </Route>
         <Route path="/dashboard/admin/terms">
-          <ProtectedRoute allowedRoles={["admin", "super_admin", "staff"]}><AdminTerms /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["admin", "super_admin", "staff"]}><FeatureGate feature="terms"><AdminTerms /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/dashboard/admin/admissions">
           <ProtectedRoute allowedRoles={["admin", "super_admin"]}><AdminAdmissions /></ProtectedRoute>
@@ -249,28 +250,28 @@ export function Router() {
           <ProtectedRoute allowedRoles={["teacher"]}><TeacherCourseDetail /></ProtectedRoute>
         </Route>
         <Route path="/dashboard/teacher/courses/:id/assignments">
-          <ProtectedRoute allowedRoles={["teacher"]}><TeacherAssignments /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["teacher"]}><FeatureGate feature="assignments"><TeacherAssignments /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/dashboard/teacher/gradebook">
-          <ProtectedRoute allowedRoles={["teacher"]}><TeacherGradebook /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["teacher"]}><FeatureGate feature="grades"><TeacherGradebook /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/dashboard/teacher/assignments">
-          <ProtectedRoute allowedRoles={["teacher"]}><TeacherAssignments /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["teacher"]}><FeatureGate feature="assignments"><TeacherAssignments /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/dashboard/teacher/quiz-builder">
-          <ProtectedRoute allowedRoles={["teacher"]}><TeacherQuizBuilder /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["teacher"]}><FeatureGate feature="quizzes"><TeacherQuizBuilder /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/dashboard/teacher/analytics">
-          <ProtectedRoute allowedRoles={["teacher"]}><TeacherAnalytics /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["teacher"]}><FeatureGate feature="reports"><TeacherAnalytics /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/dashboard/teacher/attendance">
-          <ProtectedRoute allowedRoles={["teacher"]}><TeacherAttendance /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["teacher"]}><FeatureGate feature="attendance"><TeacherAttendance /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/dashboard/teacher/reminders">
-          <ProtectedRoute allowedRoles={["teacher"]}><TeacherReminders /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["teacher"]}><FeatureGate feature="reminders"><TeacherReminders /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/dashboard/teacher/resources">
-          <ProtectedRoute allowedRoles={["teacher"]}><TeacherResources /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["teacher"]}><FeatureGate feature="resources"><TeacherResources /></FeatureGate></ProtectedRoute>
         </Route>
 
         {/* Student Routes */}
@@ -281,27 +282,27 @@ export function Router() {
           <ProtectedRoute allowedRoles={["student", "staff"]}><StudentCourseDetail /></ProtectedRoute>
         </Route>
         <Route path="/dashboard/student/assignments">
-          <ProtectedRoute allowedRoles={["student", "staff"]}><StudentAssignments /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["student", "staff"]}><FeatureGate feature="assignments"><StudentAssignments /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/dashboard/student/quiz/:id">
-          <ProtectedRoute allowedRoles={["student", "staff"]}><StudentQuizTake /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["student", "staff"]}><FeatureGate feature="quizzes"><StudentQuizTake /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/dashboard/student/quizzes">
-          <ProtectedRoute allowedRoles={["student", "staff"]}><StudentQuizzes /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["student", "staff"]}><FeatureGate feature="quizzes"><StudentQuizzes /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/dashboard/student/tuition">
           <ProtectedRoute allowedRoles={["student", "staff"]}><StudentTuition /></ProtectedRoute>
         </Route>
         <Route path="/dashboard/student/quizzes/:id">
-          <ProtectedRoute allowedRoles={["student", "staff"]}><StudentQuizTake /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["student", "staff"]}><FeatureGate feature="quizzes"><StudentQuizTake /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/dashboard/student/transcript">
-          <ProtectedRoute allowedRoles={["student", "staff"]}><StudentTranscript /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["student", "staff"]}><FeatureGate feature="grades"><StudentTranscript /></FeatureGate></ProtectedRoute>
         </Route>
 
         {/* Teacher Quiz Route */}
         <Route path="/dashboard/teacher/quizzes">
-          <ProtectedRoute allowedRoles={["teacher"]}><TeacherQuizBuilder /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["teacher"]}><FeatureGate feature="quizzes"><TeacherQuizBuilder /></FeatureGate></ProtectedRoute>
         </Route>
 
         {/* Parent/Guardian Routes */}
@@ -319,13 +320,13 @@ export function Router() {
 
         {/* Chat & Forum Routes */}
         <Route path="/chat">
-          <ProtectedRoute><ChatPage /></ProtectedRoute>
+          <ProtectedRoute><FeatureGate feature="chat"><ChatPage /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/forum">
-          <ProtectedRoute><ForumPage /></ProtectedRoute>
+          <ProtectedRoute><FeatureGate feature="forum"><ForumPage /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/forum/topics/:id">
-          <ProtectedRoute><ForumTopicPage /></ProtectedRoute>
+          <ProtectedRoute><FeatureGate feature="forum"><ForumTopicPage /></FeatureGate></ProtectedRoute>
         </Route>
 
         {/* Invite Accept Route */}
@@ -334,18 +335,18 @@ export function Router() {
         {/* Student Video Route */}
         <Route path="/dashboard/student/courses/:id/video">
           <ProtectedRoute allowedRoles={["student", "staff", "teacher", "admin", "super_admin"]}>
-            <StudentVideoSession />
+            <FeatureGate feature="video"><StudentVideoSession /></FeatureGate>
           </ProtectedRoute>
         </Route>
 
         {/* Messages Route */}
         <Route path="/messages">
-          <ProtectedRoute><MessagesPage /></ProtectedRoute>
+          <ProtectedRoute><FeatureGate feature="messages"><MessagesPage /></FeatureGate></ProtectedRoute>
         </Route>
 
         {/* Calendar Route — assignment due dates, live sessions, reminders in one feed */}
         <Route path="/calendar">
-          <ProtectedRoute><CalendarPage /></ProtectedRoute>
+          <ProtectedRoute><FeatureGate feature="calendar"><CalendarPage /></FeatureGate></ProtectedRoute>
         </Route>
 
         {/* Super Admin Routes */}
@@ -385,16 +386,16 @@ export function Router() {
 
         {/* At-risk students + per-student progress reports (server enforces who may see which student) */}
         <Route path="/dashboard/admin/attendance">
-          <ProtectedRoute allowedRoles={["admin", "super_admin"]}><TeacherAttendance /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["admin", "super_admin"]}><FeatureGate feature="attendance"><TeacherAttendance /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/dashboard/admin/at-risk">
-          <ProtectedRoute allowedRoles={["admin", "super_admin"]}><AtRiskStudents /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["admin", "super_admin"]}><FeatureGate feature="reports"><AtRiskStudents /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/dashboard/teacher/at-risk">
-          <ProtectedRoute allowedRoles={["teacher"]}><AtRiskStudents /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["teacher"]}><FeatureGate feature="reports"><AtRiskStudents /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/reports/students/:id">
-          <ProtectedRoute><StudentProgressReport /></ProtectedRoute>
+          <ProtectedRoute><FeatureGate feature="grades"><StudentProgressReport /></FeatureGate></ProtectedRoute>
         </Route>
         {/* Certificates, question banks, bulk import */}
         <Route path="/dashboard/admin/certificates">
@@ -410,13 +411,13 @@ export function Router() {
           <ProtectedRoute allowedRoles={["admin", "super_admin"]}><QuestionBanksPage /></ProtectedRoute>
         </Route>
         <Route path="/dashboard/teacher/question-banks">
-          <ProtectedRoute allowedRoles={["teacher"]}><QuestionBanksPage /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["teacher"]}><FeatureGate feature="question_banks"><QuestionBanksPage /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/dashboard/student/certificates">
-          <ProtectedRoute allowedRoles={["student", "staff"]}><StudentCertificates /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["student", "staff"]}><FeatureGate feature="certificates"><StudentCertificates /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/certificates/:id">
-          <ProtectedRoute><CertificatePage /></ProtectedRoute>
+          <ProtectedRoute><FeatureGate feature="certificates"><CertificatePage /></FeatureGate></ProtectedRoute>
         </Route>
         {/* Public certificate verification (no login) */}
         <Route path="/verify/:code" component={VerifyCertificatePage} />
@@ -425,10 +426,10 @@ export function Router() {
         {/* SOP hub — staff procedures. The API only returns the SOPs the viewer's
             role may read (admins: all; teachers/staff: theirs + all-staff). */}
         <Route path="/sops">
-          <ProtectedRoute allowedRoles={["admin", "super_admin", "teacher", "staff"]}><SopHubPage /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["admin", "super_admin", "teacher", "staff"]}><FeatureGate feature="sops"><SopHubPage /></FeatureGate></ProtectedRoute>
         </Route>
         <Route path="/sops/:id">
-          <ProtectedRoute allowedRoles={["admin", "super_admin", "teacher", "staff"]}><SopHubPage /></ProtectedRoute>
+          <ProtectedRoute allowedRoles={["admin", "super_admin", "teacher", "staff"]}><FeatureGate feature="sops"><SopHubPage /></FeatureGate></ProtectedRoute>
         </Route>
 
         {/* Help Center — public, so signed-out visitors get getting-started guides;

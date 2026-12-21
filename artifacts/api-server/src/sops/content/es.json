@@ -240,7 +240,7 @@
         { "action": "Para eliminar a alguien, abre el menú de acciones de la fila, elige Eliminar usuario, escribe su nombre tal como aparece y toca Eliminar definitivamente.", "warning": "Se borran para siempre sus entregas, calificaciones, mensajes e inscripciones. No se puede deshacer.", "tip": "Quien también pertenece a otra escuela solo se quita de la tuya: su cuenta y su otra escuela siguen." },
         { "action": "Si el estudiante tiene pagos registrados en Contabilidad, un aviso rojo indica cuántos. Eliminar al estudiante también borra esos pagos de tus cuentas (ingresos, recibos y exportaciones). Para conservarlos, quita al estudiante de sus cursos; para continuar, toca Eliminar estudiante y pagos." },
         { "action": "Para eliminar a varias personas, márcalas, toca Eliminar en la barra que aparece y escribe el número de personas para confirmar.", "tip": "Los administradores, los propietarios de escuela y los estudiantes con pagos en Contabilidad se omiten, cada uno con su motivo en el resumen. Elimina a ese estudiante por separado para confirmar los pagos." },
-        { "action": "Decide qué puede usar cada rol (por ejemplo, si los docentes ven el contacto de los estudiantes) en Permisos por rol. Los cambios se aplican al instante.", "where": "Configuración > Permisos por rol" }
+        { "action": "Decida qué puede usar cada rol en Permisos por rol: chat, mensajes, tareas, calificaciones, clases en vivo, notas, el asistente y más, agrupados por área. Una función desactivada desaparece del menú de ese rol y el servidor la rechaza; los administradores nunca se ven afectados. Los cambios se aplican al instante.", "where": "Configuración > Permisos por rol" }
       ],
       "done": [
         "El nuevo rol de la persona aparece en Usuarios.",
@@ -568,7 +568,7 @@
       ],
       "steps": [
         { "action": "Abre Permisos por rol y elige un rol: Docente, Estudiante o Personal.", "where": "Configuración > Permisos por rol" },
-        { "action": "Desactiva el Chat o el Foro para un rol que no deba usarlos (por ejemplo, los estudiantes de los grados menores). Los cambios se aplican al instante." },
+        { "action": "Desactive el chat, el foro o los mensajes para un rol que no deba usarlos (por ejemplo, estudiantes de cursos inferiores). Desaparecen de su menú al instante, y la aplicación indica que la escuela los desactivó si abre un enlace antiguo." },
         { "action": "Conoce los canales: cada curso tiene su canal y cada programa un chat general. Los mensajes directos son entre dos personas.", "where": "Chat" },
         { "action": "Explica la traducción al equipo: en una conversación, el botón de traducir (\"Traducir los mensajes a mi idioma\") muestra los mensajes en el idioma de cada quien. Cada persona lo activa para sí.", "tip": "Los mensajes traducidos dicen \"Traducido del…\" y pueden volver al texto original con Ver original." }
       ],

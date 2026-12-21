@@ -99,5 +99,10 @@
     "label": "Quick tools",
     "hide": "Tuck the quick tools away",
     "show": "Show Notes and Sol"
+  },
+  "featureOff": {
+    "title": "This feature is turned off",
+    "body": "Your school has switched it off for your role. Ask your school's admin if you need it.",
+    "back": "Back to my dashboard"
   }
 }
