@@ -153,6 +153,7 @@
     "reject": "Reject",
     "rejectApplication": "Reject Application",
     "reopen": "Reopen Application",
+    "reopenHint": "To admit this applicant, re-open the application, then approve it.",
     "resendCongrats": "Resend congratulations email",
     "sent": "Sent.",
     "sentWhen": "Sent {{when}}.",
@@ -190,6 +191,8 @@
     "walkInLink": "Invite them as a student from Users",
     "blocked": {
       "applicant_is_staff_elsewhere": "This applicant's account is a staff or parent account at another school, so it can't be admitted here. Ask them to apply with a different email address.",
+      "application_rejected": "This application was rejected. Re-open it first, then approve it.",
+      "platform_account": "This is a platform staff account, so it can't be admitted to a school. Ask them to apply with a different email address.",
       "applicant_missing": "The applicant's account no longer exists, so they can't be admitted.",
       "already_approved": "This application is already approved and the student is enrolled. Manage the student from Users instead.",
       "program_deleted": "This program is in Deleted programs. Restore it first.",

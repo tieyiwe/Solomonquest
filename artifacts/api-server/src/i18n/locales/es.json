@@ -190,6 +190,15 @@
       "no_account": "Todavía no necesita una cuenta. Si lo aceptan, le enviaremos un enlace para crear su contraseña e iniciar sesión.",
       "private": "Este enlace es personal: cualquiera que lo tenga puede ver el estado de su solicitud. No lo comparta."
     },
+    "school_code": {
+      "subject": "{{code}} es tu código para confirmar tu solicitud de {{school}}",
+      "body": "Introduce este código en la página Crea tu escuela para confirmar tu correo y enviar tu solicitud de {{school}}."
+    },
+    "account_code": {
+      "subject": "{{code}} es tu código para confirmar tu correo",
+      "body": "Introduce este código en SolomonQuest para confirmar el correo de tu cuenta. Pedimos a los propietarios y administradores de escuelas, y a quienes solicitan una escuela nueva, que confirmen su correo.",
+      "button": "Introducir mi código"
+    },
     "enroll_code": {
       "subject": "{{code}} es tu código para matricularte en {{school}}",
       "body": "Escribe este código en la página de matrícula para confirmar tu correo y matricularte en {{school}}."

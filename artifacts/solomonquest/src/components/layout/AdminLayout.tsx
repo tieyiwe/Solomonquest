@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EmailVerifyBanner } from "@/components/account/EmailVerification";
 import { t } from "@/i18n";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link, useLocation } from "wouter";
@@ -346,7 +347,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
 
         {/* Page Content */}
         <main className="flex-1 overflow-y-auto">
-          <div className="sq-admin-main sq-page max-w-7xl mx-auto px-4 pt-5 sm:px-6 md:px-8 md:pt-9 lg:px-10 has-bottom-nav md:pb-10 sq-dock-pad">{children}</div>
+          <div className="sq-admin-main sq-page max-w-7xl mx-auto px-4 pt-5 sm:px-6 md:px-8 md:pt-9 lg:px-10 has-bottom-nav md:pb-10 sq-dock-pad"><EmailVerifyBanner />{children}</div>
         </main>
       </div>
 

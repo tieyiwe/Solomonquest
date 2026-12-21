@@ -153,6 +153,7 @@
     "reject": "Refuser",
     "rejectApplication": "Refuser la candidature",
     "reopen": "Rouvrir la candidature",
+    "reopenHint": "Pour admettre ce candidat, rouvrez la candidature, puis approuvez-la.",
     "resendCongrats": "Renvoyer l'e-mail de félicitations",
     "sent": "Envoyé.",
     "sentWhen": "Envoyé {{when}}.",
@@ -190,6 +191,8 @@
     "walkInLink": "Invitez-le comme élève depuis Utilisateurs",
     "blocked": {
       "applicant_is_staff_elsewhere": "Le compte de ce candidat est un compte du personnel ou de parent dans une autre école ; il ne peut donc pas être admis ici. Demandez-lui de postuler avec une autre adresse e-mail.",
+      "application_rejected": "Cette candidature a été refusée. Rouvrez-la d'abord, puis approuvez-la.",
+      "platform_account": "C'est un compte de l'équipe de la plateforme : il ne peut pas être admis dans une école. Demandez-lui de postuler avec une autre adresse e-mail.",
       "applicant_missing": "Le compte du candidat n'existe plus ; il ne peut donc pas être admis.",
       "already_approved": "Cette candidature est déjà approuvée et l'élève est inscrit. Gérez l'élève depuis Utilisateurs.",
       "program_deleted": "Ce programme se trouve dans Programmes supprimés. Restaurez-le d'abord.",

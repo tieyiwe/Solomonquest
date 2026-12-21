@@ -9,6 +9,7 @@ const Home = lazy(() => import("@/pages/Home"));
 const Login = lazy(() => import("@/pages/auth/Login"));
 const Register = lazy(() => import("@/pages/auth/Register"));
 const OnboardingSetup = lazy(() => import("@/pages/onboarding/OnboardingSetup"));
+const VerifyEmail = lazy(() => import("@/pages/auth/VerifyEmail"));
 const OnboardingJoin = lazy(() => import("@/pages/onboarding/OnboardingJoin"));
 const SchoolPublicPage = lazy(() => import("@/pages/school/SchoolPublicPage"));
 const SchoolApply = lazy(() => import("@/pages/school/SchoolApply"));
@@ -147,7 +148,7 @@ const RESERVED_ROOT_SEGMENTS = new Set([
   "schools", "dashboard", "admin", "super_admin", "teacher", "student", "parent",
   "chat", "forum", "invite", "messages", "calendar", "settings", "notifications",
   "profile", "transcript", "transcripts", "help", "assets", "static", "reports",
-  "verify", "certificates", "applications", "sops", "receipts",
+  "verify", "certificates", "applications", "sops", "receipts", "verify-email",
 ]);
 
 function RootSchoolRoute({ apply = false, enroll = false }: { apply?: boolean; enroll?: boolean }) {
@@ -173,6 +174,9 @@ export function Router() {
         <Route path="/auth/register" component={Register} />
         <Route path="/auth/reset-password"><ResetPassword /></Route>
 
+        <Route path="/verify-email">
+          <ProtectedRoute><VerifyEmail /></ProtectedRoute>
+        </Route>
         <Route path="/onboarding/setup">
           <ProtectedRoute><OnboardingSetup /></ProtectedRoute>
         </Route>

@@ -25,7 +25,8 @@
       ],
       "problems": [
         { "q": "Uma tarefa continua desmarcada mesmo depois de concluída.", "a": "Recarregue a Visão geral. A identidade visual só é marcada depois que o logotipo é enviado, e as admissões só quando as candidaturas estão abertas." },
-        { "q": "Não consigo escolher um programa ao criar um curso.", "a": "Só aparecem programas Ativos. Abra Programas e confira se o programa está Ativo." }
+        { "q": "Não consigo escolher um programa ao criar um curso.", "a": "Só aparecem programas Ativos. Abra Programas e confira se o programa está Ativo." },
+        { "q": "Um aviso pede para confirmar meu e-mail.", "a": "Enviamos um código de 6 dígitos para seu e-mail de acesso. Digite-o no aviso ou toque em Reenviar código para receber um novo. Tudo continua funcionando enquanto isso; o aviso some quando seu e-mail é confirmado." }
       ]
     },
     "admin-branding": {
@@ -290,7 +291,7 @@
         { "action": "Abra Admissões e use as abas de situação (Recebida, Em análise…) para achar o que precisa de ação.", "where": "Admissões" },
         { "action": "Toque em Ver para ler as Respostas da candidatura e a Mensagem do candidato; depois use Adicionar observações para os seus comentários. As observações só aparecem para administradores.", "tip": "E-mail verificado significa que o candidato se inscreveu sem conta e confirmou o e-mail com um código de 6 dígitos. Aprovar cria a conta dele; rejeitar não cria nenhuma." },
         { "action": "Confira a coluna Taxa. Aguardando pagamento significa que ainda não dá para aprovar, a não ser que você isente a taxa com um motivo.", "tip": "A isenção fica registrada com seu nome e o horário. Pagou por Zelle sem aviso (candidatos sem conta não conseguem enviar um)? Toque em Marcar pagamento Zelle como recebido." },
-        { "action": "Toque em Aprovar candidatura (ou Rejeitar candidatura).", "tip": "Cada mudança de status envia um e-mail ao candidato. Quem se inscreveu sem conta recebe em cada e-mail o link pessoal da sua página de status, e um candidato rejeitado não recebe conta." },
+        { "action": "Toque em Aprovar candidatura (ou Rejeitar candidatura).", "tip": "Cada mudança de status envia um e-mail ao candidato. Quem se inscreveu sem conta recebe em cada e-mail o link pessoal da sua página de status, e um candidato rejeitado não recebe conta. Uma inscrição recusada não pode ser aprovada diretamente: toque primeiro em Reabrir candidatura e depois aprove-a." },
         { "action": "Leia o resumo da admissão: cursos matriculados, mensalidade criada e situação do e-mail de parabéns.", "tip": "O e-mail de parabéns é o convite do aluno: traz um link de uso único para criar a senha, ou um link de acesso se ele já tiver conta." },
         { "action": "Se o e-mail falhar, toque em Tentar de novo ou em Copiar link de acesso e envie por WhatsApp ou SMS." }
       ],
@@ -318,7 +319,7 @@
       ],
       "steps": [
         { "action": "Toque em Criar curso, escolha Curso avulso e preencha o título, o professor e o período.", "where": "Cursos > Criar curso" },
-        { "action": "Em Como as pessoas pagam para se matricular?, escolha Gratuito, Preço único (informe o preço) ou Taxa de matrícula + o restante depois (informe a taxa e o restante da mensalidade, depois um número fixo de parcelas ou flexível).", "tip": "A taxa de matrícula é a taxa de inscrição do curso: o aluno paga uma vez por escola." },
+        { "action": "Em Como as pessoas pagam para se matricular?, escolha Gratuito, Preço único (informe o preço) ou Taxa de matrícula + o restante depois (informe a taxa e o restante da mensalidade, depois um número fixo de parcelas ou flexível).", "tip": "A taxa de matrícula é a taxa de inscrição do curso: o aluno paga uma vez por escola. A taxa deve ser de pelo menos 0,50, o menor pagamento com cartão." },
         { "action": "Ative Publicado e toque em Criar curso. O curso aparece na página da escola em Cursos em que você pode se matricular, com o preço e um botão Matricular-se." },
         { "action": "Sempre que alguém se matricula ou pede matrícula, você e o dono da escola recebem um e-mail e uma notificação. Abra para ver a matrícula em Admissões, marcada como Matrícula em curso.", "where": "Admissões" },
         { "action": "Para um pagamento por Zelle: quando chegar ao banco, abra a matrícula, toque em Marcar pagamento Zelle como recebido, confira a referência e toque em Pagamento recebido. O aluno é matriculado e recebe um e-mail.", "warning": "Confira o banco antes: marcar como recebido matricula o aluno e registra o pagamento." },
@@ -343,7 +344,7 @@
       ],
       "steps": [
         { "action": "Abra Mensalidades. Em Preços você vê a taxa de matrícula e uma lista única dos seus programas e cursos avulsos.", "where": "Mensalidades > Preços" },
-        { "action": "Em Taxa de matrícula (única), informe o valor e a moeda e toque em Salvar. Deixe vazio ou 0 para não cobrar.", "tip": "Não é a taxa do processo seletivo. Os candidatos pagam essa taxa para se candidatar (Admissões > Configurações de admissão); a taxa de matrícula é cobrada uma vez, quando o aluno é admitido ou se matricula pela primeira vez." },
+        { "action": "Em Taxa de matrícula (única), informe o valor e a moeda e toque em Salvar. Deixe vazio ou 0 para não cobrar. Qualquer outro valor deve ser de pelo menos 0,50, o menor pagamento com cartão.", "tip": "Não é a taxa do processo seletivo. Os candidatos pagam essa taxa para se candidatar (Admissões > Configurações de admissão); a taxa de matrícula é cobrada uma vez, quando o aluno é admitido ou se matricula pela primeira vez." },
         { "action": "Na linha de um programa ou curso, toque em Definir preço (ou Editar). Escolha Pago, informe o valor e a moeda e permita pagamento integral, parcelado ou ambos." },
         { "action": "Se permitir parcelas, escolha como funcionam: Um número fixo de parcelas (parcelas mensais iguais) ou Flexível: quantas a família quiser. No flexível, o valor total é cobrado uma vez; a família paga qualquer valor, a qualquer momento (cartão, Zelle ou pagamentos que você registra) até o saldo chegar a 0. Você pode definir Saldo total vence em.", "tip": "Deixe essa data em branco para não ter prazo: um saldo flexível sem data nunca fica em atraso. As famílias sempre podem pagar o saldo inteiro de uma vez." },
         { "action": "Se esse programa ou curso precisar de outra taxa de matrícula, escolha Um valor diferente (0 = nenhuma aqui). Toque em Salvar." },
@@ -613,7 +614,7 @@
         { "action": "Use o seletor de escola no topo da página para passar de uma escola a outra. Tudo o que você vê passa a ser dessa escola.", "tip": "No celular, o seletor fica no lugar do nome da escola, na barra superior." },
         { "action": "Abra Todas as minhas escolas no menu lateral (em Suas escolas) para ver os principais números de cada escola lado a lado.", "where": "Suas escolas > Todas as minhas escolas" },
         { "action": "Toque em Ir para o painel numa escola para trabalhar nela." },
-        { "action": "Para abrir uma nova escola, escolha Adicionar outra escola no seletor e siga a configuração.", "warning": "Análises, Atividade e Contabilidade de cada escola continuam separadas. Valores em moedas diferentes nunca são somados." },
+        { "action": "Para abrir uma nova escola, escolha Adicionar outra escola no seletor e siga a configuração.", "tip": "Você confirma seu e-mail de acesso com um código de 6 dígitos antes de o pedido ser enviado. Depois um administrador da plataforma o analisa.", "warning": "Análises, Atividade e Contabilidade de cada escola continuam separadas. Valores em moedas diferentes nunca são somados." },
         { "action": "Usuários também lista membros desta escola que estão trabalhando agora em outra das suas escolas. Você pode mudar a função deles aqui ou removê-los desta escola; a outra escola não é afetada.", "where": "Usuários" }
       ],
       "done": [

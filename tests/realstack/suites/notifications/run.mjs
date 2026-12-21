@@ -431,11 +431,19 @@ await check("custom domain request: platform staff get a link to a real page", a
   schoolNamedEverywhere();
 });
 
+/** A school request, with the 6-digit code emailed to the requester's sign-in address (school-request-email-codes.sql). */
+async function confirmedSchoolRequest(who, body) {
+  const sent = ok(await call("POST", "/school-requests/send-code", who, { suggestedSchoolName: body.suggestedSchoolName }), "code for " + who);
+  const mail = emails.filter((m) => String(m.to).toLowerCase() === String(sent.email).toLowerCase() && /\b\d{6}\b/.test(m.subject ?? "")).at(-1);
+  expect(mail, "code e-mail to " + sent.email);
+  return call("POST", "/school-requests", who, { ...body, emailCode: mail.subject.match(/\b(\d{6})\b/)[1] });
+}
+
 await check("school request decided: the requester is e-mailed (sign-in address when the profile has none), whatever their settings", async () => {
   setPrefs("reqNoMail", { email: false, platform: false });
   setPrefs("reqNo", { email: false, platform: false });
-  const made = ok(await call("POST", "/school-requests", "reqNoMail", { name: "Rae Requester", suggestedSchoolName: "Riverbend Academy", phone: "+1 555-010-2030", website: "https://riverbend.test", country: "Kenya", reason: "We train pastors in the valley" }), "request");
-  const refused = ok(await call("POST", "/school-requests", "reqNo", { name: "Ron Refused", suggestedSchoolName: "Nope College" }), "request 2");
+  const made = ok(await confirmedSchoolRequest("reqNoMail", { name: "Rae Requester", suggestedSchoolName: "Riverbend Academy", phone: "+1 555-010-2030", website: "https://riverbend.test", country: "Kenya", reason: "We train pastors in the valley" }), "request");
+  const refused = ok(await confirmedSchoolRequest("reqNo", { name: "Ron Refused", suggestedSchoolName: "Nope College" }), "request 2");
   const before = emails.length;
   ok(await call("POST", `/school-requests/${made.id}/approve`, "super", {}), "approve");
   ok(await call("POST", `/school-requests/${refused.id}/reject`, "super", { notes: "Not this year" }), "reject");

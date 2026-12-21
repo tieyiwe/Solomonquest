@@ -611,6 +611,19 @@ select * from (values
   ('application-form-types.sql: application form fields accept paragraph, dropdown and number',
     coalesce((select pg_get_constraintdef(oid) like '%paragraph%' and pg_get_constraintdef(oid) like '%dropdown%' and pg_get_constraintdef(oid) like '%number%'
       from pg_constraint where conrelid = to_regclass('public.application_form_fields') and conname = 'application_form_fields_field_type_check'), false)),
+  ('email-code-limits.sql: email codes remember who asked (requester_hash) and count strangers'' guesses apart (foreign_attempts)',
+    exists (select 1 from information_schema.columns where table_schema='public' and table_name='application_email_codes' and column_name='requester_hash')
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='application_email_codes' and column_name='foreign_attempts')
+    and exists (select 1 from pg_constraint where conrelid=to_regclass('public.application_email_codes') and conname='application_email_codes_foreign_attempts_check')
+    and to_regclass('public.application_email_codes_requester_idx') is not null),
+  ('school-request-email-codes.sql: requesters, owners and admins confirm the sign-in email with a code (purpose, account_id, email_verified_at, profiles.email_verified_*)',
+    exists (select 1 from information_schema.columns where table_schema='public' and table_name='application_email_codes' and column_name='purpose')
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='application_email_codes' and column_name='account_id')
+    and exists (select 1 from pg_constraint where conrelid=to_regclass('public.application_email_codes') and conname='application_email_codes_purpose_check')
+    and to_regclass('public.application_email_codes_account_idx') is not null
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='school_creation_requests' and column_name='email_verified_at')
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='email_verified_at')
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='email_verified_address')),
   ('member-numbers.sql: a member number per school (school_member_numbers, RLS on, unique ignoring T-/S-), assigned on membership, old role-change ID trigger gone, sign-up makes no ID',
     to_regclass('public.school_member_numbers') is not null
     and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.school_member_numbers')), false)

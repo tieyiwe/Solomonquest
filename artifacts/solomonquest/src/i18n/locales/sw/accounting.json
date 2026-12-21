@@ -87,6 +87,7 @@
     "applicationFeeOn": "Si ada ya maombi ({{amount}}), ambayo waombaji hulipa ili kuomba.",
     "appliesToNew": "Inahusu wanafunzi watakaokubaliwa au kusajiliwa kuanzia sasa. Waliokwisha sajiliwa wanabaki na madeni yao ya sasa; yarekebishe kwenye Uhasibu ikihitajika.",
     "badAmount": "Weka kiasi sahihi (kwa mfano 150 au 150.50).",
+    "feeMinimum": "Ada lazima iwe 0 (hakuna ada) au angalau 0.50: malipo ya kadi hayawezi kuwa madogo zaidi.",
     "badInstallmentCount": "Tumia awamu zisizozidi {{max}}.",
     "cancel": "Ghairi",
     "colBilled": "Wanafunzi waliotozwa",

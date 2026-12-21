@@ -7,6 +7,18 @@ import { setActiveSchool, upsertMembership } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
+import { requesterKey } from "../lib/guestApplications";
+import {
+  ACCOUNT_CODE_SETUP_ERROR,
+  CODE_TTL_MINUTES,
+  RESEND_SECONDS,
+  claimAccountCode,
+  hasAccountEmailCodes,
+  isAccountVerified,
+  markAccountVerified,
+  sendAccountCode,
+  signInEmailOf,
+} from "../lib/accountEmail";
 import { logPlatformAction } from "../lib/auditLog";
 import { platformStaffWith, requirePlatformPermission } from "../lib/platformPermissions";
 
@@ -31,6 +43,8 @@ function mapRequest(r: Record<string, unknown>) {
     website: r.website ?? null,
     expectedStudents: r.expected_students ?? null,
     defaultLocale: r.default_locale ?? null,
+    // The requester confirmed their sign-in email with a code (school-request-email-codes.sql).
+    emailVerifiedAt: r.email_verified_at ?? null,
     createdAt: r.created_at,
   };
 }
@@ -76,6 +90,45 @@ const SLUG_ERRORS = {
 // admin now has to approve first (and, once payment plans exist, the
 // requester picks a plan at approval time instead of a school appearing
 // immediately).
+// ─── Confirming the requester's email (lib/accountEmail.ts) ─────────────────
+// The same 6-digit codes as applying without an account: same length, expiry
+// and tries, the per-address-and-requester limits, sent to the account's
+// SIGN-IN email, usable once and only by that account.
+
+// POST /school-requests/send-code { suggestedSchoolName?, locale? }: emails a
+// code to the signed-in account's sign-in email. "Resend code" calls it again.
+router.post("/school-requests/send-code", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  try {
+    const body = (req.body ?? {}) as { suggestedSchoolName?: unknown; locale?: unknown };
+    const { data: me } = await supabaseAdmin.from("profiles").select("role").eq("id", req.userId).maybeSingle();
+    if (me?.role === "super_admin" || me?.role === "platform_supervisor") {
+      res.status(400).json({ error: "Platform admins create schools directly from the platform console." });
+      return;
+    }
+    const { data: pending } = await supabaseAdmin
+      .from("school_creation_requests")
+      .select("id")
+      .eq("requester_id", req.userId)
+      .eq("status", "pending")
+      .maybeSingle();
+    if (pending) {
+      res.status(409).json({ error: "You already have a pending school request." });
+      return;
+    }
+    const schoolName = typeof body.suggestedSchoolName === "string" ? body.suggestedSchoolName.trim().slice(0, 120) : "";
+    const sent = await sendAccountCode(req.userId!, requesterKey(req.ip), { kind: "school", schoolName, locale: body.locale });
+    if (!sent.ok) {
+      if (sent.refusal.retryAfter) res.setHeader("Retry-After", String(sent.refusal.retryAfter));
+      res.status(sent.refusal.status).json(sent.refusal.body);
+      return;
+    }
+    res.json({ sent: true, email: sent.email, expiresInMinutes: CODE_TTL_MINUTES, resendAfterSeconds: RESEND_SECONDS });
+  } catch (err) {
+    logger.error({ err }, "Failed to send a school request code");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   try {
     const body = (req.body ?? {}) as {
@@ -169,6 +222,31 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
       return;
     }
 
+    // The sign-in email, confirmed with a code (school-request-email-codes.sql):
+    // a made-up or mistyped address can't make a request.
+    if (!(await hasAccountEmailCodes())) {
+      res.status(503).json(ACCOUNT_CODE_SETUP_ERROR);
+      return;
+    }
+    const signInEmail = await signInEmailOf(req.userId!);
+    if (!signInEmail) {
+      res.status(400).json({ code: "no_email", error: "Your account has no email address. Add one to your profile first." });
+      return;
+    }
+    const emailCode = typeof (req.body as { emailCode?: unknown })?.emailCode === "string" ? ((req.body as { emailCode: string }).emailCode).replace(/\s+/g, "") : "";
+    if (!/^\d{6}$/.test(emailCode)) {
+      res.status(400).json({ code: "email_code_required", error: "Confirm your email address with the 6-digit code we send you first." });
+      return;
+    }
+    const claim = await claimAccountCode(req.userId!, signInEmail, emailCode, requesterKey(req.ip));
+    if (!claim.ok) {
+      res.status(claim.status).json(claim.body);
+      return;
+    }
+    requesterEmail = signInEmail;
+    const releaseCode = () =>
+      supabaseAdmin.from("application_email_codes").update({ verified_at: null, consumed_at: null }).eq("id", claim.codeId);
+
     // The web address and details need school-memberships.sql; without it
     // the request is still accepted with name + reason only.
     const details: Record<string, unknown> = {
@@ -188,6 +266,7 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
         suggested_school_name: suggestedSchoolName,
         reason: reason || null,
         status: "pending",
+        email_verified_at: claim.verifiedAt,
         ...details,
       })
       .select()
@@ -205,15 +284,20 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
           suggested_school_name: suggestedSchoolName,
           reason: reason || null,
           status: "pending",
+          email_verified_at: claim.verifiedAt,
         })
         .select()
         .single());
     }
 
     if (error || !created) {
+      // Not stored: the code can be used again for the next try.
+      await releaseCode();
       res.status(500).json({ error: error?.message ?? "Failed to submit request" });
       return;
     }
+    // The account's sign-in email is confirmed too (the owner banner won't ask again).
+    await markAccountVerified(req.userId!, signInEmail, claim.verifiedAt);
 
     // Super admins, and supervisors allowed to review school requests.
     const superAdminIds = await platformStaffWith("school_requests.review").catch(() => [] as string[]);
@@ -287,6 +371,60 @@ router.get(
   }
 );
 
+// POST /school-requests/:id/send-code — the console's "Send code" for a
+// pending request whose requester hasn't confirmed their email (sent before
+// codes existed). Emails the requester a code and a link to the page where
+// they enter it. A double click sends one (once a minute per request), and
+// the per-address-and-requester limits apply.
+router.post(
+  "/school-requests/:id/send-code",
+  requireAuth,
+  requirePlatformPermission("school_requests.review"),
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    try {
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const { data: request } = await supabaseAdmin
+        .from("school_creation_requests")
+        .select("id, requester_id, status, email_verified_at")
+        .eq("id", id)
+        .maybeSingle();
+      if (!request) {
+        res.status(404).json({ error: "Request not found" });
+        return;
+      }
+      if (request.status !== "pending") {
+        res.status(409).json({ error: `This request was already ${request.status}.` });
+        return;
+      }
+      if (request.email_verified_at) {
+        res.status(409).json({ code: "already_verified", error: "The requester has already confirmed their email." });
+        return;
+      }
+      const sent = await sendAccountCode(request.requester_id as string, requesterKey(req.ip), {
+        kind: "account",
+        onceKey: `account_email:request:${id}`,
+        onceWindowSeconds: 60,
+      });
+      if (!sent.ok) {
+        if (sent.refusal.retryAfter) res.setHeader("Retry-After", String(sent.refusal.retryAfter));
+        res.status(sent.refusal.status).json(sent.refusal.body);
+        return;
+      }
+      logPlatformAction({
+        action: "school_request.email_code_sent",
+        performedBy: req.userId,
+        targetType: "school_request",
+        targetId: id,
+        metadata: { sent: sent.sent },
+      });
+      res.json({ sent: sent.sent, email: sent.email });
+    } catch (err) {
+      logger.error({ err }, "Failed to send a code for a school request");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
 // POST /school-requests/:id/approve — creates the school, promotes the
 // requester to admin, and marks the request approved. This is the future
 // hook point for payment-plan selection: once plans exist, this becomes
@@ -313,6 +451,19 @@ router.post(
       if (request.status !== "pending") {
         res.status(409).json({ error: `This request was already ${request.status}.` });
         return;
+      }
+
+      // The requester's email must be confirmed first (a request sent before
+      // codes existed has none): the console offers "Send code". A requester
+      // who confirmed their account's email since counts too.
+      if (!request.email_verified_at) {
+        const requesterId = request.requester_id as string;
+        const verified = (await hasAccountEmailCodes()) && (await isAccountVerified(requesterId).catch(() => false));
+        if (!verified) {
+          res.status(409).json({ code: "email_not_verified", error: "The requester hasn't confirmed their email yet. Send them a code from this list, then approve once they have entered it." });
+          return;
+        }
+        await supabaseAdmin.from("school_creation_requests").update({ email_verified_at: new Date().toISOString() }).eq("id", id).is("email_verified_at", null);
       }
 
       // Atomically claim the request (pending -> approved) BEFORE creating

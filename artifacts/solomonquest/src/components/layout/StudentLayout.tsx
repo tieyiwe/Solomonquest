@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EmailVerifyBanner } from "@/components/account/EmailVerification";
 import { HeaderBack } from "@/components/layout/HeaderBack";
 import { useAuth } from "@/contexts/AuthContext";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
@@ -259,6 +260,7 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
         </header>
 
         <main id="main-content" tabIndex={-1} className={cn("sq-page flex-1 min-w-0 px-4 py-5 md:p-6 lg:p-8 bg-background focus:outline-none", focus ? "pb-8" : "has-bottom-nav md:pb-8 sq-dock-pad")}>
+          <EmailVerifyBanner />
           {children}
         </main>
       </div>

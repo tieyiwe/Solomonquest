@@ -25,7 +25,8 @@
       ],
       "problems": [
         { "q": "Une tâche reste non cochée alors que je l'ai faite.", "a": "Rechargez l'Aperçu. L'image de marque n'est cochée qu'une fois le logo importé, et les admissions seulement quand les candidatures sont ouvertes." },
-        { "q": "Je ne peux pas choisir de programme en créant un cours.", "a": "Seuls les programmes Actifs sont proposés. Ouvrez Programmes et vérifiez que le programme est Actif." }
+        { "q": "Je ne peux pas choisir de programme en créant un cours.", "a": "Seuls les programmes Actifs sont proposés. Ouvrez Programmes et vérifiez que le programme est Actif." },
+        { "q": "Une bannière me demande de confirmer mon e-mail.", "a": "Nous avons envoyé un code à 6 chiffres à votre e-mail de connexion. Saisissez-le dans la bannière, ou touchez Renvoyer le code pour en recevoir un nouveau. Tout continue de fonctionner ; la bannière disparaît une fois votre e-mail confirmé." }
       ]
     },
     "admin-branding": {
@@ -290,7 +291,7 @@
         { "action": "Ouvrez Admissions et utilisez les onglets de statut (Reçue, En cours d'examen…) pour trouver ce qui demande une action.", "where": "Admissions" },
         { "action": "Touchez Voir pour lire les Réponses de la candidature et le Message du candidat, puis utilisez Ajouter des notes pour vos propres commentaires. Les notes ne sont visibles que par les administrateurs.", "tip": "E-mail vérifié signifie que le candidat a postulé sans compte et a confirmé son adresse avec un code à 6 chiffres. Accepter crée son compte ; refuser n'en crée aucun." },
         { "action": "Vérifiez la colonne Frais. En attente de paiement signifie que vous ne pouvez pas encore accepter, sauf si vous exonérez les frais avec un motif.", "tip": "L'exonération est enregistrée avec votre nom et l'heure. Payé par Zelle sans signalement (les candidats sans compte ne peuvent pas en faire) ? Touchez Marquer le paiement Zelle comme reçu." },
-        { "action": "Touchez Accepter la candidature (ou Refuser la candidature).", "tip": "Chaque changement de statut envoie un e-mail au candidat. Une personne qui a postulé sans compte reçoit dans chaque e-mail le lien personnel vers sa page de suivi, et un candidat refusé n'obtient pas de compte." },
+        { "action": "Touchez Accepter la candidature (ou Refuser la candidature).", "tip": "Chaque changement de statut envoie un e-mail au candidat. Une personne qui a postulé sans compte reçoit dans chaque e-mail le lien personnel vers sa page de suivi, et un candidat refusé n'obtient pas de compte. Une candidature refusée ne peut pas être approuvée directement : touchez d'abord Rouvrir la candidature, puis approuvez-la." },
         { "action": "Lisez le récapitulatif d'admission : cours où l'élève est inscrit, frais créés et statut de l'e-mail de félicitations.", "tip": "L'e-mail de félicitations est l'invitation de l'élève : il contient un lien à usage unique pour choisir un mot de passe, ou un lien de connexion s'il a déjà un compte." },
         { "action": "Si l'e-mail a échoué, touchez Réessayer, ou Copier le lien de connexion et envoyez-le par WhatsApp ou SMS." }
       ],
@@ -318,7 +319,7 @@
       ],
       "steps": [
         { "action": "Appuyez sur Créer le cours, choisissez Cours indépendant et indiquez le titre, l'enseignant et la période.", "where": "Cours > Créer le cours" },
-        { "action": "Sous Comment paie-t-on pour s'inscrire ?, choisissez Gratuit, Prix unique (indiquez le prix) ou Frais d'inscription + le reste plus tard (indiquez les frais et le reste des frais de scolarité, puis un nombre fixe de mensualités ou flexible).", "tip": "Les frais d'inscription du cours sont facturés une fois par établissement à chaque élève." },
+        { "action": "Sous Comment paie-t-on pour s'inscrire ?, choisissez Gratuit, Prix unique (indiquez le prix) ou Frais d'inscription + le reste plus tard (indiquez les frais et le reste des frais de scolarité, puis un nombre fixe de mensualités ou flexible).", "tip": "Les frais d'inscription du cours sont facturés une fois par établissement à chaque élève. Les frais doivent être d'au moins 0,50, le plus petit paiement par carte." },
         { "action": "Activez Publié et appuyez sur Créer le cours. Le cours apparaît sur la page de l'établissement sous Cours ouverts à l'inscription, avec son prix et un bouton S'inscrire." },
         { "action": "Chaque fois que quelqu'un s'inscrit ou le demande, vous et le propriétaire de l'établissement recevez un e-mail et une notification. Ouvrez-la pour voir l'inscription dans Admissions, marquée Inscription à un cours.", "where": "Admissions" },
         { "action": "Pour un paiement Zelle : dès qu'il arrive à votre banque, ouvrez l'inscription, appuyez sur Marquer le paiement Zelle comme reçu, vérifiez la référence et appuyez sur Paiement reçu. L'élève est inscrit et prévenu par e-mail.", "warning": "Vérifiez d'abord votre banque : le marquer comme reçu inscrit l'élève et enregistre le paiement." },
@@ -343,7 +344,7 @@
       ],
       "steps": [
         { "action": "Ouvrez Frais de scolarité. Sous Tarifs, vous voyez les frais d'inscription et une seule liste de vos programmes et cours indépendants.", "where": "Frais de scolarité > Tarifs" },
-        { "action": "Sous Frais d'inscription (une seule fois), saisissez le montant et la devise, puis touchez Enregistrer. Laissez vide ou 0 pour ne rien facturer.", "tip": "Ce ne sont pas les frais de candidature. Les candidats les paient pour postuler (Admissions > Paramètres d'admission) ; les frais d'inscription sont facturés une fois, à l'admission ou à la première inscription de l'élève." },
+        { "action": "Sous Frais d'inscription (une seule fois), saisissez le montant et la devise, puis touchez Enregistrer. Laissez vide ou 0 pour ne rien facturer. Tout autre montant doit être d'au moins 0,50, le plus petit paiement par carte.", "tip": "Ce ne sont pas les frais de candidature. Les candidats les paient pour postuler (Admissions > Paramètres d'admission) ; les frais d'inscription sont facturés une fois, à l'admission ou à la première inscription de l'élève." },
         { "action": "Sur la ligne d'un programme ou d'un cours, touchez Fixer le tarif (ou Modifier). Choisissez Payant, saisissez le montant et la devise, et autorisez le paiement intégral, échelonné ou les deux." },
         { "action": "Si vous autorisez les échéances, choisissez leur fonctionnement : Un nombre fixe d'échéances (mensualités égales) ou Flexible : autant que la famille le souhaite. En flexible, le montant total est facturé une fois ; la famille paie n'importe quel montant, à tout moment (carte, Zelle ou paiements que vous enregistrez) jusqu'à ce que le solde soit à 0. Vous pouvez fixer Solde total dû avant le.", "tip": "Laissez cette date vide pour ne fixer aucune limite : un solde flexible sans date n'est jamais en retard. Les familles peuvent toujours payer tout le solde en une fois." },
         { "action": "Si ce programme ou ce cours a besoin d'autres frais d'inscription, choisissez Un autre montant (0 = aucuns ici). Touchez Enregistrer." },
@@ -613,7 +614,7 @@
         { "action": "Utilisez le sélecteur d'école en haut de la page pour passer d'une école à l'autre. Tout ce que vous voyez appartient alors à cette école.", "tip": "Sur téléphone, le sélecteur remplace le nom de l'école dans la barre du haut." },
         { "action": "Ouvrez Toutes mes écoles dans le menu latéral (sous Vos écoles) pour voir les chiffres clés de chaque école côte à côte.", "where": "Vos écoles > Toutes mes écoles" },
         { "action": "Touchez Aller au tableau de bord sur une école pour y travailler." },
-        { "action": "Pour créer une nouvelle école, choisissez Ajouter une autre école dans le sélecteur et suivez la configuration.", "warning": "Statistiques, Activité et Comptabilité restent séparées pour chaque école. Les montants dans des devises différentes ne sont jamais additionnés." },
+        { "action": "Pour créer une nouvelle école, choisissez Ajouter une autre école dans le sélecteur et suivez la configuration.", "tip": "Vous confirmez votre e-mail de connexion avec un code à 6 chiffres avant l'envoi de la demande. Un administrateur de la plateforme l'examine ensuite.", "warning": "Statistiques, Activité et Comptabilité restent séparées pour chaque école. Les montants dans des devises différentes ne sont jamais additionnés." },
         { "action": "Utilisateurs liste aussi les membres de cette école qui travaillent en ce moment dans une autre de leurs écoles. Vous pouvez changer leur rôle ici ou les retirer de cette école ; leur autre école n'est pas touchée.", "where": "Utilisateurs" }
       ],
       "done": [

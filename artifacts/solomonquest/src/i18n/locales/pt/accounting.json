@@ -87,6 +87,7 @@
     "applicationFeeOn": "Não é a taxa de inscrição no processo seletivo ({{amount}}), que os candidatos pagam para se candidatar.",
     "appliesToNew": "Vale para alunos admitidos ou matriculados a partir de agora. Os alunos já matriculados mantêm as cobranças atuais; ajuste-as em Contabilidade se precisar.",
     "badAmount": "Informe um valor válido (por exemplo 150 ou 150,50).",
+    "feeMinimum": "Uma taxa deve ser 0 (sem taxa) ou pelo menos 0,50: pagamentos com cartão não podem ser menores.",
     "badInstallmentCount": "Use no máximo {{max}} parcelas.",
     "cancel": "Cancelar",
     "colBilled": "Alunos cobrados",

@@ -30,7 +30,8 @@
       ],
       "problems": [
         { "q": "A task stays unticked after I finished it.", "a": "Reload the Overview. Branding is only ticked once a logo is uploaded, and admissions only once applications are open." },
-        { "q": "I can't pick a program when I create a course.", "a": "Only Active programs are offered. Open Programs and make sure the program is Active." }
+        { "q": "I can't pick a program when I create a course.", "a": "Only Active programs are offered. Open Programs and make sure the program is Active." },
+        { "q": "A banner asks me to confirm my email.", "a": "We emailed a 6-digit code to your sign-in email. Type it in the banner, or tap Resend code for a new one. Everything keeps working while you do; the banner goes once your email is confirmed." }
       ],
       "related": ["admin-branding", "admin-school-settings", "admin-courses-terms", "admin-programs-pricing", "admin-invite-users", "admin-admissions-setup"]
     },
@@ -361,7 +362,7 @@
         { "action": "Open Admissions and use the status tabs (Received, Under Review…) to find what needs action.", "where": "Admissions", "link": "/dashboard/admin/admissions" },
         { "action": "Tap View to read the Application answers and the Message from the applicant, then use Add Notes for your own comments. Notes are only visible to admins.", "tip": "Email verified means the applicant applied without an account and confirmed their email with a 6-digit code. Approving creates their account; rejecting creates none." },
         { "action": "Check the Fee column. Awaiting payment means you can't approve yet, unless you waive it with a reason.", "tip": "Waiving is recorded with your name and the time. Paid by Zelle but no report (applicants without an account can't file one)? Tap Mark Zelle payment received." },
-        { "action": "Tap Approve Application (or Reject Application).", "tip": "Each status change emails the applicant. Someone who applied without an account gets the private link to their status page in every email, and a rejected applicant gets no account." },
+        { "action": "Tap Approve Application (or Reject Application).", "tip": "Each status change emails the applicant. Someone who applied without an account gets the private link to their status page in every email, and a rejected applicant gets no account. A rejected application can't be approved directly: tap Reopen Application first, then approve it." },
         { "action": "Read the admission summary: courses enrolled, tuition created and the congratulations email status.", "tip": "The congratulations email is the student's invitation: it has a one-time link to set a password, or a sign-in link if they already have an account." },
         { "action": "If the email failed, tap Retry, or Copy sign-in link and send it by WhatsApp or SMS." }
       ],
@@ -395,7 +396,7 @@
       ],
       "steps": [
         { "action": "Tap Create Course, choose Standalone course and fill in the title, teacher and term.", "where": "Courses > Create Course", "link": "/dashboard/admin/courses" },
-        { "action": "Under How do people pay to enroll?, choose Free, One price (enter the price) or Enrollment fee + the rest later (enter the fee and the rest of the tuition, then a fixed number of installments or flexible).", "tip": "The enrollment fee is the course's registration fee: a student pays it once per school." },
+        { "action": "Under How do people pay to enroll?, choose Free, One price (enter the price) or Enrollment fee + the rest later (enter the fee and the rest of the tuition, then a fixed number of installments or flexible).", "tip": "The enrollment fee is the course's registration fee: a student pays it once per school. The fee must be at least 0.50, the smallest card payment." },
         { "action": "Switch on Published and tap Create Course. The course appears on your school page under Courses you can join, with its price and an Enroll button." },
         { "action": "Each time someone enrolls or asks to, you and the school owner get an email and a notification. Open it to see the enrollment in Admissions, marked Course enrollment.", "where": "Admissions", "link": "/dashboard/admin/admissions" },
         { "action": "For a Zelle payment: once it reaches your bank, open the enrollment, tap Mark Zelle payment received, check the reference and tap Payment received. The student is enrolled and emailed.", "warning": "Check your bank first: marking it received enrolls the student and records the payment." },
@@ -426,7 +427,7 @@
       ],
       "steps": [
         { "action": "Open Tuition. Under Prices you see the registration fee and one list of your programs and stand-alone courses.", "where": "Tuition > Prices", "link": "/dashboard/admin/tuition" },
-        { "action": "Under Registration fee (one-time), enter the amount and currency and tap Save. Leave it empty or 0 for none.", "tip": "This is not the application fee. Applicants pay the application fee to apply (Admissions > Admission settings); the registration fee is charged once, when a student is admitted or first enrolled." },
+        { "action": "Under Registration fee (one-time), enter the amount and currency and tap Save. Leave it empty or 0 for none. Any other amount must be at least 0.50, the smallest card payment.", "tip": "This is not the application fee. Applicants pay the application fee to apply (Admissions > Admission settings); the registration fee is charged once, when a student is admitted or first enrolled." },
         { "action": "On a program or course row, tap Set price (or Edit). Choose Paid, enter the amount and currency, and allow full payment, installments or both." },
         { "action": "If you allow installments, choose how they work: A fixed number of installments (equal monthly payments) or Flexible: as many as the family wants. Flexible bills the whole amount once; the family pays any amount, any time (card, Zelle or money you record) until the balance is 0. You can set Whole balance due by.", "tip": "Leave that date empty for no deadline: a flexible balance with no date is never overdue. Families can always pay the whole balance at once." },
         { "action": "If this program or course needs a different registration fee, choose A different amount (0 = none here). Tap Save." },
@@ -768,7 +769,7 @@
         { "action": "Use the school switcher at the top of the page to move between your schools. Everything you see then belongs to that school.", "tip": "On a phone, the switcher replaces the school name in the top bar." },
         { "action": "Open All my schools in the sidebar (under Your schools) for key figures from every school side by side.", "where": "Your schools > All my schools", "link": "/dashboard/admin/schools" },
         { "action": "Tap Go to dashboard on a school to work in it." },
-        { "action": "To start a new school, choose Add another school in the switcher and follow the setup.", "warning": "Each school's Analytics, Activity and Accounting stay separate. Amounts in different currencies are never added together." },
+        { "action": "To start a new school, choose Add another school in the switcher and follow the setup.", "tip": "You confirm your sign-in email with a 6-digit code before the request is sent. A platform administrator then reviews it.", "warning": "Each school's Analytics, Activity and Accounting stay separate. Amounts in different currencies are never added together." },
         { "action": "Users also lists members of this school who are working in another of their schools right now. You can change their role here or remove them from this school; their other school isn't affected.", "where": "Users", "link": "/dashboard/admin/users" }
       ],
       "done": [

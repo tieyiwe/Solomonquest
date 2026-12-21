@@ -43,6 +43,8 @@
     "fee_unpaid": "Frais de candidature non payés. Ouvrez la candidature pour les exonérer.",
     "applicant_in_other_school": "Élève d'une autre école. Approuvez cette candidature seule pour confirmer le transfert.",
     "applicant_is_staff_elsewhere": "Travaille dans une autre école, la candidature ne peut donc pas être approuvée ici",
+    "application_rejected": "Refusée. Rouvrez-la avant de l'approuver",
+    "platform_account": "Un compte de l'équipe de la plateforme ne peut pas être admis",
     "applicant_missing": "Le compte du candidat n'existe plus",
     "already_approved": "Déjà approuvée et inscrit",
     "not_attempted": "Non envoyé : la demande a été refusée. Réessayez.",

@@ -204,7 +204,7 @@
       },
       "start": {
         "q": "¿Cómo abro una escuela?",
-        "a": "Cree una cuenta y envíe una solicitud con el nombre de su escuela. Un administrador de la plataforma revisa cada escuela nueva antes de publicarla, y se le avisará por correo cuando la suya esté lista."
+        "a": "Cree una cuenta y envíe una solicitud con el nombre de su escuela. Un administrador de la plataforma revisa cada escuela nueva antes de publicarla, y se le avisará por correo cuando la suya esté lista. Antes de enviarla, confirmas tu correo de inicio de sesión con un código de 6 dígitos que te enviamos."
       },
       "join": {
         "q": "Soy estudiante, docente o padre. ¿Cómo entro?",

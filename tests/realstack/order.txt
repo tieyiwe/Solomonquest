@@ -73,4 +73,6 @@ notifications-delivery.sql
 school-profile.sql
 standalone-enrollment.sql
 application-form-types.sql
+email-code-limits.sql
+school-request-email-codes.sql
 member-numbers.sql

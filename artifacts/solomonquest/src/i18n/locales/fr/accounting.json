@@ -87,6 +87,7 @@
     "applicationFeeOn": "Ce ne sont pas les frais de candidature ({{amount}}), que les candidats paient pour postuler.",
     "appliesToNew": "S'applique aux élèves admis ou inscrits à partir de maintenant. Les élèves déjà inscrits gardent leurs montants actuels ; ajustez-les dans Comptabilité si besoin.",
     "badAmount": "Saisissez un montant valide (par exemple 150 ou 150.50).",
+    "feeMinimum": "Des frais doivent être de 0 (aucuns frais) ou d'au moins 0,50 : un paiement par carte ne peut pas être inférieur.",
     "badInstallmentCount": "Utilisez au maximum {{max}} échéances.",
     "cancel": "Annuler",
     "colBilled": "Élèves facturés",

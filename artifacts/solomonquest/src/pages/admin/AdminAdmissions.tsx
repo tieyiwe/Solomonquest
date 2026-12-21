@@ -705,6 +705,7 @@ function ApplicationDetailPanel({
               >
                 {t("admin.admissions.reopen")}
               </Button>
+              <p className="text-xs text-muted-foreground" data-testid="reopen-hint">{t("admin.admissions.reopenHint")}</p>
             </div>
           )}
         </div>
@@ -860,7 +861,7 @@ export default function AdminAdmissions() {
       } else if (err instanceof ApiError && err.code === "applicant_in_other_school") {
         const app = (applications as Application[] | undefined)?.find((a) => a.id === id);
         setTransferAsk({ id, notes, opts, name: app?.applicantName || t("admin.admissions.confirm.theStudent") });
-      } else if (err instanceof ApiError && (err.code === "applicant_is_staff_elsewhere" || err.code === "applicant_missing" || err.code === "already_approved" || err.code === "program_deleted" || err.code === "account_create_failed")) {
+      } else if (err instanceof ApiError && (err.code === "applicant_is_staff_elsewhere" || err.code === "application_rejected" || err.code === "platform_account" || err.code === "applicant_missing" || err.code === "already_approved" || err.code === "program_deleted" || err.code === "account_create_failed")) {
         toast.error(t(`admin.admissions.blocked.${err.code}`));
       } else {
         toast.error((err as Error).message || t("admin.admissions.updateFailed"));

@@ -153,6 +153,7 @@
     "reject": "Kataa",
     "rejectApplication": "Kataa ombi",
     "reopen": "Fungua ombi tena",
+    "reopenHint": "Ili kumdahili mwombaji huyu, fungua ombi tena, kisha ulikubali.",
     "resendCongrats": "Tuma tena barua pepe ya pongezi",
     "sent": "Imetumwa.",
     "sentWhen": "Imetumwa {{when}}.",
@@ -190,6 +191,8 @@
     "walkInLink": "Mwalike kama mwanafunzi kutoka Watumiaji",
     "blocked": {
       "applicant_is_staff_elsewhere": "Akaunti ya mwombaji huyu ni ya mfanyakazi au mzazi katika shule nyingine, kwa hiyo haiwezi kukubaliwa hapa. Mwombe aombe kwa anwani nyingine ya barua pepe.",
+      "application_rejected": "Ombi hili lilikataliwa. Lifungue tena kwanza, kisha ulikubali.",
+      "platform_account": "Hii ni akaunti ya wafanyakazi wa jukwaa, kwa hivyo haiwezi kudahiliwa shuleni. Mwombe aombe kwa barua pepe nyingine.",
       "applicant_missing": "Akaunti ya mwombaji haipo tena, kwa hiyo hawezi kukubaliwa.",
       "already_approved": "Ombi hili tayari limeidhinishwa na mwanafunzi amesajiliwa. Msimamie mwanafunzi kutoka Watumiaji.",
       "program_deleted": "Programu hii iko kwenye Programu zilizofutwa. Irejeshe kwanza.",

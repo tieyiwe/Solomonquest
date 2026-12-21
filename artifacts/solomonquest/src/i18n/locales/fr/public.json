@@ -204,7 +204,7 @@
       },
       "start": {
         "q": "Comment ouvrir une école ?",
-        "a": "Créez un compte, puis envoyez une demande avec le nom de votre école. Un administrateur de la plateforme examine chaque nouvelle école avant sa mise en ligne, et vous serez prévenu par e-mail quand la vôtre sera prête."
+        "a": "Créez un compte, puis envoyez une demande avec le nom de votre école. Un administrateur de la plateforme examine chaque nouvelle école avant sa mise en ligne, et vous serez prévenu par e-mail quand la vôtre sera prête. Avant l'envoi, vous confirmez votre e-mail de connexion avec un code à 6 chiffres que nous vous envoyons."
       },
       "join": {
         "q": "Je suis élève, enseignant ou parent. Comment accéder ?",

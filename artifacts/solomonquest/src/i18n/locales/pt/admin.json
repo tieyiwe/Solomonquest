@@ -153,6 +153,7 @@
     "reject": "Rejeitar",
     "rejectApplication": "Rejeitar candidatura",
     "reopen": "Reabrir candidatura",
+    "reopenHint": "Para admitir este candidato, reabra a inscrição e depois aprove-a.",
     "resendCongrats": "Reenviar e-mail de parabéns",
     "sent": "Enviado.",
     "sentWhen": "Enviado {{when}}.",
@@ -190,6 +191,8 @@
     "walkInLink": "Convide como aluno em Usuários",
     "blocked": {
       "applicant_is_staff_elsewhere": "A conta deste candidato é de equipe ou de responsável em outra escola, então não pode ser admitida aqui. Peça que se inscreva com outro e-mail.",
+      "application_rejected": "Esta inscrição foi recusada. Reabra-a primeiro e depois aprove-a.",
+      "platform_account": "Esta é uma conta da equipe da plataforma, então não pode ser admitida numa escola. Peça que se inscreva com outro e-mail.",
       "applicant_missing": "A conta do candidato não existe mais, então não é possível admiti-lo.",
       "already_approved": "Esta inscrição já foi aprovada e o aluno está matriculado. Gerencie o aluno em Usuários.",
       "program_deleted": "Este programa está em Programas excluídos. Restaure-o primeiro.",

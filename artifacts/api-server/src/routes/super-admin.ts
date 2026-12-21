@@ -1,4 +1,5 @@
 import { describePurgeError } from "../lib/purgeErrors";
+import { verifiedFor } from "../lib/accountEmail";
 import { Router, type IRouter, type Response } from "express";
 import { TtlCache } from "../lib/ttlCache";
 import { randomBytes } from "crypto";
@@ -219,7 +220,7 @@ router.get(
 
       const [ownersRes, roleRowsRes, courseRowsRes] = await Promise.all([
         ownerIds.length
-          ? supabaseAdmin.from("profiles").select("id, first_name, last_name, email").in("id", ownerIds)
+          ? supabaseAdmin.from("profiles").select("*").in("id", ownerIds)
           : Promise.resolve({ data: [] as Record<string, unknown>[] }),
         schoolIds.length
           ? supabaseAdmin.from("profiles").select("school_id, role").in("school_id", schoolIds)
@@ -230,7 +231,7 @@ router.get(
       ]);
 
       const ownerById = new Map(
-        (ownersRes.data ?? []).map((o: any) => [o.id as string, o as { first_name?: string; last_name?: string; email?: string }])
+        (ownersRes.data ?? []).map((o: any) => [o.id as string, o as { first_name?: string; last_name?: string; email?: string; email_verified_at?: string | null; email_verified_address?: string | null }])
       );
 
       const roleCountsBySchool = new Map<string, Record<string, number>>();
@@ -265,6 +266,8 @@ router.get(
           // Kept for any other consumer relying on the older shape
           owner_name: ownerName,
           owner_email: ownerEmail,
+          // The owner confirmed their sign-in email with a code (school-request-email-codes.sql).
+          ownerEmailVerified: owner ? verifiedFor(owner, ownerEmail) : null,
           students: roleCounts.student ?? 0,
           teachers: roleCounts.teacher ?? 0,
           courses: courseCountBySchool.get(school.id as string) ?? 0,

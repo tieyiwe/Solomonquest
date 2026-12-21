@@ -43,6 +43,8 @@
     "fee_unpaid": "Taxa de inscrição não paga. Abra a inscrição para isentá-la.",
     "applicant_in_other_school": "Aluno de outra escola. Aprove a inscrição individualmente para confirmar a transferência.",
     "applicant_is_staff_elsewhere": "Trabalha em outra escola, por isso não pode ser aprovado aqui",
+    "application_rejected": "Recusada. Reabra antes de aprovar",
+    "platform_account": "Uma conta da equipe da plataforma não pode ser admitida",
     "applicant_missing": "A conta do candidato não existe mais",
     "already_approved": "Já aprovado e matriculado",
     "not_attempted": "Não enviado: a solicitação foi recusada. Tente novamente.",

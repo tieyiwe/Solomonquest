@@ -59,6 +59,8 @@ import {
   Trash2,
   UserCog,
   ScanEye,
+  ShieldCheck,
+  Loader2,
 } from "lucide-react";
 import { getLocale, hasKey, t } from "@/i18n";
 import { formatDate, formatDateTime, formatMoneyCents, formatNumber, formatTime } from "@/i18n/format";
@@ -166,6 +168,8 @@ interface School {
   name: string;
   owner: string;
   ownerEmail: string | null;
+  /** The owner confirmed their sign-in email with a code (null: no owner). */
+  ownerEmailVerified?: boolean | null;
   students: number;
   teachers: number;
   courses: number;
@@ -215,6 +219,8 @@ interface SchoolRequest {
   website?: string | null;
   expectedStudents?: number | null;
   defaultLocale?: string | null;
+  /** The requester confirmed their sign-in email with a code (school-request-email-codes.sql). */
+  emailVerifiedAt?: string | null;
 }
 
 interface SchoolUsage {
@@ -427,6 +433,38 @@ export default function SuperAdminDashboard() {
     }
   }, []);
 
+  // "Email a code to every unverified owner" (and admin): one each, a double click sends nothing twice.
+  const [sendingOwnerCodes, setSendingOwnerCodes] = useState(false);
+  const sendOwnerCodes = async () => {
+    setSendingOwnerCodes(true);
+    try {
+      const res = await apiFetch("/api/super-admin/email-verification/send-owner-codes", { method: "POST", body: JSON.stringify({}) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || t("superAdmin.sendOwnerCodesFailed"));
+      toast.success(t("superAdmin.ownerCodesSent", { sent: body.sent ?? 0, skipped: (body.skipped ?? 0) + (body.failed ?? 0) }));
+    } catch (err: any) {
+      toast.error(err.message || t("superAdmin.sendOwnerCodesFailed"));
+    } finally {
+      setSendingOwnerCodes(false);
+    }
+  };
+
+  // "Send code" for a pending request whose requester hasn't confirmed their email.
+  const [sendingRequestCode, setSendingRequestCode] = useState<string | null>(null);
+  const sendRequestCode = async (id: string) => {
+    setSendingRequestCode(id);
+    try {
+      const res = await apiFetch(`/api/school-requests/${id}/send-code`, { method: "POST", body: JSON.stringify({}) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || t("superAdmin.sendRequestCodeFailed"));
+      toast.success(body.sent ? t("superAdmin.requestCodeSent", { email: body.email ?? "" }) : t("superAdmin.requestCodeAlreadySent"));
+    } catch (err: any) {
+      toast.error(err.message || t("superAdmin.sendRequestCodeFailed"));
+    } finally {
+      setSendingRequestCode(null);
+    }
+  };
+
   const handleApproveSchoolRequest = async () => {
     if (!approveSchoolRequestDialog) return;
     setApprovingSchoolRequest(true);
@@ -437,7 +475,7 @@ export default function SuperAdminDashboard() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || t("superAdmin.failedToApprove"));
+        throw new Error(err.code === "email_not_verified" ? t("superAdmin.requestEmailNotVerified") : err.error || t("superAdmin.failedToApprove"));
       }
       toast.success(t("superAdmin.t.schoolCreated", { name: approveName.trim() || approveSchoolRequestDialog.suggestedSchoolName }));
       setApproveSchoolRequestDialog(null);
@@ -1497,6 +1535,12 @@ export default function SuperAdminDashboard() {
                   <option value="active">{t("superAdmin.active")}</option>
                   <option value="inactive">{t("superAdmin.inactive")}</option>
                 </select>
+                {isSuper && (
+                  <Button variant="outline" onClick={() => void sendOwnerCodes()} disabled={sendingOwnerCodes} className="sm:ml-auto" data-testid="send-owner-codes">
+                    {sendingOwnerCodes ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Mail className="mr-2 h-4 w-4" aria-hidden="true" />}
+                    {t("superAdmin.sendOwnerCodes")}
+                  </Button>
+                )}
               </div>
               {schoolsLoading && <LoadingRows />}
               <div className="bg-card rounded-lg border border-border overflow-x-auto">
@@ -1586,6 +1630,14 @@ export default function SuperAdminDashboard() {
                               </a>
                             ) : (
                               <span className="text-muted-foreground">—</span>
+                            )}
+                            {school.ownerEmailVerified === true && (
+                              <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-success" data-testid="owner-email-verified">
+                                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> {t("superAdmin.emailVerified")}
+                              </span>
+                            )}
+                            {school.ownerEmailVerified === false && (
+                              <span className="mt-0.5 block text-xs text-warning" data-testid="owner-email-unverified">{t("superAdmin.ownerEmailNotVerified")}</span>
                             )}
                           </td>
                           <td className="px-4 py-3 text-foreground/80">
@@ -1734,6 +1786,26 @@ export default function SuperAdminDashboard() {
                               <a href={`mailto:${r.requesterEmail}`} className="text-primary hover:underline text-xs font-mono">
                                 {r.requesterEmail}
                               </a>
+                            )}
+                            {r.emailVerifiedAt ? (
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-success" data-testid="request-email-verified">
+                                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> {t("superAdmin.emailVerified")}
+                              </span>
+                            ) : (
+                              <span className="flex flex-wrap items-center gap-2 text-xs text-warning" data-testid="request-email-unverified">
+                                {t("superAdmin.emailNotVerified")}
+                                {r.status === "pending" && (
+                                  <button
+                                    type="button"
+                                    className="rounded border border-border px-2 py-0.5 text-foreground hover:bg-muted disabled:opacity-60"
+                                    onClick={() => void sendRequestCode(r.id)}
+                                    disabled={sendingRequestCode === r.id}
+                                    data-testid="request-send-code"
+                                  >
+                                    {t("superAdmin.sendCode")}
+                                  </button>
+                                )}
+                              </span>
                             )}
                             {r.requesterPhone && <span className="text-xs text-muted-foreground">{r.requesterPhone}</span>}
                           </div>

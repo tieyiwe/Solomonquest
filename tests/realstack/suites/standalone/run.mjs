@@ -1057,6 +1057,113 @@ await check("sweep: twenty at once: approve, mark Zelle received, one ticket, on
   expect(n(`select count(*) from student_applications where kind='enrollment' and applicant_id='${u("s1")}' and enroll_course_id='${u("cPrice")}'`) === 1, "requests");
 });
 
+// ── 10. The owner's decisions after the 2026-12-21 sweep (each failed before its change) ──
+await check("decision: a rejected application can't be approved directly; re-opened first, then it can", async () => {
+  const app = ok(await call("POST", "/applications", "s3", { schoolId: "sA", programId: "pA" }), "apply", 201);
+  ok(await call("PATCH", `/applications/${app.id}/status`, "adminA", { status: "rejected", rejectionReason: "Incomplete" }), "reject");
+  for (const body of [{ status: "approved" }, { status: "approved", waiveFee: true }]) {
+    const r = await call("PATCH", `/applications/${app.id}/status`, "adminA", body);
+    expect(r.status === 409 && r.json.code === "application_rejected", "approve a rejected application " + show(r));
+  }
+  // Bulk approve runs the same handler.
+  const b = await call("POST", "/bulk/applications/status", "adminA", { ids: [app.id], status: "approved" });
+  expect(b.status >= 400 || JSON.stringify(b.json).includes("application_rejected"), "bulk approve " + show(b));
+  expect(one(`select status from student_applications where id='${u(app.id)}'`) === "rejected", "status changed");
+  expect(enrolments(u("s3")) === "", "enrolled " + enrolments(u("s3")));
+  ok(await call("PATCH", `/applications/${app.id}/status`, "adminA", { status: "under_review" }), "re-open");
+  const a = ok(await call("PATCH", `/applications/${app.id}/status`, "adminA", { status: "approved" }), "approve after re-opening");
+  expect(a.status === "approved" && enrolments(u("s3")).includes("Program One"), "approved " + enrolments(u("s3")));
+});
+
+await check("decision: a stranger can't lock someone else's address out of email codes (asking, guessing), and floods still stop", async () => {
+  const at = (ip) => ({ "X-Forwarded-For": ip });
+  const ask = (email, ip, extra = {}) => call("POST", "/guest-applications/send-code", null, { email, schoolId: "sA", ...extra }, at(ip));
+  const check6 = (email, code, ip) => call("POST", "/guest-applications/verify-code", null, { email, code }, at(ip));
+  const age = (email) => sql(`update application_email_codes set created_at = created_at - interval '61 seconds' where email='${email}'`);
+  const V = "victim@x.test", STRANGER = "10.201.0.1", VICTIM = "10.201.0.2";
+  // The stranger asks first; the victim can still ask at once.
+  ok(await ask(V, STRANGER), "stranger asks");
+  ok(await ask(V, VICTIM), "the victim asks right after a stranger did");
+  // The stranger uses up their own five an hour; the victim still gets codes.
+  for (let i = 0; i < 4; i++) { age(V); ok(await ask(V, STRANGER), `stranger ${i + 2}`); }
+  age(V);
+  const six = await ask(V, STRANGER);
+  expect(six.status === 429 && six.json.code === "too_many_codes", "stranger's 6th " + show(six));
+  ok(await ask(V, VICTIM), "the victim asks again after the stranger's five");
+  const code = lastCode(V);
+  const wrong = String((Number(code) + 1) % 1000000).padStart(6, "0");
+  // Guesses from the stranger (who asked) and from someone who never asked don't burn the victim's code.
+  for (let i = 0; i < 6; i++) await check6(V, wrong, STRANGER);
+  const third = [];
+  for (let i = 0; i < 4; i++) third.push((await check6(V, wrong, "10.201.0.3")).status);
+  expect(third.join() === "400,400,429,429", "a stranger who never asked gets a small budget: " + third);
+  const v = await check6(V, code, VICTIM);
+  expect(v.status === 200 && v.json.verificationToken, "the victim's own code after strangers guessed " + show(v));
+  // Someone who switched networks (phone off Wi-Fi) can still type the code they got.
+  sql(`delete from application_email_codes where email='mover@x.test'`);
+  ok(await ask("mover@x.test", "10.201.0.4"), "mover asks");
+  const mv = await check6("mover@x.test", lastCode("mover@x.test"), "10.201.0.5");
+  expect(mv.status === 200, "code typed from another network " + show(mv));
+  // Floods still stop: at most 15 an hour per address, whoever asks.
+  const F = "flood@x.test";
+  const st = [];
+  for (let ip = 1; ip <= 4; ip++) for (let i = 0; i < 5; i++) { age(F); st.push((await ask(F, `10.202.${ip}.1`)).status); }
+  expect(st.filter((x) => x === 200).length === 15 && st.slice(15).every((x) => x === 429), "flood " + st.join());
+  // The enroll codes follow the same rules.
+  const E = "enrollee@x.test";
+  ok(await call("POST", "/guest-applications/send-code", null, { email: E, purpose: "enroll", courseId: "cFree" }, at(STRANGER)), "stranger asks an enroll code");
+  ok(await call("POST", "/guest-applications/send-code", null, { email: E, purpose: "enroll", courseId: "cFree" }, at(VICTIM)), "the person asks at once");
+});
+
+await check("decision: staff, teachers and parents of another school (and a role with no school) can apply here as students; they keep their roles elsewhere and get nothing more here", async () => {
+  const roles = (who) => one(`select string_agg(school_id::text || ':' || role, ',' order by role, school_id) from school_memberships where user_id='${u(who)}'`);
+  const before = { tB: roles("tB"), pX: roles("pX"), adminB: roles("adminB") };
+  // A guest application with a Beta admin's email: attached to that account, admitted as a student here.
+  const g = await guestApplication("adminb@x.test");
+  ok(await call("PATCH", `/applications/${g.json.id}/status`, "adminA", { status: "approved" }), "guest with a Beta admin's email");
+  expect(one(`select role from school_memberships where user_id='${u("adminB")}' and school_id='${u("sA")}'`) === "student", "guest adminB a student of Alpha");
+  expect(n(`select count(*) from auth.users where lower(email)='adminb@x.test'`) === 1, "a second account");
+  for (const who of ["tB", "pX", "adminB", "orph"]) {
+    const app = ok(await call("POST", "/applications", who, { schoolId: "sA", programId: "pA" }), `${who} applies`, 201);
+    const r = await call("PATCH", `/applications/${app.id}/status`, "adminA", { status: "approved" });
+    expect(r.status === 200, `${who} approved: ${show(r)}`);
+    expect(one(`select role from school_memberships where user_id='${u(who)}' and school_id='${u("sA")}'`) === "student", `${who} a student of Alpha`);
+    expect(enrolments(u(who)).includes("Program One:active"), `${who} enrolled ` + enrolments(u(who)));
+  }
+  // Their roles elsewhere and the school they work in stay.
+  expect(one(`select role || '|' || school_id from profiles where id='${u("tB")}'`) === `teacher|${u("sB")}`, "tB moved");
+  expect(one(`select role || '|' || school_id from profiles where id='${u("adminB")}'`) === `admin|${u("sB")}`, "adminB moved");
+  for (const who of ["tB", "pX", "adminB"]) expect(before[who].split(",").every((m) => roles(who).includes(m)), `${who} lost a role: ${before[who]} -> ${roles(who)}`);
+  expect(n(`select count(*) from parent_student_links where parent_id='${u("pX")}'`) === 1, "pX's child link");
+  // A role with no school starts working here as a student.
+  expect(one(`select role || '|' || school_id from profiles where id='${u("orph")}'`) === `student|${u("sA")}`, "orph " + one(`select role || '|' || coalesce(school_id::text,'-') from profiles where id='${u("orph")}'`));
+  // Nothing of Alpha's staff side for them.
+  ok(await call("POST", "/me/active-school", "tB", { schoolId: "sA" }), "tB switches to Alpha");
+  for (const [m, p] of [["GET", "/admissions/settings"], ["GET", "/accounting/summary"], ["GET", "/courses/cA/students"], ["POST", "/invitations"]]) {
+    const x = await call(m, p, "tB", m === "GET" ? undefined : { email: "x@x.test", role: "teacher" });
+    expect(x.status === 403 || x.status === 401, `tB ${m} ${p} in Alpha: ${show(x)}`);
+  }
+  const mine = ok(await call("GET", "/applications", "tB"), "tB's applications");
+  expect(mine.every((a) => !a.applicantEmail), "tB sees the admissions list");
+  // Platform accounts are still refused.
+  const sp = await call("POST", "/applications", "sup", { schoolId: "sA", programId: "pA" });
+  if (sp.status === 201) {
+    const r = await call("PATCH", `/applications/${sp.json.id}/status`, "adminA", { status: "approved" });
+    expect(r.status === 409 && r.json.code === "platform_account", "supervisor admitted " + show(r));
+  }
+  expect(n(`select count(*) from school_memberships where user_id='${u("sup")}'`) === 0, "supervisor got a membership");
+});
+
+await check("decision: an enrollment (registration) fee is 0 or at least 0.50", async () => {
+  for (const [scope, id] of [["course", "cFree"], ["school", undefined], ["program", "pA"]]) {
+    for (const cents of [1, 49]) {
+      const r = await call("PUT", "/tuition/registration-fee", "adminA", { scope, id, amountCents: cents, currency: "usd" });
+      expect(r.status === 400 && r.json.code === "fee_below_minimum", `${scope} ${cents}: ${show(r)}`);
+    }
+    for (const cents of [0, 50]) ok(await call("PUT", "/tuition/registration-fee", "adminA", { scope, id, amountCents: cents, currency: "usd" }), `${scope} ${cents}`);
+  }
+});
+
 const failed = ctx.finish();
 https.request = realHttpsRequest;
 fakeStripe.close();

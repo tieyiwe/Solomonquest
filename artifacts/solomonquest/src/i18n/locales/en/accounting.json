@@ -87,6 +87,7 @@
     "applicationFeeOn": "Not the application fee ({{amount}}), which applicants pay to apply.",
     "appliesToNew": "Applies to students admitted or enrolled from now on. Students already enrolled keep their current charges; adjust them in Accounting if needed.",
     "badAmount": "Enter a valid amount (for example 150 or 150.50).",
+    "feeMinimum": "A fee must be 0 (no fee) or at least 0.50: card payments can't be smaller.",
     "badInstallmentCount": "Use at most {{max}} installments.",
     "cancel": "Cancel",
     "colBilled": "Students billed",

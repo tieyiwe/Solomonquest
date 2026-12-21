@@ -1878,7 +1878,7 @@
   "Manage schools and approve requests": "Simamia shule na uidhinishe maombi",
   "Approve new school requests, and activate, deactivate or archive schools.": "Idhinisha maombi ya shule mpya, na washa, zima au hifadhi shule kwenye kumbukumbu.",
   "Console → Schools / School Requests": "Dashibodi → Shule / Maombi ya shule",
-  "New requests from people who tapped Create a School land in School Requests.": "Maombi mapya kutoka kwa waliogusa Unda shule yanafika kwenye Maombi ya shule.",
+  "New requests from people who tapped Create a School land in School Requests. Email verified means the requester confirmed their sign-in email with a 6-digit code before sending it. A request sent before codes existed shows Email not verified: tap Send code, and approve it once they have entered the code. Under Schools, Email a code to every unverified owner reaches each owner and admin who never confirmed, once.": "Maombi mapya kutoka kwa waliogusa Unda shule yanafika kwenye Maombi ya shule. Barua pepe imethibitishwa maana yake mwombaji alithibitisha barua pepe yake ya kuingia kwa msimbo wa tarakimu 6 kabla ya kulituma. Ombi lililotumwa kabla ya misimbo linaonyesha Barua pepe haijathibitishwa: gusa Tuma msimbo, kisha ulikubali wakishauweka. Kwenye Shule, Tuma msimbo kwa kila mmiliki ambaye hajathibitisha unamfikia mara moja kila mmiliki na msimamizi ambaye hajawahi kuthibitisha.",
   "Read the requester, contact, and their reason and goal.": "Soma mwombaji, mawasiliano, na sababu na lengo lake.",
   "Tap Approve, confirm the school name and Create. The requester becomes the school's admin.": "Gusa Idhinisha, thibitisha jina la shule na Unda. Mwombaji anakuwa msimamizi wa shule.",
   "All schools": "Shule zote",

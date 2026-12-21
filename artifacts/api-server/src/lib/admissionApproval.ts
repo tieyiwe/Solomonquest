@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { enrollStudentInCourse } from "./enrollment";
-import { upsertMembership } from "./memberships";
+import { ensureMembership, upsertMembership } from "./memberships";
 import { invalidateCachedProfile } from "./profileCache";
 import { isFeatureEnabled } from "./featureFlags";
 import { escapeHtml, sendEmailOrThrow } from "./email";
@@ -465,7 +465,7 @@ export interface AdmissionSummary {
 export interface ApprovalOutcome {
   tuition: EnsureTuitionResult;
   congratsEmail: CongratsEmailResult;
-  profile: { action: "make_student" | "keep_role"; role: string | null; movedFromOtherSchool: boolean };
+  profile: { action: "make_student" | "keep_role" | "add_student"; role: string | null; movedFromOtherSchool: boolean };
   admission: AdmissionSummary;
 }
 
@@ -593,6 +593,22 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
     }
   } else if (plan.action === "keep_role") {
     profileOutcome = { action: "keep_role", role: plan.role, movedFromOtherSchool: false };
+  } else if (plan.action === "add_student") {
+    // Staff, a teacher or a parent of another school: a student membership
+    // here (never replacing a role they may have been given here meanwhile),
+    // and their active school and roles elsewhere stay as they are. A role
+    // with no school at all starts working here as a student.
+    await supabaseAdmin
+      .from("profiles")
+      .update({ role: "student", school_id: schoolId })
+      .eq("id", applicantId)
+      .is("school_id", null)
+      .or("role.is.null,role.not.in.(super_admin,platform_supervisor)")
+      .select("id, role")
+      .maybeSingle();
+    await ensureMembership(applicantId, schoolId, "student");
+    invalidateCachedProfile(applicantId);
+    profileOutcome = { action: "add_student", role: "student", movedFromOtherSchool: false };
   }
 
   // 2. Tuition for a priced program + the registration fee (idempotent).

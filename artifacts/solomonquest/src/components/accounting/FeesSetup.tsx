@@ -19,6 +19,9 @@ import { apiJson, day, money, toCents } from "./shared";
 import { InstallmentChoice, installmentFields, MAX_INSTALLMENTS, type InstallmentMode } from "./InstallmentChoice";
 import { t } from "@/i18n";
 
+/** Card payments can't be below 0.50 (Stripe): a fee is 0 or at least this (the API refuses less too). */
+const MIN_FEE_CENTS = 50;
+
 /**
  * Admin > Tuition: what each program and stand-alone course costs, and the
  * one-time registration fee. Mirrors GET /tuition/pricing
@@ -305,6 +308,11 @@ function RegistrationDefaultCard({ data, onSaved }: { data: PricingResponse; onS
       toast.error(t("accounting.fees.badAmount"));
       return;
     }
+    // A card payment can't be less than 0.50 (Stripe): 0 (no fee) or at least 0.50.
+    if (cents > 0 && cents < MIN_FEE_CENTS) {
+      toast.error(t("accounting.fees.feeMinimum"));
+      return;
+    }
     setSaving(true);
     try {
       await apiJson("/api/tuition/registration-fee", { method: "PUT", body: JSON.stringify({ scope: "school", amountCents: cents, currency }) });
@@ -408,6 +416,10 @@ function PriceDialog({ row, data, onClose, onSaved }: { row: Row; data: PricingR
       regCents = regAmount.trim() === "" ? 0 : toCents(regAmount);
       if (regCents === null) {
         toast.error(t("accounting.fees.badAmount"));
+        return;
+      }
+      if (regCents > 0 && regCents < MIN_FEE_CENTS) {
+        toast.error(t("accounting.fees.feeMinimum"));
         return;
       }
     }
