@@ -610,7 +610,12 @@ select * from (values
     and to_regclass('public.student_applications_one_enrollment_per_email') is not null),
   ('application-form-types.sql: application form fields accept paragraph, dropdown and number',
     coalesce((select pg_get_constraintdef(oid) like '%paragraph%' and pg_get_constraintdef(oid) like '%dropdown%' and pg_get_constraintdef(oid) like '%number%'
-      from pg_constraint where conrelid = to_regclass('public.application_form_fields') and conname = 'application_form_fields_field_type_check'), false))
+      from pg_constraint where conrelid = to_regclass('public.application_form_fields') and conname = 'application_form_fields_field_type_check'), false)),
+  ('email-code-limits.sql: email codes remember who asked (requester_hash) and count strangers'' guesses apart (foreign_attempts)',
+    exists (select 1 from information_schema.columns where table_schema='public' and table_name='application_email_codes' and column_name='requester_hash')
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='application_email_codes' and column_name='foreign_attempts')
+    and exists (select 1 from pg_constraint where conrelid=to_regclass('public.application_email_codes') and conname='application_email_codes_foreign_attempts_check')
+    and to_regclass('public.application_email_codes_requester_idx') is not null)
 
 ) as checks(migration, ok)
 order by ok asc, migration;

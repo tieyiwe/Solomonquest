@@ -87,6 +87,7 @@
     "applicationFeeOn": "No es la tarifa de solicitud ({{amount}}), que los aspirantes pagan para postular.",
     "appliesToNew": "Se aplica a los estudiantes admitidos o inscritos desde ahora. Los ya inscritos conservan sus cargos actuales; ajústelos en Contabilidad si hace falta.",
     "badAmount": "Introduzca un importe válido (por ejemplo 150 o 150.50).",
+    "feeMinimum": "Una cuota debe ser 0 (sin cuota) o al menos 0,50: los pagos con tarjeta no pueden ser menores.",
     "badInstallmentCount": "Usa como máximo {{max}} cuotas.",
     "cancel": "Cancelar",
     "colBilled": "Estudiantes facturados",

@@ -43,6 +43,8 @@
     "fee_unpaid": "La cuota de solicitud no está pagada. Abre la solicitud para eximirla.",
     "applicant_in_other_school": "Estudiante de otra escuela. Aprueba esta solicitud por separado para confirmar el traslado.",
     "applicant_is_staff_elsewhere": "Trabaja en otra escuela, así que no se puede aprobar aquí",
+    "application_rejected": "Rechazada. Vuelve a abrirla antes de aprobarla",
+    "platform_account": "Una cuenta del equipo de la plataforma no puede ser admitida",
     "applicant_missing": "La cuenta del solicitante ya no existe",
     "already_approved": "Ya aprobada y con matrícula",
     "not_attempted": "No enviado: la solicitud fue rechazada. Vuelve a intentarlo.",

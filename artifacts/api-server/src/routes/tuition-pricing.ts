@@ -17,6 +17,8 @@ import { logger } from "../lib/logger";
 const router: IRouter = Router();
 
 const MAX_FEE_CENTS = 1_000_000_000;
+/** Stripe's smallest card charge (0.50 in USD and the other supported currencies). */
+const MIN_FEE_CENTS = 50;
 
 function requireAdmin(req: AuthenticatedRequest, res: Response): boolean {
   if (req.userRole !== "admin" && req.userRole !== "super_admin") {
@@ -163,6 +165,12 @@ router.put("/tuition/registration-fee", requireAuth, requireSchoolFeature("tuiti
   const amount = body.amountCents;
   if (amount !== null && (typeof amount !== "number" || !Number.isInteger(amount) || amount < 0 || amount > MAX_FEE_CENTS)) {
     res.status(400).json({ error: "amountCents must be a whole number of cents (0 or more)" });
+    return;
+  }
+  // A card payment can't be less than 0.50 (Stripe): a fee of 1-49 cents
+  // could be saved but never paid by card, leaving enrollments stuck.
+  if (typeof amount === "number" && amount > 0 && amount < MIN_FEE_CENTS) {
+    res.status(400).json({ code: "fee_below_minimum", error: "A fee must be 0 (no fee) or at least 0.50: card payments can't be smaller." });
     return;
   }
   if (amount === null && scope === "school") {

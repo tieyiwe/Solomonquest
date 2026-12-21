@@ -21,7 +21,12 @@ import { invalidateCachedProfile } from "./profileCache";
 export const GUEST_CODE_TTL_MINUTES = 15;
 export const GUEST_CODE_MAX_ATTEMPTS = 5;
 export const GUEST_CODE_RESEND_SECONDS = 60;
+/** Codes per hour for one address asked for from one network address (email-code-limits.sql). */
 export const GUEST_CODES_PER_EMAIL_PER_HOUR = 5;
+/** Codes per hour for one address from anywhere: stops floods without letting one stranger block it. */
+export const GUEST_CODES_PER_ADDRESS_PER_HOUR = 15;
+/** Wrong guesses at a code from someone other than who asked for it (their own budget, email-code-limits.sql). */
+export const GUEST_CODE_MAX_FOREIGN_ATTEMPTS = 3;
 export const GUEST_TICKET_TTL_MINUTES = 60;
 export const GUEST_NAME_MAX = 100;
 
@@ -60,6 +65,24 @@ function secret(): string {
 
 const hmacHex = (msg: string) => createHmac("sha256", secret()).update(msg).digest("hex");
 export const sha256Hex = (value: string) => createHash("sha256").update(value).digest("hex");
+
+/**
+ * Who asked for a code: an HMAC of their network address (never stored in
+ * the clear). The limits are per address AND requester, so a stranger can't
+ * use up someone else's codes or tries (email-code-limits.sql).
+ */
+export function requesterKey(ip: string | null | undefined): string {
+  return hmacHex(`requester|${String(ip ?? "").trim().toLowerCase() || "unknown"}`);
+}
+
+let limitsKnown: { ok: boolean; at: number } | null = null;
+/** Whether email-code-limits.sql has run. A "yes" sticks; a "no" is re-checked after a minute. */
+export async function hasRequesterLimits(): Promise<boolean> {
+  if (limitsKnown && (limitsKnown.ok || Date.now() - limitsKnown.at < 60_000)) return limitsKnown.ok;
+  const { error } = await supabaseAdmin.from("application_email_codes").select("requester_hash, foreign_attempts").limit(0);
+  limitsKnown = { ok: !error, at: Date.now() };
+  return !error;
+}
 
 /** A fresh 6-digit code ("000000"-"999999"). */
 export function newCode(): string {

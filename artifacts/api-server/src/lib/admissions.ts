@@ -111,17 +111,20 @@ export function canApproveApplication(app: { fee_status?: string | null }): { ok
  *    student of this school;
  *  - a student of ANOTHER school is only moved here when the admin confirms
  *    it (`transferConfirmed`), since it takes them out of their old school;
- *  - staff (admin, super admin, teacher, staff, parent) are never demoted:
- *    at this school they keep their role (and are still enrolled); at
- *    another school the approval is refused, because making them a student
- *    here would take their account away from that school.
+ *  - staff (admin, teacher, staff, parent) are never demoted: at this school
+ *    they keep their role (and are still enrolled); staff of ANOTHER school
+ *    get a student membership here and keep everything they have there
+ *    (`add_student`), like enrolling from the school page;
+ *  - platform accounts (super admin, supervisor) are refused.
  */
 export type AdmissionProfilePlan =
   | { action: "make_student"; movedFromOtherSchool: boolean }
   | { action: "keep_role"; role: string }
-  | { action: "block"; code: "applicant_missing" | "applicant_in_other_school" | "applicant_is_staff_elsewhere"; reason: string };
+  /** Staff, a teacher or a parent of ANOTHER school (or a role with no school): a student membership here, nothing else of theirs changes. */
+  | { action: "add_student" }
+  | { action: "block"; code: "applicant_missing" | "applicant_in_other_school" | "platform_account"; reason: string };
 
-const STAFF_ROLES = new Set(["admin", "super_admin", "platform_supervisor", "teacher", "staff", "parent"]);
+const STAFF_ROLES = new Set(["admin", "teacher", "staff", "parent"]);
 
 export function planAdmissionProfile(
   profile: { role?: string | null; school_id?: string | null } | null | undefined,
@@ -133,7 +136,10 @@ export function planAdmissionProfile(
   }
   const role = profile.role ?? "";
   const sameSchool = profile.school_id === schoolId;
-  if (role === "super_admin") return { action: "keep_role", role };
+  // Platform accounts never join a school (the same rule as enrolling from the school page).
+  if (role === "super_admin" || role === "platform_supervisor") {
+    return { action: "block", code: "platform_account", reason: "This is a platform staff account, so it can't be admitted to a school. Ask them to apply with a different email address." };
+  }
   // The profile row is only the school someone is working in right now. A
   // member of THIS school (school_memberships, lib/tenant.ts) keeps what they
   // are here: an admin or the owner working in another school as a student
@@ -143,12 +149,10 @@ export function planAdmissionProfile(
   if (opts.roleHere && opts.roleHere !== "student") return { action: "keep_role", role: opts.roleHere };
   if (STAFF_ROLES.has(role)) {
     if (sameSchool) return { action: "keep_role", role };
-    return {
-      action: "block",
-      code: "applicant_is_staff_elsewhere",
-      reason:
-        "This applicant's account is a staff or parent account at another school, so it can't be admitted here. Ask them to apply with a different email address.",
-    };
+    // Staff, a teacher or a parent at another school (or a role with no
+    // school) studies here like anyone enrolling from the school page: a
+    // student membership here; their roles elsewhere and active school stay.
+    return { action: "add_student" };
   }
   // A student, or an account with no role yet.
   if (!profile.school_id || sameSchool) return { action: "make_student", movedFromOtherSchool: false };

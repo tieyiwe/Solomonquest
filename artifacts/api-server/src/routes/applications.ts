@@ -9,6 +9,10 @@ import {
   GUEST_CODE_RESEND_SECONDS,
   GUEST_CODE_TTL_MINUTES,
   GUEST_CODES_PER_EMAIL_PER_HOUR,
+  GUEST_CODES_PER_ADDRESS_PER_HOUR,
+  GUEST_CODE_MAX_FOREIGN_ATTEMPTS,
+  hasRequesterLimits,
+  requesterKey,
   GUEST_SETUP_ERROR,
   GUEST_TICKET_TTL_MINUTES,
   applicationReference,
@@ -502,28 +506,35 @@ router.post("/guest-applications/send-code", async (req, res): Promise<void> => 
     school = opened.school;
   }
 
-  // Per email: one code a minute, a few an hour (across every school).
+  // Per address AND requester: one code a minute, a few an hour; per address
+  // alone, a higher cap (across every school). A stranger asking for codes
+  // for someone else's address uses up only their own share
+  // (email-code-limits.sql; before it has run, per address only).
+  const perRequester = await hasRequesterLimits();
+  const requester = requesterKey(req.ip);
   const hourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
-  const { data: recent, error: recentError } = await supabaseAdmin
+  const { data: recentRows, error: recentError } = await supabaseAdmin
     .from("application_email_codes")
-    .select("id, created_at")
+    .select(perRequester ? "id, created_at, requester_hash" : "id, created_at")
     .eq("email", email)
     .gte("created_at", hourAgo)
     .order("created_at", { ascending: false })
-    .limit(GUEST_CODES_PER_EMAIL_PER_HOUR + 1);
+    .limit(GUEST_CODES_PER_ADDRESS_PER_HOUR + 1);
   if (recentError) {
     if (guestSetupMissing(recentError)) res.status(503).json(GUEST_SETUP_ERROR);
     else res.status(500).json({ error: "Could not send a code right now. Try again in a moment." });
     return;
   }
-  const latest = recent?.[0]?.created_at ? new Date(recent[0].created_at as string).getTime() : 0;
+  const all = (recentRows ?? []) as unknown as { id: string; created_at: string; requester_hash?: string | null }[];
+  const recent = perRequester ? all.filter((r) => r.requester_hash === requester) : all;
+  const latest = recent[0]?.created_at ? new Date(recent[0].created_at).getTime() : 0;
   const waitSeconds = Math.ceil((latest + GUEST_CODE_RESEND_SECONDS * 1000 - Date.now()) / 1000);
   if (waitSeconds > 0) {
     res.setHeader("Retry-After", String(waitSeconds));
     res.status(429).json({ code: "code_cooldown", retryAfterSeconds: waitSeconds, error: `Please wait ${waitSeconds} seconds before asking for another code.` });
     return;
   }
-  if ((recent?.length ?? 0) >= GUEST_CODES_PER_EMAIL_PER_HOUR) {
+  if (recent.length >= GUEST_CODES_PER_EMAIL_PER_HOUR || (perRequester && all.length >= GUEST_CODES_PER_ADDRESS_PER_HOUR)) {
     res.setHeader("Retry-After", "3600");
     res.status(429).json({ code: "too_many_codes", error: "Too many codes were sent to this address. Try again in an hour." });
     return;
@@ -537,6 +548,7 @@ router.post("/guest-applications/send-code", async (req, res): Promise<void> => 
       school_id: school.id,
       code_hash: hashCode(email, code),
       expires_at: new Date(Date.now() + GUEST_CODE_TTL_MINUTES * 60 * 1000).toISOString(),
+      ...(perRequester ? { requester_hash: requester } : {}),
     })
     .select("id")
     .single();
@@ -568,19 +580,32 @@ router.post("/guest-applications/verify-code", async (req, res): Promise<void> =
     res.status(400).json({ code: "invalid_code", error: "Enter the 6-digit code from the email." });
     return;
   }
-  // Only the newest code for the address counts (asking again replaces it).
+  // The newest code THIS requester asked for counts (asking again replaces
+  // it); someone checking from elsewhere (another network, or a stranger) is
+  // matched to the address's newest code, with its own small budget of tries
+  // (foreign_attempts), so a stranger can neither replace nor burn the code
+  // the person who asked for it is about to type (email-code-limits.sql).
+  // Before that migration: the newest code for the address, as before.
+  const perRequester = await hasRequesterLimits();
+  const requester = requesterKey(req.ip);
   const { data: rows, error } = await supabaseAdmin
     .from("application_email_codes")
-    .select("id, school_id, code_hash, attempts, expires_at, verified_at")
+    .select(perRequester ? "id, school_id, code_hash, attempts, foreign_attempts, requester_hash, expires_at, verified_at" : "id, school_id, code_hash, attempts, expires_at, verified_at")
     .eq("email", email)
     .order("created_at", { ascending: false })
-    .limit(1);
+    .limit(perRequester ? GUEST_CODES_PER_ADDRESS_PER_HOUR + 1 : 1);
   if (error) {
     if (guestSetupMissing(error)) res.status(503).json(GUEST_SETUP_ERROR);
     else res.status(500).json({ error: "Could not check the code right now. Try again in a moment." });
     return;
   }
-  const r = rows?.[0] as { id: string; school_id: string | null; code_hash: string; attempts: number; expires_at: string; verified_at: string | null } | undefined;
+  type CodeRow = { id: string; school_id: string | null; code_hash: string; attempts: number; foreign_attempts?: number; requester_hash?: string | null; expires_at: string; verified_at: string | null };
+  const list = (rows ?? []) as unknown as CodeRow[];
+  const own = perRequester ? list.find((x) => x.requester_hash === requester) : undefined;
+  const r = own ?? list[0];
+  const foreign = perRequester && !!r && r.requester_hash !== requester;
+  const counter: "attempts" | "foreign_attempts" = foreign ? "foreign_attempts" : "attempts";
+  const maxTries = foreign ? GUEST_CODE_MAX_FOREIGN_ATTEMPTS : GUEST_CODE_MAX_ATTEMPTS;
   if (!r || r.verified_at) {
     res.status(400).json({ code: "no_code", error: "Ask for a new code first." });
     return;
@@ -589,25 +614,26 @@ router.post("/guest-applications/verify-code", async (req, res): Promise<void> =
     res.status(400).json({ code: "code_expired", error: "This code has expired. Ask for a new one." });
     return;
   }
-  if (r.attempts >= GUEST_CODE_MAX_ATTEMPTS) {
+  const tries = Number(r[counter] ?? 0);
+  if (tries >= maxTries) {
     res.status(429).json({ code: "too_many_attempts", error: "Too many wrong codes. Ask for a new one." });
     return;
   }
-  // Each try is counted with a compare-and-set on `attempts`, so parallel
+  // Each try is counted with a compare-and-set on its counter, so parallel
   // guesses can't share one count.
   if (!sameDigest(hashCode(email, code), r.code_hash)) {
     const { data: counted } = await supabaseAdmin
       .from("application_email_codes")
-      .update({ attempts: r.attempts + 1 })
+      .update({ [counter]: tries + 1 })
       .eq("id", r.id)
-      .eq("attempts", r.attempts)
-      .select("attempts")
+      .eq(counter, tries)
+      .select(counter)
       .maybeSingle();
     if (!counted) {
       res.status(409).json({ code: "try_again", error: "Please try again." });
       return;
     }
-    const left = Math.max(0, GUEST_CODE_MAX_ATTEMPTS - (counted.attempts as number));
+    const left = Math.max(0, maxTries - Number((counted as Record<string, unknown>)[counter]));
     if (left === 0) {
       res.status(429).json({ code: "too_many_attempts", error: "Too many wrong codes. Ask for a new one." });
       return;
@@ -624,7 +650,7 @@ router.post("/guest-applications/verify-code", async (req, res): Promise<void> =
       ticket_expires_at: new Date(Date.now() + GUEST_TICKET_TTL_MINUTES * 60 * 1000).toISOString(),
     })
     .eq("id", r.id)
-    .eq("attempts", r.attempts)
+    .eq(counter, tries)
     .is("verified_at", null)
     .select("id")
     .maybeSingle();
@@ -913,6 +939,16 @@ router.patch(
       res.status(409).json({
         code: "already_approved",
         error: "This application is already approved and the student is enrolled. Manage the student from Users instead.",
+      });
+      return;
+    }
+
+    // A rejected application is re-opened first (back to a review step), then
+    // approved: approving straight from "rejected" skipped that decision.
+    if (approving && existing.status === "rejected") {
+      res.status(409).json({
+        code: "application_rejected",
+        error: "This application was rejected. Re-open it (set it back to Under review) before approving it.",
       });
       return;
     }

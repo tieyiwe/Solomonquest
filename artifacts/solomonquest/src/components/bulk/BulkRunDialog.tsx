@@ -42,6 +42,8 @@ const KNOWN_REASONS = new Set([
   "fee_unpaid",
   "applicant_in_other_school",
   "applicant_is_staff_elsewhere",
+  "application_rejected",
+  "platform_account",
   "applicant_missing",
   "already_approved",
   "program_deleted",

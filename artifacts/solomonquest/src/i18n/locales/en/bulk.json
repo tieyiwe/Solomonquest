@@ -43,6 +43,8 @@
     "fee_unpaid": "Application fee not paid. Open the application to waive it.",
     "applicant_in_other_school": "A student of another school. Approve it on its own to confirm the move.",
     "applicant_is_staff_elsewhere": "Works at another school, so it can't be approved here",
+    "application_rejected": "Rejected. Re-open it before approving",
+    "platform_account": "A platform staff account can't be admitted",
     "applicant_missing": "The applicant's account no longer exists",
     "already_approved": "Already approved and enrolled",
     "not_attempted": "Not sent: the request was refused. Try again.",

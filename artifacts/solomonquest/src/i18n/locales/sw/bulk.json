@@ -43,6 +43,8 @@
     "fee_unpaid": "Ada ya maombi haijalipwa. Fungua ombi ili kuisamehe.",
     "applicant_in_other_school": "Mwanafunzi wa shule nyingine. Idhinisha ombi hili peke yake kuthibitisha uhamisho.",
     "applicant_is_staff_elsewhere": "Anafanya kazi katika shule nyingine, kwa hiyo haliwezi kuidhinishwa hapa",
+    "application_rejected": "Limekataliwa. Lifungue tena kabla ya kulikubali",
+    "platform_account": "Akaunti ya wafanyakazi wa jukwaa haiwezi kudahiliwa",
     "applicant_missing": "Akaunti ya mwombaji haipo tena",
     "already_approved": "Tayari limeidhinishwa na amesajiliwa",
     "not_attempted": "Haijatumwa: ombi limekataliwa. Jaribu tena.",

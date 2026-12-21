@@ -290,7 +290,7 @@
         { "action": "Fungua Udahili na utumie vichupo vya hali (Imepokelewa, Inakaguliwa…) kupata yanayohitaji hatua.", "where": "Udahili" },
         { "action": "Gusa Tazama kusoma Majibu ya maombi na Ujumbe kutoka kwa mwombaji, kisha tumia Ongeza madokezo kwa maoni yako. Madokezo yanaonekana kwa wasimamizi pekee.", "tip": "Barua pepe imethibitishwa maana yake mwombaji aliomba bila akaunti na akathibitisha barua pepe yake kwa msimbo wa tarakimu 6. Kuidhinisha kunamuundia akaunti; kukataa hakuundi yoyote." },
         { "action": "Kagua safu wima ya Ada. Inasubiri malipo maana yake bado huwezi kuidhinisha, isipokuwa ukisamehe ada kwa sababu.", "tip": "Msamaha hurekodiwa pamoja na jina lako na saa. Amelipa kwa Zelle bila kuripoti (waombaji wasio na akaunti hawawezi kuripoti)? Gusa Weka alama malipo ya Zelle yamepokelewa." },
-        { "action": "Gusa Idhinisha ombi (au Kataa ombi).", "tip": "Kila badiliko la hali humtumia mwombaji barua pepe. Aliyeomba bila akaunti hupata katika kila barua pepe kiungo cha faragha cha ukurasa wa hali ya ombi lake, na aliyekataliwa haundiwi akaunti." },
+        { "action": "Gusa Idhinisha ombi (au Kataa ombi).", "tip": "Kila badiliko la hali humtumia mwombaji barua pepe. Aliyeomba bila akaunti hupata katika kila barua pepe kiungo cha faragha cha ukurasa wa hali ya ombi lake, na aliyekataliwa haundiwi akaunti. Ombi lililokataliwa haliwezi kukubaliwa moja kwa moja: gusa kwanza Fungua ombi tena, kisha ulikubali." },
         { "action": "Soma muhtasari wa udahili: kozi alizosajiliwa, ada iliyoundwa na hali ya barua pepe ya pongezi.", "tip": "Barua pepe ya pongezi ndiyo mwaliko wa mwanafunzi: ina kiungo cha mara moja cha kuweka nenosiri, au kiungo cha kuingia kama tayari ana akaunti." },
         { "action": "Barua pepe ikishindwa, gusa Jaribu tena, au Nakili kiungo cha kuingia na ukitume kwa WhatsApp au SMS." }
       ],
@@ -318,7 +318,7 @@
       ],
       "steps": [
         { "action": "Gusa Unda kozi, chagua Kozi inayojitegemea na ujaze kichwa, mwalimu na muhula.", "where": "Kozi > Unda kozi" },
-        { "action": "Chini ya Watu wanalipa vipi kujisajili?, chagua Bure, Bei moja (weka bei) au Ada ya usajili + kiasi kilichobaki baadaye (weka ada na ada iliyobaki, kisha idadi maalum ya awamu au huru).", "tip": "Ada ya usajili ni ada ya usajili ya kozi: mwanafunzi anailipa mara moja kwa kila shule." },
+        { "action": "Chini ya Watu wanalipa vipi kujisajili?, chagua Bure, Bei moja (weka bei) au Ada ya usajili + kiasi kilichobaki baadaye (weka ada na ada iliyobaki, kisha idadi maalum ya awamu au huru).", "tip": "Ada ya usajili ni ada ya usajili ya kozi: mwanafunzi anailipa mara moja kwa kila shule. Ada lazima iwe angalau 0.50, malipo madogo zaidi ya kadi." },
         { "action": "Washa Imechapishwa na uguse Unda kozi. Kozi inaonekana kwenye ukurasa wa shule chini ya Kozi unazoweza kujiunga nazo, na bei yake na kitufe cha Jisajili." },
         { "action": "Kila mara mtu anapojisajili au kuomba, wewe na mmiliki wa shule mnapata barua pepe na arifa. Ifungue uone usajili katika Udahili, wenye alama Usajili wa kozi.", "where": "Udahili" },
         { "action": "Kwa malipo ya Zelle: yakifika benki yako, fungua usajili, gusa Weka alama malipo ya Zelle yamepokelewa, angalia rejea na uguse Malipo yamepokelewa. Mwanafunzi anasajiliwa na kutumiwa barua pepe.", "warning": "Angalia benki yako kwanza: kuweka alama kuwa yamepokelewa kunamsajili mwanafunzi na kurekodi malipo." },
@@ -343,7 +343,7 @@
       ],
       "steps": [
         { "action": "Fungua Ada. Chini ya Bei utaona ada ya usajili na orodha moja ya programu zako na kozi zinazojitegemea.", "where": "Ada > Bei" },
-        { "action": "Chini ya Ada ya usajili (mara moja), weka kiasi na sarafu kisha gusa Hifadhi. Acha tupu au 0 kama hakuna.", "tip": "Hii si ada ya maombi. Waombaji hulipa ada ya maombi ili kuomba (Udahili > Mipangilio ya udahili); ada ya usajili hutozwa mara moja, mwanafunzi anapokubaliwa au kusajiliwa kwa mara ya kwanza." },
+        { "action": "Chini ya Ada ya usajili (mara moja), weka kiasi na sarafu kisha gusa Hifadhi. Acha tupu au 0 kama hakuna. Kiasi kingine chochote lazima kiwe angalau 0.50, malipo madogo zaidi ya kadi.", "tip": "Hii si ada ya maombi. Waombaji hulipa ada ya maombi ili kuomba (Udahili > Mipangilio ya udahili); ada ya usajili hutozwa mara moja, mwanafunzi anapokubaliwa au kusajiliwa kwa mara ya kwanza." },
         { "action": "Kwenye safu ya programu au kozi, gusa Weka bei (au Hariri). Chagua Ya kulipia, weka kiasi na sarafu, na uruhusu malipo kamili, kwa awamu au yote mawili." },
         { "action": "Ukiruhusu awamu, chagua jinsi zinavyofanya kazi: Idadi maalum ya awamu (malipo sawa ya kila mwezi) au Huru: mara nyingi kadri familia itakavyo. Kwa huru, kiasi chote kinatozwa mara moja; familia hulipa kiasi chochote, wakati wowote (kadi, Zelle au malipo unayorekodi) hadi salio liwe 0. Unaweza kuweka Salio lote lilipwe kabla ya.", "tip": "Acha tarehe hiyo wazi kama hakuna tarehe ya mwisho: salio huru lisilo na tarehe halichelewi kamwe. Familia zinaweza kulipa salio lote mara moja wakati wowote." },
         { "action": "Kama programu au kozi hii inahitaji ada ya usajili tofauti, chagua Kiasi tofauti (0 = hakuna hapa). Gusa Hifadhi." },

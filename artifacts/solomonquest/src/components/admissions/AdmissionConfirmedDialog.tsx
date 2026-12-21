@@ -52,7 +52,7 @@ export interface CongratsEmailResult {
 export interface AdmissionResult {
   admission: AdmissionSummary;
   congratsEmail?: CongratsEmailResult | null;
-  profile?: { action: "make_student" | "keep_role"; role: string | null; movedFromOtherSchool: boolean } | null;
+  profile?: { action: "make_student" | "keep_role" | "add_student"; role: string | null; movedFromOtherSchool: boolean } | null;
   tuitionOutcome?: string | null;
   alreadyApproved?: boolean;
 }

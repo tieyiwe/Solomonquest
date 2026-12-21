@@ -491,6 +491,8 @@ function pricingProblem(d: EnrollPricingDraft): string | null {
   if (d.mode === "price" && !((toCentsOrNull(d.price) ?? 0) > 0)) return t("admin.courses.enrollPricing.needPrice");
   if (d.mode === "fee") {
     if (!((toCentsOrNull(d.fee) ?? 0) > 0)) return t("admin.courses.enrollPricing.needFee");
+    // A card payment can't be less than 0.50 (Stripe); the API refuses it too.
+    if ((toCentsOrNull(d.fee) ?? 0) < 50) return t("accounting.fees.feeMinimum");
     if (toCentsOrNull(d.rest || "0") === null) return t("admin.courses.enrollPricing.needRest");
     if (d.installmentMode === "fixed" && (toCentsOrNull(d.rest || "0") ?? 0) > 0) {
       const n = parseInt(d.count, 10);
