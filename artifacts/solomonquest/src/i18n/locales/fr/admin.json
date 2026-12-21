@@ -670,7 +670,11 @@
     "yourDomain": "Votre domaine",
     "yourSchool": "Votre école",
     "yourSchoolSlug": "votre-ecole",
-    "youtubeUrl": "URL YouTube"
+    "youtubeUrl": "URL YouTube",
+    "slideImageHint": "Format idéal : une image large en paysage, d'au moins 1920 × 1080 px (16:9), JPG ou WebP de moins de 1 Mo. Gardez les visages et le texte dans la bande du milieu : la page de l'école coupe les côtés sur téléphone, et votre carte sur la page d'accueil de SolomonQuest ne montre qu'une fine bande au milieu, avec votre logo sur le coin inférieur gauche.",
+    "homeCardTitle": "Votre carte sur la page d'accueil de SolomonQuest",
+    "homeCardHint": "Elle utilise l'image de votre première diapositive : une large bande prise au milieu, avec votre logo sur le coin inférieur gauche.",
+    "homeCardEmpty": "Ajoutez une diapositive avec une image (https) pour remplir le haut de votre carte. En attendant, elle affiche votre couleur principale."
   },
   "bulk": {
     "allRows": "Toutes les lignes",

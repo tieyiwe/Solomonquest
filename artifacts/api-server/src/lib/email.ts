@@ -124,7 +124,7 @@ export function baseLayout(
           <tr>
             <td style="background:#f9f9f9;padding:20px 40px;border-top:1px solid #eeeeee;">
               <p style="margin:0;color:#999999;font-size:12px;text-align:center;">
-                &copy; ${new Date().getFullYear()} SolomonQuest &mdash; Tilogics. ${t(l, 'email.footer.rights')}<br/>
+                &copy; ${new Date().getFullYear()} SolomonQuest &mdash; Tiblogics. ${t(l, 'email.footer.rights')}<br/>
                 ${t(l, 'email.footer.reason')}
               </p>
             </td>

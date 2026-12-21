@@ -18,6 +18,7 @@
     "iosBody": "Agrégala a tu pantalla de inicio para abrirla como una app.",
     "iosStep1": "Toca el botón Compartir en la barra de Safari.",
     "iosStep2": "Elige “Agregar a inicio” y luego Agregar.",
-    "menuItem": "Instalar app"
+    "menuItem": "Instalar app",
+    "continueWeb": "o Continuar en la web"
   }
 }

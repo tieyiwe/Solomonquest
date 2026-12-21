@@ -18,6 +18,7 @@
     "iosBody": "Add it to your Home Screen to open it like an app.",
     "iosStep1": "Tap the Share button in Safari's toolbar.",
     "iosStep2": "Choose “Add to Home Screen”, then Add.",
-    "menuItem": "Install app"
+    "menuItem": "Install app",
+    "continueWeb": "or Continue on web"
   }
 }

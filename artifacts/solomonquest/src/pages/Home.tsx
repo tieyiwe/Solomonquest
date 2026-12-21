@@ -408,7 +408,7 @@ export default function Home() {
             {FAQ.map((f) => (
               <details key={f} className="sq-faq group border-b border-hairline">
                 <summary className="flex min-h-[4.25rem] cursor-pointer items-center justify-between gap-6 py-5 text-left font-serif text-[1.3rem] font-semibold leading-snug text-ink transition-colors hover:text-gold-ink sm:text-[1.45rem]">
-                  {t(`public.home.faq.${f}.q`)}
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t(`public.home.faq.${f}.q`)}</span>
                   <span className="sq-faq-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-hairline text-gold-ink transition-transform duration-300">
                     <Plus className="h-4 w-4" aria-hidden="true" />
                   </span>
@@ -423,7 +423,7 @@ export default function Home() {
       {/* ── About / attribution ──────────────────────────────────────────── */}
       <section aria-labelledby="about-heading" className="border-t border-hairline bg-paper-2 py-20 sm:py-24">
         <Container className="grid items-center gap-10 md:grid-cols-[auto_1fr] md:gap-14">
-          <div className="relative mx-auto flex h-40 w-40 items-center justify-center rounded-full bg-[#141d33] shadow-[0_30px_60px_-30px_rgba(20,29,51,0.6)] ring-1 ring-[#c9a054]/40 sm:h-48 sm:w-48 md:mx-0">
+          <div className="relative mx-auto flex h-40 max-h-[60vw] w-40 max-w-[60vw] items-center justify-center rounded-full bg-[#141d33] shadow-[0_30px_60px_-30px_rgba(20,29,51,0.6)] ring-1 ring-[#c9a054]/40 sm:h-48 sm:w-48 md:mx-0">
             <span aria-hidden="true" className="absolute inset-2.5 rounded-full border border-[#c9a054]/30" />
             <BrandSymbol className="h-20 w-20 text-[#f4efe3] sm:h-24 sm:w-24" />
           </div>

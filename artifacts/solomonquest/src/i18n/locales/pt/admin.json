@@ -670,7 +670,11 @@
     "yourDomain": "Seu domínio",
     "yourSchool": "Sua escola",
     "yourSchoolSlug": "sua-escola",
-    "youtubeUrl": "URL do YouTube"
+    "youtubeUrl": "URL do YouTube",
+    "slideImageHint": "Tamanho ideal: uma imagem larga na horizontal, com pelo menos 1920 × 1080 px (16:9), JPG ou WebP com menos de 1 MB. Mantenha rostos e textos na faixa do meio: a página da escola corta as laterais no celular, e o seu cartão na página inicial do SolomonQuest mostra só uma faixa fina do meio, com o seu logo sobre o canto inferior esquerdo.",
+    "homeCardTitle": "O seu cartão na página inicial do SolomonQuest",
+    "homeCardHint": "Ele usa a imagem do seu primeiro slide: uma faixa larga do meio, com o seu logo sobre o canto inferior esquerdo.",
+    "homeCardEmpty": "Adicione um slide com uma imagem (https) para preencher o topo do seu cartão. Até lá, ele mostra a sua cor principal."
   },
   "bulk": {
     "allRows": "Todas as linhas",

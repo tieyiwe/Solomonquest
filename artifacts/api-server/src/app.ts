@@ -13,6 +13,7 @@ import { invalidateSchoolCaches } from "./lib/ttlCache";
 import { deletedProgramGate } from "./lib/deletedPrograms";
 import { verifyAccessToken } from "./lib/verifyToken";
 import { viewOnlyGuard } from "./lib/viewSession";
+import { isVerifiedSchoolOrigin } from "./lib/customDomainOrigin";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -30,12 +31,17 @@ app.set("trust proxy", 1);
 app.use(helmet());
 
 const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? "http://localhost:3000").split(",");
+const corsRefused = () => Object.assign(new Error("CORS not allowed"), { status: 403 });
 app.use(
   cors({
     origin: (origin, cb) => {
-      if (!origin || allowedOrigins.includes(origin)) cb(null, true);
+      if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+      // A school's verified custom domain (lib/customDomainOrigin.ts).
       // 403, not a 500 in the logs for every probe from another origin.
-      else cb(Object.assign(new Error("CORS not allowed"), { status: 403 }));
+      isVerifiedSchoolOrigin(origin).then(
+        (ok) => (ok ? cb(null, true) : cb(corsRefused())),
+        () => cb(corsRefused()),
+      );
     },
     credentials: true,
   }),
