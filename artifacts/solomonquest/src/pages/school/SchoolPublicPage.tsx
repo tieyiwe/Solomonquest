@@ -8,6 +8,8 @@ import { ProgramPricingSection } from "@/components/admissions/ProgramPricingSec
 import { StandaloneCoursesSection } from "@/components/public/StandaloneCoursesSection";
 import { fetchStandaloneCourses, type StandaloneList } from "@/lib/standalone";
 import { PublicLayout } from "@/components/layout/PublicLayout";
+import { SchoolUnavailable, SuspendedPreviewBanner } from "@/components/public/SchoolUnavailable";
+import { isSchoolUnavailable, publicFetch } from "@/lib/publicFetch";
 import { SchoolThemeScope } from "@/components/public/SchoolTheme";
 import { Container, Eyebrow, PaperBackdrop, goldCta, quietCta } from "@/components/public/Primitives";
 import { rich } from "@/components/public/RichText";
@@ -444,14 +446,21 @@ export default function SchoolPublicPage() {
   const [standalone, setStandalone] = useState<StandaloneList | null>(null);
   const [, setLocation] = useLocation();
   const [loading, setLoading] = useState(true);
+  // A suspended school: "temporarily unavailable" (the API refuses it to anyone but platform staff).
+  const [unavailable, setUnavailable] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Fetch school + courses
   useEffect(() => {
     if (!slug) return;
     setLoading(true);
-    fetch(`/api/schools/slug/${encodeURIComponent(slug)}`)
-      .then((r) => (r.ok ? r.json() : null))
+    setUnavailable(false);
+    publicFetch(`/api/schools/slug/${encodeURIComponent(slug)}`)
+      .then(async (r) => {
+        if (r.ok) return (await r.json()) as School;
+        if (isSchoolUnavailable(r.status, await r.json().catch(() => null))) setUnavailable(true);
+        return null;
+      })
       .then((data: School | null) => {
         if (!data?.id) {
           setSchool(null);
@@ -459,7 +468,7 @@ export default function SchoolPublicPage() {
         }
         setSchool(data);
         void fetchStandaloneCourses(String(data.id)).then(setStandalone);
-        return fetch(`/api/courses/public?school_id=${data.id}`);
+        return publicFetch(`/api/courses/public?school_id=${data.id}`);
       })
       .then((r) => (r && r.ok ? r.json() : []))
       .then((data: Course[]) => setCourses(Array.isArray(data) ? data : []))
@@ -573,6 +582,8 @@ export default function SchoolPublicPage() {
     );
   }
 
+  if (!school && unavailable) return <SchoolUnavailable />;
+
   if (!school) {
     return (
       <PublicLayout>
@@ -643,6 +654,9 @@ export default function SchoolPublicPage() {
 
         {/* Custom school CSS */}
         {customCss && <style>{customCss}</style>}
+
+        {/* Platform staff previewing a suspended school (nobody else gets the page). */}
+        {(school as { isActive?: boolean }).isActive === false && <SuspendedPreviewBanner />}
 
         {/* 1. Announcement Bar */}
         {showAnnouncement && announcementText && (

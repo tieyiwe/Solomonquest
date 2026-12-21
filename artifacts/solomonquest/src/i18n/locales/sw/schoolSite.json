@@ -290,5 +290,11 @@
     },
     "statusEyebrow": "Usajili wako katika",
     "statusLabel": "Hali ya usajili"
+  },
+  "unavailable": {
+    "eyebrow": "Haipatikani kwa sasa",
+    "title": "Shule hii haipatikani kwa muda.",
+    "body": "Ukurasa wake, maombi na usajili vimesimamishwa kwa sasa. Tafadhali rudi baadaye au wasiliana na shule moja kwa moja.",
+    "preview": "Onyesho: shule hii imesimamishwa. Ni wafanyakazi wa jukwaa pekee wanaoona ukurasa huu."
   }
 }

@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
-import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { publicSchoolVisible } from "../lib/publicSchool";
 import { isStripeConfigured } from "../lib/stripe";
 import { loadZelleSettings } from "../lib/zellePayments";
 import { tenantLookupFailed } from "../lib/tenant";
@@ -47,17 +48,19 @@ async function paymentOptions(schoolId: string): Promise<{ card: boolean; zelle:
 }
 
 // ─── Public: the school's stand-alone courses ───────────────────────────────
-router.get("/schools/:id/standalone-courses", async (req, res): Promise<void> => {
+router.get("/schools/:id/standalone-courses", optionalAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const schoolId = String(req.params.id ?? "");
   if (!UUID.test(schoolId)) {
     res.status(404).json({ error: "School not found" });
     return;
   }
-  const { data: school } = await supabaseAdmin.from("schools").select("id, is_active, deleted_at").eq("id", schoolId).maybeSingle();
-  if (!school || school.deleted_at || school.is_active === false) {
+  const { data: school } = await supabaseAdmin.from("schools").select("id, slug, is_active, deleted_at").eq("id", schoolId).maybeSingle();
+  if (!school || school.deleted_at) {
     res.status(404).json({ error: "School not found" });
     return;
   }
+  // Suspended: hidden from the public, platform staff may preview it.
+  if (!(await publicSchoolVisible(req, res, school))) return;
   const { data: rows, error } = await supabaseAdmin
     .from("courses")
     .select("id, title, code, description, term, teacher_id")

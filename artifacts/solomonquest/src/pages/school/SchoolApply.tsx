@@ -3,6 +3,8 @@ import { SafeImage } from "@/components/common/SafeImage";
 import { useParams, Link, useLocation } from "wouter";
 import { useGetSchoolBySlug, type Course } from "@workspace/api-client-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
+import { SchoolUnavailable } from "@/components/public/SchoolUnavailable";
+import { isSchoolUnavailable, publicFetch } from "@/lib/publicFetch";
 import { SchoolShell } from "@/components/public/SchoolTheme";
 import { goldCta } from "@/components/public/Primitives";
 import { Button } from "@/components/ui/button";
@@ -395,16 +397,18 @@ export default function SchoolApply() {
   const [message, setMessage] = useState("");
   const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
 
-  const { data: school, isLoading: isSchoolLoading } = useGetSchoolBySlug(slug, {
+  const { data: school, isLoading: isSchoolLoading, error: schoolError } = useGetSchoolBySlug(slug, {
     query: { enabled: !!slug },
   });
+  const schoolErr = schoolError as { status?: number; data?: unknown } | null;
+  const unavailable = isSchoolUnavailable(schoolErr?.status, schoolErr?.data);
 
   // The school's published courses (public: the applicant isn't a member of
   // the school yet, so its own course list is the wrong one to read).
   const { data: courses, isLoading: isCoursesLoading } = useQuery<Course[]>({
     queryKey: ["public-courses", school?.id],
     queryFn: async () => {
-      const res = await fetch(`/api/courses/public?school_id=${encodeURIComponent(school!.id)}`);
+      const res = await publicFetch(`/api/courses/public?school_id=${encodeURIComponent(school!.id)}`);
       if (!res.ok) return [];
       const rows = await res.json();
       return Array.isArray(rows) ? (rows as Course[]) : [];
@@ -417,7 +421,7 @@ export default function SchoolApply() {
     queryKey: ["application-form", school?.id],
     queryFn: async () => {
       if (!school?.id) return null;
-      const res = await fetch(`/api/schools/${school.id}/application-form`);
+      const res = await publicFetch(`/api/schools/${school.id}/application-form`);
       if (res.status === 404) return null;
       if (!res.ok) return null;
       // The backend returns a bare array of { id, label, fieldType,
@@ -647,6 +651,8 @@ export default function SchoolApply() {
       </PublicLayout>
     );
   }
+
+  if (!school && unavailable) return <SchoolUnavailable />;
 
   if (!school) {
     return (

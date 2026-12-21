@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { publicFetch } from "@/lib/publicFetch";
 
 /**
  * Shapes and helpers for program pricing, the application fee and the
@@ -151,7 +152,7 @@ export async function api<T = unknown>(path: string, init: RequestInit = {}): Pr
 /** Public: no session needed. */
 export async function fetchPublicAdmissions(schoolId: string): Promise<PublicAdmissions | null> {
   try {
-    const res = await fetch(`/api/schools/${encodeURIComponent(schoolId)}/admissions/public`);
+    const res = await publicFetch(`/api/schools/${encodeURIComponent(schoolId)}/admissions/public`);
     if (!res.ok) return null;
     return (await res.json()) as PublicAdmissions;
   } catch {

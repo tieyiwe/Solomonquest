@@ -4,8 +4,8 @@
  * A school computer or a family phone is shared: a draft kept under the
  * assignment's id alone was pre-filled into the next student's answer box
  * when a classmate signed in on the same browser. Drafts are therefore keyed
- * by the signed-in account, and the old unkeyed ones are never read and are
- * removed at sign-out.
+ * by the signed-in account, and all of them are removed as soon as nobody is
+ * signed in on this browser (removeAllDrafts).
  */
 const PREFIX = "sq_draft:assignment:";
 
@@ -30,15 +30,21 @@ export function writeAssignmentDraft(userId: string | null, assignmentId: string
   }
 }
 
-/** Removes drafts written before they were kept per account (`sq_draft:assignment:<assignment id>`). */
-export function removeUnownedDrafts(): void {
+/**
+ * Removes every unsent draft kept on this device. Called whenever nobody is
+ * signed in here: an explicit sign-out, a sign-out or expiry seen from
+ * another tab, a session that could not be renewed, or opening the app
+ * with no session. Nothing of the last person stays on a shared computer
+ * (their own drafts included: the owner chose that over keeping them).
+ */
+export function removeAllDrafts(): void {
   try {
-    const stale: string[] = [];
+    const keys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith(PREFIX) && !k.slice(PREFIX.length).includes(":")) stale.push(k);
+      if (k && k.startsWith(PREFIX)) keys.push(k);
     }
-    for (const k of stale) localStorage.removeItem(k);
+    for (const k of keys) localStorage.removeItem(k);
   } catch {
     /* storage unavailable */
   }

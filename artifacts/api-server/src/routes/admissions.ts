@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
-import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { publicSchoolVisible } from "../lib/publicSchool";
 import { otherSchoolsOf, schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
 import { getStripe, isStripeConfigured } from "../lib/stripe";
 import { logger } from "../lib/logger";
@@ -135,11 +136,11 @@ async function zelleOn(schoolId: string): Promise<boolean> {
 }
 
 // ─── Public: programs, prices and the application fee ───────────────────────
-router.get("/schools/:id/admissions/public", async (req, res): Promise<void> => {
+router.get("/schools/:id/admissions/public", optionalAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const schoolId = paramId(req.params.id);
   const { data: school } = await supabaseAdmin
     .from("schools")
-    .select("id")
+    .select("id, slug, is_active")
     .eq("id", schoolId)
     .is("deleted_at", null)
     .maybeSingle();
@@ -147,6 +148,8 @@ router.get("/schools/:id/admissions/public", async (req, res): Promise<void> => 
     res.status(404).json({ error: "School not found" });
     return;
   }
+  // Suspended: hidden from the public, platform staff may preview it.
+  if (!(await publicSchoolVisible(req, res, school))) return;
 
   const [{ data: programs }, { data: plans }, settings, { data: overrides }, stripe, zelle] = await Promise.all([
     supabaseAdmin.from("programs").select("id, name, code, description, level, is_active").eq("school_id", schoolId).order("name"),

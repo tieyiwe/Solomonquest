@@ -290,5 +290,11 @@
     },
     "statusEyebrow": "Your enrollment at",
     "statusLabel": "Enrollment status"
+  },
+  "unavailable": {
+    "eyebrow": "Temporarily unavailable",
+    "title": "This school is temporarily unavailable.",
+    "body": "Its page, applications and enrolment are paused for now. Please check back later or contact the school directly.",
+    "preview": "Preview: this school is suspended. Only platform staff can see this page."
   }
 }

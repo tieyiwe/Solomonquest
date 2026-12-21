@@ -85,7 +85,8 @@ function useCustomDomainRedirect() {
     }
 
     fetch(`/api/schools/by-domain/${encodeURIComponent(hostname)}`)
-      .then((res) => (res.ok ? res.json() : null))
+      // A suspended school answers 403 with its slug: open its page, which says it's unavailable.
+      .then((res) => (res.ok || res.status === 403 ? res.json() : null))
       .then((school) => {
         if (school?.slug) {
           window.history.replaceState(null, "", `/schools/${school.slug}`);

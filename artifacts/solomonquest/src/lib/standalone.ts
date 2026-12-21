@@ -1,4 +1,5 @@
 import { t } from "@/i18n";
+import { publicFetch } from "@/lib/publicFetch";
 import { formatDate, formatMoneyCents } from "@/i18n/format";
 
 /**
@@ -39,7 +40,7 @@ export interface StandaloneList {
 /** GET /schools/:id/standalone-courses (public). */
 export async function fetchStandaloneCourses(schoolId: string): Promise<StandaloneList | null> {
   try {
-    const res = await fetch(`/api/schools/${encodeURIComponent(schoolId)}/standalone-courses`);
+    const res = await publicFetch(`/api/schools/${encodeURIComponent(schoolId)}/standalone-courses`);
     if (!res.ok) return null;
     return (await res.json()) as StandaloneList;
   } catch {
