@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { StudentDetailDialog } from "@/components/StudentDetailDialog";
 import { TeacherDetailDialog } from "@/components/TeacherDetailDialog";
+import { MessagePersonButton, MessagePersonMenuItem, type MessageTarget } from "@/components/chat/MessagePerson";
 import {
   useListUsers,
   useUpdateUserRole,
@@ -383,7 +384,17 @@ function AddToProgramButton({
   );
 }
 
-type UserLike = { id: string; role?: string | null; firstName?: string | null; lastName?: string | null; email?: string | null };
+type UserLike = { id: string; role?: string | null; firstName?: string | null; lastName?: string | null; email?: string | null; isSuspended?: boolean | null };
+
+/** Who "Message" on a row writes to (GET /users says when an account is suspended). */
+function messageTarget(user: UserLike): MessageTarget {
+  return {
+    id: user.id,
+    name: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || null,
+    role: user.role ?? null,
+    isSuspended: (user as { isSuspended?: boolean | null }).isSuspended ?? null,
+  };
+}
 
 /** Permanently deletes a student, teacher, parent or staff member (type their name to confirm). */
 function DeleteUserDialog({ userId, userName, open, onOpenChange }: { userId: string; userName: string } & ControlledProps) {
@@ -460,6 +471,7 @@ function RowActions({ user, onViewDetails }: { user: UserLike; onViewDetails?: (
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
+          <MessagePersonMenuItem target={messageTarget(user)} />
           {onViewDetails && (
             <DropdownMenuItem onSelect={onViewDetails} className="gap-2">
               <UserRound className="h-4 w-4 text-muted-foreground" /> {t("admin.users.viewDetails")}
@@ -813,6 +825,7 @@ function UserTable({
               <RowActions user={user} onViewDetails={open} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 pl-[5rem]">
+              <MessagePersonButton target={messageTarget(user)} />
               {roleSelect(user, "h-9 w-36 text-xs")}
               <TestModeToggle
                 userId={user.id}
@@ -895,7 +908,10 @@ function UserTable({
               />
             </TableCell>
             <TableCell className="text-right">
-              <RowActions user={user} onViewDetails={detailsFor(user)} />
+              <div className="flex items-center justify-end gap-1.5">
+                <MessagePersonButton target={messageTarget(user)} />
+                <RowActions user={user} onViewDetails={detailsFor(user)} />
+              </div>
             </TableCell>
           </TableRow>
         ))}

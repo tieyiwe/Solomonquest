@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { StudentDetailDialog } from "@/components/StudentDetailDialog";
+import { MessagePersonButton } from "@/components/chat/MessagePerson";
 import { useBulkSelection } from "@/components/bulk/useBulkSelection";
 import { BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
 import { CoursesBulkActions } from "@/components/bulk/CoursesBulkActions";
@@ -415,9 +416,9 @@ function CourseRosterTab({ courseId }: { courseId: string }) {
       ) : (
         <ul className="divide-y rounded-lg border">
           {students.map((s) => (
-            <li key={s.id}>
+            <li key={s.id} className="flex items-center gap-2 pr-2">
               <button
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-muted/50"
+                className="min-w-0 flex-1 flex items-center gap-2.5 px-3 py-2 text-left hover:bg-muted/50"
                 onClick={() => setViewStudentId(s.id)}
               >
                 <div className="h-7 w-7 rounded-full bg-primary/10 text-primary text-xs font-semibold flex items-center justify-center shrink-0">
@@ -427,6 +428,10 @@ function CourseRosterTab({ courseId }: { courseId: string }) {
                   {s.firstName} {s.lastName}
                 </span>
               </button>
+              <MessagePersonButton
+                labelFromSm
+                target={{ id: s.id, name: `${s.firstName ?? ""} ${s.lastName ?? ""}`.trim() || null, role: "student" }}
+              />
             </li>
           ))}
         </ul>

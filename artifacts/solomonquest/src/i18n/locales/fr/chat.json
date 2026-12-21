@@ -217,7 +217,8 @@
     "deleteMessageTitle": "Supprimer ce message ?",
     "their": "cette personne",
     "deleteOthers": "Cela supprime le message de {{name}} pour tout le monde. Les réponses du fil restent. Action irréversible.",
-    "deleteOwn": "Cela supprime le message pour tout le monde. Les réponses du fil restent. Action irréversible."
+    "deleteOwn": "Cela supprime le message pour tout le monde. Les réponses du fil restent. Action irréversible.",
+    "conversationGone": "Cette conversation n'est plus disponible."
   },
   "translate": {
     "translatedFrom": "Traduit de : {{lang}}",

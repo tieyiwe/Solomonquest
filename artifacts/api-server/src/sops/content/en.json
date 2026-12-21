@@ -703,7 +703,7 @@
       "category": "communication",
       "audience": "admin",
       "minutes": 5,
-      "updated": "2026-12-18",
+      "updated": "2026-12-21",
       "title": "Control chat, the forum and message translation",
       "summary": "Decide who can use chat and the forum, and how people read messages written in other languages.",
       "before": [
@@ -713,6 +713,7 @@
         { "action": "Open Role Permissions and choose a role: Teacher, Student or Staff.", "where": "Settings > Role Permissions", "link": "/dashboard/admin/settings" },
         { "action": "Switch Chat or Forum off for a role if they shouldn't use it (for example students in younger classes). Changes apply at once." },
         { "action": "Know the channels: every course has its own channel and each program gets a program-wide chat. Direct messages are between two people.", "where": "Chat", "link": "/chat" },
+        { "action": "To write to one person, tap Message on their row in Users (or in the row's ⋯ menu), or on their student or teacher card. It opens your one-to-one conversation with them, the same one every time, or starts it.", "where": "Users", "link": "/dashboard/admin/users", "tip": "Message is only for members of your school. It isn't shown for yourself, for a suspended account, or while you view a school read-only." },
         { "action": "Tell staff about translation: in a conversation, the translate button (\"Translate messages into my language\") shows messages in their own language. Each person turns it on for themselves.", "tip": "Translated messages say \"Translated from…\" and can be switched back with See original." }
       ],
       "done": [
@@ -1076,7 +1077,7 @@
       "category": "communication",
       "audience": "teacher",
       "minutes": 5,
-      "updated": "2026-12-18",
+      "updated": "2026-12-21",
       "title": "Chat with classes and families, with translation",
       "summary": "Use course channels, direct messages and private messages, and read messages in your own language.",
       "before": [
@@ -1085,6 +1086,7 @@
       "steps": [
         { "action": "Open Chat. Each course has its own channel; Direct messages are between two people.", "where": "Chat", "link": "/chat" },
         { "action": "To start a one-to-one conversation, tap New direct message and choose the person." },
+        { "action": "Or start it where you see the person: tap Message beside a student in a course's Students tab, the gradebook or attendance, or on their student card. You land in your conversation with them, the same one every time.", "tip": "You can message anyone in the school you're working in: students, parents, colleagues and admins." },
         { "action": "Type at the bottom and press Enter to send (Shift+Enter for a new line). You can attach a file, react or reply in a thread." },
         { "action": "In a conversation, tap the translate button (Translate messages into my language). Messages from others then show in your language.", "tip": "Tap See original to read the exact words someone wrote." },
         { "action": "For a longer private note with a subject, use Messages and tap Compose.", "where": "Messages", "link": "/messages" }

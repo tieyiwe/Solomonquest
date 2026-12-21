@@ -610,7 +610,10 @@ select * from (values
     and to_regclass('public.student_applications_one_enrollment_per_email') is not null),
   ('application-form-types.sql: application form fields accept paragraph, dropdown and number',
     coalesce((select pg_get_constraintdef(oid) like '%paragraph%' and pg_get_constraintdef(oid) like '%dropdown%' and pg_get_constraintdef(oid) like '%number%'
-      from pg_constraint where conrelid = to_regclass('public.application_form_fields') and conname = 'application_form_fields_field_type_check'), false))
+      from pg_constraint where conrelid = to_regclass('public.application_form_fields') and conname = 'application_form_fields_field_type_check'), false)),
+  ('chat-direct-channels.sql: one direct conversation per pair of people per school (chat_channels.direct_key, unique)',
+    exists (select 1 from information_schema.columns where table_schema='public' and table_name='chat_channels' and column_name='direct_key')
+    and coalesce((select indisunique from pg_index where indexrelid = to_regclass('public.chat_channels_direct_key_idx')), false))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

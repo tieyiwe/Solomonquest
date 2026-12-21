@@ -11,7 +11,9 @@ import { logger } from "../lib/logger";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
 import { takesProgram, whoTakesProgram } from "../lib/courseAccess";
-import { schoolRolesOf } from "../lib/tenant";
+import { schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
+import { isMembershipRole } from "../lib/memberships";
+import { inTurn } from "../lib/checkoutGuard";
 import { hiddenIndex } from "../lib/deletedPrograms";
 import {
   CHAT_ATTACHMENTS_BUCKET,
@@ -102,6 +104,116 @@ export async function assertChannelMember(
   // a message id (attachment, reactions, edits) reached it.
   if ((await hiddenIndex()).ids.has(channelId)) return false;
   return programChannelOpenTo(rel, userId, viewer.role);
+}
+
+// ─── Direct messages: one conversation per pair of people per school ───────
+
+/** A super admin "Suspend user" (profile-suspension.sql). False when the column isn't there yet. */
+async function isSuspendedAccount(userId: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.from("profiles").select("is_suspended").eq("id", userId).maybeSingle();
+  if (error) return false;
+  return (data as { is_suspended?: boolean | null } | null)?.is_suspended === true;
+}
+
+/** chat-direct-channels.sql: the pair's key, unique among direct channels. */
+function directKeyOf(schoolId: string | null, a: string, b: string): string {
+  const [x, y] = [a.toLowerCase(), b.toLowerCase()].sort();
+  return `${schoolId ?? "platform"}:${x}:${y}`;
+}
+
+const isMissingDirectKey = (err: { code?: string; message?: string } | null | undefined): boolean =>
+  !!err && (err.code === "42703" || err.code === "PGRST204" || /direct_key/.test(err.message ?? ""));
+
+type ChannelRow = { id: string; name: string; type: string; school_id: string | null; course_id?: string | null; created_by?: string | null; created_at: string; is_archived?: boolean | null };
+const CHANNEL_COLS = "id, name, type, school_id, course_id, created_by, created_at, is_archived";
+
+/** The pair's existing direct channel in this school (by its key, then the older unkeyed ones), or null. */
+async function findDirectChannel(userId: string, otherId: string, schoolId: string | null, key: string): Promise<ChannelRow | null> {
+  const byKey = await supabaseAdmin.from("chat_channels").select(CHANNEL_COLS).eq("direct_key", key).maybeSingle();
+  if (byKey.error && !isMissingDirectKey(byKey.error)) throw new Error(byKey.error.message);
+  if (byKey.data) return byKey.data as ChannelRow;
+
+  // Conversations made before chat-direct-channels.sql (or before it was
+  // run) have no key: the oldest direct channel of THIS school both are in.
+  // A DM of another school (two people who share two schools) is never
+  // reused: each school's conversation stays in that school.
+  const { data: mine, error: mineErr } = await supabaseAdmin.from("chat_channel_members").select("channel_id").eq("user_id", userId);
+  if (mineErr) throw new Error(mineErr.message);
+  const ids = (mine ?? []).map((m: { channel_id: string }) => m.channel_id);
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data: shared, error: sharedErr } = await supabaseAdmin
+      .from("chat_channel_members")
+      .select("channel_id")
+      .eq("user_id", otherId)
+      .in("channel_id", ids.slice(i, i + 200));
+    if (sharedErr) throw new Error(sharedErr.message);
+    const sharedIds = (shared ?? []).map((m: { channel_id: string }) => m.channel_id);
+    if (!sharedIds.length) continue;
+    let q = supabaseAdmin.from("chat_channels").select(CHANNEL_COLS).eq("type", "direct").in("id", sharedIds);
+    q = schoolId ? q.eq("school_id", schoolId) : q.is("school_id", null);
+    const { data: rows, error } = await q.order("created_at", { ascending: true }).limit(1);
+    if (error) throw new Error(error.message);
+    const found = (rows ?? [])[0] as ChannelRow | undefined;
+    if (found) {
+      // Give it the key, so the next start finds it at once (a keyed one can't exist: it was looked up first).
+      await supabaseAdmin.from("chat_channels").update({ direct_key: key }).eq("id", found.id).is("direct_key", null).then(() => {}, () => {});
+      return found;
+    }
+  }
+  return null;
+}
+
+/**
+ * Opens the 1:1 conversation of `userId` and `otherId` in `schoolId`:
+ * the existing one (taken out of Archived, both members made sure of) or a
+ * new one. Twenty clicks at once make one channel: starts are taken one at a
+ * time per pair in this process, and across processes the unique key
+ * (chat-direct-channels.sql) lets only one insert win; the others open it.
+ * Who may talk to whom is the caller's business (POST /chat/channels).
+ */
+export async function openDirectChannel(userId: string, otherId: string, schoolId: string | null, name: string): Promise<{ channel: ChannelRow; created: boolean }> {
+  const key = directKeyOf(schoolId, userId, otherId);
+  return inTurn(`chat-dm:${key}`, async () => {
+    const ensureMembers = async (channelId: string) => {
+      const { error } = await supabaseAdmin
+        .from("chat_channel_members")
+        .upsert([{ channel_id: channelId, user_id: userId }, { channel_id: channelId, user_id: otherId }], { onConflict: "channel_id,user_id", ignoreDuplicates: true });
+      if (error) throw new Error(error.message);
+    };
+    const reopen = async (c: ChannelRow) => {
+      await ensureMembers(c.id);
+      if (c.is_archived) {
+        await supabaseAdmin.from("chat_channels").update({ is_archived: false }).eq("id", c.id);
+        c.is_archived = false;
+      }
+      return { channel: c, created: false };
+    };
+
+    const existing = await findDirectChannel(userId, otherId, schoolId, key);
+    if (existing) return reopen(existing);
+
+    const row = { name, type: "direct", school_id: schoolId, created_by: userId };
+    let ins = await supabaseAdmin.from("chat_channels").insert({ ...row, direct_key: key }).select(CHANNEL_COLS).single();
+    if (ins.error && isMissingDirectKey(ins.error)) {
+      ins = await supabaseAdmin.from("chat_channels").insert(row).select(CHANNEL_COLS).single();
+    }
+    if (ins.error) {
+      // Another server made it in the meantime: open theirs.
+      if (ins.error.code === "23505") {
+        const theirs = await findDirectChannel(userId, otherId, schoolId, key);
+        if (theirs) return reopen(theirs);
+      }
+      throw new Error(ins.error.message);
+    }
+    const channel = ins.data as ChannelRow;
+    try {
+      await ensureMembers(channel.id);
+    } catch (err) {
+      await supabaseAdmin.from("chat_channels").delete().eq("id", channel.id);
+      throw err;
+    }
+    return { channel, created: true };
+  });
 }
 
 /** Longest chat message accepted (a long essay pasted in is still fine). */
@@ -384,11 +496,15 @@ router.get(
       }
     }
 
+    // A direct message is named after the OTHER person for each member. The
+    // stored name is the one its starter gave it (the person they wrote to),
+    // so the person written to saw their own name as the conversation's.
     res.json(
-      channels.map((c) => ({
-        ...c,
-        otherUser: otherUserByChannel.get(c.id as string) ?? null,
-      }))
+      channels.map((c) => {
+        const otherUser = otherUserByChannel.get(c.id as string) ?? null;
+        const name = c.type === "direct" && otherUser && otherUser.name !== "Unknown" ? otherUser.name : c.name;
+        return { ...c, name, otherUser };
+      })
     );
   }
 );
@@ -531,11 +647,15 @@ router.post(
   "/chat/channels",
   requireAuth, requireSchoolFeature("chat"),
   async (req: AuthenticatedRequest, res): Promise<void> => {
-    const { name, type, memberIds } = req.body as {
+    const { type, memberIds } = req.body as {
       name?: string;
       type?: string;
       memberIds?: string[];
     };
+    // A direct message is named after the other person (each member sees the
+    // other's name), so its name is optional.
+    let name = (req.body as { name?: unknown }).name;
+    if (type === "direct" && (name === undefined || name === null || name === "")) name = "Direct message";
 
     if (!name || typeof name !== "string" || !name.trim()) {
       res.status(400).json({ error: "name is required" });
@@ -568,77 +688,80 @@ router.post(
       }
     }
 
-    // Validate that all provided memberIds correspond to existing profiles
-    // IN THE CALLER'S SCHOOL. This only checked existence before, so any
-    // user could add any profile id on the platform to a channel or DM —
-    // a cross-tenant conversation with someone in a different school.
-    if (memberIds.length > 0) {
-      let profilesQuery = supabaseAdmin.from("profiles").select("id").in("id", memberIds);
-      if (req.userRole !== "super_admin") {
-        profilesQuery = profilesQuery.eq("school_id", req.schoolId ?? "");
-      }
-      const { data: existingProfiles, error: profilesError } = await profilesQuery;
+    // Chat is between people of one school. A caller with no active school
+    // (an account with a role but no school) or who belongs to no school
+    // (a platform supervisor) has nobody to add; a super admin may reach
+    // anyone (support), as before.
+    const isSuper = req.userRole === "super_admin";
+    if (!isSuper && (!req.schoolId || !isMembershipRole(req.userRole))) {
+      res.status(403).json({ error: "Chat is only for members of a school.", code: "no_school" });
+      return;
+    }
 
-      if (profilesError) {
-        res.status(500).json({ error: profilesError.message });
+    // Every member must belong to the caller's active school, by membership
+    // (lib/tenant.ts): someone of this school working in another of their
+    // schools right now is a member here, and someone who left is not. This
+    // read profiles.school_id before, so the people the Users list shows as
+    // "active elsewhere" couldn't be messaged at all.
+    const others = Array.from(new Set(memberIds.filter((mid) => mid !== req.userId)));
+    if (others.length > 0) {
+      let found: Set<string>;
+      try {
+        if (isSuper) {
+          const { data: existingProfiles, error: profilesError } = await supabaseAdmin.from("profiles").select("id").in("id", others);
+          if (profilesError) throw new Error(profilesError.message);
+          found = new Set((existingProfiles ?? []).map((p: { id: string }) => p.id));
+        } else {
+          found = new Set((await schoolRolesOf(others, req.schoolId)).keys());
+        }
+      } catch {
+        tenantLookupFailed(res);
         return;
       }
-
-      const foundIds = new Set((existingProfiles ?? []).map((p: { id: string }) => p.id));
-      const missingId = memberIds.find((mid) => !foundIds.has(mid));
+      const missingId = others.find((mid) => !found.has(mid));
       if (missingId) {
-        res.status(400).json({ error: `Member not found in your school: ${missingId}` });
+        res.status(400).json({ error: `Member not found in your school: ${missingId}`, code: "not_in_school" });
         return;
       }
     }
 
-    // For DM channels: prevent duplicate DM channels between the same two users
+    // A direct message: the one conversation of these two people in this
+    // school, opened again when it exists (also from the "Message" buttons on
+    // the Users list, the people cards and the rosters).
     if (type === "direct") {
-      const otherMembers = memberIds.filter((mid) => mid !== req.userId);
-      if (otherMembers.length !== 1) {
-        res.status(400).json({ error: "A direct message channel must have exactly one other member" });
+      if (others.length !== 1) {
+        res.status(400).json({
+          error: others.length === 0 ? "You can't start a conversation with yourself." : "A direct message channel must have exactly one other member",
+          code: others.length === 0 ? "self" : "one_other",
+        });
         return;
       }
-
-      const otherId = otherMembers[0];
-
-      // Find existing DM channels where the current user is a member
-      const { data: callerMemberships, error: callerMembershipsError } = await supabaseAdmin
-        .from("chat_channel_members")
-        .select("channel_id")
-        .eq("user_id", req.userId!);
-
-      if (callerMembershipsError) {
-        res.status(500).json({ error: callerMembershipsError.message });
+      const otherId = others[0];
+      if (await isSuspendedAccount(otherId)) {
+        res.status(403).json({ error: "This person's account is suspended, so they can't be messaged.", code: "suspended" });
         return;
       }
-
-      const callerChannelIds = (callerMemberships ?? []).map(
-        (m: { channel_id: string }) => m.channel_id
-      );
-
-      if (callerChannelIds.length > 0) {
-        // Among those channels, find direct channels where the other user is also a member
-        const { data: sharedDmChannels, error: sharedError } = await supabaseAdmin
-          .from("chat_channel_members")
-          .select("channel_id, chat_channels!inner(type)")
-          .eq("user_id", otherId)
-          .in("channel_id", callerChannelIds)
-          .eq("chat_channels.type", "direct");
-
-        if (sharedError) {
-          res.status(500).json({ error: sharedError.message });
-          return;
-        }
-
-        if (sharedDmChannels && sharedDmChannels.length > 0) {
-          res.status(409).json({
-            error: "A direct message channel between these users already exists",
-            channelId: (sharedDmChannels[0] as any).channel_id,
-          });
-          return;
-        }
+      let opened: Awaited<ReturnType<typeof openDirectChannel>>;
+      try {
+        opened = await openDirectChannel(req.userId!, otherId, req.schoolId ?? null, name.trim());
+      } catch (err) {
+        logger.error({ err: (err as Error).message }, "[chat] Could not open a direct conversation");
+        res.status(500).json({ error: "Could not open the conversation. Please try again." });
+        return;
       }
+      const c = opened.channel;
+      res.status(opened.created ? 201 : 200).json({
+        id: c.id,
+        channelId: c.id,
+        existing: !opened.created,
+        name: c.name,
+        type: c.type,
+        courseId: c.course_id ?? null,
+        schoolId: c.school_id ?? null,
+        createdBy: c.created_by ?? null,
+        createdAt: c.created_at,
+      });
+      return;
     }
 
     // A channel is a group conversation — the creator plus at least 2 others
@@ -1004,7 +1127,7 @@ async function notifyOtherChannelMembers(
     category: "chat",
     title: msg("notifications.chat_message.title", { name: senderName }),
     body: preview,
-    link: `/chat`,
+    link: `/chat?channel=${channelId}`,
     schoolId: channelSchoolId,
     metadata: { channelId },
     // A busy channel: one unread notification per person, updated with the

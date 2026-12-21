@@ -32,6 +32,7 @@ import { authedApi } from "@/lib/authedApi";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
+import { MessagePersonButton } from "@/components/chat/MessagePerson";
 import { formatDate, formatDateTime, formatDayShort, formatTime } from "@/i18n/format";
 import {
   STATUSES,
@@ -238,6 +239,7 @@ function StudentRow({
               {pending && <span className="sr-only"> {t("attendance.save.pendingRow")}</span>}
             </p>
           </div>
+          <MessagePersonButton iconOnly variant="ghost" className="ml-auto text-muted-foreground" target={{ id: s.studentId, name: s.name, role: "student" }} />
         </div>
         <div className="flex items-center gap-2">
           <div role="radiogroup" aria-labelledby={`${groupId}-name`} className="grid flex-1 grid-cols-4 gap-1.5 md:w-[22rem] md:flex-none">
@@ -393,6 +395,7 @@ function SummaryPanel({ courseId, title, onOpenDate }: { courseId: string; title
                     <AvatarFallback className="text-[11px]">{initials(s.name)}</AvatarFallback>
                   </Avatar>
                   <span className="truncate font-medium">{s.name}</span>
+                  <MessagePersonButton iconOnly variant="ghost" className="ml-auto h-8 w-8 text-muted-foreground" target={{ id: s.studentId, name: s.name, role: "student" }} />
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   <Badge variant="outline" className={cn("font-semibold", s.belowThreshold ? STATUS_STYLE.absent.badge : "")}>

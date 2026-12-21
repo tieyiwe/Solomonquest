@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Mail, Phone, GraduationCap, BookOpen, CalendarCheck, CalendarDays, ScrollText } from "lucide-react";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
+import { MessagePersonButton } from "@/components/chat/MessagePerson";
 
 interface StudentDetail {
   id: string;
@@ -192,6 +193,13 @@ export function StudentDetailDialog({
                   )}
                 </div>
               </div>
+            )}
+
+            {studentId && (
+              <MessagePersonButton
+                target={{ id: studentId, name: [detail.firstName, detail.lastName].filter(Boolean).join(" ") || null, role: "student" }}
+                className="w-full"
+              />
             )}
 
             <Link href={`/dashboard/admin/students/${studentId}/transcript`}>

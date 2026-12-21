@@ -64,6 +64,7 @@ import { EmptyState } from "@/components/common/States";
 import { HelpLink } from "@/help/components/HelpLink";
 import { isScheduled, formatScheduleDate } from "@/components/assignments/Schedule";
 import { t } from "@/i18n";
+import { MessagePersonButton } from "@/components/chat/MessagePerson";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -671,6 +672,12 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
                           <span className="text-sm font-medium whitespace-nowrap">
                             {student.firstName} {student.lastName}
                           </span>
+                          <MessagePersonButton
+                            iconOnly
+                            variant="ghost"
+                            className="h-8 w-8 text-muted-foreground"
+                            target={{ id: student.id, name: `${student.firstName ?? ""} ${student.lastName ?? ""}`.trim() || null, role: "student" }}
+                          />
                         </div>
                       </TableCell>
 

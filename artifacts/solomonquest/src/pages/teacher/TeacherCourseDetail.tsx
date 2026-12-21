@@ -4,6 +4,7 @@ import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { useParams, Link, useSearch } from "wouter";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
 import { StudentDetailDialog } from "@/components/StudentDetailDialog";
+import { MessagePersonButton } from "@/components/chat/MessagePerson";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   useGetCourse,
@@ -682,12 +683,12 @@ export default function TeacherCourseDetail() {
                     {students.map((student) => {
                       const att = getAttendanceSummary(student.id);
                       return (
+                        <div key={student.id} className="flex items-center gap-2" data-testid="roster-row">
                         <button
-                          key={student.id}
                           onClick={() => setViewStudentId(student.id)}
-                          className="w-full py-3 flex items-center justify-between gap-4 text-left hover:bg-muted/50 rounded-lg px-2 -mx-2 transition-colors"
+                          className="min-w-0 flex-1 py-3 flex items-center justify-between gap-4 text-left hover:bg-muted/50 rounded-lg px-2 -ml-2 transition-colors"
                         >
-                          <div className="flex items-center gap-3">
+                          <div className="flex min-w-0 items-center gap-3">
                             <Avatar className="h-9 w-9">
                               <AvatarImage src={student.avatarUrl || ""} />
                               <AvatarFallback className="text-xs">
@@ -718,6 +719,11 @@ export default function TeacherCourseDetail() {
                             </Badge>
                           </div>
                         </button>
+                        <MessagePersonButton
+                          labelFromSm
+                          target={{ id: student.id, name: `${student.firstName ?? ""} ${student.lastName ?? ""}`.trim() || null, role: "student" }}
+                        />
+                        </div>
                       );
                     })}
                   </div>

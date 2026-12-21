@@ -217,7 +217,8 @@
     "deleteMessageTitle": "¿Eliminar este mensaje?",
     "their": "esa persona",
     "deleteOthers": "Esto elimina el mensaje de {{name}} para todos. Las respuestas del hilo se conservan. No se puede deshacer.",
-    "deleteOwn": "Esto elimina el mensaje para todos. Las respuestas del hilo se conservan. No se puede deshacer."
+    "deleteOwn": "Esto elimina el mensaje para todos. Las respuestas del hilo se conservan. No se puede deshacer.",
+    "conversationGone": "Esa conversación ya no está disponible."
   },
   "translate": {
     "translatedFrom": "Traducido del {{lang}}",
