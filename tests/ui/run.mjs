@@ -182,7 +182,7 @@ for (const dev of Object.keys(DEVICES)) {
   });
 }
 
-// ── 2. The home slideshow on phones: fast vertical flicks never flip slides ──
+// ── 2. The home slideshow on phones: no gesture flips slides; the page never moves sideways ──
 const line = (x0, y0, x1, y1, n = 8) => Array.from({ length: n + 1 }, (_, i) => [x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n]);
 async function touchPath(page, cdp, pts, stepMs) {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: pts[0][0], y: pts[0][1] }] });
@@ -190,7 +190,7 @@ async function touchPath(page, cdp, pts, stepMs) {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 for (const dev of Object.keys(PHONES)) {
-  await check(`${dev}: home slideshow: fast scroll flicks never change the slide, a sideways swipe does; Join/Create bar balanced`, async () => {
+  await check(`${dev}: home slideshow: no flick or sideways swipe changes the slide (owner's rule: up/down only); Join/Create bar balanced`, async () => {
     const c = await newContext(dev);
     try {
       const page = await newPage(c);
@@ -211,9 +211,10 @@ for (const dev of Object.keys(PHONES)) {
         expect((await active()) === start, `flick ${dx},${dy} changed the slide`);
         [cx, cy] = await centre();
       }
+      // Swiping sideways was removed on purpose (arrows, dots and autoplay change slides).
       await touchPath(page, cdp, line(cx + 80, cy, cx - 80, cy + 12, 8), 20);
       await page.waitForTimeout(200);
-      expect((await active()) !== start, "a sideways swipe changes the slide");
+      expect((await active()) === start, "a sideways swipe changed the slide");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && window.scrollX === 0), "no sideways page shift");
     } finally { await c.close(); }
   });

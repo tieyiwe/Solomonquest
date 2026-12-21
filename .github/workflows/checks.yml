@@ -42,6 +42,8 @@ jobs:
         run: node scripts/typecheck-baseline.mjs
       - name: Build
         run: pnpm run build
+      - name: The web build publishes no source maps or privileged keys
+        run: node scripts/web-dist-check.mjs
       - name: i18n, help, SOP and video-link checks
         run: |
           (cd artifacts/api-server && node scripts/i18n-check.mjs && node scripts/sop-check.mjs)
@@ -63,7 +65,7 @@ jobs:
       matrix:
         part:
           - name: core
-            suites: rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation
+            suites: rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation public
           - name: multi-owner
             suites: multi-owner viewonly notifications
           - name: enrollment
@@ -115,4 +117,68 @@ jobs:
         with:
           name: realstack-logs-${{ matrix.part.name }}
           path: tests/realstack/logs/
+          retention-days: 7
+
+  # Public pages on phones (320/390/412 px and desktop, English and French),
+  # the installed app (service worker, offline) and shared devices, in real
+  # Chromium against the real API and database (tests/ui/run.mjs).
+  ui-phones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      RS_DB: sq_realstack
+      POSTGREST_BIN: ${{ github.workspace }}/.postgrest/postgrest
+      PLAYWRIGHT_VERSION: "1.63.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build the web app
+        run: pnpm --filter @workspace/solomonquest run build
+      - name: psql
+        run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+      - name: PostgREST ${{ env.POSTGREST_VERSION }}
+        run: |
+          mkdir -p .postgrest
+          curl -fsSL -o .postgrest/postgrest.tar.xz \
+            "https://github.com/PostgREST/postgrest/releases/download/v${POSTGREST_VERSION}/postgrest-v${POSTGREST_VERSION}-linux-static-x64.tar.xz"
+          tar -xJf .postgrest/postgrest.tar.xz -C .postgrest
+          .postgrest/postgrest --version | grep -q "PostgREST ${POSTGREST_VERSION}"
+      - name: Playwright ${{ env.PLAYWRIGHT_VERSION }} and Chromium
+        run: |
+          npm install -g "playwright@${PLAYWRIGHT_VERSION}"
+          npx -y "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium
+      - name: Phone and installed-app suite
+        run: bash tests/realstack/run.sh ui
+      - name: Logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-logs
+          path: |
+            tests/realstack/logs/
+            tests/ui/out/
           retention-days: 7
