@@ -85,28 +85,46 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- ─── New user trigger ─────────────────────────────────────────────────────────
+-- Same definition as member-numbers.sql (which runs later and is the one that
+-- counts): the profile, without an ID. Member numbers are per school and come
+-- with memberships (school_member_numbers). The old version made an ID from an
+-- arbitrary school's initials and the clock's seconds, so everyone who signed
+-- up in the same second got the same ID.
 CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS trigger AS $$
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
 DECLARE
   v_first_name text;
-  v_last_name  text;
-  v_unique_id  text;
-  v_school_initials text;
+  v_last_name text;
+  v_internal text;
 BEGIN
-  v_first_name := COALESCE(new.raw_user_meta_data->>'first_name', '');
-  v_last_name  := COALESCE(new.raw_user_meta_data->>'last_name', '');
-  SELECT UPPER(LEFT(name, 2)) INTO v_school_initials FROM public.schools LIMIT 1;
-  v_unique_id := COALESCE(v_school_initials, 'SQ') || '-'
-    || LPAD((EXTRACT(EPOCH FROM now())::bigint % 100000000)::text, 8, '0');
-  INSERT INTO public.profiles (id, first_name, last_name, unique_student_id, internal_email)
-  VALUES (
-    new.id, v_first_name, v_last_name, v_unique_id,
-    public.generate_internal_email(v_first_name, v_last_name)
-  )
+  v_first_name := coalesce(new.raw_user_meta_data->>'first_name',
+                           split_part(coalesce(new.raw_user_meta_data->>'full_name', ''), ' ', 1), '');
+  v_last_name := coalesce(new.raw_user_meta_data->>'last_name',
+                          split_part(coalesce(new.raw_user_meta_data->>'full_name', ''), ' ', 2), '');
+  FOR attempt IN 1..6 LOOP
+    v_internal := public.generate_internal_email(v_first_name, v_last_name);
+    IF attempt = 6 THEN
+      v_internal := split_part(v_internal, '@', 1) || substr(md5(new.id::text || clock_timestamp()::text), 1, 6) || '@solomonquest.com';
+    END IF;
+    BEGIN
+      INSERT INTO public.profiles (id, first_name, last_name, internal_email)
+      VALUES (new.id, v_first_name, v_last_name, v_internal)
+      ON CONFLICT (id) DO NOTHING;
+      RETURN new;
+    EXCEPTION WHEN unique_violation THEN
+      NULL;
+    END;
+  END LOOP;
+  INSERT INTO public.profiles (id, first_name, last_name)
+  VALUES (new.id, v_first_name, v_last_name)
   ON CONFLICT (id) DO NOTHING;
   RETURN new;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
@@ -118,35 +136,14 @@ UPDATE public.profiles
 SET internal_email = public.generate_internal_email(first_name, last_name)
 WHERE internal_email IS NULL;
 
--- ─── Role-based unique ID prefix ─────────────────────────────────────────────
--- When a user's role changes, their unique ID gets the correct prefix:
---   teacher → T-SQ-XXXXXXXX   staff → S-SQ-XXXXXXXX   student → SQ-XXXXXXXX
-CREATE OR REPLACE FUNCTION handle_role_change_id() RETURNS TRIGGER AS $$
-DECLARE
-  v_initials TEXT := 'SQ';
-  v_num_part TEXT;
-BEGIN
-  IF OLD.role IS DISTINCT FROM NEW.role AND NEW.unique_student_id IS NOT NULL THEN
-    SELECT UPPER(LEFT(REGEXP_REPLACE(name, '[^A-Za-z ]', '', 'g'), 2))
-    INTO v_initials FROM schools WHERE id = NEW.school_id;
-    IF v_initials IS NULL OR v_initials = '' THEN v_initials := 'SQ'; END IF;
-    v_num_part := REGEXP_REPLACE(NEW.unique_student_id, '^([TS]-)?[A-Z]+-', '');
-    IF NEW.role = 'teacher' THEN
-      NEW.unique_student_id := 'T-' || v_initials || '-' || v_num_part;
-    ELSIF NEW.role = 'staff' THEN
-      NEW.unique_student_id := 'S-' || v_initials || '-' || v_num_part;
-    ELSE
-      NEW.unique_student_id := v_initials || '-' || v_num_part;
-    END IF;
-  END IF;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
+-- ─── Role-based unique ID prefix (removed) ───────────────────────────────────
+-- handle_role_change_id rewrote profiles.unique_student_id whenever
+-- profiles.role changed, which since school memberships is on every school
+-- switch: the ID flipped between schools. Each school now gives its members
+-- their own number (member-numbers.sql, school_member_numbers). Re-running
+-- this file must not bring the trigger back.
 DROP TRIGGER IF EXISTS on_role_change_update_id ON profiles;
-CREATE TRIGGER on_role_change_update_id
-  BEFORE UPDATE ON profiles
-  FOR EACH ROW EXECUTE FUNCTION handle_role_change_id();
+DROP FUNCTION IF EXISTS public.handle_role_change_id();
 
 -- ─── Reminders ────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS reminders (

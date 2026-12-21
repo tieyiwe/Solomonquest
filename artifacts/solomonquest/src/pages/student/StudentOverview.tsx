@@ -119,12 +119,6 @@ function getInitials(first?: string | null, last?: string | null) {
   return `${first?.[0] ?? ""}${last?.[0] ?? ""}`.toUpperCase() || "S";
 }
 
-function formatStudentId(id?: string | null) {
-  if (!id) return "SQ-00000000";
-  const numeric = id.replace(/\D/g, "").slice(0, 8).padStart(8, "0");
-  return `SQ-${numeric}`;
-}
-
 function formatDate(raw?: string | null) {
   if (!raw) return null;
   try {
@@ -396,9 +390,10 @@ export default function StudentOverview() {
   }, [courses]);
 
   const firstName = (user as any)?.firstName || (user as any)?.first_name || t("common.roles.student");
-  const studentId = formatStudentId(
-    (user as any)?.uniqueStudentId || (user as any)?.unique_student_id || (user as any)?.id
-  );
+  // The student's number in the school they are working in, exactly as the
+  // school sees it (member-numbers.sql). It used to be rebuilt as "SQ-" plus
+  // digits, from the account id when there was none: a number no school uses.
+  const studentId: string | null = (user as { uniqueStudentId?: string | null } | null)?.uniqueStudentId ?? null;
 
   const pendingAssignments = stats?.pendingAssignments ?? 0;
   const avgGrade = stats?.averageGrade;
@@ -444,9 +439,11 @@ export default function StudentOverview() {
                 <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                 {fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })}
               </span>
-              <Badge variant="secondary" className="text-xs font-mono tracking-wide">
-                {t("student.overview.id", { id: studentId })}
-              </Badge>
+              {studentId && (
+                <Badge variant="secondary" className="text-xs font-mono tracking-wide" data-testid="student-member-number">
+                  {t("student.overview.id", { id: studentId })}
+                </Badge>
+              )}
             </div>
           </div>
         </div>

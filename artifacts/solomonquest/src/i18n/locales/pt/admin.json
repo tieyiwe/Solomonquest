@@ -1680,7 +1680,7 @@
     "archivedInvitations": "Convites arquivados.",
     "backToDashboard": "Voltar ao painel",
     "bulkFailed": "Falha na importação em massa",
-    "bulkHelp": "CSV com as colunas <c>email</c>, <c>role</c> (teacher/staff/student/parent; o padrão é student — pode misturar funções no mesmo arquivo), <c>program</c> (nome do programa, obrigatório para alunos) e <c>student</c> (matrícula ou nome completo do aluno, obrigatório para responsáveis). Todos recebem um convite por e-mail, como no convite individual.",
+    "bulkHelp": "CSV com as colunas <c>email</c>, <c>role</c> (teacher/staff/student/parent; o padrão é student — pode misturar funções no mesmo arquivo), <c>program</c> (nome do programa, obrigatório para alunos) e <c>student</c> (número do aluno na sua escola, ou o nome completo, obrigatório para responsáveis). Todos recebem um convite por e-mail, como no convite individual.",
     "bulkTitle": "Importar lista em massa",
     "changeRoleFor": "Alterar função de {{name}}",
     "colAcceptedExpires": "Aceito / expira",

@@ -89,5 +89,11 @@
     "body": "SolomonQuest, your notifications and your emails will use this language.",
     "later": "You can change it any time from your account menu.",
     "continue": "Continue"
+  },
+  "schools": {
+    "title": "Your schools",
+    "description": "One account and one sign-in for all your schools. Each school gives you its own number, and a school only ever sees its own.",
+    "numberLabel": "Your number here",
+    "noNumber": "Not assigned yet"
   }
 }

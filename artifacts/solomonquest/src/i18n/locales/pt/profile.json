@@ -89,5 +89,11 @@
     "body": "O SolomonQuest, suas notificações e seus e-mails usarão este idioma.",
     "later": "Você pode mudar quando quiser no menu da sua conta.",
     "continue": "Continuar"
+  },
+  "schools": {
+    "title": "As suas escolas",
+    "description": "Uma conta e um único início de sessão para todas as suas escolas. Cada escola dá-lhe o seu próprio número, e uma escola só vê o seu.",
+    "numberLabel": "O seu número aqui",
+    "noNumber": "Ainda não atribuído"
   }
 }

@@ -3,6 +3,7 @@ import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
+import { memberNumbersIn } from "../lib/memberNumbers";
 
 const router: IRouter = Router();
 
@@ -26,7 +27,7 @@ router.get("/parents/my-children", requireAuth, async (req: AuthenticatedRequest
 
   const { data: links, error } = await supabaseAdmin
     .from("parent_student_links")
-    .select("student_id, profiles:student_id (id, first_name, last_name, avatar_url, unique_student_id, school_id)")
+    .select("student_id, profiles:student_id (id, first_name, last_name, avatar_url)")
     .eq("parent_id", req.userId ?? "");
 
   if (error) {
@@ -47,16 +48,18 @@ router.get("/parents/my-children", requireAuth, async (req: AuthenticatedRequest
     tenantLookupFailed(res);
     return;
   }
-  const children = linked
-    .filter((p) => studentsHere.get(p.id as string) === "student")
-    .map((p) => ({
-      id: p.id,
-      firstName: p.first_name,
-      lastName: p.last_name,
-      avatarUrl: p.avatar_url,
-      uniqueStudentId: p.unique_student_id,
-      schoolId: p.school_id,
-    }));
+  const here = linked.filter((p) => studentsHere.get(p.id as string) === "student");
+  // The child's number in the school the parent is viewing, and that school
+  // (never the one the child happens to be working in right now).
+  const numbers = await memberNumbersIn(req.schoolId, here.map((p) => p.id as string));
+  const children = here.map((p) => ({
+    id: p.id,
+    firstName: p.first_name,
+    lastName: p.last_name,
+    avatarUrl: p.avatar_url,
+    uniqueStudentId: numbers.get(p.id as string) ?? null,
+    schoolId: req.schoolId ?? null,
+  }));
 
   res.json(children);
 });

@@ -12,6 +12,7 @@ import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../l
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { estimateCostCents } from "../lib/usageTracking";
 import { requirePlatformPermission, requireSuperAdmin, invalidateSupervisorPermissions } from "../lib/platformPermissions";
+import { memberNumbersIn } from "../lib/memberNumbers";
 
 const router: IRouter = Router();
 
@@ -376,7 +377,11 @@ router.get(
 
       const [schoolRes, usersRes, coursesRes, recentActivityRes] = await Promise.all([
         supabaseAdmin.from("schools").select("*").eq("id", id).single(),
-        supabaseAdmin.from("profiles").select("*").eq("school_id", id).order("created_at", { ascending: false }),
+        // The school's members (by membership: also those working in another
+        // of their schools right now), with their role and member number THERE.
+        // It used to be every profile row active in the school, whole: e-mail,
+        // phone and the account's old single ID with another school's letters.
+        supabaseAdmin.from("school_memberships").select("user_id, role, created_at").eq("school_id", id).order("created_at", { ascending: false }),
         supabaseAdmin.from("courses").select("*").eq("school_id", id).order("created_at", { ascending: false }),
         supabaseAdmin
           .from("platform_audit_log")
@@ -391,9 +396,24 @@ router.get(
         return;
       }
 
+      const members = (usersRes.data ?? []) as { user_id: string; role: string; created_at: string | null }[];
+      const ids = members.map((m) => m.user_id);
+      const names = new Map<string, { first_name: string | null; last_name: string | null }>();
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data } = await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", ids.slice(i, i + 200));
+        for (const p of data ?? []) names.set(p.id as string, { first_name: (p.first_name as string | null) ?? null, last_name: (p.last_name as string | null) ?? null });
+      }
+      const numbers = await memberNumbersIn(id, ids);
       res.json({
         school: schoolRes.data,
-        users: usersRes.data ?? [],
+        users: members.map((m) => ({
+          id: m.user_id,
+          first_name: names.get(m.user_id)?.first_name ?? null,
+          last_name: names.get(m.user_id)?.last_name ?? null,
+          role: m.role,
+          member_number: numbers.get(m.user_id) ?? null,
+          joined_at: m.created_at,
+        })),
         courses: coursesRes.data ?? [],
         recent_activity: recentActivityRes.data ?? [],
       });

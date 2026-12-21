@@ -4,6 +4,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { upsertMembership } from "../lib/memberships";
 import { platformPermissionsFor } from "../lib/platformPermissions";
+import { memberNumberOf } from "../lib/memberNumbers";
 
 const router: IRouter = Router();
 
@@ -142,7 +143,8 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
     bio: profile.bio,
     email: profile.email ?? null,
     internalEmail: profile.internal_email ?? null,
-    uniqueStudentId: profile.unique_student_id ?? null,
+    // Their number in the school they are working in (member-numbers.sql).
+    uniqueStudentId: await memberNumberOf(profile.id as string, profile.school_id as string | null),
     testModeEnabled: profile.test_mode_enabled ?? false,
     // Language chosen by the person (also used for their emails), the
     // school's default, and their chat auto-translation setting.

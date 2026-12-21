@@ -3,6 +3,7 @@ import { TtlCache } from "../lib/ttlCache";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { memberNumberOf } from "../lib/memberNumbers";
 import {
   computeStudentMetrics,
   getRiskThresholds,
@@ -208,7 +209,7 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
 
   const { data: student } = await supabaseAdmin
     .from("profiles")
-    .select("id, first_name, last_name, email, avatar_url, unique_student_id, role, school_id")
+    .select("id, first_name, last_name, email, avatar_url, role, school_id")
     .eq("id", studentId)
     .maybeSingle();
   // The report is the school's the caller is working in: the student must be
@@ -355,7 +356,8 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
       name: fullName(student),
       email: student.email ?? null,
       avatarUrl: student.avatar_url ?? null,
-      uniqueStudentId: student.unique_student_id ?? null,
+      // Their number in the school the report is from (member-numbers.sql).
+      uniqueStudentId: await memberNumberOf(studentId, reportSchoolId),
       schoolName: (Array.isArray(school) ? school[0]?.name : school?.name) ?? null,
     },
     summary: {

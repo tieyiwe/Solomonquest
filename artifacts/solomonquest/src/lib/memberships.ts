@@ -22,6 +22,8 @@ export interface MySchool {
   active: boolean;
   suspended: boolean;
   isOwner: boolean;
+  /** The person's own member number in that school (member-numbers.sql). */
+  memberNumber?: string | null;
 }
 
 export interface MySchoolsResponse {

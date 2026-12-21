@@ -4,6 +4,7 @@ import { memberIdsWithRole } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { createInvitation, linkOrInviteParents } from "./invitations";
 import { schoolRolesOf } from "../lib/tenant";
+import { memberNumberKey, usersByMemberNumbers } from "../lib/memberNumbers";
 import { logPlatformAction } from "../lib/auditLog";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import {
@@ -132,7 +133,7 @@ interface StudentRowResult {
 }
 
 interface PendingInvite { id: string; role: string; email: string; email_status?: string | null; parent_emails?: unknown; course_ids?: unknown; program_id?: string | null }
-interface FoundProfile { id: string; email: string | null; school_id: string | null; role: string | null; unique_student_id: string | null }
+interface FoundProfile { id: string; email: string | null; school_id: string | null; role: string | null }
 
 /** Students of this school among the given profiles (active school or a student membership). */
 async function studentsOfSchool(schoolId: string, profiles: FoundProfile[]): Promise<Set<string>> {
@@ -140,14 +141,32 @@ async function studentsOfSchool(schoolId: string, profiles: FoundProfile[]): Pro
   return new Set(profiles.filter((p) => roles.get(p.id) === "student").map((p) => p.id));
 }
 
-async function profilesBy(column: "email" | "unique_student_id", values: string[]): Promise<FoundProfile[]> {
+async function profilesBy(column: "email" | "id", values: string[]): Promise<FoundProfile[]> {
   const out: FoundProfile[] = [];
   for (let i = 0; i < values.length; i += 200) {
     const { data } = await supabaseAdmin
       .from("profiles")
-      .select("id, email, school_id, role, unique_student_id")
+      .select("id, email, school_id, role")
       .in(column, values.slice(i, i + 200));
     out.push(...((data ?? []) as FoundProfile[]));
+  }
+  return out;
+}
+
+/**
+ * The people whose member number IN THIS SCHOOL is one of `values`
+ * (member-numbers.sql), keyed by memberNumberKey(): the T-/S- prefix and
+ * letter case don't matter, and another school's numbers never match. It
+ * used to match the account's single ID, which carried the letters of
+ * whichever school the person had switched to last.
+ */
+async function profilesByNumberHere(schoolId: string, values: string[]): Promise<Map<string, FoundProfile>> {
+  const ids = await usersByMemberNumbers(schoolId, values);
+  const byId = new Map((await profilesBy("id", Array.from(new Set(ids.values())))).map((p) => [p.id, p]));
+  const out = new Map<string, FoundProfile>();
+  for (const [k, id] of ids) {
+    const p = byId.get(id);
+    if (p) out.set(k, p);
   }
   return out;
 }
@@ -184,13 +203,13 @@ async function validateStudents(schoolId: string, rows: Record<string, unknown>[
 
   const emails = Array.from(new Set(rows.map((r) => key(s(r.email, 320))).filter((e) => EMAIL_RX.test(e))));
   const sids = Array.from(new Set(rows.map((r) => s(r.studentId ?? r.student_id, 64)).filter(Boolean)));
-  const [byEmailList, bySidList, pendingInvites] = await Promise.all([
+  const [byEmailList, bySid, pendingInvites] = await Promise.all([
     profilesBy("email", emails),
-    profilesBy("unique_student_id", sids),
+    profilesByNumberHere(schoolId, sids),
     pendingInvitesBy(schoolId, emails, true),
   ]);
+  const bySidList = Array.from(bySid.values());
   const byEmail = new Map(byEmailList.filter((p) => p.email).map((p) => [key(p.email as string), p]));
-  const bySid = new Map(bySidList.filter((p) => p.unique_student_id).map((p) => [String(p.unique_student_id).toLowerCase(), p]));
   const students = await studentsOfSchool(schoolId, [...byEmailList, ...bySidList]);
   // Everyone already in this school, with their role here (they may be working in another of their schools right now).
   const rolesHere = await schoolRolesOf(byEmailList.map((m) => m.id), schoolId);
@@ -220,7 +239,7 @@ async function validateStudents(schoolId: string, rows: Record<string, unknown>[
     let profileId: string | null = null;
 
     // An existing student, found by their student ID and/or email.
-    const sidProfile = studentId ? bySid.get(studentId.toLowerCase()) : undefined;
+    const sidProfile = studentId ? bySid.get(memberNumberKey(studentId)) : undefined;
     if (studentId && (!sidProfile || !students.has(sidProfile.id))) {
       iss.error("unknown_student_id", `No student with ID ${studentId} in your school`, { id: studentId });
     }
@@ -417,14 +436,15 @@ async function validatePriorGrades(schoolId: string, rows: Record<string, unknow
   const refs = rows.map(ref);
   const emails = Array.from(new Set(refs.map((x) => x.email).filter((e) => EMAIL_RX.test(e))));
   const sids = Array.from(new Set(refs.map((x) => x.sid).filter(Boolean)));
-  const [byEmailList, bySidList, pending] = await Promise.all([
+  const [byEmailList, bySidHere, pending] = await Promise.all([
     profilesBy("email", emails),
-    profilesBy("unique_student_id", sids),
+    profilesByNumberHere(schoolId, sids),
     pendingInvitesBy(schoolId, emails, false),
   ]);
+  const bySidList = Array.from(bySidHere.values());
   const students = await studentsOfSchool(schoolId, [...byEmailList, ...bySidList]);
   const byEmail = new Map(byEmailList.filter((p) => p.email && students.has(p.id)).map((p) => [key(p.email as string), p]));
-  const bySid = new Map(bySidList.filter((p) => p.unique_student_id && students.has(p.id)).map((p) => [String(p.unique_student_id).toLowerCase(), p]));
+  const bySid = new Map(Array.from(bySidHere).filter(([, p]) => students.has(p.id)));
   const names = new Map<string, string>();
   const ids = Array.from(new Set([...byEmail.values(), ...bySid.values()].map((p) => p.id)));
   for (let i = 0; i < ids.length; i += 200) {
@@ -459,7 +479,7 @@ async function validatePriorGrades(schoolId: string, rows: Record<string, unknow
     if (!who.email && !who.sid) iss.error("student_required", "Student email or student ID is required");
     else if (who.email && !EMAIL_RX.test(who.email)) iss.error("bad_email", `"${who.email}" is not a valid email`, { email: who.email });
     else {
-      const bySidHit = who.sid ? bySid.get(who.sid.toLowerCase()) : undefined;
+      const bySidHit = who.sid ? bySid.get(memberNumberKey(who.sid)) : undefined;
       const byEmailHit = who.email ? byEmail.get(who.email) : undefined;
       if (bySidHit && byEmailHit && bySidHit.id !== byEmailHit.id) iss.error("id_email_mismatch", `Student ID ${who.sid} belongs to a different email`, { id: who.sid });
       else if (bySidHit || byEmailHit) {

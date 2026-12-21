@@ -371,6 +371,38 @@ await check("console ?section= link: a supervisor with the default permission ne
   expect(/user/i.test(mixed.current ?? ""), `super admin with two sections lands on ${mixed.current}`);
 });
 
+await check("profile, Your schools: a teacher of Alpha who is a student of Beta sees both schools with their role and number there (390px and 1280px, five languages)", async () => {
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("tA")}', '${u("sB")}', 'student') on conflict do nothing`);
+  const want = sql(`select string_agg(member_number, ',' order by member_number) from school_member_numbers where user_id = '${u("tA")}'`).trim().split(",");
+  expect(want.length === 2 && want.some((n) => /^T-AL-\d{8}$/.test(n)) && want.some((n) => /^BE-\d{8}$/.test(n)), `numbers: ${want.join(" ")}`);
+  for (const dev of ["iPhone 13", "Desktop"]) {
+    for (const lang of ["en", "pt", "fr", "es", "sw"]) {
+      const c = await newContext(dev, { lang });
+      await signInScript(c, "tA");
+      const page = await newPage(c);
+      await page.goto(BASE + "/profile", { waitUntil: "load" });
+      await settle(page, 900);
+      const card = page.getByTestId("profile-your-schools");
+      await card.waitFor({ timeout: 10000 });
+      await card.scrollIntoViewIfNeeded();
+      const rows = await page.getByTestId("profile-school-row").evaluateAll((els) => els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { text: e.innerText, right: r.right, width: window.innerWidth };
+      }));
+      expect(rows.length === 2, `${dev} ${lang}: ${rows.length} school rows`);
+      for (const n of want) expect(rows.some((r) => r.text.includes(n)), `${dev} ${lang}: number ${n} not shown: ${JSON.stringify(rows)}`);
+      expect(rows.some((r) => r.text.includes("Alpha")) && rows.some((r) => r.text.includes("Beta")), `${dev} ${lang}: school names`);
+      expect(rows.every((r) => r.right <= r.width + 1), `${dev} ${lang}: a row runs off the screen ${JSON.stringify(rows.map((r) => [r.right, r.width]))}`);
+      if (lang === "en" || lang === "sw") await page.screenshot({ path: path.join(SHOTS, `your-schools-${dev.replace(/\W+/g, "")}-${lang}.png`), fullPage: true });
+      // The dock's tab is 12px wide on purpose, with a 40px touch area drawn by
+      // ::after (FloatingDock.tsx); the audit measures the element box, so skip it.
+      await page.evaluate(() => document.querySelector("[data-testid=dock-tab]")?.setAttribute("aria-hidden", "true"));
+      await audit(page, c, `profile ${dev} ${lang}`, { phone: dev !== "Desktop" });
+      await c.close();
+    }
+  }
+});
+
 await browser.close();
 preview.kill();
 const failed = ctx.finish();

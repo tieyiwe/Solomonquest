@@ -20,6 +20,7 @@ import { logger } from "../lib/logger";
 import { schoolRoleOf, type SchoolRole } from "../lib/tenant";
 import { loadArchivedCourseGrades } from "../lib/archivedGrades";
 import { loadPriorGrades, priorGpaPoints, summarizeTranscript } from "../lib/priorGrades";
+import { memberNumberOf } from "../lib/memberNumbers";
 import {
   SHARE_LABEL_MAX,
   SHARE_MAX_ACTIVE,
@@ -259,12 +260,12 @@ router.delete("/transcripts/shares/:id", requireAuth, async (req: AuthenticatedR
  * exactly what that admin sees (GET /transcript/:id) — otherwise an admin
  * could read a student's grades from another school through a share code.
  */
-async function buildSharedTranscript(studentId: string, scopeSchoolId: string | null = null) {
+async function buildSharedTranscript(studentId: string, scopeSchoolId: string | null = null, recordSchoolId: string | null = null) {
   const inScope = (schoolId: unknown) => scopeSchoolId === null || schoolId === scopeSchoolId;
   const [{ data: profile }, { data: rows }] = await Promise.all([
     supabaseAdmin
       .from("profiles")
-      .select("id, first_name, last_name, unique_student_id, school_id")
+      .select("id, first_name, last_name, school_id")
       .eq("id", studentId)
       .maybeSingle(),
     // Same course source as the student's own transcript page
@@ -274,10 +275,16 @@ async function buildSharedTranscript(studentId: string, scopeSchoolId: string | 
   ]);
   if (!profile) return null;
 
-  const schoolOfRecord = scopeSchoolId ?? (profile.school_id as string | null);
-  const { data: school } = schoolOfRecord
-    ? await supabaseAdmin.from("schools").select("name").eq("id", schoolOfRecord).maybeSingle()
-    : { data: null };
+  // The school the transcript is issued by: the one the share was made in
+  // (not wherever the student is working right now), and the student's
+  // number there (member-numbers.sql), never another school's.
+  const schoolOfRecord = scopeSchoolId ?? recordSchoolId ?? (profile.school_id as string | null);
+  const [{ data: school }, memberNumber] = await Promise.all([
+    schoolOfRecord
+      ? supabaseAdmin.from("schools").select("name").eq("id", schoolOfRecord).maybeSingle()
+      : Promise.resolve({ data: null }),
+    memberNumberOf(studentId, schoolOfRecord),
+  ]);
 
   const lastGradedByCourse = new Map<string, string | null>();
   for (const r of (rows ?? []) as { course_id: string | null; graded_at: string | null }[]) {
@@ -375,7 +382,7 @@ async function buildSharedTranscript(studentId: string, scopeSchoolId: string | 
   return {
     student: {
       name: [profile.first_name, profile.last_name].filter(Boolean).join(" ") || "Student",
-      studentId: (profile.unique_student_id as string | null) ?? null,
+      studentId: memberNumber,
     },
     school: { name: (school?.name as string | null) ?? null },
     courses: courses.map(({ gpaPoints, ...c }) => (gpaPoints === undefined ? c : { ...c, gpaPoints })),
@@ -432,7 +439,8 @@ router.post("/transcripts/verify", async (req, res): Promise<void> => {
   const transcript = await buildSharedTranscript(
     share.student_id as string,
     // No school on record: a school id that matches nothing.
-    ownShare ? null : ((share.school_id as string | null) ?? "00000000-0000-0000-0000-000000000000")
+    ownShare ? null : ((share.school_id as string | null) ?? "00000000-0000-0000-0000-000000000000"),
+    (share.school_id as string | null) ?? null
   );
   if (!transcript) {
     res.status(404).json({ error: NOT_FOUND });

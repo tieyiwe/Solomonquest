@@ -1680,7 +1680,7 @@
     "archivedInvitations": "Archived invitations.",
     "backToDashboard": "Back to Dashboard",
     "bulkFailed": "Bulk import failed",
-    "bulkHelp": "CSV with columns <c>email</c>, <c>role</c> (teacher/staff/student/parent, defaults to student — mix roles freely in one file), <c>program</c> (program name, required for student rows), and <c>student</c> (the student's unique ID or full name, required for parent rows). Everyone gets an invite email, same as inviting one at a time.",
+    "bulkHelp": "CSV with columns <c>email</c>, <c>role</c> (teacher/staff/student/parent, defaults to student — mix roles freely in one file), <c>program</c> (program name, required for student rows), and <c>student</c> (the student's number in your school, or their full name, required for parent rows). Everyone gets an invite email, same as inviting one at a time.",
     "bulkTitle": "Bulk Import Roster",
     "changeRoleFor": "Change role for {{name}}",
     "colAcceptedExpires": "Accepted / Expires",

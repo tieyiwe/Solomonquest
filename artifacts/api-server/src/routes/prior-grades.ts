@@ -20,6 +20,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logPlatformAction } from "../lib/auditLog";
 import { toCsvCell } from "../lib/tuitionLedgerCore";
+import { memberNumbersIn } from "../lib/memberNumbers";
 import {
   PRIOR_COLUMNS,
   checkPriorFields,
@@ -243,12 +244,14 @@ router.get("/prior-grades/export", requireAuth, async (req: AuthenticatedRequest
   const grades = rows.map(toPriorGrade);
   const ids = Array.from(new Set(grades.map((g) => g.studentId).filter((v): v is string => !!v)));
   const people = new Map<string, { email: string | null; sid: string | null; name: string }>();
+  // Each student's number in THIS school (member-numbers.sql), as bulk import reads it back.
+  const numbers = await memberNumbersIn(schoolId, ids);
   for (let i = 0; i < ids.length; i += 200) {
-    const { data } = await supabaseAdmin.from("profiles").select("id, email, unique_student_id, first_name, last_name").in("id", ids.slice(i, i + 200));
+    const { data } = await supabaseAdmin.from("profiles").select("id, email, first_name, last_name").in("id", ids.slice(i, i + 200));
     for (const p of data ?? []) {
       people.set(p.id as string, {
         email: (p.email as string | null) ?? null,
-        sid: (p.unique_student_id as string | null) ?? null,
+        sid: numbers.get(p.id as string) ?? null,
         name: [p.first_name, p.last_name].filter(Boolean).join(" "),
       });
     }

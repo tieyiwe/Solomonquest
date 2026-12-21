@@ -11,6 +11,7 @@ import { logPlatformAction } from "../lib/auditLog";
 import { removeMembership, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { otherSchoolsOf, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
+import { memberNumberOf, memberNumbersIn, usersWithMemberNumberLike } from "../lib/memberNumbers";
 import { isWebUrl } from "../lib/safeUrl";
 
 const router: IRouter = Router();
@@ -66,6 +67,11 @@ router.get("/users", requireAuth, async (req: AuthenticatedRequest, res): Promis
       profiles.push({ ...mapProfile(p, p.email as string | null), schoolId: req.schoolId, role: roleOf.get(p.id as string) ?? null, activeElsewhere: true } as ReturnType<typeof mapProfile>);
     }
   }
+
+  // Each person's number in THIS school (member-numbers.sql), never the one
+  // their account carries from whichever school they switched to last.
+  const numbers = await memberNumbersIn(req.schoolId, profiles.map((p) => p.id as string));
+  for (const p of profiles) p.uniqueStudentId = numbers.get(p.id as string) ?? null;
 
   res.json(profiles);
 });
@@ -311,58 +317,84 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   res.json({ success: true });
 });
 
-// GET /users/search - search users by name, email, or student ID
-// Scoped to requester's school; all authenticated users can search within their school
+// GET /users/search - search users by name, internal email or member number.
+// A school's members only (by membership: someone working in another of
+// their schools right now is still found here), each with their role and
+// member number HERE, never another school's. A super admin searches the
+// whole platform (or one school with ?school_id=).
 router.get("/users/search", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const queryParam = (req.query.query as string | undefined)?.trim();
-
-  // Always scope search to caller's school
-  let dbQuery = supabaseAdmin
-    .from("profiles")
-    .select("id, first_name, last_name, unique_student_id, internal_email, avatar_url, role");
-
-  if (req.userRole === "super_admin") {
-    const school_id = req.query.school_id as string | undefined;
-    if (school_id) {
-      dbQuery = dbQuery.eq("school_id", school_id);
-    }
-  } else {
-    if (!req.schoolId) {
-      res.status(403).json({ error: "Not associated with a school" });
-      return;
-    }
-    dbQuery = dbQuery.eq("school_id", req.schoolId);
+  // PostgREST's .or() filter string treats ',', '(', ')', and '.' as
+  // syntax (condition separators / grouping / operator delimiters) —
+  // stripping only quotes left those free for a search value to inject
+  // extra OR conditions or alter filter grouping. Strip anything that
+  // isn't a normal search character.
+  const q = queryParam ? queryParam.replace(/[^\p{L}\p{N}\s@._-]/gu, "").slice(0, 100) : "";
+  const limit = q ? 20 : 50;
+  const isSuper = req.userRole === "super_admin";
+  const superSchool = isSuper && typeof req.query.school_id === "string" && /^[0-9a-f-]{36}$/i.test(req.query.school_id) ? req.query.school_id : null;
+  if (!isSuper && !req.schoolId) {
+    res.status(403).json({ error: "Not associated with a school" });
+    return;
   }
+  const schoolId = isSuper ? superSchool : req.schoolId!;
 
-  if (req.userId) {
-    dbQuery = dbQuery.neq("id", req.userId);
-  }
+  type Row = { id: string; first_name: string | null; last_name: string | null; internal_email: string | null; avatar_url: string | null; role: string | null; school_id?: string | null };
+  const base = (cols: string) => {
+    let query = supabaseAdmin.from("profiles").select(cols);
+    if (schoolId) query = query.eq("school_memberships.school_id", schoolId);
+    if (req.userId) query = query.neq("id", req.userId);
+    return query;
+  };
+  // Members of the school with their role there (an inner embed: only people
+  // with a membership row for it); a super admin without a school: everyone.
+  const cols = schoolId
+    ? "id, first_name, last_name, internal_email, avatar_url, school_memberships!inner(role, school_id)"
+    : "id, first_name, last_name, internal_email, avatar_url, role, school_id";
+  const toRow = (p: Record<string, unknown>): Row => {
+    const m = Array.isArray(p.school_memberships) ? (p.school_memberships[0] as { role?: string } | undefined) : (p.school_memberships as { role?: string } | undefined);
+    return {
+      id: p.id as string,
+      first_name: (p.first_name as string | null) ?? null,
+      last_name: (p.last_name as string | null) ?? null,
+      internal_email: (p.internal_email as string | null) ?? null,
+      avatar_url: (p.avatar_url as string | null) ?? null,
+      role: schoolId ? (m?.role ?? null) : ((p.role as string | null) ?? null),
+      school_id: schoolId ?? ((p.school_id as string | null) ?? null),
+    };
+  };
 
-  // No query yet: return everyone in the school, alphabetical by first name,
-  // so the UI can show a browsable directory before the user types anything.
-  if (queryParam) {
-    // PostgREST's .or() filter string treats ',', '(', ')', and '.' as
-    // syntax (condition separators / grouping / operator delimiters) —
-    // stripping only quotes left those free for a search value to inject
-    // extra OR conditions or alter filter grouping. Strip anything that
-    // isn't a normal search character.
-    const q = queryParam.replace(/[^\p{L}\p{N}\s@._-]/gu, "").slice(0, 100);
-    dbQuery = dbQuery.or(
-      `unique_student_id.ilike.%${q}%,first_name.ilike.%${q}%,last_name.ilike.%${q}%,internal_email.ilike.%${q}%`
-    );
-  }
-
-  const { data, error } = await dbQuery
-    .order("first_name", { ascending: true })
-    .order("last_name", { ascending: true })
-    .limit(queryParam ? 20 : 50);
-
+  let byName = base(cols);
+  if (q) byName = byName.or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,internal_email.ilike.%${q}%`);
+  const { data, error } = await byName.order("first_name", { ascending: true }).order("last_name", { ascending: true }).limit(limit);
   if (error) {
     res.status(500).json({ error: "Search failed" });
     return;
   }
+  const rows = ((data ?? []) as unknown as Record<string, unknown>[]).map(toRow);
 
-  res.json(data ?? []);
+  // By member number: this school's numbers only (a super admin needs a school for it).
+  if (q && schoolId) {
+    const seen = new Set(rows.map((r) => r.id));
+    const ids = (await usersWithMemberNumberLike(schoolId, q, limit)).filter((id) => !seen.has(id) && id !== req.userId);
+    if (ids.length > 0) {
+      const { data: more } = await base(cols).in("id", ids);
+      rows.push(...((more ?? []) as unknown as Record<string, unknown>[]).map(toRow));
+    }
+  }
+  rows.sort((a, b) => (a.first_name ?? "").localeCompare(b.first_name ?? "") || (a.last_name ?? "").localeCompare(b.last_name ?? ""));
+  const shown = rows.slice(0, limit);
+
+  // The number in the school searched (a super admin without one: each person's active school).
+  const numbers = new Map<string, string>();
+  if (schoolId) {
+    for (const [k, v] of await memberNumbersIn(schoolId, shown.map((r) => r.id))) numbers.set(k, v);
+  } else {
+    const bySchool = new Map<string, string[]>();
+    for (const r of shown) if (r.school_id) bySchool.set(r.school_id, [...(bySchool.get(r.school_id) ?? []), r.id]);
+    for (const [sid, ids] of bySchool) for (const [k, v] of await memberNumbersIn(sid, ids)) numbers.set(k, v);
+  }
+  res.json(shown.map(({ school_id: _s, ...r }) => ({ ...r, unique_student_id: numbers.get(r.id) ?? null })));
 });
 
 // POST /users/me/avatar - update current user's avatar
@@ -409,7 +441,7 @@ router.post("/users/me/avatar", requireAuth, async (req: AuthenticatedRequest, r
     return;
   }
 
-  res.json(mapProfile(data, data.email as string | null));
+  res.json({ ...mapProfile(data, data.email as string | null), uniqueStudentId: await memberNumberOf(req.userId, req.schoolId) });
 });
 
 // Get single user — must be same school (or self), unless super_admin
@@ -445,6 +477,8 @@ router.get("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): Pr
   }
   const mapped = mapProfile(data, data.email as string | null);
   if (roleHere && mapped.schoolId !== req.schoolId) Object.assign(mapped, { schoolId: req.schoolId, role: roleHere, activeElsewhere: true });
+  // Their number in the school asking (a super admin: the person's active school).
+  mapped.uniqueStudentId = await memberNumberOf(id, req.userRole === "super_admin" ? (data.school_id as string | null) : req.schoolId);
 
   // Phone is personal contact info: only the user themselves and their
   // school's admins get it back (any same-school user can read this route).
@@ -566,7 +600,7 @@ router.get("/users/:id/detail", requireAuth, async (req: AuthenticatedRequest, r
     lastName: student.last_name,
     avatarUrl: student.avatar_url,
     bio: student.bio,
-    uniqueStudentId: student.unique_student_id,
+    uniqueStudentId: await memberNumberOf(id, isSuper ? (student.school_id as string | null) : req.schoolId),
     enrolledSince: earliestEnrolledAt ?? student.created_at ?? null,
   };
 
@@ -679,7 +713,7 @@ router.get("/users/:id/teacher-detail", requireAuth, async (req: AuthenticatedRe
     lastName: teacher.last_name,
     avatarUrl: teacher.avatar_url,
     bio: teacher.bio,
-    uniqueStudentId: teacher.unique_student_id,
+    uniqueStudentId: await memberNumberOf(id, isSuper ? (teacher.school_id as string | null) : req.schoolId),
     joinedSince: teacher.created_at ?? null,
     email: teacher.email ?? null,
     phone: teacher.phone ?? null,
@@ -772,7 +806,7 @@ router.patch("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): 
     return;
   }
 
-  res.json({ ...mapProfile(data, data.email as string | null), phone: (data.phone as string | null) ?? null });
+  res.json({ ...mapProfile(data, data.email as string | null), uniqueStudentId: await memberNumberOf(id, req.userRole === "super_admin" ? (data.school_id as string | null) : req.schoolId), phone: (data.phone as string | null) ?? null });
 });
 
 // Update user role — admin/super_admin only, same-school constraint for admin
@@ -882,7 +916,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
         metadata: { newRole: role, oldRole: membershipHere.role, schoolId: req.schoolId, activeElsewhere: true },
       });
       if (membershipHere.role !== role) notifyRoleChanged(id, req.schoolId!, role);
-      res.json({ ...mapProfile(targetProfile, targetProfile.email as string | null), schoolId: req.schoolId, role });
+      res.json({ ...mapProfile(targetProfile, targetProfile.email as string | null), schoolId: req.schoolId, role, uniqueStudentId: await memberNumberOf(id, req.schoolId) });
       return;
     }
   }
@@ -915,7 +949,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
     metadata: { newRole: role },
   });
 
-  res.json(mapProfile(data, data.email as string | null));
+  res.json({ ...mapProfile(data, data.email as string | null), uniqueStudentId: await memberNumberOf(id, data.school_id as string | null) });
 });
 
 function mapProfile(p: Record<string, unknown>, email?: string | null) {
@@ -929,7 +963,9 @@ function mapProfile(p: Record<string, unknown>, email?: string | null) {
     bio: p.bio,
     email: email ?? null,
     internalEmail: p.internal_email ?? null,
-    uniqueStudentId: p.unique_student_id ?? null,
+    // The school's member number is added by the caller (memberNumbersIn):
+    // profiles.unique_student_id is the account's old single ID, never shown.
+    uniqueStudentId: null as string | null,
     testModeEnabled: p.test_mode_enabled ?? false,
     testModeAdminAccess: p.test_mode_admin_access ?? false,
   };
