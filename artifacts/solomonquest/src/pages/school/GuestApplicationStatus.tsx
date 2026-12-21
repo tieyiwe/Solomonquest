@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { Link, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PublicLayout } from "@/components/layout/PublicLayout";
@@ -127,7 +128,7 @@ export default function GuestApplicationStatus() {
         window.location.href = r.body.url;
         return;
       }
-      toast.error(r.body.code === "card_unavailable" ? t("schoolSite.guestStatus.cardUnavailable") : r.body.error || t("schoolSite.status.openFailedRetry"));
+      toast.error(r.body.code === "card_unavailable" ? t("schoolSite.guestStatus.cardUnavailable") : paymentCodeMessage((r.body as { code?: string }).code) ?? (r.body.error || t("schoolSite.status.openFailedRetry")));
     } catch {
       toast.error(t("schoolSite.status.openFailed"));
     } finally {

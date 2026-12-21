@@ -53,6 +53,7 @@ import { CardPaymentsCard } from "@/components/accounting/PaymentOptions";
 import { useAuth } from "@/contexts/AuthContext";
 import { getLocale, t } from "@/i18n";
 import { formatMoneyCents } from "@/i18n/format";
+import { CURRENCIES } from "@/lib/admissions";
 
 async function apiFetch(path: string, options: RequestInit = {}) {
   const {
@@ -83,14 +84,15 @@ async function apiDownload(path: string, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-function money(cents: number): string {
-  if (getLocale() !== "en") return formatMoneyCents(cents, "usd");
+/** An amount in its own currency (the P&L is one per currency, never added across them). */
+function money(cents: number, currency = "usd"): string {
+  if (getLocale() !== "en" || currency.toLowerCase() !== "usd") return formatMoneyCents(cents, currency);
   return `$${(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-interface Summary {
-  from: string;
-  to: string;
+/** One currency's P&L (GET /accounting/summary `currencies`). */
+interface CurrencySummary {
+  currency?: string;
   revenueCents: number;
   expensesCents: number;
   netCents: number;
@@ -105,11 +107,19 @@ interface Summary {
   monthly: { month: string; revenueCents: number; expensesCents: number; netCents: number }[];
 }
 
+interface Summary extends CurrencySummary {
+  from: string;
+  to: string;
+  /** One P&L per currency (newer servers); older ones send only the top-level figures. */
+  currencies?: CurrencySummary[];
+}
+
 interface Expense {
   id: string;
   category: string;
   description: string;
   amountCents: number;
+  currency?: string;
   expenseDate: string;
   createdByName: string | null;
   createdAt: string;
@@ -164,7 +174,7 @@ export default function AdminAccounting() {
   const [expensesLoading, setExpensesLoading] = useState(true);
   const [expenseDialogOpen, setExpenseDialogOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
-  const [expenseForm, setExpenseForm] = useState({ category: "other", description: "", amount: "", date: new Date().toISOString().slice(0, 10) });
+  const [expenseForm, setExpenseForm] = useState({ category: "other", description: "", amount: "", currency: "usd", date: new Date().toISOString().slice(0, 10) });
   const [savingExpense, setSavingExpense] = useState(false);
 
   const fetchSummary = useCallback(async () => {
@@ -195,13 +205,14 @@ export default function AdminAccounting() {
 
   function openNewExpense() {
     setEditingExpense(null);
-    setExpenseForm({ category: "other", description: "", amount: "", date: new Date().toISOString().slice(0, 10) });
+    // The school's main currency (the P&L's first) unless the admin picks another.
+    setExpenseForm({ category: "other", description: "", amount: "", currency: (summary?.currency || "usd").toLowerCase(), date: new Date().toISOString().slice(0, 10) });
     setExpenseDialogOpen(true);
   }
 
   function openEditExpense(e: Expense) {
     setEditingExpense(e);
-    setExpenseForm({ category: e.category, description: e.description, amount: (e.amountCents / 100).toFixed(2), date: e.expenseDate });
+    setExpenseForm({ category: e.category, description: e.description, amount: (e.amountCents / 100).toFixed(2), currency: (e.currency || "usd").toLowerCase(), date: e.expenseDate });
     setExpenseDialogOpen(true);
   }
 
@@ -219,6 +230,7 @@ export default function AdminAccounting() {
           category: expenseForm.category,
           description: expenseForm.description,
           amountCents,
+          currency: expenseForm.currency,
           expenseDate: expenseForm.date,
         }),
       });
@@ -319,41 +331,45 @@ export default function AdminAccounting() {
                 <Skeleton className="h-28" />
               </div>
             ) : summary ? (
-              <>
+              (summary.currencies?.length ? summary.currencies : [summary]).map((pl, i, all) => {
+                const cur = (pl.currency || "usd").toLowerCase();
+                return (
+              <section key={cur} className="space-y-4" data-testid={`pl-${cur}`} aria-label={all.length > 1 ? t("accounting.page.inCurrency", { currency: cur.toUpperCase() }) : undefined}>
+                {all.length > 1 && <h2 className="text-lg font-semibold pt-2" data-testid="pl-currency-heading">{t("accounting.page.inCurrency", { currency: cur.toUpperCase() })}</h2>}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <Card>
                     <CardContent className="pt-6">
                       <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
                         <TrendingUp className="h-4 w-4 text-success" /> {t("accounting.page.tuitionRevenue")}
                       </div>
-                      <div className="sq-numeral text-[2.2rem] text-foreground" data-testid="pl-revenue">{money(summary.revenueCents)}</div>
-                      {summary.revenueByCategory && summary.revenueByCategory.some((c) => c.amountCents > 0) && (
+                      <div className="sq-numeral text-[2.2rem] text-foreground" data-testid="pl-revenue">{money(pl.revenueCents, cur)}</div>
+                      {pl.revenueByCategory && pl.revenueByCategory.some((c) => c.amountCents > 0) && (
                         <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground" data-testid="revenue-by-category">
-                          {summary.revenueByCategory.map((c) => (
+                          {pl.revenueByCategory.map((c) => (
                             <li key={c.category} className="flex justify-between gap-2">
                               <span>{revenueCategoryLabel(c.category)}</span>
-                              <span className="tabular-nums">{money(c.amountCents)}</span>
+                              <span className="tabular-nums">{money(c.amountCents, cur)}</span>
                             </li>
                           ))}
                         </ul>
                       )}
-                      {summary.revenueByMethod && summary.revenueByMethod.length > 0 && (
+                      {pl.revenueByMethod && pl.revenueByMethod.length > 0 && (
                         <ul className="mt-2 space-y-0.5 border-t border-border/60 pt-2 text-xs text-muted-foreground" data-testid="revenue-by-method" aria-label={t("zelle.revenueByMethod")}>
-                          {summary.revenueByMethod.map((m) => (
+                          {pl.revenueByMethod.map((m) => (
                             <li key={m.method} className="flex justify-between gap-2">
                               <span>{methodLabel(m.method)}</span>
-                              <span className="tabular-nums">{money(m.amountCents)}</span>
+                              <span className="tabular-nums">{money(m.amountCents, cur)}</span>
                             </li>
                           ))}
                         </ul>
                       )}
-                      {(summary.refundsCents ?? 0) > 0 && (
+                      {(pl.refundsCents ?? 0) > 0 && (
                         <p className="text-xs text-muted-foreground mt-1">
-                          {t("accounting.page.tuitionNet", { collected: money(summary.tuitionCollectedCents ?? summary.revenueCents), refunded: money(summary.refundsCents ?? 0) })}
+                          {t("accounting.page.tuitionNet", { collected: money(pl.tuitionCollectedCents ?? pl.revenueCents, cur), refunded: money(pl.refundsCents ?? 0, cur) })}
                         </p>
                       )}
-                      {(summary.discountsCents ?? 0) > 0 && (
-                        <p className="text-xs text-muted-foreground">{t("accounting.page.discountsNote", { amount: money(summary.discountsCents ?? 0) })}</p>
+                      {(pl.discountsCents ?? 0) > 0 && (
+                        <p className="text-xs text-muted-foreground">{t("accounting.page.discountsNote", { amount: money(pl.discountsCents ?? 0, cur) })}</p>
                       )}
                     </CardContent>
                   </Card>
@@ -362,7 +378,7 @@ export default function AdminAccounting() {
                       <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
                         <TrendingDown className="h-4 w-4 text-destructive" /> {t("accounting.page.expenses")}
                       </div>
-                      <div className="sq-numeral text-[2.2rem] text-foreground">{money(summary.expensesCents)}</div>
+                      <div className="sq-numeral text-[2.2rem] text-foreground">{money(pl.expensesCents, cur)}</div>
                     </CardContent>
                   </Card>
                   <Card>
@@ -370,7 +386,7 @@ export default function AdminAccounting() {
                       <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
                         <DollarSign className="h-4 w-4 text-primary" /> {t("accounting.page.net")}
                       </div>
-                      <div className={`sq-numeral text-[2.2rem] ${summary.netCents >= 0 ? "text-success" : "text-destructive"}`}>{money(summary.netCents)}</div>
+                      <div className={`sq-numeral text-[2.2rem] ${pl.netCents >= 0 ? "text-success" : "text-destructive"}`}>{money(pl.netCents, cur)}</div>
                     </CardContent>
                   </Card>
                 </div>
@@ -380,22 +396,22 @@ export default function AdminAccounting() {
                     <CardTitle className="text-base">{t("accounting.page.monthlyTrend")}</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    {summary.monthly.length === 0 ? (
+                    {pl.monthly.length === 0 ? (
                       <p className="text-sm text-muted-foreground">{t("accounting.page.noActivity")}</p>
                     ) : (
                       <div className="space-y-2">
-                        {summary.monthly.map((m) => {
-                          const max = Math.max(...summary.monthly.map((x) => Math.max(x.revenueCents, x.expensesCents)), 1);
+                        {pl.monthly.map((m) => {
+                          const max = Math.max(...pl.monthly.map((x) => Math.max(x.revenueCents, x.expensesCents)), 1);
                           return (
                             <div key={m.month} className="grid grid-cols-[80px_1fr_1fr] items-center gap-3 text-xs">
                               <span className="text-muted-foreground">{m.month}</span>
                               <div className="flex items-center gap-2">
                                 <div className="h-2 rounded-full bg-success" style={{ width: `${(m.revenueCents / max) * 100}%`, minWidth: m.revenueCents ? "4px" : 0 }} />
-                                <span className="text-success tabular-nums">{money(m.revenueCents)}</span>
+                                <span className="text-success tabular-nums">{money(m.revenueCents, cur)}</span>
                               </div>
                               <div className="flex items-center gap-2">
                                 <div className="h-2 rounded-full bg-destructive" style={{ width: `${(m.expensesCents / max) * 100}%`, minWidth: m.expensesCents ? "4px" : 0 }} />
-                                <span className="text-destructive tabular-nums">{money(m.expensesCents)}</span>
+                                <span className="text-destructive tabular-nums">{money(m.expensesCents, cur)}</span>
                               </div>
                             </div>
                           );
@@ -410,20 +426,22 @@ export default function AdminAccounting() {
                     <CardTitle className="text-base">{t("accounting.page.byCategory")}</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    {summary.expensesByCategory.length === 0 ? (
+                    {pl.expensesByCategory.length === 0 ? (
                       <p className="text-sm text-muted-foreground">{t("accounting.page.noExpensesRange")}</p>
                     ) : (
                       <div className="flex flex-wrap gap-2">
-                        {summary.expensesByCategory.map((c) => (
+                        {pl.expensesByCategory.map((c) => (
                           <Badge key={c.category} variant="outline" className="text-sm py-1">
-                            {categoryText(c.category)}: {money(c.amountCents)}
+                            {categoryText(c.category)}: {money(c.amountCents, cur)}
                           </Badge>
                         ))}
                       </div>
                     )}
                   </CardContent>
                 </Card>
-              </>
+              </section>
+                );
+              })
             ) : null}
           </TabsContent>
 
@@ -461,7 +479,7 @@ export default function AdminAccounting() {
                             <Badge variant="outline">{categoryText(e.category)}</Badge>
                           </TableCell>
                           <TableCell>{e.description}</TableCell>
-                          <TableCell className="text-destructive font-medium text-right tabular-nums">{money(e.amountCents)}</TableCell>
+                          <TableCell className="text-destructive font-medium text-right tabular-nums">{money(e.amountCents, e.currency || "usd")}</TableCell>
                           <TableCell className="text-muted-foreground text-sm">{e.createdByName || "—"}</TableCell>
                           <TableCell className="text-right">
                             <Button aria-label={t("common.edit")} variant="ghost" size="icon" onClick={() => openEditExpense(e)}>
@@ -530,8 +548,17 @@ export default function AdminAccounting() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="adminaccounting-amount">{t("accounting.page.amountUsd")}</Label>
+                <Label htmlFor="adminaccounting-amount">{t("accounting.page.amount")}</Label>
                 <Input id="adminaccounting-amount" type="number" step="0.01" min="0" value={expenseForm.amount} onChange={(e) => setExpenseForm((f) => ({ ...f, amount: e.target.value }))} />
+              </div>
+              <div>
+                <Label htmlFor="adminaccounting-currency">{t("accounting.page.currency")}</Label>
+                <Select value={expenseForm.currency} onValueChange={(v) => setExpenseForm((f) => ({ ...f, currency: v }))}>
+                  <SelectTrigger id="adminaccounting-currency"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {CURRENCIES.map((c) => <SelectItem key={c} value={c}>{c.toUpperCase()}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
               <div>
                 <Label htmlFor="adminaccounting-date">{t("accounting.page.date")}</Label>

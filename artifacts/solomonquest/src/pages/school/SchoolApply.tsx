@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { SafeImage } from "@/components/common/SafeImage";
 import { useParams, Link, useLocation } from "wouter";
 import { useGetSchoolBySlug, type Course } from "@workspace/api-client-react";
@@ -164,7 +165,10 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
           body: JSON.stringify({ tuitionPlanId: plan.id, paymentMethod: methodByPlan[plan.id] ?? "full" }),
         });
-        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t("schoolSite.apply.tuition.startFailed"));
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(paymentCodeMessage(err.code) ?? (err.error || t("schoolSite.apply.tuition.startFailed")));
+        }
         const data = await res.json();
         paymentId = data.id;
 
@@ -193,6 +197,11 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
           window.location.href = url;
           return;
         }
+      } else {
+        // A payment already going through (a bank debit takes days): say so, never fall back to the test path.
+        const err = await checkoutRes.clone().json().catch(() => ({}));
+        const busy = paymentCodeMessage(err.code === "payment_pending" || err.code === "payment_processing" ? err.code : null);
+        if (busy) throw new Error(busy);
       }
 
       const payRes = await fetch(`/api/tuition-payments/${paymentId}/simulate-pay`, {

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { installmentProblem, paymentCodeMessage } from "@/lib/paymentErrors";
 import { Link } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { StudentDetailDialog } from "@/components/StudentDetailDialog";
@@ -213,6 +214,11 @@ function TuitionTab({ courseId, programId, programName }: { courseId: string; pr
       toast.error(t("accounting.fees.badInstallmentCount", { max: MAX_INSTALLMENTS }));
       return;
     }
+    const small = installmentProblem(Math.round(parseFloat(amount) * 100), { flexible, allowInstallments, count: installmentCount });
+    if (small) {
+      toast.error(small);
+      return;
+    }
     setSaving(true);
     try {
       const res = await apiFetch("/api/tuition-plans", {
@@ -227,7 +233,7 @@ function TuitionTab({ courseId, programId, programName }: { courseId: string; pr
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || t("admin.courses.tuitionFailed"));
+        throw new Error(paymentCodeMessage(err.code) ?? (err.error || t("admin.courses.tuitionFailed")));
       }
       const data = await res.json();
       setExistingPlanId(data.id);
@@ -289,6 +295,7 @@ function TuitionTab({ courseId, programId, programName }: { courseId: string; pr
           onCountChange={setInstallmentCount}
           dueDate={dueDate}
           onDueDateChange={setDueDate}
+          amountCents={Number.isFinite(parseFloat(amount)) ? Math.round(parseFloat(amount) * 100) : null}
         />
       )}
       <Button onClick={handleSave} disabled={saving} size="sm">
@@ -487,8 +494,9 @@ const toCentsOrNull = (v: string): number | null => {
 };
 
 /** The problem with a draft (translated), or null when it can be saved. */
-function pricingProblem(d: EnrollPricingDraft): string | null {
+function pricingProblem(d: EnrollPricingDraft, currency = "usd"): string | null {
   if (d.mode === "price" && !((toCentsOrNull(d.price) ?? 0) > 0)) return t("admin.courses.enrollPricing.needPrice");
+  if (d.mode === "price") return installmentProblem(toCentsOrNull(d.price), { flexible: false, allowInstallments: false, count: 1, currency });
   if (d.mode === "fee") {
     if (!((toCentsOrNull(d.fee) ?? 0) > 0)) return t("admin.courses.enrollPricing.needFee");
     if (toCentsOrNull(d.rest || "0") === null) return t("admin.courses.enrollPricing.needRest");
@@ -496,6 +504,8 @@ function pricingProblem(d: EnrollPricingDraft): string | null {
       const n = parseInt(d.count, 10);
       if (!Number.isInteger(n) || n < 2 || n > MAX_INSTALLMENTS) return t("accounting.fees.badInstallmentCount", { max: MAX_INSTALLMENTS });
     }
+    const small = installmentProblem(toCentsOrNull(d.rest || "0"), { flexible: d.installmentMode === "flexible", allowInstallments: true, count: d.count, currency });
+    if (small) return small;
   }
   return null;
 }
@@ -503,7 +513,10 @@ function pricingProblem(d: EnrollPricingDraft): string | null {
 async function saveEnrollPricing(courseId: string, d: EnrollPricingDraft, currency: string): Promise<void> {
   const call = async (path: string, method: string, body: unknown) => {
     const res = await apiFetch(path, { method, body: JSON.stringify(body) });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t("admin.courses.tuitionFailed"));
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(paymentCodeMessage(err.code, currency) ?? (err.error || t("admin.courses.tuitionFailed")));
+    }
   };
   if (d.mode === "price") {
     await call("/api/tuition-plans", "POST", { courseId, amountCents: toCentsOrNull(d.price), currency, allowFullPayment: true, allowInstallments: false });
@@ -579,6 +592,8 @@ function EnrollPricingChooser({ value, onChange, currency }: { value: EnrollPric
               onCountChange={(c) => set({ count: c })}
               dueDate={value.payBy}
               onDueDateChange={(d) => set({ payBy: d })}
+              amountCents={toCentsOrNull(value.rest || "0")}
+              currency={currency}
             />
           )}
         </div>
@@ -715,7 +730,7 @@ function CourseFormDialog({
 
     const pricingFor = mode === "create" && kind === "standalone" && canPrice;
     if (pricingFor) {
-      const problem = pricingProblem(pricing);
+      const problem = pricingProblem(pricing, currency);
       if (problem) {
         toast.error(problem);
         return;

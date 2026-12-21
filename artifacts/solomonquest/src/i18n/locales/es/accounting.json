@@ -149,7 +149,8 @@
     "tableHint": "Defina la colegiatura de cada uno y, si quiere, una cuota de inscripción distinta de la de la escuela.",
     "tableTitle": "Programas y cursos independientes",
     "unpublished": "No publicado",
-    "useDefault": "Usar la cuota de inscripción de la escuela"
+    "useDefault": "Usar la cuota de inscripción de la escuela",
+    "installmentTooSmall": "Cada pago debe ser de al menos {{min}}. Use menos cuotas o un precio más alto."
   },
   "instructions": {
     "descOffline": "Se muestran en la página de colegiatura de cada estudiante y en los recordatorios de saldo. Incluya datos bancarios, números de dinero móvil y dónde pagar en efectivo.",
@@ -226,7 +227,6 @@
     "addedBy": "Agregado por",
     "allCategories": "Todas las categorías",
     "amount": "Monto",
-    "amountUsd": "Monto ($)",
     "byCategory": "Gastos por categoría",
     "catApplicationFees": "Cuotas de solicitud",
     "catTuition": "Colegiaturas",
@@ -265,7 +265,9 @@
     "title": "Contabilidad",
     "to": "Hasta",
     "tuitionNet": "Colegiaturas: {{collected}} cobrados − {{refunded}} reembolsados",
-    "tuitionRevenue": "Ingresos por colegiaturas"
+    "tuitionRevenue": "Ingresos por colegiaturas",
+    "inCurrency": "En {{currency}}",
+    "currency": "Moneda"
   },
   "payOptions": {
     "card": {
@@ -444,5 +446,10 @@
     "student": "Estudiante",
     "title": "Colegiaturas y cuotas"
   },
-  "tuitionCharge": "Colegiatura"
+  "tuitionCharge": "Colegiatura",
+  "payErrors": {
+    "paymentPending": "Un pago bancario para esto todavía se está procesando (puede tardar unos días). Solo podrá pagar de nuevo si falla.",
+    "paymentProcessing": "Un pago con tarjeta para esto ya está en curso. Actualice esta página en un minuto.",
+    "notAStudent": "Solo el estudiante (o el solicitante) puede iniciar un pago de matrícula, desde su propia cuenta."
+  }
 }

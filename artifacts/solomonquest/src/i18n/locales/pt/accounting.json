@@ -149,7 +149,8 @@
     "tableHint": "Defina a mensalidade de cada um e, se quiser, uma taxa de matrícula diferente da padrão da escola.",
     "tableTitle": "Programas e cursos avulsos",
     "unpublished": "Não publicado",
-    "useDefault": "Usar a taxa de matrícula da escola"
+    "useDefault": "Usar a taxa de matrícula da escola",
+    "installmentTooSmall": "Cada pagamento deve ser de pelo menos {{min}}. Use menos parcelas ou um preço maior."
   },
   "instructions": {
     "descOffline": "Exibidas na página de mensalidades de cada aluno e nos lembretes de saldo. Inclua dados bancários, números para pagamento por celular e onde pagar em dinheiro.",
@@ -226,7 +227,6 @@
     "addedBy": "Adicionado por",
     "allCategories": "Todas as categorias",
     "amount": "Valor",
-    "amountUsd": "Valor ($)",
     "byCategory": "Despesas por categoria",
     "catApplicationFees": "Taxas de candidatura",
     "catTuition": "Mensalidades",
@@ -265,7 +265,9 @@
     "title": "Financeiro",
     "to": "Até",
     "tuitionNet": "Mensalidades: {{collected}} recebidos − {{refunded}} reembolsados",
-    "tuitionRevenue": "Receita de mensalidades"
+    "tuitionRevenue": "Receita de mensalidades",
+    "inCurrency": "Em {{currency}}",
+    "currency": "Moeda"
   },
   "payOptions": {
     "card": {
@@ -444,5 +446,10 @@
     "student": "Aluno",
     "title": "Mensalidades e taxas"
   },
-  "tuitionCharge": "Mensalidade"
+  "tuitionCharge": "Mensalidade",
+  "payErrors": {
+    "paymentPending": "Um pagamento bancário para isto ainda está sendo processado (pode levar alguns dias). Você só pode pagar de novo se ele falhar.",
+    "paymentProcessing": "Um pagamento com cartão para isto já está em andamento. Atualize esta página em um minuto.",
+    "notAStudent": "Somente o aluno (ou o candidato) pode iniciar um pagamento de mensalidade, pela própria conta."
+  }
 }

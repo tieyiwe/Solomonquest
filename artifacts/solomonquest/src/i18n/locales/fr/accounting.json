@@ -149,7 +149,8 @@
     "tableHint": "Définissez les frais de scolarité de chacun et, si vous le souhaitez, des frais d'inscription différents de ceux de l'école.",
     "tableTitle": "Programmes et cours indépendants",
     "unpublished": "Non publié",
-    "useDefault": "Utiliser les frais d'inscription de l'école"
+    "useDefault": "Utiliser les frais d'inscription de l'école",
+    "installmentTooSmall": "Chaque paiement doit être d'au moins {{min}}. Prévoyez moins d'échéances ou un prix plus élevé."
   },
   "instructions": {
     "descOffline": "Affichées sur la page Frais de scolarité de chaque élève et dans les rappels de solde. Indiquez les coordonnées bancaires, les numéros mobile money et où payer en espèces.",
@@ -226,7 +227,6 @@
     "addedBy": "Ajouté par",
     "allCategories": "Toutes les catégories",
     "amount": "Montant",
-    "amountUsd": "Montant ($)",
     "byCategory": "Dépenses par catégorie",
     "catApplicationFees": "Frais de candidature",
     "catTuition": "Frais de scolarité",
@@ -265,7 +265,9 @@
     "title": "Comptabilité",
     "to": "Au",
     "tuitionNet": "Frais : {{collected}} encaissés − {{refunded}} remboursés",
-    "tuitionRevenue": "Recettes des frais"
+    "tuitionRevenue": "Recettes des frais",
+    "inCurrency": "En {{currency}}",
+    "currency": "Devise"
   },
   "payOptions": {
     "card": {
@@ -444,5 +446,10 @@
     "student": "Élève",
     "title": "Scolarité et frais"
   },
-  "tuitionCharge": "Frais de scolarité"
+  "tuitionCharge": "Frais de scolarité",
+  "payErrors": {
+    "paymentPending": "Un paiement bancaire pour ceci est encore en cours de traitement (cela peut prendre quelques jours). Vous ne pourrez payer à nouveau que s'il échoue.",
+    "paymentProcessing": "Un paiement par carte pour ceci est déjà en cours. Actualisez cette page dans une minute.",
+    "notAStudent": "Seul l'étudiant (ou le candidat) peut commencer un paiement des frais de scolarité, depuis son propre compte."
+  }
 }
