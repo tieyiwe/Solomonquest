@@ -114,7 +114,7 @@ router.get("/schools/by-domain/:domain", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(mapSchool(data));
+  res.json(mapPublicSchool(data));
 });
 
 // Slug availability check for the branding page's live "URL is available /
@@ -163,7 +163,7 @@ router.get("/schools/:slug", optionalAuth, async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(mapSchool(data));
+  res.json(mapPublicSchool(data));
 });
 
 // Create school — super_admin only. Everyone else asks for a school through
@@ -291,7 +291,7 @@ router.get("/schools/slug/:slug", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(mapSchool(data));
+  res.json(mapPublicSchool(data));
 });
 
 // Update school branding (admin only)
@@ -997,6 +997,18 @@ router.get("/schools/:id/deletion-status", requireAuth, async (req: Authenticate
 
   res.json({ request: request ?? null });
 });
+
+/**
+ * The school as anyone on the internet sees it (its public page, apply and
+ * enroll pages, a custom domain's lookup): the branding those pages draw,
+ * nothing about how the school is run. The full mapSchool() went to everyone
+ * and carried the owner's account id, a custom domain still waiting for
+ * verification and internal settings (assignment routing).
+ */
+function mapPublicSchool(s: Record<string, unknown>) {
+  const { ownerId: _owner, customDomain: _domain, customDomainStatus: _status, assignment_routing: _routing, ...shown } = mapSchool(s);
+  return shown;
+}
 
 function mapSchool(s: Record<string, unknown>) {
   return {

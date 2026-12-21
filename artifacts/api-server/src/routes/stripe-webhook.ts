@@ -37,8 +37,10 @@ router.post(
       const stripe = getStripe();
       event = stripe.webhooks.constructEvent(req.body, signature, getStripeWebhookSecret());
     } catch (err: any) {
+      // The detail stays in the log: it told any caller whether the
+      // webhook secret was configured ("STRIPE_WEBHOOK_SECRET is not set").
       logger.warn({ err }, "Stripe webhook signature verification failed");
-      res.status(400).json({ error: `Webhook signature verification failed: ${err?.message}` });
+      res.status(400).json({ error: "Webhook signature verification failed" });
       return;
     }
 

@@ -115,6 +115,15 @@ router.get("/courses/public", async (req, res): Promise<void> => {
     return;
   }
 
+  // An archived (deleted) school has no public page any more.
+  const { data: school } = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(schoolId)
+    ? await supabaseAdmin.from("schools").select("id").eq("id", schoolId).is("deleted_at", null).maybeSingle()
+    : { data: null };
+  if (!school) {
+    res.status(404).json({ error: "School not found" });
+    return;
+  }
+
   const { data, error } = await supabaseAdmin
     .from("courses")
     .select("*")
@@ -127,8 +136,29 @@ router.get("/courses/public", async (req, res): Promise<void> => {
     return;
   }
 
+  // Only what the school's public and apply pages show. The staff card
+  // (enrichCourses) also carried who created the course, the teacher's
+  // account id and the grading weights, to anyone.
   const courses = await enrichCourses(data ?? []);
-  res.json(courses);
+  res.json(
+    courses.map((c) => ({
+      id: c.id,
+      schoolId: c.schoolId,
+      programId: c.programId,
+      title: c.title,
+      code: c.code,
+      term: c.term,
+      termStartDate: c.termStartDate,
+      termEndDate: c.termEndDate,
+      description: c.description,
+      isPublished: c.isPublished,
+      isLive: c.isLive,
+      classDate: c.classDate,
+      classEndTime: c.classEndTime,
+      teacherName: c.teacherName,
+      studentCount: c.studentCount,
+    })),
+  );
 });
 
 // Get my courses (teacher = teaching, student = enrolled)

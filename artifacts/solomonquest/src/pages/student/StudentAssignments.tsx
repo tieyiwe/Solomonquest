@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_LABEL } from "@/lib/uploadPolicy";
+import { readAssignmentDraft, writeAssignmentDraft } from "@/lib/deviceDrafts";
+import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "wouter";
 import { StudentLayout } from "@/components/layout/StudentLayout";
 import { supabase } from "@/lib/supabase";
@@ -166,25 +168,8 @@ export function DueDateBadge({ dueDate, extended, done }: { dueDate?: string | n
   );
 }
 
-const DRAFT_PREFIX = "sq_draft:assignment:";
 /** Past this many characters of typed answer, a phone suggests a laptop keyboard. */
 const LONG_ANSWER_CHARS = 600;
-
-function readDraft(id: string): string {
-  try {
-    return localStorage.getItem(DRAFT_PREFIX + id) ?? "";
-  } catch {
-    return "";
-  }
-}
-function writeDraft(id: string, text: string) {
-  try {
-    if (text.trim()) localStorage.setItem(DRAFT_PREFIX + id, text);
-    else localStorage.removeItem(DRAFT_PREFIX + id);
-  } catch {
-    /* storage unavailable: no draft kept */
-  }
-}
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -245,10 +230,13 @@ export function SubmitDialog({
 }) {
   const queryClient = useQueryClient();
   const submitAssignment = useSubmitAssignment();
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
   const [fileUrl, setFileUrl] = useState("");
   // The note is kept as a draft on this device, so closing the sheet (or the
-  // phone locking) doesn't lose a half-written answer.
-  const [comment, setComment] = useState(() => readDraft(assignment.id));
+  // phone locking) doesn't lose a half-written answer. It is this account's
+  // draft only: a classmate signing in on the same computer starts empty.
+  const [comment, setComment] = useState(() => readAssignmentDraft(userId, assignment.id));
   // An actual uploaded file (POST /assignments/:id/submissions/upload) —
   // before this the only option was pasting a link.
   const [attached, setAttached] = useState<(UploadResult & { size: number | null }) | null>(null);
@@ -262,8 +250,8 @@ export function SubmitDialog({
   const keyboardStyle = useKeyboardSafeDialogStyle();
 
   useEffect(() => {
-    writeDraft(assignment.id, comment);
-  }, [assignment.id, comment]);
+    writeAssignmentDraft(userId, assignment.id, comment);
+  }, [userId, assignment.id, comment]);
 
   // Leaving mid-upload aborts it.
   useEffect(() => () => xhrRef.current?.abort(), []);
@@ -396,7 +384,7 @@ export function SubmitDialog({
       {
         onSuccess: () => {
           setSubmitted(true);
-          writeDraft(assignment.id, "");
+          writeAssignmentDraft(userId, assignment.id, "");
           queryClient.invalidateQueries({ queryKey: getListPendingAssignmentsQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetStudentStatsQueryKey() });
           // The course list shows the submitted / graded state.

@@ -17,7 +17,7 @@ export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postg
 export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-54721}
 export API_ROOT="$REPO/artifacts/api-server"
 POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
-ALL="rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation viewonly multi-owner notifications standalone"
+ALL="rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation viewonly multi-owner notifications standalone public"
 SUITES=${*:-$ALL}
 mkdir -p logs out
 
@@ -73,7 +73,10 @@ for s in $SUITES; do
     multi-owner)   cmd=(env POST_SETTLE_MS=30 timeout 3600 node suites/multi-owner/run.mjs) ;;
     notifications) cmd=(timeout 900 node suites/notifications/run.mjs) ;;
     standalone)    cmd=(timeout 1200 node suites/standalone/run.mjs) ;;
-    *) echo "unknown suite: $s (known: $ALL)"; failed=1; continue ;;
+    public)        cmd=(timeout 600 node suites/public/run.mjs) ;;
+    # Opt-in (not in ALL): needs Playwright and `pnpm run build` (tests/ui/run.mjs).
+    ui)            cmd=(timeout 2400 node ../ui/run.mjs ${UI_FILTER:-}) ;;
+    *) echo "unknown suite: $s (known: $ALL ui)"; failed=1; continue ;;
   esac
   "${cmd[@]}" > "logs/$s.out" 2>&1
   code=$?

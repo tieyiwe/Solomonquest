@@ -8,6 +8,7 @@
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --if-present run typecheck",
     "test:security": "bash tests/realstack/run.sh",
+    "test:ui": "bash tests/realstack/run.sh ui",
     "check:tenant": "node artifacts/api-server/scripts/tenant-check.mjs",
     "check:routes": "node artifacts/api-server/scripts/unused-routes-check.mjs"
   },

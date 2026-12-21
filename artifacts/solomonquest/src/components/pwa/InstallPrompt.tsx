@@ -66,8 +66,10 @@ export function InstallPrompt() {
 
   useEffect(() => {
     if (!visible) return;
-    const nav = document.querySelector("nav.bottom-nav");
-    setAboveTabBar(!!nav && getComputedStyle(nav).display !== "none");
+    // The app's tab bar, or a page's own fixed bar (the home page's Join /
+    // Create buttons on phones): the card sat on top of those buttons.
+    const bars = Array.from(document.querySelectorAll("nav.bottom-nav, [data-bottom-bar]"));
+    setAboveTabBar(bars.some((bar) => getComputedStyle(bar).display !== "none"));
   }, [visible, location]);
 
   if (!visible || !mode) return null;
