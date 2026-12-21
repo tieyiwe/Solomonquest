@@ -31,6 +31,7 @@ import {
 import { canApproveApplication, planAdmissionProfile, resolveApplicationFee, type AdmissionProfilePlan } from "../lib/admissions";
 import {
   describeAdmission,
+  closeApplicationCheckout,
   ensureTuitionForApplication,
   feeConfigFromRow,
   loadProgramOverride,
@@ -39,6 +40,8 @@ import {
 } from "../lib/admissionApproval";
 import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { alertAdmissions } from "../lib/admissionsAlerts";
+import { deliver } from "../lib/notifications";
+import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
 import { completeEnrollment, declineEnrollment, describeEnrollment, hasStandaloneEnrollment, loadEnrollableCourse } from "../lib/standaloneEnrollment";
 
 const router: IRouter = Router();
@@ -224,6 +227,10 @@ async function prepareSubmission(raw: SubmissionBody): Promise<{ ok: true; prepa
         .from("courses")
         .select("id, program_id")
         .eq("school_id", schoolId)
+        // Only courses the apply page offers (GET /courses/public lists published
+        // ones): a draft reached by its id used to be accepted, and approval
+        // then enrolled the student in it.
+        .eq("is_published", true)
         .in("id", courseIds)
     : { data: [] as { id: string; program_id: string | null }[], error: null };
 
@@ -418,6 +425,12 @@ router.post(
       res.status(checked.status).json(checked.body);
       return;
     }
+    // The apply page refuses a school that takes no applications; so does the
+    // API now (it used to store the application and alert every admin).
+    if (!checked.prepared.applicationsOpen) {
+      res.status(409).json(APPLICATIONS_CLOSED);
+      return;
+    }
     const stored = await storeApplication(checked.prepared, { applicantId: userId });
     if (!stored.ok) {
       res.status(stored.status).json(stored.body);
@@ -434,6 +447,11 @@ router.post(
 // Nothing here creates an account: that happens when the school approves.
 // Per-IP limits sit in app.ts; the per-email limits below live in the database.
 
+const APPLICATIONS_CLOSED = {
+  code: "applications_closed",
+  error: "This school isn't accepting applications right now. Ask the school for an invitation.",
+};
+
 /** The school a guest is applying to, if it takes applications now. */
 async function openSchool(schoolId: unknown): Promise<{ ok: true; school: { id: string; name: string; default_locale: string | null } } | ({ ok: false } & Refusal)> {
   if (typeof schoolId !== "string" || !/^[0-9a-f-]{36}$/i.test(schoolId)) return { ok: false, status: 400, body: { error: "schoolId is required" } };
@@ -444,11 +462,7 @@ async function openSchool(schoolId: unknown): Promise<{ ok: true; school: { id: 
     .maybeSingle();
   if (!school || school.is_active === false || school.deleted_at) return { ok: false, status: 404, body: { error: "School not found" } };
   if (school.applications_open !== true) {
-    return {
-      ok: false,
-      status: 409,
-      body: { code: "applications_closed", error: "This school isn't accepting applications right now. Ask the school for an invitation." },
-    };
+    return { ok: false, status: 409, body: APPLICATIONS_CLOSED };
   }
   return { ok: true, school: { id: school.id as string, name: (school.name as string) ?? "", default_locale: (school.default_locale as string | null) ?? null } };
 }
@@ -955,7 +969,19 @@ router.patch(
           .maybeSingle();
         applicant = data;
       }
-      profilePlan = planAdmissionProfile(applicant, existing.school_id as string, { transferConfirmed: transferStudent === true });
+      // Their role in THIS school (school_memberships): the profile row is only
+      // where they are working right now.
+      const accountId = guest ? guestAccountId : ((existing.applicant_id as string | null) ?? null);
+      let roleHere: string | null = null;
+      if (accountId) {
+        try {
+          roleHere = await schoolRoleOf(accountId, existing.school_id as string);
+        } catch {
+          tenantLookupFailed(res);
+          return;
+        }
+      }
+      profilePlan = planAdmissionProfile(applicant, existing.school_id as string, { transferConfirmed: transferStudent === true, roleHere });
       if (profilePlan.action === "block") {
         res.status(409).json({ code: profilePlan.code, error: profilePlan.reason });
         return;
@@ -1053,6 +1079,9 @@ router.patch(
       return;
     }
 
+    // Rejected: an open card checkout for its fee can't be paid any more.
+    if (status === "rejected") await closeApplicationCheckout(updated as Record<string, unknown>);
+
     // A guest applicant (no account yet): the status email goes to the
     // verified address, with their private status link. No in-app notice.
     if (!existing.applicant_id) {
@@ -1091,12 +1120,27 @@ router.patch(
     const applicantLocale = await recipientLocale(existing.applicant_id as string);
     const statusLabel =
       applicantLocale === "en" ? status.replace(/_/g, " ") : t(applicantLocale, `email.application.status.${status}`).toLowerCase();
-    await supabaseAdmin.from("notifications").insert({
-      user_id: existing.applicant_id,
-      title: t(applicantLocale, "notifications.application_status.title"),
-      body: t(applicantLocale, "notifications.application_status.body", { status: statusLabel }),
-      is_read: false,
-    });
+    // Through the shared delivery: the row names the school (a person may
+    // apply to several) and opens the application's status page. In-app
+    // only (the email follows), once per status.
+    await deliver({
+      recipients: [{ userId: existing.applicant_id as string }],
+      type: "application_status",
+      category: "applications",
+      transactional: true,
+      email: false,
+      title: (l) => t(l, "notifications.application_status.title"),
+      body: (l) =>
+        t(l, "notifications.application_status.body", {
+          status: l === applicantLocale ? statusLabel : l === "en" ? status.replace(/_/g, " ") : t(l, `email.application.status.${status}`).toLowerCase(),
+        }),
+      link: `/applications/${id}`,
+      schoolId: existing.school_id as string,
+      metadata: { applicationId: id, status },
+      // A double click sends one; setting the same status again later does notify.
+      dedupeKey: `application_status:${id}:${status}`,
+      dedupeWindowSeconds: 60,
+    }).catch((err) => console.error("[applications] status notice not stored:", err));
 
     // Send email notification to applicant
     if (applicantProfile?.email) {

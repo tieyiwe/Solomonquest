@@ -237,7 +237,8 @@ export default function GuestApplicationStatus() {
           </CardContent>
         </Card>
 
-        {fee.status !== "not_required" && (
+        {/* Rejected / declined: nothing is asked for any more (the API refuses a checkout). */}
+        {fee.status !== "not_required" && !(app.status === "rejected" && fee.status === "awaiting_payment") && (
           <Card className={fee.status === "awaiting_payment" ? "border-warning/50" : ""} data-testid="fee-card">
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">

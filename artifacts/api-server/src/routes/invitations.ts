@@ -43,6 +43,17 @@ interface CreateInviteParams {
 }
 
 const INVITE_DAYS = 7;
+
+const SCHOOL_UNAVAILABLE = {
+  code: "school_unavailable",
+  error: "This school isn't taking new members right now, so the invitation can't be used. Contact the school.",
+};
+
+/** The school exists, isn't deleted (archived) and isn't suspended. */
+async function schoolOpen(schoolId: string): Promise<boolean> {
+  const { data } = await supabaseAdmin.from("schools").select("is_active, deleted_at").eq("id", schoolId).maybeSingle();
+  return !!data && data.is_active !== false && !data.deleted_at;
+}
 // A held invitation isn't emailed yet; it gets the usual 7 days from when it
 // is sent. Until then it must not expire (or be pruned by retention).
 const HELD_DAYS = 365;
@@ -106,14 +117,11 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
   }
 
   if (studentId) {
-    const { data: student } = await supabaseAdmin
-      .from("profiles")
-      .select("id")
-      .eq("id", studentId)
-      .eq("school_id", schoolId)
-      .eq("role", "student")
-      .maybeSingle();
-    if (!student) {
+    // A student of THIS school (school_memberships): the profile row is only
+    // where they work right now, so a student busy in another of their
+    // schools was "not found".
+    const roleHere = await schoolRoleOf(studentId, schoolId).catch(() => null);
+    if (roleHere !== "student") {
       return { ok: false, email, error: "Student not found" };
     }
   }
@@ -618,6 +626,13 @@ router.get(
         return;
       }
 
+      // A school that was deleted (archived) or suspended takes nobody in:
+      // accepting used to make it the person's active school, locked.
+      if (!(await schoolOpen(invitation.school_id as string))) {
+        res.status(410).json(SCHOOL_UNAVAILABLE);
+        return;
+      }
+
       const { data: school } = await supabaseAdmin
         .from("schools")
         .select("name")
@@ -666,6 +681,13 @@ router.post(
 
       if (new Date(invitation.expires_at) < new Date()) {
         res.status(410).json({ error: "Invitation has expired" });
+        return;
+      }
+
+      // A school that was deleted (archived) or suspended takes nobody in:
+      // accepting used to make it the person's active school, locked.
+      if (!(await schoolOpen(invitation.school_id as string))) {
+        res.status(410).json(SCHOOL_UNAVAILABLE);
         return;
       }
 

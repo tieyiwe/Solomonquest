@@ -667,6 +667,10 @@
       "title": "Application fee paid twice",
       "body": "A second card payment of {{amount}} arrived for an application fee that was already paid or waived. Refund it from your Stripe dashboard (reference {{reference}})."
     },
+    "admissions_fee_paid": {
+      "title": "Application fee paid: {{name}} ({{school}})",
+      "body": "{{name}} paid the application fee ({{amount}}) to {{school}}. The application is ready to review in Admissions."
+    },
     "admissions_application": {
       "title": "New application to {{school}}",
       "body": "{{name}} applied to {{what}} at {{school}}. Open the application in Admissions to review it.",

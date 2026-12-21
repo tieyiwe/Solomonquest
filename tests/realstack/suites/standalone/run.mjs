@@ -848,6 +848,215 @@ await check("a student of two schools sees only the active school's charges on t
   expect(ok(await call("GET", "/tuition-payments/me", "orph"), "no school").length === 0, "no school, no charges");
 });
 
+// ── 9. Deep sweep 2026-12-21: admissions and enrollment (each failed before its fix) ──
+const feeOn = (cents = 2500) =>
+  sql(`insert into school_admission_settings (school_id, application_fee_enabled, application_fee_cents, application_fee_currency) values ('${u("sA")}', true, ${cents}, 'usd')
+       on conflict (school_id) do update set application_fee_enabled = true, application_fee_cents = ${cents}, application_fee_currency = 'usd'`);
+async function guestApplication(email, extra = {}) {
+  ok(await call("POST", "/guest-applications/send-code", null, { email, schoolId: "sA" }), "code " + email);
+  const v = ok(await call("POST", "/guest-applications/verify-code", null, { email, code: lastCode(email) }), "verify " + email);
+  return call("POST", "/guest-applications", null, { verificationToken: v.verificationToken, firstName: "Ann", lastName: "Applicant", schoolId: "sA", programId: "pA", ...extra });
+}
+
+await check("sweep: a signed-in account can't apply to a school that takes no applications (the apply page refuses it; so must the API)", async () => {
+  const r = await call("POST", "/applications", "s3", { schoolId: "sB", courseIds: ["cB"] });
+  expect(r.status === 409 && r.json.code === "applications_closed", "closed school " + show(r));
+  await settle(300);
+  expect(n(`select count(*) from student_applications where school_id='${u("sB")}'`) === 0, "an application was stored");
+  expect(n(`select count(*) from notifications where user_id='${u("adminB")}'`) === 0 && !emails.some((m) => m.to === "adminB@x.test"), "Beta's admin was alerted");
+  // Open school: still fine.
+  ok(await call("POST", "/applications", "s3", { schoolId: "sA", programId: "pA" }), "open school", 201);
+});
+
+await check("sweep: applying by id to a draft course of the school is refused (the apply page lists published courses only)", async () => {
+  const s = await call("POST", "/applications", "s3", { schoolId: "sA", courseIds: ["cDraftS"] });
+  expect(s.status === 400, "signed in, draft " + show(s));
+  const g = await guestApplication("drafty@x.test", { programId: null, courseIds: ["cDraftS"] });
+  expect(g.status === 400, "guest, draft " + show(g));
+  expect(n(`select count(*) from application_course_selections where course_id='${u("cDraftS")}'`) === 0, "a draft course was picked");
+});
+
+await check("sweep: approving the application of someone who is an ADMIN (the owner) here but working in another school as a student never demotes them", async () => {
+  // The owner of Alpha also studies at Beta and is working there right now.
+  sql(`update profiles set role='student', school_id='${u("sB")}' where id='${u("owner")}';
+       insert into school_memberships (user_id, school_id, role) values ('${u("owner")}', '${u("sB")}', 'student') on conflict do nothing`);
+  const app = ok(await call("POST", "/applications", "owner", { schoolId: "sA", programId: "pA" }), "owner applies", 201);
+  const r = await call("PATCH", `/applications/${app.id}/status`, "adminA", { status: "approved", transferStudent: true });
+  expect(r.status === 200, "approve " + show(r));
+  expect(one(`select role from school_memberships where user_id='${u("owner")}' and school_id='${u("sA")}'`) === "admin", "the owner's Alpha membership became " + one(`select role from school_memberships where user_id='${u("owner")}' and school_id='${u("sA")}'`));
+  expect(one(`select role from school_memberships where user_id='${u("owner")}' and school_id='${u("sB")}'`) === "student", "Beta membership kept");
+  // A teacher at Beta who is a STUDENT of Alpha is admitted like any student of Alpha (not refused as "staff elsewhere").
+  const mm = ok(await call("POST", "/applications", "mm", { schoolId: "sA", programId: "pA" }), "mm applies", 201);
+  const m = await call("PATCH", `/applications/${mm.id}/status`, "adminA", { status: "approved" });
+  expect(m.status === 200, "mm approve " + show(m));
+  expect(one(`select role || '|' || school_id from profiles where id='${u("mm")}'`) === `teacher|${u("sB")}`, "mm still teaching at Beta");
+  expect(one(`select role from school_memberships where user_id='${u("mm")}' and school_id='${u("sA")}'`) === "student", "mm a student of Alpha");
+  expect(enrolments(u("mm")) === "Program One:active,Program Two:active", "mm enrolled " + enrolments(u("mm")));
+});
+
+await check("sweep: an application fee paid by card tells every admin of THAT school and its owner (by membership), naming the school, linking to the application", async () => {
+  feeOn();
+  stripeOn();
+  try {
+    const g = await guestApplication("cardfee@x.test");
+    expect(g.status === 201 && g.json.feeStatus === "awaiting_payment", "application " + show(g));
+    ok(await call("POST", "/guest-applications/fee-checkout", null, { token: g.json.statusToken }), "checkout");
+    emails.length = 0;
+    await pay(lastSession().id);
+    await settle(500);
+    const id = u(g.json.id);
+    const rows = JSON.parse(one(`select coalesce(json_agg(json_build_object('u', user_id, 's', school_id, 'l', link)), '[]') from notifications where type='application_fee_paid'`));
+    const who = rows.map((x) => A.toA.get(x.u) ?? x.u).sort();
+    expect(JSON.stringify(who) === JSON.stringify(["adminA", "adminA2", "owner"].sort()), "recipients " + JSON.stringify(who));
+    expect(rows.every((x) => x.s === u("sA")) && rows.every((x) => (x.l ?? "").includes(`review=${id}`)), "school and link " + JSON.stringify(rows));
+    const own = emails.find((m) => m.to === "owner@x.test" && /Alpha/.test(m.subject + m.html));
+    expect(own && /Ann Applicant/.test(own.html), "the owner's email names the applicant and school: " + emails.map((m) => `${m.to}:${m.subject}`).join(" | "));
+  } finally {
+    stripeOff();
+  }
+});
+
+await check("sweep: a declined enrollment or a rejected application can't be paid any more (no checkout, no 'Pay now', open checkout closed, no Zelle mark or waiver)", async () => {
+  await price("cPrice", { mode: "price", priceCents: 50000 });
+  await zelleOn();
+  stripeOn();
+  try {
+    const r = await guestEnroll("late@x.test", "cPrice");
+    expect(r.status === 201 && r.json.status === "awaiting_payment", "pending " + show(r));
+    ok(await call("POST", "/guest-applications/fee-checkout", null, { token: r.json.statusToken }), "checkout before the decline");
+    const open = lastSession();
+    ok(await call("PATCH", `/applications/${r.json.id}/status`, "adminA", { status: "rejected", rejectionReason: "Full" }), "decline");
+    await settle(300);
+    expect(sessions.get(open.id).status === "expired", "the open checkout still takes money: " + sessions.get(open.id).status);
+    const co = await call("POST", "/guest-applications/fee-checkout", null, { token: r.json.statusToken });
+    expect(co.status === 409 && co.json.code === "declined", "checkout after the decline " + show(co));
+    const st = ok(await call("POST", "/guest-applications/status", null, { token: r.json.statusToken }), "status");
+    expect(st.payment === null && st.fee.status !== "awaiting_payment", "the status page still asks for money: " + JSON.stringify({ payment: st.payment, fee: st.fee }));
+    for (const p of ["fee-received", "waive-fee"]) {
+      const x = await call("POST", `/applications/${r.json.id}/${p}`, "adminA", {});
+      expect(x.status === 409 || x.status === 400, `${p} on a declined enrollment: ${show(x)}`);
+    }
+    expect(authUser("late@x.test") === "" && n(`select count(*) from tuition_ledger_entries`) === 0, "enrolled or recorded");
+    // A rejected application with its fee unpaid: the same.
+    feeOn();
+    const g = await guestApplication("rej@x.test");
+    ok(await call("PATCH", `/applications/${g.json.id}/status`, "adminA", { status: "rejected" }), "reject");
+    const c2 = await call("POST", "/guest-applications/fee-checkout", null, { token: g.json.statusToken });
+    expect(c2.status === 409 && c2.json.code === "declined", "rejected application checkout " + show(c2));
+    const s2 = ok(await call("POST", "/guest-applications/status", null, { token: g.json.statusToken }), "status 2");
+    expect(s2.payment === null, "rejected application status asks for money " + JSON.stringify(s2.payment));
+    // Re-opened by the school: payable again.
+    ok(await call("PATCH", `/applications/${g.json.id}/status`, "adminA", { status: "under_review" }), "re-open");
+    ok(await call("POST", "/guest-applications/fee-checkout", null, { token: g.json.statusToken }), "payable again after re-opening");
+  } finally {
+    stripeOff();
+  }
+});
+
+await check("sweep: the enrollment fee is charged once per school even when two fee courses were requested before either was paid", async () => {
+  await price("cFeeFlex", { mode: "fee", feeCents: 5000, priceCents: 45000, installments: "flexible", payBy: "2027-06-30" });
+  await price("cFeeFixed", { mode: "fee", feeCents: 2500, priceCents: 30000, installments: "fixed", count: 3 });
+  const a = ok(await call("POST", "/standalone-enrollments", "s3", { courseId: "cFeeFlex" }), "first");
+  const b = ok(await call("POST", "/standalone-enrollments", "s3", { courseId: "cFeeFixed" }), "second");
+  expect(a.dueCents === 5000 && b.dueCents === 2500, "both pending " + JSON.stringify([a.dueCents, b.dueCents]));
+  ok(await call("POST", `/applications/${a.id}/fee-received`, "adminA", { reference: "Z1" }), "first fee received");
+  await settle(300);
+  const row = appRow(b.id);
+  expect(row.fee_status !== "awaiting_payment" && row.status === "approved", "the second request still asks for a second enrollment fee: " + JSON.stringify({ fee: row.fee_status, status: row.status, cents: row.fee_amount_cents }));
+  expect(enrolments(u("s3")) === "Fee Fixed Course:active,Fee Flex Course:active", "enrolled " + enrolments(u("s3")));
+  const ch = charges(u("s3"));
+  expect(ch.filter((c) => c.kind === "registration").length === 1, "one registration charge " + JSON.stringify(ch));
+  expect(ledger(u("s3")).reduce((s, e) => s + e.amount, 0) === 5000, "paid once " + JSON.stringify(ledger(u("s3"))));
+  const co = await call("POST", `/applications/${b.id}/fee-checkout`, "s3", {});
+  expect(co.status === 400, "a checkout for the second fee " + show(co));
+});
+
+await check("sweep: an invitation to a school that was deleted (archived) or suspended can't be accepted", async () => {
+  const inv = ok(await call("POST", "/invitations", "adminA", { email: "tB@x.test", role: "teacher" }), "invite", 201).invitation;
+  const before = one(`select role || '|' || school_id from profiles where id='${u("tB")}'`);
+  for (const state of ["deleted_at = now(), is_active = false", "is_active = false"]) {
+    sql(`update schools set ${state} where id='${u("sA")}'`);
+    const g = await call("GET", `/invitations/accept/${inv.token}`, null);
+    expect(g.status === 410 && g.json.code === "school_unavailable", `preview (${state}): ${show(g)}`);
+    const r = await call("POST", `/invitations/accept/${inv.token}`, "tB", {});
+    expect(r.status === 410 && r.json.code === "school_unavailable", `accept (${state}): ${show(r)}`);
+    expect(one(`select role || '|' || school_id from profiles where id='${u("tB")}'`) === before, "tB moved into the closed school");
+    expect(n(`select count(*) from school_memberships where user_id='${u("tB")}' and school_id='${u("sA")}'`) === 0, "membership in the closed school");
+    sql(`update schools set deleted_at = null, is_active = true where id='${u("sA")}'`);
+  }
+  ok(await call("POST", `/invitations/accept/${inv.token}`, "tB", {}), "open again: accepted");
+});
+
+await check("sweep: a parent can be invited for a student of this school who is working in another school right now", async () => {
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("sB1")}', '${u("sA")}', 'student') on conflict do nothing`);
+  const r = await call("POST", "/invitations", "adminA", { email: "newpar@x.test", role: "parent", studentId: "sB1" });
+  expect(r.status === 201, "parent invitation for a two-school student " + show(r));
+  // Not for a student of another school only.
+  const x = await call("POST", "/invitations", "adminA", { email: "newpar2@x.test", role: "parent", studentId: "tB" });
+  expect(x.status === 404, "parent invitation for someone who isn't a student here " + show(x));
+});
+
+await check("sweep: 'Copy account link' works for an admitted student who is working in another of their schools (sign-in link, never a set-up link)", async () => {
+  const app = ok(await call("POST", "/applications", "sB1", { schoolId: "sA", programId: "pA" }), "sB1 applies", 201);
+  ok(await call("PATCH", `/applications/${app.id}/status`, "adminA", { status: "approved", transferStudent: true }), "approve");
+  ok(await call("POST", "/me/active-school", "sB1", { schoolId: "sB" }), "back to Beta");
+  gw.generatedLinks.length = 0;
+  const r = await call("POST", `/applications/${app.id}/account-link`, "adminA", {});
+  expect(r.status === 200 && r.json.kind === "sign_in", "account link " + show(r));
+  expect(!gw.generatedLinks.length, "a set-up link was made for a two-school account");
+  // Someone no longer in the school at all: refused.
+  sql(`delete from school_memberships where user_id='${u("sB1")}' and school_id='${u("sA")}'`);
+  const gone = await call("POST", `/applications/${app.id}/account-link`, "adminA", {});
+  expect(gone.status === 409 && gone.json.code === "not_in_school", "left the school " + show(gone));
+});
+
+await check("sweep: the applicant's status notices go through the shared delivery: they name the school (school_id, ?school= link) and are sent once", async () => {
+  const app = ok(await call("POST", "/applications", "s3", { schoolId: "sA", programId: "pA" }), "apply", 201);
+  ok(await call("PATCH", `/applications/${app.id}/status`, "adminA", { status: "under_review" }), "under review");
+  await settle(300);
+  const st = rowOf(`select row_to_json(x) from (select school_id, link, type from notifications where user_id='${u("s3")}' order by created_at desc limit 1) x`);
+  expect(st && st.school_id === "sA" && /school=/.test(st.link ?? "") && st.type === "application_status", "status notice " + JSON.stringify(st));
+  await Promise.all([1, 2].map(() => call("PATCH", `/applications/${app.id}/status`, "adminA", { status: "approved" })));
+  await settle(400);
+  const ap = JSON.parse(one(`select coalesce(json_agg(json_build_object('s', school_id, 'l', link)), '[]') from notifications where user_id='${u("s3")}' and type='application_approved'`));
+  expect(ap.length === 1 && ap[0].s === u("sA") && /school=/.test(ap[0].l ?? ""), "approved notice " + JSON.stringify(ap));
+});
+
+await check("sweep: twenty at once: approve, mark Zelle received, one ticket, one invitation, Enroll on a priced course: each happens once", async () => {
+  await price("cPrice", { mode: "price", priceCents: 50000 });
+  await zelleOn();
+  const app = ok(await call("POST", "/applications", "s3", { schoolId: "sA", programId: "pA" }), "apply", 201);
+  const ap = await Promise.all(Array.from({ length: 20 }, () => call("PATCH", `/applications/${app.id}/status`, "adminA", { status: "approved" })));
+  expect(ap.every((r) => r.status === 200), "approvals " + ap.map((r) => r.status).join());
+  await settle(500);
+  expect(n(`select count(*) from tuition_payments where student_id='${u("s3")}' and program_id='${u("pA")}'`) === 1, "program tuition billed more than once");
+  expect(emails.filter((m) => m.to === "s3@x.test" && /congrat|admit/i.test(m.subject)).length === 1, "congratulations emails: " + emails.filter((m) => m.to === "s3@x.test").map((m) => m.subject).join(" | "));
+  expect(n(`select count(*) from notifications where user_id='${u("s3")}' and type='application_approved'`) === 1, "approved notices");
+  // Zelle marked received by many clicks at once.
+  const r = await guestEnroll("race@x.test", "cPrice");
+  const zs = await Promise.all(Array.from({ length: 20 }, () => call("POST", `/applications/${r.json.id}/fee-received`, "adminA", { reference: "ZR" })));
+  expect(zs.filter((x) => x.status === 200).length === 1, "marked received " + zs.map((x) => x.status).join());
+  const id = authUser("race@x.test");
+  expect(n(`select count(*) from tuition_ledger_entries where student_id='${id}'`) === 1 && n(`select count(*) from tuition_payments where student_id='${id}'`) === 1, "ledger / charges more than once");
+  // One ticket, twenty submits.
+  const tk = await ticket("tick@x.test", "cFree");
+  await price("cFree", { mode: "free" });
+  const gs = await Promise.all(Array.from({ length: 20 }, () => call("POST", "/guest-enrollments", null, { verificationToken: tk, firstName: "T", lastName: "K", courseId: "cFree" })));
+  expect(gs.filter((x) => x.status === 201).length === 1, "ticket used " + gs.map((x) => x.status).join());
+  expect(n(`select count(*) from auth.users where lower(email)='tick@x.test'`) === 1, "accounts");
+  // One invitation accepted twenty times.
+  const inv = ok(await call("POST", "/invitations", "adminA", { email: "tB@x.test", role: "teacher" }), "invite", 201).invitation;
+  emails.length = 0;
+  const as = await Promise.all(Array.from({ length: 20 }, () => call("POST", `/invitations/accept/${inv.token}`, "tB", {})));
+  expect(as.some((x) => x.status === 200), "accepted " + as.map((x) => x.status).join());
+  await settle(500);
+  expect(emails.filter((m) => m.to === "tb@x.test" || m.to === "tB@x.test").length <= 1 && n(`select count(*) from school_memberships where user_id='${u("tB")}' and school_id='${u("sA")}'`) === 1, "welcome emails / memberships");
+  // Enroll on a priced course, twenty clicks: one request.
+  const es = await Promise.all(Array.from({ length: 20 }, () => call("POST", "/standalone-enrollments", "s1", { courseId: "cPrice" })));
+  expect(es.every((x) => x.status === 200 || x.status === 201 || x.status === 429), "enroll answers " + es.map((x) => x.status).join());
+  expect(n(`select count(*) from student_applications where kind='enrollment' and applicant_id='${u("s1")}' and enroll_course_id='${u("cPrice")}'`) === 1, "requests");
+});
+
 const failed = ctx.finish();
 https.request = realHttpsRequest;
 fakeStripe.close();

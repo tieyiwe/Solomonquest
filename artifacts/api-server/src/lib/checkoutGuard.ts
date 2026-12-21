@@ -35,6 +35,22 @@ export function inTurn<T>(key: string, fn: () => Promise<T>): Promise<T> {
 type SessionLike = { id: string; status?: string | null; payment_status?: string | null; payment_intent?: string | { id: string } | null };
 const piOf = (s: SessionLike): string | null => (typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id) ?? null;
 
+/**
+ * Closes a checkout that must not be paid any more (the thing it pays for was
+ * declined). Best effort: a session already completed is left alone (the
+ * webhook records that payment and tells the school), and errors are logged.
+ */
+export async function closeOpenCheckout(sessionId: string | null | undefined, stripeAccount: string | null | undefined): Promise<void> {
+  if (!sessionId || !stripeAccount) return;
+  try {
+    const stripe = getStripe();
+    const s = (await stripe.checkout.sessions.retrieve(sessionId, undefined, { stripeAccount })) as unknown as SessionLike;
+    if (s?.status === "open") await stripe.checkout.sessions.expire(sessionId, undefined, { stripeAccount });
+  } catch (err) {
+    logger.warn({ err: (err as Error)?.message }, "[checkout] could not close a checkout session");
+  }
+}
+
 export async function withSingleCheckout<T extends { id: string }>(opts: {
   lockKey: string;
   stripeAccount: string;
