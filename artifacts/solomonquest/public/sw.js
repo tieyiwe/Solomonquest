@@ -43,10 +43,24 @@ self.addEventListener("fetch", (event) => {
 
   // Navigations (page loads/refreshes) always go to the network so a
   // refresh can never serve a stale app shell. Falls back to the cached
-  // shell only when fully offline.
+  // shell only when fully offline. Every page is the same index.html (the
+  // host rewrites /* to it), so the last good one is kept under "/": it
+  // holds no personal data. API addresses opened in a tab (a receipt, an
+  // export) are never kept.
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => caches.match(request).then((cached) => cached || caches.match("/")))
+      fetch(request)
+        .then((response) => {
+          const type = response.headers.get("content-type") || "";
+          if (response.ok && !url.pathname.startsWith("/api/") && type.includes("text/html")) {
+            const copy = response.clone();
+            caches.open(STATIC_CACHE).then((cache) => cache.put("/", copy)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() =>
+          caches.open(STATIC_CACHE).then((cache) => cache.match("/")).then((cached) => cached || Response.error())
+        )
     );
     return;
   }

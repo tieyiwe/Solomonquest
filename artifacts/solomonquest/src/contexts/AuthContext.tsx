@@ -6,6 +6,7 @@ import { logActivity } from "@/lib/activityLogger";
 import { clearImpersonationState, getOriginSession } from "@/lib/impersonation";
 import { exitViewOnlyQuietly } from "@/lib/viewOnly";
 import { clearLinkedSchools } from "@/lib/schoolSwitch";
+import { removeUnownedDrafts } from "@/lib/deviceDrafts";
 import { announceSchoolChanged, getExpectedSchool, setExpectedSchool } from "@/lib/activeSchool";
 import type { Profile } from "@workspace/api-client-react/src/generated/api.schemas";
 import { useLocation } from "wouter";
@@ -137,6 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     clearImpersonationState();
     clearLinkedSchools();
+    removeUnownedDrafts();
     setExpectedSchool(null, null);
     queryClient.clear();
     setLocation("/auth/login");

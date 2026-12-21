@@ -283,7 +283,7 @@ export function PublicLayout({
 
       {/* Home on phones: the two key actions stay in reach. */}
       {showFeatured && !isLoading && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-paper/90 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md sm:hidden">
+        <div data-bottom-bar className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-paper/90 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md sm:hidden">
           {/* Two equal columns: flex-1 let the gold button's extra padding make it wider, so the pair sat off-centre. */}
           <div className="grid grid-cols-2 gap-2.5 px-4 py-3">
             {user ? (
