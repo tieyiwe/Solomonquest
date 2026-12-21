@@ -429,7 +429,12 @@
 
 /* ─── Mobile-native feel ──────────────────────────────────────────────────── */
 html, body {
-  overscroll-behavior: none;
+  /* Up and down only: nothing can drag the page sideways (overflow-x: clip
+     keeps sticky headers working, unlike hidden), and pulling down still
+     refreshes (overscroll-behavior-y left to the browser). */
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  overscroll-behavior-y: auto;
   -webkit-tap-highlight-color: transparent;
   touch-action: pan-y;
 }

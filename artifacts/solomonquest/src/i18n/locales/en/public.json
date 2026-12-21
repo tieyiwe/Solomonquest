@@ -23,7 +23,7 @@
   },
   "footer": {
     "tagline": "One place to run a school: admissions, teaching, records, tuition and family communication, under the school's own name.",
-    "byline": "Founding school: Harvest School of Missions and Ministries (HSMM).",
+    "byline": "Founding school: Harvest School of Missions and Ministry (HSMM).",
     "start": "Start",
     "checkRecord": "Check a record",
     "viewTranscript": "View your transcript",
@@ -228,13 +228,13 @@
       },
       "maker": {
         "q": "Who makes SolomonQuest?",
-        "a": "SolomonQuest is built and run with TIBLOGICS. Its founding school is Harvest School of Missions and Ministries (HSMM)."
+        "a": "SolomonQuest is built and run with TIBLOGICS. Its founding school is Harvest School of Missions and Ministry (HSMM)."
       }
     },
     "about": {
       "eyebrow": "About",
       "title": "Started with one school, built for many.",
-      "body": "SolomonQuest's founding school is Harvest School of Missions and Ministries (HSMM). The platform is named for Solomon, who asked for wisdom:",
+      "body": "SolomonQuest's founding school is Harvest School of Missions and Ministry (HSMM). The platform is named for Solomon, who asked for wisdom:",
       "quote": "“Wisdom is the principal thing; therefore get wisdom.”",
       "reference": "(Proverbs 4:7)",
       "visitHsmm": "Visit HSMM on SolomonQuest"
@@ -257,7 +257,7 @@
       "phone": "Student on a phone"
     },
     "hsmm": {
-      "label": "Founding school: Harvest School of Missions and Ministries",
+      "label": "Founding school: Harvest School of Missions and Ministry",
       "eyebrow": "Founding school",
       "body": "The first school on SolomonQuest: admissions, courses, transcripts and tuition, all in one place.",
       "admissions": "Admissions",

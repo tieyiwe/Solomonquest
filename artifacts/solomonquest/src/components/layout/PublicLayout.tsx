@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { START_SCHOOL_PATH } from "@/lib/joinSchool";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link, useLocation } from "wouter";
@@ -62,6 +62,10 @@ function AppearanceSwitch() {
   );
 }
 
+/** The phone bar's two buttons: identical boxes, so the pair is centred and balanced. */
+const barButton =
+  "flex h-12 w-full min-w-0 items-center justify-center rounded-full border px-2 text-center text-[0.9rem] font-semibold leading-[1.15] [text-wrap:balance] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a054]";
+
 export function PublicLayout({
   children,
   showFeatured = false,
@@ -89,6 +93,61 @@ export function PublicLayout({
   }, [menuOpen]);
 
   const goToDashboard = () => setLocation(roleHome(user?.role));
+
+  // The phone bar's two labels share one size: the largest at which BOTH fit
+  // on one line (down to 12px), else both wrap. Otherwise one label wrapped
+  // and the other didn't (which one depends on the language), and the pair
+  // looked lopsided even with equal boxes.
+  const joinLabel = t("public.cta.joinSchool");
+  const createLabel = t("public.cta.createSchool");
+  const barJoinRef = useRef<HTMLAnchorElement>(null);
+  const barCreateRef = useRef<HTMLAnchorElement>(null);
+  const [barFont, setBarFont] = useState<CSSProperties>({});
+  const [barLabel, setBarLabel] = useState<CSSProperties[]>([{}, {}]);
+  useLayoutEffect(() => {
+    const els = [barJoinRef.current, barCreateRef.current];
+    if (els.some((e) => !e)) return;
+    const fit = () => {
+      // Measured on invisible copies, so the visible labels' styles are never touched.
+      const probes = els.map((e) => {
+        const p = document.createElement("span");
+        p.textContent = e!.querySelector(".sq-bar-label")?.textContent ?? "";
+        p.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;left:-9999px;top:0;display:inline-block;line-height:1.15";
+        e!.appendChild(p);
+        return p;
+      });
+      const widthAt = (px: number) => probes.map((p) => { p.style.fontSize = `${px}px`; return p.getBoundingClientRect().width; });
+      try {
+        for (let px = 15; px >= 12; px -= 0.5) {
+          if (widthAt(px).every((w, i) => w <= els[i]!.clientWidth - 16)) {
+            setBarFont({ fontSize: `${px}px` });
+            setBarLabel([{ whiteSpace: "nowrap" }, { whiteSpace: "nowrap" }]);
+            return;
+          }
+        }
+        // Not both on one line: both on two balanced lines, at the same size.
+        const w = widthAt(13);
+        const twoLines = probes.map((p, i) => {
+          // The narrowest width that still keeps this label to two lines.
+          p.style.whiteSpace = "normal";
+          const one = (() => { p.style.width = "auto"; p.style.whiteSpace = "nowrap"; const h = p.getBoundingClientRect().height; p.style.whiteSpace = "normal"; return h; })();
+          for (let mw = Math.ceil(w[i] / 2); mw <= w[i]; mw += 2) {
+            p.style.width = `${mw}px`;
+            if (p.getBoundingClientRect().height <= one * 2 + 1) return mw + 2;
+          }
+          return Math.ceil(w[i]);
+        });
+        setBarFont({ fontSize: "13px" });
+        setBarLabel(twoLines.map((mw) => ({ whiteSpace: "normal", maxWidth: `${mw}px`, textWrap: "balance" }) as CSSProperties));
+      } finally {
+        probes.forEach((p) => p.remove());
+      }
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    els.forEach((e) => ro.observe(e!));
+    return () => ro.disconnect();
+  }, [user, isLoading, showFeatured, joinLabel, createLabel]);
 
   return (
     <div className="min-h-screen bg-paper text-ink flex flex-col font-sans">
@@ -233,14 +292,12 @@ export function PublicLayout({
               </button>
             ) : (
               <>
-                <Link
-                  href="/onboarding/join"
-                  className="inline-flex h-12 w-full min-w-0 items-center justify-center rounded-full border border-ink/20 px-3 text-center text-[0.95rem] font-medium leading-tight text-ink"
-                >
-                  {t("public.cta.joinSchool")}
+                {/* Mirror images: same shape, size, padding, type and (no) shadow; only the colours differ. */}
+                <Link ref={barJoinRef} href="/onboarding/join" className={cn(barButton, "border-ink/25 bg-paper text-ink")} style={barFont}>
+                  <span className="sq-bar-label inline-block" style={barLabel[0]}>{joinLabel}</span>
                 </Link>
-                <Link href={START_SCHOOL_PATH} className={cn(goldCta, "w-full min-w-0 px-3 text-center leading-tight")}>
-                  {t("public.cta.createSchool")}
+                <Link ref={barCreateRef} href={START_SCHOOL_PATH} className={cn(barButton, "border-gold-fill bg-gold-fill text-[#141d33]")} style={barFont}>
+                  <span className="sq-bar-label inline-block" style={barLabel[1]}>{createLabel}</span>
                 </Link>
               </>
             )}
