@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
-import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { publicSchoolVisible } from "../lib/publicSchool";
 
 const router: IRouter = Router();
 
@@ -46,8 +47,15 @@ function fieldProblem(b: Record<string, unknown>, creating: boolean): string | n
 // Public: get form fields for a school ordered by sort_order
 router.get(
   "/schools/:schoolId/application-form",
-  async (req, res): Promise<void> => {
-    const schoolId = req.params.schoolId;
+  optionalAuth,
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const schoolId = String(req.params.schoolId);
+
+    // A suspended school's questions are hidden with its apply page (platform staff may preview).
+    if (/^[0-9a-f-]{36}$/i.test(schoolId)) {
+      const { data: school } = await supabaseAdmin.from("schools").select("slug, is_active").eq("id", schoolId).maybeSingle();
+      if (school && !(await publicSchoolVisible(req, res, school))) return;
+    }
 
     const { data, error } = await supabaseAdmin
       .from("application_form_fields")

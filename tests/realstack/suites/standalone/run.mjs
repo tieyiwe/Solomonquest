@@ -214,7 +214,9 @@ await check("public list: an active school's published stand-alone courses with 
   // Fields that aren't public never appear.
   expect(!/pricing_note|created_by|school_id|teacher_id/.test(JSON.stringify(r)), "raw fields");
   sql(`update schools set is_active = false where id='${u("sA")}'`);
-  expect((await call("GET", "/schools/sA/standalone-courses", null)).status === 404, "suspended school listed");
+  // Suspended: "temporarily unavailable" to the public (lib/publicSchool.ts), nothing listed.
+  const sus = await call("GET", "/schools/sA/standalone-courses", null);
+  expect(sus.status === 403 && sus.json?.code === "school_unavailable" && !sus.json?.courses, "suspended school listed " + sus.status);
   sql(`update schools set is_active = true, deleted_at = now() where id='${u("sA")}'`);
   expect((await call("GET", "/schools/sA/standalone-courses", null)).status === 404, "deleted school listed");
   expect((await call("GET", "/schools/not-a-uuid/standalone-courses", null)).status === 404, "junk id");

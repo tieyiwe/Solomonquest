@@ -290,5 +290,11 @@
     },
     "statusEyebrow": "Sua matrícula em",
     "statusLabel": "Status da matrícula"
+  },
+  "unavailable": {
+    "eyebrow": "Temporariamente indisponível",
+    "title": "Esta escola está temporariamente indisponível.",
+    "body": "A página, as candidaturas e as matrículas estão pausadas por enquanto. Volte mais tarde ou fale diretamente com a escola.",
+    "preview": "Pré-visualização: esta escola está suspensa. Só a equipe da plataforma vê esta página."
   }
 }

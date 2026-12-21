@@ -6,7 +6,7 @@ import { logActivity } from "@/lib/activityLogger";
 import { clearImpersonationState, getOriginSession } from "@/lib/impersonation";
 import { exitViewOnlyQuietly } from "@/lib/viewOnly";
 import { clearLinkedSchools } from "@/lib/schoolSwitch";
-import { removeUnownedDrafts } from "@/lib/deviceDrafts";
+import { removeAllDrafts } from "@/lib/deviceDrafts";
 import { announceSchoolChanged, getExpectedSchool, setExpectedSchool } from "@/lib/activeSchool";
 import type { Profile } from "@workspace/api-client-react/src/generated/api.schemas";
 import { useLocation } from "wouter";
@@ -40,6 +40,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
+      // Nobody signed in on this browser (signed out, or the last session
+      // expired while the app was closed): no one's unsent drafts stay.
+      if (!session) removeAllDrafts();
       setSession(session);
       setIsLoadingSession(false);
       sessionUserIdRef.current = session?.user?.id ?? null;
@@ -71,8 +74,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loggedInRef.current = true;
         logActivity({ action: "login" });
       }
-      if (event === "SIGNED_OUT") {
+      if (event === "SIGNED_OUT" || !session) {
         loggedInRef.current = false;
+        // Signed out here, in another tab, or the session expired / was
+        // ended elsewhere: the person's unsent drafts leave with them.
+        removeAllDrafts();
       }
     });
 
@@ -138,7 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     clearImpersonationState();
     clearLinkedSchools();
-    removeUnownedDrafts();
+    removeAllDrafts();
     setExpectedSchool(null, null);
     queryClient.clear();
     setLocation("/auth/login");

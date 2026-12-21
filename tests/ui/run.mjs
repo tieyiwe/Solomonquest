@@ -326,6 +326,77 @@ await check("shared computer: a classmate signing in after another student never
   } finally { await c.close(); }
 });
 
+await check("shared computer: signing out removes the person's own unsent draft, and so does a session that expired or was ended elsewhere", async () => {
+  const c = await newContext("Desktop");
+  try {
+    await c.addInitScript((id) => localStorage.setItem("sq_lang_chosen_" + id, "1"), u("s1"));
+    const sam = await sessionFor("s1");
+    const page = await newPage(c);
+    const drafts = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("sq_draft:")));
+    const typeDraft = async (text) => {
+      await page.goto(BASE + "/dashboard/student/assignments", { waitUntil: "load" });
+      await settle(page, 1200);
+      await page.getByText("QX_essay").first().waitFor({ timeout: 10000 });
+      await page.getByRole("button", { name: /submit/i }).first().click({ timeout: 10000 });
+      await page.locator("#comment").fill(text);
+      await page.waitForTimeout(400);
+      await page.keyboard.press("Escape");
+    };
+    // 1. Sam signs out himself.
+    await page.goto(BASE + "/auth/login", { waitUntil: "load" });
+    await page.evaluate(([key, s]) => localStorage.setItem(key, JSON.stringify(s)), [SB_KEY, sam]);
+    await typeDraft("QX_draft_before_signout");
+    expect((await drafts()).length === 1, `the draft is kept while Sam is signed in: ${JSON.stringify(await drafts())}`);
+    await page.getByRole("button", { name: /^sign out$/i }).last().click();
+    await page.waitForFunction(() => location.pathname.startsWith("/auth/login"), null, { timeout: 15000 });
+    await page.waitForTimeout(500);
+    expect((await drafts()).length === 0, `after signing out, Sam's own draft is still on this computer: ${JSON.stringify(await drafts())}`);
+    // 2. Sam's session runs out (or is ended on another device): it can't be renewed.
+    await page.evaluate(([key, s]) => localStorage.setItem(key, JSON.stringify(s)), [SB_KEY, sam]);
+    await typeDraft("QX_draft_before_expiry");
+    expect((await drafts()).length === 1, "the second draft is kept while signed in");
+    await page.evaluate((key) => { const s = JSON.parse(localStorage.getItem(key)); s.expires_at = Math.floor(Date.now() / 1000) - 60; localStorage.setItem(key, JSON.stringify(s)); }, SB_KEY);
+    await page.goto(BASE + "/dashboard/student/assignments", { waitUntil: "load" });
+    await settle(page, 1500);
+    expect((await drafts()).length === 0, `after the session expired, Sam's draft is still on this computer: ${JSON.stringify(await drafts())}`);
+    c.__problems.length = 0; // the refused renewal is expected
+  } finally { await c.close(); }
+});
+
+// ── 5b. A suspended school is hidden from the public ──
+await check("suspended school: its page, apply and enroll pages say it's temporarily unavailable (phone, English and French); the home page leaves it out; platform staff still preview it", async () => {
+  sql(`update schools set is_active = false where id = '${u("sA")}'`);
+  const TITLE = { en: "This school is temporarily unavailable.", fr: "Cette école est momentanément indisponible." };
+  for (const lang of ["en", "fr"]) {
+    const c = await newContext("iPhone 13", { lang });
+    try {
+      const page = await newPage(c);
+      for (const p of ["/alpha", "/schools/alpha", "/alpha/apply", `/alpha/enroll/${u("cA")}`]) {
+        await page.goto(BASE + p, { waitUntil: "load" });
+        await settle(page);
+        const text = await page.evaluate(() => document.body.innerText);
+        expect(text.includes(TITLE[lang]) && (await page.getByTestId("school-unavailable").count()) === 1, `${lang} ${p}: ${JSON.stringify(text.slice(0, 160))}`);
+        expect(!/Biology|History/.test(text), `${lang} ${p} still shows the school's courses`);
+        c.__problems.length = 0; // the refused lookups are the point
+        await audit(page, c, `${lang} ${p}`, { phone: true });
+      }
+      await page.goto(BASE + "/", { waitUntil: "load" });
+      await settle(page, 1000);
+      const home = await page.evaluate(() => document.body.innerText);
+      expect(!/\bAlpha\b/.test(home) && /\bBeta\b/.test(home), `${lang} home page lists the suspended school`);
+    } finally { await c.close(); }
+  }
+  const staff = await newContext("Desktop");
+  try {
+    await signInScript(staff, "superP");
+    const page = await newPage(staff);
+    await page.goto(BASE + "/alpha", { waitUntil: "load" });
+    await settle(page, 1000);
+    expect((await page.getByTestId("suspended-preview").count()) === 1 && (await page.evaluate(() => document.body.innerText)).includes("Biology"),
+      "a super admin previews the suspended school's page, marked as suspended");
+  } finally { await staff.close(); }
+});
+
 // ── 6. The school's public page shows what the API sends ──
 await check("public school page: a live course shows its Live badge and next class (phone and desktop)", async () => {
   // A course of a program (the page's course grid; stand-alone courses have their own section).

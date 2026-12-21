@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
+import { SchoolUnavailable } from "@/components/public/SchoolUnavailable";
+import { isSchoolUnavailable } from "@/lib/publicFetch";
 import { Link, useLocation, useParams } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getGetSchoolBySlugQueryKey, useGetSchoolBySlug } from "@workspace/api-client-react";
@@ -63,7 +65,8 @@ export default function SchoolEnroll() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setStep(isGuest ? "details" : "review"), [isGuest]);
 
-  const { data: school, isLoading: isSchoolLoading } = useGetSchoolBySlug(slug, { query: { queryKey: getGetSchoolBySlugQueryKey(slug), enabled: !!slug } });
+  const { data: school, isLoading: isSchoolLoading, error: schoolError } = useGetSchoolBySlug(slug, { query: { queryKey: getGetSchoolBySlugQueryKey(slug), enabled: !!slug } });
+  const schoolErr = schoolError as { status?: number; data?: unknown } | null;
   const { data: list, isLoading: isListLoading } = useQuery({
     queryKey: ["standalone-courses", school?.id],
     queryFn: () => fetchStandaloneCourses(String(school!.id)),
@@ -89,6 +92,9 @@ export default function SchoolEnroll() {
       </PublicLayout>
     );
   }
+
+  // A suspended school: "temporarily unavailable" (platform staff may preview it).
+  if (!school && isSchoolUnavailable(schoolErr?.status, schoolErr?.data)) return <SchoolUnavailable />;
 
   if (!school || !course || !pricing || list?.enrollmentOpen === false) {
     return (

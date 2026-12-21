@@ -14,6 +14,7 @@ import { notifyUsers } from "../lib/notifications";
 import { submissionCopiesProblem } from "../lib/submissionCopies";
 import { msg } from "../i18n";
 import { publicCustomCss, validateBranding } from "../lib/brandingValidation";
+import { publicSchoolVisible } from "../lib/publicSchool";
 
 const router: IRouter = Router();
 
@@ -98,7 +99,7 @@ router.get("/schools/my", requireAuth, async (req: AuthenticatedRequest, res): P
 // Look up a school by its verified custom domain (public) — used by the
 // frontend on boot when the hostname isn't the platform's own domain, so it
 // knows which school's public page to render.
-router.get("/schools/by-domain/:domain", async (req, res): Promise<void> => {
+router.get("/schools/by-domain/:domain", optionalAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const domain = (Array.isArray(req.params.domain) ? req.params.domain[0] : req.params.domain).toLowerCase();
 
   const { data, error } = await supabaseAdmin
@@ -113,6 +114,8 @@ router.get("/schools/by-domain/:domain", async (req, res): Promise<void> => {
     res.status(404).json({ error: "No school found for this domain" });
     return;
   }
+  // A suspended school: "temporarily unavailable" (platform staff may preview it).
+  if (!(await publicSchoolVisible(req, res, data))) return;
 
   res.json(publicSchool(data));
 });
@@ -148,7 +151,7 @@ router.get("/schools/slug-check", requireAuth, async (req: AuthenticatedRequest,
 });
 
 // Get school by slug (public)
-router.get("/schools/:slug", optionalAuth, async (req, res): Promise<void> => {
+router.get("/schools/:slug", optionalAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const { slug } = req.params;
 
   const { data, error } = await supabaseAdmin
@@ -162,6 +165,8 @@ router.get("/schools/:slug", optionalAuth, async (req, res): Promise<void> => {
     res.status(404).json({ error: "School not found" });
     return;
   }
+  // A suspended school: "temporarily unavailable" (platform staff may preview it).
+  if (!(await publicSchoolVisible(req, res, data))) return;
 
   res.json(publicSchool(data));
 });
@@ -276,7 +281,7 @@ router.post("/schools/create", requireAuth, async (req: AuthenticatedRequest, re
 });
 
 // Get school by slug (public, explicit path to avoid conflict with /:id)
-router.get("/schools/slug/:slug", async (req, res): Promise<void> => {
+router.get("/schools/slug/:slug", optionalAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const { slug } = req.params;
 
   const { data, error } = await supabaseAdmin
@@ -290,6 +295,8 @@ router.get("/schools/slug/:slug", async (req, res): Promise<void> => {
     res.status(404).json({ error: "School not found" });
     return;
   }
+  // A suspended school: "temporarily unavailable" (platform staff may preview it).
+  if (!(await publicSchoolVisible(req, res, data))) return;
 
   res.json(publicSchool(data));
 });

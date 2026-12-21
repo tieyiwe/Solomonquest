@@ -2,7 +2,8 @@ import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { formatDateTimeUtcL, msg, recipientLocales, t, type Locale } from "../i18n";
 import { dispatchNotifications } from "../lib/notifyAudience";
-import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { publicSchoolVisible } from "../lib/publicSchool";
 import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { activeCourseIdsOf, learnersOf } from "../lib/courseAccess";
@@ -108,7 +109,7 @@ const router: IRouter = Router();
 // rather than the caller's own school (GET /courses below does the
 // opposite: it's for an authenticated user's own school and ignores
 // school_id entirely).
-router.get("/courses/public", async (req, res): Promise<void> => {
+router.get("/courses/public", optionalAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const schoolId = req.query.school_id as string | undefined;
   if (!schoolId) {
     res.status(400).json({ error: "school_id query parameter is required" });
@@ -117,12 +118,14 @@ router.get("/courses/public", async (req, res): Promise<void> => {
 
   // An archived (deleted) school has no public page any more.
   const { data: school } = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(schoolId)
-    ? await supabaseAdmin.from("schools").select("id").eq("id", schoolId).is("deleted_at", null).maybeSingle()
+    ? await supabaseAdmin.from("schools").select("id, slug, is_active").eq("id", schoolId).is("deleted_at", null).maybeSingle()
     : { data: null };
   if (!school) {
     res.status(404).json({ error: "School not found" });
     return;
   }
+  // A suspended one is hidden too (platform staff may preview it).
+  if (!(await publicSchoolVisible(req, res, school))) return;
 
   const { data, error } = await supabaseAdmin
     .from("courses")

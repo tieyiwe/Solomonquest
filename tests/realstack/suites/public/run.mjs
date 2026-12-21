@@ -1,11 +1,24 @@
 // What the public (signed-out) routes return, and the platform's fail-closed
 // settings: school lookups, the public course list, the public pages' other
 // reads, CORS (ALLOWED_ORIGINS and a school's verified custom domain), the
-// cron secret and the Stripe webhook secret.
+// cron secret and the Stripe webhook secret; a suspended school is hidden
+// from the public (platform staff may preview it).
 //   node suites/public/run.mjs [filter]
 import { makeCtx } from "../../realctx.mjs";
-import { seedObject } from "../seed-core.mjs";
+import { seedObject as coreSeed } from "../seed-core.mjs";
 
+// The core world plus platform staff: a super admin, a supervisor with the
+// default permission (suspending schools implies seeing them) and one who
+// may only read analytics.
+const seedObject = () => {
+  const S = coreSeed();
+  S.profiles.push(
+    { id: "superP", role: "super_admin", school_id: null, first_name: "Sue", last_name: "Per", email: "super@x.test" },
+    { id: "supDefault", role: "platform_supervisor", school_id: null, first_name: "Dee", last_name: "Fault", email: "supd@x.test" },
+    { id: "supAnalytics", role: "platform_supervisor", school_id: null, first_name: "Ana", last_name: "Lytics", email: "supa@x.test" },
+  );
+  return S;
+};
 const ctx = await makeCtx({ name: "public", seedObject });
 const { call, check, expect, ok, sql, A, base } = ctx;
 const u = (a) => A.toU.get(a) ?? a;
@@ -141,7 +154,7 @@ await check("cron route fails closed: no secret configured -> 404, missing or wr
   expect((await raw("POST", "/internal/run-scheduled", { headers: { "X-Cron-Secret": saved } })).status === 200, "the right secret runs it");
 });
 
-await check("Stripe webhook fails closed without saying why: no webhook secret, a bad signature or no signature -> 400 with a generic message", async () => {
+await check("Stripe webhook fails closed without saying why: no webhook secret (400/503), a bad signature or no signature (400) -> refused with a generic message", async () => {
   const saved = { key: process.env.STRIPE_SECRET_KEY, wh: process.env.STRIPE_WEBHOOK_SECRET };
   const event = JSON.stringify({ id: "evt_1", type: "checkout.session.completed", data: { object: { metadata: { type: "application_fee" } } } });
   try {
@@ -172,6 +185,70 @@ await check("security headers on public API answers: nosniff, no x-powered-by, n
     expect(/no-store/.test(h["cache-control"] ?? ""), `${p}: cache-control ${h["cache-control"]}`);
     expect(/application\/json/.test(h["content-type"] ?? ""), `${p}: content-type`);
   }
+});
+
+// ── A suspended school (schools.is_active = false) ──────────────────────────
+function suspendAlpha() {
+  privateAlpha("verified");
+  sql(`update schools set is_active = false where id = '${u("sA")}'`);
+  sql(`insert into platform_supervisor_permissions (user_id, permissions) values ('${u("supDefault")}', array['schools.toggle_active']), ('${u("supAnalytics")}', array['analytics.view'])`);
+}
+const SUSPENDED_READS = () => [
+  "/schools/alpha", "/schools/slug/alpha", "/schools/by-domain/alpha-school.test", `/courses/public?school_id=${u("sA")}`,
+  `/schools/${u("sA")}/standalone-courses`, `/schools/${u("sA")}/admissions/public`, `/schools/${u("sA")}/application-form`,
+];
+
+await check("suspended school: its page, custom domain, course list, apply and enroll data say 'temporarily unavailable' to the public, with nothing of the school", async () => {
+  suspendAlpha();
+  for (const p of SUSPENDED_READS()) {
+    const r = await raw("GET", p);
+    let j = null; try { j = JSON.parse(r.text); } catch { /* not JSON */ }
+    expect(r.status === 403 && j?.code === "school_unavailable" && j?.error === "This school is temporarily unavailable.", `${p}: ${r.status} ${r.text.slice(0, 160)}`);
+    expect(!/QX_public_tagline|Biology|History|\.hero\{/.test(r.text) && !("name" in j) && !("id" in j), `${p} still answers the school's content: ${r.text.slice(0, 200)}`);
+  }
+  // The custom domain still learns the slug, so it can open the school's page (which shows the notice).
+  const d = JSON.parse((await raw("GET", "/schools/by-domain/alpha-school.test")).text);
+  expect(d.slug === "alpha", `by-domain gives the slug: ${JSON.stringify(d)}`);
+  // The home page's slideshow (the school directory) leaves it out; Beta is untouched.
+  const list = JSON.parse((await raw("GET", "/schools")).text);
+  expect(!list.some((x) => x.slug === "alpha") && list.some((x) => x.slug === "beta"), `home directory: ${list.map((x) => x.slug).join(",")}`);
+  const beta = await raw("GET", "/schools/beta");
+  expect(beta.status === 200, `another school is unaffected: ${beta.status}`);
+});
+
+await check("suspended school: signed-in people who aren't platform staff (another school's admin and student, the school's own admin, a supervisor without schools.view) get the same notice", async () => {
+  suspendAlpha();
+  for (const who of ["adminB", "sB1", "adminA", "s1", "p1", "supAnalytics"]) {
+    for (const p of SUSPENDED_READS()) {
+      const r = await call("GET", p, who);
+      expect(r.status === 403 && r.json?.code === "school_unavailable", `${who} ${p}: ${r.status} ${JSON.stringify(r.json)?.slice(0, 120)}`);
+    }
+  }
+});
+
+await check("suspended school: platform staff who may see schools (super admin, a supervisor with the default permission) can still preview every part, marked inactive", async () => {
+  suspendAlpha();
+  for (const who of ["superP", "supDefault"]) {
+    for (const p of SUSPENDED_READS()) {
+      const r = await call("GET", p, who);
+      expect(r.status === 200, `${who} ${p}: ${r.status} ${JSON.stringify(r.json)?.slice(0, 120)}`);
+    }
+    const page = (await call("GET", "/schools/slug/alpha", who)).json;
+    expect(page.name === "Alpha" && page.isActive === false, `${who} preview: ${JSON.stringify(page).slice(0, 160)}`);
+    const courses = (await call("GET", `/courses/public?school_id=${u("sA")}`, who)).json;
+    expect(Array.isArray(courses) && courses.some((c) => c.title === "Biology"), `${who} course preview`);
+  }
+});
+
+await check("suspended school: applying and enrolling stay refused, even when the request names it directly", async () => {
+  suspendAlpha();
+  const code = await raw("POST", "/guest-applications/send-code", { body: { email: "visitor@x.test", schoolId: u("sA") } });
+  expect(code.status === 404 || code.status === 403, `guest code for a suspended school: ${code.status} ${code.text.slice(0, 120)}`);
+  const enroll = await raw("POST", "/guest-enrollments", { body: { courseId: u("cA"), email: "visitor@x.test" } });
+  expect(enroll.status >= 400 && enroll.status < 500, `guest enrolment in a suspended school: ${enroll.status} ${enroll.text.slice(0, 120)}`);
+  // Lifting the suspension brings everything back.
+  sql(`update schools set is_active = true where id = '${u("sA")}'`);
+  for (const p of SUSPENDED_READS()) expect((await raw("GET", p)).status === 200, `after reactivation ${p}`);
 });
 
 const failed = ctx.finish();

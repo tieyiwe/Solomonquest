@@ -290,5 +290,11 @@
     },
     "statusEyebrow": "Votre inscription à",
     "statusLabel": "Statut de l'inscription"
+  },
+  "unavailable": {
+    "eyebrow": "Momentanément indisponible",
+    "title": "Cette école est momentanément indisponible.",
+    "body": "Sa page, les candidatures et les inscriptions sont suspendues pour le moment. Revenez plus tard ou contactez directement l'école.",
+    "preview": "Aperçu : cette école est suspendue. Seule l'équipe de la plateforme peut voir cette page."
   }
 }
