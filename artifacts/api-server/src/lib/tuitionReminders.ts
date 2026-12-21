@@ -5,6 +5,8 @@ import { cleanNote, partitionByThrottle, todayUtc, type ReminderContent, type St
 import { getSchoolPaymentInfo, lastRemindedMap, loadStudentLedgers, type SchoolPaymentInfo } from "./tuitionLedger";
 import { buildReminderL, reminderEmailHtml, reminderEmailText } from "./tuitionEmails";
 import { recipientLocales, t, type Locale } from "../i18n";
+import { parentsForSchoolMany } from "./parentBooks";
+import { linkWithSchool } from "./notificationSchool";
 
 /**
  * Balance reminders: one message per student built from their real numbers,
@@ -45,7 +47,8 @@ async function loadProfiles(ids: string[]): Promise<Map<string, ProfileRow>> {
   return out;
 }
 
-async function parentLinks(studentIds: string[]): Promise<Map<string, string[]>> {
+/** Each student's parents who may hear about this school's money (lib/parentBooks.ts). */
+async function parentLinks(studentIds: string[], schoolId: string): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   for (let i = 0; i < studentIds.length; i += 200) {
     const { data, error } = await supabaseAdmin
@@ -62,7 +65,8 @@ async function parentLinks(studentIds: string[]): Promise<Map<string, string[]>>
       out.set(l.student_id as string, list);
     }
   }
-  return out;
+  // A parent linked by another school isn't sent this school's balance.
+  return parentsForSchoolMany(out, schoolId);
 }
 
 export interface ReminderRequest {
@@ -187,7 +191,7 @@ export async function sendReminders(req: ReminderRequest) {
   const prep = await prepare(req);
   const smtp = isSmtpConfigured();
   const studentIds = prep.eligible.map((e) => e.studentId);
-  const links = req.notifyParents ? await parentLinks(studentIds) : new Map<string, string[]>();
+  const links = req.notifyParents ? await parentLinks(studentIds, req.schoolId) : new Map<string, string[]>();
   const parentIds = Array.from(new Set(Array.from(links.values()).flat()));
   const [profiles, locales] = await Promise.all([loadProfiles([...studentIds, ...parentIds]), recipientLocales([...studentIds, ...parentIds])]);
 
@@ -226,14 +230,19 @@ export async function sendReminders(req: ReminderRequest) {
       // The notification carries its own link, so drop the trailing
       // "View balance: /path" line from the body.
       body: j.content.text.replace(/\n\n[^\n]*: \/dashboard\/[a-z/]+$/, ""),
-      link: j.linkPath,
-      metadata: { studentId: j.studentId },
+      // The school, as lib/notifications.ts deliver() stores it, so the bell
+      // names it and the link opens in it.
+      link: linkWithSchool(j.linkPath, req.schoolId),
+      metadata: { studentId: j.studentId, schoolId: req.schoolId },
       is_read: false,
+      school_id: req.schoolId,
     }));
   const inAppOk = new Set<string>();
   for (let i = 0; i < notifRows.length; i += 500) {
     const part = notifRows.slice(i, i + 500);
-    const { error } = await supabaseAdmin.from("notifications").insert(part);
+    let { error } = await supabaseAdmin.from("notifications").insert(part);
+    // notifications-delivery.sql not run yet: no school_id column.
+    if (error && /school_id/.test(error.message ?? "")) ({ error } = await supabaseAdmin.from("notifications").insert(part.map(({ school_id: _s, ...r }) => r)));
     if (error) logger.error({ err: error }, "tuition reminders: notification insert failed");
     else for (const r of part) inAppOk.add(`${r.user_id}:${r.metadata.studentId}`);
   }
@@ -260,10 +269,10 @@ export async function sendReminders(req: ReminderRequest) {
             note: prep.note,
             paymentInstructions: prep.school.paymentInstructions,
             onlinePayments: prep.school.onlinePayments,
-            linkPath: j.linkPath,
+            linkPath: linkWithSchool(j.linkPath, req.schoolId) ?? j.linkPath,
             locale: j.locale,
           });
-          await sendEmailStrict(j.recipient.email as string, j.content.subject, html, reminderEmailText(j.content, prep.today, j.linkPath, j.locale));
+          await sendEmailStrict(j.recipient.email as string, j.content.subject, html, reminderEmailText(j.content, prep.today, linkWithSchool(j.linkPath, req.schoolId) ?? j.linkPath, j.locale));
           emailStatus.set(key, "sent");
         } catch (err: any) {
           logger.error({ err }, "tuition reminders: email failed");

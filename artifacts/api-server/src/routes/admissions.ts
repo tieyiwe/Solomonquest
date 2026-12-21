@@ -646,16 +646,15 @@ async function confirmFeeCheckout(app: Record<string, unknown>): Promise<string>
       schoolAccountId: account,
     });
     if (decision.action === "mark_paid") {
-      await supabaseAdmin
-        .from("student_applications")
-        .update({
-          fee_status: "paid",
-          fee_paid_at: new Date().toISOString(),
-          fee_stripe_payment_intent_id:
-            typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null,
-        })
-        .eq("id", app.id as string)
-        .eq("fee_status", "awaiting_payment");
+      // The same "paid" path as the webhook (whichever gets here first): it
+      // records how it was paid and tells the school's admins once. Writing
+      // the row here left the method empty and, since the webhook then took
+      // it for a replay, nobody was told a paid application was waiting.
+      await markApplicationFeePaid(app.id as string, {
+        method: "stripe",
+        stripeSessionId: session.id,
+        stripePaymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null,
+      });
       return "paid";
     }
   } catch (err) {

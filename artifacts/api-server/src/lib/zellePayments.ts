@@ -2,8 +2,8 @@ import { randomBytes } from "node:crypto";
 import { supabaseAdmin, supabaseUrl } from "./supabase";
 import { memberIdsWithRole } from "./memberships";
 import { logger } from "./logger";
-import { isSmtpConfigured, sendGenericNotificationEmail } from "./email";
-import { formatMoneyL, recipientLocales, t, type Locale } from "../i18n";
+import { deliver } from "./notifications";
+import { formatMoneyL, t, type Locale } from "../i18n";
 import { displayHandle, generateMemoCode } from "./zelleCore";
 
 /**
@@ -138,16 +138,20 @@ export async function schoolAdminIds(schoolId: string): Promise<string[]> {
   return memberIdsWithRole(schoolId, "admin").catch(() => []);
 }
 
-const APP_URL = (process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com").replace(/\/+$/, "");
-
 /**
- * In-app notification + email for each recipient, in their own language.
- * Payment notices are transactional: they go out whatever the person's
- * notification preferences. User-entered text in `params` is plain text:
- * sendGenericNotificationEmail escapes everything it puts in the email.
+ * In-app notification + email for each recipient, in their own language,
+ * through the shared delivery (lib/notifications.ts): the notice names the
+ * school and its link opens in it (`?school=`), like every other notice.
+ * These used to be inserted here directly, without the school, so a payer
+ * or admin who belongs to several schools landed in whichever one they were
+ * working in. Payment notices are transactional: they go out whatever the
+ * person's notification preferences. User-entered text in `params` is plain
+ * text: the e-mail template escapes everything it puts in.
  */
 export async function notifyPeople(opts: {
   userIds: string[];
+  /** The school the payment is to. */
+  schoolId: string;
   type: string;
   titleKey: string;
   bodyKey: string;
@@ -158,46 +162,17 @@ export async function notifyPeople(opts: {
   const ids = Array.from(new Set(opts.userIds.filter(Boolean)));
   if (!ids.length) return;
   try {
-    const [locales, { data: profiles }] = await Promise.all([
-      recipientLocales(ids),
-      supabaseAdmin.from("profiles").select("id, first_name, last_name, email").in("id", ids),
-    ]);
-    const rows = ids.map((id) => {
-      const locale = locales.get(id) ?? "en";
-      const p = opts.params(locale);
-      return {
-        user_id: id,
-        type: opts.type,
-        title: t(locale, opts.titleKey, p),
-        body: t(locale, opts.bodyKey, p),
-        link: opts.link,
-        metadata: opts.metadata ?? {},
-        is_read: false,
-      };
+    await deliver({
+      recipients: ids.map((userId) => ({ userId })),
+      type: opts.type,
+      category: "tuition",
+      title: (locale) => t(locale, opts.titleKey, opts.params(locale)),
+      body: (locale) => t(locale, opts.bodyKey, opts.params(locale)),
+      link: opts.link,
+      schoolId: opts.schoolId,
+      metadata: opts.metadata ?? {},
+      transactional: true,
     });
-    const { error } = await supabaseAdmin.from("notifications").insert(rows);
-    if (error) logger.error({ err: error }, "zelle: notification insert failed");
-    if (!isSmtpConfigured()) return;
-    await Promise.all(
-      (profiles ?? []).map(async (pr) => {
-        if (!pr.email) return;
-        const row = rows.find((r) => r.user_id === pr.id);
-        if (!row) return;
-        try {
-          await sendGenericNotificationEmail({
-            to: pr.email as string,
-            recipientName: [pr.first_name, pr.last_name].filter(Boolean).join(" "),
-            title: row.title,
-            body: row.body,
-            link: opts.link,
-            appUrl: APP_URL,
-            locale: locales.get(pr.id as string) ?? "en",
-          });
-        } catch (err) {
-          logger.error({ err }, "zelle: notification email failed");
-        }
-      })
-    );
   } catch (err) {
     logger.error({ err }, "zelle: notify failed");
   }

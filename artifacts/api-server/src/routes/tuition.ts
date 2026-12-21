@@ -7,9 +7,9 @@ import { buildFlexibleInstallmentRow, buildInstallmentRows, isFlexiblePlan } fro
 import { isSupportedCurrency } from "../lib/admissions";
 import { recordInstallmentPayment, remainingForInstallment } from "../lib/tuitionLedgerHooks";
 import { hasChargeKind, hasFlexibleInstallments, loadStudentLedgers } from "../lib/tuitionLedger";
-import { formatMoney } from "../lib/tuitionLedgerCore";
+import { formatMoney, MAX_MONEY_CENTS } from "../lib/tuitionLedgerCore";
 import { logger } from "../lib/logger";
-import { withSingleCheckout } from "../lib/checkoutGuard";
+import { inTurn, withSingleCheckout } from "../lib/checkoutGuard";
 
 const router: IRouter = Router();
 
@@ -124,7 +124,8 @@ router.get("/tuition-plans", requireAuth, async (req: AuthenticatedRequest, res)
 
   const { data, error } = await query;
   if (error) {
-    res.status(500).json({ error: error.message });
+    logger.error({ err: error }, "accounting: query failed");
+    res.status(500).json({ error: "Could not load the figures. Try again in a moment." });
     return;
   }
 
@@ -165,8 +166,8 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
     res.status(400).json({ error: "At least one payment option (full or installments) must be enabled" });
     return;
   }
-  if (!Number.isInteger(amountCents) || amountCents > 100_000_000_00) {
-    res.status(400).json({ error: "amountCents must be a whole number of cents" });
+  if (!Number.isInteger(amountCents) || amountCents > MAX_MONEY_CENTS) {
+    res.status(400).json({ error: "amountCents must be a whole number of cents, at most 10,000,000.00", code: "invalid_amount" });
     return;
   }
   if (currency !== undefined && !isSupportedCurrency(currency)) {
@@ -280,7 +281,8 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
     : await supabaseAdmin.from("tuition_plans").insert(row).select().single();
 
   if (error || !data) {
-    res.status(400).json({ error: error?.message ?? "Failed to save tuition plan" });
+    logger.error({ err: error }, "tuition-plans: save failed");
+    res.status(400).json({ error: "Failed to save tuition plan" });
     return;
   }
 
@@ -377,71 +379,84 @@ router.post("/tuition-payments", requireAuth, requireSchoolFeature("tuition"), a
   // accounting/balances view double-counted what they owed. Hand back the
   // existing payment instead — the caller already handles "next unpaid
   // installment" / "already fully paid" from there.
-  const { data: existingPayment } = await supabaseAdmin
-    .from("tuition_payments")
-    .select("*")
-    .eq("student_id", req.userId ?? "")
-    .eq("tuition_plan_id", plan.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (existingPayment) {
+  const existingCharge = async () => {
+    const { data: existingPayment } = await supabaseAdmin
+      .from("tuition_payments")
+      .select("*")
+      .eq("student_id", req.userId ?? "")
+      .eq("tuition_plan_id", plan.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!existingPayment) return null;
     const { data: existingInstallments } = await supabaseAdmin
       .from("tuition_installments")
       .select("*")
       .eq("payment_id", existingPayment.id)
       .order("installment_number", { ascending: true });
-    res.status(200).json(mapPayment(existingPayment, existingInstallments ?? []));
-    return;
-  }
+    return mapPayment(existingPayment, existingInstallments ?? []);
+  };
 
-  const { data: payment, error: paymentError } = await supabaseAdmin
-    .from("tuition_payments")
-    .insert({
-      school_id: plan.school_id,
-      student_id: req.userId,
-      tuition_plan_id: plan.id,
-      course_id: plan.course_id,
-      program_id: plan.program_id,
-      amount_cents: plan.amount_cents,
-      currency: plan.currency,
-      payment_method: method,
-      installment_count: installmentCount,
-      status: "pending",
-      provider: "manual",
-    })
-    .select()
-    .single();
+  // Two tabs (or a double click) at once: one creates the charge, the others
+  // get it back. The second insert used to hit the one-charge-per-plan index
+  // (final-fixes.sql) and answer the raw database error.
+  const result = await inTurn(`tuition-start:${req.userId}:${plan.id}`, async (): Promise<{ status: number; body: unknown }> => {
+    const found = await existingCharge();
+    if (found) return { status: 200, body: found };
 
-  if (paymentError || !payment) {
-    res.status(400).json({ error: paymentError?.message ?? "Failed to start payment" });
-    return;
-  }
+    const { data: payment, error: paymentError } = await supabaseAdmin
+      .from("tuition_payments")
+      .insert({
+        school_id: plan.school_id,
+        student_id: req.userId,
+        tuition_plan_id: plan.id,
+        course_id: plan.course_id,
+        program_id: plan.program_id,
+        amount_cents: plan.amount_cents,
+        currency: plan.currency,
+        payment_method: method,
+        installment_count: installmentCount,
+        status: "pending",
+        provider: "manual",
+      })
+      .select()
+      .single();
 
-  // Even split, remainder on the last one, due monthly from today (UTC,
-  // day-of-month clamped) -- see buildInstallmentRows.
-  const installmentRows = flexible
-    ? [buildFlexibleInstallmentRow(payment.id as string, plan.amount_cents as number, plan.balance_due_date as string | null | undefined)]
-    : buildInstallmentRows(payment.id as string, plan.amount_cents as number, installmentCount);
+    if (paymentError || !payment) {
+      // Another server created it a moment ago (the one-charge-per-plan index).
+      if (paymentError?.code === "23505") {
+        const again = await existingCharge();
+        if (again) return { status: 200, body: again };
+      }
+      logger.error({ err: paymentError }, "tuition-payments: charge insert failed");
+      return { status: 400, body: { error: "Failed to start payment" } };
+    }
 
-  const { data: installments, error: installmentsError } = await supabaseAdmin
-    .from("tuition_installments")
-    .insert(installmentRows)
-    .select();
+    // Even split, remainder on the last one, due monthly from today (UTC,
+    // day-of-month clamped) -- see buildInstallmentRows.
+    const installmentRows = flexible
+      ? [buildFlexibleInstallmentRow(payment.id as string, plan.amount_cents as number, plan.balance_due_date as string | null | undefined)]
+      : buildInstallmentRows(payment.id as string, plan.amount_cents as number, installmentCount);
 
-  if (installmentsError) {
-    // No transaction spans the two inserts, so a failed installments insert
-    // left an orphan tuition_payments row with zero installments — which
-    // then read as "Already fully paid" on checkout (no unpaid installment
-    // to find) and, with the idempotency check above, would be returned
-    // forever. Compensate by removing the payment row.
-    await supabaseAdmin.from("tuition_payments").delete().eq("id", payment.id);
-    res.status(400).json({ error: installmentsError.message });
-    return;
-  }
+    const { data: installments, error: installmentsError } = await supabaseAdmin
+      .from("tuition_installments")
+      .insert(installmentRows)
+      .select();
 
-  res.status(201).json(mapPayment(payment, installments ?? []));
+    if (installmentsError) {
+      // No transaction spans the two inserts, so a failed installments insert
+      // left an orphan tuition_payments row with zero installments — which
+      // then read as "Already fully paid" on checkout (no unpaid installment
+      // to find) and, with the idempotency check above, would be returned
+      // forever. Compensate by removing the payment row.
+      await supabaseAdmin.from("tuition_payments").delete().eq("id", payment.id);
+      logger.error({ err: installmentsError }, "tuition-payments: installments insert failed");
+      return { status: 400, body: { error: "Failed to start payment" } };
+    }
+
+    return { status: 201, body: mapPayment(payment, installments ?? []) };
+  });
+  res.status(result.status).json(result.body);
 });
 
 // ─── POST /tuition-payments/:id/simulate-pay — test-only stub ───────────────
@@ -493,57 +508,60 @@ router.post(
       return;
     }
 
-    const { data: installments, error: instError } = await supabaseAdmin
-      .from("tuition_installments")
-      .select("*")
-      .eq("payment_id", id)
-      .order("installment_number", { ascending: true });
+    // One "Mark paid" at a time per charge: a double click (or two admins)
+    // each found the same unpaid installment and each recorded it, so the
+    // student was credited the installment several times over.
+    const outcome = await inTurn(`tuition:${id}`, async (): Promise<{ status: number; error: string } | { updatedPayment: Record<string, unknown> }> => {
+      const { data: installments, error: instError } = await supabaseAdmin
+        .from("tuition_installments")
+        .select("*")
+        .eq("payment_id", id)
+        .order("installment_number", { ascending: true });
+      if (instError) {
+        logger.error({ err: instError }, "simulate-pay: installments lookup failed");
+        return { status: 500, error: "Could not load this payment." };
+      }
+      const nextUnpaid = (installments ?? []).find((i) => i.status !== "paid");
+      if (!nextUnpaid) return { status: 400, error: "Already fully paid" };
 
-    if (instError) {
-      res.status(500).json({ error: instError.message });
-      return;
-    }
+      await supabaseAdmin
+        .from("tuition_installments")
+        .update({ status: "paid", paid_at: new Date().toISOString() })
+        .eq("id", nextUnpaid.id);
 
-    const nextUnpaid = (installments ?? []).find((i) => i.status !== "paid");
-    if (!nextUnpaid) {
-      res.status(400).json({ error: "Already fully paid" });
-      return;
-    }
+      const allPaid = (installments ?? []).every((i) => i.id === nextUnpaid.id || i.status === "paid");
+      const { data: updatedPayment, error: updateError } = await supabaseAdmin
+        .from("tuition_payments")
+        .update({ status: allPaid ? "paid" : "partial", updated_at: new Date().toISOString() })
+        .eq("id", id)
+        .select()
+        .single();
+      if (updateError || !updatedPayment) {
+        logger.error({ err: updateError }, "simulate-pay: payment update failed");
+        return { status: 500, error: "Failed to update payment" };
+      }
 
-    await supabaseAdmin
-      .from("tuition_installments")
-      .update({ status: "paid", paid_at: new Date().toISOString() })
-      .eq("id", nextUnpaid.id);
-
-    const allPaid = (installments ?? []).every((i) => i.id === nextUnpaid.id || i.status === "paid");
-    const newStatus = allPaid ? "paid" : "partial";
-
-    const { data: updatedPayment, error: updateError } = await supabaseAdmin
-      .from("tuition_payments")
-      .update({ status: newStatus, updated_at: new Date().toISOString() })
-      .eq("id", id)
-      .select()
-      .single();
-
-    if (updateError || !updatedPayment) {
-      res.status(500).json({ error: updateError?.message ?? "Failed to update payment" });
-      return;
-    }
-
-    // Balances are computed from the tuition ledger, so the amount this
-    // marks as received must be in it too (what was still owed on the
-    // installment). Staff use this as "Mark paid" for offline money.
-    await recordInstallmentPayment({
-      schoolId: payment.school_id as string,
-      studentId: payment.student_id as string,
-      paymentId: payment.id as string,
-      installmentId: nextUnpaid.id as string,
-      currency: payment.currency as string,
-      source: isSchoolStaff && !isOwnPayment ? "manual" : "simulated",
-      method: "other",
-      note: isSchoolStaff && !isOwnPayment ? "Marked paid from the Tuition page" : "Test payment (simulated, no money moved)",
-      recordedBy: req.userId ?? null,
+      // Balances are computed from the tuition ledger, so the amount this
+      // marks as received must be in it too (what was still owed on the
+      // installment). Staff use this as "Mark paid" for offline money.
+      await recordInstallmentPayment({
+        schoolId: payment.school_id as string,
+        studentId: payment.student_id as string,
+        paymentId: payment.id as string,
+        installmentId: nextUnpaid.id as string,
+        currency: payment.currency as string,
+        source: isSchoolStaff && !isOwnPayment ? "manual" : "simulated",
+        method: "other",
+        note: isSchoolStaff && !isOwnPayment ? "Marked paid from the Tuition page" : "Test payment (simulated, no money moved)",
+        recordedBy: req.userId ?? null,
+      });
+      return { updatedPayment: updatedPayment as Record<string, unknown> };
     });
+    if ("error" in outcome) {
+      res.status(outcome.status).json({ error: outcome.error });
+      return;
+    }
+    const updatedPayment = outcome.updatedPayment;
 
     const { data: refreshedInstallments } = await supabaseAdmin
       .from("tuition_installments")
@@ -602,7 +620,8 @@ router.post(
       .order("installment_number", { ascending: true });
 
     if (instError) {
-      res.status(500).json({ error: instError.message });
+      logger.error({ err: instError }, "accounting: query failed");
+      res.status(500).json({ error: "Could not load the figures. Try again in a moment." });
       return;
     }
 
@@ -763,7 +782,8 @@ router.get("/tuition-payments/me", requireAuth, async (req: AuthenticatedRequest
     .order("created_at", { ascending: false });
 
   if (error) {
-    res.status(500).json({ error: error.message });
+    logger.error({ err: error }, "accounting: query failed");
+    res.status(500).json({ error: "Could not load the figures. Try again in a moment." });
     return;
   }
 
@@ -777,7 +797,8 @@ router.get("/tuition-payments/me", requireAuth, async (req: AuthenticatedRequest
         .order("installment_number", { ascending: true })
     : { data: [] as Record<string, unknown>[], error: null };
   if (instError) {
-    res.status(500).json({ error: instError.message });
+    logger.error({ err: instError }, "accounting: query failed");
+    res.status(500).json({ error: "Could not load the figures. Try again in a moment." });
     return;
   }
   const byPayment = new Map<string, Record<string, unknown>[]>();
@@ -805,7 +826,8 @@ router.get("/tuition-payments", requireAuth, async (req: AuthenticatedRequest, r
     .order("created_at", { ascending: false });
 
   if (error) {
-    res.status(500).json({ error: error.message });
+    logger.error({ err: error }, "accounting: query failed");
+    res.status(500).json({ error: "Could not load the figures. Try again in a moment." });
     return;
   }
 
