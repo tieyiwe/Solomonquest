@@ -137,8 +137,8 @@ interface Course {
   code?: string;
   description?: string;
   teacherName?: string;
-  is_live?: boolean;
-  class_date?: string;
+  isLive?: boolean;
+  classDate?: string | null;
   term?: string;
 }
 
@@ -906,7 +906,7 @@ export default function SchoolPublicPage() {
                             </span>
                           )}
                           <div className="ml-auto flex gap-1.5">
-                            {course.is_live && (
+                            {course.isLive && (
                               <span className="inline-flex items-center gap-1.5 rounded-full bg-verdant/10 px-2.5 py-0.5 text-xs font-semibold text-verdant">
                                 <span className="h-1.5 w-1.5 rounded-full bg-verdant" aria-hidden="true" />
                                 {t("schoolSite.page.live")}
@@ -935,11 +935,11 @@ export default function SchoolPublicPage() {
                             {course.description}
                           </p>
                         )}
-                        {course.is_live && course.class_date && (
+                        {course.isLive && course.classDate && (
                           <p className="mt-2 text-sm font-medium text-primary">
                             {t("schoolSite.page.nextClass", {
-                              date: formatDayShort(course.class_date),
-                              time: formatTime(course.class_date),
+                              date: formatDayShort(course.classDate),
+                              time: formatTime(course.classDate),
                             })}
                           </p>
                         )}

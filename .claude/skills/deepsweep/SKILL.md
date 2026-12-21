@@ -223,6 +223,8 @@ For every role, on desktop (1280px) and phone (390px), in English and at least o
 
 ## 6. Work method
 
+- **Model.** Run every sweep helper on Fable (`model: "fable"` in the Agent tool), at full depth. Real schools and people use this platform: hold nothing back.
+
 - **Split the work.** Give independent areas to parallel helpers, each in its own worktree with its own database and ports. Merge their work, then rerun everything on the merged code myself.
 - **Don't damage the environment.** Never change shared databases. Stop the servers you start, and avoid broad `pkill` commands.
 - **Distrust what comes back.** Re-check surprising results, and every helper's claims, before reporting them.
@@ -334,3 +336,10 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **Payments between "checked out" and "settled":** a bank debit finishes checkout unpaid and settles days later; a second checkout in between could take the money twice. Ask the provider for the payment's own status before opening another checkout.
 - **Prices that can't be paid:** a plan of 1.00 in 3 made installments below Stripe's 0.50 minimum. Check every user-set price and split against the provider's minimum, both when saved and when a payer picks the split.
 - **"Start a charge on yourself" open to every role:** any member could put a tuition debt on their own account from the apply page. Self-service money routes name who may use them (here: students and applicants).
+- **Code that waits for an event that already happened:** the service worker was registered from a React effect on `window.load`, which had usually fired by then, so it never registered (no offline shell, no asset cache, no update notice). Check `readyState` before waiting for `load`/`DOMContentLoaded`, and test registration on a real first visit (`navigator.serviceWorker.getRegistrations()`).
+- **A fallback that reads a cache nothing writes:** the offline navigation fallback looked up a cached app shell that was never stored. For every `caches.match` / storage read, find the write; test offline reload for real (`context.setOffline(true)`).
+- **Device storage keyed by the object, not the person:** unsent assignment answers were saved under the assignment id, so the next student on a shared school computer opened the box with the previous student's answer. Anything typed and kept on the device is keyed by the account and dropped at sign-out (`lib/deviceDrafts.ts`); test sign out → another student signs in on the same browser.
+- **Floating cards that only know one fixed bar:** the install card moved above the app's tab bar but not the home page's own Join/Create bar, and covered both buttons on every phone. Mark every bottom bar (`data-bottom-bar`) and test each page with a floating card shown.
+- **Public routes reusing the staff mapper:** `/schools/:slug` returned `mapSchool()` (owner id, a custom domain not verified yet, assignment routing) and `/courses/public` the staff course card (creator's name and id, teacher id, grading weights) to anyone. A public route maps its own fields (`mapPublicSchool`); `suites/public` greps every signed-out read for e-mails and account ids.
+- **An origin allow-list that forgets a feature:** schools can serve the app on a verified custom domain, but CORS only accepted ALLOWED_ORIGINS, and browsers send `Origin` on same-site writes, so every write from a custom domain was refused. When a feature adds a new address for the app, check CORS, CSP and links.
+- **Errors that tell a caller how the server is set up:** the Stripe webhook answered "STRIPE_WEBHOOK_SECRET is not set" to anyone. Config problems go to the log; the caller gets a generic refusal.
