@@ -195,6 +195,13 @@ await check("teacher: the user list is their own students only; no contact detai
   expect((await card("tA", "adminA")).email === "adminA@x.test" && (await card("tA", "tA2")).email === "tA2@x.test", "a colleague's address");
   for (const id of ["s3", "sDrop", "p1", "p2"]) expect((await card("tA", id)).email === null, `tA got ${id}'s address`);
   expect((await card("tA2", "s2")).email === null, "tA2 got s2's address");
+  // Who has Test Mode (and admin test access) is for the school's admins and the person: it names the accounts worth stealing.
+  sql(`update profiles set test_mode_enabled = true, test_mode_admin_access = true where id = '${u("stA")}'`);
+  for (const who of ["tA", "s1", "p1"]) {
+    const c = await card(who, "stA");
+    expect(c.testModeEnabled === false && c.testModeAdminAccess === false, `${who} sees stA's Test Mode flags: ${JSON.stringify(c)}`);
+  }
+  expect((await card("adminA", "stA")).testModeAdminAccess === true && (await card("stA", "stA")).testModeEnabled === true, "the admin and the person still see them");
   // Admins are unchanged: everyone, with addresses.
   const adm = ok(await call("GET", "/users", "adminA"), "admin's list");
   expect(adm.length === 11 && adm.find((p) => p.id === "p1")?.email === "p1@x.test", `admin's list: ${adm.length}`);

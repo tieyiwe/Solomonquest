@@ -561,6 +561,8 @@ router.get("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): Pr
   res.json({
     ...mapped,
     ...(canSeeEmail ? {} : { email: null }),
+    // Who holds Test Mode (and admin test access): the person and their admins only.
+    ...(canSeePhone ? {} : { testModeEnabled: false, testModeAdminAccess: false }),
     ...(canSeePhone ? { phone: (data.phone as string | null) ?? null } : {}),
   });
 });
