@@ -5,6 +5,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { hiddenIndex } from "../lib/deletedPrograms";
 import { activeCourseIdsOf } from "../lib/courseAccess";
 import { memberIdsWithRole, type MembershipRole } from "../lib/memberships";
+import { callerMayUse } from "../lib/roleFeatures";
 
 // A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
 const NO_SCHOOL = "00000000-0000-0000-0000-000000000000";
@@ -120,6 +121,10 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
   let totalStudents = 0;
   let pendingGrading = 0;
   let dueThisWeek = 0;
+  // Role Permissions: with Assignments switched off for the caller's role
+  // the tiles say nothing about assignments (the pages are refused; these
+  // figures were a way round).
+  const assignmentsOn = await callerMayUse(req, "assignments");
 
   if (courseIds.length > 0) {
     const { count: studentCount } = await supabaseAdmin
@@ -129,7 +134,9 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
       .eq("status", "active");
 
     totalStudents = studentCount ?? 0;
+  }
 
+  if (courseIds.length > 0 && assignmentsOn) {
     const { data: assignmentData } = await supabaseAdmin
       .from("assignments")
       .select("id")
@@ -160,7 +167,7 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
   }
 
   // Recent activity
-  const recentActivity = courseIds.length > 0 ? await (async () => {
+  const recentActivity = courseIds.length > 0 && assignmentsOn ? await (async () => {
     const { data: subs } = await supabaseAdmin
       .from("submissions")
       .select("id, status, submitted_at")
@@ -205,8 +212,11 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
 
   let pendingAssignments = 0;
   let averageGrade: number | null = null;
+  // Role Permissions: no mark with Grades off, no assignment figures with
+  // Assignments off (for the caller's role in this school).
+  const [assignmentsOn, gradesOn] = await Promise.all([callerMayUse(req, "assignments"), callerMayUse(req, "grades")]);
 
-  if (courseIds.length > 0) {
+  if (courseIds.length > 0 && assignmentsOn) {
     const { data: assignments } = await supabaseAdmin
       .from("assignments")
       .select("id")
@@ -226,7 +236,9 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
       pendingAssignments = assignmentIds.filter((id) => !submittedIds.has(id)).length;
 
     }
+  }
 
+  if (courseIds.length > 0 && gradesOn) {
     // The mean of the courses' grades from the shared engine — the same
     // overall figure as the transcript. This used to average raw scores
     // (9/10 and 20/30 showed as "14.5%").
@@ -239,7 +251,7 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
   }
 
   // Recent activity
-  const { data: mySubmissions } = courseIds.length
+  const { data: mySubmissions } = courseIds.length && assignmentsOn
     ? await supabaseAdmin
         .from("submissions")
         .select("id, status, submitted_at, assignments:assignment_id!inner(course_id)")
@@ -252,7 +264,8 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
   const recentActivity = (mySubmissions ?? []).map((s: Record<string, unknown>) => ({
     id: s.id as string,
     type: "submission",
-    description: `Assignment ${s.status}`,
+    // "graded" tells them a mark exists: with Grades off it reads as handed in.
+    description: `Assignment ${!gradesOn && s.status === "graded" ? "submitted" : s.status}`,
     createdAt: s.submitted_at as string,
   }));
 

@@ -82,6 +82,10 @@ const FEATURE_ROUTES: Rule[] = [
   { feature: "assignments", path: /^\/assignments(\/|$)/ },
   { feature: "assignments", path: /^\/courses\/[^/]+\/assignments(\/|$)/ },
   { feature: "assignments", path: /^\/submissions\/[^/]+\/(grade|file)$/ },
+  // Bulk actions run the single-item handlers without requireAuth
+  // (lib/bulkInvoke.ts), so the bulk paths are listed themselves.
+  { feature: "assignments", path: /^\/bulk\/submissions\/grade$/ },
+  { feature: "assignments", path: /^\/bulk\/assignments\/[^/]+\/extensions$/ },
   { feature: "quizzes", path: /^\/quizzes(\/|$)/ },
   { feature: "question_banks", path: /^\/question-banks(\/|$)/ },
   { feature: "question_banks", path: /^\/quizzes\/[^/]+\/(bank-questions|draws)(\/|$)/ },
@@ -165,6 +169,26 @@ export async function roleFeatureAllowed(schoolId: string | null | undefined, ro
   return !(await switchedOff(schoolId)).has(`${role}:${feature}`);
 }
 
+/** The 403 body for a feature the school switched off for the caller's role. */
+export function featureOffBody(feature: RoleFeature): Record<string, unknown> {
+  return { error: "Your school has turned this feature off for your role.", code: "feature_off", feature };
+}
+
+/**
+ * For a route that reaches a feature from outside its own path (the AI
+ * assistant posting an announcement, a dashboard tile): false when the
+ * school switched the feature off for the caller's role in the school the
+ * request is about. A failed lookup counts as off (never let it through).
+ */
+export async function callerMayUse(req: { schoolId?: string; userRole?: string }, feature: RoleFeature): Promise<boolean> {
+  try {
+    return await roleFeatureAllowed(req.schoolId, req.userRole, feature);
+  } catch (err) {
+    logger.error({ err: (err as Error).message }, "[role-features] lookup failed");
+    return false;
+  }
+}
+
 /**
  * Null when the request may go on, else the 403 body. A failed lookup
  * refuses (503) rather than letting a switched-off feature through.
@@ -187,8 +211,5 @@ export async function roleFeatureRefusal(
   }
   const feature = features.find((f) => off.has(`${role}:${f}`));
   if (!feature) return null;
-  return {
-    status: 403,
-    body: { error: "Your school has turned this feature off for your role.", code: "feature_off", feature },
-  };
+  return { status: 403, body: featureOffBody(feature) };
 }
