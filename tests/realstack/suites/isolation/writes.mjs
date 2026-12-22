@@ -65,6 +65,8 @@ for (const [reader, school] of CROSS) {
         if (r.status < 300) { okCalls++; await ctx.settle(/digest|remind|bulk|import/.test(route) ? 900 : 150); } else await ctx.settle(20);
         if (r.status >= 500 && !/checkout|stripe/.test(p)) note(`5xx ${method} ${p} as ${reader}@${school}: ${r.status} ${r.text.slice(0, 100)}`);
         if (r.status < 300) for (const h of scan(r.text, reader, school)) hits.push(`${line} [${L}] answered with ${h}`);
+        // A refusal must not describe what it refuses; the id sent may be echoed.
+        else if (r.status < 500) for (const h of scan(r.text, reader, school)) if (!/^id /.test(h)) hits.push(`${line} [${L}] refused (${r.status}) but says ${h}`);
         const m = changeMark();
         const h = m === mark ? base : snapHash();
         mark = m;
@@ -190,6 +192,23 @@ await check("a parent removed from a school stops hearing about its students: th
   // ps (parent at Alpha of sA1, staff at Beta) removed from BETA keeps the Alpha child.
   expect((await raw("DELETE", "/users/ps", "adminB", {})).status === 200, "Beta removes ps");
   expect(one(`select count(*) from parent_student_links where parent_id = '${u("ps")}' and student_id = '${u("sA1")}'`) === "1", "ps lost the Alpha child when Beta removed them");
+});
+
+await check("a suspended account is sent nothing: no chat, announcement, grade or digest e-mail, and no in-app notice", async () => {
+  // susp is an admin at Alpha and a teacher at Beta, suspended by the platform; own (same staff group) is the control.
+  emails.length = 0;
+  expect((await raw("POST", "/chat/channels/chGrp_sA/messages", "adminA", { content: "QX_A_for_staff_only" })).status === 201, "Alpha's admin writes in the staff group");
+  expect((await raw("POST", "/announcements", "adminA", { title: "QX_A_news", content: "QX_A_news_text" })).status === 201, "Alpha-wide announcement");
+  expect((await raw("POST", "/announcements", "adminB", { title: "QX_B_news", content: "QX_B_news_text" })).status === 201, "Beta-wide announcement");
+  // A suspended parent of a Beta student, and Beta's digest.
+  sql(`update profiles set is_suspended = true where id = '${u("pB")}'`);
+  expect((await raw("PATCH", "/submissions/sub_sB1_cB1/grade", "tB", { grade: 93, feedback: "QX_B_fb2" })).status === 200, "Beta grades sB1's work");
+  await raw("POST", "/parent-digest/send-now", "adminB", {});
+  await ctx.settle(1500);
+  const toSuspended = emails.filter((e) => /susp@x\.test|pb@x\.test/.test(JSON.stringify(e.to).toLowerCase())).map((e) => `${JSON.stringify(e.to)}: ${e.subject}`);
+  expect(!toSuspended.length, "e-mails to suspended accounts:\n   " + toSuspended.join("\n   "));
+  expect(one(`select count(*) from notifications where user_id in ('${u("susp")}', '${u("pB")}') and created_at > now() - interval '1 minute'`) === "0", "in-app notices to suspended accounts");
+  expect(emails.some((e) => JSON.stringify(e.to).includes("own@x.test")), "control: the owner (same group, not suspended) is still told");
 });
 
 process.on("exit", () => { if (notes.length) console.log("\nnotes:\n  " + [...new Set(notes)].join("\n  ")); });

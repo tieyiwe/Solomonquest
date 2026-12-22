@@ -55,6 +55,8 @@ for (const [reader, school, mode] of POSITIONS) {
       calls++;
       const r = await raw("GET", p, reader, undefined, headers);
       if (r.status >= 500) note(`5xx GET ${p} as ${reader}@${school}: ${r.status} ${r.text.slice(0, 100)}`);
+      // A refusal must not describe what it refuses (a name, a title, a count of another school's thing); the id sent may be echoed.
+      if (r.status >= 400) { for (const h of scan(r.text, reader, school, allow)) if (!/^id /.test(h)) hard.push(`${p.split("?")[0]} refused (${r.status}) but says ${h}`); return; }
       if (r.status >= 300) return;
       okCalls++;
       // Platform staff read schools through the console, by permission (the

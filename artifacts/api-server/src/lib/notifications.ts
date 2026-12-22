@@ -238,15 +238,22 @@ export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
   const ids = [...byId.keys()];
   const profiles: Profile[] = [];
   for (const part of chunk(ids, ID_CHUNK)) {
-    const { data, error } = await supabaseAdmin
+    let { data, error }: { data: unknown[] | null; error: { message?: string } | null } = await supabaseAdmin
       .from("profiles")
-      .select("id, first_name, last_name, email, notification_prefs")
+      .select("id, first_name, last_name, email, notification_prefs, is_suspended")
       .in("id", part);
+    // profile-suspension.sql not run yet: as before, without the flag.
+    if (error && /is_suspended/.test(error.message ?? "")) {
+      ({ data, error } = await supabaseAdmin.from("profiles").select("id, first_name, last_name, email, notification_prefs").in("id", part));
+    }
     if (error) {
       logger.error({ err: error.message }, "[notifications] profile lookup failed");
       continue;
     }
-    profiles.push(...((data ?? []) as Profile[]));
+    // A suspended account (super admin "Suspend user") is locked out of the
+    // app; it must not go on receiving the school's chat messages, grades,
+    // submissions and payment reports by e-mail either.
+    profiles.push(...((data ?? []) as (Profile & { is_suspended?: boolean | null })[]).filter((p) => p.is_suspended !== true));
   }
   if (profiles.length === 0) return none;
 
