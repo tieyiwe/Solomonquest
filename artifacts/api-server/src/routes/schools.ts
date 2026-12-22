@@ -8,7 +8,7 @@ import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { countMembersWithRole, upsertMembership } from "../lib/memberships";
-import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { assertSameSchool, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { notifyUsers } from "../lib/notifications";
@@ -756,6 +756,13 @@ router.post(
 
     const isCurrentOwner = school.owner_id === req.userId;
     const isSuperAdmin = req.userRole === "super_admin";
+    // Owning a school is a tie to it wherever the owner is working: the
+    // owner of Alpha and Beta, working at Beta, could hand Alpha to someone
+    // from there. A school is given away from inside it.
+    if (!isSuperAdmin && !assertSameSchool(req, id)) {
+      res.status(404).json({ error: "School not found" });
+      return;
+    }
     if (!isCurrentOwner && !isSuperAdmin) {
       res.status(403).json({ error: "Only the current owner or a super admin can transfer ownership" });
       return;

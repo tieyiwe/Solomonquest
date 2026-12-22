@@ -140,11 +140,15 @@ export function judgeRow(reader, school, { table, row, before }) {
     }
     return (school && memberOf(row.id, school)) || !PEOPLE.includes(row.id) ? null : `profile of ${row.id}, not a member of ${school}`;
   }
-  if (table === "notifications" && (row.user_id === reader || row.user_id === "root" || row.user_id === "sup" || (school && (CHILDREN[row.user_id] ?? []).some((c) => memberOf(c, school))))) {
-    // Per account; a parent hears about a child's school (by design, suites/notifications); platform staff about platform events.
+  // The reader's own notifications are per account (the bell lists every school's, "mark all read" clears them all).
+  if (table === "notifications" && row.user_id === reader) return null;
+  // A parent hears about a child's school (by design, suites/notifications); platform staff about platform events.
+  if (table === "notifications" && (row.user_id === "root" || row.user_id === "sup" || (school && (CHILDREN[row.user_id] ?? []).some((c) => memberOf(c, school))))) {
     const { user_id, ...rest } = row;
-    return judgeRow(reader, school, { table: "notification of a parent or the reader", row: rest, before: null });
+    return judgeRow(reader, school, { table: "notification of a parent or platform staff", row: rest, before: null });
   }
+  // This world keeps the old chat member rows of ex, who left Alpha (the API's removal deletes them); they go with their channel.
+  if (table === "chat_channel_members" && row.user_id === "ex" && SCHOOL_OF[row.channel_id] === school) return null;
   if (table === "platform_audit_log" || table === "attendance_audit" || table === "course_audit_log") {
     // An audit row is judged by what it says was touched, below.
   }

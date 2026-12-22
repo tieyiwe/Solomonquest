@@ -29,9 +29,16 @@ export const { SCHOOLS, LETTERS, SCHOOL_NAMES, SCHOOL_OF, COURSES, probeQuery, p
  * certificate, payment, Zelle report, bank, reminder, topic): a tie that
  * follows the person is where a route forgets the school.
  */
-export function idsOf(L, reader = null) {
+export function idsOf(L, reader = null, { openWork = false } = {}) {
   const V = base.idsOf(L, reader);
   const sch = `s${L}`;
+  // The conversation the reader is really in there: the staff group for its
+  // members, else the school's General channel (everyone of the school).
+  const inGroup = reader === "own" || reader === `admin${L}` || reader === `t${L}` || reader === "susp" || (reader === "ex" && L === "A");
+  if (reader && !inGroup && memberOf(reader, sch)) Object.assign(V, { channel: `chGen_${sch}`, chatMsg: `msg_gen_${sch}` });
+  // For writes: work that is still open (an assignment not handed in, a quiz
+  // not taken), so "already graded" doesn't answer before the access check.
+  if (openWork) Object.assign(V, { assignment: `a2_${V.course}`, quiz: `q2_${V.course}`, question: `qq2_${V.course}` });
   const mine = (prefix, fallback) => (reader && SCHOOL_OF[`${prefix}_${reader}_${sch}`] === sch ? `${prefix}_${reader}_${sch}` : fallback);
   return {
     ...V, formField: `ff_${sch}`, standalone: `c${L}2`, directChannel: `chDM2_${sch}`, enrollment: `enr_${sch}`, installment: `ti_${sch}`,
@@ -123,6 +130,13 @@ function fullSeed() {
     S.agent_conversations.push({ id: put(`ag_${who}_${sch}`, sch), school_id: sch, user_id: who, role: "user", content: `QX_${L}_agentconv` });
   }
 
+  // Open work in every course: an assignment nobody handed in, a quiz nobody took.
+  for (const c of COURSES) {
+    const sch = SCHOOL_OF[c], L = sch.slice(1), T = S.courses.find((x) => x.id === c).teacher_id;
+    add("assignments", { id: put(`a2_${c}`, sch), course_id: c, title: `QX_${L}_openasg`, description: `QX_${L}_openasgdesc`, is_published: true, points_possible: 10, due_date: day(6) });
+    add("quizzes", { id: put(`q2_${c}`, sch), course_id: c, title: `QX_${L}_openquiz`, description: `QX_${L}_openquizdesc`, is_published: true, created_by: T });
+    add("quiz_questions", { id: put(`qq2_${c}`, sch), quiz_id: `q2_${c}`, question_text: `QX_${L}_openqq`, question: `QX_${L}_openqq`, question_type: "short_answer", type: "short_answer", points: 5, correct_answer: `QX_${L}_openanswer`, order_index: 0, sort_order: 0 });
+  }
   // What people who study in two schools own in each of them ("my" lists must show one school's only).
   for (const [who, sch, c] of [["sw", "sA", "cA2"], ["sw", "sB", "cB1"], ["sx", "sA", "cA2"], ["ss", "sA", "cA1"]]) {
     const L = sch.slice(1);
