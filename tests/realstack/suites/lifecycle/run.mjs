@@ -271,5 +271,193 @@ await check("a school request is not approved for someone who has since become p
 });
 
 
+// ── 4. What must always be true, whatever just happened ─────────────────────
+/** Database-wide invariants of memberships, numbers, mirrors and owners. */
+function invariants(what) {
+  const bad = (q) => one(`select coalesce(json_agg(x), '[]') from (${q}) x`);
+  let r = bad(`select m.user_id, m.school_id from school_memberships m left join school_member_numbers n on n.user_id=m.user_id and n.school_id=m.school_id where n.user_id is null`);
+  expect(r === "[]", `${what}: memberships without a member number: ${fromDb(r)}`);
+  r = bad(`select m.user_id, m.school_id, m.role, n.member_number from school_memberships m join school_member_numbers n on n.user_id=m.user_id and n.school_id=m.school_id
+           where (m.role='teacher') <> (n.member_number like 'T-%') or (m.role='staff') <> (n.member_number like 'S-%')`);
+  expect(r === "[]", `${what}: a number's prefix doesn't match the role in that school: ${fromDb(r)}`);
+  r = bad(`select lower(regexp_replace(member_number, '^[TtSs]-', '')) k, count(*) from school_member_numbers group by 1 having count(*) > 1`);
+  expect(r === "[]", `${what}: the same number twice: ${r}`);
+  r = bad(`select p.id, p.school_id, p.role, m.role as membership from profiles p left join school_memberships m on m.user_id=p.id and m.school_id=p.school_id
+           where p.school_id is not null and coalesce(p.role,'') not in ('super_admin','platform_supervisor') and m.role is distinct from p.role`);
+  expect(r === "[]", `${what}: someone's active role differs from their membership in that school: ${fromDb(r)}`);
+  r = bad(`select m.user_id from school_memberships m join profiles p on p.id=m.user_id where p.role in ('super_admin','platform_supervisor')`);
+  expect(r === "[]", `${what}: platform staff with a school membership: ${fromDb(r)}`);
+  r = bad(`select s.id from schools s where s.owner_id is not null and s.deleted_at is null
+           and not exists (select 1 from school_memberships m where m.user_id=s.owner_id and m.school_id=s.id and m.role='admin')`);
+  expect(r === "[]", `${what}: a school whose owner is not an admin of it: ${fromDb(r)}`);
+}
+
+await check("removing, demoting or managing a person in Alpha leaves everything they have in Beta exactly as it was (each person with a role in both)", async () => {
+  // A chat channel in each school with the three as members, so chat membership is part of the footprint.
+  sql(`insert into chat_channels (id, school_id, name, type, created_by) values
+         ('${u("sA").replace(/^.{8}/, "c4a70001")}', '${u("sA")}', 'Alpha room', 'public', '${u("adminA")}'),
+         ('${u("sA").replace(/^.{8}/, "c4a70002")}', '${u("sB")}', 'Beta room', 'public', '${u("adminB")}');
+       insert into chat_channel_members (channel_id, user_id)
+         select c.id, p.id from chat_channels c, profiles p where p.id in ('${u("mx")}', '${u("ss")}', '${u("xT")}');`);
+  for (const who of ["mx", "ss", "xT"]) {
+    const before = footprint(who, "sB");
+    const numA = num(who, "sA");
+    // Everything Alpha's owner can try on them, ending with removal.
+    const view = await call("POST", `/admin/impersonate/${who}`, "own");
+    expect(view.status === 403, `${who}: Alpha's owner opened a session as someone who also belongs to Beta: ${show(view)}`);
+    const edit = await call("PATCH", `/users/${who}`, "own", { firstName: "Renamed", phone: "+1 555 0100" });
+    expect(edit.status === 403, `${who}: Alpha's owner rewrote the profile Beta sees too: ${show(edit)}`);
+    const tm = await call("PATCH", `/users/${who}/test-mode`, "own", { enabled: true, adminAccess: true });
+    expect(tm.status === 409, `${who}: Test Mode granted to a person in two schools: ${show(tm)}`);
+    for (const role of ["teacher", "student"]) {
+      ok(await call("PATCH", `/users/${who}/role`, "own", { role }), `${who} -> ${role} in Alpha`);
+      expect(footprint(who, "sB") === before, `${who}: making them a ${role} in Alpha changed Beta: ${fromDb(footprint(who, "sB"))} (was ${fromDb(before)})`);
+      invariants(`${who} -> ${role}`);
+    }
+    // Working in Alpha when removed: they land in Beta with Beta's role. Working in Beta: nothing of theirs moves.
+    if (who !== "ss") await switchTo(who, "sB");
+    const del = ok(await call("DELETE", `/users/${who}`, "own"), `remove ${who} from Alpha`);
+    expect(del.removedFromSchoolOnly === true, `${who}: the account was deleted instead of removed from Alpha: ${JSON.stringify(del)}`);
+    expect(footprint(who, "sB") === before, `${who}: removal from Alpha changed Beta: ${fromDb(footprint(who, "sB"))} (was ${fromDb(before)})`);
+    const p = profile(who);
+    expect(p.school === "sB" && p.role === mRole(who, "sB"), `${who} after removal: ${JSON.stringify(p)}`);
+    expect(mRole(who, "sA") === "", `${who} still has an Alpha membership`);
+    expect(one(`select count(*) from courses where school_id='${u("sA")}' and teacher_id='${u(who)}'`) === "0", `${who} still teaches in Alpha`);
+    expect(one(`select count(*) from course_enrollments e join courses c on c.id=e.course_id where c.school_id='${u("sA")}' and e.student_id='${u(who)}' and e.status='active'`) === "0", `${who} still enrolled in Alpha`);
+    expect(one(`select count(*) from chat_channel_members m join chat_channels c on c.id=m.channel_id where c.school_id='${u("sA")}' and m.user_id='${u(who)}'`) === "0", `${who} still in Alpha's chat`);
+    // Their own list: Beta only; Alpha's pages are closed; the account still signs in.
+    const mine = ok(await call("GET", "/me/schools", who), "their schools");
+    expect(mine.schools.length === 1 && mine.schools[0].schoolId === "sB" && mine.activeSchoolId === "sB", `${who}'s schools: ${JSON.stringify(mine).slice(0, 300)}`);
+    const back = await call("POST", "/me/active-school", who, { schoolId: "sA" });
+    expect(back.status === 404, `${who} switched back into Alpha after removal: ${show(back)}`);
+    // Alpha kept their number (so they get it back if they return), but shows them nowhere.
+    expect(num(who, "sA").replace(/^[TS]-/, "") === numA.replace(/^[TS]-/, ""), `${who}'s Alpha number was not kept: ${num(who, "sA")} (was ${numA})`);
+    const list = ok(await call("GET", "/users", "own"), "Alpha's users");
+    expect(!list.some((x) => x.id === who), `${who} still listed in Alpha`);
+    invariants(`${who} removed`);
+  }
+});
+
+await check("removed and added back: the same member number, the role given now, nothing of the other school touched", async () => {
+  const numA = num("xT", "sA");
+  const beforeB = footprint("xT", "sB");
+  ok(await call("DELETE", "/users/xT", "adminA"), "remove xT from Alpha");
+  expect(profile("xT").school === "sB", "xT works in Beta now");
+  // Invited back, as staff this time.
+  const inv = ok(await call("POST", "/invitations", "adminA", { email: "xt@x.test", role: "staff" }), "invite back", 201).invitation;
+  const token = one(`select token from invitations where id='${u(inv.id)}'`);
+  ok(await call("POST", `/invitations/accept/${token}`, "xT"), "xT accepts");
+  expect(mRole("xT", "sA") === "staff" && profile("xT").school === "sA" && profile("xT").role === "staff", "xT is staff of Alpha again: " + JSON.stringify(profile("xT")));
+  expect(num("xT", "sA") === "S-" + numA.replace(/^[TS]-/, ""), `the number changed: ${num("xT", "sA")} (was ${numA})`);
+  expect(footprint("xT", "sB") === beforeB, "Beta changed: " + fromDb(footprint("xT", "sB")));
+  expect(one(`select coalesce(teacher_id::text,'') from courses where id='${u("cAx")}'`) === "", "the course they taught came back to them by itself");
+  invariants("re-added");
+  const mine = ok(await call("GET", "/me/schools", "xT"), "their schools");
+  const a = mine.schools.find((x) => x.schoolId === "sA"), b = mine.schools.find((x) => x.schoolId === "sB");
+  expect(a?.role === "staff" && a.memberNumber === num("xT", "sA") && a.active === true && b?.role === "student" && b.memberNumber === num("xT", "sB") && b.active === false, "Your schools: " + JSON.stringify(mine.schools));
+});
+
+// ── 5. Twenty at once ───────────────────────────────────────────────────────
+await check("twenty at once: accepting one invitation, switching between three schools and a role change never make a second membership, number or a mixed-up role", async () => {
+  // newbie accepts the same invitation twenty times at once.
+  const inv = ok(await call("POST", "/invitations", "adminA", { email: "newbie@x.test", role: "teacher" }), "invite newbie", 201).invitation;
+  const token = one(`select token from invitations where id='${u(inv.id)}'`);
+  emails.length = 0;
+  const rs = await Promise.all([...Array(20)].map(() => callOn(ctx.base, "POST", `/invitations/accept/${token}`, "newbie")));
+  expect(rs.some((r) => r.status === 200) && rs.every((r) => r.status === 200 || r.status === 410), "accepts: " + rs.map((r) => r.status).join(","));
+  await sleep(300);
+  expect(one(`select count(*) from school_memberships where user_id='${u("newbie")}'`) === "1" && mRole("newbie", "sA") === "teacher", "newbie's memberships");
+  expect(one(`select count(*) from school_member_numbers where user_id='${u("newbie")}'`) === "1" && /^T-AL-\d{8}$/.test(num("newbie", "sA")), "newbie's number: " + num("newbie", "sA"));
+  expect(emails.filter((e) => /newbie@x\.test/i.test(JSON.stringify(e.to ?? ""))).length <= 1, "welcome e-mails: " + emails.length);
+  invariants("20 accepts");
+
+  // own (admin of Alpha and Gamma) gets a third school, then switches between the three, twenty at once, five times.
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("own")}', '${u("sB")}', 'teacher')`);
+  const roleIn = { sA: "admin", sB: "teacher", sC: "admin" };
+  for (let round = 0; round < 5; round++) {
+    const targets = [...Array(20)].map((_, i) => ["sA", "sB", "sC"][(i + round) % 3]);
+    const out = await Promise.all(targets.map((t) => callOn(ctx.base, "POST", "/me/active-school", "own", { schoolId: t })));
+    out.forEach((r, i) => expect(r.status === 200 && r.json.schoolId === targets[i] && r.json.role === roleIn[targets[i]], `switch ${i} to ${targets[i]}: ${r.status} ${JSON.stringify(r.json)}`));
+    const p = profile("own");
+    expect(roleIn[p.school] === p.role, `round ${round}: own works in ${p.school} as ${p.role}`);
+    for (const [s, r] of Object.entries(roleIn)) expect(mRole("own", s) === r, `round ${round}: own's role in ${s} became ${mRole("own", s)}`);
+    const me = ok(await call("GET", "/auth/me", "own"), "auth/me");
+    expect(me.schoolId === p.school && me.role === p.role, `round ${round}: /auth/me says ${me.schoolId}/${me.role}, the database ${p.school}/${p.role}`);
+  }
+  invariants("60 switches");
+
+  // Twenty role changes on ss at once (teacher / staff / student), while ss switches: one role in Alpha, Beta's untouched.
+  const roles = ["teacher", "staff", "student"];
+  const both = await Promise.all([
+    ...[...Array(20)].map((_, i) => callOn(ctx.base, "PATCH", "/users/ss/role", "adminA", { role: roles[i % 3] })),
+    ...[...Array(10)].map((_, i) => callOn(ctx.base, "POST", "/me/active-school", "ss", { schoolId: i % 2 ? "sA" : "sB" })),
+  ]);
+  expect(both.every((r) => r.status === 200), "statuses: " + both.map((r) => r.status).join(","));
+  expect(roles.includes(mRole("ss", "sA")) && mRole("ss", "sB") === "staff", `ss: ${mRole("ss", "sA")} in Alpha, ${mRole("ss", "sB")} in Beta`);
+  invariants("20 role changes");
+});
+
+
+// ── 6. Ownership (the existing transfer route) ──────────────────────────────
+await check("ownership transfer: only the owner, to a staff member of that school; one owner whatever races; the other school untouched", async () => {
+  const owner = (s) => fromDb(one(`select coalesce(owner_id::text,'') from schools where id='${u(s)}'`));
+  const xfer = (who, school, to, name, headers) => call("POST", `/schools/${school}/transfer-ownership`, who, { newOwnerId: to, confirmSchoolName: name }, headers);
+  // Not the owner: the second admin, a multi-school admin, a teacher, another school's owner, the supervisor, the orphan, a suspended account.
+  for (const who of ["adminA", "mx", "tA", "adminB", "sup", "orphan", "susp"]) {
+    const r = await xfer(who, "sA", who === "adminB" ? "adminB" : "adminA", "Alpha");
+    expect(r.status === 403, `${who} transferred Alpha: ${show(r)}`);
+  }
+  // Not to: a student, a parent, someone of another school, platform staff, an account with no school, a made-up id.
+  for (const to of ["s1", "p1", "tB", "adminB", "super", "sup", "orphan", "not-a-user"]) {
+    const r = await xfer("own", "sA", to, "Alpha");
+    expect(r.status === 400 || r.status === 404, `Alpha handed to ${to}: ${show(r)}`);
+  }
+  expect(owner("sA") === "own", "Alpha's owner changed: " + owner("sA"));
+  // The wrong name, or a tab still showing another school, changes nothing.
+  expect((await xfer("own", "sA", "adminA", "Alfa")).status === 400, "wrong name accepted");
+  const stale = await xfer("own", "sA", "adminA", "Alpha", { "X-SQ-School": u("sC") });
+  expect(stale.status === 409 && owner("sA") === "own", "stale tab: " + show(stale));
+
+  // Two transfers of Alpha at the same moment, to two different people: ONE owner, and
+  // the one who did not become owner is not left promoted to admin.
+  for (let round = 0; round < 6; round++) {
+    sql(`update schools set owner_id='${u("own")}' where id='${u("sA")}';
+         update school_memberships set role='teacher' where school_id='${u("sA")}' and user_id in ('${u("tA")}', '${u("tA2")}');
+         update profiles set role='teacher' where id in ('${u("tA")}', '${u("tA2")}');`);
+    await Promise.all(["tA", "tA2"].map((w) => call("GET", "/auth/me", w)));
+    const [a, b] = await Promise.all([
+      callOn(ctx.base, "POST", "/schools/sA/transfer-ownership", "own", { newOwnerId: "tA", confirmSchoolName: "Alpha" }),
+      callOn(ctx.base, "POST", "/schools/sA/transfer-ownership", "own", { newOwnerId: "tA2", confirmSchoolName: "Alpha" }),
+    ]);
+    const won = [a, b].filter((r) => r.status === 200).length;
+    expect(won === 1, `round ${round}: ${won} transfers of the same school succeeded at once (${a.status}, ${b.status}): the second was made by someone who no longer owned it`);
+    const now = owner("sA");
+    const loser = now === "tA" ? "tA2" : "tA";
+    expect(mRole(now, "sA") === "admin" && mRole(loser, "sA") === "teacher", `round ${round}: owner ${now} is ${mRole(now, "sA")}; ${loser}, who did not become owner, is ${mRole(loser, "sA")}`);
+    invariants(`transfer race ${round}`);
+  }
+  // The former owner can't hand it over again, or take it back.
+  const again = await xfer("own", "sA", "adminA", "Alpha");
+  expect(again.status === 403, "the former owner transferred the school again: " + show(again));
+  // Gamma (own's other school) never moved, and own is still its admin and Alpha's.
+  expect(owner("sC") === "own" && mRole("own", "sC") === "admin" && mRole("own", "sA") === "admin", "own's other school changed");
+});
+
+await check("ownership transfer to someone working in another of their schools: promoted here only, their other school and active school untouched", async () => {
+  // mx: admin of Alpha, teacher of Beta. Beta's owner (adminB) hands Beta to mx while mx works in Alpha.
+  const beforeA = footprint("mx", "sA");
+  const r = ok(await call("POST", "/schools/sB/transfer-ownership", "adminB", { newOwnerId: "mx", confirmSchoolName: "Beta" }), "adminB hands Beta to mx");
+  expect(r.ownerId === "mx", "owner: " + JSON.stringify(r).slice(0, 200));
+  expect(mRole("mx", "sB") === "admin" && /^BE-\d{8}$/.test(num("mx", "sB")), `mx in Beta: ${mRole("mx", "sB")} ${num("mx", "sB")}`);
+  expect(footprint("mx", "sA") === beforeA && profile("mx").school === "sA" && profile("mx").role === "admin", "mx's Alpha side or active school changed");
+  expect(mRole("adminB", "sB") === "admin", "the former owner lost their admin role");
+  invariants("transfer to someone elsewhere");
+  await sleep(500);
+  // Both hear about it once, naming Beta.
+  const notes = sql(`select user_id, title || ' ' || body from notifications where type='ownership_transferred'`).trim().split("\n").filter(Boolean);
+  expect(notes.length === 2 && notes.every((n) => /Beta/.test(n)), "notices: " + fromDb(notes.join(" | ")));
+});
+
+
 const failed = ctx.finish();
 process.exit(failed ? 1 : 0);

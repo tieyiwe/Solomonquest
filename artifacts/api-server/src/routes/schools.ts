@@ -6,7 +6,7 @@ import { platformStaffWith } from "../lib/platformPermissions";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
 import { invalidateCachedProfile } from "../lib/profileCache";
-import { schoolHeadcount, upsertMembership } from "../lib/memberships";
+import { schoolHeadcount, setMemberRole } from "../lib/memberships";
 import { callerHasSchoolRole, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
@@ -806,35 +806,44 @@ router.post(
       return;
     }
 
-    // The owner must hold admin rights in this school; promote if the
-    // target is currently teacher/staff here.
-    if (targetMembership.role !== "admin") {
-      await upsertMembership(newOwnerId, id, "admin");
-      // Their active role too, when this is the school they're working in.
-      const { error: promoteError } = await supabaseAdmin
-        .from("profiles")
-        .update({ role: "admin" })
-        .eq("id", newOwnerId)
-        .eq("school_id", id);
+    // Claim the hand-over first: only while the school still has the owner
+    // this request checked. Two transfers at the same moment (a double
+    // click, two tabs) both passed the owner check above, so the second was
+    // carried out for someone who no longer owned the school, and whoever
+    // lost was left promoted to admin anyway.
+    let claim = supabaseAdmin.from("schools").update({ owner_id: newOwnerId }).eq("id", id);
+    claim = school.owner_id ? claim.eq("owner_id", school.owner_id as string) : claim.is("owner_id", null);
+    const { data: claimedRows, error: updateError } = await claim.select();
+    const updatedSchool = (claimedRows ?? [])[0];
 
-      if (promoteError) {
-        res.status(500).json({ error: promoteError.message });
-        return;
-      }
-
-      invalidateCachedProfile(newOwnerId);
+    if (updateError) {
+      logger.error({ err: updateError.message, schoolId: id }, "transfer ownership failed");
+      res.status(500).json({ error: "Failed to transfer ownership" });
+      return;
+    }
+    if (!updatedSchool) {
+      res.status(409).json({ error: "This school's owner changed a moment ago. Reload the page.", code: "owner_changed" });
+      return;
     }
 
-    const { data: updatedSchool, error: updateError } = await supabaseAdmin
-      .from("schools")
-      .update({ owner_id: newOwnerId })
-      .eq("id", id)
-      .select()
-      .single();
-
-    if (updateError || !updatedSchool) {
-      res.status(500).json({ error: updateError?.message ?? "Failed to transfer ownership" });
-      return;
+    // The owner must hold admin rights in this school; promote if the
+    // target is currently teacher/staff here (in this school only, and their
+    // active role too when this is the school they're working in).
+    if (targetMembership.role !== "admin") {
+      let promoted: string | null = null;
+      try {
+        promoted = await setMemberRole(newOwnerId, id, "admin");
+      } catch (err) {
+        logger.error({ err: (err as Error).message, schoolId: id }, "promoting the new owner failed");
+      }
+      if (promoted === null) {
+        // Not promoted (they left the school meanwhile, or the write failed):
+        // the school goes back to the owner it had.
+        await supabaseAdmin.from("schools").update({ owner_id: school.owner_id }).eq("id", id).eq("owner_id", newOwnerId);
+        res.status(500).json({ error: "Failed to transfer ownership. Nothing was changed." });
+        return;
+      }
+      invalidateCachedProfile(newOwnerId);
     }
 
     const newOwnerName =
