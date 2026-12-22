@@ -111,6 +111,11 @@ function keyRefusal(res: Response): boolean {
 
 /** The password re-check, answered here when it fails. */
 async function passwordOk(req: AuthenticatedRequest, res: Response, password: unknown): Promise<boolean> {
+  // An empty box isn't a guess: it doesn't use up one of the five tries.
+  if (typeof password !== "string" || password.length === 0) {
+    res.status(401).json({ code: "password_required", error: "Enter your password." });
+    return false;
+  }
   const check = await verifyCurrentPassword(req.userId ?? "", password);
   if (check === "ok") return true;
   if (check === "rate_limited") {

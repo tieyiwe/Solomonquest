@@ -62,6 +62,8 @@ const ctx = await makeCtx({
   name: "standalone",
   seedObject,
   afterSeed: () => {
+    // The schools' admins confirmed their email: payout changes wait for it (lib/emailGate.ts, suites/ownership-transfer).
+    ctx.sql(`update profiles p set email_verified_at = now(), email_verified_address = lower(u.email) from auth.users u where u.id = p.id and p.role = 'admin'`);
     // Alpha's owner (set after the profiles exist).
     ctx.sql(`update schools set owner_id = '${ctx.A.toU.get("owner")}' where id = '${ctx.A.toU.get("sA")}'`);
     ctx.sql(`insert into platform_supervisor_permissions (user_id, permissions) values ('${ctx.A.toU.get("sup")}', array['schools.toggle_active']) on conflict (user_id) do update set permissions = excluded.permissions;`);

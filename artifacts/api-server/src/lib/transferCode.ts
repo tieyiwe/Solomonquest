@@ -25,9 +25,10 @@ export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_LENGTH = 10;
 const CIPHER_PREFIX = "v1:";
 
+/** Said to the caller (no setting names: lesson "errors that tell a caller how the server is set up"). */
 export const TRANSFER_KEY_MISSING = {
   code: "transfer_key_missing",
-  error: "School transfers are switched off until the platform sets its transfer key (TRANSFER_CODE_KEY). Ask the platform team.",
+  error: "School transfers are switched off on this platform for now. Ask the platform team.",
 };
 
 export class TransferKeyMissing extends Error {
@@ -38,9 +39,16 @@ export class TransferKeyMissing extends Error {
 
 let warnedBadKey = false;
 /** The 32-byte key, or null when it's missing or malformed (logged once, never shown). */
+let warnedMissingKey = false;
 export function transferKey(): Buffer | null {
   const raw = (process.env.TRANSFER_CODE_KEY ?? "").trim();
-  if (!raw) return null;
+  if (!raw) {
+    if (!warnedMissingKey) {
+      warnedMissingKey = true;
+      logger.error("[transfer-code] TRANSFER_CODE_KEY is not set (openssl rand -base64 32); school transfers are refused until it is");
+    }
+    return null;
+  }
   let key: Buffer | null = null;
   if (/^[0-9a-fA-F]{64}$/.test(raw)) key = Buffer.from(raw, "hex");
   else if (/^[A-Za-z0-9+/_-]+={0,2}$/.test(raw)) {

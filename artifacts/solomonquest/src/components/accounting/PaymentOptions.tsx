@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmEmailNotice, isEmailUnverified } from "@/components/account/ConfirmEmailNotice";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -115,6 +116,8 @@ function Option({ icon: Icon, label, value, tone }: { icon: typeof CreditCard; l
 export function CardPaymentsCard({ schoolId }: { schoolId: string }) {
   const stripe = useStripeStatus(schoolId);
   const [busy, setBusy] = useState(false);
+  // Payout details wait for a confirmed email (api-server lib/emailGate.ts).
+  const [needsEmail, setNeedsEmail] = useState(false);
   const state = cardState(stripe.data);
 
   const connect = async () => {
@@ -123,7 +126,8 @@ export function CardPaymentsCard({ schoolId }: { schoolId: string }) {
       const data = await apiJson<{ url: string }>(`/api/schools/${schoolId}/stripe/connect`, { method: "POST" });
       window.location.href = data.url;
     } catch (err: any) {
-      toast.error(err.message || t("accounting.payOptions.stripeSetupFailed"));
+      if (isEmailUnverified(err)) setNeedsEmail(true);
+      else toast.error(err.message || t("accounting.payOptions.stripeSetupFailed"));
       setBusy(false);
     }
   };
@@ -133,7 +137,8 @@ export function CardPaymentsCard({ schoolId }: { schoolId: string }) {
       const data = await apiJson<{ url: string }>(`/api/schools/${schoolId}/stripe/dashboard-link`, { method: "POST" });
       window.open(data.url, "_blank", "noopener");
     } catch (err: any) {
-      toast.error(err.message || t("accounting.payOptions.stripeDashboardFailed"));
+      if (isEmailUnverified(err)) setNeedsEmail(true);
+      else toast.error(err.message || t("accounting.payOptions.stripeDashboardFailed"));
     } finally {
       setBusy(false);
     }
@@ -165,6 +170,7 @@ export function CardPaymentsCard({ schoolId }: { schoolId: string }) {
             {state === "pending" ? t("accounting.payOptions.finishConnecting") : t("accounting.payOptions.connectStripe")}
           </Button>
         ) : null}
+        {needsEmail && <ConfirmEmailNotice className="basis-full" />}
       </CardContent>
     </Card>
   );

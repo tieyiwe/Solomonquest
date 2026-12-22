@@ -45,7 +45,12 @@ both, or a parent linked by one school to a child at another.
 - [ ] Nobody but a super admin grants super admin or platform supervisor, or
       acts on one.
 - [ ] Another admin can't demote, delete, view as, or reset the school owner;
-      ownership only moves by the owner's transfer.
+      ownership only moves by the owner's transfer (routes/ownership-transfer.ts:
+      the owner's password and confirmed email, the new owner's own password,
+      confirmed email and the school's transfer code; or a super admin's
+      audited override). The `ownership-transfer` suite covers it.
+- [ ] Changing where money goes (Stripe Connect, its dashboard, Zelle) and
+      moving ownership wait for a confirmed email (lib/emailGate.ts).
 - [ ] A platform supervisor with only the default permission gets no 2xx
       outside it (the `rc` supervisor sweep).
 - [ ] Test Mode and View as never reach a higher role than allowed, or
