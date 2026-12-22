@@ -1047,6 +1047,7 @@
     "transferConfirm": "You are about to permanently transfer ownership of {{school}} to <b>{{name}}</b>. This cannot be undone by you — only the new owner or a platform super admin can transfer it again.",
     "transferDesc": "Hand full ownership of this school to another admin, staff member, or teacher.",
     "transferFailed": "Failed to transfer ownership",
+    "ownerChanged": "This school's owner changed a moment ago, so nothing was done. Reload the page.",
     "transferOwnership": "Transfer Ownership",
     "transferTitle": "Transfer School Ownership",
     "transferWarning": "The new owner is promoted to admin if they aren't already. You will keep your own admin access, but will no longer be the school's owner.",

@@ -475,7 +475,12 @@ export default function SuperAdminDashboard() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.code === "email_not_verified" ? t("superAdmin.requestEmailNotVerified") : err.error || t("superAdmin.failedToApprove"));
+        const known: Record<string, string> = {
+          email_not_verified: "superAdmin.requestEmailNotVerified",
+          requester_platform_staff: "superAdmin.requestRequesterPlatformStaff",
+          requester_missing: "superAdmin.requestRequesterMissing",
+        };
+        throw new Error(known[err.code] ? t(known[err.code]) : err.error || t("superAdmin.failedToApprove"));
       }
       toast.success(t("superAdmin.t.schoolCreated", { name: approveName.trim() || approveSchoolRequestDialog.suggestedSchoolName }));
       setApproveSchoolRequestDialog(null);

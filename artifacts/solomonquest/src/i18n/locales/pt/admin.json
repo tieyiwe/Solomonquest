@@ -1047,6 +1047,7 @@
     "transferConfirm": "Você está prestes a transferir permanentemente a propriedade de {{school}} para <b>{{name}}</b>. Você não poderá desfazer isso; apenas o novo proprietário ou um superadministrador da plataforma poderá transferi-la novamente.",
     "transferDesc": "Passe a propriedade total desta escola para outro administrador, funcionário ou professor.",
     "transferFailed": "Não foi possível transferir a propriedade",
+    "ownerChanged": "O proprietário desta escola mudou há um instante, então nada foi feito. Recarregue a página.",
     "transferOwnership": "Transferir propriedade",
     "transferTitle": "Transferir propriedade da escola",
     "transferWarning": "O novo proprietário passa a ser administrador, se ainda não for. Você mantém seu acesso de administrador, mas deixa de ser o proprietário da escola.",

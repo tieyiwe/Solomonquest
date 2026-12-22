@@ -1047,6 +1047,7 @@
     "transferConfirm": "Unakaribia kuhamisha kabisa umiliki wa {{school}} kwa <b>{{name}}</b>. Huwezi kutendua hili — ni mmiliki mpya au msimamizi mkuu wa jukwaa tu anayeweza kuuhamisha tena.",
     "transferDesc": "Kabidhi umiliki kamili wa shule hii kwa msimamizi mwingine, mfanyakazi au mwalimu.",
     "transferFailed": "Imeshindwa kuhamisha umiliki",
+    "ownerChanged": "Mmiliki wa shule hii amebadilika punde tu, kwa hiyo hakuna kilichofanyika. Pakia ukurasa upya.",
     "transferOwnership": "Hamisha umiliki",
     "transferTitle": "Hamisha umiliki wa shule",
     "transferWarning": "Mmiliki mpya atapandishwa kuwa msimamizi kama bado si msimamizi. Utabaki na ruhusa yako ya usimamizi, lakini hutakuwa tena mmiliki wa shule.",

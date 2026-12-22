@@ -231,6 +231,8 @@
   "requestCodeSent": "Code envoyé à {{email}}.",
   "requestCodeAlreadySent": "Un code vient d'être envoyé.",
   "requestEmailNotVerified": "Le demandeur n'a pas encore confirmé son e-mail. Touchez Envoyer le code, puis approuvez une fois qu'il l'a saisi.",
+  "requestRequesterPlatformStaff": "Cette personne fait désormais partie de l'équipe de la plateforme, et cette équipe n'appartient à aucune école. Refusez la demande, ou retirez d'abord la personne de l'équipe de la plateforme.",
+  "requestRequesterMissing": "Le compte qui a demandé cette école n'existe plus. Refusez plutôt la demande.",
   "sendCode": "Envoyer le code",
   "allUsers": "Tous les utilisateurs",
   "deletionRequests": "Demandes de suppression",

@@ -231,6 +231,8 @@
   "requestCodeSent": "Msimbo umetumwa kwa {{email}}.",
   "requestCodeAlreadySent": "Msimbo umetumwa hivi punde.",
   "requestEmailNotVerified": "Mwombaji bado hajathibitisha barua pepe yake. Gusa Tuma msimbo, kisha ukubali akishauweka.",
+  "requestRequesterPlatformStaff": "Mtu huyu sasa yuko kwenye timu ya jukwaa, na timu ya jukwaa si sehemu ya shule yoyote. Kataa ombi, au mwondoe kwanza kwenye timu ya jukwaa.",
+  "requestRequesterMissing": "Akaunti iliyoomba shule hii haipo tena. Kataa ombi badala yake.",
   "sendCode": "Tuma msimbo",
   "allUsers": "Watumiaji wote",
   "deletionRequests": "Maombi ya kufuta",
