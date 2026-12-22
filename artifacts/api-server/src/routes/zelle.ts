@@ -5,6 +5,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { isSmtpConfigured } from "../lib/email";
 import { logPlatformAction } from "../lib/auditLog";
+import { tellOwnerPayoutChanged } from "../lib/payoutNotice";
 import { LedgerUnavailableError, getSchoolPaymentInfo, loadStudentLedger, profileNames, recordLedgerEntry, voidLedgerEntry } from "../lib/tuitionLedger";
 import { isCalendarDate, MAX_MONEY_CENTS, normCurrency, todayUtc, toCsvCell } from "../lib/tuitionLedgerCore";
 import { sendPaymentConfirmation } from "../lib/paymentConfirmation";
@@ -577,6 +578,10 @@ router.put("/accounting/zelle/settings", requireAuth, async (req: AuthenticatedR
         qrCode: { from: !!before.qrUrl, to: !!qr },
       },
     });
+    // Where families send money changed, by someone other than the owner: the owner is told.
+    const goesTo = v.value.enabled && v.value.handle ? [v.value.recipientName, v.value.handle].filter(Boolean).join(", ") : null;
+    const wentTo = before.enabled && before.handle ? [before.recipientName, before.handle].filter(Boolean).join(", ") : null;
+    if (goesTo !== wentTo) tellOwnerPayoutChanged({ schoolId, actorId: req.userId, kind: "zelle", recipient: goesTo });
     const after = await loadZelleSettings(schoolId);
     res.json({ ...settingsView(after), pendingCount: await pendingCount(schoolId) });
   } catch (err) {

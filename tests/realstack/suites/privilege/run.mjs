@@ -367,4 +367,32 @@ await check("platform feature flags: chat off closes message translation too; th
   ok(await call("POST", "/agent/execute-action", "tA", action), "assistant action back on");
 });
 
+// ── where the school's money goes ──────────────────────────────────────────
+
+await check("payout details: the owner is told (in the app and by e-mail, whatever their settings) when another admin changes where Zelle payments go", async () => {
+  sql(`update profiles set notification_prefs = '{"email": false, "in_app": false, "platform": false}' where id = '${u("adminA")}'`);
+  const notices = () => JSON.parse(one(`select coalesce(json_agg(json_build_object('to', user_id, 'title', title, 'body', body, 'link', link, 'school', school_id)), '[]') from notifications where type = 'payout_details_changed'`));
+  const zelle = (who, handle, extra = {}) => call("PUT", "/accounting/zelle/settings", who, { enabled: true, recipientName: "Alpha Academy", handle, instructions: null, ...extra });
+  // The owner sets it up: nobody to tell.
+  ok(await zelle("adminA", "office@alpha.example"), "owner sets Zelle up");
+  expect(notices().length === 0 && !emails.some((e) => /adminA@x\.test/i.test(JSON.stringify(e.to))), `the owner was told about their own change: ${JSON.stringify(notices())}`);
+  // Another admin points it somewhere else.
+  emails.length = 0;
+  ok(await zelle("adminA2", "abe.private@mail.example"), "second admin changes the recipient");
+  await ctx.settle(400);
+  const n = notices();
+  expect(n.length === 1 && A.toA.get(n[0].to) === "adminA", `notices: ${JSON.stringify(n)}`);
+  expect(/Abe Second/.test(n[0].body) && /abe\.private@mail\.example/.test(n[0].body) && /Alpha/.test(n[0].title + n[0].body), `what it says: ${JSON.stringify(n[0])}`);
+  expect(n[0].link === `/dashboard/admin/accounting?tab=settings&school=${u("sA")}` && A.toA.get(n[0].school) === "sA", `link and school: ${JSON.stringify(n[0])}`);
+  const mail = emails.filter((e) => /adminA@x\.test/i.test(JSON.stringify(e.to)));
+  expect(mail.length === 1 && /abe\.private@mail\.example/.test(mail[0].html ?? mail[0].text ?? ""), `e-mail to the owner: ${emails.map((e) => e.to + ": " + e.subject)}`);
+  expect(!emails.some((e) => /admina2@x\.test/i.test(JSON.stringify(e.to))), "the admin who changed it was e-mailed");
+  // Saving again without changing the recipient, or only the note: nothing more.
+  ok(await zelle("adminA2", "abe.private@mail.example", { instructions: "Write the student's name" }), "note only");
+  await ctx.settle(300);
+  expect(notices().length === 1, `a notice for an unchanged recipient: ${notices().length}`);
+  // Other schools' owners and this school's other people hear nothing.
+  expect(one(`select count(*) from notifications where type = 'payout_details_changed' and user_id <> '${u("adminA")}'`) === "0", "someone else was told");
+});
+
 process.exit(ctx.finish() ? 1 : 0);

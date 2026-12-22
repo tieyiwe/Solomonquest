@@ -509,6 +509,12 @@
       "body_new": "Sasa wewe ndiye mmiliki wa {{school}}.",
       "body_old": "Umehamisha umiliki wa {{school}} kwa {{name}}."
     },
+    "payout_changed": {
+      "title": "Maelezo ya malipo yamebadilishwa katika {{school}}",
+      "body_zelle": "{{name}} amebadilisha mahali malipo ya Zelle ya {{school}} yanapotumwa. Sasa yanaenda kwa: {{recipient}}. Kama hukutarajia hili, fungua Uhasibu, Mipangilio na ukague mara moja.",
+      "body_zelle_off": "{{name}} amezima malipo ya Zelle kwa {{school}}. Kama hukutarajia hili, fungua Uhasibu, Mipangilio na ukague.",
+      "body_stripe": "{{name}} ameanza kuunganisha akaunti ya Stripe itakayopokea malipo ya kadi ya {{school}}. Kama hukutarajia hili, fungua Uhasibu, Mipangilio na ukague mara moja."
+    },
     "school_deletion": {
       "title": "Ombi la kufuta shule",
       "body": "Shule \"{{school}}\" imetuma ombi la kufutwa."

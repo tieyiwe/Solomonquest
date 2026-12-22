@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { tellOwnerPayoutChanged } from "../lib/payoutNotice";
 import {
   isStripeConfigured,
   createConnectAccount,
@@ -127,7 +128,11 @@ router.post("/schools/:id/stripe/connect", requireAuth, async (req: Authenticate
         .is("stripe_connect_account_id", null)
         .select("stripe_connect_account_id")
         .maybeSingle();
-      if (stored) return created;
+      if (stored) {
+        // A new account to be paid into, started by someone other than the owner: the owner is told.
+        tellOwnerPayoutChanged({ schoolId: id, actorId: req.userId, kind: "stripe" });
+        return created;
+      }
       // Another server stored one first: use the school's, leave this one unused.
       logger.warn({ schoolId: id, unused: created }, "[stripe-connect] a second Stripe account was created at the same moment; keeping the school's");
       const { data: winner } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", id).maybeSingle();

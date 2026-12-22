@@ -511,6 +511,12 @@
       "body_new": "Vous êtes désormais propriétaire de {{school}}.",
       "body_old": "Vous avez transféré la propriété de {{school}} à {{name}}."
     },
+    "payout_changed": {
+      "title": "Coordonnées de paiement modifiées pour {{school}}",
+      "body_zelle": "{{name}} a modifié le destinataire des paiements Zelle de {{school}}. Ils sont maintenant envoyés à : {{recipient}}. Si vous ne vous y attendiez pas, ouvrez Comptabilité, Paramètres et vérifiez tout de suite.",
+      "body_zelle_off": "{{name}} a désactivé les paiements Zelle pour {{school}}. Si vous ne vous y attendiez pas, ouvrez Comptabilité, Paramètres et vérifiez.",
+      "body_stripe": "{{name}} a commencé à connecter un compte Stripe qui recevra les paiements par carte de {{school}}. Si vous ne vous y attendiez pas, ouvrez Comptabilité, Paramètres et vérifiez tout de suite."
+    },
     "school_deletion": {
       "title": "Demande de suppression d'école",
       "body": "L'école « {{school}} » a envoyé une demande de suppression."

@@ -509,6 +509,12 @@
       "body_new": "You are now the owner of {{school}}.",
       "body_old": "You transferred ownership of {{school}} to {{name}}."
     },
+    "payout_changed": {
+      "title": "Payment details changed at {{school}}",
+      "body_zelle": "{{name}} changed where Zelle payments to {{school}} are sent. They now go to: {{recipient}}. If you did not expect this, open Accounting, Settings and check it right away.",
+      "body_zelle_off": "{{name}} switched Zelle payments off for {{school}}. If you did not expect this, open Accounting, Settings and check it.",
+      "body_stripe": "{{name}} started connecting a Stripe account that will receive the card payments of {{school}}. If you did not expect this, open Accounting, Settings and check it right away."
+    },
     "school_deletion": {
       "title": "School Deletion Request",
       "body": "School \"{{school}}\" has submitted a deletion request."
