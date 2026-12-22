@@ -627,6 +627,13 @@ select * from (values
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='school_creation_requests' and column_name='email_verified_at')
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='email_verified_at')
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='email_verified_address')),
+  ('role-permission-rls.sql: role_feature_on(text), closed to visitors, asked by the six live-update policies (chat x4, internal messages, forum comments)',
+    to_regprocedure('public.role_feature_on(text)') is not null
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.role_feature_on(text)'), 'execute'), false)
+    and coalesce(has_function_privilege('authenticated', to_regprocedure('public.role_feature_on(text)'), 'execute'), false)
+    and (select count(*) from pg_policies where schemaname = 'public' and qual like '%role_feature_on%'
+          and policyname in ('lockdown_internal_messages_select_party', 'lockdown_chat_messages_select_member', 'lockdown_chat_channel_members_select_member',
+                             'lockdown_chat_calls_select_member', 'lockdown_chat_message_reactions_select_member', 'lockdown_forum_comments_select_visible')) = 6),
   ('member-numbers.sql: a member number per school (school_member_numbers, RLS on, unique ignoring T-/S-), assigned on membership, old role-change ID trigger gone, sign-up makes no ID',
     to_regclass('public.school_member_numbers') is not null
     and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.school_member_numbers')), false)

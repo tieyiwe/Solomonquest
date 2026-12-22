@@ -1,0 +1,333 @@
+// Privilege suite (deepsweep 2026-12-22): who may do what to whom, beyond the
+// tenant checks. Each check failed before its fix unless it says "regression".
+//
+//   * owner versus admin: another admin can't change the owner's role,
+//     profile, Test Mode or password, view as them, take the school over or
+//     mass-assigned owner fields are ignored; a deletion request counts
+//     the school's students and teachers by membership
+//   * a demotion (school admin, bulk, platform console) takes the person off
+//     their courses; the console never leaves a school owned by a non-admin;
+//     a parent account is never given another role
+//   * teachers: no placing students into programs, no list of the whole
+//     school (own students only), no contact details of people they don't teach
+//   * what a school's people learn about the school itself (GET /schools/my)
+//   * platform supervisors: every grantable permission opens exactly its own
+//     console routes; super-admin-only routes stay closed whatever is granted
+//
+// Cast (plus seed-core's): adminA owns Alpha, adminA2 is a second admin;
+// stA staff; sup a supervisor; super; Gamma (sC) is an empty school owned by
+// ownC with a second admin adC2 and a student member working at Alpha.
+//
+//   node suites/privilege/run.mjs [filter]
+import fs from "node:fs";
+import path from "node:path";
+import { makeCtx } from "../../realctx.mjs";
+import { alias } from "../../harness.mjs";
+import { seedObject as coreSeed } from "../seed-core.mjs";
+
+const HERE = path.dirname(new URL(import.meta.url).pathname);
+
+function seedObject() {
+  const S = coreSeed();
+  S.schools.push({ id: "sC", name: "Gamma", slug: "gamma", is_active: true });
+  S.profiles.push(
+    { id: "adminA2", role: "admin", school_id: "sA", first_name: "Abe", last_name: "Second", email: "admina2@x.test", phone: "+15550001" },
+    { id: "stA", role: "staff", school_id: "sA", first_name: "Stu", last_name: "Staff", email: "sta@x.test" },
+    { id: "ownC", role: "admin", school_id: "sC", first_name: "Gia", last_name: "Owner", email: "ownc@x.test" },
+    { id: "adC2", role: "admin", school_id: "sC", first_name: "Gus", last_name: "Second", email: "adc2@x.test" },
+    { id: "sup", role: "platform_supervisor", school_id: null, first_name: "Sal", last_name: "Sup", email: "sup@x.test" },
+    { id: "super", role: "super_admin", school_id: null, first_name: "Sue", last_name: "Per", email: "super@x.test" },
+  );
+  S.programs = [{ id: "progA", school_id: "sA", name: "Program A", code: "PA" }];
+  S.courses.push({ id: "cP", school_id: "sA", teacher_id: "tA2", title: "Program course", is_published: true, program_id: "progA" });
+  return S;
+}
+
+const ctx = await makeCtx({
+  name: "privilege",
+  seedObject,
+  afterSeed: () => {
+    const q = (a) => ctx.A.toU.get(a);
+    ctx.sql(`update schools set owner_id = '${q("adminA")}' where id = '${q("sA")}';
+             update schools set owner_id = '${q("ownC")}' where id = '${q("sC")}';
+             update profiles set phone = '+15550009' where id = '${q("adminA")}';
+             insert into platform_supervisor_permissions (user_id, permissions) values ('${q("sup")}', array['users.view','users.change_role','users.suspend'])
+               on conflict (user_id) do update set permissions = excluded.permissions;`);
+  },
+});
+const { call, check, expect, ok, show, sql, A, emails } = ctx;
+const u = (a) => A.toU.get(a) ?? alias(a);
+const one = (q) => sql(q).trim();
+const profile = (a) => one(`select concat_ws('|', role, first_name, coalesce(phone, '-'), test_mode_enabled, test_mode_admin_access) from profiles where id = '${u(a)}'`);
+const ownerOf = (s) => A.toA.get(one(`select owner_id from schools where id = '${u(s)}'`));
+const teacherOf = (c) => { const t = one(`select coalesce(teacher_id::text, '-') from courses where id = '${u(c)}'`); return t === "-" ? null : A.toA.get(t); };
+
+// ── owner versus admin ─────────────────────────────────────────────────────
+
+await check("owner: another admin can't edit the owner's profile, set Test Mode on them or send them a password reset", async () => {
+  const before = profile("adminA");
+  const edit = await call("PATCH", "/users/adminA", "adminA2", { firstName: "Pwned", phone: "+1999" });
+  expect(edit.status === 403 && edit.json?.code === "school_owner", `edit the owner's profile: ${show(edit)}`);
+  const tm = await call("PATCH", "/users/adminA/test-mode", "adminA2", { enabled: true, adminAccess: true });
+  expect(tm.status === 403 && tm.json?.code === "school_owner", `Test Mode on the owner: ${show(tm)}`);
+  emails.length = 0;
+  const reset = await call("POST", "/users/adminA/reset-password", "adminA2", {});
+  expect(reset.status === 403 && reset.json?.code === "school_owner", `reset the owner's password: ${show(reset)}`);
+  expect(!emails.length, `a reset e-mail went out: ${JSON.stringify(emails.map((e) => e.to))}`);
+  expect(profile("adminA") === before, `the owner's account changed: ${profile("adminA")}`);
+  // The owner themselves, the owner on another admin, and a super admin still can.
+  ok(await call("PATCH", "/users/adminA", "adminA", { firstName: "Adaline" }), "owner edits their own profile");
+  ok(await call("PATCH", "/users/adminA2", "adminA", { firstName: "Abel" }), "owner edits another admin");
+  ok(await call("POST", "/users/adminA2/reset-password", "adminA", {}), "owner sends another admin a reset");
+  ok(await call("PATCH", "/users/adminA", "super", { firstName: "Ada" }), "super admin edits the owner");
+  // Other members are an admin's to manage as before.
+  ok(await call("PATCH", "/users/s1", "adminA2", { firstName: "Sammy" }), "admin edits a student");
+  ok(await call("POST", "/users/tA/reset-password", "adminA2", {}), "admin sends a teacher a reset");
+});
+
+await check("owner (regression): another admin can't demote, delete, view as or replace the owner; owner fields in a body are ignored", async () => {
+  for (const [what, r] of [
+    ["demote", await call("PATCH", "/users/adminA/role", "adminA2", { role: "teacher" })],
+    ["delete", await call("DELETE", "/users/adminA", "adminA2")],
+    ["view as", await call("POST", "/admin/impersonate/adminA", "adminA2", {})],
+    ["transfer", await call("POST", "/schools/sA/transfer-ownership", "adminA2", { newOwnerId: u("adminA2"), confirmSchoolName: "Alpha" })],
+    ["grant super admin", await call("PATCH", "/users/tA/role", "adminA2", { role: "super_admin" })],
+    ["grant supervisor", await call("PATCH", "/users/tA/role", "adminA2", { role: "platform_supervisor" })],
+    ["own role", await call("PATCH", "/users/adminA2/role", "adminA2", { role: "super_admin" })],
+    ["suspend the school", await call("PATCH", "/schools/sA", "adminA2", { isActive: false })],
+  ]) expect(r.status >= 400 && r.status < 500, `${what}: ${show(r)}`);
+  const bulk = ok(await call("POST", "/bulk/users/role", "adminA2", { ids: [u("adminA")], role: "student" }), "bulk role");
+  expect(bulk.succeeded === 0, `bulk demote of the owner: ${JSON.stringify(bulk)}`);
+  const bulkDel = ok(await call("POST", "/bulk/users/delete", "adminA2", { ids: [u("adminA")], confirmCount: 1 }), "bulk delete");
+  expect(bulkDel.succeeded === 0, `bulk delete of the owner: ${JSON.stringify(bulkDel)}`);
+  await call("PATCH", "/schools/sA", "adminA2", { owner_id: u("adminA2"), ownerId: u("adminA2"), name: "Alpha" });
+  await call("PUT", "/schools/sA/branding", "adminA2", { owner_id: u("adminA2"), ownerId: u("adminA2"), tagline: "x" });
+  await call("PATCH", "/users/adminA2", "adminA2", { role: "super_admin", school_id: u("sB"), is_suspended: false, test_mode_admin_access: true, firstName: "Abe" });
+  expect(ownerOf("sA") === "adminA", `owner now: ${ownerOf("sA")}`);
+  expect(profile("adminA").startsWith("admin|Ada|"), `owner's account: ${profile("adminA")}`);
+  expect(profile("adminA2") === "admin|Abe|+15550001|f|f", `second admin's account: ${profile("adminA2")}`);
+  expect(one(`select is_active from schools where id = '${u("sA")}'`) === "t", "school suspended by its admin");
+});
+
+await check("deletion request: students and teachers working in another of their schools still count; only this school's admins ask", async () => {
+  // A student of Gamma who is working in Alpha right now is still Gamma's student.
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("s3")}', '${u("sC")}', 'student') on conflict (user_id, school_id) do update set role = excluded.role`);
+  const blocked = await call("POST", "/schools/sC/request-deletion", "ownC", { reason: "closing" });
+  expect(blocked.status === 400 && /1 active student\b/.test(blocked.text), `with a student member working elsewhere: ${show(blocked)}`);
+  sql(`update school_memberships set role = 'teacher' where user_id = '${u("s3")}' and school_id = '${u("sC")}'`);
+  const blocked2 = await call("POST", "/schools/sC/request-deletion", "ownC", { reason: "closing" });
+  expect(blocked2.status === 400 && /1 teacher\b/.test(blocked2.text), `with a teacher member working elsewhere: ${show(blocked2)}`);
+  expect(one(`select count(*) from school_deletion_requests`) === "0", "a request was stored");
+  sql(`delete from school_memberships where user_id = '${u("s3")}' and school_id = '${u("sC")}'`);
+  // Another school's owner, a teacher, a supervisor, a super admin (who deletes from the console): never.
+  for (const who of ["adminA", "tA", "sup", "s1", "super"]) expect((await call("POST", "/schools/sC/request-deletion", who, {})).status === 403, `${who} asked for Gamma's deletion`);
+  ok(await call("POST", "/schools/sC/request-deletion", "ownC", { reason: "closing" }), "the owner asks", 201);
+});
+
+// ── demotions ──────────────────────────────────────────────────────────────
+
+await check("demotion: a teacher made a student or staff member is taken off this school's courses (single, bulk and console)", async () => {
+  expect(teacherOf("cA") === "tA" && teacherOf("cA2") === "tA2", "seed");
+  ok(await call("PATCH", "/users/tA/role", "adminA", { role: "student" }), "demote tA");
+  expect(teacherOf("cA") === null, `still the teacher of record after PATCH /users/:id/role: ${teacherOf("cA")}`);
+  const bulk = ok(await call("POST", "/bulk/users/role", "adminA", { ids: [u("tA2")], role: "staff" }), "bulk demote tA2");
+  expect(bulk.succeeded === 1 && teacherOf("cA2") === null && teacherOf("cP") === null, `after the bulk change: ${teacherOf("cA2")} / ${teacherOf("cP")}`);
+  ok(await call("PATCH", "/super-admin/users/tB/role", "sup", { role: "student" }), "console demote tB");
+  expect(teacherOf("cB") === null, `still the teacher of record after the console change: ${teacherOf("cB")}`);
+  // A promotion, or teacher to admin, keeps the courses.
+  ctx.seed();
+  ok(await call("PATCH", "/users/tA/role", "adminA", { role: "admin" }), "promote tA");
+  expect(teacherOf("cA") === "tA", "a promoted teacher lost their course");
+});
+
+await check("demotion: the console can't leave a school owned by a non-admin (transfer first)", async () => {
+  for (const who of ["sup", "super"]) {
+    const r = await call("PATCH", "/super-admin/users/adminA/role", who, { role: "student" });
+    expect(r.status === 409 && r.json?.code === "owns_school", `${who} demoted the owner: ${show(r)}`);
+  }
+  expect(profile("adminA").startsWith("admin|"), `owner's role: ${profile("adminA")}`);
+  // Once ownership has moved, the previous owner can be given another role.
+  ok(await call("POST", "/schools/sA/transfer-ownership", "super", { newOwnerId: u("adminA2"), confirmSchoolName: "Alpha" }), "transfer");
+  ok(await call("PATCH", "/super-admin/users/adminA/role", "super", { role: "teacher" }), "demote the previous owner");
+  // An owner whose school is archived (deleted) isn't held back by it.
+  sql(`update schools set deleted_at = now() where id = '${u("sC")}'`);
+  ok(await call("PATCH", "/super-admin/users/ownC/role", "super", { role: "teacher" }), "owner of an archived school");
+});
+
+await check("a parent account is never given another role (single and bulk, working here or elsewhere)", async () => {
+  const r = await call("PATCH", "/users/p1/role", "adminA", { role: "teacher" });
+  expect(r.status === 400, `parent made a teacher: ${show(r)}`);
+  const b = ok(await call("POST", "/bulk/users/role", "adminA", { ids: [u("p1")], role: "student" }), "bulk");
+  expect(b.succeeded === 0, `bulk: ${JSON.stringify(b)}`);
+  expect(profile("p1").startsWith("parent|"), `p1: ${profile("p1")}`);
+  expect(one(`select count(*) from parent_student_links where parent_id = '${u("p1")}'`) === "1", "link");
+});
+
+// ── teachers ───────────────────────────────────────────────────────────────
+
+await check("teacher: can't place a student into a program (admins only, as on the Users page)", async () => {
+  const before = one(`select count(*) from course_enrollments where student_id = '${u("s3")}'`);
+  for (const who of ["tA", "tA2", "stA", "s1", "p1", "adminB", "sup"]) {
+    const r = await call("POST", "/programs/progA/enroll-student", who, { studentId: u("s3") });
+    expect(r.status === 403 || r.status === 404, `${who}: ${show(r)}`);
+  }
+  expect(one(`select count(*) from course_enrollments where student_id = '${u("s3")}'`) === before, "s3 was enrolled");
+  ok(await call("POST", "/programs/progA/enroll-student", "adminA", { studentId: u("s3") }), "the admin");
+  expect(one(`select count(*) from course_enrollments where student_id = '${u("s3")}' and status = 'active'`) === "1", "admin enrolment");
+});
+
+await check("teacher: the user list is their own students only; no contact details of people they don't teach", async () => {
+  const all = ok(await call("GET", "/users", "tA"), "teacher's list");
+  const ids = all.map((p) => p.id).sort();
+  expect(ids.join() === ["s1", "s2"].join(), `tA's list: ${ids}`);
+  expect(!/p1@x\.test|adminA@x\.test|tA2@x\.test|s3@x\.test|sd@x\.test/i.test(JSON.stringify(all)), "addresses of people tA doesn't teach");
+  const students = ok(await call("GET", "/users?role=student", "tA"), "students");
+  expect(students.map((p) => p.id).sort().join() === "s1,s2", `?role=student: ${students.map((p) => p.id)}`);
+  for (const role of ["parent", "admin", "teacher", "staff"]) {
+    const r = await call("GET", `/users?role=${role}`, "tA");
+    expect(r.status === 200 && Array.isArray(r.json) && r.json.length === 0, `tA listed ${role}s: ${show(r)}`);
+  }
+  // tA2 teaches s1 only (History): never Biology's s2.
+  expect(ok(await call("GET", "/users", "tA2"), "tA2").map((p) => p.id).join() === "s1", "tA2's list");
+  // One person's card: the address of someone they teach, a colleague's, never another student's or a parent's.
+  const card = async (who, id) => ok(await call("GET", `/users/${id}`, who), `${who} reads ${id}`);
+  expect((await card("tA", "s1")).email === "s1@x.test", "own student's address");
+  expect((await card("tA", "adminA")).email === "adminA@x.test" && (await card("tA", "tA2")).email === "tA2@x.test", "a colleague's address");
+  for (const id of ["s3", "sDrop", "p1", "p2"]) expect((await card("tA", id)).email === null, `tA got ${id}'s address`);
+  expect((await card("tA2", "s2")).email === null, "tA2 got s2's address");
+  // Admins are unchanged: everyone, with addresses.
+  const adm = ok(await call("GET", "/users", "adminA"), "admin's list");
+  expect(adm.length === 11 && adm.find((p) => p.id === "p1")?.email === "p1@x.test", `admin's list: ${adm.length}`);
+  expect((await card("adminA", "s3")).email === "s3@x.test", "admin's card");
+});
+
+// ── what members learn about their school ──────────────────────────────────
+
+await check("GET /schools/my: the owner's id, submission-copy staff and the domain request are for the school's admins only", async () => {
+  sql(`update schools set custom_domain = 'alpha.example.org', custom_domain_status = 'requested', assignment_routing = '{"copy_to":["${u("stA")}"]}' where id = '${u("sA")}'`);
+  for (const who of ["tA", "s1", "stA", "p1"]) {
+    const s = ok(await call("GET", "/schools/my", who), who);
+    expect(s.id === "sA" && s.name === "Alpha" && s.slug === "alpha", `${who}: ${JSON.stringify(s).slice(0, 120)}`);
+    expect(!("ownerId" in s) && !("assignment_routing" in s) && !("customDomain" in s) && !("customDomainStatus" in s), `${who} got admin fields: ${Object.keys(s).filter((k) => /owner|routing|Domain/.test(k))}`);
+    expect(!JSON.stringify(s).includes("adminA") && !JSON.stringify(s).includes("alpha.example.org") && !JSON.stringify(s).includes("stA"), `${who}: owner, staff or domain in the body`);
+  }
+  for (const who of ["adminA", "adminA2"]) {
+    const s = ok(await call("GET", "/schools/my", who), who);
+    expect(s.ownerId === "adminA" && s.customDomain === "alpha.example.org" && s.assignment_routing?.copy_to?.[0] === "stA", `${who}: ${JSON.stringify(s).slice(0, 200)}`);
+  }
+});
+
+// ── platform supervisors: one permission, exactly its routes ───────────────
+
+const SUPER = "super admin only";
+/** Every console route and the one permission that opens it (lib/platformPermissions.ts). */
+const CONSOLE = {
+  "GET /super-admin/dashboard": "dashboard.view",
+  "GET /super-admin/analytics": "analytics.view",
+  "GET /super-admin/analytics/schools": "analytics.view",
+  "GET /super-admin/schools": "schools.view",
+  "GET /super-admin/schools/:id": "schools.view",
+  "PATCH /super-admin/schools/:id/toggle-active": "schools.toggle_active",
+  "PATCH /super-admin/schools/:id/features": "schools.features",
+  "POST /super-admin/schools/:id/delete": "schools.archive",
+  "POST /super-admin/schools/:id/execute-deletion": "schools.archive",
+  "POST /super-admin/schools/:id/view": "schools.view_inside",
+  "GET /school-requests": "school_requests.review",
+  "POST /school-requests/:id/send-code": "school_requests.review",
+  "POST /school-requests/:id/approve": "school_requests.review",
+  "POST /school-requests/:id/reject": "school_requests.review",
+  "GET /super-admin/deletion-requests": "deletion_requests.review",
+  "POST /super-admin/deletion-requests/:id/approve": "deletion_requests.review",
+  "POST /super-admin/deletion-requests/:id/reject": "deletion_requests.review",
+  "GET /super-admin/domain-requests": "domains.manage",
+  "POST /super-admin/schools/:id/custom-domain/approve": "domains.manage",
+  "GET /super-admin/archive": "archive.restore",
+  "POST /super-admin/archive/:id/restore": "archive.restore",
+  "GET /super-admin/subscriptions": "subscriptions.view",
+  "PATCH /super-admin/schools/:id/subscription": "subscriptions.manage",
+  "GET /super-admin/usage": "usage.view",
+  "GET /super-admin/usage/schools/:id/users": "usage.view",
+  "GET /super-admin/users": "users.view",
+  "PATCH /super-admin/users/:id/suspend": "users.suspend",
+  "PATCH /super-admin/users/:id/role": "users.change_role",
+  "GET /super-admin/audit-log": "audit_log.view",
+  "GET /super-admin/platform-settings": "platform_settings.manage",
+  "PUT /super-admin/platform-settings": "platform_settings.manage",
+  "DELETE /super-admin/schools/:id/quick-delete": SUPER,
+  "DELETE /super-admin/users/:id": SUPER,
+  "POST /super-admin/archive/:id/delete-permanently": SUPER,
+  "GET /super-admin/advanced-settings": SUPER,
+  "PUT /super-admin/advanced-settings": SUPER,
+  "POST /super-admin/advanced-settings/test-email": SUPER,
+  "GET /super-admin/platform-team": SUPER,
+  "POST /super-admin/platform-team/invite": SUPER,
+  "PATCH /super-admin/platform-team/:id/permissions": SUPER,
+  "PATCH /super-admin/platform-team/:id/suspend": SUPER,
+  "POST /super-admin/platform-team/:id/resend": SUPER,
+  "DELETE /super-admin/platform-team/:id": SUPER,
+  "POST /super-admin/storage/orphans": SUPER,
+  "POST /super-admin/email-verification/send-owner-codes": SUPER,
+};
+const IMPLIES = {
+  "schools.toggle_active": ["schools.view"], "schools.features": ["schools.view"], "schools.archive": ["schools.view"], "schools.view_inside": ["schools.view"],
+  "subscriptions.manage": ["subscriptions.view"], "users.suspend": ["users.view"], "users.change_role": ["users.view"],
+};
+const PERMISSIONS = [...new Set(Object.values(CONSOLE))].filter((p) => p !== SUPER);
+const NOBODY = "00000000-0000-4000-8000-00000000dead";
+
+await check("supervisors: the route list above names every console route (a new one must be given its permission here)", async () => {
+  const routes = fs.readFileSync(process.env.RS_ROUTES || path.join(HERE, "../../routes.txt"), "utf8").trim().split("\n").map((l) => l.split(":").slice(1).join(":").trim());
+  // Leaving a view is for whoever is viewing; the requester's own routes aren't console routes.
+  const own = new Set(["POST /super-admin/view/end", "POST /school-requests/send-code", "POST /school-requests", "GET /school-requests/mine"]);
+  const consoleRoutes = routes.filter((r) => /^\w+ \/(super-admin|school-requests)(\/|$)/.test(r) && !own.has(r));
+  const missing = consoleRoutes.filter((r) => !(r in CONSOLE));
+  const gone = Object.keys(CONSOLE).filter((r) => !consoleRoutes.includes(r));
+  expect(!missing.length && !gone.length, `not in the map: ${missing.join(", ") || "-"}; no longer a route: ${gone.join(", ") || "-"}`);
+  expect(PERMISSIONS.length === 19, `permissions in the map: ${PERMISSIONS.length}`);
+});
+
+await check("supervisors: each permission alone opens exactly its own console routes; super-admin-only routes stay closed with everything granted", async () => {
+  const refused = (r) => r.status === 403;
+  const tryAll = async () => {
+    const open = [];
+    for (const route of Object.keys(CONSOLE)) {
+      const [m, p] = route.split(" ");
+      const r = await call(m, p.replace(/:id/g, NOBODY), "sup", m === "GET" ? undefined : {});
+      if (!refused(r)) open.push(route);
+      expect(r.status !== 401 && r.status < 500, `${route}: ${show(r)}`);
+    }
+    return open;
+  };
+  const grant = async (perms) => ok(await call("PATCH", "/super-admin/platform-team/sup/permissions", "super", { permissions: perms }), `grant ${perms}`);
+  const problems = [];
+  for (const perm of PERMISSIONS) {
+    await grant([perm]);
+    const may = new Set([perm, ...(IMPLIES[perm] ?? [])]);
+    const want = Object.keys(CONSOLE).filter((r) => may.has(CONSOLE[r]));
+    const open = await tryAll();
+    const extra = open.filter((r) => !want.includes(r));
+    const closed = want.filter((r) => !open.includes(r));
+    if (extra.length || closed.length) problems.push(`${perm}: also opens [${extra.join(", ")}], doesn't open [${closed.join(", ")}]`);
+  }
+  expect(!problems.length, problems.join("\n   "));
+  // Everything granted: still nothing that is a super admin's alone.
+  await grant(PERMISSIONS);
+  const openAll = await tryAll();
+  const superOnly = Object.keys(CONSOLE).filter((r) => CONSOLE[r] === SUPER);
+  expect(superOnly.every((r) => !openAll.includes(r)), `super-admin-only routes open to a supervisor: ${superOnly.filter((r) => openAll.includes(r))}`);
+  expect(Object.keys(CONSOLE).filter((r) => CONSOLE[r] !== SUPER).every((r) => openAll.includes(r)), "a granted route stayed closed");
+  // Nothing granted: every console route is closed, on the very next request.
+  await grant([]);
+  const none = await tryAll();
+  expect(!none.length, `open with nothing granted: ${none}`);
+  // A school's own people never get into the console, whatever they are.
+  for (const who of ["adminA", "tA", "s1", "p1", "stA"]) {
+    for (const route of Object.keys(CONSOLE)) {
+      const [m, p] = route.split(" ");
+      const r = await call(m, p.replace(/:id/g, NOBODY), who, m === "GET" ? undefined : {});
+      expect(r.status === 403, `${who} ${route}: ${r.status}`);
+    }
+  }
+});
+
+process.exit(ctx.finish() ? 1 : 0);

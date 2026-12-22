@@ -13,7 +13,8 @@
 //
 //   node suites/role-permissions/run.mjs [filter]
 import { makeCtx } from "../../realctx.mjs";
-import { alias } from "../../harness.mjs";
+import { alias, tokenFor, ANON_KEY } from "../../harness.mjs";
+import { PGRST } from "../../config.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
 function seedObject() {
@@ -332,6 +333,39 @@ await check("side door: the dashboard tiles give no mark with Grades off and no 
   // Another role's switch changes nothing for the admin's view or the other role.
   const s3 = ok(await call("GET", "/dashboard/student/stats", "s1"), "s1 again");
   expect(s3.averageGrade === null, "grades stayed off for students");
+});
+
+await check("side door: direct database reads (the live-update tables) follow the chat, messages and forum switches (role-permission-rls.sql)", async () => {
+  sql(`insert into chat_channels (id, school_id, name, type, created_by) values ('${u("chA")}', '${u("sA")}', 'Alpha room', 'private', '${u("tA")}');
+       insert into chat_channel_members (channel_id, user_id) values ('${u("chA")}', '${u("tA")}'), ('${u("chA")}', '${u("s1")}'), ('${u("chA")}', '${u("stA")}');
+       insert into chat_messages (id, channel_id, sender_id, content) values ('${u("cm1")}', '${u("chA")}', '${u("tA")}', 'RPX chat line'), ('${u("cm2")}', '${u("chA")}', '${u("s1")}', 'RPX own line');
+       insert into internal_messages (school_id, from_user_id, to_user_id, subject, body) values ('${u("sA")}', '${u("adminA")}', '${u("s1")}', 'RPX subject', 'RPX private'), ('${u("sA")}', '${u("adminA")}', '${u("tA")}', 'RPX subject', 'RPX private'), ('${u("sA")}', '${u("adminA")}', '${u("stA")}', 'RPX subject', 'RPX private');
+       insert into forum_topics (id, school_id, title, posted_by) values ('${u("ft1")}', '${u("sA")}', 'Alpha topic', '${u("tA")}');
+       insert into forum_comments (topic_id, content, posted_by) values ('${u("ft1")}', 'RPX comment', '${u("tA")}');`);
+  const rows = async (who, table) => {
+    const r = await fetch(`${PGRST}/${table}?select=*`, { headers: { apikey: ANON_KEY, Authorization: `Bearer ${tokenFor(u(who))}` } });
+    const j = await r.json().catch(() => null);
+    return Array.isArray(j) ? j.length : -1;
+  };
+  const DOORS = { chat: ["chat_messages", "chat_channel_members"], messages: ["internal_messages"], forum: ["forum_comments"] };
+  for (const [role, who] of Object.entries(ROLES)) {
+    for (const [feature, tables] of Object.entries(DOORS)) {
+      for (const t of tables) expect((await rows(who, t)) > 0, `${role} reads ${t} while ${feature} is on: ${await rows(who, t)}`);
+      await setSwitch(role, feature, false);
+      for (const t of tables) expect((await rows(who, t)) === 0, `${role} still reads ${t} from the database with ${feature} off: ${await rows(who, t)} row(s)`);
+      // Another role, and the admin, are untouched; back on, the rows are back.
+      const other = role === "teacher" ? "s1" : "tA";
+      for (const t of tables) expect((await rows(other, t)) > 0, `${other} lost ${t} when ${feature} went off for ${role}s`);
+      await setSwitch(role, feature, true);
+      for (const t of tables) expect((await rows(who, t)) > 0, `${role} ${t} not back with ${feature} on`);
+    }
+  }
+  // Beta's switch doesn't close Alpha's people out; an admin and a parent are never switched off.
+  await setSwitch("student", "chat", false, "sB", "adminB");
+  expect((await rows("s1", "chat_messages")) > 0, "Alpha's student closed out by Beta's switch");
+  // The function only ever answers about the caller, and never to a visitor.
+  const anon = await fetch(`${PGRST}/rpc/role_feature_on`, { method: "POST", headers: { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_feature: "chat" }) });
+  expect(anon.status >= 400, `a visitor called role_feature_on: ${anon.status}`);
 });
 
 process.exit(ctx.finish() ? 1 : 0);

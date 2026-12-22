@@ -166,6 +166,41 @@ export async function otherSchoolsOf(userId: string, schoolId: string | null | u
   return [...out];
 }
 
+/**
+ * True when `userId` owns `schoolId` (schools.owner_id). The owner's account
+ * is not another admin's to change: their role, profile, Test Mode and
+ * password reset are the owner's own (or a super admin's). Throws when the
+ * lookup fails.
+ */
+export async function isSchoolOwner(userId: string | null | undefined, schoolId: string | null | undefined): Promise<boolean> {
+  if (!userId || !schoolId) return false;
+  const { data, error } = await supabaseAdmin.from("schools").select("owner_id").eq("id", schoolId).maybeSingle();
+  if (error) {
+    if (invalidId(error)) return false;
+    throw new Error(error.message);
+  }
+  return !!data?.owner_id && data.owner_id === userId;
+}
+
+/**
+ * For a school admin acting on another member's ACCOUNT (profile, Test Mode,
+ * password reset): refused when that member is the school's owner. Answers
+ * the request itself (403 `school_owner`, or 503) and returns false.
+ */
+export async function refuseIfOwnerAccount(req: AuthenticatedRequest, res: Response, targetId: string): Promise<boolean> {
+  if (req.userRole === "super_admin" || req.userId === targetId) return true;
+  let owner: boolean;
+  try {
+    owner = await isSchoolOwner(targetId, req.schoolId);
+  } catch {
+    tenantLookupFailed(res);
+    return false;
+  }
+  if (!owner) return true;
+  res.status(403).json({ error: "This is the school owner's account. Only the owner (or a platform administrator) can change it.", code: "school_owner" });
+  return false;
+}
+
 export interface CallerCheckOptions {
   /** A super admin passes (default true). */
   superAdmin?: boolean;

@@ -8,7 +8,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
-import { upsertMembership } from "../lib/memberships";
+import { unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { estimateCostCents } from "../lib/usageTracking";
@@ -748,6 +748,28 @@ router.patch(
         return;
       }
 
+      // The owner of a live school stays its admin: ownership is handed over
+      // first (POST /schools/:id/transfer-ownership), as when deleting them.
+      // A demoted owner was left owning the school as a student or teacher,
+      // still able to hand it over, with no admin page to do it from.
+      if (role !== "admin" && profile.school_id) {
+        const { data: owned, error: ownedErr } = await supabaseAdmin
+          .from("schools")
+          .select("id, name")
+          .eq("id", profile.school_id)
+          .eq("owner_id", id)
+          .is("deleted_at", null);
+        if (ownedErr) throw ownedErr;
+        if ((owned ?? []).length > 0) {
+          res.status(409).json({
+            code: "owns_school",
+            error: "This person owns the school. Transfer ownership first, then change their role.",
+            schools: (owned ?? []).map((s) => ({ id: s.id, name: s.name })),
+          });
+          return;
+        }
+      }
+
       const { error: updateErr } = await supabaseAdmin
         .from("profiles")
         .update({ role })
@@ -760,6 +782,8 @@ router.patch(
 
       // Keep the active school's membership in step with the new role.
       if (profile.school_id && role !== "super_admin") await upsertMembership(id, profile.school_id as string, role);
+      // No longer teaching staff there: not the teacher of its courses either.
+      if (profile.school_id && (role === "student" || role === "staff")) await unassignFromSchoolCourses(id, profile.school_id as string);
       // A supervisor moved to another role loses their platform permissions.
       if (profile.role === "platform_supervisor") {
         await supabaseAdmin.from("platform_supervisor_permissions").delete().eq("user_id", id);

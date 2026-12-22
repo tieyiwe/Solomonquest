@@ -9,12 +9,29 @@ import { logger } from "../lib/logger";
 import { has, msg, recipientLocale, t, type Locale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { removeMembership, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
-import { otherSchoolsOf, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { otherSchoolsOf, refuseIfOwnerAccount, schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { memberNumberOf, memberNumbersIn, usersWithMemberNumberLike } from "../lib/memberNumbers";
 import { isWebUrl } from "../lib/safeUrl";
 
 const router: IRouter = Router();
+
+/**
+ * The students a teacher teaches in a school: active enrolments in the
+ * courses they are the teacher of there, who are students of that school.
+ * Throws when a lookup fails.
+ */
+async function ownStudentIds(teacherId: string, schoolId: string): Promise<string[]> {
+  const { data: courses, error } = await supabaseAdmin.from("courses").select("id").eq("teacher_id", teacherId).eq("school_id", schoolId);
+  if (error) throw new Error(error.message);
+  const courseIds = (courses ?? []).map((c) => c.id as string);
+  if (!courseIds.length) return [];
+  const { data: enrolled, error: enrolledError } = await supabaseAdmin.from("course_enrollments").select("student_id").in("course_id", courseIds).eq("status", "active");
+  if (enrolledError) throw new Error(enrolledError.message);
+  const ids = [...new Set((enrolled ?? []).map((e) => e.student_id as string))];
+  const roles = await schoolRolesOf(ids, schoolId);
+  return ids.filter((id) => roles.get(id) === "student");
+}
 
 // List users in school — admin/teacher only
 router.get("/users", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -25,6 +42,44 @@ router.get("/users", requireAuth, async (req: AuthenticatedRequest, res): Promis
 
   if (req.userRole !== "admin" && req.userRole !== "super_admin" && req.userRole !== "teacher") {
     res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
+  // A teacher gets the students of their own courses in this school, nobody
+  // else: the whole list (every student, parent, admin and colleague, with
+  // e-mail addresses) is for the school's admins. No teacher screen used more.
+  if (req.userRole === "teacher") {
+    const wanted = req.query.role as string | undefined;
+    if (wanted && wanted !== "student") {
+      res.json([]);
+      return;
+    }
+    let ids: string[];
+    try {
+      ids = await ownStudentIds(req.userId ?? "", req.schoolId);
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+    const own: Record<string, unknown>[] = [];
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data: rows, error: rowsError } = await supabaseAdmin.from("profiles").select("*").in("id", ids.slice(i, i + 200));
+      if (rowsError) {
+        res.status(500).json({ error: "Failed to fetch users" });
+        return;
+      }
+      own.push(...((rows ?? []) as Record<string, unknown>[]));
+    }
+    const numbers = await memberNumbersIn(req.schoolId, ids);
+    res.json(own.map((p) => ({
+      ...mapProfile(p, p.email as string | null),
+      schoolId: req.schoolId,
+      role: "student",
+      testModeEnabled: false,
+      testModeAdminAccess: false,
+      isSuspended: p.is_suspended === true,
+      uniqueStudentId: numbers.get(p.id as string) ?? null,
+    })));
     return;
   }
 
@@ -490,7 +545,19 @@ router.get("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): Pr
   // anyone in the school collect the addresses of all its students and
   // parents (ids come from GET /users/search). Staff who list the school's
   // users (GET /users: admins, teachers) still get it.
-  const canSeeEmail = canSeePhone || req.userRole === "teacher";
+  // A teacher: the students of their own courses and their colleagues (the
+  // school's admins, teachers and staff), not every student and parent.
+  let teacherMaySee = false;
+  if (!canSeePhone && req.userRole === "teacher" && req.schoolId) {
+    const theirRole = roleHere ?? (data.role as string | null);
+    try {
+      teacherMaySee = theirRole === "admin" || theirRole === "teacher" || theirRole === "staff" || (theirRole === "student" && (await ownStudentIds(req.userId ?? "", req.schoolId)).includes(id));
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
+  }
+  const canSeeEmail = canSeePhone || teacherMaySee;
   res.json({
     ...mapped,
     ...(canSeeEmail ? {} : { email: null }),
@@ -758,6 +825,8 @@ router.patch("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): 
       res.status(403).json({ error: "This person also belongs to another school, so only they can change their profile.", code: "other_school_member" });
       return;
     }
+    // Nor the school owner's: another admin renamed the owner and changed their phone.
+    if (!(await refuseIfOwnerAccount(req, res, id))) return;
   }
 
   // Only allow safe profile fields — never role
@@ -896,11 +965,15 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
       return;
     }
 
+    // A parent account stays a parent, wherever they are working right now
+    // (this was only refused for a parent active in another school, so a
+    // parent working here could be made a teacher and keep their child links).
+    if ((membershipHere?.role ?? (activeHere ? targetProfile.role : null)) === "parent") {
+      res.status(400).json({ error: "A parent account can't be given a staff or student role" });
+      return;
+    }
+
     if (membershipHere) {
-      if (membershipHere.role === "parent") {
-        res.status(400).json({ error: "A parent account can't be given a staff or student role" });
-        return;
-      }
       if (!(await upsertMembership(id, req.schoolId!, role))) {
         res.status(500).json({ error: "Could not change the role. Nothing was changed." });
         return;
@@ -908,7 +981,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
       // No longer staff here: not the teacher of this school's courses either
       // (they're a teacher in their active school, and course access trusts
       // the course's teacher wherever the teacher is working).
-      if (role === "student") await unassignFromSchoolCourses(id, req.schoolId!);
+      if (role === "student" || role === "staff") await unassignFromSchoolCourses(id, req.schoolId!);
       logPlatformAction({
         action: "user.role_changed",
         performedBy: req.userId,
@@ -940,6 +1013,10 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
   // The role is the one they hold in their active school; keep that
   // school's membership in step (a super admin is never a member).
   if (data.school_id && role !== "super_admin") await upsertMembership(id, data.school_id as string, role);
+  // No longer teaching staff there: not the teacher of that school's courses
+  // either (the same as for a member working elsewhere, above). They stayed
+  // the teacher of record: named on the course, sent its teacher notices.
+  if (data.school_id && (role === "student" || role === "staff")) await unassignFromSchoolCourses(id, data.school_id as string);
   invalidateCachedProfile(id);
 
   logPlatformAction({
@@ -1018,6 +1095,8 @@ router.patch("/users/:id/test-mode", requireAuth, async (req: AuthenticatedReque
       res.status(403).json({ error: "Forbidden" });
       return;
     }
+    // The owner's account is the owner's: another admin doesn't set flags on it.
+    if (!(await refuseIfOwnerAccount(req, res, id))) return;
     // Test Mode sits on the account but is granted by ONE school. For
     // someone who also belongs to another school it would carry over there
     // (or, once they leave this school, work in the other one where nobody
@@ -1117,6 +1196,8 @@ router.post("/users/:id/reset-password", requireAuth, async (req: AuthenticatedR
       res.status(403).json({ error: "Forbidden" });
       return;
     }
+    // Not the owner (docs/SECURITY_REVIEW.md 2): they use "Forgot password" themselves.
+    if (!(await refuseIfOwnerAccount(req, res, id))) return;
   }
 
   const userEmail = targetProfile.email as string | null;

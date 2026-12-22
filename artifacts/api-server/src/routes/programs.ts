@@ -617,7 +617,10 @@ router.post(
   "/programs/:id/enroll-student",
   requireAuth,
   async (req: AuthenticatedRequest, res): Promise<void> => {
-    if (req.userRole !== "admin" && req.userRole !== "super_admin" && req.userRole !== "teacher") {
+    // Admins only, as on the Users page (the only screen that offers it).
+    // Teachers were let in too: any teacher could enrol any student of the
+    // school in every course of any program, past admissions and tuition.
+    if (req.userRole !== "admin" && req.userRole !== "super_admin") {
       res.status(403).json({ error: "Forbidden" });
       return;
     }
