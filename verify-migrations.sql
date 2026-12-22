@@ -634,6 +634,9 @@ select * from (values
   ('membership-lifecycle.sql: switching school and changing a role are one step each (sq_set_active_school, sq_set_member_role, closed to the browser); losing a membership moves to an open school and takes Test Mode off; one General chat channel per school (chat_channels.school_default, unique)',
     to_regprocedure('public.sq_set_active_school(uuid, uuid)') is not null
     and to_regprocedure('public.sq_set_member_role(uuid, uuid, text)') is not null
+    and to_regprocedure('public.sq_remove_membership(uuid, uuid)') is not null
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_remove_membership(uuid, uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_remove_membership(uuid, uuid)'), 'execute'), false)
     and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_set_active_school(uuid, uuid)'), 'execute'), false)
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_set_active_school(uuid, uuid)'), 'execute'), false)
     and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_set_member_role(uuid, uuid, text)'), 'execute'), false)

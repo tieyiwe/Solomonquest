@@ -103,7 +103,7 @@ let warnedLifecycle = false;
 function warnLifecycle(): void {
   if (warnedLifecycle) return;
   warnedLifecycle = true;
-  logger.warn("[memberships] sq_set_active_school / sq_set_member_role missing: run membership-lifecycle.sql. Switching and role changes fall back to two steps.");
+  logger.warn("[memberships] sq_set_active_school / sq_set_member_role / sq_remove_membership missing: run membership-lifecycle.sql. Switching, role changes and removals fall back to two steps.");
 }
 
 /** Two requests for the same person crossed in the database (one is retried). */
@@ -179,7 +179,22 @@ export async function setMemberRole(userId: string, schoolId: string, role: Memb
  * school if it was their only one. Returns the school they are now active in.
  */
 export async function removeMembership(userId: string, schoolId: string): Promise<string | null> {
-  const { error } = await supabaseAdmin.from("school_memberships").delete().eq("user_id", userId).eq("school_id", schoolId);
+  // Through the database function (sq_remove_membership): it locks the
+  // person's profile first, like a switch does. A plain delete locks the
+  // membership and then (in its trigger) the profile; with the person
+  // switching into this school at that moment the two waited on each other
+  // and the removal failed. Retried once if they still cross; a plain
+  // delete on a database without the function.
+  const args = { p_user: userId, p_school: schoolId };
+  let rpc = await supabaseAdmin.rpc("sq_remove_membership", args);
+  if (crossed(rpc.error)) rpc = await supabaseAdmin.rpc("sq_remove_membership", args);
+  let error: { code?: string; message?: string } | null = rpc.error;
+  if (error && missingFunction(error, "sq_remove_membership")) {
+    warnLifecycle();
+    let del = await supabaseAdmin.from("school_memberships").delete().eq("user_id", userId).eq("school_id", schoolId);
+    if (crossed(del.error)) del = await supabaseAdmin.from("school_memberships").delete().eq("user_id", userId).eq("school_id", schoolId);
+    error = del.error;
+  }
   if (error && !missingTable(error)) throw new Error(error.message);
   await unassignFromSchoolCourses(userId, schoolId);
   await endSchoolEnrollments(userId, schoolId);

@@ -28,6 +28,7 @@
 --   sq_set_member_role(user, school, role)    the role in THAT school only:
 --                                             its membership, and the profile
 --                                             only while they work there
+--   sq_remove_membership(user, school)        removal, in the same lock order
 --
 -- Also here (the same function is in school-memberships.sql, so re-running
 -- that file keeps it):
@@ -128,6 +129,28 @@ begin
   update public.profiles set role = p_role
    where id = p_user and school_id = p_school and role is distinct from p_role;
   return coalesce(v_old, '');
+end;
+$$;
+
+-- ─── 2b. Remove someone from one school ─────────────────────────────────────
+-- The person's profile row is locked first, like the two functions above, so
+-- a removal and the person's own switch into that school at the same moment
+-- queue instead of blocking each other (a plain delete locks the membership,
+-- then its trigger wants the profile: the opposite order, a deadlock).
+-- Returns true when a membership was removed.
+create or replace function public.sq_remove_membership(p_user uuid, p_school uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if p_user is null or p_school is null then
+    return false;
+  end if;
+  perform 1 from public.profiles where id = p_user for update;
+  delete from public.school_memberships where user_id = p_user and school_id = p_school;
+  return found;
 end;
 $$;
 
@@ -237,6 +260,8 @@ end $$;
 revoke execute on function public.sq_set_active_school(uuid, uuid) from public, anon, authenticated;
 revoke execute on function public.sq_set_member_role(uuid, uuid, text) from public, anon, authenticated;
 revoke execute on function public.sq_membership_removed() from public, anon, authenticated;
+revoke execute on function public.sq_remove_membership(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.sq_remove_membership(uuid, uuid) to service_role;
 -- member-numbers.sql left its prefix helper open to the browser roles (a
 -- harmless text function, but nothing here is for the browser to call).
 do $$
