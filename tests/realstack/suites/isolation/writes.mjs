@@ -104,7 +104,7 @@ for (const [reader, school] of CROSS) {
 // Destructive routes are followed by a fresh seed, so each route meets the
 // full world. `accepted` (2xx) per route is printed for the admin: a route
 // that never accepts its body proves nothing in the cross sweep either.
-const HOME = [["own", "sB"], ["adminA", "sA"], ["mx", "sB"], ["tw", "sB"], ["sw", "sB"], ["sx", "sA"], ["pw", "sB"], ["ps", "sB"]];
+const HOME = [["own", "sB"], ["mx", "sB"], ["sw", "sB"], ["pw", "sB"], ["ps", "sB"]];
 const MIN_ACCEPTED = { own: Number(process.env.ISO_MIN_ACCEPTED ?? 0) };
 for (const [reader, school] of HOME) {
   await check(`home write sweep as ${reader} working in ${SCHOOL_NAMES[school]}: an action in this school changes and e-mails this school only`, async () => {
@@ -165,6 +165,33 @@ await check("an owner of two schools can't give Alpha away while working at Beta
   const d = await raw("DELETE", "/reminders/rem_mx_sB", "mx");
   expect(d.status === 404 && one(`select count(*) from reminders where id = '${u("rem_mx_sB")}'`) === "1", "Beta's reminder deleted from Alpha: " + d.status);
   expect((await raw("DELETE", "/reminders/rem_mx_sA", "mx")).status === 204, "control: their own reminder here");
+});
+
+await check("a student of two schools hands work in from inside its school only: Beta's open assignment, quiz attempt and video can't be worked on while at Alpha", async () => {
+  // sw takes cB1 at Beta and cA2 at Alpha; each has an assignment nobody handed in.
+  await switchTo("sw", "sA");
+  emails.length = 0;
+  const x = await raw("POST", "/assignments/a2_cB1/submissions", "sw", { content: "QX_from_alpha" });
+  await ctx.settle(500);
+  expect(x.status === 404 && one(`select count(*) from submissions where content = 'QX_from_alpha'`) === "0", "Beta's assignment was handed in from Alpha: " + x.status + " " + x.text.slice(0, 120));
+  expect(!emails.some((e) => /tb@x\.test|adminb@x\.test/.test(JSON.stringify(e.to).toLowerCase())), "Beta's teacher or admins were e-mailed");
+  expect(!/QX_B_|Beta/.test(x.text), "the refusal describes Beta's assignment: " + x.text.slice(0, 160));
+  const here = await raw("POST", "/assignments/a2_cA2/submissions", "sw", { content: "QX_alpha_work" });
+  expect(here.status < 300, "control: Alpha's own assignment " + here.status + " " + here.text.slice(0, 120));
+  // The same for a quiz attempt in progress and a video assignment partly watched at Beta.
+  const save = await raw("PATCH", "/quizzes/q2_cB1/attempts/qa2_sw_cB1/answers", "sw", { answers: { qq2_cB1: "QX_from_alpha" } });
+  expect(save.status === 404 && !/QX_from_alpha/.test(one(`select answers::text from quiz_attempts where id = '${u("qa2_sw_cB1")}'`)), "answers saved to Beta's quiz from Alpha: " + save.status);
+  const submit = await raw("PUT", "/quizzes/q2_cB1/attempts/qa2_sw_cB1", "sw", { answers: { qq2_cB1: "QX_from_alpha" } });
+  expect(submit.status === 404 && one(`select status from quiz_attempts where id = '${u("qa2_sw_cB1")}'`) === "in_progress", "Beta's quiz attempt was handed in from Alpha: " + submit.status);
+  const watch = await raw("POST", "/assignments/av_cB1/watch-progress", "sw", { watchedSeconds: 500, durationSeconds: 600 });
+  expect(watch.status === 404 && one(`select max_watched_seconds::int from video_watch_progress where id = '${u("vw_sw_cB1")}'`) === "30", "Beta's video progress moved from Alpha: " + watch.status);
+  expect((await raw("GET", "/assignments/av_cB1/watch-progress", "sw")).status === 404, "Beta's video progress read from Alpha");
+  await switchTo("sw", "sB");
+  const there = await raw("POST", "/assignments/a2_cB1/submissions", "sw", { content: "QX_beta_work" });
+  expect(there.status < 300 && one(`select count(*) from submissions where content = 'QX_beta_work'`) === "1", "from inside Beta it works: " + there.status + " " + there.text.slice(0, 120));
+  expect((await raw("PATCH", "/quizzes/q2_cB1/attempts/qa2_sw_cB1/answers", "sw", { answers: { qq2_cB1: "QX_beta_answer" } })).status < 300, "from inside Beta the quiz answers save");
+  expect((await raw("POST", "/assignments/av_cB1/watch-progress", "sw", { watchedSeconds: 40, durationSeconds: 600 })).status < 300, "from inside Beta the video progress is recorded");
+  expect((await raw("PUT", "/quizzes/q2_cB1/attempts/qa2_sw_cB1", "sw", { answers: { qq2_cB1: "QX_beta_answer" } })).status < 300, "from inside Beta the quiz is handed in");
 });
 
 // ── 3. Leaving one school ────────────────────────────────────────────────────

@@ -38,13 +38,14 @@ export function idsOf(L, reader = null, { openWork = false } = {}) {
   if (reader && !inGroup && memberOf(reader, sch)) Object.assign(V, { channel: `chGen_${sch}`, chatMsg: `msg_gen_${sch}` });
   // For writes: work that is still open (an assignment not handed in, a quiz
   // not taken), so "already graded" doesn't answer before the access check.
-  if (openWork) Object.assign(V, { assignment: `a2_${V.course}`, quiz: `q2_${V.course}`, question: `qq2_${V.course}` });
+  if (openWork) Object.assign(V, { assignment: `a2_${V.course}`, quiz: `q2_${V.course}`, question: `qq2_${V.course}`, ...(reader && SCHOOL_OF[`qa2_${reader}_${V.course}`] ? { attempt: `qa2_${reader}_${V.course}` } : {}) });
   const mine = (prefix, fallback) => (reader && SCHOOL_OF[`${prefix}_${reader}_${sch}`] === sch ? `${prefix}_${reader}_${sch}` : fallback);
   return {
     ...V, formField: `ff_${sch}`, standalone: `c${L}2`, directChannel: `chDM2_${sch}`, enrollment: `enr_${sch}`, installment: `ti_${sch}`,
     note: mine("note", V.note), internalMsg: mine("im", V.internalMsg), share: mine("share", V.share), certificate: mine("cert", V.certificate),
     plan: mine("tp", V.plan), entry: mine("le", V.entry), zelle: mine("zr", V.zelle), prior: mine("prior", V.prior), bank: mine("bank", V.bank),
     reminder: mine("rem", V.reminder), topic: mine("ft", V.topic), announcement: mine("an", V.announcement),
+    chatMsg: V.channel === `chGen_${sch}` ? mine("msg", V.chatMsg) : V.chatMsg, comment: mine("fc", V.comment),
   };
 }
 /** fillPath, with a quiz's own question under /quizzes/:id/questions/:qid and the form field under :fieldId. */
@@ -126,6 +127,10 @@ function fullSeed() {
     S.internal_messages.push({ id: put(`im_${who}_${sch}`, sch), school_id: sch, from_user_id: `admin${L}`, to_user_id: who, subject: `QX_${L}_subj_${who}`, body: `QX_${L}_dm_${who}` });
     S.notes.push({ id: put(`note_${who}_${sch}`, sch), school_id: sch, owner_id: who, title: `QX_${L}_note_${who}`, content: `QX_${L}_notetext` });
     S.notifications.push({ id: `nt_${who}_${sch}`, user_id: who, school_id: sch, title: `QX_${L}_notif_${who}`, body: `QX_${L}_notifbody`, type: "info", link: `/courses?school=${sch}`, metadata: { schoolId: sch } });
+    // What they wrote there: a chat message in the school's General channel, a forum topic and a reply.
+    S.chat_messages.push({ id: put(`msg_${who}_${sch}`, sch), channel_id: `chGen_${sch}`, sender_id: who, content: `QX_${L}_chat_${who}` });
+    if (!S.forum_topics.some((t) => t.id === `ft_${who}_${sch}`)) S.forum_topics.push({ id: put(`ft_${who}_${sch}`, sch), school_id: sch, title: `QX_${L}_topic_${who}`, content: `QX_${L}_topicbody`, posted_by: who, author_id: who });
+    S.forum_comments.push({ id: put(`fc_${who}_${sch}`, sch), topic_id: `ft_${sch}`, content: `QX_${L}_fcom_${who}`, posted_by: who, author_id: who });
     S.agent_conversations ??= [];
     S.agent_conversations.push({ id: put(`ag_${who}_${sch}`, sch), school_id: sch, user_id: who, role: "user", content: `QX_${L}_agentconv` });
   }
@@ -136,6 +141,13 @@ function fullSeed() {
     add("assignments", { id: put(`a2_${c}`, sch), course_id: c, title: `QX_${L}_openasg`, description: `QX_${L}_openasgdesc`, is_published: true, points_possible: 10, due_date: day(6) });
     add("quizzes", { id: put(`q2_${c}`, sch), course_id: c, title: `QX_${L}_openquiz`, description: `QX_${L}_openquizdesc`, is_published: true, created_by: T });
     add("quiz_questions", { id: put(`qq2_${c}`, sch), quiz_id: `q2_${c}`, question_text: `QX_${L}_openqq`, question: `QX_${L}_openqq`, question_type: "short_answer", type: "short_answer", points: 5, correct_answer: `QX_${L}_openanswer`, order_index: 0, sort_order: 0 });
+  }
+  // Work under way for someone who studies in two schools: a quiz attempt in progress and a video assignment partly watched.
+  for (const [who, c] of [["sw", "cB1"], ["sw", "cA2"]]) {
+    const sch = SCHOOL_OF[c], L = sch.slice(1);
+    add("quiz_attempts", { id: put(`qa2_${who}_${c}`, sch), quiz_id: `q2_${c}`, student_id: who, status: "in_progress", attempt_number: 1, started_at: day(0), answers: {} });
+    add("assignments", { id: put(`av_${c}`, sch), course_id: c, title: `QX_${L}_videoasg`, description: "x", assignment_type: "video", video_url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", video_duration_seconds: 600, is_published: true, points_possible: 10, due_date: day(6) });
+    add("video_watch_progress", { id: put(`vw_${who}_${c}`, sch), assignment_id: `av_${c}`, student_id: who, max_watched_seconds: 30, duration_seconds: 600, watched_percent: 5, completed: false });
   }
   // What people who study in two schools own in each of them ("my" lists must show one school's only).
   for (const [who, sch, c] of [["sw", "sA", "cA2"], ["sw", "sB", "cB1"], ["sx", "sA", "cA2"], ["ss", "sA", "cA1"]]) {
@@ -154,7 +166,7 @@ function fullSeed() {
     const L = sch.slice(1);
     add("question_banks", { id: put(`bank_${who}_${sch}`, sch), school_id: sch, course_id: c, name: `QX_${L}_bank_${who}`, created_by: who });
     add("reminders", { id: put(`rem_${who}_${sch}`, sch), school_id: sch, created_by: who, target_role: "student", course_id: c, message: `QX_${L}_reminder_${who}`, send_at: day(2), type: "teacher_to_student" });
-    add("forum_topics", { id: put(`ft_${who}_${sch}`, sch), school_id: sch, title: `QX_${L}_topic_${who}`, content: `QX_${L}_topicbody`, posted_by: who, author_id: who });
+    if (!S.forum_topics.some((t) => t.id === `ft_${who}_${sch}`)) add("forum_topics", { id: put(`ft_${who}_${sch}`, sch), school_id: sch, title: `QX_${L}_topic_${who}`, content: `QX_${L}_topicbody`, posted_by: who, author_id: who });
     add("announcements", { id: put(`an_${who}_${sch}`, sch), school_id: sch, course_id: null, title: `QX_${L}_ann_${who}`, content: `QX_${L}_anntext`, posted_by: who });
   }
 

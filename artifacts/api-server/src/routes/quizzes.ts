@@ -1189,7 +1189,8 @@ router.post(
 async function loadOwnOpenAttempt(
   quizId: string,
   attemptId: string,
-  userId: string
+  userId: string,
+  req: AuthenticatedRequest,
 ): Promise<{ ok: true; attempt: Record<string, unknown>; quiz: Record<string, unknown> } | { ok: false; status: number; error: string }> {
   const { data: attempt } = await supabaseAdmin
     .from("quiz_attempts")
@@ -1198,9 +1199,12 @@ async function loadOwnOpenAttempt(
     .eq("quiz_id", quizId)
     .maybeSingle();
   if (!attempt || attempt.student_id !== userId) return { ok: false, status: 404, error: "Attempt not found" };
-  if (attempt.status !== "in_progress") return { ok: false, status: 409, error: "This attempt has already been submitted" };
   const { data: quiz } = await supabaseAdmin.from("quizzes").select("*").eq("id", quizId).maybeSingle();
-  if (!quiz) return { ok: false, status: 404, error: "Quiz not found" };
+  // Their own attempt, in the school they are working in: a quiz is taken
+  // from inside its school (someone who studies in two could save answers to
+  // the other school's quiz from here).
+  if (!quiz || !(await courseHere(quiz.course_id as string, req))) return { ok: false, status: 404, error: "Attempt not found" };
+  if (attempt.status !== "in_progress") return { ok: false, status: 409, error: "This attempt has already been submitted" };
   return { ok: true, attempt, quiz };
 }
 
@@ -1224,7 +1228,7 @@ router.patch(
   requireAuth,
   async (req: AuthenticatedRequest, res): Promise<void> => {
     const quizId = String(req.params.id);
-    const loaded = await loadOwnOpenAttempt(quizId, String(req.params.aid), req.userId ?? "");
+    const loaded = await loadOwnOpenAttempt(quizId, String(req.params.aid), req.userId ?? "", req);
     if (!loaded.ok) {
       res.status(loaded.status).json({ error: loaded.error });
       return;
@@ -1287,6 +1291,13 @@ router.put(
           : null;
         if (!manage?.ok) {
           res.status(403).json({ error: "Forbidden" });
+          return;
+        }
+      } else {
+        // The student's own attempt: handed in from inside the quiz's school.
+        const { data: ownQuiz } = await supabaseAdmin.from("quizzes").select("course_id").eq("id", id).maybeSingle();
+        if (!ownQuiz || !(await courseHere(ownQuiz.course_id as string, req))) {
+          res.status(404).json({ error: "Attempt not found" });
           return;
         }
       }
