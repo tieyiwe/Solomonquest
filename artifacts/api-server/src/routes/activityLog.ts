@@ -1,6 +1,8 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { auditSchoolOf, insertAuditRow, missingAuditSchoolColumn } from "../lib/auditLog";
+import { schoolRolesOf } from "../lib/tenant";
 
 const router: IRouter = Router();
 
@@ -18,17 +20,21 @@ router.post("/activity-log", requireAuth, async (req: AuthenticatedRequest, res)
   }
 
   try {
-    const { error } = await supabaseAdmin.from("platform_audit_log").insert({
+    // The school the person signs in to (audit-log-school.sql): a school's
+    // log and its "last sign-in" figures count its own sign-ins only.
+    const error = await insertAuditRow({
       action,
       target_type: null,
       target_id: null,
       target_name: null,
       performed_by: req.userId,
       metadata: null,
+      school_id: await auditSchoolOf(req.userId),
     });
 
     if (error) {
-      res.status(500).json({ error: error.message });
+      req.log?.error?.({ err: error.message }, "activity log write failed");
+      res.status(500).json({ error: "Could not record the activity." });
       return;
     }
 
@@ -57,9 +63,11 @@ router.get("/activity-log", requireAuth, async (req: AuthenticatedRequest, res):
   const fromDate = req.query.from as string | undefined;
   const toDate = req.query.to as string | undefined;
 
-  // Entries by people in this school. Filtering on the joined profile (an
-  // inner join) instead of sending every user id in the URL, which broke
-  // past a few hundred users (URL too long) and hit the 1,000-row cap.
+  // What happened in THIS school (audit-log-school.sql: each row carries the
+  // school it happened in). It used to be "rows by people whose profile
+  // points here right now", so the actions of an admin of another school
+  // showed up here while they worked here, and this school's own rows
+  // vanished while its admin worked elsewhere.
   if (!req.schoolId) {
     res.json({ entries: [], total: 0 });
     return;
@@ -67,8 +75,8 @@ router.get("/activity-log", requireAuth, async (req: AuthenticatedRequest, res):
 
   let query = supabaseAdmin
     .from("platform_audit_log")
-    .select("*, profiles:performed_by!inner(first_name, last_name, email, role, school_id)", { count: "exact" })
-    .eq("profiles.school_id", req.schoolId)
+    .select("*, profiles:performed_by(first_name, last_name, email)", { count: "exact" })
+    .eq("school_id", req.schoolId)
     .order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);
 
@@ -80,9 +88,18 @@ router.get("/activity-log", requireAuth, async (req: AuthenticatedRequest, res):
   const { data, error, count } = await query;
 
   if (error) {
-    res.status(500).json({ error: error.message });
+    if (missingAuditSchoolColumn(error)) {
+      res.status(503).json({ error: "The activity log needs a database update (run audit-log-school.sql)." });
+      return;
+    }
+    req.log?.error?.({ err: error.message }, "activity log read failed");
+    res.status(500).json({ error: "Could not load the activity log." });
     return;
   }
+
+  // Each performer's role in THIS school (not the one they have wherever they work now).
+  const performerIds = Array.from(new Set((data ?? []).map((e) => e.performed_by as string | null).filter((x): x is string => !!x)));
+  const rolesHere = await schoolRolesOf(performerIds, req.schoolId).catch(() => new Map<string, string>());
 
   res.json({
     entries: (data ?? []).map((e: Record<string, unknown>) => {
@@ -98,7 +115,7 @@ router.get("/activity-log", requireAuth, async (req: AuthenticatedRequest, res):
         performerName: profile
           ? `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() || (profile.email as string)
           : "Unknown",
-        performerRole: profile?.role ?? "",
+        performerRole: rolesHere.get(e.performed_by as string) ?? "",
         createdAt: e.created_at,
       };
     }),
@@ -122,13 +139,18 @@ router.get("/activity-log/actions", requireAuth, async (req: AuthenticatedReques
 
   const { data, error } = await supabaseAdmin
     .from("platform_audit_log")
-    .select("action, profiles:performed_by!inner(school_id)")
-    .eq("profiles.school_id", req.schoolId)
+    .select("action")
+    .eq("school_id", req.schoolId)
     .order("created_at", { ascending: false })
     .limit(2000);
 
   if (error) {
-    res.status(500).json({ error: error.message });
+    if (missingAuditSchoolColumn(error)) {
+      res.status(503).json({ error: "The activity log needs a database update (run audit-log-school.sql)." });
+      return;
+    }
+    req.log?.error?.({ err: error.message }, "activity log actions read failed");
+    res.status(500).json({ error: "Could not load the activity log." });
     return;
   }
 

@@ -35,8 +35,11 @@ const router: IRouter = Router();
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOT_FOUND = "This share code isn't valid. It may have been mistyped, or it has expired or been withdrawn.";
 
-// adminScope: set for a school admin, who sees and revokes only the shares
-// tied to their school (not the student's own, or another school's).
+// adminScope: the school whose shares the caller sees and revokes. A school
+// admin: their school's (not the student's own, or another school's). A
+// student or staff member: the school they are working in. Someone who
+// studies in two schools used to list, and could revoke, the other school's
+// codes from here.
 type Target = { ok: true; studentId: string; schoolId: string | null; adminScope?: string } | { ok: false; status: number; error: string };
 
 /**
@@ -53,7 +56,7 @@ async function resolveTarget(req: AuthenticatedRequest, requestedStudentId: unkn
 
   if (role === "student" || role === "staff") {
     if (requested && requested !== userId) return { ok: false, status: 403, error: "You can only share your own transcript" };
-    return { ok: true, studentId: userId, schoolId: req.schoolId ?? null };
+    return { ok: true, studentId: userId, schoolId: req.schoolId ?? null, adminScope: req.schoolId ?? undefined };
   }
 
   if (role === "admin" || role === "super_admin") {
@@ -166,11 +169,14 @@ router.post("/transcripts/shares", requireAuth, async (req: AuthenticatedRequest
   }
 
   // Bound how many live codes a student can have out at once.
-  const { data: existing, error: existingError } = await supabaseAdmin
+  let existingQuery = supabaseAdmin
     .from("transcript_shares")
     .select("id, expires_at, revoked_at")
     .eq("student_id", target.studentId)
     .is("revoked_at", null);
+  // Counted per school, like the list the person sees.
+  if (target.adminScope) existingQuery = existingQuery.eq("school_id", target.adminScope);
+  const { data: existing, error: existingError } = await existingQuery;
   if (existingError) {
     if (missingTable(res, existingError)) return;
     res.status(500).json({ error: "Failed to create a share code" });
@@ -254,11 +260,14 @@ router.delete("/transcripts/shares/:id", requireAuth, async (req: AuthenticatedR
 // ─── Public transcript built for a share ─────────────────────────────────────
 
 /**
- * `scopeSchoolId` limits the transcript to one school's records. A share the
- * student made covers all of their schools (their own transcript page shows
- * them all); one a school admin made covers only the school it was made in,
- * exactly what that admin sees (GET /transcript/:id) — otherwise an admin
- * could read a student's grades from another school through a share code.
+ * `scopeSchoolId` limits the transcript to one school's records: the school
+ * the share was made in, whoever made it. It is issued under that school's
+ * name and the student's number there, and holds what the student's own
+ * transcript page shows in that school (GET /transcript/:id). A student's own
+ * share used to add their other schools' courses and grades under this
+ * school's name; an admin's could have read another school's grades. Only a
+ * share with no school on record (made before shares carried one) by the
+ * student themselves still covers everything.
  */
 async function buildSharedTranscript(studentId: string, scopeSchoolId: string | null = null, recordSchoolId: string | null = null) {
   const inScope = (schoolId: unknown) => scopeSchoolId === null || schoolId === scopeSchoolId;
@@ -433,14 +442,15 @@ router.post("/transcripts/verify", async (req, res): Promise<void> => {
     return;
   }
 
-  // Made by the student: all their schools. Made by anyone else (a school
-  // admin; a creator since deleted): only the school it was made in.
+  // The school the share was made in, whoever made it. No school on record:
+  // the student's own share covers what it always did; anyone else's nothing
+  // (a school id that matches nothing).
   const ownShare = !!share.created_by && share.created_by === share.student_id;
+  const shareSchool = (share.school_id as string | null) ?? null;
   const transcript = await buildSharedTranscript(
     share.student_id as string,
-    // No school on record: a school id that matches nothing.
-    ownShare ? null : ((share.school_id as string | null) ?? "00000000-0000-0000-0000-000000000000"),
-    (share.school_id as string | null) ?? null
+    shareSchool ?? (ownShare ? null : "00000000-0000-0000-0000-000000000000"),
+    shareSchool
   );
   if (!transcript) {
     res.status(404).json({ error: NOT_FOUND });

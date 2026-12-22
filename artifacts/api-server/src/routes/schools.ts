@@ -2,11 +2,12 @@ import { Router, type IRouter } from "express";
 import { randomBytes } from "crypto";
 import { resolveTxt } from "dns/promises";
 import { supabaseAdmin } from "../lib/supabase";
+import { insertAuditRow } from "../lib/auditLog";
 import { platformStaffWith } from "../lib/platformPermissions";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
 import { invalidateCachedProfile } from "../lib/profileCache";
-import { upsertMembership } from "../lib/memberships";
+import { countMembersWithRole, upsertMembership } from "../lib/memberships";
 import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
@@ -899,11 +900,17 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
   }
 
   // Prerequisite 1: active students
-  const { count: studentCount } = await supabaseAdmin
-    .from("profiles")
-    .select("id", { count: "exact", head: true })
-    .eq("school_id", id)
-    .eq("role", "student");
+  // By membership: students and teachers working in another of their schools
+  // right now still belong to this one. Counting profiles.school_id let a
+  // school whose people were all active elsewhere ask to be deleted.
+  let studentCount = 0;
+  let teacherCount = 0;
+  try {
+    [studentCount, teacherCount] = await Promise.all([countMembersWithRole(id, "student"), countMembersWithRole(id, "teacher")]);
+  } catch {
+    res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+    return;
+  }
 
   if ((studentCount ?? 0) > 0) {
     res.status(400).json({
@@ -913,12 +920,6 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
   }
 
   // Prerequisite 2: teachers
-  const { count: teacherCount } = await supabaseAdmin
-    .from("profiles")
-    .select("id", { count: "exact", head: true })
-    .eq("school_id", id)
-    .eq("role", "teacher");
-
   if ((teacherCount ?? 0) > 0) {
     res.status(400).json({
       error: `Cannot request deletion: school has ${teacherCount} teachers. Please remove all teachers first.`,
@@ -961,12 +962,13 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
   }
 
   // Audit log
-  await supabaseAdmin.from("platform_audit_log").insert({
+  await insertAuditRow({
     action: "deletion_requested",
     target_type: "school",
     target_id: id,
     target_name: school.name,
     performed_by: req.userId,
+    school_id: req.userRole === "super_admin" ? null : id,
   });
 
   // Notify super_admins

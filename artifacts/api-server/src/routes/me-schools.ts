@@ -149,6 +149,8 @@ router.post("/me/active-school", requireAuthAnySchool, async (req: Authenticated
         targetId: schoolId,
         targetName: hit.s.name ?? schoolId,
         metadata: { fromSchoolId: previousSchoolId, toSchoolId: schoolId, role: hit.m.role },
+        // About the account, not a school: where else someone works is not a school's business.
+        schoolId: null,
       });
     }
     res.json({ schoolId, role: hit.m.role, schoolName: hit.s.name ?? "", home: homeFor(hit.m.role) });

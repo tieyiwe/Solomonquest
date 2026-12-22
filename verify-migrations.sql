@@ -188,7 +188,20 @@ select * from (values
     exists (select 1 from storage.buckets where id='school-assets')
     and exists (select 1 from storage.buckets where id='course-resources')
     and exists (select 1 from pg_policies where schemaname='storage' and tablename='objects'
-      and policyname='course-resources insert')),
+      and policyname='course-resources insert')
+    -- 2026-12-22: the policies ask sq_storage_can_manage_school / _course (suspended accounts and schools refused)
+    and to_regprocedure('public.sq_storage_can_manage_school(text)') is not null
+    and to_regprocedure('public.sq_storage_can_manage_course(text)') is not null
+    and coalesce((select prosecdef and proconfig::text like '%search_path=public, pg_temp%' from pg_proc where oid = to_regprocedure('public.sq_storage_can_manage_school(text)')), false)
+    and coalesce((select prosecdef and proconfig::text like '%search_path=public, pg_temp%' from pg_proc where oid = to_regprocedure('public.sq_storage_can_manage_course(text)')), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_storage_can_manage_school(text)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_storage_can_manage_course(text)'), 'execute'), false)
+    and (select count(*) from pg_policies where schemaname='storage' and tablename='objects'
+          and policyname in ('school-assets logo insert', 'school-assets logo update', 'school-assets logo delete', 'school-assets read')
+          and coalesce(qual, '') || coalesce(with_check, '') like '%sq_storage_can_manage_school%') = 4
+    and (select count(*) from pg_policies where schemaname='storage' and tablename='objects'
+          and policyname in ('course-resources insert', 'course-resources delete')
+          and coalesce(qual, '') || coalesce(with_check, '') like '%sq_storage_can_manage_course%') = 2),
 
   ('rls-lockdown.sql: permissive using(true) policies dropped + narrow ones added',
     not exists (select 1 from pg_policies where schemaname='public'
@@ -627,6 +640,9 @@ select * from (values
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='school_creation_requests' and column_name='email_verified_at')
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='email_verified_at')
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='email_verified_address')),
+  ('audit-log-school.sql: each audit row carries the school it happened in (school_id, index); a school reads its own rows only',
+    exists (select 1 from information_schema.columns where table_schema='public' and table_name='platform_audit_log' and column_name='school_id')
+    and to_regclass('public.platform_audit_log_school_idx') is not null),
   ('member-numbers.sql: a member number per school (school_member_numbers, RLS on, unique ignoring T-/S-), assigned on membership, old role-change ID trigger gone, sign-up makes no ID',
     to_regclass('public.school_member_numbers') is not null
     and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.school_member_numbers')), false)

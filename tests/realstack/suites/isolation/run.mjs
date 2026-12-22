@@ -137,5 +137,110 @@ for (const [reader, school] of [["own", "sB"], ["mx", "sA"], ["mx", "sB"], ["sx"
   });
 }
 
+// ── 3. One check per finding of the 2026-12-22 sweep ────────────────────────
+await check("activity log: what an admin of Alpha does there never shows in Beta's log while they work at Beta, and stays in Alpha's", async () => {
+  // mx administers Alpha and teaches at Beta.
+  ok(await call("POST", "/invitations", "mx", { email: "audit-alpha@x.test", role: "teacher" }), "mx invites at Alpha", 201);
+  ok(await call("PATCH", "/users/sA2/role", "mx", { role: "staff" }), "mx changes a role at Alpha");
+  await ctx.settle(300);
+  await switchTo("mx", "sB");
+  const b = await raw("GET", "/activity-log?limit=500", "adminB");
+  expect(b.status === 200, "Beta's log " + b.status);
+  const leaked = scan(b.text, "adminB", "sB");
+  expect(!/audit-alpha@x\.test/.test(b.text) && !leaked.length, "Beta's log shows Alpha's actions: " + [...leaked, (b.text.match(/audit-alpha@x\.test/) ?? [])[0]].filter(Boolean).join(", "));
+  const a = ok(await call("GET", "/activity-log?limit=500", "adminA"), "Alpha's log");
+  const mine = a.entries.filter((e) => e.performedBy === "mx").map((e) => e.action).sort();
+  expect(mine.includes("invitation.sent") && mine.includes("user.role_changed"), "Alpha's own rows are gone while its admin works elsewhere: " + JSON.stringify(mine));
+  expect(a.entries.filter((e) => e.performedBy === "mx").every((e) => e.performerRole === "admin"), "performer's role is the one they have at Alpha");
+  const actions = ok(await call("GET", "/activity-log/actions", "adminB"), "Beta's actions");
+  expect(!actions.includes("invitation.sent") && !actions.includes("user.school_switched"), "Beta's action list: " + JSON.stringify(actions));
+  // Sign-ins are recorded for the school the person signs in to.
+  ok(await call("POST", "/activity-log", "mx", { action: "login" }), "mx signs in (working at Beta)", 201);
+  const b2 = ok(await call("GET", "/activity-log?action=login", "adminB"), "Beta's sign-ins");
+  const a2 = ok(await call("GET", "/activity-log?action=login", "adminA"), "Alpha's sign-ins");
+  expect(b2.entries.some((e) => e.performedBy === "mx") && !a2.entries.some((e) => e.performedBy === "mx"), "the sign-in belongs to Beta's log");
+});
+
+await check("\"my\" lists of someone who studies in two schools: certificates, course progress and transcript share codes are the active school's only", async () => {
+  await switchTo("sw", "sB");
+  const certs = ok(await call("GET", "/certificates/mine", "sw"), "certificates");
+  expect(certs.length === 1 && certs[0].id === "cert_sw_sB", "certificates: " + JSON.stringify(certs.map((c) => c.id)));
+  expect((await call("GET", "/certificates/cert_sw_sA", "sw")).status === 404, "Alpha's certificate opens while working at Beta");
+  ok(await call("GET", "/certificates/cert_sw_sB", "sw"), "Beta's certificate (control)");
+  const progress = ok(await call("GET", "/progress/my", "sw"), "progress");
+  expect(JSON.stringify(progress.map((p) => p.courseId)) === JSON.stringify(["cB1"]), "progress: " + JSON.stringify(progress.map((p) => p.courseId)));
+  const shares = ok(await call("GET", "/transcripts/shares", "sw"), "shares").shares;
+  expect(shares.length === 1 && shares[0].id === "share_sw_sB", "share codes: " + JSON.stringify(shares.map((x) => x.id)));
+  const del = await call("DELETE", "/transcripts/shares/share_sw_sA", "sw");
+  expect(del.status === 404 && one(`select revoked_at is null from transcript_shares where id = '${u("share_sw_sA")}'`) === "t", "Alpha's share code revoked from Beta: " + show(del));
+  ok(await call("DELETE", "/transcripts/shares/share_sw_sB", "sw"), "Beta's own code (control)");
+  // A parent whose only child studies at Beta, working at Alpha: the child's Beta certificate is Beta's.
+  expect((await call("GET", "/certificates/cert_sB", "px")).status === 404, "a parent at Alpha opens the child's Beta certificate");
+  ok(await call("GET", "/certificates/cert_sB", "pB"), "Beta's own parent (control)");
+});
+
+await check("shared transcript: a code made at Beta shows Beta's records under Beta's name, never the student's Alpha courses", async () => {
+  await switchTo("sw", "sB");
+  const made = ok(await call("POST", "/transcripts/shares", "sw", { label: "for a job", expiresInDays: 7 }), "share code", 201);
+  const code = made.code ?? made.share?.code;
+  expect(typeof code === "string", "no code: " + JSON.stringify(made).slice(0, 200));
+  const r = await raw("POST", "/transcripts/verify", null, { code });
+  expect(r.status === 200, "verify " + r.status + " " + r.text.slice(0, 120));
+  const t = JSON.parse(r.text);
+  expect(t.school?.name === "Beta", "issued by " + t.school?.name);
+  const titles = t.courses.map((c) => c.title);
+  expect(titles.some((x) => /^QX_B_/.test(x)), "Beta's courses are there: " + JSON.stringify(titles));
+  expect(!titles.some((x) => /^QX_A_/.test(x)), "Alpha's records under Beta's name: " + JSON.stringify(titles));
+  const numberB = one(`select member_number from school_member_numbers where user_id = '${u("sw")}' and school_id = '${u("sB")}'`);
+  expect(t.student?.studentId === numberB, "the number is Beta's: " + t.student?.studentId);
+});
+
+await check("teacher activity: Beta's ranking counts what a teacher of two schools did at Beta only, and lists its teachers working elsewhere", async () => {
+  // tw teaches at Beta and Gamma (teaches cC2 at Gamma); mx teaches cB2 at Beta and is working at Alpha.
+  const get = async () => ok(await call("GET", "/analytics/admin/teacher-activity", "adminB"), "teacher activity").teachers;
+  const before = await get();
+  expect(before.some((t) => t.teacherId === "mx"), "mx (working at Alpha) is missing from Beta's teachers: " + JSON.stringify(before.map((t) => t.teacherId)));
+  const tw0 = before.find((t) => t.teacherId === "tw");
+  expect(tw0, "tw listed");
+  // tw is busy at Gamma: a forum reply, an uploaded resource and a chat message there.
+  sql(`insert into forum_comments (topic_id, content, posted_by, author_id) values ('${u("ft_sC")}', 'gamma reply', '${u("tw")}', '${u("tw")}');
+       insert into course_resources (course_id, title, resource_type, uploaded_by) values ('${u("cC2")}', 'gamma file', 'link', '${u("tw")}');
+       insert into chat_messages (channel_id, sender_id, content) values ('${u("chGen_sC")}', '${u("tw")}', 'gamma chat')`);
+  const tw1 = (await get()).find((t) => t.teacherId === "tw");
+  for (const k of ["forumReplies", "resourcesUploaded", "chatMessages", "activityScore"]) expect(tw1[k] === tw0[k], `${k} at Beta moved with Gamma's activity: ${tw0[k]} -> ${tw1[k]}`);
+  // ...and the same at Beta counts.
+  sql(`insert into chat_messages (channel_id, sender_id, content) values ('${u("chGen_sB")}', '${u("tw")}', 'beta chat')`);
+  const tw2 = (await get()).find((t) => t.teacherId === "tw");
+  expect(tw2.chatMessages === tw0.chatMessages + 1, "Beta's own activity counts: " + tw2.chatMessages);
+});
+
+await check("people of a school by membership: members working in another of their schools still count, can be picked and block a deletion request", async () => {
+  // sw (student at Beta and Alpha) and mx (teacher at Beta, admin at Alpha) are working at Alpha.
+  await switchTo("sw", "sA");
+  const stats = ok(await call("GET", "/analytics/admin", "adminB"), "analytics");
+  expect(stats.teacher_performance.some((t) => t.teacher_id === "mx"), "mx missing from Beta's teacher performance: " + JSON.stringify(stats.teacher_performance.map((t) => t.teacher_id)));
+  const opts = ok(await call("GET", "/parent-digest/options", "adminB"), "digest options");
+  expect(opts.students.some((x) => x.id === "sw"), "sw missing from Beta's digest students: " + JSON.stringify(opts.students.map((x) => x.id)));
+  const mention = ok(await call("GET", "/forum/mentionable-users?q=Zqsw", "adminB"), "mentionable");
+  expect(mention.some((x) => x.id === "sw" && x.role === "student"), "sw can't be mentioned at Beta: " + JSON.stringify(mention));
+  const mAdmin = ok(await call("GET", "/forum/mentionable-users?q=Zqmx", "adminB"), "mentionable mx");
+  expect(mAdmin.some((x) => x.id === "mx" && x.role === "teacher"), "mx shows at Beta with the role they have at Alpha: " + JSON.stringify(mAdmin));
+  const bulk = await call("POST", "/bulk/courses/update", "adminB", { ids: ["cB1"], teacherId: "mx" });
+  expect(bulk.status < 300 && one(`select teacher_id from courses where id = '${u("cB1")}'`) === u("mx"), "a Beta teacher working at Alpha can't be given a Beta course: " + show(bulk));
+  // Gamma: every student and teacher is working somewhere else right now.
+  sql(`update profiles set school_id = '${u("sA")}', role = 'student' where id in ('${u("sC1")}', '${u("sC2")}');
+       insert into school_memberships (user_id, school_id, role) values ('${u("sC1")}', '${u("sA")}', 'student'), ('${u("sC2")}', '${u("sA")}', 'student') on conflict do nothing;
+       update profiles set school_id = '${u("sB")}' where id = '${u("tw")}';
+       update profiles set school_id = '${u("sA")}', role = 'teacher' where id = '${u("tC")}';
+       insert into school_memberships (user_id, school_id, role) values ('${u("tC")}', '${u("sA")}', 'teacher') on conflict do nothing;
+       update profiles set school_id = '${u("sA")}', role = 'student' where id = '${u("ss")}';
+       delete from school_deletion_requests where school_id = '${u("sC")}'`);
+  for (const p of ["sC1", "sC2", "tw", "tC", "ss"]) mod.invalidateCachedProfile(u(p));
+  await switchTo("own", "sC");
+  const del = await call("POST", "/schools/sC/request-deletion", "own", { reason: "closing", confirmSchoolName: "Gamma", confirm_name: "Gamma", schoolName: "Gamma" });
+  expect(del.status === 400 && /student|teacher/i.test(del.json?.error ?? ""), "a school whose students and teachers work elsewhere can ask to be deleted: " + show(del));
+  expect(one(`select count(*) from school_deletion_requests where school_id = '${u("sC")}'`) === "0", "a deletion request was filed");
+});
+
 process.on("exit", () => { if (notes.length) console.log("\nnotes:\n  " + [...new Set(notes)].join("\n  ")); });
 process.exit(ctx.finish() ? 1 : 0);

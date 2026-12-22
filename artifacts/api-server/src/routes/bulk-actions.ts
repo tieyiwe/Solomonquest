@@ -2,7 +2,7 @@ import { Router, type IRouter, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { schoolRolesOf } from "../lib/tenant";
+import { schoolRoleOf, schoolRolesOf } from "../lib/tenant";
 import { logPlatformAction } from "../lib/auditLog";
 import { invokeRoute, lazyRoute, type InvokeResult } from "../lib/bulkInvoke";
 import usersRouter from "./users";
@@ -484,14 +484,15 @@ bulkRoute("/bulk/courses/update", {
     if (hasPublish && typeof b.isPublished !== "boolean") return "isPublished must be true or false";
     if (hasTeacher) {
       if (typeof b.teacherId !== "string" || !ID_RX.test(b.teacherId)) return "teacherId is required";
-      const { data } = await supabaseAdmin
-        .from("profiles")
-        .select("id")
-        .eq("id", b.teacherId)
-        .eq("school_id", req.schoolId!)
-        .eq("role", "teacher")
-        .maybeSingle();
-      if (!data) return "Teacher not found in your school";
+      // A teacher of this school by membership: one working in another of
+      // their schools right now is still a teacher here.
+      let roleHere: string | null = null;
+      try {
+        roleHere = await schoolRoleOf(b.teacherId, req.schoolId);
+      } catch {
+        return "Could not check the teacher right now. Please try again.";
+      }
+      if (roleHere !== "teacher") return "Teacher not found in your school";
     }
     return null;
   },

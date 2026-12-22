@@ -21,7 +21,32 @@
 //       root  super admin (starts "View school (read only)" sessions)
 import * as base from "../multi-owner/world.mjs";
 
-export const { SCHOOLS, LETTERS, SCHOOL_NAMES, SCHOOL_OF, COURSES, idsOf, fillPath, probeQuery, probeBody, emailOf } = base;
+export const { SCHOOLS, LETTERS, SCHOOL_NAMES, SCHOOL_OF, COURSES, probeQuery, probeBody, emailOf } = base;
+
+/**
+ * The multi-owner ids, plus the objects this world adds. With a reader, what
+ * the reader OWNS in that school comes first (their own note, message, share,
+ * certificate, payment, Zelle report, bank, reminder, topic): a tie that
+ * follows the person is where a route forgets the school.
+ */
+export function idsOf(L, reader = null) {
+  const V = base.idsOf(L, reader);
+  const sch = `s${L}`;
+  const mine = (prefix, fallback) => (reader && SCHOOL_OF[`${prefix}_${reader}_${sch}`] === sch ? `${prefix}_${reader}_${sch}` : fallback);
+  return {
+    ...V, formField: `ff_${sch}`, standalone: `c${L}2`, directChannel: `chDM2_${sch}`, enrollment: `enr_${sch}`, installment: `ti_${sch}`,
+    note: mine("note", V.note), internalMsg: mine("im", V.internalMsg), share: mine("share", V.share), certificate: mine("cert", V.certificate),
+    plan: mine("tp", V.plan), entry: mine("le", V.entry), zelle: mine("zr", V.zelle), prior: mine("prior", V.prior), bank: mine("bank", V.bank),
+    reminder: mine("rem", V.reminder), topic: mine("ft", V.topic), announcement: mine("an", V.announcement),
+  };
+}
+/** fillPath, with a quiz's own question under /quizzes/:id/questions/:qid and the form field under :fieldId. */
+export function fillPath(route, V) {
+  let r = route;
+  if (/^\/quizzes\//.test(route)) r = r.replace("/questions/:qid", `/questions/${V.question}`);
+  r = r.replace(":fieldId", V.formField);
+  return base.fillPath(r, V);
+}
 
 export const MEMBERS = base.MEMBERS;
 Object.assign(MEMBERS, {
@@ -143,7 +168,7 @@ function fullSeed() {
     add("attendance_audit", { id: put(`au_${sch}`, sch), school_id: sch, course_id: c1, student_id: st, session_date: today, old_status: "present", new_status: "absent", new_note: `QX_${L}_auditnote`, source: "teacher", changed_by: admin });
     add("course_audit_log", { id: put(`cal_${sch}`, sch), course_id: c1, action: "teacher_assigned", performed_by: admin, new_teacher_id: `t${L}` });
     add("digest_runs", { id: put(`dr_${sch}`, sch), school_id: sch, trigger: "manual", triggered_by: admin, status: "failed", error: `QX_${L}_digesterr` });
-    add("platform_audit_log", { id: put(`pal_${sch}`, sch), actor_id: admin, performed_by: admin, actor_email: emailOf(admin), action: "user.role_changed", target_type: "school", target_id: sch, target_name: `QX_${L}_audit`, details: { note: `QX_${L}_auditdetail` }, metadata: { schoolId: sch, school_id: sch } });
+    add("platform_audit_log", { id: put(`pal_${sch}`, sch), actor_id: admin, performed_by: admin, actor_email: emailOf(admin), action: "user.role_changed", target_type: "school", target_id: sch, target_name: `QX_${L}_audit`, details: { note: `QX_${L}_auditdetail` }, metadata: { schoolId: sch, school_id: sch }, school_id: sch });
     add("school_deletion_requests", { id: put(`sdr_${sch}`, sch), school_id: sch, school_name: SCHOOL_NAMES[sch], requested_by: admin, reason: `QX_${L}_delreason`, status: "pending" });
     add("quiz_question_options", { id: put(`qo_${sch}`, sch), question_id: `qq_${c1}`, option_text: `QX_${L}_option`, is_correct: true, sort_order: 0 });
     add("quiz_bank_draws", { id: put(`qd_${sch}`, sch), quiz_id: `q_${c1}`, bank_id: `bank_${sch}`, draw_count: 1, created_by: admin });

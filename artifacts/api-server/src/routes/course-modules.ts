@@ -4,6 +4,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { checkNewVideoLink } from "../lib/videoLinks";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { maybeIssueCertificate } from "../lib/certificates";
+import { activeCourseIdsOf } from "../lib/courseAccess";
 import {
   loadCourseStructure,
   getStudentCourseState,
@@ -867,20 +868,14 @@ router.get("/courses/:courseId/progress", requireAuth, async (req: Authenticated
 });
 
 router.get("/progress/my", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const { data: enrollments, error } = await supabaseAdmin
-    .from("course_enrollments")
-    .select("course_id")
-    .eq("student_id", req.userId ?? "")
-    .eq("status", "active");
-  if (error) {
-    res.status(500).json({ error: error.message });
-    return;
-  }
   try {
+    // The courses of the school the person is working in: someone who studies
+    // in two schools used to get the other school's courses and progress too.
+    const courseIds = [...(await activeCourseIdsOf([req.userId ?? ""], req.schoolId ?? null))];
     const out = await Promise.all(
-      (enrollments ?? []).map(async (e) => {
-        const state = await getStudentCourseState(e.course_id as string, req.userId ?? "");
-        return { courseId: e.course_id as string, ...state.progress };
+      courseIds.map(async (courseId) => {
+        const state = await getStudentCourseState(courseId, req.userId ?? "");
+        return { courseId, ...state.progress };
       })
     );
     res.json(out);

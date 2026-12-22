@@ -101,6 +101,16 @@ const SNAP_SKIP = new Set(["scheduled_job_runs", "keepalive", "notification_even
 const DROP = { profiles: ["online_at", "updated_at", "last_seen_at"], chat_channel_members: ["last_read_at"], forum_topics: ["view_count"], transcript_shares: ["view_count", "last_viewed_at"] };
 const tables = one(`select string_agg(table_name, ',' order by table_name) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'`).split(",").filter((t) => t && !SNAP_SKIP.has(t));
 const snapSql = tables.map((t) => `select '${t}' t, (to_jsonb(x) - 'updated_at'${(DROP[t] ?? []).map((c) => ` - '${c}'`).join("")})::text r from public.${t} x`).join("\nunion all ");
+// A cheap "did anything change?": statement triggers on every table bump one
+// sequence (in a schema of its own, dropped when the suite ends), so the full
+// comparison only runs after a call that really wrote something.
+sql(`create schema if not exists iso;
+     create sequence if not exists iso.changes;
+     create or replace function iso.bump() returns trigger language plpgsql security definer set search_path = pg_catalog as $f$ begin perform nextval('iso.changes'); return null; end $f$;
+     ${tables.map((t) => `drop trigger if exists iso_bump on public."${t}"; create trigger iso_bump after insert or update or delete or truncate on public."${t}" for each statement execute function iso.bump();`).join("\n")}`);
+process.on("exit", () => { try { sql("drop schema if exists iso cascade"); } catch {} });
+/** A number that moves whenever any table is written. */
+export const changeMark = () => sql("select last_value from iso.changes").trim();
 export const snapHash = () => sql(`select md5(coalesce(string_agg(t || '|' || r, E'\\n' order by t, r), '')) from (${snapSql}) q`).trim();
 export const snapRows = () => new Set(sql(`select t || '|' || r from (${snapSql}) q`).split("\n").filter(Boolean));
 const fromDbRow = (row) => JSON.parse(JSON.stringify(row).replace(UUID_RE, (m) => A.toA.get(m.toLowerCase()) ?? m));
@@ -130,7 +140,11 @@ export function judgeRow(reader, school, { table, row, before }) {
     }
     return (school && memberOf(row.id, school)) || !PEOPLE.includes(row.id) ? null : `profile of ${row.id}, not a member of ${school}`;
   }
-  if (table === "notifications" && row.user_id === reader) return null;
+  if (table === "notifications" && (row.user_id === reader || row.user_id === "root" || row.user_id === "sup" || (school && (CHILDREN[row.user_id] ?? []).some((c) => memberOf(c, school))))) {
+    // Per account; a parent hears about a child's school (by design, suites/notifications); platform staff about platform events.
+    const { user_id, ...rest } = row;
+    return judgeRow(reader, school, { table: "notification of a parent or the reader", row: rest, before: null });
+  }
   if (table === "platform_audit_log" || table === "attendance_audit" || table === "course_audit_log") {
     // An audit row is judged by what it says was touched, below.
   }

@@ -2,6 +2,7 @@ import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
+import { memberIdsWithRole, memberProfiles } from "../lib/memberships";
 import { isSmtpConfigured, sendRenderedEmail } from "../lib/email";
 import { recipientLocale } from "../i18n";
 import {
@@ -136,14 +137,11 @@ router.put("/parent-digest/settings", requireAuth, async (req: AuthenticatedRequ
 router.get("/parent-digest/options", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const schoolId = adminSchool(req, res);
   if (!schoolId) return;
-  const [{ data: students }, { data: programs }, courses] = await Promise.all([
-    supabaseAdmin
-      .from("profiles")
-      .select("id, first_name, last_name")
-      .eq("school_id", schoolId)
-      .eq("role", "student")
-      .order("first_name", { ascending: true })
-      .limit(2000),
+  const [students, { data: programs }, courses] = await Promise.all([
+    // By membership: a student working in another of their schools is still one here.
+    memberProfiles(schoolId, "student", "id, first_name, last_name")
+      .then((rows) => rows.sort((a, b) => String(a.first_name ?? "").localeCompare(String(b.first_name ?? ""))).slice(0, 2000))
+      .catch(() => [] as Record<string, unknown>[]),
     supabaseAdmin.from("programs").select("id, name").eq("school_id", schoolId).order("name"),
     schoolCourses(schoolId),
   ]);
@@ -224,8 +222,7 @@ router.post("/parent-digest/test", requireAuth, async (req: AuthenticatedRequest
   }
   let studentId = typeof req.body?.studentId === "string" ? req.body.studentId : "";
   if (!studentId) {
-    const { data } = await supabaseAdmin.from("profiles").select("id").eq("school_id", schoolId).eq("role", "student").limit(1);
-    studentId = (data?.[0]?.id as string) ?? "";
+    studentId = (await memberIdsWithRole(schoolId, "student").catch(() => [] as string[]))[0] ?? "";
   }
   if (!studentId) {
     res.status(400).json({ error: "Your school has no students yet, so there's nothing to put in a test digest" });

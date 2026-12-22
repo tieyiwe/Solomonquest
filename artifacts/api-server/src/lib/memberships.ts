@@ -235,3 +235,41 @@ export async function schoolMemberRoles(schoolId: string): Promise<Map<string, M
 export async function memberIdsWithRole(schoolId: string, role: MembershipRole): Promise<string[]> {
   return [...(await schoolMemberRoles(schoolId))].filter(([, r]) => r === role).map(([id]) => id);
 }
+
+/**
+ * Profile rows (the given columns) of everyone with `role` in the school, by
+ * membership: also the members working in another of their schools right
+ * now, whom a `profiles.school_id` filter misses (and never someone whose
+ * role here is another one). Throws when the lookup fails.
+ */
+export async function memberProfiles(schoolId: string, role: MembershipRole, columns: string): Promise<Record<string, unknown>[]> {
+  const out: Record<string, unknown>[] = [];
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabaseAdmin
+      .from("profiles")
+      .select(`${columns}, school_memberships!inner(role, school_id)`)
+      .eq("school_memberships.school_id", schoolId)
+      .eq("school_memberships.role", role)
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    for (const p of (data ?? []) as unknown as Record<string, unknown>[]) {
+      const { school_memberships: _m, ...rest } = p;
+      out.push(rest);
+    }
+    if (!data || data.length < PAGE) break;
+  }
+  return out;
+}
+
+/** How many people have `role` in the school, by membership. */
+export async function countMembersWithRole(schoolId: string, role: MembershipRole): Promise<number> {
+  const { count, error } = await supabaseAdmin
+    .from("school_memberships")
+    .select("user_id", { count: "exact", head: true })
+    .eq("school_id", schoolId)
+    .eq("role", role);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
