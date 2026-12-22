@@ -34,6 +34,17 @@ both, or a parent linked by one school to a child at another.
       `tests/realstack/suites/multi-owner` sweeps every route as people with
       roles in several schools; a request from a tab still showing another
       school is refused (409 `school_changed`).
+- [ ] A person's role in a school, their active school and their removal
+      change through `setMemberRole`, `setActiveSchool` and `removeMembership`
+      (`lib/memberships.ts`; one step each in the database,
+      membership-lifecycle.sql), never by writing `profiles.role` /
+      `profiles.school_id` after reading them: a switch or a role change in
+      between must not land on the person's other school, or put an old role
+      back. Any path that lowers a role (invitation, approval, import) also
+      takes away teacher of record. `tests/realstack/suites/lifecycle` races
+      them and checks the database-wide invariants.
+- [ ] Anything decided from a per-server cache (the 30-second profile cache)
+      holds on a second instance too: test with a second copy of the app.
 - [ ] A student or parent reaches a course's content only through an active
       enrolment (theirs or their child's, `lib/courseAccess.ts`): not another
       course of the school, not a program sibling, not after being dropped,
