@@ -535,6 +535,12 @@ await check("Role Permissions in the browser: by default every feature shows; sw
     }
     c.__problems = c.__problems.filter((p) => !/ 403 /.test(p));
     await audit(page, c, `${role} direct links`, { phone: false });
+    if (role === "teacher") {
+      // The home page's assignment tiles go with the switch (the API answers 0 for them).
+      await page.goto(BASE + "/dashboard/teacher"); await settle(page, 1200);
+      for (const label of ["Pending Grading", "Due This Week"]) expect(!(await has(page, `text="${label}"`)), `teacher: the "${label}" tile is shown with assignments off`);
+      expect(await has(page, 'text="Total Students"'), "teacher: the other tiles are gone too");
+    }
     if (role !== "teacher") {
       await page.goto(BASE + `/dashboard/student/courses/${u("cA")}`); await settle(page, 1000);
       for (const [f, label] of COURSE_TABS) expect(!(await has(page, `[role="tab"]:has-text("${label}")`)), `${role}: course tab ${f} shown with it off`);

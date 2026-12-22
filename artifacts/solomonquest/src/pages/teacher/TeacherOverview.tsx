@@ -353,7 +353,7 @@ export default function TeacherOverview() {
             {features.attendance && <TakeAttendanceCard showEmpty />}
 
             {/* Stats */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className={`grid grid-cols-2 gap-4 ${features.assignments ? "lg:grid-cols-4" : ""}`}>
               <StatCard
                 title={t("teacher.nav.myCourses")}
                 value={stats?.totalCourses}
@@ -370,22 +370,23 @@ export default function TeacherOverview() {
                 bg="bg-primary/10"
                 loading={statsLoading}
               />
-              <StatCard
+              {/* Assignment tiles go with the Assignments switch (the API answers 0 when it is off). */}
+              {features.assignments && <StatCard
                 title={t("teacher.overview.pendingGrading")}
                 value={stats?.pendingGrading}
                 icon={ClipboardList}
                 color="text-warning"
                 bg="bg-warning/10"
                 loading={statsLoading}
-              />
-              <StatCard
+              />}
+              {features.assignments && <StatCard
                 title={t("teacher.overview.dueThisWeek")}
                 value={stats?.dueThisWeek}
                 icon={Calendar}
                 color="text-success"
                 bg="bg-success/10"
                 loading={statsLoading}
-              />
+              />}
             </div>
 
             {/* Two-column layout */}
