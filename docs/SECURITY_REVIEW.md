@@ -44,8 +44,17 @@ both, or a parent linked by one school to a child at another.
 
 - [ ] Nobody but a super admin grants super admin or platform supervisor, or
       acts on one.
-- [ ] Another admin can't demote, delete, view as, or reset the school owner;
-      ownership only moves by the owner's transfer.
+- [ ] Another admin can't demote, delete, view as, or reset the school owner,
+      nor edit their profile or set Test Mode on them (`refuseIfOwnerAccount`,
+      lib/tenant.ts): every route that takes a user id. Ownership only moves by
+      the owner's transfer; a supervisor never demotes a live school's owner.
+- [ ] A change to where the school's money goes (Zelle recipient, Stripe
+      account) by anyone but the owner tells the owner (`lib/payoutNotice.ts`).
+- [ ] A demotion takes the person off the school's courses on every path
+      (single, bulk, console); a parent account never gets another role.
+- [ ] A role the API lets into a route has a screen that calls it for that
+      role; `suites/role-sweep` pins what staff and another teacher can
+      change, `suites/privilege` what each console permission opens.
 - [ ] A platform supervisor with only the default permission gets no 2xx
       outside it (the `rc` supervisor sweep).
 - [ ] Test Mode and View as never reach a higher role than allowed, or
@@ -81,6 +90,10 @@ both, or a parent linked by one school to a child at another.
       covers them.
 - [ ] Storage buckets and realtime publications only expose what the
       browser needs.
+- [ ] A rule the API enforces on rows the browser also reads directly (chat,
+      internal messages, forum comments, notifications) is in the RLS policy
+      too: the Role Permissions switches are (`role_feature_on`,
+      role-permission-rls.sql). A new switch or lock: check both doors.
 
 ## 6. SECURITY DEFINER functions
 
