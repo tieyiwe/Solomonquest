@@ -60,7 +60,9 @@
     "admin": "Msimamizi",
     "teacher": "Mwalimu",
     "student": "Mwanafunzi",
-    "parent": "Mzazi"
+    "parent": "Mzazi",
+    "staff": "Mfanyakazi",
+    "platform_supervisor": "Msimamizi wa jukwaa"
   },
   "items_one": "Kipengele {{count}}",
   "items_other": "Vipengele {{count}}",

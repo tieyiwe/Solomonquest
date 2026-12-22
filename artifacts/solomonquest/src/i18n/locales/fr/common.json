@@ -60,7 +60,9 @@
     "admin": "Administrateur",
     "teacher": "Enseignant",
     "student": "Élève",
-    "parent": "Parent"
+    "parent": "Parent",
+    "staff": "Personnel",
+    "platform_supervisor": "Superviseur de la plateforme"
   },
   "items_one": "{{count}} élément",
   "items_other": "{{count}} éléments",

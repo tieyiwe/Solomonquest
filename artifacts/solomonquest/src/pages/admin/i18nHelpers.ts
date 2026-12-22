@@ -5,7 +5,7 @@ export function isEnglish(): boolean {
   return getLocale() === "en";
 }
 
-const ROLES = new Set(["super_admin", "admin", "teacher", "student", "parent"]);
+const ROLES = new Set(["super_admin", "admin", "teacher", "student", "parent", "staff", "platform_supervisor"]);
 
 /** A role for display. In English the stored value is shown as before (CSS capitalises it). */
 export function roleText(role: string | null | undefined, fallback = "student"): string {

@@ -1,0 +1,207 @@
+// Real journeys in the browser for people in several schools, against the real
+// API and database (tests/ui/run.mjs runs these; `pnpm test:ui journey`).
+//
+// The world is the multi-owner one (tests/realstack/suites/multi-owner/world.mjs):
+//   own     owner and admin of Alpha, Beta, Gamma (and suspended Sigma)
+//   mx      admin at Alpha, teacher at Beta
+//   ss      student at Alpha, staff at Gamma
+//   pw      parent with a child at Beta and a child at Alpha
+//   sw      student at Beta and at Alpha
+//   supP    platform supervisor with the default permission
+//   orphan  an account with a role but no school
+// Every piece of school content is marked QX_<A|B|C>_..., so a screen can be
+// checked for anything of a school other than the one its header names.
+import path from "node:path";
+import crypto from "node:crypto";
+
+const PASSWORD = "Str0ng!Passw0rd#1";
+const NAMES = { sA: "Alpha", sB: "Beta", sC: "Gamma" };
+const SLUGS = { sA: "alpha", sB: "beta", sC: "gamma" };
+const LETTER = { sA: "A", sB: "B", sC: "C" };
+
+export async function journeys(env) {
+  const { ctx, check, expect, u, sql, BASE, SHOTS, newContext, newPage, signInScript, settle, audit, setWorld } = env;
+  const jcheck = async (name, fn) => {
+    setWorld("multi");
+    await check(`journey: ${name}`, fn);
+    setWorld("core");
+  };
+  const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, `journey-${name}.png`) }).catch(() => {});
+  /** The school the header names (the visible one of the phone and desktop bars). */
+  const headerSchool = (page) => page.evaluate(() => [...new Set([...document.querySelectorAll('[data-testid="current-school-name"]')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.textContent.trim()))].join("/"));
+  /** Letters of the schools whose marked content is on screen ("A", "AB", ...). */
+  const marksOnScreen = (page) => page.evaluate(() => [...new Set((document.body.innerText.match(/QX_[A-C]_/g) ?? []).map((m) => m[3]))].sort().join(""));
+  const toasts = (page) => page.evaluate(() => [...document.querySelectorAll("[data-sonner-toast]")].map((e) => e.textContent).join(" | "));
+  const activate = async (who, school) => {
+    const r = await ctx.call("POST", "/me/active-school", who, { schoolId: u(school) });
+    expect(r.status === 200, `${who} works in ${school}: ${r.status}`);
+  };
+  /** A signed-in page; `failed` collects the API calls that answered 4xx/5xx. */
+  const open = async (who, p, { dev = "iPhone 13", lang = "en", dismissInstall = true } = {}) => {
+    const c = await newContext(dev, { lang, dismissInstall });
+    await signInScript(c, who);
+    const page = await newPage(c);
+    const failed = [];
+    page.on("response", (r) => { const x = new URL(r.url()); if (x.pathname.startsWith("/api/") && r.status() >= 400) failed.push(`${r.status()} ${r.request().method()} ${x.pathname}`); });
+    if (p) { await page.goto(BASE + p, { waitUntil: "load" }); await settle(page, 1200); }
+    return { c, page, failed };
+  };
+  const isPhone = (dev) => dev !== "Desktop";
+  /** The header names `school`, and nothing marked for another school is on screen. */
+  const onlyThisSchool = async (page, school, label) => {
+    const name = await headerSchool(page);
+    expect(name === NAMES[school], `${label}: the header names "${name}", not ${NAMES[school]}`);
+    const marks = await marksOnScreen(page);
+    expect(marks === "" || marks === LETTER[school], `${label}: content of school ${marks} is on screen under ${NAMES[school]}'s name`);
+  };
+  const switchFromHeader = async (page, school) => {
+    await page.locator('[data-testid="school-switcher"]:visible').first().click();
+    await page.getByTestId(`switch-school-${SLUGS[school]}`).click();
+    await page.getByTestId("school-switch-cover").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+    await settle(page, 1200);
+  };
+  const switchFromMore = async (page, school) => {
+    await page.getByTestId("bottom-nav-more").click();
+    await page.getByTestId(`more-switch-school-${SLUGS[school]}`).click();
+    await page.getByTestId("school-switch-cover").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+    await settle(page, 1200);
+  };
+
+  // ── 1. Sign in, switch from the header and from the More sheet, the profile ──
+  const HOME = { admin: "/dashboard/admin", teacher: "/dashboard/teacher", student: "/dashboard/student", staff: "/dashboard/student", parent: "/dashboard/parent" };
+  // who, the school they start in, their role there, the other school, their role there
+  const SWITCHERS = [["own", "sA", "admin", "sB", "admin"], ["mx", "sA", "admin", "sB", "teacher"], ["ss", "sC", "staff", "sA", "student"], ["pw", "sB", "parent", "sA", "parent"]];
+  const STAFF_WORD = { en: "Staff", fr: "Personnel", sw: "Mfanyakazi", pt: "Equipe", es: "Personal" };
+  for (const [dev, lang] of [["iPhone 13", "en"], ["iPhone SE", "fr"], ["Desktop", "sw"]]) {
+    await jcheck(`sign in and switch schools (${dev}, ${lang}): the header always names the active school, nothing of the previous school stays, "Your schools" is right`, async () => {
+      sql(`update auth.users set encrypted_password = '${crypto.createHash("sha256").update(PASSWORD).digest("hex")}'`);
+      for (const [who, first, role1, second, role2] of SWITCHERS) {
+        const label = `${who} ${dev} ${lang}`;
+        const c = await newContext(dev, { lang });
+        await c.addInitScript((id) => { try { localStorage.setItem("sq_lang_chosen_" + id, "1"); } catch { /* sandboxed frame */ } }, u(who));
+        const page = await newPage(c);
+        // The sign-in form.
+        await page.goto(BASE + "/auth/login", { waitUntil: "load" });
+        await page.locator('input[type="email"]').last().fill(`${who}@x.test`);
+        await page.locator('input[type="password"]').fill(PASSWORD);
+        await page.locator('button[type="submit"]').last().click();
+        await page.waitForFunction(() => !location.pathname.startsWith("/auth"), null, { timeout: 20000 });
+        await settle(page, 1200);
+        expect(new URL(page.url()).pathname === HOME[role1], `${label}: signed in to ${page.url()}`);
+        await onlyThisSchool(page, first, `${label} after signing in`);
+        // The header's switcher.
+        await switchFromHeader(page, second);
+        expect(new URL(page.url()).pathname === HOME[role2], `${label}: switched to ${page.url()}`);
+        await onlyThisSchool(page, second, `${label} after the header switch`);
+        if (isPhone(dev)) {
+          // The More sheet: there and back.
+          await switchFromMore(page, first);
+          expect(new URL(page.url()).pathname === HOME[role1], `${label}: More sheet switch went to ${page.url()}`);
+          await onlyThisSchool(page, first, `${label} after the More sheet switch`);
+          await switchFromMore(page, second);
+          await onlyThisSchool(page, second, `${label} back again`);
+        }
+        // The browser's Back after a switch never brings the previous school's page back.
+        await page.goBack().catch(() => {});
+        await settle(page, 900);
+        await onlyThisSchool(page, second, `${label} after Back`);
+        // The profile's "Your schools".
+        await page.goto(BASE + "/profile", { waitUntil: "load" });
+        await settle(page, 1000);
+        const rows = await page.getByTestId("profile-school-row").evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, " ")));
+        const want = sql(`select string_agg(s.name || '|' || n.member_number, ',') from school_memberships m join schools s on s.id = m.school_id join school_member_numbers n on n.user_id = m.user_id and n.school_id = m.school_id where m.user_id = '${u(who)}' and s.deleted_at is null`).trim().split(",").map((x) => x.split("|"));
+        expect(rows.length === want.length, `${label}: ${rows.length} rows in Your schools, ${want.length} schools: ${JSON.stringify(rows)}`);
+        for (const [name, number] of want) expect(rows.some((r) => r.includes(name) && r.includes(number)), `${label}: ${name} ${number} missing from ${JSON.stringify(rows)}`);
+        // A role is named in the person's language everywhere on the page (the staff role was left in English).
+        if (who === "ss") {
+          const text = await page.evaluate(() => document.body.innerText);
+          expect(text.includes(STAFF_WORD[lang]) && (lang === "en" || !/\bStaff\b/.test(text)), `${label}: the staff role isn't in ${lang} on the profile: ${JSON.stringify(rows)}`);
+        }
+        await onlyThisSchool(page, second, `${label} on the profile`);
+        await page.evaluate(() => document.querySelector("[data-testid=dock-tab]")?.setAttribute("aria-hidden", "true"));
+        await audit(page, c, `${label} profile`, { phone: isPhone(dev) });
+        await c.close();
+      }
+    });
+  }
+
+  await jcheck("the install card on an iPhone after signing in sits above the app's tab bar, and \"or Continue on web\" puts it away", async () => {
+    sql(`update auth.users set encrypted_password = '${crypto.createHash("sha256").update(PASSWORD).digest("hex")}'`);
+    for (const dev of ["iPhone 13", "iPhone SE"]) {
+      const c = await newContext(dev, { dismissInstall: false });
+      await c.addInitScript((id) => { try { localStorage.setItem("sq_lang_chosen_" + id, "1"); } catch { /* sandboxed frame */ } }, u("mx"));
+      const page = await newPage(c);
+      await page.goto(BASE + "/auth/login", { waitUntil: "load" });
+      await page.locator('input[type="email"]').last().fill("mx@x.test");
+      await page.locator('input[type="password"]').fill(PASSWORD);
+      expect((await page.locator('[data-testid^="install-"]').count()) === 0, `${dev}: the install card interrupts signing in`);
+      await page.locator('button[type="submit"]').last().click();
+      await page.getByTestId("install-ios").waitFor({ timeout: 20000 });
+      await page.getByTestId("bottom-nav").waitFor({ timeout: 10000 });
+      await page.waitForTimeout(800);
+      const boxes = await page.evaluate(() => {
+        const r = (el) => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right }; };
+        return { card: r(document.querySelector('[data-testid="install-ios"]')), bar: r(document.querySelector('[data-testid="bottom-nav"]')), vw: window.innerWidth };
+      });
+      await shot(page, `install-card-${dev.replace(/\W/g, "")}`);
+      expect(boxes.card.bottom <= boxes.bar.top + 1, `${dev}: the install card covers the tab bar (card ends at ${Math.round(boxes.card.bottom)}, the bar starts at ${Math.round(boxes.bar.top)})`);
+      expect(boxes.card.left >= 0 && boxes.card.right <= boxes.vw, `${dev}: the install card runs off the screen`);
+      // The tab bar's More button is reachable with the card showing.
+      await page.getByTestId("bottom-nav-more").click({ timeout: 5000 });
+      await page.keyboard.press("Escape");
+      const web = page.getByTestId("install-continue-web");
+      const size = await web.boundingBox();
+      expect(size && size.height >= 40, `${dev}: "or Continue on web" is ${Math.round(size?.height ?? 0)}px tall`);
+      await web.click();
+      await page.waitForTimeout(300);
+      expect((await page.locator('[data-testid^="install-"]').count()) === 0, `${dev}: the card stays after "or Continue on web"`);
+      await page.reload({ waitUntil: "load" });
+      await settle(page, 1500);
+      await page.goto(BASE + "/profile", { waitUntil: "load" });
+      await settle(page, 1200);
+      expect((await page.locator('[data-testid^="install-"]').count()) === 0, `${dev}: the card comes back right after it was put away`);
+      await c.close();
+    }
+  });
+
+  // ── 5. Permission switches follow the active school ─────────────────────────
+  await jcheck("permission switches: off in Alpha and on in the other school, menus and pages follow the school on screen (header switch, no reload); the turned-off page names the school and lets the person leave", async () => {
+    for (const f of ["chat", "forum"]) expect((await ctx.call("PUT", "/permissions", "adminA", { school_id: u("sA"), role: "student", feature: f, enabled: false })).status === 200, `switch ${f} off for Alpha's students`);
+    for (const [who, on, dev] of [["ss", "sC", "iPhone 13"], ["sw", "sB", "Desktop"], ["sw", "sB", "iPhone SE"]]) {
+      const label = `${who} ${dev}`;
+      await activate(who, on);
+      const { c, page } = await open(who, "/dashboard/student", { dev });
+      const menu = async () => {
+        if (!isPhone(dev)) return page.evaluate(() => [...document.querySelectorAll("a[href]")].filter((a) => a.getBoundingClientRect().width > 0).map((a) => a.getAttribute("href")));
+        await page.getByTestId("bottom-nav-more").click();
+        await page.getByTestId("more-sheet").waitFor();
+        const links = await page.evaluate(() => [...document.querySelectorAll('[data-testid="more-sheet"] a[href], [data-testid="bottom-nav"] a[href]')].map((a) => a.getAttribute("href")));
+        await page.keyboard.press("Escape");
+        await page.getByTestId("more-sheet").waitFor({ state: "detached" }).catch(() => {});
+        return links;
+      };
+      let links = await menu();
+      expect(links.includes("/chat") && links.includes("/forum"), `${label} in ${NAMES[on]} (on): Chat and Forum missing from the menu: ${links.join(" ")}`);
+      await switchFromHeader(page, "sA");
+      await onlyThisSchool(page, "sA", `${label} after switching to Alpha`);
+      links = await menu();
+      expect(!links.includes("/chat") && !links.includes("/forum"), `${label} in Alpha (off): the menu still offers ${links.filter((l) => l === "/chat" || l === "/forum").join(" ")}`);
+      // A bookmark or notification link to the turned-off page.
+      await page.goto(BASE + "/chat", { waitUntil: "load" });
+      await settle(page, 1000);
+      expect(await page.getByTestId("feature-off").isVisible(), `${label}: /chat in Alpha doesn't say it is turned off`);
+      expect((await headerSchool(page)) === "Alpha", `${label}: the turned-off page doesn't name the school it speaks for (header: "${await headerSchool(page)}")`);
+      await audit(page, c, `${label} turned-off page`, { phone: isPhone(dev) });
+      // From there, the other school (where it is on) is one switch away, and Chat works there.
+      await switchFromHeader(page, on);
+      await onlyThisSchool(page, on, `${label} back in ${NAMES[on]}`);
+      links = await menu();
+      expect(links.includes("/chat"), `${label} back in ${NAMES[on]}: Chat didn't come back`);
+      await page.goto(BASE + "/chat", { waitUntil: "load" });
+      await settle(page, 1000);
+      expect(!(await page.getByTestId("feature-off").isVisible().catch(() => false)), `${label}: Chat is refused in ${NAMES[on]}, where it is on`);
+      await onlyThisSchool(page, on, `${label} chat in ${NAMES[on]}`);
+      await c.close();
+    }
+  });
+}
