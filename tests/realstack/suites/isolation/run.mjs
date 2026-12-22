@@ -13,6 +13,10 @@
 //   node suites/isolation/run.mjs [filter]
 import { ctx, call, check, expect, ok, show, sql, A, emails, mod, u, one, notes, note, routes, letterOf, switchTo, placeIn, raw, scan, loadMemberNumbers, snapHash, snapRows, diffRows, judgeRow, SCHOOL_OF, SCHOOL_NAMES, MEMBERS, NO_SCHOOL, PEOPLE, CHILDREN, memberOf, emailOf } from "./lib.mjs";
 import { LETTERS, idsOf, fillPath, probeQuery, probeBody, world } from "./world.mjs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { tokenFor, translatePath, toDb } from "../../harness.mjs";
+import { HERE } from "./lib.mjs";
 
 // ── 1. GET sweep ─────────────────────────────────────────────────────────────
 // By design, reviewed one by one below instead of in the sweep:
@@ -241,6 +245,54 @@ await check("people of a school by membership: members working in another of the
   expect(del.status === 400 && /student|teacher/i.test(del.json?.error ?? ""), "a school whose students and teachers work elsewhere can ask to be deleted: " + show(del));
   expect(one(`select count(*) from school_deletion_requests where school_id = '${u("sC")}'`) === "0", "a deletion request was filed");
 });
+
+// The app runs as several instances (autoscale), each with its own 30-second
+// profile cache. Instance 2 below is a second copy of the app in this process.
+const mod2 = await import(pathToFileURL(process.env.APP_OUT || path.join(HERE, "../../out/app.mjs")).href + "?instance=2");
+const server2 = mod2.app.listen(0);
+const base2 = `http://127.0.0.1:${server2.address().port}/api`;
+async function on2(method, p, who, body, headers = {}) {
+  const h = { "X-Forwarded-For": "10.7.0.9", Authorization: `Bearer ${tokenFor(who)}`, ...headers };
+  if (body !== undefined) h["Content-Type"] = "application/json";
+  const r = await fetch(base2 + translatePath(p), { method, headers: h, body: body !== undefined ? JSON.stringify(toDb(body)) : undefined });
+  const text = await r.text();
+  let json = null; try { json = JSON.parse(text); } catch {}
+  await new Promise((res) => setTimeout(res, 60));
+  return { status: r.status, text, json };
+}
+
+await check("two instances: after a switch made through one, a write through the other lands in the new school, and the tab's own school is believed over a stale cache", async () => {
+  // Instance 2 has just served the owner at Alpha (and cached it); the switch to Beta goes through instance 1.
+  expect((await on2("GET", "/courses", "own")).text.includes("QX_A_course1"), "instance 2 serves Alpha first");
+  await switchTo("own", "sB");
+  const w = await on2("POST", "/announcements", "own", { title: "QX_after_switch", content: "x" });
+  expect(w.status === 201, "the write: " + w.status + " " + w.text.slice(0, 120));
+  expect(one(`select school_id from announcements where title = 'QX_after_switch'`) === u("sB"), "an announcement written right after switching to Beta landed in Alpha");
+  // The tab, now showing Beta, says so: instance 2 answers with Beta's data instead of "you switched" (or Alpha's).
+  for (const id of ["own"]) mod2.invalidateCachedProfile(u(id));
+  expect((await on2("GET", "/courses", "own")).status === 200, "warm instance 2 again");
+  await switchTo("own", "sC");
+  const g = await on2("GET", "/courses", "own", undefined, { "X-SQ-School": u("sC") });
+  expect(g.status === 200 && /QX_C_course1/.test(g.text) && !/QX_B_/.test(g.text), "the tab showing Gamma is told " + g.status + " " + g.text.slice(0, 140));
+  // A tab still showing Beta is refused, as before.
+  const stale = await on2("POST", "/announcements", "own", { title: "QX_stale_tab", content: "x" }, { "X-SQ-School": u("sB") });
+  expect(stale.status === 409 && one(`select count(*) from announcements where title = 'QX_stale_tab'`) === "0", "a stale tab's write: " + stale.status);
+});
+
+await check("two instances: someone removed from a school, or suspended, through one instance can't change anything through the other", async () => {
+  // tB and adminA have just been served by instance 2.
+  expect((await on2("GET", "/courses", "tB")).status === 200 && (await on2("GET", "/courses", "adminA")).status === 200, "instance 2 knows both");
+  ok(await call("DELETE", "/users/tB", "adminB", { confirm: true }), "Beta removes tB (instance 1)");
+  const w = await on2("POST", "/announcements", "tB", { title: "QX_removed_teacher", content: "x", courseId: "cB1", course_id: "cB1" });
+  expect(w.status >= 400 && one(`select count(*) from announcements where title = 'QX_removed_teacher'`) === "0", "a removed teacher still posted through instance 2: " + w.status);
+  const p = await on2("PATCH", "/courses/cB1", "tB", { title: "QX_removed_rename" });
+  expect(p.status >= 400 && one(`select title from courses where id = '${u("cB1")}'`) === "QX_B_course1", "a removed teacher renamed their old course: " + p.status);
+  ok(await call("PATCH", "/super-admin/users/adminA/suspend", "root", { suspended: true, is_suspended: true, suspend: true }), "the super admin suspends adminA (instance 1)");
+  expect(one(`select is_suspended from profiles where id = '${u("adminA")}'`) === "t", "suspended");
+  const s = await on2("POST", "/announcements", "adminA", { title: "QX_suspended_admin", content: "x" });
+  expect(s.status === 403 && one(`select count(*) from announcements where title = 'QX_suspended_admin'`) === "0", "a suspended admin still posted through instance 2: " + s.status);
+});
+server2.close();
 
 process.on("exit", () => { if (notes.length) console.log("\nnotes:\n  " + [...new Set(notes)].join("\n  ")); });
 process.exit(ctx.finish() ? 1 : 0);
