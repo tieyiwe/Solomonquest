@@ -86,13 +86,20 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
     }
   }
 
-  // Auto-repair role: if user owns a school but has no role, set them as admin
+  // Auto-repair role: if user owns a school but has no role, set them as admin.
+  // Only the school's OWNER: this used to make ANY account with a school and
+  // no role an admin of that school, just by signing in.
+  let ownsProfileSchool = false;
   if (!profile.role && profile.school_id) {
-    await supabaseAdmin.from("profiles").update({ role: "admin" }).eq("id", req.userId!);
+    const { data: own } = await supabaseAdmin.from("schools").select("id").eq("id", profile.school_id).eq("owner_id", req.userId!).is("deleted_at", null).maybeSingle();
+    ownsProfileSchool = !!own;
+  }
+  if (!profile.role && profile.school_id && ownsProfileSchool) {
+    await supabaseAdmin.from("profiles").update({ role: "admin" }).eq("id", req.userId!).is("role", null).eq("school_id", profile.school_id);
     await upsertMembership(req.userId!, profile.school_id, "admin");
     invalidateCachedProfile(req.userId!);
     profile.role = "admin";
-  } else if (!profile.role) {
+  } else if (!profile.role && !profile.school_id) {
     // Check if this user is the owner of a school (the first one, if several)
     const { data: owned } = await supabaseAdmin
       .from("schools")

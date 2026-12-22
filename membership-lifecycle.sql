@@ -214,5 +214,13 @@ create unique index if not exists chat_channels_school_default_idx
 revoke execute on function public.sq_set_active_school(uuid, uuid) from public, anon, authenticated;
 revoke execute on function public.sq_set_member_role(uuid, uuid, text) from public, anon, authenticated;
 revoke execute on function public.sq_membership_removed() from public, anon, authenticated;
+-- member-numbers.sql left its prefix helper open to the browser roles (a
+-- harmless text function, but nothing here is for the browser to call).
+do $$
+begin
+  if to_regprocedure('public.sq_member_prefix(text)') is not null then
+    revoke execute on function public.sq_member_prefix(text) from public, anon, authenticated;
+  end if;
+end $$;
 grant execute on function public.sq_set_active_school(uuid, uuid) to service_role;
 grant execute on function public.sq_set_member_role(uuid, uuid, text) to service_role;

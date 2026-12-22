@@ -641,5 +641,107 @@ await check("a school is deleted, restored, then deleted for good: people who al
 });
 
 
+// ── 9. The awkward accounts on the routes that list and switch schools ──────
+await check("the switch, 'Your schools', the overview and locate: only the person's own open schools, with their role and number there; nothing for platform staff, a suspended account or an account without a school", async () => {
+  // own: owner of Alpha and Gamma. A third membership in a suspended school and one in an archived school are added.
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("own")}', '${u("sS")}', 'admin'), ('${u("own")}', '${u("sZ")}', 'admin')`);
+  const mine = ok(await call("GET", "/me/schools", "own"), "own's schools");
+  const by = Object.fromEntries(mine.schools.map((x) => [x.schoolId, x]));
+  expect(Object.keys(by).sort().join() === "sA,sC,sS", "own's list (the archived school must not be offered): " + Object.keys(by).join());
+  expect(by.sA.active && by.sA.isOwner && by.sA.role === "admin" && by.sA.memberNumber === num("own", "sA"), "Alpha row: " + JSON.stringify(by.sA));
+  expect(!by.sC.active && by.sC.isOwner && by.sC.memberNumber === num("own", "sC") && by.sC.memberNumber !== by.sA.memberNumber, "Gamma row: " + JSON.stringify(by.sC));
+  expect(by.sS.suspended === true && by.sS.isOwner === false, "Sigma row: " + JSON.stringify(by.sS));
+  expect(mine.adminSchoolCount === 3 && mine.canViewOverview === true, "counts: " + JSON.stringify({ n: mine.adminSchoolCount, o: mine.canViewOverview }));
+  // No other person's number, e-mail or id rides along.
+  const text = JSON.stringify(mine);
+  for (const other of ["adminA", "mx", "tA", "adminB"]) expect(!text.includes(u(other)) && !text.includes(num(other, "sA") || "~none~"), `own's list mentions ${other}`);
+  // Switching: into Gamma yes; a suspended, an archived, someone else's, a made-up school no.
+  for (const [school, want] of [["sC", 200], ["sS", 403], ["sZ", 404], ["sB", 404], ["not-a-school", 404], ["", 400]]) {
+    const r = await call("POST", "/me/active-school", "own", { schoolId: school });
+    expect(r.status === want, `own switching to "${school}": expected ${want}, got ${show(r)}`);
+  }
+  expect(profile("own").school === "sC", "own should be working in Gamma: " + JSON.stringify(profile("own")));
+  // A role lowered in Gamma while own works in Alpha is what the next switch gives (never the role remembered from before).
+  await switchTo("own", "sA");
+  sql(`update schools set owner_id='${u("adminC")}' where id='${u("sC")}'`);
+  ok(await call("PATCH", "/users/own/role", "adminC", { role: "teacher" }), "Gamma's new owner makes own a teacher there");
+  const sw = ok(await call("POST", "/me/active-school", "own", { schoolId: "sC" }), "own switches to Gamma");
+  expect(sw.role === "teacher" && sw.home === "/dashboard/teacher", "switch answer: " + JSON.stringify(sw));
+  expect((await call("GET", "/invitations", "own")).status === 403, "own, now a teacher in Gamma, opens Gamma's admin pages");
+  const after = ok(await call("GET", "/me/schools", "own"), "own's schools again");
+  const g = after.schools.find((x) => x.schoolId === "sC");
+  expect(g.role === "teacher" && g.isOwner === false && /^T-GA-\d{8}$/.test(g.memberNumber) && after.adminSchoolCount === 2, "Gamma row after the role change: " + JSON.stringify(g));
+  expect(mRole("own", "sA") === "admin", "Alpha's role changed");
+  invariants("own's schools");
+
+  // The awkward accounts.
+  const none = (r) => r.status === 200 && r.json.schools.length === 0 && r.json.activeSchoolId === null;
+  for (const who of ["sup", "super", "orphan", "newbie"]) {
+    expect(none(await call("GET", "/me/schools", who)), `${who}'s schools: ${show(await call("GET", "/me/schools", who))}`);
+    for (const school of ["sA", "sB", "sS", "sZ"]) {
+      const r = await call("POST", "/me/active-school", who, { schoolId: school });
+      expect(r.status === 403 || r.status === 404, `${who} switched into ${school}: ${show(r)}`);
+    }
+    expect((await call("GET", "/me/schools/overview", who)).status === 403, `${who} opened the overview`);
+    expect((await call("GET", `/me/schools/locate?id=${u("cA")}`, who)).status === 404, `${who} located a course`);
+    expect(!profile(who).school, `${who} got a school: ${JSON.stringify(profile(who))}`);
+  }
+  for (const [m, pth, b] of [["GET", "/me/schools"], ["POST", "/me/active-school", { schoolId: "sA" }], ["GET", "/me/schools/overview"], ["GET", "/auth/me"]]) {
+    const r = await call(m, pth, "susp", b);
+    expect(r.status === 403, `the suspended account reached ${m} ${pth}: ${show(r)}`);
+  }
+  // No token, a forged token.
+  expect((await call("POST", "/me/active-school", null, { schoolId: "sA" })).status === 401, "no token");
+  const forged = await fetch(ctx.base + "/me/active-school", { method: "POST", headers: { Authorization: "Bearer " + tokenFor("own").replace(/.$/, "x"), "Content-Type": "application/json" }, body: JSON.stringify({ schoolId: u("sA") }) });
+  expect(forged.status === 401, "forged token: " + forged.status);
+  // locate names only the caller's OTHER open schools: mx (Alpha / Beta) asking about each school's course.
+  await switchTo("mx", "sA");
+  const loc = ok(await call("GET", `/me/schools/locate?id=${u("cBm")}`, "mx"), "mx locates Beta's course from Alpha");
+  expect(loc.schoolId === "sB" && loc.role === "teacher", "locate: " + JSON.stringify(loc));
+  for (const id of ["cA", "cC"]) expect((await call("GET", `/me/schools/locate?id=${u(id)}`, "mx")).status === 404, `mx located ${id} (the active school's, or a school they don't belong to)`);
+});
+
+await check("the database functions behind memberships are closed to the browser (no rpc for signed-in users or visitors)", async () => {
+  // What the browser roles may execute in the public schema: the six read helpers the row rules use, nothing else.
+  const open = sql(`select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prorettype <> 'trigger'::regtype
+      and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute')) order by 1`).trim().split("\n").filter(Boolean);
+  const allowed = ["can_view_chat_message", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member"];
+  const extra = open.filter((f) => !allowed.includes(f));
+  expect(extra.length === 0, "functions the browser can call: " + extra.join(", "));
+  // And really called, with the right arguments, as a student and as a visitor: refused, nothing changed.
+  const rest = async (fn, key, body) => {
+    const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return r.status;
+  };
+  const { ANON_KEY } = await import("../../keys.mjs");
+  for (const key of [tokenFor("s1"), ANON_KEY]) {
+    for (const [fn, body] of [
+      ["sq_set_member_role", { p_user: u("s1"), p_school: u("sA"), p_role: "admin" }],
+      ["sq_set_active_school", { p_user: u("s1"), p_school: u("sB") }],
+      ["sq_assign_member_number", { p_user_id: u("s1"), p_school_id: u("sB"), p_role: "admin" }],
+      ["purge_user", { p_user: u("s2") }],
+    ]) {
+      const st = await rest(fn, key, body);
+      expect(st === 401 || st === 403 || st === 404, `${fn} answered ${st} to the browser`);
+    }
+  }
+  expect(mRole("s1", "sA") === "student" && profile("s1").school === "sA" && num("s1", "sB") === "" && one(`select count(*) from profiles where id='${u("s2")}'`) === "1", "something changed");
+});
+
+await check("an account with a school but no role is not made that school's admin by signing in (only the school's owner is)", async () => {
+  // A half-written account: a school on the profile, no role (no membership).
+  sql(`update profiles set school_id='${u("sA")}' where id='${u("newbie")}'`);
+  const me = await call("GET", "/auth/me", "newbie");
+  expect(me.status === 200, "auth/me: " + show(me));
+  expect(profile("newbie").role !== "admin" && mRole("newbie", "sA") !== "admin", `signing in made a role-less account an admin of Alpha: ${JSON.stringify(profile("newbie"))}`);
+  expect((await call("GET", "/users", "newbie")).status === 403, "newbie reads Alpha's users");
+  // The school's real owner without a role (older data) is still repaired.
+  sql(`delete from school_memberships where user_id='${u("adminB")}'; update profiles set role=null where id='${u("adminB")}';`);
+  const owner = ok(await call("GET", "/auth/me", "adminB"), "the owner signs in");
+  expect(owner.role === "admin" && mRole("adminB", "sB") === "admin", "the owner of Beta was not repaired: " + JSON.stringify(owner).slice(0, 200));
+});
+
+
 const failed = ctx.finish();
 process.exit(failed ? 1 : 0);

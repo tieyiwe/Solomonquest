@@ -647,6 +647,7 @@ select * from (values
     and coalesce(not has_table_privilege('authenticated', to_regclass('public.school_member_numbers'), 'select'), false)
     and coalesce(not has_table_privilege('anon', to_regclass('public.school_member_numbers'), 'select'), false)
     and to_regprocedure('public.sq_member_prefix(text)') is not null
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_member_prefix(text)'), 'execute'), false)
     and to_regprocedure('public.sq_school_code(uuid)') is not null
     and to_regprocedure('public.sq_assign_member_number(uuid, uuid, text)') is not null
     and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_assign_member_number(uuid, uuid, text)'), 'execute'), false)
