@@ -557,6 +557,13 @@ router.post(
         return;
       }
 
+      // The school's AI assistant flag (platform console) closes the actions
+      // too: only the chat route checked it.
+      if (!(await isFeatureEnabled(schoolId, "ai_agent"))) {
+        res.status(403).json({ error: "The AI assistant is not enabled for your school. Contact your platform administrator." });
+        return;
+      }
+
       const { tool, input } = req.body as { tool?: string; input?: Record<string, unknown> };
       if (!tool || !input) {
         res.status(400).json({ error: "tool and input are required" });

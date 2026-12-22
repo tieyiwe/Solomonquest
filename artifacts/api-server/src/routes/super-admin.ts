@@ -15,6 +15,9 @@ import { estimateCostCents } from "../lib/usageTracking";
 import { requirePlatformPermission, requireSuperAdmin, invalidateSupervisorPermissions } from "../lib/platformPermissions";
 import { memberNumbersIn } from "../lib/memberNumbers";
 
+/** The per-school features the console can switch (lib/featureFlags.ts FeatureKey). */
+const SCHOOL_FEATURE_KEYS: string[] = ["chat", "video_calls", "forum", "ai_agent", "custom_domain", "notes", "tuition"];
+
 const router: IRouter = Router();
 
 // Platform-wide aggregates (usage analytics) recomputed from every usage
@@ -599,13 +602,17 @@ router.patch(
       const { id } = req.params;
       const { enabled_features } = req.body as { enabled_features?: Record<string, boolean> };
 
-      if (!enabled_features || typeof enabled_features !== "object") {
+      if (!enabled_features || typeof enabled_features !== "object" || Array.isArray(enabled_features)) {
         res.status(400).json({ error: "enabled_features object is required" });
         return;
       }
+      // Only the console's own switches, true or false: any other key or
+      // value used to be stored as sent (the dialog sends back what it read,
+      // so unknown ones are left out rather than refused).
+      const known = Object.fromEntries(Object.entries(enabled_features).filter(([k, v]) => SCHOOL_FEATURE_KEYS.includes(k) && typeof v === "boolean"));
 
       const { data: current } = await supabaseAdmin.from("schools").select("enabled_features, name").eq("id", id).single();
-      const merged = { ...((current?.enabled_features as Record<string, boolean>) ?? {}), ...enabled_features };
+      const merged = { ...((current?.enabled_features as Record<string, boolean>) ?? {}), ...known };
 
       const { error } = await supabaseAdmin.from("schools").update({ enabled_features: merged }).eq("id", id);
       if (error) {
@@ -622,7 +629,7 @@ router.patch(
         targetType: "school",
         targetId: id,
         targetName: current?.name,
-        details: enabled_features,
+        details: known,
         ipAddress: req.ip,
       });
 

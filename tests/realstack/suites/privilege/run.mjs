@@ -330,4 +330,34 @@ await check("supervisors: each permission alone opens exactly its own console ro
   }
 });
 
+// ── platform feature flags (super admin console → a school's features) ─────
+
+await check("platform feature flags: chat off closes message translation too; the AI assistant off closes its action route too", async () => {
+  sql(`insert into chat_channels (id, school_id, name, type, created_by) values ('${u("chA")}', '${u("sA")}', 'Alpha room', 'private', '${u("tA")}');
+       insert into chat_channel_members (channel_id, user_id) values ('${u("chA")}', '${u("tA")}'), ('${u("chA")}', '${u("s1")}');
+       insert into chat_messages (id, channel_id, sender_id, content) values ('${u("cm1")}', '${u("chA")}', '${u("tA")}', 'Bonjour tout le monde');`);
+  const soon = new Date(Date.now() + 3 * 86400000).toISOString();
+  const action = { tool: "create_announcement", input: { title: "Via the assistant", content: "x", course_id: u("cA") } };
+  const translate = () => call("POST", "/chat/translate", "s1", { messageIds: [u("cm1")], target: "en" });
+  expect((await translate()).status === 200, "translate while chat is on");
+  ok(await call("PATCH", "/super-admin/schools/sA/features", "super", { enabled_features: { chat: false, ai_agent: false } }), "flags off");
+  expect((await call("GET", "/chat/channels", "s1")).status === 403, "chat itself stays refused");
+  const t = await translate();
+  expect(t.status === 403 && !/Bonjour/.test(t.text), `translation with the school's chat off: ${show(t)}`);
+  const a = await call("POST", "/agent/execute-action", "tA", action);
+  expect(a.status === 403, `assistant action with the school's AI assistant off: ${show(a)}`);
+  const r = await call("POST", "/agent/execute-action", "adminA", { tool: "create_reminder", input: { message: "x", target_role: "teacher", send_at: soon } });
+  expect(r.status === 403, `admin's assistant action with the AI assistant off: ${show(r)}`);
+  expect(one(`select count(*) from announcements`) === "0" && one(`select count(*) from reminders`) === "0", "an action was carried out");
+  // Only the console's own switches are stored, as true or false.
+  ok(await call("PATCH", "/super-admin/schools/sA/features", "super", { enabled_features: { forum: "no", is_active: false, owner_id: u("adminA2"), junk: true, notes: false } }), "junk");
+  const stored = JSON.parse(one(`select enabled_features::text from schools where id = '${u("sA")}'`));
+  expect(stored.notes === false && stored.chat === false && stored.forum !== "no" && !("junk" in stored) && !("owner_id" in stored) && !("is_active" in stored), `stored: ${JSON.stringify(stored)}`);
+  expect(ownerOf("sA") === "adminA" && one(`select is_active from schools where id = '${u("sA")}'`) === "t", "school columns changed through the features route");
+  // Beta is untouched; back on, both work again.
+  ok(await call("PATCH", "/super-admin/schools/sA/features", "super", { enabled_features: { chat: true, ai_agent: true } }), "flags on");
+  expect((await translate()).status === 200, "translate back on");
+  ok(await call("POST", "/agent/execute-action", "tA", action), "assistant action back on");
+});
+
 process.exit(ctx.finish() ? 1 : 0);
