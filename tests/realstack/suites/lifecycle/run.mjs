@@ -777,5 +777,34 @@ await check("an account with a school but no role is not made that school's admi
 });
 
 
+// ── 10. Activity follows the school the person is working in ────────────────
+await check("a person who works in two schools on the same day is counted as active in both, with their role there, also while they are in the other one", async () => {
+  const mod = await import(process.env.APP_OUT || path.join(RS_HERE, "out/app.mjs"));
+  mod.__resetActivityThrottle();
+  const rows = () => sql(`select school_id || ':' || coalesce(role,'') from user_activity_days where user_id='${u("xT")}' order by 1`).trim().split("\n").filter(Boolean).map(fromDb).sort();
+  // xT teaches at Alpha in the morning...
+  ok(await call("GET", "/courses", "xT"), "xT works in Alpha");
+  await sleep(300);
+  expect(rows().join() === "sA:teacher", "after working in Alpha: " + rows().join());
+  // ...and studies at Beta in the afternoon.
+  await switchTo("xT", "sB");
+  ok(await call("GET", "/courses", "xT"), "xT works in Beta");
+  await sleep(300);
+  expect(rows().join() === "sA:teacher,sB:student", `xT worked in both schools today, the activity table says: ${rows().join() || "nothing"}`);
+  // Each school's Activity page counts them, with the role they have THERE (xT is in Beta right now).
+  for (const [admin, school, role] of [["adminA", "sA", "teacher"], ["adminB", "sB", "student"]]) {
+    const a = ok(await call("GET", "/admin/activity?range=day", admin), `${school}'s activity`);
+    const period = a.period ?? a;
+    const text = JSON.stringify(a);
+    const person = (period.active?.people ?? []).find((x) => x.id === "xT");
+    expect(person && person.role === role, `${school}: xT should be listed as a ${role}: ${JSON.stringify(person ?? null)} ${text.slice(0, 300)}`);
+    expect((period.active?.byRole?.[role] ?? 0) >= 1, `${school}: active ${role}s today: ${JSON.stringify(period.active?.byRole)}`);
+  }
+  // Someone of another school is never listed, and the two schools' lists don't mix.
+  const a = ok(await call("GET", "/admin/activity?range=day", "adminA"), "Alpha again");
+  expect(!JSON.stringify(a).includes('"adminB"'), "Alpha's activity lists Beta's admin");
+});
+
+
 const failed = ctx.finish();
 process.exit(failed ? 1 : 0);

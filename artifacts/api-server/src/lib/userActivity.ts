@@ -6,8 +6,8 @@ import { logger } from "./logger";
  * request is authenticated (see user-activity.sql).
  *
  *  - profiles.online_at: at most once per user every 2 minutes.
- *  - user_activity_days: today's row (UTC) at most once per user every
- *    15 minutes (first call of the day inserts it, later calls move
+ *  - user_activity_days: today's row (UTC) at most once per user and
+ *    school every 15 minutes (first call of the day inserts it, later calls move
  *    last_seen forward), through touch_user_activity().
  *
  * Everything is fire-and-forget: it never delays or fails the request.
@@ -102,24 +102,28 @@ export function recordUserActivity(
 
     if (now < activityUnavailableUntil) return started;
     const day = utcDay(now);
-    const last = lastActivityWrite.get(userId);
+    // Per person AND school: someone who switches school is active in the
+    // new one at once. Keyed by the person alone, the school they switched to
+    // was not recorded until the 15 minutes ran out (never, on a short visit).
+    const key = `${userId}:${schoolId ?? ""}`;
+    const last = lastActivityWrite.get(key);
     if (!last || last.day !== day || now - last.at >= ACTIVITY_WRITE_INTERVAL_MS) {
-      lastActivityWrite.delete(userId);
-      lastActivityWrite.set(userId, { day, at: now });
+      lastActivityWrite.delete(key);
+      lastActivityWrite.set(key, { day, at: now });
       bound(lastActivityWrite);
       started.day = true;
       Promise.resolve(writer.touchDay(userId, schoolId ?? null, role ?? null))
         .then(({ error }) => {
           if (!error) return;
           // Most likely user-activity.sql isn't applied: back off, log once.
-          lastActivityWrite.delete(userId);
+          lastActivityWrite.delete(key);
           activityUnavailableUntil = Date.now() + MISSING_TABLE_RETRY_MS;
           if (!activityUnavailableLogged) {
             activityUnavailableLogged = true;
             logger.warn({ err: error.message }, "[activity] touch_user_activity failed — run user-activity.sql to enable activity tracking");
           }
         })
-        .catch(() => lastActivityWrite.delete(userId));
+        .catch(() => lastActivityWrite.delete(key));
     }
   } catch {
     /* never let tracking affect a request */

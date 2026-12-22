@@ -334,12 +334,16 @@ select * from (values
     and to_regprocedure('public.purge_user(uuid)') is not null
     and to_regprocedure('public.sq_purge_rows(regclass, text, integer, text)') is not null),
 
-  ('user-activity.sql: user_activity_days (RLS on) + touch_user_activity()/activity_*() + profiles online_at index',
+  ('user-activity.sql: user_activity_days (RLS on, one row per person, school and day) + touch_user_activity()/activity_*() (people by membership) + profiles online_at index',
     exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname='public' and c.relname='user_activity_days' and c.relrowsecurity)
     and exists (select 1 from pg_proc where proname='touch_user_activity')
     and exists (select 1 from pg_proc where proname='activity_people')
-    and exists (select 1 from pg_indexes where schemaname='public' and indexname='profiles_school_online_at_idx')),
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='profiles_school_online_at_idx')
+    -- one activity row per person, SCHOOL and day (re-run user-activity.sql if this is false)
+    and to_regclass('public.user_activity_days_user_school_day_key') is not null
+    and not exists (select 1 from pg_constraint where conname='user_activity_days_pkey' and conrelid=to_regclass('public.user_activity_days'))
+    and coalesce((select prosrc like '%school_memberships%' from pg_proc where oid = to_regprocedure('public.activity_people(uuid, date, date, text, text, integer, integer)')), false)),
 
   ('launch-hardening.sql: chat realtime follows the reader''s current school; newer tables revoked',
     exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
