@@ -172,7 +172,7 @@ jobs:
           npm install -g "playwright@${PLAYWRIGHT_VERSION}"
           npx -y "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium
       - name: Phone and installed-app suite
-        run: bash tests/realstack/run.sh ui
+        run: bash tests/realstack/run.sh ui ui-ownership
       - name: Logs
         if: failure()
         uses: actions/upload-artifact@v4

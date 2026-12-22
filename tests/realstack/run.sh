@@ -82,7 +82,8 @@ for s in $SUITES; do
     ownership-transfer) cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/ownership-transfer/run.mjs) ;;
     # Opt-in (not in ALL): needs Playwright and `pnpm run build` (tests/ui/run.mjs).
     ui)            cmd=(timeout 2400 node ../ui/run.mjs ${UI_FILTER:-}) ;;
-    *) echo "unknown suite: $s (known: $ALL ui)"; failed=1; continue ;;
+    ui-ownership)  cmd=(timeout 1200 node ../ui/ownership.mjs ${UI_FILTER:-}) ;;
+    *) echo "unknown suite: $s (known: $ALL ui ui-ownership)"; failed=1; continue ;;
   esac
   "${cmd[@]}" > "logs/$s.out" 2>&1
   code=$?
