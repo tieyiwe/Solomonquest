@@ -509,7 +509,19 @@
     "ownership": {
       "title": "Propriété de l'école transférée",
       "body_new": "Vous êtes désormais propriétaire de {{school}}.",
-      "body_old": "Vous avez transféré la propriété de {{school}} à {{name}}."
+      "body_old": "La propriété de {{school}} est passée à {{name}}. Vous gardez votre accès administrateur.",
+      "body_new_support": "Un administrateur de la plateforme vous a rendu propriétaire de {{school}}, pour l'assistance. Si vous ne vous y attendiez pas, contactez l'équipe de la plateforme.",
+      "body_old_support": "Un administrateur de la plateforme a confié {{school}} à {{name}}, pour l'assistance. Vous gardez votre accès administrateur. Si vous ne vous y attendiez pas, contactez immédiatement l'équipe de la plateforme.",
+      "code_viewed_title": "Le code de transfert de votre école a été consulté",
+      "code_viewed_body": "{{name}} a consulté le code de transfert de {{school}}. Si ce n'était pas vous, changez votre mot de passe et créez un nouveau code dans Paramètres.",
+      "code_changed_title": "Le code de transfert de votre école a été changé",
+      "code_changed_body": "{{name}} a créé un nouveau code de transfert pour {{school}}. L'ancien code ne fonctionne plus. Si ce n'était pas vous, changez votre mot de passe immédiatement.",
+      "request_title": "On vous demande de reprendre {{school}}",
+      "request_body": "{{name}} souhaite faire de vous le propriétaire de {{school}}. Ouvrez ce lien, puis confirmez avec votre propre mot de passe et le code de transfert que {{name}} vous remettra en personne. Il expire dans {{hours}} heures.",
+      "cancelled_title": "Transfert de l'école annulé",
+      "cancelled_body": "Le transfert de {{school}} à votre nom a été annulé. Rien n'a changé.",
+      "wrong_codes_title": "Transfert de l'école annulé : codes erronés",
+      "wrong_codes_body": "{{name}} a saisi un code de transfert erroné {{count}} fois, le transfert de {{school}} a donc été annulé. Si vous ne lui avez pas donné le code, créez un nouveau code dans Paramètres."
     },
     "school_deletion": {
       "title": "Demande de suppression d'école",
@@ -716,5 +728,8 @@
       "title": "Paiement Zelle de nouveau en vérification : {{amount}}",
       "body": "{{school}} a remis votre paiement Zelle de {{amount}} (code {{memo}}) en « en attente de confirmation par l'école ». Motif : {{reason}} Vous n'avez pas besoin de l'envoyer à nouveau."
     }
+  },
+  "errors": {
+    "email_unverified": "Confirmez d'abord votre e-mail. Ouvrez le bandeau « Confirmez votre e-mail » (ou la page Confirmer l'e-mail) et saisissez le code à 6 chiffres que nous vous envoyons. Les coordonnées de versement et les transferts d'école l'attendent."
   }
 }

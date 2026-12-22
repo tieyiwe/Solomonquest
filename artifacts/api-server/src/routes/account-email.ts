@@ -10,6 +10,7 @@ import {
   RESEND_SECONDS,
   claimAccountCode,
   hasAccountEmailCodes,
+  hasPendingOwnershipTransfer,
   hasUnverifiedPendingRequest,
   isAccountVerified,
   markAccountVerified,
@@ -52,8 +53,8 @@ function platformRefusal(req: AuthenticatedRequest, res: Response): boolean {
 }
 
 async function required(userId: string): Promise<boolean> {
-  const [runs, pending] = await Promise.all([runsLiveSchool(userId), hasUnverifiedPendingRequest(userId)]);
-  return runs || pending;
+  const [runs, pending, transfer] = await Promise.all([runsLiveSchool(userId), hasUnverifiedPendingRequest(userId), hasPendingOwnershipTransfer(userId)]);
+  return runs || pending || transfer;
 }
 
 router.get("/me/email-verification", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {

@@ -149,7 +149,7 @@ const RESERVED_ROOT_SEGMENTS = new Set([
   "schools", "dashboard", "admin", "super_admin", "teacher", "student", "parent",
   "chat", "forum", "invite", "messages", "calendar", "settings", "notifications",
   "profile", "transcript", "transcripts", "help", "assets", "static", "reports",
-  "verify", "certificates", "applications", "sops", "receipts", "verify-email",
+  "verify", "certificates", "applications", "sops", "receipts", "verify-email", "ownership-transfer",
 ]);
 
 function RootSchoolRoute({ apply = false, enroll = false }: { apply?: boolean; enroll?: boolean }) {

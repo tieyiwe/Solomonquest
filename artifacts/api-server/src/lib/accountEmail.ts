@@ -30,8 +30,9 @@ import {
  *
  * Who must verify: anyone sending a school request (before it is accepted),
  * the requester of a pending request made before codes existed (before it can
- * be approved), and the owners and admins of live schools (a banner until
- * they do; nobody is locked out).
+ * be approved), the owners and admins of live schools, and someone a school
+ * is being handed to (a banner until they do). Nobody is locked out, but
+ * payout changes and ownership transfers wait for it (lib/emailGate.ts).
  */
 
 export const ACCOUNT_CODE_PURPOSE = "account_email";
@@ -100,6 +101,19 @@ export async function hasUnverifiedPendingRequest(userId: string): Promise<boole
     .eq("status", "pending")
     .is("email_verified_at", null)
     .limit(1);
+  return (data ?? []).length > 0;
+}
+
+/** Someone a school's owner wants to hand the school to: they must confirm their email to accept. */
+export async function hasPendingOwnershipTransfer(userId: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin
+    .from("school_ownership_transfers")
+    .select("id")
+    .eq("to_user_id", userId)
+    .eq("status", "pending")
+    .gt("expires_at", new Date().toISOString())
+    .limit(1);
+  if (error) return false; // ownership-transfer.sql not run yet
   return (data ?? []).length > 0;
 }
 

@@ -114,6 +114,12 @@ const ACCOUNT_CHANGE_PATHS = [
   /^\/admin\/impersonate\/[^/]+\/?$/,
   // "View school (read only)" sessions (lib/viewSession.ts).
   /^\/super-admin\/schools\/[^/]+\/view\/?$/,
+  // Handing a school over (routes/ownership-transfer.ts): revealing or
+  // replacing the transfer code, starting, cancelling, accepting. The
+  // password and code checks have their own limits on top of this.
+  /^\/schools\/[^/]+\/transfer-code\/(reveal|regenerate)\/?$/,
+  /^\/schools\/[^/]+\/ownership-transfer(\/(cancel|override))?\/?$/,
+  /^\/ownership-transfers\/[^/]+\/accept\/?$/,
 ];
 // The public transcript-verify endpoint (no auth) takes a transcript share
 // code (8 symbols from 32 = 40 bits, see lib/transcriptShares.ts). This

@@ -4,6 +4,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { isSmtpConfigured } from "../lib/email";
+import { requireConfirmedEmail } from "../lib/emailGate";
 import { logPlatformAction } from "../lib/auditLog";
 import { LedgerUnavailableError, getSchoolPaymentInfo, loadStudentLedger, profileNames, recordLedgerEntry, voidLedgerEntry } from "../lib/tuitionLedger";
 import { isCalendarDate, MAX_MONEY_CENTS, normCurrency, todayUtc, toCsvCell } from "../lib/tuitionLedgerCore";
@@ -518,6 +519,8 @@ router.get("/accounting/zelle/settings", requireAuth, async (req: AuthenticatedR
 router.put("/accounting/zelle/settings", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const schoolId = requireSchoolAdmin(req, res);
   if (!schoolId) return;
+  // Where payers send money: only once the person confirmed their email (lib/emailGate.ts).
+  if (!(await requireConfirmedEmail(req, res))) return;
   const body = (req.body ?? {}) as Record<string, unknown>;
   const v = validateZelleSettings(body);
   if (!v.ok) {

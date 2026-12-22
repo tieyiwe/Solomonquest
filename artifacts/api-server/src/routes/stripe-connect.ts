@@ -11,6 +11,7 @@ import {
 import { logger } from "../lib/logger";
 import { isViewOnly } from "../lib/viewSession";
 import { inTurn } from "../lib/checkoutGuard";
+import { requireConfirmedEmail } from "../lib/emailGate";
 
 const router: IRouter = Router();
 
@@ -91,6 +92,8 @@ router.post("/schools/:id/stripe/connect", requireAuth, async (req: Authenticate
     res.status(403).json({ error: "Forbidden" });
     return;
   }
+  // Payout details: only once the person confirmed their email (lib/emailGate.ts).
+  if (!(await requireConfirmedEmail(req, res))) return;
 
   if (!isStripeConfigured()) {
     res.status(503).json({ error: "Stripe isn't connected on this platform yet. Contact the platform administrator." });
@@ -155,6 +158,8 @@ router.post("/schools/:id/stripe/dashboard-link", requireAuth, async (req: Authe
     res.status(403).json({ error: "Forbidden" });
     return;
   }
+  // The Stripe dashboard is where the bank account and payout details are changed.
+  if (!(await requireConfirmedEmail(req, res))) return;
   if (!isStripeConfigured()) {
     res.status(503).json({ error: "Stripe isn't connected on this platform yet." });
     return;

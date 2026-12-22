@@ -65,6 +65,7 @@ import bulkActionsRouter from "./bulk-actions";
 import platformViewRouter from "./platform-view";
 import platformAnalyticsRouter from "./platform-analytics";
 import standaloneEnrollmentRouter from "./standalone-enrollment";
+import ownershipTransferRouter from "./ownership-transfer";
 
 const router: IRouter = Router();
 
@@ -72,6 +73,7 @@ router.use(healthRouter);
 router.use(internalRouter);
 router.use(authRouter);
 router.use(schoolsRouter);
+router.use(ownershipTransferRouter);
 router.use(usersRouter);
 router.use(programsRouter);
 router.use(coursesRouter);

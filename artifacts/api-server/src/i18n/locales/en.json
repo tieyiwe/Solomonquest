@@ -507,7 +507,19 @@
     "ownership": {
       "title": "School ownership transferred",
       "body_new": "You are now the owner of {{school}}.",
-      "body_old": "You transferred ownership of {{school}} to {{name}}."
+      "body_old": "Ownership of {{school}} has passed to {{name}}. You keep your admin access.",
+      "body_new_support": "A platform administrator made you the owner of {{school}}, for support. If you didn't expect this, contact the platform team.",
+      "body_old_support": "A platform administrator handed {{school}} to {{name}}, for support. You keep your admin access. If you didn't expect this, contact the platform team at once.",
+      "code_viewed_title": "Your school's transfer code was viewed",
+      "code_viewed_body": "{{name}} viewed the transfer code of {{school}}. If this wasn't you, change your password and make a new code in Settings.",
+      "code_changed_title": "Your school's transfer code was changed",
+      "code_changed_body": "{{name}} made a new transfer code for {{school}}. The old code no longer works. If this wasn't you, change your password at once.",
+      "request_title": "You've been asked to take over {{school}}",
+      "request_body": "{{name}} wants to make you the owner of {{school}}. Open this link, then confirm with your own password and the transfer code {{name}} gives you in person. It expires in {{hours}} hours.",
+      "cancelled_title": "School transfer cancelled",
+      "cancelled_body": "The transfer of {{school}} to you was cancelled. Nothing changed.",
+      "wrong_codes_title": "School transfer cancelled: wrong codes",
+      "wrong_codes_body": "{{name}} typed a wrong transfer code {{count}} times, so the transfer of {{school}} was cancelled. If you didn't share the code with them, make a new code in Settings."
     },
     "school_deletion": {
       "title": "School Deletion Request",
@@ -714,5 +726,8 @@
       "title": "Zelle payment back under review: {{amount}}",
       "body": "{{school}} moved your Zelle payment of {{amount}} (memo {{memo}}) back to \"waiting for the school to confirm\". Reason: {{reason}} You don't need to send it again."
     }
+  },
+  "errors": {
+    "email_unverified": "Confirm your email first. Open the \"Confirm your email\" banner (or the Confirm your email page) and type the 6-digit code we send you. Payout details and school transfers wait for it."
   }
 }

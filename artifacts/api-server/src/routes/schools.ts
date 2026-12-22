@@ -5,9 +5,6 @@ import { supabaseAdmin } from "../lib/supabase";
 import { platformStaffWith } from "../lib/platformPermissions";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
-import { invalidateCachedProfile } from "../lib/profileCache";
-import { upsertMembership } from "../lib/memberships";
-import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { notifyUsers } from "../lib/notifications";
@@ -724,151 +721,10 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
   res.json(mapSchool(data));
 });
 
-// POST /schools/:id/transfer-ownership — hand school ownership to another
-// admin/staff/teacher in the same school. Only the current owner or a
-// super_admin may initiate; the target is promoted to admin if needed.
-router.post(
-  "/schools/:id/transfer-ownership",
-  requireAuth,
-  async (req: AuthenticatedRequest, res): Promise<void> => {
-    const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-    const { newOwnerId, confirmSchoolName } = req.body as {
-      newOwnerId?: string;
-      confirmSchoolName?: string;
-    };
-
-    if (!newOwnerId) {
-      res.status(400).json({ error: "newOwnerId is required" });
-      return;
-    }
-
-    const { data: school, error: schoolError } = await supabaseAdmin
-      .from("schools")
-      .select("id, name, owner_id")
-      .eq("id", id)
-      .single();
-
-    if (schoolError || !school) {
-      res.status(404).json({ error: "School not found" });
-      return;
-    }
-
-    const isCurrentOwner = school.owner_id === req.userId;
-    const isSuperAdmin = req.userRole === "super_admin";
-    if (!isCurrentOwner && !isSuperAdmin) {
-      res.status(403).json({ error: "Only the current owner or a super admin can transfer ownership" });
-      return;
-    }
-
-    // Require the caller to re-type the school's exact name as a final
-    // confirmation step — mirrors the same pattern used for school deletion.
-    if (
-      !confirmSchoolName ||
-      confirmSchoolName.trim().toLowerCase() !== (school.name ?? "").trim().toLowerCase()
-    ) {
-      res.status(400).json({ error: "School name confirmation does not match" });
-      return;
-    }
-
-    if (newOwnerId === school.owner_id) {
-      res.status(400).json({ error: "This user already owns the school" });
-      return;
-    }
-
-    const { data: targetProfile, error: targetError } = await supabaseAdmin
-      .from("profiles")
-      .select("id, school_id, role, first_name, last_name")
-      .eq("id", newOwnerId)
-      .single();
-
-    if (targetError || !targetProfile) {
-      res.status(404).json({ error: "Target user not found" });
-      return;
-    }
-
-    // Membership in THIS school (the person may currently be working in
-    // another of their schools, so their active profile school can differ).
-    let roleHere: SchoolRole | null;
-    try {
-      roleHere = await schoolRoleOf(newOwnerId, id);
-    } catch {
-      tenantLookupFailed(res);
-      return;
-    }
-    const targetMembership = roleHere ? { role: roleHere } : null;
-    if (!targetMembership) {
-      res.status(400).json({ error: "The new owner must already be a member of this school" });
-      return;
-    }
-
-    if (targetMembership.role === "student" || targetMembership.role === "parent") {
-      res.status(400).json({ error: "A student cannot become the school owner — promote them to staff or teacher first" });
-      return;
-    }
-
-    // The owner must hold admin rights in this school; promote if the
-    // target is currently teacher/staff here.
-    if (targetMembership.role !== "admin") {
-      await upsertMembership(newOwnerId, id, "admin");
-      // Their active role too, when this is the school they're working in.
-      const { error: promoteError } = await supabaseAdmin
-        .from("profiles")
-        .update({ role: "admin" })
-        .eq("id", newOwnerId)
-        .eq("school_id", id);
-
-      if (promoteError) {
-        res.status(500).json({ error: promoteError.message });
-        return;
-      }
-
-      invalidateCachedProfile(newOwnerId);
-    }
-
-    const { data: updatedSchool, error: updateError } = await supabaseAdmin
-      .from("schools")
-      .update({ owner_id: newOwnerId })
-      .eq("id", id)
-      .select()
-      .single();
-
-    if (updateError || !updatedSchool) {
-      res.status(500).json({ error: updateError?.message ?? "Failed to transfer ownership" });
-      return;
-    }
-
-    const newOwnerName =
-      [targetProfile.first_name, targetProfile.last_name].filter(Boolean).join(" ") || "A new owner";
-
-    // Both owners hear about it, in-app and by e-mail whatever their
-    // notification choices (a change of who owns the school is a security
-    // notice), with the school's name.
-    notifyUsers({
-      userIds: [newOwnerId],
-      type: "ownership_transferred",
-      category: "platform",
-      transactional: true,
-      title: msg("notifications.ownership.title"),
-      body: msg("notifications.ownership.body_new", { school: school.name }),
-      link: "/dashboard/admin",
-      schoolId: id,
-    }).catch((err) => logger.error({ err }, "Failed to notify the new owner of the ownership transfer"));
-    if (school.owner_id && school.owner_id !== newOwnerId) {
-      notifyUsers({
-        userIds: [school.owner_id as string],
-        type: "ownership_transferred",
-        category: "platform",
-        transactional: true,
-        title: msg("notifications.ownership.title"),
-        body: msg("notifications.ownership.body_old", { school: school.name, name: newOwnerName }),
-        link: "/dashboard/admin",
-        schoolId: id,
-      }).catch((err) => logger.error({ err }, "Failed to notify the previous owner of the ownership transfer"));
-    }
-
-    res.json(mapSchool(updatedSchool));
-  }
-);
+// Ownership moves only through routes/ownership-transfer.ts: the owner starts a
+// transfer (password, confirmed email), the new owner accepts it with their
+// own password and the school's transfer code. The old one-step
+// POST /schools/:id/transfer-ownership (school name typed again) is gone.
 
 // POST /schools/:id/request-deletion — school admin initiates deletion request
 router.post("/schools/:id/request-deletion", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {

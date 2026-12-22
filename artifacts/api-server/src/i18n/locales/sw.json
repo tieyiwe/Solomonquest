@@ -507,7 +507,19 @@
     "ownership": {
       "title": "Umiliki wa shule umehamishwa",
       "body_new": "Sasa wewe ndiye mmiliki wa {{school}}.",
-      "body_old": "Umehamisha umiliki wa {{school}} kwa {{name}}."
+      "body_old": "Umiliki wa {{school}} umehamia kwa {{name}}. Unaendelea kuwa na ruhusa ya msimamizi.",
+      "body_new_support": "Msimamizi wa jukwaa amekufanya mmiliki wa {{school}}, kwa msaada. Kama hukutarajia hili, wasiliana na timu ya jukwaa.",
+      "body_old_support": "Msimamizi wa jukwaa amemkabidhi {{name}} shule ya {{school}}, kwa msaada. Unaendelea kuwa na ruhusa ya msimamizi. Kama hukutarajia hili, wasiliana na timu ya jukwaa mara moja.",
+      "code_viewed_title": "Msimbo wa uhamisho wa shule yako umetazamwa",
+      "code_viewed_body": "{{name}} ametazama msimbo wa uhamisho wa {{school}}. Kama si wewe, badilisha nenosiri lako na utengeneze msimbo mpya kwenye Mipangilio.",
+      "code_changed_title": "Msimbo wa uhamisho wa shule yako umebadilishwa",
+      "code_changed_body": "{{name}} ametengeneza msimbo mpya wa uhamisho wa {{school}}. Msimbo wa zamani haufanyi kazi tena. Kama si wewe, badilisha nenosiri lako mara moja.",
+      "request_title": "Umeombwa kuchukua usimamizi wa {{school}}",
+      "request_body": "{{name}} anataka kukufanya mmiliki wa {{school}}. Fungua kiungo hiki, kisha thibitisha kwa nenosiri lako na msimbo wa uhamisho ambao {{name}} atakupa ana kwa ana. Unaisha baada ya saa {{hours}}.",
+      "cancelled_title": "Uhamisho wa shule umesitishwa",
+      "cancelled_body": "Uhamisho wa {{school}} kwako umesitishwa. Hakuna kilichobadilika.",
+      "wrong_codes_title": "Uhamisho wa shule umesitishwa: misimbo isiyo sahihi",
+      "wrong_codes_body": "{{name}} aliandika msimbo wa uhamisho usio sahihi mara {{count}}, kwa hiyo uhamisho wa {{school}} umesitishwa. Kama hukumpa msimbo, tengeneza msimbo mpya kwenye Mipangilio."
     },
     "school_deletion": {
       "title": "Ombi la kufuta shule",
@@ -714,5 +726,8 @@
       "title": "Malipo ya Zelle yanakaguliwa tena: {{amount}}",
       "body": "{{school}} imerudisha malipo yako ya Zelle ya {{amount}} (msimbo {{memo}}) kwenye \"yanasubiri shule kuthibitisha\". Sababu: {{reason}} Huhitaji kuyatuma tena."
     }
+  },
+  "errors": {
+    "email_unverified": "Thibitisha barua pepe yako kwanza. Fungua tangazo la \"Thibitisha barua pepe yako\" (au ukurasa wa Thibitisha barua pepe) na uandike msimbo wa tarakimu 6 tunaokutumia. Maelezo ya malipo na uhamisho wa shule yanasubiri hilo."
   }
 }
