@@ -944,6 +944,25 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
 
   const { reason } = req.body;
 
+  // One open request per school. A double click, two admins or a retry each
+  // filed another one (ten at once made ten, and ten notices to the platform
+  // team). Asking again while one is waiting answers with that one.
+  const alreadyWaiting = async () => {
+    const { data } = await supabaseAdmin
+      .from("school_deletion_requests")
+      .select("id")
+      .eq("school_id", id)
+      .eq("status", "pending")
+      .order("created_at", { ascending: true })
+      .limit(1);
+    return (data?.[0]?.id as string | undefined) ?? null;
+  };
+  const waiting = await alreadyWaiting();
+  if (waiting) {
+    res.status(200).json({ message: "A deletion request for this school is already waiting for review.", request_id: waiting, already: true });
+    return;
+  }
+
   // Insert deletion request
   const { data: deletionRequest, error: insertErr } = await supabaseAdmin
     .from("school_deletion_requests")
@@ -957,6 +976,14 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
     .select("id, status, created_at")
     .single();
 
+  if (insertErr?.code === "23505") {
+    // Filed by another request at the same moment (membership-lifecycle.sql: one pending per school).
+    const theirs = await alreadyWaiting();
+    if (theirs) {
+      res.status(200).json({ message: "A deletion request for this school is already waiting for review.", request_id: theirs, already: true });
+      return;
+    }
+  }
   if (insertErr || !deletionRequest) {
     logger.error({ error: insertErr }, "Failed to insert school_deletion_requests");
     res.status(500).json({ error: "Failed to create deletion request." });

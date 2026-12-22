@@ -236,7 +236,7 @@ await check("Test Mode granted by Alpha is gone when the person's Alpha membersh
   expect(one(`select test_mode_enabled::text || '/' || test_mode_admin_access::text from profiles where id='${u("tA2")}'`) === "false/false", "the flags are still on the account");
 });
 
-await check("a school whose people are working in another of their schools right now is not 'empty': quick delete and the owner's deletion request count members", async () => {
+await check("a school whose people are working in another of their schools right now is not 'empty': quick delete and the owner's deletion request count members; ten clicks file one request", async () => {
   // Gamma: its only teacher (tri) and a student (xT, added here) both work elsewhere today; no courses yet.
   sql(`delete from courses where school_id='${u("sC")}';
        insert into school_memberships (user_id, school_id, role) values ('${u("xT")}', '${u("sC")}', 'student');
@@ -251,6 +251,15 @@ await check("a school whose people are working in another of their schools right
   const d = await call("POST", "/schools/sC/request-deletion", "own", { reason: "closing" });
   expect(d.status === 400 && /student|teacher/i.test(d.json?.error ?? ""), "the deletion request ignored Gamma's student and teacher: " + show(d));
   expect(one(`select count(*) from school_deletion_requests where school_id='${u("sC")}'`) === "0", "a deletion request was filed");
+  // With nobody left but admins, the request is filed ONCE, however often it is sent, and the platform team is told once.
+  sql(`delete from school_memberships where school_id='${u("sC")}' and role <> 'admin'; update profiles set school_id=null where school_id='${u("sC")}' and role <> 'admin';`);
+  const filed = await Promise.all([...Array(10)].map(() => callOn(ctx.base, "POST", "/schools/sC/request-deletion", "own", { reason: "closing" })));
+  expect(filed.every((r) => r.status === 200 || r.status === 201), "requests: " + filed.map((r) => r.status).join(","));
+  await sleep(500);
+  expect(one(`select count(*) from school_deletion_requests where school_id='${u("sC")}' and status='pending'`) === "1", `ten clicks filed ${one(`select count(*) from school_deletion_requests where school_id='${u("sC")}' and status='pending'`)} deletion requests`);
+  expect(new Set(filed.map((r) => r.json?.request_id)).size === 1, "the answers name different requests");
+  expect(one(`select count(*) from notifications where type='school_deletion_requested' and user_id='${u("super")}'`) === "1", "the super admin was told " + one(`select count(*) from notifications where type='school_deletion_requested' and user_id='${u("super")}'`) + " times");
+  sql(`delete from school_deletion_requests where school_id='${u("sC")}'; insert into school_memberships (user_id, school_id, role) values ('${u("xT")}', '${u("sC")}', 'student'), ('${u("tri")}', '${u("sC")}', 'teacher') on conflict do nothing;`);
   // The archive's snapshot counts them as well.
   ok(await call("POST", "/super-admin/schools/sC/delete", "super", { reason: "x" }), "archive Gamma");
   const snap = JSON.parse(one(`select stats_snapshot from school_archive where school_id='${u("sC")}'`));

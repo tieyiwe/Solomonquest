@@ -43,6 +43,8 @@
 --
 --   chat_channels.school_default   one "General" chat channel per school
 --     (section 4): people joining at the same moment each made one.
+--
+--   school_deletion_requests       one open request per school (section 5).
 
 -- ─── 1. Switch the active school ────────────────────────────────────────────
 -- Returns the role the person has there, or null when they are not a member
@@ -210,7 +212,28 @@ end $$;
 create unique index if not exists chat_channels_school_default_idx
   on public.chat_channels (school_id) where school_default;
 
--- ─── 5. Grants ──────────────────────────────────────────────────────────────
+-- ─── 5. One open deletion request per school ────────────────────────────────
+-- A double click, two admins or a retry each filed another request (and
+-- another notice to the platform team). Only one may wait at a time; earlier
+-- duplicates are closed, keeping the oldest.
+do $$
+begin
+  if to_regclass('public.school_deletion_requests') is null then
+    return;
+  end if;
+  update public.school_deletion_requests d
+     set status = 'rejected',
+         review_notes = coalesce(d.review_notes, 'Duplicate of an earlier request (closed automatically)')
+   where d.status = 'pending'
+     and exists (
+       select 1 from public.school_deletion_requests o
+        where o.school_id = d.school_id and o.status = 'pending'
+          and (o.created_at, o.id) < (d.created_at, d.id));
+  create unique index if not exists school_deletion_requests_one_pending
+    on public.school_deletion_requests (school_id) where status = 'pending';
+end $$;
+
+-- ─── 6. Grants ──────────────────────────────────────────────────────────────
 revoke execute on function public.sq_set_active_school(uuid, uuid) from public, anon, authenticated;
 revoke execute on function public.sq_set_member_role(uuid, uuid, text) from public, anon, authenticated;
 revoke execute on function public.sq_membership_removed() from public, anon, authenticated;

@@ -642,7 +642,8 @@ select * from (values
     and coalesce((select prosrc like '%test_mode_enabled%' and prosrc like '%is_active%' from pg_proc where oid = to_regprocedure('public.sq_membership_removed()')), false)
     and exists (select 1 from pg_trigger where tgname = 'sq_membership_removed' and tgrelid = to_regclass('public.school_memberships'))
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='chat_channels' and column_name='school_default')
-    and to_regclass('public.chat_channels_school_default_idx') is not null),
+    and to_regclass('public.chat_channels_school_default_idx') is not null
+    and (to_regclass('public.school_deletion_requests') is null or to_regclass('public.school_deletion_requests_one_pending') is not null)),
   ('member-numbers.sql: a member number per school (school_member_numbers, RLS on, unique ignoring T-/S-), assigned on membership, old role-change ID trigger gone, sign-up makes no ID',
     to_regclass('public.school_member_numbers') is not null
     and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.school_member_numbers')), false)
