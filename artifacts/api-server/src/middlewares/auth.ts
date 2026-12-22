@@ -189,7 +189,7 @@ async function authenticate(
     // A suspended account (super admin "Suspend user") is locked out of
     // every API route. This flag used to be written but never checked.
     if (cached?.suspended) {
-      res.status(403).json({ error: "This account has been suspended. Contact the platform administrator." });
+      res.status(403).json({ error: "This account has been suspended. Contact the platform administrator.", code: "account_suspended" });
       return;
     }
 
@@ -205,7 +205,9 @@ async function authenticate(
     // (super_admin / platform_supervisor), who aren't scoped to any school
     // and need access to lift the suspension.
     if (!allowSuspendedSchool && !isPlatformStaff(cached?.role) && cached?.schoolActive === false) {
-      res.status(403).json({ error: "This school has been suspended. Contact the platform administrator." });
+      // The code lets the app tell this from a suspended ACCOUNT: someone who
+      // also belongs to an open school is moved to it instead of signed out.
+      res.status(403).json({ error: "This school has been suspended. Contact the platform administrator.", code: "school_suspended" });
       return;
     }
 

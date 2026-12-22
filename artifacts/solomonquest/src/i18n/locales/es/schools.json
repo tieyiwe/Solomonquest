@@ -19,7 +19,9 @@
     "followed": "Ahora está trabajando en {{school}}: la escuela se cambió en otra pestaña o en otro dispositivo.",
     "followedNoName": "La escuela se cambió en otra pestaña o en otro dispositivo. Esta página ahora muestra la escuela en la que está trabajando.",
     "belongsTo": "Esta página pertenece a {{school}}. Está trabajando en {{current}}.",
-    "switchHere": "Cambiar a {{school}}"
+    "switchHere": "Cambiar a {{school}}",
+    "movedFromClosed": "{{closed}} no está disponible en este momento, así que está trabajando en {{school}}.",
+    "movedFromClosedNoName": "La escuela en la que estaba trabajando no está disponible en este momento, así que está trabajando en {{school}}."
   },
   "overview": {
     "title": "Todas mis escuelas",

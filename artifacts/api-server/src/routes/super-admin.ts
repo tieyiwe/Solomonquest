@@ -1781,6 +1781,11 @@ router.post(
         return;
       }
 
+      // Its people can work again now, not when this server's memory of
+      // "their school is closed" runs out (they were refused as "suspended"
+      // for up to 30 seconds after the restore).
+      invalidateCachedProfilesForSchool(String(archiveEntry.school_id));
+
       // Mark archive entry as restored
       await supabaseAdmin
         .from("school_archive")

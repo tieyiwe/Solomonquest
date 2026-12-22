@@ -18,7 +18,8 @@
 //   tri     teacher in Gamma (active), also a member of Sigma (suspended) and Zeta (archived)
 //   sup     platform supervisor with only the default permission
 //   orphan  a role but no school;  susp  a suspended teacher of Alpha
-//   super   super admin (also opens a "View school (read only)" session)
+//   sigOnly teacher of Sigma only (suspended);  zOnly  teacher of Zeta only (archived)
+//   super   super admin
 //
 //   node suites/lifecycle/run.mjs [filter]
 import path from "node:path";
@@ -46,6 +47,8 @@ const seedObject = () => {
     { id: "orphan", role: "student", school_id: null, first_name: "Orla", last_name: "Phan", email: "orphan@x.test" },
     { id: "susp", role: "teacher", school_id: "sA", first_name: "Sus", last_name: "Pended", email: "susp@x.test", is_suspended: true },
     { id: "newbie", role: null, school_id: null, first_name: "Nia", last_name: "New", email: "newbie@x.test" },
+    { id: "sigOnly", role: "teacher", school_id: "sS", first_name: "Sig", last_name: "Only", email: "sigonly@x.test" },
+    { id: "zOnly", role: "teacher", school_id: "sZ", first_name: "Zed", last_name: "Only", email: "zonly@x.test" },
   );
   s.school_memberships = [
     { user_id: "own", school_id: "sC", role: "admin" },
@@ -461,7 +464,7 @@ await check("ownership transfer to someone working in another of their schools: 
 
 // ── 7. Joining by invitation, as every kind of person ───────────────────────
 await check("invitations accepted by every kind of person: the invited school's role only, never another school's; owners, admins, platform staff and suspended accounts are refused", async () => {
-  const EMAIL = { own: "own@x.test", mx: "mx@x.test", ss: "ss@x.test", xT: "xt@x.test", p1: "p1@x.test", tA: "ta@x.test", s1: "s1@x.test", orphan: "orphan@x.test", susp: "susp@x.test", sup: "sup@x.test", super: "super@x.test", newbie: "newbie@x.test", adminB: "adminb@x.test", tri: "tri@x.test" };
+  const EMAIL = { own: "own@x.test", mx: "mx@x.test", ss: "ss@x.test", xT: "xt@x.test", p1: "p1@x.test", tA: "ta@x.test", s1: "s1@x.test", orphan: "orphan@x.test", susp: "susp@x.test", sup: "sup@x.test", super: "super@x.test", newbie: "newbie@x.test", adminB: "adminb@x.test", tri: "tri@x.test", sigOnly: "sigonly@x.test", zOnly: "zonly@x.test" };
   sql(`insert into programs (id, school_id, name) values ('${u("sA").replace(/^.{8}/, "9109a001")}', '${u("sA")}', 'Alpha program'), ('${u("sA").replace(/^.{8}/, "9109b001")}', '${u("sB")}', 'Beta program')`);
   const prog = { sA: u("sA").replace(/^.{8}/, "9109a001"), sB: u("sA").replace(/^.{8}/, "9109b001") };
   const invite = async (admin, school, who, role) => {
@@ -483,6 +486,8 @@ await check("invitations accepted by every kind of person: the invited school's 
     ["tA", "adminB", "sB", "student", 200], ["s1", "adminB", "sB", "teacher", 200],
     ["orphan", "adminB", "sB", "student", 200], ["newbie", "adminB", "sB", "staff", 200],
     ["tri", "adminB", "sB", "teacher", 200], // working in Gamma, also in a suspended and an archived school
+    // Their only school is suspended, or deleted (archived): they can still take up another school's invitation.
+    ["sigOnly", "adminB", "sB", "teacher", 200], ["zOnly", "adminB", "sB", "staff", 200],
   ];
   for (const [who, admin, school, role, want] of cases) {
     const token = await invite(admin, school, who, role);
@@ -502,6 +507,9 @@ await check("invitations accepted by every kind of person: the invited school's 
     invariants(`${who} / ${role}`);
     if (who === "adminB") await switchTo("adminB", "sB"); // back to work in Beta
   }
+  // The two who came from a closed school work in Beta now; the closed school is still theirs if it reopens.
+  for (const who of ["sigOnly", "zOnly"]) ok(await call("GET", "/courses", who), `${who} works in Beta`);
+  expect(mRole("sigOnly", "sS") === "teacher" && mRole("zOnly", "sZ") === "teacher", "their closed school's membership was dropped");
   // Still the owners they were.
   expect(one(`select count(*) from schools where owner_id='${u("adminB")}' and id='${u("sB")}'`) === "1" && mRole("adminB", "sB") === "admin", "adminB is no longer Beta's owner and admin");
   // Someone else's invitation can't be used, whoever tries.
@@ -526,6 +534,90 @@ await check("a teacher who accepts a student or parent invitation to their own s
   ok(await call("POST", `/invitations/accept/${one(`select token from invitations where id='${u(inv2.id)}'`)}`, "xT"), "xT accepts");
   expect(mRole("xT", "sA") === "parent" && one(`select coalesce(teacher_id::text,'') from courses where id='${u("cAx")}'`) === "", "xT, now a parent, still teaches cAx");
   expect(mRole("xT", "sB") === "student", "xT's Beta role changed");
+});
+
+
+// ── 8. Deleting accounts and schools ────────────────────────────────────────
+await check("deleting an account: a school's admin never deletes someone another school relies on; the super admin can, and the other school is left clean", async () => {
+  // Single-school people of Alpha: gone for good.
+  ok(await call("DELETE", "/users/s3", "adminA"), "adminA deletes s3");
+  expect(one(`select count(*) from profiles where id='${u("s3")}'`) === "0", "s3 still exists");
+  // People who also belong to Beta (working here or there), an archived or a suspended school: removed from this school only.
+  await switchTo("xT", "sB");
+  for (const [who, admin, school] of [["mx", "own", "sA"], ["ss", "adminA", "sA"], ["xT", "adminA", "sA"], ["tri", "adminC", "sC"]]) {
+    if (who === "mx") ok(await call("PATCH", "/users/mx/role", "own", { role: "teacher" }), "mx made a teacher first (admins can't be deleted)");
+    const r = ok(await call("DELETE", `/users/${who}`, admin), `${admin} deletes ${who}`);
+    expect(r.removedFromSchoolOnly === true && one(`select count(*) from profiles where id='${u(who)}'`) === "1", `${who}'s account was deleted by ${school}'s admin: ${JSON.stringify(r)}`);
+    expect(mRole(who, school) === "", `${who} is still a member of ${school}`);
+  }
+  expect(mRole("mx", "sB") === "teacher" && mRole("ss", "sB") === "staff" && mRole("xT", "sB") === "student" && mRole("tri", "sS") === "teacher" && mRole("tri", "sZ") === "teacher", "another school's membership was touched");
+  // Another school's people, platform staff, the owner, themselves: refused.
+  for (const [admin, target, want] of [["adminA", "tB", 404], ["adminA", "adminB", 404], ["adminA", "super", 404], ["adminA", "sup", 404], ["adminA", "orphan", 404], ["adminA", "own", 403], ["adminA", "adminA", 400], ["tA", "s1", 403], ["sup", "s1", 403], ["orphan", "s1", 403]]) {
+    const r = await call("DELETE", `/users/${target}`, admin);
+    expect(r.status === want, `${admin} deleting ${target}: expected ${want}, got ${show(r)}`);
+    expect(one(`select count(*) from profiles where id='${u(target)}'`) === "1", `${target} was deleted by ${admin}`);
+  }
+  invariants("school admin deletes");
+  // The super admin deletes mx (now only a teacher of Beta, teaching cBm): Beta keeps the course, without a teacher.
+  ok(await call("DELETE", "/super-admin/users/mx", "super"), "super deletes mx");
+  expect(one(`select count(*) from profiles where id='${u("mx")}'`) === "0" && one(`select count(*) from school_memberships where user_id='${u("mx")}'`) === "0" && one(`select count(*) from school_member_numbers where user_id='${u("mx")}'`) === "0", "mx left rows behind");
+  expect(one(`select coalesce(teacher_id::text,'none') from courses where id='${u("cBm")}'`) === "none", "Beta's course lost or kept a deleted teacher");
+  // The owner of two schools is not deleted while they own them, and both are named.
+  const o = await call("DELETE", "/super-admin/users/own", "super");
+  expect(o.status === 409 && o.json?.code === "owns_school" && o.json.schools.length === 2, "deleting the owner of two schools: " + show(o));
+  invariants("super deletes");
+});
+
+await check("a school is deleted, restored, then deleted for good: people who also belong to another school keep it, land in it, and get the deleted school back exactly as it was on restore", async () => {
+  // ss works in Beta when it is deleted; mx works in Alpha.
+  await switchTo("ss", "sB");
+  const before = Object.fromEntries(["mx", "ss", "xT", "adminB", "tB"].map((w) => [w, footprint(w, "sB")]));
+  const alpha = Object.fromEntries(["mx", "ss", "xT"].map((w) => [w, footprint(w, "sA")]));
+  ok(await call("POST", "/super-admin/schools/sB/delete", "super", { reason: "closing" }), "archive Beta");
+  // Their schools list no longer offers Beta; nobody can switch into it.
+  for (const who of ["mx", "ss", "xT"]) {
+    const mine = ok(await call("GET", "/me/schools", who), `${who}'s schools`);
+    expect(mine.schools.length === 1 && mine.schools[0].schoolId === "sA", `${who} is still offered the deleted school: ${JSON.stringify(mine.schools)}`);
+    const sw = await call("POST", "/me/active-school", who, { schoolId: "sB" });
+    expect(sw.status === 404, `${who} switched into a deleted school: ${show(sw)}`);
+  }
+  // ss was working there: locked out of it, but can move to Alpha and work.
+  const locked = await call("GET", "/courses", "ss");
+  expect(locked.status === 403, "ss still works in the deleted school: " + show(locked));
+  await switchTo("ss", "sA");
+  ok(await call("GET", "/courses", "ss"), "ss works in Alpha");
+  // Beta's own admin (only school) is locked out.
+  expect((await call("GET", "/users", "adminB")).status === 403, "adminB still runs the deleted school");
+  // Nothing of theirs in Alpha moved.
+  for (const who of ["mx", "ss", "xT"]) expect(footprint(who, "sA") === alpha[who], `${who}'s Alpha side changed when Beta was deleted`);
+
+  // Restore: everything of Beta is back exactly, and they can switch into it again.
+  const archiveId = one(`select id from school_archive where school_id='${u("sB")}'`);
+  ok(await call("POST", `/super-admin/archive/${archiveId}/restore`, "super"), "restore Beta");
+  for (const who of Object.keys(before)) expect(footprint(who, "sB") === before[who], `${who} in Beta after restore: ${fromDb(footprint(who, "sB"))} (was ${fromDb(before[who])})`);
+  const back = ok(await call("POST", "/me/active-school", "mx", { schoolId: "sB" }), "mx switches into restored Beta");
+  expect(back.role === "teacher", "mx's role in Beta after restore: " + JSON.stringify(back));
+  ok(await call("GET", "/users", "adminB"), "adminB runs Beta again");
+  invariants("restored");
+
+  // Deleted again, and for good. mx is working in Beta at that moment.
+  ok(await call("POST", "/super-admin/schools/sB/delete", "super", { reason: "closing" }), "archive Beta again");
+  const archive2 = one(`select id from school_archive where school_id='${u("sB")}' and restored_at is null`);
+  ok(await call("POST", `/super-admin/archive/${archive2}/delete-permanently`, "super", { confirmName: "Beta" }), "delete Beta for good");
+  expect(one(`select count(*) from school_memberships where school_id='${u("sB")}'`) === "0" && one(`select count(*) from school_member_numbers where school_id='${u("sB")}'`) === "0", "Beta's memberships or numbers were left behind");
+  const p = profile("mx");
+  expect(p.school === "sA" && p.role === "admin", "mx, who was working in Beta, should be back in Alpha as its admin: " + JSON.stringify(p));
+  ok(await call("GET", "/invitations", "mx"), "mx runs Alpha");
+  for (const who of ["mx", "ss", "xT"]) expect(footprint(who, "sA") === alpha[who], `${who}'s Alpha side changed when Beta was deleted for good: ${fromDb(footprint(who, "sA"))}`);
+  // Beta's own people have an account with no school: every school page is closed to them.
+  const b = profile("adminB");
+  expect(!b.school, "adminB still has a school: " + JSON.stringify(b));
+  for (const pth of ["/users", "/invitations", "/courses", "/applications"]) {
+    const r = await call("GET", pth, "adminB");
+    expect(r.status >= 400 || (Array.isArray(r.json) && r.json.length === 0), `adminB (no school left) reads ${pth}: ${show(r)}`);
+  }
+  expect(ok(await call("GET", "/me/schools", "adminB"), "adminB's schools").schools.length === 0, "adminB is offered a school");
+  invariants("purged");
 });
 
 

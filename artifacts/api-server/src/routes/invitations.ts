@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
-import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { requireAuth, requireAuthAnySchool, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendEnhancedInvite, sendWelcomeEmail } from "../lib/email";
 import { enrollUserInSchoolChannels } from "./chat";
 import { enrollStudentInCourse } from "../lib/enrollment";
@@ -655,9 +655,13 @@ router.get(
 
 // ─── POST /invitations/accept/:token — accept invitation ─────────────────────
 
+// requireAuthAnySchool: accepting is about the person's own account, not the
+// school they are working in. Someone whose school is suspended or deleted
+// (archived, up to 30 days) was refused here with "this school has been
+// suspended", so they couldn't take up an invitation from another school.
 router.post(
   "/invitations/accept/:token",
-  requireAuth,
+  requireAuthAnySchool,
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { token } = req.params;
