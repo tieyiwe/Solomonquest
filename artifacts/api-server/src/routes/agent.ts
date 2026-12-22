@@ -8,6 +8,15 @@ import { schoolMemberIds } from "../lib/notifications";
 import { isFeatureEnabled } from "../lib/featureFlags";
 import { logUsageEvent } from "../lib/usageTracking";
 import type Anthropic from "@anthropic-ai/sdk";
+import { roleFeatureAllowed, type RoleFeature } from "../lib/roleFeatures";
+
+/** The Role Permissions switch each of the assistant's actions falls under. */
+const TOOL_FEATURES: Record<string, RoleFeature> = {
+  create_reminder: "reminders",
+  create_announcement: "announcements",
+  post_forum_note: "forum",
+  send_broadcast: "messages",
+};
 
 const router: IRouter = Router();
 
@@ -560,6 +569,25 @@ router.post(
       if (!tool || !input) {
         res.status(400).json({ error: "tool and input are required" });
         return;
+      }
+
+      // The assistant acts for the person asking, under the same Role
+      // Permissions switches as the pages: a teacher whose school turned
+      // announcements (or reminders, or the forum) off for teachers could
+      // still post one by asking the assistant.
+      const toolFeature = TOOL_FEATURES[tool];
+      if (toolFeature) {
+        let allowed: boolean;
+        try {
+          allowed = await roleFeatureAllowed(schoolId, userRole, toolFeature);
+        } catch {
+          res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+          return;
+        }
+        if (!allowed) {
+          res.status(403).json({ error: "Your school has turned this feature off for your role.", code: "feature_off", feature: toolFeature });
+          return;
+        }
       }
 
       let summary = "";

@@ -162,7 +162,7 @@ router.post("/me/active-school", requireAuthAnySchool, async (req: Authenticated
 
 // GET /me/schools/locate?id=<uuid> — which of the caller's OTHER schools a
 // page's object (course, program, assignment, quiz, lesson, module,
-// application, forum topic, chat channel) belongs to. The web app asks when a
+// application, forum topic, chat channel, certificate, receipt) belongs to. The web app asks when a
 // page's address names an object and the person is in several schools (an
 // old tab, the back button after a switch, a link sent before): it offers to
 // switch to that school instead of showing "not found". Only the caller's own
@@ -176,6 +176,8 @@ const LOCATE_TABLES: { table: string; school?: string; course?: string }[] = [
   { table: "forum_topics", school: "school_id" },
   { table: "chat_channels", school: "school_id" },
   { table: "question_banks", school: "school_id" },
+  { table: "certificates", school: "school_id" },
+  { table: "tuition_ledger_entries", school: "school_id" },
   { table: "assignments", course: "course_id" },
   { table: "quizzes", course: "course_id" },
   { table: "course_lessons", course: "course_id" },

@@ -115,6 +115,7 @@ export async function removeMembership(userId: string, schoolId: string): Promis
   if (error && !missingTable(error)) throw new Error(error.message);
   await unassignFromSchoolCourses(userId, schoolId);
   await endSchoolEnrollments(userId, schoolId);
+  await endSchoolParentLinks(userId, schoolId);
   await clearTestMode(userId);
   const { data: p } = await supabaseAdmin.from("profiles").select("school_id, role").eq("id", userId).maybeSingle();
   if (p?.school_id && p.school_id !== schoolId) return p.school_id as string;
@@ -161,6 +162,48 @@ export async function endSchoolEnrollments(userId: string, schoolId: string): Pr
     const { error } = await supabaseAdmin.from("chat_channel_members").delete().eq("user_id", userId).in("channel_id", channelIds);
     if (error) logger.warn({ err: error.message, userId, schoolId }, "[memberships] removing chat memberships failed");
   }
+}
+
+/**
+ * Someone removed from a school stops being the linked parent of its
+ * students. The link is what grade, attendance, digest and balance notices
+ * follow (a parent hears about a child's school), so a parent the school had
+ * removed kept receiving its students' grades by e-mail. A link is kept when
+ * the child also studies in another school the parent still belongs to (the
+ * link is between two people, not per school). Logged, not thrown: the
+ * membership change stands.
+ */
+export async function endSchoolParentLinks(userId: string, schoolId: string): Promise<void> {
+  const { data: links, error } = await supabaseAdmin.from("parent_student_links").select("id, student_id").eq("parent_id", userId);
+  if (error) {
+    if (!missingTable(error)) logger.warn({ err: error.message, userId, schoolId }, "[memberships] could not list parent links");
+    return;
+  }
+  const childIds = Array.from(new Set((links ?? []).map((l) => l.student_id as string).filter(Boolean)));
+  if (childIds.length === 0) return;
+  // The children's schools (memberships plus the school they are working in).
+  const schoolsOf = new Map<string, Set<string>>(childIds.map((id) => [id, new Set<string>()]));
+  const [{ data: ms, error: mErr }, { data: ps, error: pErr }] = await Promise.all([
+    supabaseAdmin.from("school_memberships").select("user_id, school_id").in("user_id", childIds),
+    supabaseAdmin.from("profiles").select("id, school_id").in("id", childIds),
+  ]);
+  if ((mErr && !missingTable(mErr)) || pErr) {
+    logger.warn({ err: (mErr ?? pErr)?.message, userId, schoolId }, "[memberships] could not look up the children's schools");
+    return;
+  }
+  for (const m of ms ?? []) schoolsOf.get(m.user_id as string)?.add(m.school_id as string);
+  for (const p of ps ?? []) if (p.school_id) schoolsOf.get(p.id as string)?.add(p.school_id as string);
+  const stillIn = new Set((await listMemberships(userId)).map((m) => m.schoolId));
+  stillIn.delete(schoolId);
+  const drop = (links ?? [])
+    .filter((l) => {
+      const schools = schoolsOf.get(l.student_id as string) ?? new Set<string>();
+      return schools.has(schoolId) && ![...schools].some((s) => s !== schoolId && stillIn.has(s));
+    })
+    .map((l) => l.id as string);
+  if (drop.length === 0) return;
+  const { error: delErr } = await supabaseAdmin.from("parent_student_links").delete().in("id", drop);
+  if (delErr) logger.warn({ err: delErr.message, userId, schoolId }, "[memberships] removing parent links failed");
 }
 
 /**

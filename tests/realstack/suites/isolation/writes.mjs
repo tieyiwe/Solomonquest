@@ -137,5 +137,60 @@ for (const [reader, school] of HOME) {
   });
 }
 
+// ── 3. Leaving one school ────────────────────────────────────────────────────
+// The home sweep can't remove a student with payments (the route asks first),
+// so removal is tried here on its own, for each kind of person in two schools.
+await check("removing someone from one school leaves everything they have in their other school untouched, and they keep working there", async () => {
+  const hits = [];
+  for (const [admin, school, who, other] of [
+    ["adminA", "sA", "sw", "sB"], ["adminA", "sA", "sx", "sB"], ["adminA", "sA", "ps", "sB"], ["adminA", "sA", "pw", "sB"], ["adminA", "sA", "ss", "sC"],
+    ["adminB", "sB", "mx", "sA"], ["adminB", "sB", "tw", "sC"], ["adminB", "sB", "sw", "sA"], ["adminB", "sB", "ps", "sA"], ["adminB", "sB", "pw", "sA"],
+  ]) {
+    ctx.seed();
+    // Half of them are working in the school they are removed from, half in the other one.
+    await switchTo(who, admin === "adminA" ? school : other);
+    const before = snapRows();
+    const mailed = emails.length;
+    const r = await raw("DELETE", `/users/${who}`, admin, { confirmPayments: true });
+    await ctx.settle(400);
+    if (r.status >= 300) { hits.push(`${admin} could not remove ${who} from ${school}: ${r.status} ${r.text.slice(0, 120)}`); continue; }
+    for (const d of diffRows(before, snapRows())) {
+      const why = judgeRow(admin, school, d);
+      if (why) hits.push(`removing ${who} from ${school} ${d.kind} ${d.table} ${JSON.stringify(d.row).slice(0, 150)}: ${why}`);
+    }
+    for (const x of judgeEmails(mailed, admin, school)) hits.push(`removing ${who} from ${school}: ${x}`);
+    // Gone from this school, still at home in the other.
+    if (one(`select count(*) from school_memberships where user_id = '${u(who)}' and school_id = '${u(school)}'`) !== "0") hits.push(`${who} still has a membership in ${school}`);
+    const me = await call("GET", "/auth/me", who);
+    if (me.status !== 200 || me.json?.schoolId !== other) hits.push(`${who} after removal from ${school}: /auth/me ${me.status} in ${me.json?.schoolId} (expected ${other})`);
+    const back = await call("POST", "/me/active-school", who, { schoolId: school });
+    if (back.status < 400) hits.push(`${who} switched back into ${school} after being removed`);
+    const list = await raw("GET", "/courses", who);
+    if (list.status !== 200) hits.push(`${who} can't open ${other} after removal from ${school}: ${list.status}`);
+    for (const h of scan(list.text, who, other)) hits.push(`${who} in ${other} after removal still sees ${h}`);
+  }
+  expect(!hits.length, "leaving a school:\n   " + [...new Set(hits)].join("\n   "));
+});
+
+await check("a parent removed from a school stops hearing about its students: the link to a child there ends, the one to a child in their other school stays", async () => {
+  // pw is a parent at Beta (child sB2) and at Alpha (child sA2). Alpha removes them.
+  expect((await raw("DELETE", "/users/pw", "adminA", {})).status === 200, "Alpha removes pw");
+  const links = sql(`select student_id from parent_student_links where parent_id = '${u("pw")}'`).trim().split("\n").filter(Boolean).map((x) => A.toA.get(x)).sort();
+  expect(JSON.stringify(links) === JSON.stringify(["sB2"]), "pw's links after leaving Alpha: " + JSON.stringify(links));
+  await ctx.settle(300);
+  sql(`delete from notifications where user_id = '${u("pw")}'`);
+  emails.length = 0;
+  expect((await raw("PATCH", "/submissions/sub_sA2_cA1/grade", "own", { grade: 91, feedback: "QX_A_after_removal" })).status === 200, "Alpha grades sA2's work");
+  expect((await raw("PATCH", "/submissions/sub_sB2_cB1/grade", "tB", { grade: 92, feedback: "QX_B_still_told" })).status === 200, "Beta grades sB2's work");
+  await ctx.settle(900);
+  const told = sql(`select coalesce(metadata->>'schoolId', school_id::text, '') from notifications where user_id = '${u("pw")}' and type = 'grade'`).trim().split("\n").filter(Boolean).map((x) => A.toA.get(x) ?? x);
+  expect(JSON.stringify(told) === JSON.stringify(["sB"]), "grade notices to pw after leaving Alpha: " + JSON.stringify(told));
+  const mails = emails.filter((e) => JSON.stringify(e.to).includes("pw@x.test")).map((e) => String(e.subject));
+  expect(mails.length === 1 && /Beta/.test(mails[0]) && !/Alpha/.test(mails[0]), "grade e-mails to pw after leaving Alpha: " + JSON.stringify(mails));
+  // ps (parent at Alpha of sA1, staff at Beta) removed from BETA keeps the Alpha child.
+  expect((await raw("DELETE", "/users/ps", "adminB", {})).status === 200, "Beta removes ps");
+  expect(one(`select count(*) from parent_student_links where parent_id = '${u("ps")}' and student_id = '${u("sA1")}'`) === "1", "ps lost the Alpha child when Beta removed them");
+});
+
 process.on("exit", () => { if (notes.length) console.log("\nnotes:\n  " + [...new Set(notes)].join("\n  ")); });
 process.exit(ctx.finish() ? 1 : 0);

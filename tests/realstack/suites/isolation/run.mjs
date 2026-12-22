@@ -183,6 +183,31 @@ await check("\"my\" lists of someone who studies in two schools: certificates, c
   ok(await call("GET", "/certificates/cert_sB", "pB"), "Beta's own parent (control)");
 });
 
+await check("receipts: a payer's own receipt opens in the school that issued it; from another of their schools the app is told where it is, and e-mailed receipt links open in that school", async () => {
+  await switchTo("sw", "sB");
+  const other = await raw("GET", "/tuition/receipts/le_sw_sA", "sw");
+  expect(other.status === 404 && !/Alpha|QX_A_/.test(other.text), "Alpha's receipt opens while working at Beta: " + other.status + " " + other.text.slice(0, 160));
+  const here = ok(await call("GET", "/tuition/receipts/le_sw_sB", "sw"), "Beta's own receipt (control)");
+  expect(here.schoolName === "Beta", "issued by " + here.schoolName);
+  for (const id of ["le_sw_sA", "cert_sw_sA"]) {
+    const where = ok(await call("GET", `/me/schools/locate?id=${u(id)}`, "sw"), `locate ${id}`);
+    expect(where.schoolId === "sA" && where.name === "Alpha", `${id} is located at ${JSON.stringify(where)}`);
+  }
+  // Someone else's receipt or certificate is located nowhere (their own schools only).
+  for (const [who, id] of [["sw", "le_sC"], ["sB1", "le_sw_sA"], ["tB", "cert_sA"]]) expect((await call("GET", `/me/schools/locate?id=${u(id)}`, who)).status === 404, `${who} locates ${id}`);
+  // The receipt e-mail (admin's "E-mail receipt") and the payment confirmation link to the receipt IN its school.
+  emails.length = 0;
+  ok(await call("POST", "/tuition/receipts/le_sw_sB/email", "adminB", { includeParents: false }), "Beta e-mails the receipt");
+  ok(await call("POST", "/accounting/students/sw/ledger", "adminB", { kind: "payment", amountCents: 500, method: "cash", allowCredit: true }), "Beta records a payment", 201);
+  await ctx.settle(700);
+  const mails = emails.filter((e) => JSON.stringify(e.to).includes("sw@x.test"));
+  expect(mails.length >= 2, "receipt e-mails to sw: " + mails.length);
+  for (const m of mails) {
+    const href = (String(m.html).match(/href="([^"]*\/receipts\/[^"]*)"/) ?? [])[1] ?? "";
+    expect(href.includes(`school=${u("sB")}`), `"${m.subject}" links to ${href || "no receipt link"}`);
+  }
+});
+
 await check("shared transcript: a code made at Beta shows Beta's records under Beta's name, never the student's Alpha courses", async () => {
   await switchTo("sw", "sB");
   const made = ok(await call("POST", "/transcripts/shares", "sw", { label: "for a job", expiresInDays: 7 }), "share code", 201);
@@ -244,6 +269,33 @@ await check("people of a school by membership: members working in another of the
   const del = await call("POST", "/schools/sC/request-deletion", "own", { reason: "closing", confirmSchoolName: "Gamma", confirm_name: "Gamma", schoolName: "Gamma" });
   expect(del.status === 400 && /student|teacher/i.test(del.json?.error ?? ""), "a school whose students and teachers work elsewhere can ask to be deleted: " + show(del));
   expect(one(`select count(*) from school_deletion_requests where school_id = '${u("sC")}'`) === "0", "a deletion request was filed");
+});
+
+await check("AI assistant: its actions follow the Role Permissions switches of the school the person works in (announcements, reminders, forum off for teachers)", async () => {
+  // Beta turned announcements, reminders and the forum off for its teachers; the assistant stays on.
+  for (const f of ["announcements", "reminders", "forum"]) ok(await call("PUT", "/permissions", "adminB", { school_id: "sB", role: "teacher", feature: f, enabled: false }), `Beta turns ${f} off for teachers`);
+  const control = await call("POST", "/announcements", "tB", { title: "QX_B_direct", content: "x", courseId: "cB1", course_id: "cB1" });
+  expect(control.status === 403 && control.json?.code === "feature_off", "control: the page route is off: " + show(control));
+  const soon = new Date(Date.now() + 86400000).toISOString();
+  for (const [tool, input, table, col] of [
+    ["create_announcement", { title: "QX_B_via_ai", content: "x", course_id: "cB1" }, "announcements", "title"],
+    ["create_reminder", { message: "QX_B_via_ai", target_role: "student", send_at: soon, course_id: "cB1" }, "reminders", "message"],
+    ["post_forum_note", { title: "QX_B_via_ai", content: "x" }, "forum_topics", "title"],
+  ]) {
+    const r = await call("POST", "/agent/execute-action", "tB", { tool, input });
+    expect(r.status === 403 && r.json?.code === "feature_off", `${tool} through the assistant: ${show(r)}`);
+    expect(one(`select count(*) from ${table} where ${col} = 'QX_B_via_ai'`) === "0", `${tool} was carried out`);
+  }
+  // Gamma left them on: tw, who teaches at both, may at Gamma (the school they work in decides).
+  await switchTo("tw", "sC");
+  const g = await call("POST", "/agent/execute-action", "tw", { tool: "create_announcement", input: { title: "QX_C_via_ai", content: "x", course_id: "cC2" } });
+  expect(g.status < 300 && one(`select school_id from announcements where title = 'QX_C_via_ai'`) === u("sC"), "Gamma's teacher through the assistant: " + show(g));
+  // ...and never into the other school's course from here.
+  const x = await call("POST", "/agent/execute-action", "tw", { tool: "create_announcement", input: { title: "QX_cross_via_ai", content: "x", course_id: "cB1" } });
+  expect(x.status >= 400 && one(`select count(*) from announcements where title = 'QX_cross_via_ai'`) === "0", "an announcement into Beta's course from Gamma: " + show(x));
+  // Admins have no switches.
+  const a = await call("POST", "/agent/execute-action", "adminB", { tool: "create_announcement", input: { title: "QX_B_admin_ai", content: "x" } });
+  expect(a.status < 300, "Beta's admin through the assistant: " + show(a));
 });
 
 // The app runs as several instances (autoscale), each with its own 30-second

@@ -1,3 +1,4 @@
+import { linkWithSchool } from "../lib/notificationSchool";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -401,7 +402,7 @@ async function renderForAdmin(req: AuthenticatedRequest, schoolId: string) {
           installmentCount: plan.allow_full_payment || !plan.allow_installments ? 1 : (plan.installment_count as number),
           flexible: plan.installment_mode === "flexible" && plan.allow_installments !== false,
           pricingNote: (plan.pricing_note as string | null) ?? null,
-          url: `${APP_URL}/dashboard/student/tuition`,
+          url: `${APP_URL}${linkWithSchool("/dashboard/student/tuition", schoolId)}`,
         };
       }
     }
