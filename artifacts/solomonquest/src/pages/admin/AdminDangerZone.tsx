@@ -2,9 +2,8 @@ import { useEffect, useState } from "react";
 import { Rich } from "@/components/accounting/Rich";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
-import { roleText, statusText } from "./i18nHelpers";
+import { statusText } from "./i18nHelpers";
 import { AdminLayout } from "@/components/layout/AdminLayout";
-import { useAuth } from "@/contexts/AuthContext";
 import { useGetMySchool } from "@workspace/api-client-react";
 import { supabase } from "@/lib/supabase";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -20,17 +19,11 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { AlertTriangle, ArrowLeft, CheckCircle2, XCircle, Loader2, Trash2, Crown } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, XCircle, Loader2, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { BackLink } from "@/components/layout/BackLink";
+import { TransferOwnershipCard } from "@/components/ownership/TransferOwnershipCard";
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -104,226 +97,11 @@ function CheckRow({
   );
 }
 
-// ─── Transfer Ownership ────────────────────────────────────────────────────────
-
-interface EligibleUser {
-  id: string;
-  firstName?: string | null;
-  lastName?: string | null;
-  role?: string | null;
-  email?: string | null;
-}
-
-type TransferStep = "select" | "confirm";
-
-function TransferOwnershipCard({
-  schoolId,
-  schoolName,
-  isOwner,
-}: {
-  schoolId: string;
-  schoolName: string;
-  isOwner: boolean;
-}) {
-  const [users, setUsers] = useState<EligibleUser[]>([]);
-  const [loadingUsers, setLoadingUsers] = useState(true);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [step, setStep] = useState<TransferStep>("select");
-  const [selectedUserId, setSelectedUserId] = useState("");
-  const [nameInput, setNameInput] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (!schoolId) return;
-    setLoadingUsers(true);
-    apiFetch(`/api/users`)
-      .then((r) => r.json())
-      .then((data: EligibleUser[]) => {
-        setUsers(Array.isArray(data) ? data.filter((u) => u.role !== "student") : []);
-      })
-      .catch(() => {})
-      .finally(() => setLoadingUsers(false));
-  }, [schoolId]);
-
-  const selectedUser = users.find((u) => u.id === selectedUserId);
-  const nameMatches = nameInput.trim().toLowerCase() === schoolName.trim().toLowerCase();
-
-  const handleOpen = () => {
-    setStep("select");
-    setSelectedUserId("");
-    setNameInput("");
-    setDialogOpen(true);
-  };
-
-  const handleConfirmSelection = () => {
-    if (!selectedUserId) return;
-    setStep("confirm");
-  };
-
-  const handleTransfer = async () => {
-    if (!nameMatches || !selectedUserId) return;
-    setSubmitting(true);
-    try {
-      const res = await apiFetch(`/api/schools/${schoolId}/transfer-ownership`, {
-        method: "POST",
-        body: JSON.stringify({ newOwnerId: selectedUserId, confirmSchoolName: nameInput.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        toast.error(data?.error ?? t("admin.danger.transferFailed"));
-        return;
-      }
-      toast.success(
-        t("admin.danger.transferred", {
-          name: [selectedUser?.firstName, selectedUser?.lastName].filter(Boolean).join(" ") || t("admin.danger.theNewOwner"),
-        })
-      );
-      setDialogOpen(false);
-      // Reload so the rest of the app picks up the new owner/role state.
-      window.location.reload();
-    } catch {
-      toast.error(t("admin.danger.transferFailed"));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  if (!isOwner) return null;
-
-  return (
-    <>
-      <Card className="border border-warning/30 shadow-sm">
-        <CardHeader className="pb-3">
-          <div className="flex items-center gap-2">
-            <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-warning/10">
-              <Crown className="h-5 w-5 text-warning" />
-            </div>
-            <div>
-              <CardTitle className="text-base text-foreground">{t("admin.danger.transferTitle")}</CardTitle>
-              <CardDescription>
-                {t("admin.danger.transferDesc")}
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-start gap-3 p-3 rounded-lg bg-warning/10 border border-warning/30 text-warning text-sm">
-            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-            <p>
-              {t("admin.danger.transferWarning")}
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            className="border-warning/30 text-warning hover:bg-warning/20 w-full sm:w-auto"
-            onClick={handleOpen}
-            disabled={loadingUsers || users.length === 0}
-          >
-            <Crown className="mr-2 h-4 w-4" />
-            {t("admin.danger.transferOwnership")}
-          </Button>
-          {!loadingUsers && users.length === 0 && (
-            <p className="text-xs text-muted-foreground">
-              {t("admin.danger.noEligible")}
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      <Dialog open={dialogOpen} onOpenChange={(v) => !v && setDialogOpen(false)}>
-        <DialogContent className="sm:max-w-md">
-          {step === "select" && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{t("admin.danger.transferOwnership")}</DialogTitle>
-                <DialogDescription>
-                  {t("admin.danger.chooseOwner", { school: schoolName })}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4 pt-2">
-                <Select value={selectedUserId} onValueChange={setSelectedUserId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder={t("admin.danger.selectOwner")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {users.map((u) => (
-                      <SelectItem key={u.id} value={u.id}>
-                        {[u.firstName, u.lastName].filter(Boolean).join(" ") || u.email}{" "}
-                        <span className="text-muted-foreground capitalize">({roleText(u.role, "")})</span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <div className="flex gap-2 justify-end">
-                  <Button variant="outline" onClick={() => setDialogOpen(false)}>
-                    {t("common.cancel")}
-                  </Button>
-                  <Button disabled={!selectedUserId} onClick={handleConfirmSelection}>
-                    {t("common.continue")}
-                  </Button>
-                </div>
-              </div>
-            </>
-          )}
-
-          {step === "confirm" && (
-            <>
-              <DialogHeader>
-                <DialogTitle className="text-warning">{t("admin.danger.areYouSure")}</DialogTitle>
-                <DialogDescription>
-                  <Rich
-                    text={t("admin.danger.transferConfirm", {
-                      school: schoolName,
-                      name: [selectedUser?.firstName, selectedUser?.lastName].filter(Boolean).join(" "),
-                    })}
-                    tags={{ b: (s) => <strong>{s}</strong> }}
-                  />
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4 pt-2">
-                <div className="space-y-1.5">
-                  <Label>
-                    <Rich text={t("admin.danger.typeToConfirm", { name: schoolName })} tags={{ b: (s) => <span className="font-semibold text-foreground">{s}</span> }} />
-                  </Label>
-                  <Input
-                    value={nameInput}
-                    onChange={(e) => setNameInput(e.target.value)}
-                    placeholder={schoolName}
-                    autoFocus
-                  />
-                </div>
-                <div className="flex gap-2 justify-end">
-                  <Button variant="outline" onClick={() => setStep("select")}>
-                    {t("common.back")}
-                  </Button>
-                  <Button
-                    className="bg-warning hover:bg-warning/90"
-                    disabled={!nameMatches || submitting}
-                    onClick={handleTransfer}
-                  >
-                    {submitting ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Crown className="mr-2 h-4 w-4" />
-                    )}
-                    {t("admin.danger.transferOwnership")}
-                  </Button>
-                </div>
-              </div>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
 // ─── Main component ───────────────────────────────────────────────────────────
 
 type Step = "info" | "confirm" | "reason" | "success";
 
 export default function AdminDangerZone() {
-  const { user } = useAuth();
   const { data: school, isLoading: schoolLoading } = useGetMySchool();
   const schoolId = school?.id as string | undefined;
 
@@ -510,17 +288,8 @@ export default function AdminDangerZone() {
           </div>
         )}
 
-        {/* Transfer ownership */}
-        {schoolId && school && (
-          <TransferOwnershipCard
-            schoolId={schoolId}
-            schoolName={school.name}
-            isOwner={
-              (school as any).ownerId === user?.id ||
-              (user as any)?.role === "super_admin"
-            }
-          />
-        )}
+        {/* Transfer ownership: the owner only (the API decides; components/ownership). */}
+        <TransferOwnershipCard schoolId={schoolId} />
 
         {/* Main deletion card */}
         {step !== "success" && (

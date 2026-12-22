@@ -20,7 +20,7 @@ import { DEFAULT_LOCALE, LOCALES, isLocale, type Locale } from "../i18n/core";
  * English for that SOP only. scripts/sop-check.mjs checks all of this.
  */
 
-export const SOP_AUDIENCES = ["admin", "teacher", "staff", "all_staff"] as const;
+export const SOP_AUDIENCES = ["admin", "teacher", "staff", "all_staff", "owner"] as const;
 export type SopAudience = (typeof SOP_AUDIENCES)[number];
 
 export const SOP_CATEGORIES = [
@@ -73,27 +73,40 @@ const TEXT: Record<Exclude<Locale, "en">, Record<string, SopText>> = {
   sw: (sw as { sops: Record<string, SopText> }).sops,
 };
 
+/** Who is reading, beyond the role: the owner of the school they're working in. */
+export interface SopReader {
+  isOwner?: boolean;
+}
+
 /**
- * Which audiences a role may read. Admins (and super admins) read every SOP;
- * teachers read teacher + all-staff ones; staff read staff + all-staff ones.
- * Anyone else (students, parents, accounts without a role) reads none: null.
+ * Which audiences a role may read. Super admins read every SOP; admins read
+ * every school SOP; teachers read teacher + all-staff ones; staff read staff
+ * + all-staff ones. "owner" SOPs (handing the school over) are for the
+ * school's owner and super admins only: another admin of the school doesn't
+ * see them. Anyone else (students, parents, accounts without a role) reads
+ * none: null.
  */
-export function audiencesForRole(role: string | null | undefined): ReadonlySet<SopAudience> | null {
+export function audiencesForRole(role: string | null | undefined, reader: SopReader = {}): ReadonlySet<SopAudience> | null {
+  const withOwner = (set: Set<SopAudience>) => {
+    if (reader.isOwner) set.add("owner");
+    return set;
+  };
   switch (role) {
-    case "admin":
     case "super_admin":
       return new Set(SOP_AUDIENCES);
+    case "admin":
+      return withOwner(new Set<SopAudience>(["admin", "teacher", "staff", "all_staff"]));
     case "teacher":
-      return new Set<SopAudience>(["teacher", "all_staff"]);
+      return withOwner(new Set<SopAudience>(["teacher", "all_staff"]));
     case "staff":
-      return new Set<SopAudience>(["staff", "all_staff"]);
+      return withOwner(new Set<SopAudience>(["staff", "all_staff"]));
     default:
       return null;
   }
 }
 
-export function canReadSop(role: string | null | undefined, sop: Pick<SopBase, "audience">): boolean {
-  return audiencesForRole(role)?.has(sop.audience) ?? false;
+export function canReadSop(role: string | null | undefined, sop: Pick<SopBase, "audience">, reader: SopReader = {}): boolean {
+  return audiencesForRole(role, reader)?.has(sop.audience) ?? false;
 }
 
 function sameShape(base: SopBase, text: SopText | undefined): text is SopText {
@@ -144,8 +157,8 @@ export interface SopSummary {
 }
 
 /** Every SOP the role may read, in the content's order. Empty for roles with no access. */
-export function listSops(role: string | null | undefined, locale: Locale): SopSummary[] {
-  const allowed = audiencesForRole(role);
+export function listSops(role: string | null | undefined, locale: Locale, reader: SopReader = {}): SopSummary[] {
+  const allowed = audiencesForRole(role, reader);
   if (!allowed) return [];
   return BASE.filter((s) => allowed.has(s.audience)).map((s) => {
     const l = localized(s, locale);
@@ -166,13 +179,13 @@ export interface SopDetail extends Omit<SopBase, "related"> {
  * route answers 404 either way, so its existence isn't revealed). Related
  * SOPs the role can't read are left out.
  */
-export function getSop(role: string | null | undefined, id: string, locale: Locale): SopDetail | null {
+export function getSop(role: string | null | undefined, id: string, locale: Locale, reader: SopReader = {}): SopDetail | null {
   const base = BY_ID.get(id);
-  if (!base || !canReadSop(role, base)) return null;
+  if (!base || !canReadSop(role, base, reader)) return null;
   const l = localized(base, locale);
   const related = base.related
     .map((rid) => BY_ID.get(rid))
-    .filter((r): r is SopBase => !!r && canReadSop(role, r))
+    .filter((r): r is SopBase => !!r && canReadSop(role, r, reader))
     .map((r) => {
       const rl = localized(r, locale);
       return { id: rl.id, title: rl.title, audience: rl.audience };

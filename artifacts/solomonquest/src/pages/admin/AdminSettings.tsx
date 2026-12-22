@@ -43,7 +43,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
+import { TransferCodeCard } from "@/components/ownership/TransferCodeCard";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { SUPPORTED_LANGUAGES, t, type Locale } from "@/i18n";
@@ -878,6 +879,11 @@ function SchoolSettingsTab() {
         {routingSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
         {t("admin.settings.saveRouting")}
       </Button>
+
+      {/* The school's transfer code: its owner and super admins only (the API decides). */}
+      <div id="transfer-code">
+        <TransferCodeCard schoolId={school?.id} />
+      </div>
     </div>
   );
 }
@@ -1071,9 +1077,14 @@ function RemindersTab({ schoolId }: { schoolId: string | undefined }) {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
+const SETTINGS_TABS = ["permissions", "form", "school", "reminders", "agent"];
+
 export default function AdminSettings() {
   const { data: school } = useGetMySchool();
   const schoolId = school?.id;
+  // ?tab=school opens a tab directly (links from the transfer notices and SOPs).
+  const wantedTab = new URLSearchParams(useSearch()).get("tab");
+  const initialTab = wantedTab && SETTINGS_TABS.includes(wantedTab) ? wantedTab : "permissions";
 
   return (
     <AdminLayout>
@@ -1086,7 +1097,7 @@ export default function AdminSettings() {
           </p>
         </div>
 
-        <Tabs defaultValue="permissions">
+        <Tabs defaultValue={initialTab}>
           <TabsList className="w-full justify-start overflow-x-auto no-scrollbar border-b rounded-none bg-transparent p-0 h-auto gap-0">
             {[
               { value: "permissions", label: t("admin.settings.tabPermissions"), icon: Shield },

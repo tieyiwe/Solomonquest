@@ -638,7 +638,7 @@
       ],
       "steps": [
         { "action": "Fungua Eneo la hatari.", "where": "Mipangilio > Eneo la hatari" },
-        { "action": "Kukabidhi shule, gusa Hamisha umiliki, chagua mmiliki mpya, andika jina la shule kuthibitisha na uhamishe.", "warning": "Ni mmiliki mpya tu au msimamizi mkuu wa jukwaa anayeweza kuihamisha tena. Unabaki na ufikiaji wa msimamizi." },
+        { "action": "Kukabidhi shule, fungua Hamisha Umiliki: chagua mmiliki mpya na uthibitishe kwa nenosiri lako. Anakubali kwa nenosiri lake mwenyewe na msimbo wa uhamisho wa shule (angalia Hamisha umiliki wa shule kwa usalama).", "warning": "Ni mmiliki wa shule pekee anayeweza kufanya hivi, na nyote wawili lazima mmethibitisha barua pepe zenu. Unaendelea kuwa na ruhusa ya msimamizi." },
         { "action": "Kufunga shule, tatua kila kipengele kilichoorodheshwa chini ya Kufuta shule (wanafunzi, walimu na kozi zilizo hai)." },
         { "action": "Gusa Omba kufuta, andika sababu na ugusa Tuma ombi.", "warning": "Timu ya jukwaa ikiidhinisha, shule huhifadhiwa kwenye kumbukumbu na hakuna anayeweza kuitumia. Inaweza kurejeshwa kwa siku 30; baada ya hapo shule na data yake yote hufutwa kabisa, yenyewe." },
         { "action": "Subiri timu ya jukwaa. Itawasiliana nawe ndani ya siku 1–2 za kazi kuthibitisha." }
@@ -648,6 +648,30 @@
       ],
       "problems": [
         { "q": "Nimebadilisha mawazo baada ya kuomba kufuta.", "a": "Wasiliana na timu ya jukwaa mara moja kwa barua pepe iliyo kwenye ukurasa wa Eneo la hatari. Shule iliyohifadhiwa inaweza kurejeshwa ndani ya siku zake 30 tu; baada ya hapo imepotea kabisa." }
+      ]
+    },
+    "owner-transfer-ownership": {
+      "title": "Hamisha umiliki wa shule kwa usalama",
+      "summary": "Mkabidhi mmiliki mpya shule yako kwa nenosiri lako, msimbo wa uhamisho na uthibitisho wake mwenyewe, ili mtu yeyote asiweze kuichukua kwa kikao kilichoibwa.",
+      "before": [
+        "Thibitisha barua pepe yako kwa msimbo wa tarakimu 6 (tangazo la Thibitisha barua pepe yako). Mmiliki ajaye lazima athibitishe yake pia.",
+        "Mmiliki ajaye tayari ni msimamizi au mwalimu wa shule hii."
+      ],
+      "steps": [
+        { "action": "Fungua Eneo la Hatari na ugonge Hamisha Umiliki.", "where": "Mipangilio > Eneo la Hatari" },
+        { "action": "Chagua mmiliki ajaye, weka nenosiri lako na utume ombi la uhamisho.", "tip": "Anapokea barua pepe na arifa yenye kiungo. Ombi linasubiri saa 72, na unaweza kulisitisha wakati wowote kwenye Eneo la Hatari." },
+        { "action": "Fungua kadi ya Msimbo wa uhamisho na ugonge Onyesha. Weka nenosiri lako: msimbo unaonekana kwa sekunde 60.", "where": "Mipangilio > Shule > Msimbo wa uhamisho", "warning": "Usimpe mtu yeyote msimbo huu isipokuwa mtu unayemkabidhi shule. Mpe ana kwa ana au kwa simu, kamwe si kwenye gumzo au barua pepe ambayo wengine wanaweza kusoma." },
+        { "action": "Mmiliki ajaye anafungua kiungo, anaweka nenosiri lake mwenyewe na msimbo wa uhamisho, kisha anakubali.", "tip": "Baada ya misimbo mitano isiyo sahihi ombi linasitishwa na unaarifiwa." },
+        { "action": "Ikikamilika, nyote wawili mnapokea barua pepe. Unaendelea kuwa msimamizi, na msimbo mpya wa uhamisho unatengenezwa kwa mmiliki mpya." }
+      ],
+      "done": [
+        "Eneo la Hatari linaonyesha mmiliki mpya, na umepokea barua pepe ya uthibitisho."
+      ],
+      "problems": [
+        { "q": "Nimepata barua pepe kwamba msimbo wangu wa uhamisho umetazamwa au kubadilishwa, na si mimi.", "a": "Badilisha nenosiri lako mara moja, kisha gonga Tengeneza msimbo mpya kwenye kadi ya Msimbo wa uhamisho. Msimbo wa zamani unaacha kufanya kazi papo hapo." },
+        { "q": "Inasema Thibitisha barua pepe yako kwanza.", "a": "Fungua tangazo la Thibitisha barua pepe yako, omba msimbo na uuandike. Kisha jaribu tena." },
+        { "q": "Mtu ninayemtaka hayupo kwenye orodha.", "a": "Ni wasimamizi na walimu wa sasa wa shule hii pekee wanaoweza kuchaguliwa. Badilisha nafasi yake kwenye Watumiaji kwanza." },
+        { "q": "Siwezi tena kuingia kwenye akaunti ya mmiliki.", "a": "Msimamizi mkuu wa jukwaa anaweza kuhamisha shule kwa msaada, kwa sababu iliyoandikwa. Watu wote wawili wanapokea barua pepe na hatua inarekodiwa." }
       ]
     },
     "admin-security-basics": {

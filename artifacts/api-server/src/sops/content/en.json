@@ -790,7 +790,7 @@
       "category": "security",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-19",
+      "updated": "2026-12-22",
       "title": "Transfer ownership or request school deletion",
       "summary": "Hand the school to someone else, or close it for good, without surprises.",
       "before": [
@@ -799,7 +799,7 @@
       ],
       "steps": [
         { "action": "Open Danger Zone.", "where": "Settings > Danger Zone", "link": "/dashboard/admin/danger-zone" },
-        { "action": "To hand over the school, tap Transfer Ownership, choose the new owner, type the school name to confirm and transfer.", "warning": "Only the new owner or a platform super admin can transfer it again. You keep admin access." },
+        { "action": "To hand over the school, open Transfer Ownership: choose the new owner and confirm with your password. They accept with their own password and your school's transfer code (see Transfer school ownership safely).", "warning": "Only the school's owner can do this, and both of you must have confirmed your email. You keep admin access." },
         { "action": "To close the school, resolve every item listed under School Deletion (active students, teachers, courses)." },
         { "action": "Tap Request Deletion, add a reason and Submit Request.", "warning": "If the platform team approves, the school is archived and nobody can use it. It can be restored for 30 days; after that the school and all its data are deleted permanently and automatically." },
         { "action": "Wait for the platform team. They contact you within 1–2 business days to confirm." }
@@ -811,6 +811,36 @@
         { "q": "I changed my mind after requesting deletion.", "a": "Contact the platform team at once, using the email on the Danger Zone page. An archived school can only be restored within its 30 days; after that it is gone for good." }
       ],
       "related": ["admin-multi-school", "admin-security-basics"]
+    },
+    {
+      "id": "owner-transfer-ownership",
+      "category": "security",
+      "audience": "owner",
+      "minutes": 10,
+      "updated": "2026-12-22",
+      "title": "Transfer school ownership safely",
+      "summary": "Hand your school to a new owner with your password, a transfer code and their own confirmation, so nobody can take it over with a stolen session.",
+      "before": [
+        "Confirm your email with the 6-digit code (the Confirm your email banner). The future owner must confirm theirs too.",
+        "The future owner is already an admin or teacher of this school."
+      ],
+      "steps": [
+        { "action": "Open Danger Zone and tap Transfer Ownership.", "where": "Settings > Danger Zone", "link": "/dashboard/admin/danger-zone" },
+        { "action": "Choose the future owner, enter your password and send the transfer request.", "tip": "They get an email and a notification with a link. The request waits 72 hours, and you can cancel it at any time in Danger Zone." },
+        { "action": "Open the Transfer code card and tap Reveal. Enter your password: the code shows for 60 seconds.", "where": "Settings > School > Transfer code", "link": "/dashboard/admin/settings?tab=school", "warning": "Never share this code with anyone except the person you're handing the school to. Give it in person or by phone, never in a chat or an email others can read." },
+        { "action": "The future owner opens the link, enters their own password and the transfer code, and accepts.", "tip": "After five wrong codes the request is cancelled and you are told." },
+        { "action": "When it's done, you both get an email. You stay an admin, and a new transfer code is made for the new owner." }
+      ],
+      "done": [
+        "Danger Zone shows the new owner, and you received the confirmation email."
+      ],
+      "problems": [
+        { "q": "I got an email that my transfer code was viewed or changed, and it wasn't me.", "a": "Change your password at once, then tap Make a new code on the Transfer code card. The old code stops working immediately." },
+        { "q": "It says Confirm your email first.", "a": "Open the Confirm your email banner, ask for the code and type it. Then try again." },
+        { "q": "The person I want isn't in the list.", "a": "Only current admins and teachers of this school can be chosen. Change their role in Users first." },
+        { "q": "I can no longer reach the owner's account.", "a": "A platform super admin can transfer the school for support, with a written reason. Both people are emailed and the action is recorded." }
+      ],
+      "related": ["admin-school-deletion", "admin-security-basics"]
     },
     {
       "id": "admin-security-basics",

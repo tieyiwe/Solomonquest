@@ -780,4 +780,26 @@ export const adminGuides: Guide[] = [
       { title: "Platform review", text: "The SolomonQuest team reviews it. Approved schools are archived, and can be restored until the archive expires." },
     ],
   },
+  {
+    slug: "owner-transfer-ownership",
+    title: "Transfer school ownership safely",
+    summary: "Hand your school to a new owner: your password, a transfer code you give in person, and their own password.",
+    roles: AS,
+    ownerOnly: true,
+    category: "school-setup",
+    format: "steps",
+    path: "/dashboard/admin/danger-zone",
+    where: "Settings → Danger Zone",
+    keywords: ["owner", "ownership", "transfer", "hand over", "transfer code", "new owner"],
+    steps: [
+      { title: "Confirm your email", text: "Use the Confirm your email banner first. The future owner must confirm theirs too." },
+      { title: "Send the request", text: "In Danger Zone, tap Transfer Ownership, choose an admin or teacher of your school and enter your password. They get an email with a link; it waits 72 hours." },
+      { title: "Give the transfer code", text: "In Settings → School → Transfer code, tap Reveal and enter your password. The code shows for 60 seconds.", tip: "Never share this code with anyone except the person you're handing the school to." },
+      { title: "They accept", text: "The future owner opens the link and enters their own password and the code. After five wrong codes the request is cancelled and you're told." },
+      { title: "Done", text: "You both get an email. You stay an admin, and a new transfer code is made for the new owner." },
+    ],
+    troubleshoot: [
+      { problem: "I got an email that the transfer code was viewed or changed, and it wasn't me.", fix: "Change your password, then tap Make a new code on the Transfer code card. The old code stops working at once." },
+    ],
+  },
 ];

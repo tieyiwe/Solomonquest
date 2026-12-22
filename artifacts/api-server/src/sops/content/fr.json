@@ -638,7 +638,7 @@
       ],
       "steps": [
         { "action": "Ouvrez Zone dangereuse.", "where": "Paramètres > Zone dangereuse" },
-        { "action": "Pour céder l'école, touchez Transférer la propriété, choisissez le nouveau propriétaire, tapez le nom de l'école pour confirmer et transférez.", "warning": "Seul le nouveau propriétaire ou un super administrateur de la plateforme pourra la transférer à nouveau. Vous gardez votre accès administrateur." },
+        { "action": "Pour céder l'école, ouvrez Transférer la propriété : choisissez le nouveau propriétaire et confirmez avec votre mot de passe. Il accepte avec son propre mot de passe et le code de transfert de l'école (voir Transférer la propriété de l'école en toute sécurité).", "warning": "Seul le propriétaire de l'école peut le faire, et vous devez tous deux avoir confirmé votre e-mail. Vous gardez votre accès administrateur." },
         { "action": "Pour fermer l'école, réglez chaque point listé sous Suppression de l'école (élèves, enseignants et cours actifs)." },
         { "action": "Touchez Demander la suppression, indiquez un motif et Envoyer la demande.", "warning": "Si l'équipe de la plateforme approuve, l'école est archivée et plus personne ne peut l'utiliser. Elle peut être restaurée pendant 30 jours ; ensuite, l'école et toutes ses données sont supprimées définitivement et automatiquement." },
         { "action": "Attendez l'équipe de la plateforme. Elle vous contacte sous 1 à 2 jours ouvrés pour confirmer." }
@@ -648,6 +648,30 @@
       ],
       "problems": [
         { "q": "J'ai changé d'avis après avoir demandé la suppression.", "a": "Contactez tout de suite l'équipe de la plateforme à l'adresse indiquée dans la Zone de danger. Une école archivée ne peut être restaurée que pendant ses 30 jours ; ensuite, elle est perdue pour de bon." }
+      ]
+    },
+    "owner-transfer-ownership": {
+      "title": "Transférer la propriété de l'école en toute sécurité",
+      "summary": "Confiez votre école à un nouveau propriétaire avec votre mot de passe, un code de transfert et sa propre confirmation, pour que personne ne puisse la prendre avec une session volée.",
+      "before": [
+        "Confirmez votre e-mail avec le code à 6 chiffres (le bandeau Confirmez votre e-mail). Le futur propriétaire doit aussi confirmer le sien.",
+        "Le futur propriétaire est déjà administrateur ou enseignant de cette école."
+      ],
+      "steps": [
+        { "action": "Ouvrez Zone dangereuse et touchez Transférer la propriété.", "where": "Paramètres > Zone dangereuse" },
+        { "action": "Choisissez le futur propriétaire, saisissez votre mot de passe et envoyez la demande de transfert.", "tip": "Il reçoit un e-mail et une notification avec un lien. La demande attend 72 heures, et vous pouvez l'annuler à tout moment dans Zone dangereuse." },
+        { "action": "Ouvrez la carte Code de transfert et touchez Afficher. Saisissez votre mot de passe : le code s'affiche pendant 60 secondes.", "where": "Paramètres > École > Code de transfert", "warning": "Ne communiquez jamais ce code à quelqu'un d'autre que la personne à qui vous confiez l'école. Donnez-le en personne ou par téléphone, jamais dans un chat ou un e-mail que d'autres peuvent lire." },
+        { "action": "Le futur propriétaire ouvre le lien, saisit son propre mot de passe et le code de transfert, puis accepte.", "tip": "Après cinq codes erronés, la demande est annulée et vous êtes prévenu." },
+        { "action": "Une fois terminé, vous recevez tous les deux un e-mail. Vous restez administrateur, et un nouveau code de transfert est créé pour le nouveau propriétaire." }
+      ],
+      "done": [
+        "Zone dangereuse affiche le nouveau propriétaire, et vous avez reçu l'e-mail de confirmation."
+      ],
+      "problems": [
+        { "q": "J'ai reçu un e-mail disant que mon code de transfert a été consulté ou changé, et ce n'était pas moi.", "a": "Changez immédiatement votre mot de passe, puis touchez Créer un nouveau code sur la carte Code de transfert. L'ancien code cesse de fonctionner tout de suite." },
+        { "q": "Il est écrit Confirmez d'abord votre e-mail.", "a": "Ouvrez le bandeau Confirmez votre e-mail, demandez le code et saisissez-le. Puis réessayez." },
+        { "q": "La personne voulue n'est pas dans la liste.", "a": "Seuls les administrateurs et enseignants actuels de cette école peuvent être choisis. Changez d'abord son rôle dans Utilisateurs." },
+        { "q": "Je n'ai plus accès au compte du propriétaire.", "a": "Un super administrateur de la plateforme peut transférer l'école pour l'assistance, avec un motif écrit. Les deux personnes reçoivent un e-mail et l'action est enregistrée." }
       ]
     },
     "admin-security-basics": {

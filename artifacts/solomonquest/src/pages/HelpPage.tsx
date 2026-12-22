@@ -15,6 +15,7 @@ import {
   User, Users, Wallet, X, AlertCircle, CheckCircle2,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useIsSchoolOwner } from "@/components/ownership/shared";
 import { RoleLayout } from "@/components/layout/RoleLayout";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { Input } from "@/components/ui/input";
@@ -75,6 +76,8 @@ export default function HelpPage() {
 function HelpCenter() {
   const { user } = useAuth();
   const viewer = toAudience(user?.role);
+  // Owner-only guides (handing the school over) are for this school's owner and super admins.
+  const isOwner = useIsSchoolOwner();
   const isAdmin = viewer === "admin" || viewer === "super_admin";
   const [, params] = useRoute<{ slug: string }>("/help/:slug");
   const search = useSearch();
@@ -89,10 +92,11 @@ function HelpCenter() {
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [slug]);
 
-  if (slug) return <GuideView slug={slug} viewer={viewer} from={qs.get("from")} audience={audience} />;
+  if (slug) return <GuideView slug={slug} viewer={viewer} isOwner={isOwner} from={qs.get("from")} audience={audience} />;
   return (
     <HelpHome
       viewer={viewer}
+      isOwner={isOwner}
       audience={audience}
       firstName={user?.firstName ?? null}
       onAudience={(a) => setLocation(a === viewer ? "/help" : `/help?for=${a}`)}
@@ -102,8 +106,8 @@ function HelpCenter() {
 
 // ─── Home ────────────────────────────────────────────────────────────────────
 
-function HelpHome({ viewer, audience, firstName, onAudience }: {
-  viewer: Audience; audience: Audience | "all"; firstName: string | null; onAudience: (a: Audience | "all") => void;
+function HelpHome({ viewer, isOwner, audience, firstName, onAudience }: {
+  viewer: Audience; isOwner: boolean; audience: Audience | "all"; firstName: string | null; onAudience: (a: Audience | "all") => void;
 }) {
   const [, setLocation] = useLocation();
   const [q, setQ] = useState("");
@@ -115,7 +119,7 @@ function HelpHome({ viewer, audience, firstName, onAudience }: {
     setPageMeta({ title: t("help.meta.title"), description: t("help.meta.description") });
   }, []);
 
-  const pool = useMemo(() => guidesFor(audience, viewer), [audience, viewer]);
+  const pool = useMemo(() => guidesFor(audience, viewer, isOwner), [audience, viewer, isOwner]);
   const results = useMemo(() => searchGuides(pool, q), [pool, q]);
   const popular = useMemo(() => {
     const key = audience === "all" ? viewer : audience;
@@ -325,7 +329,7 @@ function GuideCard({ g, featured, showRoles }: { g: Guide; featured?: boolean; s
 
 // ─── Guide ───────────────────────────────────────────────────────────────────
 
-function GuideView({ slug, viewer, from, audience }: { slug: string; viewer: Audience; from: string | null; audience: Audience | "all" }) {
+function GuideView({ slug, viewer, isOwner, from, audience }: { slug: string; viewer: Audience; isOwner: boolean; from: string | null; audience: Audience | "all" }) {
   const g = getGuide(slug);
   const reduced = useReducedMotion();
   const [textMode, setTextMode] = useState<boolean | null>(() => readTextPref());
@@ -347,7 +351,7 @@ function GuideView({ slug, viewer, from, audience }: { slug: string; viewer: Aud
     );
   }
 
-  if (!canView(viewer, g)) {
+  if (!canView(viewer, g, isOwner)) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <Shield className="mx-auto h-10 w-10 text-muted-foreground/60" />
@@ -362,7 +366,7 @@ function GuideView({ slug, viewer, from, audience }: { slug: string; viewer: Aud
   const showText = g.format === "steps" || (textMode ?? reduced);
   const forViewer = g.roles.includes(viewer);
   const openHref = forViewer && viewer !== "visitor" && g.path && !g.path.includes(":") ? g.path : null;
-  const related = (g.related ?? []).map(getGuide).filter((r): r is Guide => !!r && canView(viewer, r));
+  const related = (g.related ?? []).map(getGuide).filter((r): r is Guide => !!r && canView(viewer, r, isOwner));
   const cat = categoryInfo(g.category);
 
   return (

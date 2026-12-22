@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useIsSchoolOwner } from "@/components/ownership/shared";
 import { latestFeatures } from "@/lib/roleFeatures";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -95,6 +96,7 @@ type GuidesModule = typeof import("@/help/guides");
 /** Help Center guides (loaded the first time search opens) and SOP titles for staff. */
 function useHelpHits(open: boolean, role: string | null | undefined, query: string): HelpHit[] {
   const [guides, setGuides] = useState<GuidesModule | null>(null);
+  const isOwner = useIsSchoolOwner();
   useEffect(() => {
     if (!open || guides) return;
     let alive = true;
@@ -123,13 +125,13 @@ function useHelpHits(open: boolean, role: string | null | undefined, query: stri
     }
     if (guides && role) {
       const audience = (role === "super_admin" ? "super_admin" : role) as Parameters<GuidesModule["guidesFor"]>[0];
-      const pool = guides.guidesFor(audience);
+      const pool = guides.guidesFor(audience, undefined, isOwner);
       for (const g of guides.searchGuides(pool, q).slice(0, 4)) {
         out.push({ id: `guide-${g.slug}`, title: g.title, subtitle: t("search.guideLabel"), href: `/help/${g.slug}`, kind: "guide" });
       }
     }
     return out;
-  }, [query, sops, guides, role]);
+  }, [query, sops, guides, role, isOwner]);
 }
 
 /** Phone: full screen (native search); tablet/computer: the centered palette. */
