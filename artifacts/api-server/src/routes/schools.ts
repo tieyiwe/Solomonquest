@@ -6,8 +6,8 @@ import { platformStaffWith } from "../lib/platformPermissions";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
 import { invalidateCachedProfile } from "../lib/profileCache";
-import { upsertMembership } from "../lib/memberships";
-import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { schoolHeadcount, upsertMembership } from "../lib/memberships";
+import { callerHasSchoolRole, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { notifyUsers } from "../lib/notifications";
@@ -874,14 +874,9 @@ router.post(
 router.post("/schools/:id/request-deletion", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-  // Verify caller is admin of this school
-  const { data: callerProfile } = await supabaseAdmin
-    .from("profiles")
-    .select("role, school_id")
-    .eq("id", req.userId)
-    .single();
-
-  if (!callerProfile || callerProfile.role !== "admin" || callerProfile.school_id !== id) {
+  // The caller is an admin of this school, working in it (from the request,
+  // lib/tenant.ts: not the caller's profile row read again).
+  if (req.userRole === "super_admin" || !callerHasSchoolRole(req, id, ["admin"])) {
     res.status(403).json({ error: "You must be an admin of this school to request deletion." });
     return;
   }
@@ -898,28 +893,27 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
     return;
   }
 
-  // Prerequisite 1: active students
-  const { count: studentCount } = await supabaseAdmin
-    .from("profiles")
-    .select("id", { count: "exact", head: true })
-    .eq("school_id", id)
-    .eq("role", "student");
-
-  if ((studentCount ?? 0) > 0) {
+  // Prerequisites 1 and 2: no students and no teachers, by membership.
+  // Counting profiles.school_id missed everyone working in another of their
+  // schools right now, so a school that still had people could be put up for
+  // deletion.
+  let headcount: Awaited<ReturnType<typeof schoolHeadcount>>;
+  try {
+    headcount = await schoolHeadcount(id);
+  } catch {
+    tenantLookupFailed(res);
+    return;
+  }
+  const studentCount = headcount.student;
+  if (studentCount > 0) {
     res.status(400).json({
       error: `Cannot request deletion: school has ${studentCount} active students. Please unenroll all students first.`,
     });
     return;
   }
 
-  // Prerequisite 2: teachers
-  const { count: teacherCount } = await supabaseAdmin
-    .from("profiles")
-    .select("id", { count: "exact", head: true })
-    .eq("school_id", id)
-    .eq("role", "teacher");
-
-  if ((teacherCount ?? 0) > 0) {
+  const teacherCount = headcount.teacher;
+  if (teacherCount > 0) {
     res.status(400).json({
       error: `Cannot request deletion: school has ${teacherCount} teachers. Please remove all teachers first.`,
     });

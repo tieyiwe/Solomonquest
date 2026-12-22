@@ -1,0 +1,177 @@
+-- membership-lifecycle.sql
+-- Run in the Supabase SQL editor after school-memberships.sql (any time after
+-- it; member-numbers.sql does not need to be run again). Safe to run more
+-- than once.
+--
+-- ONE PERSON, SEVERAL SCHOOLS: SWITCHING AND ROLE CHANGES THAT CAN'T CROSS
+-- =========================================================================
+-- school_memberships holds the role a person has in each school.
+-- profiles.school_id / profiles.role are the school they are working in right
+-- now, and a trigger (sq_membership_from_profile) copies whatever is written
+-- to the profile into that school's membership.
+--
+-- Two things were done in two steps by the API, so they could cross:
+--
+--   * Switching school read the membership's role, then wrote it to the
+--     profile. A role change by the school's admin landing in between was
+--     written back by the switch (the trigger copied the old role into the
+--     membership): an admin demoted to teacher stayed an admin.
+--   * Changing someone's role wrote profiles.role for "the school they are
+--     working in". A switch landing in between made that the OTHER school:
+--     Alpha's admin changed the person's role in Beta.
+--
+-- Now each is one statement in the database, with the person's profile row
+-- locked first (so the two can never interleave for the same person):
+--
+--   sq_set_active_school(user, school)        the membership's role, read and
+--                                             written to the profile together
+--   sq_set_member_role(user, school, role)    the role in THAT school only:
+--                                             its membership, and the profile
+--                                             only while they work there
+--
+-- Also here (the same function is in school-memberships.sql, so re-running
+-- that file keeps it):
+--
+--   sq_membership_removed()   when someone loses the school they are working
+--     in, they are moved to an OPEN school of theirs first (before, simply the
+--     first by name, which could be a suspended one: locked out although they
+--     belong to a school that is open). And Test Mode is taken off: it sits on
+--     the account but is granted by one school, so a membership that goes
+--     away with a deleted school must not leave it switched on for the school
+--     they still belong to (the API already did this when an admin removed
+--     them; a school purge did not).
+
+-- ─── 1. Switch the active school ────────────────────────────────────────────
+-- Returns the role the person has there, or null when they are not a member
+-- (or are platform staff, who belong to no school): nothing is changed then.
+create or replace function public.sq_set_active_school(p_user uuid, p_school uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_current record;
+  v_role text;
+begin
+  if p_user is null or p_school is null then
+    return null;
+  end if;
+  -- The profile row first, always: every writer of a person's active school
+  -- and role queues here, in the same order as the profile trigger.
+  select role, school_id into v_current from public.profiles where id = p_user for update;
+  if not found or coalesce(v_current.role, '') in ('super_admin', 'platform_supervisor') then
+    return null;
+  end if;
+  select role into v_role from public.school_memberships
+   where user_id = p_user and school_id = p_school
+     for update;
+  if not found then
+    return null;
+  end if;
+  update public.profiles
+     set school_id = p_school, role = v_role
+   where id = p_user
+     and (school_id is distinct from p_school or role is distinct from v_role);
+  return v_role;
+end;
+$$;
+
+-- ─── 2. Change a role in one school ─────────────────────────────────────────
+-- Returns the role they had there before ('' when they had none recorded), or
+-- null when they are not a member of that school (or are platform staff):
+-- nothing is changed then. Their role in any other school is never touched.
+create or replace function public.sq_set_member_role(p_user uuid, p_school uuid, p_role text)
+returns text
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_current record;
+  v_old text;
+  v_member boolean;
+begin
+  if p_user is null or p_school is null then
+    return null;
+  end if;
+  if p_role is null or p_role not in ('admin', 'teacher', 'staff', 'student', 'parent') then
+    raise exception 'sq_set_member_role: "%" is not a school role', p_role;
+  end if;
+  select role, school_id into v_current from public.profiles where id = p_user for update;
+  if not found or coalesce(v_current.role, '') in ('super_admin', 'platform_supervisor') then
+    return null;
+  end if;
+  select role into v_old from public.school_memberships
+   where user_id = p_user and school_id = p_school
+     for update;
+  v_member := found;
+  if not v_member then
+    -- Working here without a membership row (older data): the profile counts.
+    if v_current.school_id is distinct from p_school then
+      return null;
+    end if;
+    v_old := v_current.role;
+    insert into public.school_memberships (user_id, school_id, role)
+    values (p_user, p_school, p_role)
+    on conflict (user_id, school_id) do update set role = excluded.role;
+  elsif v_old is distinct from p_role then
+    update public.school_memberships set role = p_role
+     where user_id = p_user and school_id = p_school;
+  end if;
+  -- Their active role too, only while this is the school they are working in.
+  update public.profiles set role = p_role
+   where id = p_user and school_id = p_school and role is distinct from p_role;
+  return coalesce(v_old, '');
+end;
+$$;
+
+-- ─── 3. Losing a membership ─────────────────────────────────────────────────
+-- (also in school-memberships.sql: keep the two the same)
+create or replace function public.sq_membership_removed()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_next record;
+begin
+  select m.school_id, m.role into v_next
+  from public.school_memberships m
+  join public.schools s on s.id = m.school_id
+  where m.user_id = old.user_id
+  -- An open school first, then a suspended one, then a deleted (archived) one.
+  order by (s.deleted_at is null) desc, (coalesce(s.is_active, true)) desc, s.name, s.id
+  limit 1;
+  if found then
+    update public.profiles
+      set school_id = v_next.school_id, role = v_next.role
+      where id = old.user_id
+        and (school_id is null or school_id = old.school_id)
+        and coalesce(role, '') not in ('super_admin', 'platform_supervisor');
+  end if;
+  -- Test Mode is granted by one school: it never outlives a membership.
+  begin
+    update public.profiles
+       set test_mode_enabled = false, test_mode_admin_access = false
+     where id = old.user_id
+       and (test_mode_enabled or test_mode_admin_access);
+  exception when undefined_column then
+    null; -- test-mode-admin-access.sql not run: nothing to take off
+  end;
+  return null;
+end;
+$$;
+
+drop trigger if exists sq_membership_removed on public.school_memberships;
+create trigger sq_membership_removed
+  after delete on public.school_memberships
+  for each row execute function public.sq_membership_removed();
+
+-- ─── 4. Grants ──────────────────────────────────────────────────────────────
+revoke execute on function public.sq_set_active_school(uuid, uuid) from public, anon, authenticated;
+revoke execute on function public.sq_set_member_role(uuid, uuid, text) from public, anon, authenticated;
+revoke execute on function public.sq_membership_removed() from public, anon, authenticated;
+grant execute on function public.sq_set_active_school(uuid, uuid) to service_role;
+grant execute on function public.sq_set_member_role(uuid, uuid, text) to service_role;

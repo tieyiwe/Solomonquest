@@ -8,7 +8,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
-import { upsertMembership } from "../lib/memberships";
+import { isMembershipRole, schoolHeadcount, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { estimateCostCents } from "../lib/usageTracking";
@@ -316,20 +316,22 @@ router.delete(
         return;
       }
 
-      const [studentsRes, teachersRes, coursesRes] = await Promise.all([
-        supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }).eq("school_id", id).eq("role", "student"),
-        supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }).eq("school_id", id).eq("role", "teacher"),
+      // People by membership (schoolHeadcount): counting profiles.school_id
+      // missed everyone working in another of their schools right now, so a
+      // school with students and teachers looked empty and was deleted for good.
+      const [headcount, coursesRes] = await Promise.all([
+        schoolHeadcount(id).catch(() => null),
         supabaseAdmin.from("courses").select("id", { count: "exact", head: true }).eq("school_id", id),
       ]);
 
       // If any count query errored, refuse to delete rather than risk deleting a non-empty school
-      if (studentsRes.error || teachersRes.error || coursesRes.error) {
+      if (!headcount || coursesRes.error) {
         res.status(500).json({ error: "Could not verify school is empty. Please try again." });
         return;
       }
 
-      const students = studentsRes.count ?? 0;
-      const teachers = teachersRes.count ?? 0;
+      const students = headcount.student;
+      const teachers = headcount.teacher;
       const courses = coursesRes.count ?? 0;
 
       if (students > 0 || teachers > 0 || courses > 0) {
@@ -748,18 +750,39 @@ router.patch(
         return;
       }
 
-      const { error: updateErr } = await supabaseAdmin
-        .from("profiles")
-        .update({ role })
-        .eq("id", id);
+      // A school role for someone who has one: changed in the school they
+      // are working in, named, in one step (sq_set_member_role). The profile's
+      // role used to be written without naming the school, so a switch at the
+      // same moment changed their role in their other school.
+      if (profile.school_id && isMembershipRole(role) && isMembershipRole(profile.role)) {
+        let was: string | null;
+        try {
+          was = await setMemberRole(id, profile.school_id as string, role);
+        } catch (err) {
+          logger.error({ err: (err as Error).message, userId: id }, "[super-admin] role change failed");
+          res.status(500).json({ error: "Could not change the role. Nothing was changed." });
+          return;
+        }
+        if (was === null) {
+          res.status(409).json({ error: "This person changed school just now. Reload and try again." });
+          return;
+        }
+        if (role === "student") await unassignFromSchoolCourses(id, profile.school_id as string);
+      } else {
+        const { error: updateErr } = await supabaseAdmin
+          .from("profiles")
+          .update({ role })
+          .eq("id", id);
 
-      if (updateErr) {
-        res.status(500).json({ error: updateErr.message });
-        return;
+        if (updateErr) {
+          logger.error({ err: updateErr.message, userId: id }, "[super-admin] role change failed");
+          res.status(500).json({ error: "Could not change the role. Nothing was changed." });
+          return;
+        }
+
+        // Keep the active school's membership in step with the new role.
+        if (profile.school_id && role !== "super_admin") await upsertMembership(id, profile.school_id as string, role);
       }
-
-      // Keep the active school's membership in step with the new role.
-      if (profile.school_id && role !== "super_admin") await upsertMembership(id, profile.school_id as string, role);
       // A supervisor moved to another role loses their platform permissions.
       if (profile.role === "platform_supervisor") {
         await supabaseAdmin.from("platform_supervisor_permissions").delete().eq("user_id", id);
@@ -1261,17 +1284,11 @@ router.post(
       const schoolCourseIds = (schoolCourseRows ?? []).map((c) => c.id as string);
 
       // Gather stats snapshot
-      const [studentsRes, teachersRes, coursesRes, enrollmentsRes] = await Promise.all([
-        supabaseAdmin
-          .from("profiles")
-          .select("id", { count: "exact", head: true })
-          .eq("school_id", request.school_id)
-          .eq("role", "student"),
-        supabaseAdmin
-          .from("profiles")
-          .select("id", { count: "exact", head: true })
-          .eq("school_id", request.school_id)
-          .eq("role", "teacher"),
+      // People by membership (also those working in another of their schools).
+      const headcount = await schoolHeadcount(request.school_id as string).catch(() => null);
+      const studentsRes = { count: headcount?.student ?? 0 };
+      const teachersRes = { count: headcount?.teacher ?? 0 };
+      const [coursesRes, enrollmentsRes] = await Promise.all([
         supabaseAdmin
           .from("courses")
           .select("id", { count: "exact", head: true })
@@ -1489,9 +1506,11 @@ router.post(
         return;
       }
 
-      const [studentsRes, teachersRes, coursesRes, enrollmentsRes] = await Promise.all([
-        supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }).eq("school_id", id).eq("role", "student"),
-        supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }).eq("school_id", id).eq("role", "teacher"),
+      // The snapshot's people by membership (also those working in another of their schools).
+      const headcount = await schoolHeadcount(id).catch(() => null);
+      const studentsRes = { count: headcount?.student ?? 0 };
+      const teachersRes = { count: headcount?.teacher ?? 0 };
+      const [coursesRes, enrollmentsRes] = await Promise.all([
         supabaseAdmin.from("courses").select("id", { count: "exact", head: true }).eq("school_id", id),
         // course_enrollments has no school_id column (it's keyed only by
         // course_id + student_id), so filtering on one made this query error

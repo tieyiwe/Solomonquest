@@ -466,6 +466,27 @@ router.post(
         await supabaseAdmin.from("school_creation_requests").update({ email_verified_at: new Date().toISOString() }).eq("id", id).is("email_verified_at", null);
       }
 
+      // Who the requester is NOW, not when they asked: someone who has since
+      // joined the platform team was made the new school's admin by the
+      // approval (their platform role overwritten), and a deleted account
+      // left a school without an owner. Platform staff belong to no school.
+      const { data: requesterNow } = await supabaseAdmin
+        .from("profiles")
+        .select("id, role")
+        .eq("id", request.requester_id as string)
+        .maybeSingle();
+      if (!requesterNow) {
+        res.status(409).json({ code: "requester_missing", error: "The account that asked for this school no longer exists. Reject the request instead." });
+        return;
+      }
+      if (requesterNow.role === "super_admin" || requesterNow.role === "platform_supervisor") {
+        res.status(409).json({
+          code: "requester_platform_staff",
+          error: "This person is now on the platform team, and platform staff don't belong to a school. Reject the request, or remove them from the platform team first.",
+        });
+        return;
+      }
+
       // Atomically claim the request (pending -> approved) BEFORE creating
       // anything. The status check above alone is check-then-act: two
       // approve calls (double-click, two super admins) both passed it and

@@ -76,4 +76,5 @@ application-form-types.sql
 email-code-limits.sql
 school-request-email-codes.sql
 chat-direct-channels.sql
+membership-lifecycle.sql
 member-numbers.sql

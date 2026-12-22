@@ -627,6 +627,16 @@ select * from (values
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='school_creation_requests' and column_name='email_verified_at')
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='email_verified_at')
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='email_verified_address')),
+  ('membership-lifecycle.sql: switching school and changing a role are one step each (sq_set_active_school, sq_set_member_role, closed to the browser); losing a membership moves to an open school and takes Test Mode off',
+    to_regprocedure('public.sq_set_active_school(uuid, uuid)') is not null
+    and to_regprocedure('public.sq_set_member_role(uuid, uuid, text)') is not null
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_set_active_school(uuid, uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_set_active_school(uuid, uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_set_member_role(uuid, uuid, text)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_set_member_role(uuid, uuid, text)'), 'execute'), false)
+    and coalesce((select prosrc like '%for update%' from pg_proc where oid = to_regprocedure('public.sq_set_active_school(uuid, uuid)')), false)
+    and coalesce((select prosrc like '%test_mode_enabled%' and prosrc like '%is_active%' from pg_proc where oid = to_regprocedure('public.sq_membership_removed()')), false)
+    and exists (select 1 from pg_trigger where tgname = 'sq_membership_removed' and tgrelid = to_regclass('public.school_memberships'))),
   ('member-numbers.sql: a member number per school (school_member_numbers, RLS on, unique ignoring T-/S-), assigned on membership, old role-change ID trigger gone, sign-up makes no ID',
     to_regclass('public.school_member_numbers') is not null
     and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.school_member_numbers')), false)
