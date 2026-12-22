@@ -328,9 +328,16 @@ export async function resolveAudience(schoolId: string, settings: DigestSettings
   const parentRows = await inChunks<Row>(Array.from(viaAudience), (part) =>
     supabaseAdmin.from("profiles").select("id, first_name, last_name, email, notification_prefs, role, is_suspended").in("id", part)
   );
+  // A parent by their role in THIS school, or on their profile (a parent of
+  // another school, or with none). The profile alone left out a parent of
+  // this school who is working in another of their schools under another
+  // role right now (a parent here, staff there).
+  const parentsHere = await schoolRolesOf(parentRows.map((p) => p.id as string), schoolId).catch(() => new Map<string, string>());
   const parents = new Map<string, ParentProfile>(
     // Not a suspended account: it is locked out of the app, so no digest by e-mail either.
-    parentRows.filter((p) => p.role === "parent" && p.is_suspended !== true).map((p) => [p.id as string, p as ParentProfile])
+    parentRows
+      .filter((p) => (p.role === "parent" || parentsHere.get(p.id as string) === "parent") && p.is_suspended !== true)
+      .map((p) => [p.id as string, p as ParentProfile])
   );
   const grouped = groupChildrenByParent(
     allLinks.filter((l) => parents.has(l.parent_id)).map((l) => ({ parentId: l.parent_id as string, studentId: l.student_id as string })),

@@ -194,6 +194,22 @@ await check("a parent removed from a school stops hearing about its students: th
   expect(one(`select count(*) from parent_student_links where parent_id = '${u("ps")}' and student_id = '${u("sA1")}'`) === "1", "ps lost the Alpha child when Beta removed them");
 });
 
+await check("parent digest: a parent of this school who is working in another of their schools under another role still gets it", async () => {
+  // ps is a parent at Alpha (child sA1) and staff at Beta, working at Beta right now.
+  expect(one(`select role from profiles where id = '${u("ps")}'`) === "staff", "ps is working as staff at Beta");
+  emails.length = 0;
+  expect((await raw("POST", "/parent-digest/send-now", "adminA", {})).status < 300, "Alpha sends its digest");
+  await ctx.settle(1500);
+  const to = emails.filter((e) => /how |comment |Alpha/.test(String(e.subject))).map((e) => JSON.stringify(e.to).toLowerCase());
+  expect(to.some((x) => x.includes("ps@x.test")), "Alpha's digest went to: " + to.join(", "));
+  expect(to.some((x) => x.includes("pa@x.test")), "control: Alpha's own parent");
+  // Beta's digest never goes to ps (their child isn't at Beta).
+  emails.length = 0;
+  await raw("POST", "/parent-digest/send-now", "adminB", {});
+  await ctx.settle(1500);
+  expect(!emails.some((e) => JSON.stringify(e.to).toLowerCase().includes("ps@x.test")), "Beta's digest reached ps");
+});
+
 await check("a suspended account is sent nothing: no chat, announcement, grade or digest e-mail, and no in-app notice", async () => {
   // susp is an admin at Alpha and a teacher at Beta, suspended by the platform; own (same staff group) is the control.
   emails.length = 0;
