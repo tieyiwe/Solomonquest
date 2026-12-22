@@ -8,7 +8,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
-import { isMembershipRole, schoolHeadcount, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
+import { isMembershipRole, memberIdsWithRole, schoolHeadcount, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { estimateCostCents } from "../lib/usageTracking";
@@ -1653,12 +1653,11 @@ router.post(
         return;
       }
 
-      const { data: admins } = await supabaseAdmin
-        .from("profiles")
-        .select("id")
-        .eq("school_id", id)
-        .in("role", ["admin", "super_admin"]);
-      const adminIds = (admins ?? []).map((p) => p.id as string);
+      // The school's admins by membership: read from profiles.school_id, the
+      // owner of two schools working in the other one that day never heard
+      // that this school's domain was approved. The notice carries the school,
+      // so its link opens there.
+      const adminIds = await memberIdsWithRole(id, "admin").catch(() => [] as string[]);
       if (adminIds.length > 0) {
         await notifyUsers({
           userIds: adminIds,
@@ -1667,6 +1666,8 @@ router.post(
           title: msg("notifications.domain_approved.title"),
           body: msg("notifications.domain_approved.body", { domain: school.custom_domain }),
           link: "/dashboard/admin/branding",
+          schoolId: id,
+          membersOnly: ["admin"],
         });
       }
 

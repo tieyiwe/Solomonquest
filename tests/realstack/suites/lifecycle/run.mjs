@@ -421,6 +421,29 @@ await check("twenty at once: accepting one invitation, switching between three s
 });
 
 
+await check("removal racing the person's own switches: they end outside the school, working in their other one, with no failed request", async () => {
+  for (let round = 0; round < 8; round++) {
+    // ss back in both schools, working in Alpha or Beta in turn.
+    sql(`insert into school_memberships (user_id, school_id, role) values ('${u("ss")}', '${u("sA")}', 'student') on conflict (user_id, school_id) do update set role = 'student';
+         update profiles set school_id='${u(round % 2 ? "sA" : "sB")}', role='${round % 2 ? "student" : "staff"}' where id='${u("ss")}';`);
+    await call("GET", "/auth/me", "ss");
+    const results = await Promise.all([
+      callOn(ctx.base, "DELETE", "/users/ss", "adminA"),
+      ...[...Array(8)].map((_, i) => callOn(ctx.base, "POST", "/me/active-school", "ss", { schoolId: i % 2 ? "sB" : "sA" })),
+    ]);
+    const [del, ...switches] = results;
+    expect(del.status === 200 && del.json?.removedFromSchoolOnly === true, `round ${round}: removal ${del.status} ${JSON.stringify(del.json)}`);
+    // A switch into Alpha either got in before the removal (200) or found the membership gone (404); never an error.
+    switches.forEach((r, i) => expect(r.status === 200 || (i % 2 === 0 && r.status === 404), `round ${round}: switch ${i} answered ${r.status} ${JSON.stringify(r.json)}`));
+    await sleep(150);
+    const p = profile("ss");
+    expect(mRole("ss", "sA") === "" && p.school === "sB" && p.role === "staff", `round ${round}: after removal ss is in ${p.school} as ${p.role}, Alpha membership "${mRole("ss", "sA")}"`);
+    const closed = await call("GET", "/courses", "ss", undefined, { "X-SQ-School": u("sA") });
+    expect(closed.status === 409, `round ${round}: a tab still showing Alpha works after removal: ${show(closed)}`);
+    invariants(`removal race ${round}`);
+  }
+});
+
 // ── 6. Ownership (the existing transfer route) ──────────────────────────────
 await check("ownership transfer: only the owner, to a staff member of that school; one owner whatever races; the other school untouched", async () => {
   const owner = (s) => fromDb(one(`select coalesce(owner_id::text,'') from schools where id='${u(s)}'`));
@@ -640,6 +663,17 @@ await check("a school is deleted, restored, then deleted for good: people who al
   invariants("purged");
 });
 
+
+await check("a platform decision about a school reaches all its admins, also the owner working in another of their schools that day", async () => {
+  // own (owner of Alpha and Gamma) works in Gamma today; mx (admin of Alpha) works in Beta.
+  await switchTo("own", "sC");
+  await switchTo("mx", "sB");
+  sql(`update schools set custom_domain='learn.alpha.test', custom_domain_status='requested' where id='${u("sA")}'`);
+  ok(await call("POST", "/super-admin/schools/sA/custom-domain/approve", "super", {}), "super approves Alpha's domain");
+  await sleep(500);
+  const got = sql(`select user_id || ':' || coalesce(school_id::text,'none') from notifications where type='domain_approved'`).trim().split("\n").filter(Boolean).map(fromDb).sort();
+  expect(got.join() === ["adminA:sA", "mx:sA", "own:sA"].join(), `told: ${got.join(", ") || "nobody"} (expected Alpha's three admins, each with Alpha on the notice)`);
+});
 
 // ── 9. The awkward accounts on the routes that list and switch schools ──────
 await check("the switch, 'Your schools', the overview and locate: only the person's own open schools, with their role and number there; nothing for platform staff, a suspended account or an account without a school", async () => {
