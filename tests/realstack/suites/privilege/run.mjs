@@ -6,7 +6,7 @@
 //     mass-assigned owner fields are ignored; a deletion request counts
 //     the school's students and teachers by membership
 //   * a demotion (school admin, bulk, platform console) takes the person off
-//     their courses; the console never leaves a school owned by a non-admin;
+//     their courses; a supervisor never takes a live school's owner off admin;
 //     a parent account is never given another role
 //   * teachers: no placing students into programs, no list of the whole
 //     school (own students only), no contact details of people they don't teach
@@ -140,18 +140,20 @@ await check("demotion: a teacher made a student or staff member is taken off thi
   expect(teacherOf("cA") === "tA", "a promoted teacher lost their course");
 });
 
-await check("demotion: the console can't leave a school owned by a non-admin (transfer first)", async () => {
-  for (const who of ["sup", "super"]) {
-    const r = await call("PATCH", "/super-admin/users/adminA/role", who, { role: "student" });
-    expect(r.status === 409 && r.json?.code === "owns_school", `${who} demoted the owner: ${show(r)}`);
-  }
-  expect(profile("adminA").startsWith("admin|"), `owner's role: ${profile("adminA")}`);
-  // Once ownership has moved, the previous owner can be given another role.
-  ok(await call("POST", "/schools/sA/transfer-ownership", "super", { newOwnerId: u("adminA2"), confirmSchoolName: "Alpha" }), "transfer");
-  ok(await call("PATCH", "/super-admin/users/adminA/role", "super", { role: "teacher" }), "demote the previous owner");
+await check("demotion: a supervisor can't take a live school's owner off admin (ownership moves first, or a super admin decides)", async () => {
+  const r = await call("PATCH", "/super-admin/users/adminA/role", "sup", { role: "student" });
+  expect(r.status === 409 && r.json?.code === "owns_school" && r.json.schools?.[0]?.name === "Alpha", `a supervisor demoted the owner: ${show(r)}`);
+  expect(profile("adminA").startsWith("admin|") && ownerOf("sA") === "adminA", `owner's role: ${profile("adminA")}`);
+  // Keeping them an admin, or another school's owner working elsewhere, isn't held back.
+  ok(await call("PATCH", "/super-admin/users/adminA/role", "sup", { role: "admin" }), "owner stays admin");
   // An owner whose school is archived (deleted) isn't held back by it.
   sql(`update schools set deleted_at = now() where id = '${u("sC")}'`);
-  ok(await call("PATCH", "/super-admin/users/ownC/role", "super", { role: "teacher" }), "owner of an archived school");
+  ok(await call("PATCH", "/super-admin/users/ownC/role", "sup", { role: "teacher" }), "owner of an archived school");
+  // Once ownership has moved, the previous owner can be given another role by the supervisor.
+  ok(await call("POST", "/schools/sA/transfer-ownership", "super", { newOwnerId: u("adminA2"), confirmSchoolName: "Alpha" }), "transfer");
+  ok(await call("PATCH", "/super-admin/users/adminA/role", "sup", { role: "teacher" }), "demote the previous owner");
+  // A super admin still can (rc F9 keeps that control).
+  ok(await call("PATCH", "/super-admin/users/adminA2/role", "super", { role: "teacher" }), "super admin on the owner");
 });
 
 await check("a parent account is never given another role (single and bulk, working here or elsewhere)", async () => {

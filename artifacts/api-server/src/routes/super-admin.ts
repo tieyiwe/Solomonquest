@@ -755,11 +755,11 @@ router.patch(
         return;
       }
 
-      // The owner of a live school stays its admin: ownership is handed over
-      // first (POST /schools/:id/transfer-ownership), as when deleting them.
-      // A demoted owner was left owning the school as a student or teacher,
-      // still able to hand it over, with no admin page to do it from.
-      if (role !== "admin" && profile.school_id) {
+      // A supervisor never takes a live school's owner off admin: ownership
+      // is handed over first (POST /schools/:id/transfer-ownership), or a
+      // super admin decides. A demoted owner is left owning the school as a
+      // student or teacher, with no admin page to hand it over from.
+      if (bySupervisor && role !== "admin" && profile.school_id) {
         const { data: owned, error: ownedErr } = await supabaseAdmin
           .from("schools")
           .select("id, name")
@@ -770,7 +770,7 @@ router.patch(
         if ((owned ?? []).length > 0) {
           res.status(409).json({
             code: "owns_school",
-            error: "This person owns the school. Transfer ownership first, then change their role.",
+            error: "This person owns the school. Ownership is transferred first, or a super admin changes their role.",
             schools: (owned ?? []).map((s) => ({ id: s.id, name: s.name })),
           });
           return;
