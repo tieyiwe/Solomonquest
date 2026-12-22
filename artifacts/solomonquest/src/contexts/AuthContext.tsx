@@ -42,7 +42,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(({ data: { session } }) => {
       // Nobody signed in on this browser (signed out, or the last session
       // expired while the app was closed): no one's unsent drafts stay.
-      if (!session) removeAllDrafts();
+      // Nor the saved logins of other accounts ("log in to another account"
+      // keeps their live sessions on this device): they were only forgotten
+      // by the Sign Out button, so after a session that expired or was ended
+      // on another device, the next person to sign in on a shared computer
+      // found them in the school switcher and could open them.
+      if (!session) {
+        removeAllDrafts();
+        clearLinkedSchools();
+      }
       setSession(session);
       setIsLoadingSession(false);
       sessionUserIdRef.current = session?.user?.id ?? null;
@@ -77,8 +85,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === "SIGNED_OUT" || !session) {
         loggedInRef.current = false;
         // Signed out here, in another tab, or the session expired / was
-        // ended elsewhere: the person's unsent drafts leave with them.
+        // ended elsewhere: the person's unsent drafts leave with them, and
+        // so do the saved logins of their other accounts.
         removeAllDrafts();
+        clearLinkedSchools();
       }
     });
 

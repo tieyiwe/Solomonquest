@@ -7,7 +7,7 @@ import { enrollStudentInCourse } from "../lib/enrollment";
 import { notifyUsers } from "../lib/notifications";
 import { has, localeForEmail, msg, recipientLocale, t } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { ensureMembership, getMembership, isMembershipRole, upsertMembership } from "../lib/memberships";
+import { ensureMembership, getMembership, isMembershipRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { schoolRoleOf } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { isHiddenProgram, PROGRAM_DELETED } from "../lib/deletedPrograms";
@@ -762,6 +762,15 @@ router.post(
       }
 
       invalidateCachedProfile(userId!);
+
+      // A teacher (or staff member) of this school who accepts a student or
+      // parent invitation to it is no longer the teacher of its courses:
+      // course access trusts the course's teacher, whatever their role, so
+      // they kept rosters and grading as a "student". The same rule as a
+      // role change or a removal (lib/memberships.ts).
+      if (current && current.role !== invitation.role && (invitation.role === "student" || invitation.role === "parent")) {
+        await unassignFromSchoolCourses(userId!, invitation.school_id);
+      }
 
       // Auto-enroll user in school's public chat channels (non-blocking)
       enrollUserInSchoolChannels(userId!, invitation.school_id, invitation.invited_by).catch((e) =>

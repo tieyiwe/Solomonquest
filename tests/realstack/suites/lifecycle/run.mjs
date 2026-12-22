@@ -459,5 +459,75 @@ await check("ownership transfer to someone working in another of their schools: 
 });
 
 
+// ── 7. Joining by invitation, as every kind of person ───────────────────────
+await check("invitations accepted by every kind of person: the invited school's role only, never another school's; owners, admins, platform staff and suspended accounts are refused", async () => {
+  const EMAIL = { own: "own@x.test", mx: "mx@x.test", ss: "ss@x.test", xT: "xt@x.test", p1: "p1@x.test", tA: "ta@x.test", s1: "s1@x.test", orphan: "orphan@x.test", susp: "susp@x.test", sup: "sup@x.test", super: "super@x.test", newbie: "newbie@x.test", adminB: "adminb@x.test", tri: "tri@x.test" };
+  sql(`insert into programs (id, school_id, name) values ('${u("sA").replace(/^.{8}/, "9109a001")}', '${u("sA")}', 'Alpha program'), ('${u("sA").replace(/^.{8}/, "9109b001")}', '${u("sB")}', 'Beta program')`);
+  const prog = { sA: u("sA").replace(/^.{8}/, "9109a001"), sB: u("sA").replace(/^.{8}/, "9109b001") };
+  const invite = async (admin, school, who, role) => {
+    const body = { email: EMAIL[who], role, ...(role === "student" ? { programId: prog[school] } : {}), ...(role === "parent" ? { studentId: school === "sA" ? "s2" : "sB1" } : {}) };
+    const inv = ok(await call("POST", "/invitations", admin, body), `${admin} invites ${who} as ${role}`, 201).invitation;
+    return one(`select token from invitations where id='${u(inv.id)}'`);
+  };
+  const others = (who, school) => one(`select coalesce(json_agg(school_id || ':' || role order by school_id), '[]') from school_memberships where user_id='${u(who)}' and school_id <> '${u(school)}'`);
+  const cases = [
+    // [who, inviting admin, school, role, expected status, what must hold]
+    ["super", "adminB", "sB", "teacher", 409], ["sup", "adminB", "sB", "teacher", 409], // platform staff never join a school
+    ["susp", "adminB", "sB", "teacher", 403], // a suspended account can do nothing
+    ["own", "adminA", "sA", "teacher", 409], ["own", "adminA", "sA", "student", 409], // the owner is not demoted by an invitation
+    ["mx", "adminA", "sA", "staff", 409], // nor any admin of that school
+    ["adminB", "adminA", "sA", "student", 200], // another school's owner joins Alpha as a student, and stays Beta's owner and admin
+    ["mx", "adminB", "sB", "staff", 200], // a teacher of Beta made staff there by Beta: Alpha's admin role untouched
+    ["ss", "adminB", "sB", "teacher", 200], ["xT", "adminB", "sB", "staff", 200],
+    ["p1", "adminB", "sB", "parent", 200], // a parent of Alpha becomes a parent in Beta too
+    ["tA", "adminB", "sB", "student", 200], ["s1", "adminB", "sB", "teacher", 200],
+    ["orphan", "adminB", "sB", "student", 200], ["newbie", "adminB", "sB", "staff", 200],
+    ["tri", "adminB", "sB", "teacher", 200], // working in Gamma, also in a suspended and an archived school
+  ];
+  for (const [who, admin, school, role, want] of cases) {
+    const token = await invite(admin, school, who, role);
+    const beforeOthers = others(who, school);
+    const beforeHere = mRole(who, school);
+    const beforeProfile = profile(who);
+    const r = await call("POST", `/invitations/accept/${token}`, who);
+    expect(r.status === want, `${who} accepting a ${role} invitation to ${school}: expected ${want}, got ${show(r)}`);
+    expect(others(who, school) === beforeOthers, `${who}: accepting an invitation to ${school} changed their other schools: ${fromDb(others(who, school))} (was ${fromDb(beforeOthers)})`);
+    if (want === 200) {
+      expect(mRole(who, school) === role && profile(who).school === school && profile(who).role === role, `${who} should now be a ${role} of ${school}: ${mRole(who, school)} ${JSON.stringify(profile(who))}`);
+      const again = await call("POST", `/invitations/accept/${token}`, who);
+      expect(again.status === 410, `${who} used the invitation twice: ${show(again)}`);
+    } else {
+      expect(mRole(who, school) === beforeHere && JSON.stringify(profile(who)) === JSON.stringify(beforeProfile), `${who} was refused but something changed: ${mRole(who, school)} ${JSON.stringify(profile(who))}`);
+    }
+    invariants(`${who} / ${role}`);
+    if (who === "adminB") await switchTo("adminB", "sB"); // back to work in Beta
+  }
+  // Still the owners they were.
+  expect(one(`select count(*) from schools where owner_id='${u("adminB")}' and id='${u("sB")}'`) === "1" && mRole("adminB", "sB") === "admin", "adminB is no longer Beta's owner and admin");
+  // Someone else's invitation can't be used, whoever tries.
+  const t2 = await invite("adminA", "sA", "newbie", "teacher");
+  for (const thief of ["s1", "tB", "adminB", "orphan", "mx"]) {
+    const r = await call("POST", `/invitations/accept/${t2}`, thief);
+    expect(r.status === 403, `${thief} used newbie's invitation: ${show(r)}`);
+  }
+});
+
+await check("a teacher who accepts a student or parent invitation to their own school stops being the teacher of its courses", async () => {
+  sql(`insert into programs (id, school_id, name) values ('${u("sA").replace(/^.{8}/, "9109a001")}', '${u("sA")}', 'Alpha program')`);
+  const inv = ok(await call("POST", "/invitations", "adminA", { email: "ta@x.test", role: "student", programId: u("sA").replace(/^.{8}/, "9109a001") }), "adminA invites tA as a student", 201).invitation;
+  ok(await call("POST", `/invitations/accept/${one(`select token from invitations where id='${u(inv.id)}'`)}`, "tA"), "tA accepts");
+  expect(mRole("tA", "sA") === "student", "tA is a student of Alpha now");
+  expect(one(`select coalesce(teacher_id::text,'') from courses where id='${u("cA")}'`) === "", "tA, now a student, is still the teacher of record of cA");
+  const g = await call("GET", "/courses/cA/students", "tA");
+  expect(g.status === 403 || g.status === 404, "tA still reads the roster as the course's teacher: " + show(g));
+  // xT (teacher of Alpha, working in Beta) invited as a parent of s2.
+  await switchTo("xT", "sB");
+  const inv2 = ok(await call("POST", "/invitations", "adminA", { email: "xt@x.test", role: "parent", studentId: "s2" }), "adminA invites xT as a parent", 201).invitation;
+  ok(await call("POST", `/invitations/accept/${one(`select token from invitations where id='${u(inv2.id)}'`)}`, "xT"), "xT accepts");
+  expect(mRole("xT", "sA") === "parent" && one(`select coalesce(teacher_id::text,'') from courses where id='${u("cAx")}'`) === "", "xT, now a parent, still teaches cAx");
+  expect(mRole("xT", "sB") === "student", "xT's Beta role changed");
+});
+
+
 const failed = ctx.finish();
 process.exit(failed ? 1 : 0);
