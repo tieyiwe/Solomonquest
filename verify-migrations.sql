@@ -627,6 +627,38 @@ select * from (values
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='school_creation_requests' and column_name='email_verified_at')
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='email_verified_at')
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='email_verified_address')),
+  ('internal-email-unique.sql: one internal address per account (duplicates suffixed, unique index on lower(internal_email)), same-name sign-ups take turns in generate_internal_email',
+    to_regclass('public.profiles_internal_email_lower_key') is not null
+    and coalesce((select indisunique from pg_index where indexrelid = to_regclass('public.profiles_internal_email_lower_key')), false)
+    and not exists (select 1 from public.profiles where internal_email is not null group by lower(internal_email) having count(*) > 1)
+    and to_regprocedure('public.generate_internal_email(text, text)') is not null
+    and coalesce((select prosrc like '%pg_advisory_xact_lock%' and prosrc like '%lower(coalesce(p_first_name%' from pg_proc where oid = to_regprocedure('public.generate_internal_email(text, text)')), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.generate_internal_email(text, text)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.generate_internal_email(text, text)'), 'execute'), false)
+    and coalesce((select prosrc like '%unique_violation%' and prosrc like '%generate_internal_email%' from pg_proc where oid = to_regprocedure('public.handle_new_user()')), false)),
+  ('ownership-transfer.sql: transfer codes (encrypted, versioned, spent_at) and pending transfers (one per school), atomic accept / wrong-code / support override, closed to the browser',
+    to_regclass('public.school_transfer_codes') is not null
+    and to_regclass('public.school_ownership_transfers') is not null
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='school_transfer_codes' and column_name='spent_at')
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='school_ownership_transfers' and column_name='wrong_attempts')
+    and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.school_transfer_codes')), false)
+    and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.school_ownership_transfers')), false)
+    and coalesce(not has_table_privilege('authenticated', to_regclass('public.school_transfer_codes'), 'select'), false)
+    and coalesce(not has_table_privilege('anon', to_regclass('public.school_transfer_codes'), 'select'), false)
+    and coalesce(not has_table_privilege('authenticated', to_regclass('public.school_ownership_transfers'), 'select'), false)
+    and coalesce(not has_table_privilege('anon', to_regclass('public.school_ownership_transfers'), 'select'), false)
+    and to_regclass('public.school_ownership_transfers_one_pending') is not null
+    and to_regclass('public.school_ownership_transfers_to_user_idx') is not null
+    and to_regprocedure('public.sq_move_school_owner(uuid, uuid)') is not null
+    and to_regprocedure('public.sq_role_in_school(uuid, uuid)') is not null
+    and to_regprocedure('public.complete_ownership_transfer(uuid, uuid, integer)') is not null
+    and to_regprocedure('public.transfer_wrong_code(uuid, uuid, integer)') is not null
+    and to_regprocedure('public.override_ownership_transfer(uuid, uuid, uuid)') is not null
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.complete_ownership_transfer(uuid, uuid, integer)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.complete_ownership_transfer(uuid, uuid, integer)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.override_ownership_transfer(uuid, uuid, uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.transfer_wrong_code(uuid, uuid, integer)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_move_school_owner(uuid, uuid)'), 'execute'), false)),
   ('member-numbers.sql: a member number per school (school_member_numbers, RLS on, unique ignoring T-/S-), assigned on membership, old role-change ID trigger gone, sign-up makes no ID',
     to_regclass('public.school_member_numbers') is not null
     and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.school_member_numbers')), false)

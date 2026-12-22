@@ -63,26 +63,36 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS avatar_url text;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS phone text;
 
 -- ─── Internal email generation ────────────────────────────────────────────────
+-- Same definition as internal-email-unique.sql (which runs later and adds the
+-- unique index): re-running this file must not bring back the old version,
+-- which let two same-name sign-ups at once take the same address and dropped
+-- upper-case letters before lower-casing ("Ada" became "da").
 CREATE OR REPLACE FUNCTION public.generate_internal_email(
   p_first_name text,
   p_last_name text
-) RETURNS text AS $$
+) RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
 DECLARE
   v_base text;
   v_candidate text;
   v_counter int := 1;
 BEGIN
-  v_base := LOWER(REGEXP_REPLACE(COALESCE(p_first_name, 'user'), '[^a-z]', '', 'g'))
-    || LOWER(LEFT(REGEXP_REPLACE(COALESCE(p_last_name, ''), '[^a-zA-Z]', '', 'g'), 1));
-  IF v_base = '' OR v_base IS NULL THEN v_base := 'user'; END IF;
+  v_base := regexp_replace(lower(coalesce(p_first_name, '')), '[^a-z]', '', 'g')
+         || left(regexp_replace(lower(coalesce(p_last_name, '')), '[^a-z]', '', 'g'), 1);
+  IF v_base IS NULL OR v_base = '' THEN v_base := 'user'; END IF;
+  v_base := left(v_base, 40);
+  PERFORM pg_advisory_xact_lock(hashtextextended('sq_internal_email:' || v_base, 0));
   v_candidate := v_base || '@solomonquest.com';
-  WHILE EXISTS (SELECT 1 FROM public.profiles WHERE internal_email = v_candidate) LOOP
+  WHILE EXISTS (SELECT 1 FROM public.profiles WHERE lower(internal_email) = v_candidate) LOOP
     v_counter := v_counter + 1;
     v_candidate := v_base || v_counter::text || '@solomonquest.com';
   END LOOP;
   RETURN v_candidate;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
 
 -- ─── New user trigger ─────────────────────────────────────────────────────────
 -- Same definition as member-numbers.sql (which runs later and is the one that

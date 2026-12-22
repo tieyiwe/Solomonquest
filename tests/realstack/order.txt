@@ -76,4 +76,6 @@ application-form-types.sql
 email-code-limits.sql
 school-request-email-codes.sql
 chat-direct-channels.sql
+internal-email-unique.sql
+ownership-transfer.sql
 member-numbers.sql
