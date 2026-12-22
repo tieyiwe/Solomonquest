@@ -373,6 +373,26 @@ await check("twenty at once: accepting one invitation, switching between three s
   expect(one(`select count(*) from school_member_numbers where user_id='${u("newbie")}'`) === "1" && /^T-AL-\d{8}$/.test(num("newbie", "sA")), "newbie's number: " + num("newbie", "sA"));
   expect(emails.filter((e) => /newbie@x\.test/i.test(JSON.stringify(e.to ?? ""))).length <= 1, "welcome e-mails: " + emails.length);
   invariants("20 accepts");
+  // Joining puts the person in the school's General chat, made on first need: ONE channel, whoever got there first.
+  await sleep(600);
+  const generals = () => one(`select count(*) from chat_channels where school_id='${u("sA")}' and type='public' and name='General'`);
+  expect(generals() === "1", `Alpha has ${generals()} "General" chat channels after twenty joins at once`);
+  // Several different people joining at the same moment (a new school's staff accepting their invitations).
+  sql(`delete from chat_channels where school_id='${u("sB")}'`);
+  const joiners = ["tA", "tA2", "s1", "s2", "s3", "p2", "orphan", "tri"];
+  const tokens = [];
+  for (const who of joiners) {
+    const i2 = ok(await call("POST", "/invitations", "adminB", { email: `${who.toLowerCase()}@x.test`, role: "teacher" }), `invite ${who}`, 201).invitation;
+    tokens.push(one(`select token from invitations where id='${u(i2.id)}'`));
+    sql(`update profiles set email='${who.toLowerCase()}@x.test' where id='${u(who)}'`);
+  }
+  const joined = await Promise.all(joiners.map((who, i) => callOn(ctx.base, "POST", `/invitations/accept/${tokens[i]}`, who)));
+  expect(joined.every((r) => r.status === 200), "joins: " + joined.map((r) => r.status).join(","));
+  await sleep(800);
+  const gB = one(`select count(*) from chat_channels where school_id='${u("sB")}' and type='public' and name='General'`);
+  expect(gB === "1", `Beta has ${gB} "General" chat channels after eight people joined at once`);
+  expect(one(`select count(*) from chat_channel_members m join chat_channels c on c.id=m.channel_id where c.school_id='${u("sB")}' and c.name='General' and m.user_id in (${joiners.map((w) => `'${u(w)}'`).join(",")})`) === String(joiners.length), "not everyone who joined is in Beta's General channel");
+  invariants("8 joins");
 
   // own (admin of Alpha and Gamma) gets a third school, then switches between the three, twenty at once, five times.
   sql(`insert into school_memberships (user_id, school_id, role) values ('${u("own")}', '${u("sB")}', 'teacher')`);

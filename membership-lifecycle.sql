@@ -40,6 +40,9 @@
 --     away with a deleted school must not leave it switched on for the school
 --     they still belong to (the API already did this when an admin removed
 --     them; a school purge did not).
+--
+--   chat_channels.school_default   one "General" chat channel per school
+--     (section 4): people joining at the same moment each made one.
 
 -- ─── 1. Switch the active school ────────────────────────────────────────────
 -- Returns the role the person has there, or null when they are not a member
@@ -169,7 +172,45 @@ create trigger sq_membership_removed
   after delete on public.school_memberships
   for each row execute function public.sq_membership_removed();
 
--- ─── 4. Grants ──────────────────────────────────────────────────────────────
+-- ─── 4. One "General" chat channel per school ───────────────────────────────
+-- Everyone who joins a school is put in its General channel, made the first
+-- time it is needed. It was "look for a public channel named General, else
+-- insert one": people joining at the same moment each made one, and once a
+-- school had two, every later join made another. The school's General is now
+-- marked, and only one channel per school may carry the mark, so a second
+-- insert collides and uses the first.
+alter table public.chat_channels add column if not exists school_default boolean not null default false;
+
+-- Existing schools: the oldest public "General" is the school's.
+update public.chat_channels c
+   set school_default = true
+  from (
+    select distinct on (school_id) id
+      from public.chat_channels
+     where type = 'public' and name = 'General' and school_id is not null
+     order by school_id, created_at nulls first, id
+  ) f
+ where c.id = f.id
+   and not exists (select 1 from public.chat_channels x where x.school_id = c.school_id and x.school_default);
+
+-- Later duplicates the race left behind, when nothing was ever written or
+-- called in them: removed. Ones with messages stay as ordinary channels.
+do $$
+begin
+  delete from public.chat_channels d
+   where d.type = 'public' and d.name = 'General' and not d.school_default and d.school_id is not null
+     and exists (select 1 from public.chat_channels k where k.school_id = d.school_id and k.school_default)
+     and not exists (select 1 from public.chat_messages m where m.channel_id = d.id)
+     and (to_regclass('public.chat_calls') is null
+          or not exists (select 1 from public.chat_calls cc where cc.channel_id = d.id));
+exception when undefined_table then
+  null;
+end $$;
+
+create unique index if not exists chat_channels_school_default_idx
+  on public.chat_channels (school_id) where school_default;
+
+-- ─── 5. Grants ──────────────────────────────────────────────────────────────
 revoke execute on function public.sq_set_active_school(uuid, uuid) from public, anon, authenticated;
 revoke execute on function public.sq_set_member_role(uuid, uuid, text) from public, anon, authenticated;
 revoke execute on function public.sq_membership_removed() from public, anon, authenticated;
