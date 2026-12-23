@@ -391,7 +391,8 @@ for (const [reader, school] of POSITIONS) {
     let calls = 0;
     const probe = async (p) => {
       calls++;
-      const r = await call("GET", p, reader);
+      const r = await ctx.sweepGet(p, reader);
+      expect(r.status !== 429, `GET ${p.split("?")[0]} refused by the request limit: not checked`);
       if (r.status >= 500) note(`5xx GET ${p} as ${reader}@${school}: ${r.status} ${r.text.slice(0, 100)}`);
       if (r.status >= 300) return;
       const found = scan(r.text, reader, school);

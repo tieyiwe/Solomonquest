@@ -72,6 +72,12 @@ export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name
     if (r.status >= 500) serverErrors.push(`${method} ${p} -> ${r.status} ${text.slice(0, 200)}`);
     return { status: r.status, json, text: fromDb(text), headers: r.headers };
   }
+  /** GET for sweeps: the per-person limit counts per token, and a token changes every second here, so a refused call is asked again. */
+  async function sweepGet(p, user) {
+    let r = await call("GET", p, user);
+    for (let i = 0; r.status === 429 && i < 3; i++) { await new Promise((res) => setTimeout(res, 1100)); ipSeq++; fromThisIp = 0; r = await call("GET", p, user); }
+    return r;
+  }
   async function callText(method, p, user) { const r = await call(method, p, user); return { status: r.status, text: r.text, type: r.headers.get("content-type") }; }
   const settle = (ms = 250) => new Promise((r) => setTimeout(r, ms));
   const results = [];
@@ -104,5 +110,5 @@ export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name
     console.log(`\n${results.length - failed}/${results.length} passed`);
     return failed;
   }
-  return { callText, call, check, expect, ok, show, seed, db, iso, DAY, settle, emails, storageLog: gw.storageLog, schemaErrors, results, G, F: G, finish, base, sql, A, createAssignment: (u, c, b) => call("POST", `/courses/${c}/assignments`, u, b) };
+  return { callText, call, sweepGet, check, expect, ok, show, seed, db, iso, DAY, settle, emails, storageLog: gw.storageLog, schemaErrors, results, G, F: G, finish, base, sql, A, createAssignment: (u, c, b) => call("POST", `/courses/${c}/assignments`, u, b) };
 }

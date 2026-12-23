@@ -285,14 +285,13 @@ await check("own account: a student or parent can't enrol themselves elsewhere, 
 // ── 3. GET sweep ─────────────────────────────────────────────────────────────
 const GET_ROUTES = routes.filter((l) => l.startsWith("GET ")).map((l) => l.slice(4));
 /**
- * A sweep makes thousands of calls. The per-address request limit (3000 a
- * minute) answers 429 past that, and a refused call has shown nothing: it must
- * never pass for "sees nothing". The harness changes address as it goes
- * (realctx.mjs); any 429 left fails the check.
+ * A sweep makes thousands of calls, and one refused by the request limit (429)
+ * has shown nothing: it must never pass for "sees nothing". The harness asks
+ * again (realctx.mjs sweepGet); any 429 left fails the check.
  */
 const refused = new Set();
 async function sweepGet(p, who) {
-  const r = await call("GET", p, who);
+  const r = await ctx.sweepGet(p, who);
   if (r.status === 429) refused.add(p.split("?")[0]);
   return r;
 }

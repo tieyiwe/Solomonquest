@@ -134,14 +134,14 @@ for (const [role, who] of Object.entries(CAST)) {
     // While on, the sweep does see these markers (so an empty result below means something).
     const seenOn = new Set();
     for (const [, p] of paths) {
-      const r = await call("GET", p, who);
+      const r = await ctx.sweepGet(p, who);
       if (r.status === 200) for (const m of r.text.match(/QX_\w+/g) ?? []) if (banned.has(m.split("_").slice(2).join("_"))) seenOn.add(m.split("_").slice(2).join("_"));
     }
     expect(seenOn.size >= (role === "staff" ? 8 : 12), `the sweep sees too little while the switches are on: ${[...seenOn]}`);
     await allOff(role);
     const leaks = [];
     for (const [label, p] of paths) {
-      const r = await call("GET", p, who);
+      const r = await ctx.sweepGet(p, who);
       if (r.status !== 200) continue;
       const bad = [...new Set((r.text.match(/QX_\w+/g) ?? []).filter((m) => banned.has(m.split("_").slice(2).join("_"))))];
       if (bad.length) leaks.push(`${label}: ${bad.slice(0, 5).join(" ")}`);
@@ -187,7 +187,7 @@ await check("staff: the API lets a staff member change exactly what is listed he
   expect(!problems.length, `${problems.length} route(s) outside the list:\n   ${problems.join("\n   ")}`);
   // And reads: no other student's records, no admin lists.
   for (const p of ["/users", "/applications?school_id=sA", "/admissions/settings", "/analytics/admin", "/activity-log", `/transcript/${u("sOther")}`, `/students/${u("sOther")}/progress-report`, `/students/${u("sOther")}/prior-grades`, `/students/${u("sOther")}/attendance`, "/accounting/summary", "/invitations", "/gradebook?course_id=cS2", "/courses/cS2/attendance/roll"]) {
-    const r = await call("GET", p, "stf");
+    const r = await ctx.sweepGet(p, "stf");
     expect(r.status !== 200 || !/QX_sOther|sother@x\.test/.test(r.text), `staff GET ${p}: ${r.status} ${r.text.slice(0, 120)}`);
   }
 });
