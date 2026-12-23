@@ -101,20 +101,28 @@ export const isPlatformOnly = (g: Pick<Guide, "roles">): boolean => g.roles.ever
 /**
  * Guides written for an audience ("all" = every guide). `viewer` is who is
  * looking: only a super admin ever gets platform-only guides (a school
- * admin's "all" and switcher used to list the console's guides too).
+ * admin's "all" and switcher used to list the console's guides too), and
+ * owner-only guides (handing the school over) go to super admins and the
+ * owner of the school the person is working in (`isOwner`), never to the
+ * school's other admins.
  */
-export function guidesFor(aud: Audience | "all", viewer: Audience = aud === "all" ? "admin" : aud): Guide[] {
+export function guidesFor(aud: Audience | "all", viewer: Audience = aud === "all" ? "admin" : aud, isOwner = false): Guide[] {
   const pool = aud === "all" ? GUIDES : GUIDES.filter((g) => g.roles.includes(aud));
-  return pool.filter((g) => viewer === "super_admin" || !isPlatformOnly(g)).map(localize);
+  return pool
+    .filter((g) => viewer === "super_admin" || !isPlatformOnly(g))
+    .filter((g) => !g.ownerOnly || viewer === "super_admin" || isOwner)
+    .map(localize);
 }
 
 /**
  * Whether a viewer may open a guide: one written for them; a school admin
  * also every guide for school roles (to help their people); only a super
- * admin the platform console's guides.
+ * admin the platform console's guides; owner-only guides the owner and
+ * super admins.
  */
-export function canView(viewer: Audience, g: Guide): boolean {
+export function canView(viewer: Audience, g: Guide, isOwner = false): boolean {
   if (viewer === "super_admin") return true;
+  if (g.ownerOnly && !isOwner) return false;
   if (viewer === "admin") return !isPlatformOnly(g);
   return g.roles.includes(viewer);
 }

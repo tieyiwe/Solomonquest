@@ -155,12 +155,13 @@ for (const [reader, school] of HOME) {
 // ── 2b. Ties that follow the person, found by the cross sweep ──────────────
 await check("an owner of two schools can't give Alpha away while working at Beta; a teacher of two schools can't delete the other school's reminder from here", async () => {
   await switchTo("own", "sB");
-  const t = await raw("POST", "/schools/sA/transfer-ownership", "own", { newOwnerId: "adminA", confirmSchoolName: "Alpha" });
-  expect(t.status === 404 && one(`select owner_id from schools where id = '${u("sA")}'`) === u("own"), "Alpha changed owner from Beta: " + t.status + " " + t.text.slice(0, 120));
+  const t = await raw("POST", "/schools/sA/ownership-transfer", "own", { newOwnerId: "adminA", password: "right-pw-123" });
+  const waiting = () => one(`select count(*) from school_ownership_transfers where school_id = '${u("sA")}' and status = 'pending'`);
+  expect([403, 404].includes(t.status) && waiting() === "0", "a transfer of Alpha was started from Beta: " + t.status + " " + t.text.slice(0, 120));
   expect(!/Alpha|QX_A_/.test(t.text), "the refusal describes Alpha: " + t.text.slice(0, 160));
   await switchTo("own", "sA");
-  const c = await raw("POST", "/schools/sA/transfer-ownership", "own", { newOwnerId: "adminA", confirmSchoolName: "Alpha" });
-  expect(c.status === 200 && one(`select owner_id from schools where id = '${u("sA")}'`) === u("adminA"), "control: from inside Alpha " + c.status + " " + c.text.slice(0, 120));
+  const c = await raw("POST", "/schools/sA/ownership-transfer", "own", { newOwnerId: "adminA", password: "right-pw-123" });
+  expect(c.status === 201 && waiting() === "1", "control: from inside Alpha " + c.status + " " + c.text.slice(0, 120));
   // mx made a reminder at Alpha (as its admin) and one at Beta (as a teacher), and is working at Alpha.
   const d = await raw("DELETE", "/reminders/rem_mx_sB", "mx");
   expect(d.status === 404 && one(`select count(*) from reminders where id = '${u("rem_mx_sB")}'`) === "1", "Beta's reminder deleted from Alpha: " + d.status);

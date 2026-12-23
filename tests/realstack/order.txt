@@ -80,4 +80,6 @@ role-permission-rls.sql
 owner-powers.sql
 membership-lifecycle.sql
 audit-log-school.sql
+internal-email-unique.sql
+ownership-transfer.sql
 member-numbers.sql

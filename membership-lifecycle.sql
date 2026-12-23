@@ -90,7 +90,12 @@ $$;
 -- Returns the role they had there before ('' when they had none recorded), or
 -- null when they are not a member of that school (or are platform staff):
 -- nothing is changed then. Their role in any other school is never touched.
-create or replace function public.sq_set_member_role(p_user uuid, p_school uuid, p_role text)
+-- p_allow_owner: only the platform console's super admin may take a live
+-- school's owner off admin. For everyone else the API checks ownership first,
+-- and it is checked again here, under the lock: someone who became the owner
+-- in between (a transfer accepted at that moment) is not demoted.
+drop function if exists public.sq_set_member_role(uuid, uuid, text);
+create or replace function public.sq_set_member_role(p_user uuid, p_school uuid, p_role text, p_allow_owner boolean default false)
 returns text
 language plpgsql
 security definer
@@ -110,6 +115,10 @@ begin
   select role, school_id into v_current from public.profiles where id = p_user for update;
   if not found or coalesce(v_current.role, '') in ('super_admin', 'platform_supervisor') then
     return null;
+  end if;
+  if p_role <> 'admin' and not coalesce(p_allow_owner, false)
+     and exists (select 1 from public.schools where id = p_school and owner_id = p_user and deleted_at is null) then
+    raise exception 'owns_school';
   end if;
   select role into v_old from public.school_memberships
    where user_id = p_user and school_id = p_school
@@ -152,6 +161,10 @@ begin
     return false;
   end if;
   perform 1 from public.profiles where id = p_user for update;
+  -- Again under the lock: the owner of a live school is never removed from it.
+  if exists (select 1 from public.schools where id = p_school and owner_id = p_user and deleted_at is null) then
+    raise exception 'owns_school';
+  end if;
   delete from public.school_memberships where user_id = p_user and school_id = p_school;
   return found;
 end;
@@ -187,6 +200,9 @@ begin
   if v_school is distinct from p_school
      or exists (select 1 from public.school_memberships where user_id = p_user and school_id <> p_school) then
     return jsonb_build_object('elsewhere', true);
+  end if;
+  if exists (select 1 from public.schools where id = p_school and owner_id = p_user and deleted_at is null) then
+    raise exception 'owns_school';
   end if;
   return public.purge_user(p_user);
 end;
@@ -296,7 +312,7 @@ end $$;
 
 -- ─── 6. Grants ──────────────────────────────────────────────────────────────
 revoke execute on function public.sq_set_active_school(uuid, uuid) from public, anon, authenticated;
-revoke execute on function public.sq_set_member_role(uuid, uuid, text) from public, anon, authenticated;
+revoke execute on function public.sq_set_member_role(uuid, uuid, text, boolean) from public, anon, authenticated;
 revoke execute on function public.sq_membership_removed() from public, anon, authenticated;
 revoke execute on function public.sq_remove_membership(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.sq_remove_membership(uuid, uuid) to service_role;
@@ -311,4 +327,4 @@ begin
   end if;
 end $$;
 grant execute on function public.sq_set_active_school(uuid, uuid) to service_role;
-grant execute on function public.sq_set_member_role(uuid, uuid, text) to service_role;
+grant execute on function public.sq_set_member_role(uuid, uuid, text, boolean) to service_role;

@@ -22,6 +22,7 @@
 //   super   super admin
 //
 //   node suites/lifecycle/run.mjs [filter]
+process.env.TRANSFER_CODE_KEY ??= "q8nY0m7T1pVb3fZ6cH2kL9sR4wX5aE1dG8jU0iO3yQk="; // test-only (lib/transferCode.ts)
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { makeCtx } from "../../realctx.mjs";
@@ -483,66 +484,52 @@ await check("removal racing the person's own switches: they end outside the scho
   }
 });
 
-// ── 6. Ownership (the existing transfer route) ──────────────────────────────
-await check("ownership transfer: only the owner, to a staff member of that school; one owner whatever races; the other school untouched", async () => {
-  const owner = (s) => fromDb(one(`select coalesce(owner_id::text,'') from schools where id='${u(s)}'`));
-  const xfer = (who, school, to, name, headers) => call("POST", `/schools/${school}/transfer-ownership`, who, { newOwnerId: to, confirmSchoolName: name }, headers);
-  // Not the owner: the second admin, a multi-school admin, a teacher, another school's owner, the supervisor, the orphan, a suspended account.
-  for (const who of ["adminA", "mx", "tA", "adminB", "sup", "orphan", "susp"]) {
-    const r = await xfer(who, "sA", who === "adminB" ? "adminB" : "adminA", "Alpha");
-    // Someone not working in Alpha isn't told it exists (404); its own people get 403.
-    expect(["adminA", "tA", "susp"].includes(who) ? r.status === 403 : [403, 404].includes(r.status), `${who} transferred Alpha: ${show(r)}`);
-    expect(owner("sA") === "own", `${who}'s refused transfer changed Alpha's owner to ${owner("sA")}`);
-  }
-  // Not to: a student, a parent, someone of another school, platform staff, an account with no school, a made-up id.
-  for (const to of ["s1", "p1", "tB", "adminB", "super", "sup", "orphan", "not-a-user"]) {
-    const r = await xfer("own", "sA", to, "Alpha");
-    expect(r.status === 400 || r.status === 404, `Alpha handed to ${to}: ${show(r)}`);
-  }
-  expect(owner("sA") === "own", "Alpha's owner changed: " + owner("sA"));
-  // The wrong name, or a tab still showing another school, changes nothing.
-  expect((await xfer("own", "sA", "adminA", "Alfa")).status === 400, "wrong name accepted");
-  const stale = await xfer("own", "sA", "adminA", "Alpha", { "X-SQ-School": u("sC") });
-  expect(stale.status === 409 && owner("sA") === "own", "stale tab: " + show(stale));
+// ── 6. Ownership moving (routes/ownership-transfer.ts; its own suite covers the rules) ──
+const PW = "right-pw-123";
+const readyToOwn = (...who) => sql(`update auth.users set encrypted_password = encode(sha256('${PW}'::bytea), 'hex') where id = '${u("super")}';
+  update profiles p set email_verified_at = now(), email_verified_address = lower(au.email) from auth.users au where au.id = p.id and p.id in (${who.map((w) => `'${u(w)}'`).join(", ")})`);
+const handOver = (school, to) => call("POST", `/schools/${school}/ownership-transfer/override`, "super", { newOwnerId: to, password: PW, reason: "lifecycle suite hand-over" });
+const ownerNow = (s) => fromDb(one(`select coalesce(owner_id::text,'') from schools where id='${u(s)}'`));
 
-  // Two transfers of Alpha at the same moment, to two different people: ONE owner, and
-  // the one who did not become owner is not left promoted to admin.
-  for (let round = 0; round < 6; round++) {
-    sql(`update schools set owner_id='${u("own")}' where id='${u("sA")}';
-         update school_memberships set role='teacher' where school_id='${u("sA")}' and user_id in ('${u("tA")}', '${u("tA2")}');
-         update profiles set role='teacher' where id in ('${u("tA")}', '${u("tA2")}');`);
-    await Promise.all(["tA", "tA2"].map((w) => call("GET", "/auth/me", w)));
-    const [a, b] = await Promise.all([
-      callOn(ctx.base, "POST", "/schools/sA/transfer-ownership", "own", { newOwnerId: "tA", confirmSchoolName: "Alpha" }),
-      callOn(ctx.base, "POST", "/schools/sA/transfer-ownership", "own", { newOwnerId: "tA2", confirmSchoolName: "Alpha" }),
-    ]);
-    const won = [a, b].filter((r) => r.status === 200).length;
-    expect(won === 1, `round ${round}: ${won} transfers of the same school succeeded at once (${a.status}, ${b.status}): the second was made by someone who no longer owned it`);
-    const now = owner("sA");
-    const loser = now === "tA" ? "tA2" : "tA";
-    expect(mRole(now, "sA") === "admin" && mRole(loser, "sA") === "teacher", `round ${round}: owner ${now} is ${mRole(now, "sA")}; ${loser}, who did not become owner, is ${mRole(loser, "sA")}`);
-    invariants(`transfer race ${round}`);
+await check("a school handed to someone at the moment another admin removes or demotes them, or they switch school: no error, and the owner is always an admin of the school", async () => {
+  readyToOwn("mx");
+  let became = 0;
+  for (let round = 0; round < 12; round++) {
+    // mx: admin of Alpha (working there), teacher of Beta. Beta goes to mx while Beta's admin acts on them.
+    sql(`update schools set owner_id='${u("adminB")}' where id='${u("sB")}';
+         insert into school_memberships (user_id, school_id, role) values ('${u("mx")}', '${u("sB")}', 'teacher') on conflict (user_id, school_id) do update set role='teacher';
+         update profiles set school_id='${u("sA")}', role='admin' where id='${u("mx")}';`);
+    await Promise.all(["mx", "adminB"].map((w) => call("GET", "/auth/me", w)));
+    const act = round % 2 ? () => call("DELETE", "/users/mx", "adminB") : () => call("PATCH", "/users/mx/role", "adminB", { role: "student" });
+    const rs = await Promise.all([handOver("sB", "mx"), act(), call("POST", "/me/active-school", "mx", { schoolId: "sB" }), act()]);
+    expect(rs[0].status === 200 || rs[0].status === 400 || rs[0].status === 409, `round ${round}: the hand-over: ${show(rs[0])}`);
+    if (ownerNow("sB") === "mx") became++;
+    invariants(`hand-over race ${round}`);
   }
-  // The former owner can't hand it over again, or take it back.
-  const again = await xfer("own", "sA", "adminA", "Alpha");
-  expect(again.status === 403, "the former owner transferred the school again: " + show(again));
-  // Gamma (own's other school) never moved, and own is still its admin and Alpha's.
-  expect(owner("sC") === "own" && mRole("own", "sC") === "admin" && mRole("own", "sA") === "admin", "own's other school changed");
+  console.log(`hand-over race: ${became} of 12 became the owner`);
+  // The same, forced: the admin's check saw a teacher, the transfer lands, then the write runs.
+  sql(`update schools set owner_id='${u("mx")}' where id='${u("sB")}';
+       insert into school_memberships (user_id, school_id, role) values ('${u("mx")}', '${u("sB")}', 'admin') on conflict (user_id, school_id) do update set role='admin';`);
+  for (const q of [`sq_remove_membership('${u("mx")}', '${u("sB")}')`, `sq_set_member_role('${u("mx")}', '${u("sB")}', 'student')`]) {
+    let refused = "";
+    try { sql(`select public.${q}`); } catch (e) { refused = String(e.stderr ?? e.message ?? e); }
+    expect(/owns_school/.test(refused), `${q.split("(")[0]} ran on the school's owner: ${refused.slice(0, 200)}`);
+  }
+  invariants("the owner after late writes");
 });
 
-await check("ownership transfer to someone working in another of their schools: promoted here only, their other school and active school untouched", async () => {
-  // mx: admin of Alpha, teacher of Beta. Beta's owner (adminB) hands Beta to mx while mx works in Alpha.
+await check("ownership moving to someone working in another of their schools: promoted here only, their other school and active school untouched", async () => {
+  readyToOwn("mx");
+  sql(`update schools set owner_id='${u("adminB")}' where id='${u("sB")}';
+       insert into school_memberships (user_id, school_id, role) values ('${u("mx")}', '${u("sB")}', 'teacher') on conflict (user_id, school_id) do update set role='teacher';
+       update profiles set school_id='${u("sA")}', role='admin' where id='${u("mx")}';`);
   const beforeA = footprint("mx", "sA");
-  const r = ok(await call("POST", "/schools/sB/transfer-ownership", "adminB", { newOwnerId: "mx", confirmSchoolName: "Beta" }), "adminB hands Beta to mx");
-  expect(r.ownerId === "mx", "owner: " + JSON.stringify(r).slice(0, 200));
+  ok(await handOver("sB", "mx"), "Beta handed to mx");
+  expect(ownerNow("sB") === "mx", "owner: " + ownerNow("sB"));
   expect(mRole("mx", "sB") === "admin" && /^BE-\d{8}$/.test(num("mx", "sB")), `mx in Beta: ${mRole("mx", "sB")} ${num("mx", "sB")}`);
   expect(footprint("mx", "sA") === beforeA && profile("mx").school === "sA" && profile("mx").role === "admin", "mx's Alpha side or active school changed");
   expect(mRole("adminB", "sB") === "admin", "the former owner lost their admin role");
   invariants("transfer to someone elsewhere");
-  await sleep(500);
-  // Both hear about it once, naming Beta.
-  const notes = sql(`select user_id, title || ' ' || body from notifications where type='ownership_transferred'`).trim().split("\n").filter(Boolean);
-  expect(notes.length === 2 && notes.every((n) => /Beta/.test(n)), "notices: " + fromDb(notes.join(" | ")));
 });
 
 

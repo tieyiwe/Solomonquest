@@ -122,4 +122,9 @@ export interface Guide {
   where?: string;
   troubleshoot?: { problem: string; fix: string }[];
   related?: string[];
+  /**
+   * Only for the owner of the school the person is working in (and super
+   * admins), like the server's "owner" SOPs: handing the school over.
+   */
+  ownerOnly?: boolean;
 }

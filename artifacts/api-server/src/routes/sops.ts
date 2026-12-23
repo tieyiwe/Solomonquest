@@ -3,8 +3,9 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { isLocale, type Locale } from "../i18n/core";
 import { schoolLocale } from "../i18n/recipients";
-import { audiencesForRole, getSop, listSops, localeFromAcceptLanguage } from "../sops";
+import { audiencesForRole, getSop, listSops, localeFromAcceptLanguage, type SopReader } from "../sops";
 import { isSchoolOwner } from "../lib/tenant";
+import { isViewOnly } from "../lib/viewSession";
 
 /**
  * SOP hub: step-by-step procedures for school staff.
@@ -14,11 +15,13 @@ import { isSchoolOwner } from "../lib/tenant";
  *                    caller's role may not read it (same answer, so an
  *                    admin-only SOP's existence isn't revealed)
  *
- * Admins and super admins read everything, except that "owner" SOPs (what
- * only the school's owner can do) go to the owner of the school the admin is
- * working in and the super admin; teachers read teacher and all-staff SOPs; staff read staff and all-staff SOPs. Students, parents and
- * accounts without a role get 403. The content is filtered here, on the
- * server: nothing admin-only is sent to anyone else.
+ * Super admins read everything; admins read every school SOP; teachers read
+ * teacher and all-staff SOPs; staff read staff and all-staff SOPs. "Owner"
+ * SOPs (handing the school over safely) are for the owner of the school the
+ * caller is working in, and super admins: other admins don't list them and
+ * get 404 by id. Students, parents and accounts without a role get 403. The
+ * content is filtered here, on the server: nothing admin-only is sent to
+ * anyone else.
  *
  * Language: ?lang=, else the caller's own language (profiles.locale), else
  * Accept-Language, else the school's default, else English. A SOP without a
@@ -53,13 +56,13 @@ async function requestLocale(req: AuthenticatedRequest): Promise<Locale> {
   }
 }
 
-/** The caller owns the school they are working in (owner-only SOPs). A failed lookup reads as "no". */
-async function callerOwnsSchool(req: AuthenticatedRequest): Promise<boolean> {
-  if (req.userRole !== "admin" || req.viewSession) return false;
+/** The owner of the school this request is about (not a read-only "View school" tab). A failed lookup reads as "no". */
+async function readerOf(req: AuthenticatedRequest): Promise<SopReader> {
+  if (!req.userId || !req.schoolId || isViewOnly(req)) return {};
   try {
-    return await isSchoolOwner(req.userId, req.schoolId);
+    return { isOwner: await isSchoolOwner(req.userId, req.schoolId) };
   } catch {
-    return false;
+    return {};
   }
 }
 
@@ -71,14 +74,14 @@ router.get("/sops", requireAuth, async (req: AuthenticatedRequest, res): Promise
   if (!audiencesForRole(req.userRole)) return forbidden(res);
   const locale = await requestLocale(req);
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ locale, sops: listSops(req.userRole, locale, await callerOwnsSchool(req)) });
+  res.json({ locale, sops: listSops(req.userRole, locale, await readerOf(req)) });
 });
 
 router.get("/sops/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   if (!audiencesForRole(req.userRole)) return forbidden(res);
   const id = String(req.params.id ?? "");
   const locale = await requestLocale(req);
-  const sop = /^[a-z0-9-]{1,80}$/.test(id) ? getSop(req.userRole, id, locale, await callerOwnsSchool(req)) : null;
+  const sop = /^[a-z0-9-]{1,80}$/.test(id) ? getSop(req.userRole, id, locale, await readerOf(req)) : null;
   res.setHeader("Cache-Control", "private, no-store");
   if (!sop) {
     res.status(404).json({ error: "SOP not found" });

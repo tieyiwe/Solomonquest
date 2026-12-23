@@ -69,7 +69,7 @@ jobs:
           - name: multi-owner
             suites: multi-owner viewonly notifications
           - name: enrollment
-            suites: standalone money settings-grading member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle
+            suites: standalone money settings-grading member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle ownership-transfer
           - name: isolation
             suites: isolation isolation-db
           - name: isolation-writes
@@ -176,7 +176,7 @@ jobs:
           npm install -g "playwright@${PLAYWRIGHT_VERSION}"
           npx -y "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium
       - name: Phone and installed-app suite
-        run: bash tests/realstack/run.sh ui
+        run: bash tests/realstack/run.sh ui ui-ownership
       - name: Logs
         if: failure()
         uses: actions/upload-artifact@v4

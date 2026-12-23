@@ -43,6 +43,7 @@ const ctx = await makeCtx({
     const q = (a) => ctx.A.toU.get(a);
     ctx.sql(`delete from school_owner_power_grants;
              update schools set owner_id = '${q("adminA")}' where id = '${q("sA")}';
+             update profiles p set email_verified_at = now(), email_verified_address = lower(au.email) from auth.users au where au.id = p.id and p.role = 'admin';
              update schools set owner_id = '${q("adminB")}' where id = '${q("sB")}';
              update schools set owner_id = '${q("ownC")}' where id = '${q("sC")}';
              update schools set enabled_features = coalesce(enabled_features, '{}'::jsonb) || '{"custom_domain": true}'::jsonb;
@@ -279,11 +280,29 @@ await check("a grant ends for good when the admin is demoted, removed, suspended
   expect(grantsOf("adC2", "sC") === "-", `after becoming platform staff: ${grantsOf("adC2", "sC")}`);
 });
 
+await check("both rules at once: payment details need the owner's say AND a confirmed email (the owner, and an admin they allowed)", async () => {
+  ok(await grant("adminA", "sA", "adminA2", "payouts"), "allow adminA2");
+  const instructions = (who, text) => call("PUT", "/accounting/payment-instructions", who, { paymentInstructions: text });
+  const zelle = (who) => call("PUT", "/accounting/zelle/settings", who, { enabled: true, recipientName: "Alpha", handle: "both@alpha.test", instructions: "" });
+  const stored = () => one(`select coalesce((select zelle_handle from school_payment_methods where school_id = '${u("sA")}'), '-')`);
+  const before = stored();
+  sql(`update profiles set email_verified_at = null, email_verified_address = null where id in ('${u("adminA")}', '${u("adminA2")}')`);
+  for (const who of ["adminA", "adminA2"]) {
+    for (const r of [await instructions(who, "QX_unconfirmed"), await zelle(who)]) expect(r.status === 403 && r.json?.code === "email_unverified", `${who} with no confirmed email: ${show(r)}`);
+  }
+  expect(stored() === before, "the Zelle recipient changed: " + stored());
+  // A confirmed email alone isn't enough: adminA3 was never allowed.
+  for (const r of [await instructions("adminA3", "QX_notallowed"), await zelle("adminA3")]) expect(r.status === 403 && r.json?.code !== "email_unverified", `adminA3 (confirmed, not allowed): ${show(r)}`);
+  sql(`update profiles p set email_verified_at = now(), email_verified_address = lower(au.email) from auth.users au where au.id = p.id and p.id in ('${u("adminA")}', '${u("adminA2")}')`);
+  for (const who of ["adminA", "adminA2"]) { ok(await instructions(who, `By ${who}`), `${who} instructions`); ok(await zelle(who), `${who} zelle`); }
+});
+
 await check("a new owner: everything the previous owner allowed ends, the previous owner is a plain admin, and a school with no owner is the super admin's only", async () => {
   for (const p of POWERS) ok(await grant("adminA", "sA", "adminA3", p), `allow ${p}`);
   ok(await grant("adminA", "sA", "adminA2", "payouts"), "allow the future owner");
-  const t = await call("POST", "/schools/sA/transfer-ownership", "adminA", { newOwnerId: u("adminA2"), confirmSchoolName: "Alpha" });
-  expect(t.status === 200, `transfer: ${show(t)}`);
+  // The database step of a transfer (suites/ownership-transfer covers the routes).
+  const moved = sql(`select public.override_ownership_transfer('${u("sA")}', '${u("adminA2")}', '${u("super")}')`);
+  expect(/"ok": ?true/.test(moved), `transfer: ${moved}`);
   expect(one(`select count(*) from school_owner_power_grants where school_id = '${u("sA")}'`) === "0", `grants after the transfer: ${grantsOf("adminA3")} / ${grantsOf("adminA2")}`);
   none(await refusedAll("adminA3", POWERS, "sA", "t3"), "the previous owner's holder");
   none(await refusedAll("adminA", POWERS, "sA", "ta"), "the previous owner");

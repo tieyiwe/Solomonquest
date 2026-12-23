@@ -49,6 +49,7 @@ const ctx = await makeCtx({
   afterSeed: () => {
     const q = (a) => ctx.A.toU.get(a);
     ctx.sql(`update schools set owner_id = '${q("adminA")}' where id = '${q("sA")}';
+             update profiles p set email_verified_at = now(), email_verified_address = lower(au.email) from auth.users au where au.id = p.id and p.role = 'admin';
              update schools set owner_id = '${q("ownC")}' where id = '${q("sC")}';
              update profiles set phone = '+15550009' where id = '${q("adminA")}';
              insert into platform_supervisor_permissions (user_id, permissions) values ('${q("sup")}', array['users.view','users.change_role','users.suspend'])
@@ -90,7 +91,7 @@ await check("owner (regression): another admin can't demote, delete, view as or 
     ["demote", await call("PATCH", "/users/adminA/role", "adminA2", { role: "teacher" })],
     ["delete", await call("DELETE", "/users/adminA", "adminA2")],
     ["view as", await call("POST", "/admin/impersonate/adminA", "adminA2", {})],
-    ["transfer", await call("POST", "/schools/sA/transfer-ownership", "adminA2", { newOwnerId: u("adminA2"), confirmSchoolName: "Alpha" })],
+    ["transfer", await call("POST", "/schools/sA/ownership-transfer", "adminA2", { newOwnerId: u("adminA2"), password: "x" })],
     ["grant super admin", await call("PATCH", "/users/tA/role", "adminA2", { role: "super_admin" })],
     ["grant supervisor", await call("PATCH", "/users/tA/role", "adminA2", { role: "platform_supervisor" })],
     ["own role", await call("PATCH", "/users/adminA2/role", "adminA2", { role: "super_admin" })],
@@ -150,7 +151,9 @@ await check("demotion: a supervisor can't take a live school's owner off admin (
   sql(`update schools set deleted_at = now() where id = '${u("sC")}'`);
   ok(await call("PATCH", "/super-admin/users/ownC/role", "sup", { role: "teacher" }), "owner of an archived school");
   // Once ownership has moved, the previous owner can be given another role by the supervisor.
-  ok(await call("POST", "/schools/sA/transfer-ownership", "super", { newOwnerId: u("adminA2"), confirmSchoolName: "Alpha" }), "transfer");
+  // (the database step of a transfer; suites/ownership-transfer covers the routes)
+  sql(`select public.override_ownership_transfer('${u("sA")}', '${u("adminA2")}', '${u("super")}')`);
+  expect(ownerOf("sA") === "adminA2", "ownership moved");
   ok(await call("PATCH", "/super-admin/users/adminA/role", "sup", { role: "teacher" }), "demote the previous owner");
   // A super admin still can (rc F9 keeps that control).
   ok(await call("PATCH", "/super-admin/users/adminA2/role", "super", { role: "teacher" }), "super admin on the owner");

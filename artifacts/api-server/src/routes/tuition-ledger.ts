@@ -6,6 +6,7 @@ import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { logger } from "../lib/logger";
 import { logPlatformAction } from "../lib/auditLog";
+import { requireConfirmedEmail } from "../lib/emailGate";
 import { requireOwnerPower } from "../lib/ownerPowers";
 import { tellOwnerPayoutChanged } from "../lib/payoutNotice";
 import { isSmtpConfigured, sendEmailStrict } from "../lib/email";
@@ -434,6 +435,8 @@ router.put("/accounting/payment-instructions", requireAuth, async (req: Authenti
   if (!requireAccountingAccess(req, res)) return;
   // How families are told to pay is where the money goes: the owner's (or an admin they allow).
   if (!(await requireOwnerPower(req, res, req.schoolId, "payouts"))) return;
+  // ...and only once the person confirmed their email, like Zelle and Stripe (lib/emailGate.ts).
+  if (!(await requireConfirmedEmail(req, res))) return;
   const raw = req.body?.paymentInstructions;
   if (raw !== null && raw !== undefined && typeof raw !== "string") {
     res.status(400).json({ error: "paymentInstructions must be text" });

@@ -509,7 +509,19 @@
     "ownership": {
       "title": "Propriedade da escola transferida",
       "body_new": "Agora você é o(a) proprietário(a) de {{school}}.",
-      "body_old": "Você transferiu a propriedade de {{school}} para {{name}}."
+      "body_old": "A propriedade de {{school}} passou para {{name}}. Você continua com acesso de administrador.",
+      "body_new_support": "Um administrador da plataforma tornou você proprietário(a) de {{school}}, para suporte. Se não esperava isso, contate a equipe da plataforma.",
+      "body_old_support": "Um administrador da plataforma entregou {{school}} a {{name}}, para suporte. Você continua com acesso de administrador. Se não esperava isso, contate a equipe da plataforma imediatamente.",
+      "code_viewed_title": "O código de transferência da sua escola foi visualizado",
+      "code_viewed_body": "{{name}} visualizou o código de transferência de {{school}}. Se não foi você, altere sua senha e gere um novo código em Configurações.",
+      "code_changed_title": "O código de transferência da sua escola foi alterado",
+      "code_changed_body": "{{name}} gerou um novo código de transferência para {{school}}. O código antigo não funciona mais. Se não foi você, altere sua senha imediatamente.",
+      "request_title": "Pediram que você assuma {{school}}",
+      "request_body": "{{name}} quer tornar você proprietário(a) de {{school}}. Abra este link e confirme com sua própria senha e o código de transferência que {{name}} lhe entregar pessoalmente. Expira em {{hours}} horas.",
+      "cancelled_title": "Transferência da escola cancelada",
+      "cancelled_body": "A transferência de {{school}} para você foi cancelada. Nada mudou.",
+      "wrong_codes_title": "Transferência da escola cancelada: códigos errados",
+      "wrong_codes_body": "{{name}} digitou um código de transferência errado {{count}} vezes, então a transferência de {{school}} foi cancelada. Se você não compartilhou o código com essa pessoa, gere um novo código em Configurações."
     },
     "payout_changed": {
       "title": "Dados de pagamento alterados em {{school}}",
@@ -741,5 +753,8 @@
       "title": "Pagamento Zelle voltou para análise: {{amount}}",
       "body": "{{school}} voltou seu pagamento Zelle de {{amount}} (código {{memo}}) para \"aguardando confirmação da escola\". Motivo: {{reason}} Você não precisa enviar novamente."
     }
+  },
+  "errors": {
+    "email_unverified": "Confirme seu e-mail primeiro. Abra o aviso \"Confirme seu e-mail\" (ou a página Confirmar e-mail) e digite o código de 6 dígitos que enviamos. Dados de recebimento e transferências da escola aguardam essa confirmação."
   }
 }

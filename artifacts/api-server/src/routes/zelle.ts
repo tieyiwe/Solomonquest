@@ -4,6 +4,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { isSmtpConfigured } from "../lib/email";
+import { requireConfirmedEmail } from "../lib/emailGate";
 import { logPlatformAction } from "../lib/auditLog";
 import { requireOwnerPower } from "../lib/ownerPowers";
 import { tellOwnerPayoutChanged } from "../lib/payoutNotice";
@@ -522,6 +523,8 @@ router.put("/accounting/zelle/settings", requireAuth, async (req: AuthenticatedR
   if (!schoolId) return;
   // Where families send money is the owner's to set (or an admin they allow).
   if (!(await requireOwnerPower(req, res, schoolId, "payouts"))) return;
+  // Where payers send money: only once the person confirmed their email (lib/emailGate.ts).
+  if (!(await requireConfirmedEmail(req, res))) return;
   const body = (req.body ?? {}) as Record<string, unknown>;
   const v = validateZelleSettings(body);
   if (!v.ok) {

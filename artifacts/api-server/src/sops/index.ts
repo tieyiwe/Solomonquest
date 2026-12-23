@@ -73,31 +73,40 @@ const TEXT: Record<Exclude<Locale, "en">, Record<string, SopText>> = {
   sw: (sw as { sops: Record<string, SopText> }).sops,
 };
 
+/** Who is reading, beyond the role: the owner of the school they're working in. */
+export interface SopReader {
+  isOwner?: boolean;
+}
+
 /**
- * Which audiences a role may read. Admins (and super admins) read every
- * school SOP; teachers read teacher + all-staff ones; staff read staff +
- * all-staff ones. "owner" SOPs (what only the school's owner can do) are for
- * the owner of the school the admin is working in, and the super admin: the
- * route says whether the caller is that owner. Anyone else (students,
- * parents, accounts without a role) reads none: null.
+ * Which audiences a role may read. Super admins read every SOP; admins read
+ * every school SOP; teachers read teacher + all-staff ones; staff read staff
+ * + all-staff ones. "owner" SOPs (handing the school over) are for the
+ * school's owner and super admins only: another admin of the school doesn't
+ * see them. Anyone else (students, parents, accounts without a role) reads
+ * none: null.
  */
-export function audiencesForRole(role: string | null | undefined, owner = false): ReadonlySet<SopAudience> | null {
+export function audiencesForRole(role: string | null | undefined, reader: SopReader = {}): ReadonlySet<SopAudience> | null {
+  const withOwner = (set: Set<SopAudience>) => {
+    if (reader.isOwner) set.add("owner");
+    return set;
+  };
   switch (role) {
     case "super_admin":
       return new Set(SOP_AUDIENCES);
     case "admin":
-      return new Set(SOP_AUDIENCES.filter((a) => a !== "owner" || owner));
+      return withOwner(new Set<SopAudience>(["admin", "teacher", "staff", "all_staff"]));
     case "teacher":
-      return new Set<SopAudience>(["teacher", "all_staff"]);
+      return withOwner(new Set<SopAudience>(["teacher", "all_staff"]));
     case "staff":
-      return new Set<SopAudience>(["staff", "all_staff"]);
+      return withOwner(new Set<SopAudience>(["staff", "all_staff"]));
     default:
       return null;
   }
 }
 
-export function canReadSop(role: string | null | undefined, sop: Pick<SopBase, "audience">, owner = false): boolean {
-  return audiencesForRole(role, owner)?.has(sop.audience) ?? false;
+export function canReadSop(role: string | null | undefined, sop: Pick<SopBase, "audience">, reader: SopReader = {}): boolean {
+  return audiencesForRole(role, reader)?.has(sop.audience) ?? false;
 }
 
 function sameShape(base: SopBase, text: SopText | undefined): text is SopText {
@@ -148,8 +157,8 @@ export interface SopSummary {
 }
 
 /** Every SOP the role may read, in the content's order. Empty for roles with no access. */
-export function listSops(role: string | null | undefined, locale: Locale, owner = false): SopSummary[] {
-  const allowed = audiencesForRole(role, owner);
+export function listSops(role: string | null | undefined, locale: Locale, reader: SopReader = {}): SopSummary[] {
+  const allowed = audiencesForRole(role, reader);
   if (!allowed) return [];
   return BASE.filter((s) => allowed.has(s.audience)).map((s) => {
     const l = localized(s, locale);
@@ -170,13 +179,13 @@ export interface SopDetail extends Omit<SopBase, "related"> {
  * route answers 404 either way, so its existence isn't revealed). Related
  * SOPs the role can't read are left out.
  */
-export function getSop(role: string | null | undefined, id: string, locale: Locale, owner = false): SopDetail | null {
+export function getSop(role: string | null | undefined, id: string, locale: Locale, reader: SopReader = {}): SopDetail | null {
   const base = BY_ID.get(id);
-  if (!base || !canReadSop(role, base, owner)) return null;
+  if (!base || !canReadSop(role, base, reader)) return null;
   const l = localized(base, locale);
   const related = base.related
     .map((rid) => BY_ID.get(rid))
-    .filter((r): r is SopBase => !!r && canReadSop(role, r, owner))
+    .filter((r): r is SopBase => !!r && canReadSop(role, r, reader))
     .map((r) => {
       const rl = localized(r, locale);
       return { id: rl.id, title: rl.title, audience: rl.audience };

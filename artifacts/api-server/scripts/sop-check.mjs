@@ -23,8 +23,9 @@ const LANGS = ["pt", "fr", "es", "sw"];
 const AUDIENCES = new Set(["admin", "teacher", "staff", "all_staff", "owner"]);
 const CATEGORIES = new Set(["setup", "people", "admissions", "finance", "academics", "teaching", "grading", "communication", "insights", "account", "security"]);
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-// Who can read each audience (admins read everything but "owner": the school's owner and the super admin only).
-const READERS = { admin: ["admin"], teacher: ["admin", "teacher"], staff: ["admin", "staff"], all_staff: ["admin", "teacher", "staff"], owner: [] };
+// Who can read each audience (admins read every school SOP; "owner" SOPs are
+// the school owner's and super admins' only; an owner reads everything an admin does).
+const READERS = { admin: ["admin", "owner"], teacher: ["admin", "owner", "teacher"], staff: ["admin", "owner", "staff"], all_staff: ["admin", "owner", "teacher", "staff"], owner: ["owner"] };
 
 let failures = 0;
 let warnings = 0;

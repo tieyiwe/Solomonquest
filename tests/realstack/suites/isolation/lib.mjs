@@ -8,10 +8,15 @@ import { tokenFor, translatePath, toDb } from "../../harness.mjs";
 import { seedObject, SCHOOL_OF, SCHOOL_NAMES, MEMBERS, NO_SCHOOL, PEOPLE, CHILDREN, memberOf, emailOf } from "./world.mjs";
 
 export const HERE = path.dirname(new URL(import.meta.url).pathname);
+process.env.TRANSFER_CODE_KEY ??= "q8nY0m7T1pVb3fZ6cH2kL9sR4wX5aE1dG8jU0iO3yQk="; // test-only (lib/transferCode.ts)
 export const ctx = await makeCtx({
   name: process.env.ISO_NAME || "isolation",
   seedObject,
-  afterSeed: () => ctx.sql(`update schools set owner_id = '${ctx.A.toU.get("own")}'`),
+  // The owner of all three schools; every admin has confirmed their email (payouts and transfers
+  // wait for it) and everyone's password is "right-pw-123".
+  afterSeed: () => ctx.sql(`update schools set owner_id = '${ctx.A.toU.get("own")}';
+    update profiles p set email_verified_at = now(), email_verified_address = lower(u.email) from auth.users u where u.id = p.id and p.role = 'admin';
+    update auth.users set encrypted_password = encode(sha256('right-pw-123'::bytea), 'hex');`),
 });
 export const { call, check, expect, ok, show, sql, A, emails } = ctx;
 export const mod = await import(process.env.APP_OUT || path.join(HERE, "../../out/app.mjs"));

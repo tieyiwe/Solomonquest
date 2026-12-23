@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ConfirmEmailNotice, isEmailUnverified } from "@/components/account/ConfirmEmailNotice";
 import { OwnerPowerGate } from "@/components/ownerPowers/ownerPowers";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,8 @@ export function PaymentInstructionsCard() {
   const [online, setOnline] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // Where families send money waits for a confirmed email (api-server lib/emailGate.ts).
+  const [needsEmail, setNeedsEmail] = useState(false);
 
   useEffect(() => {
     apiJson<{ paymentInstructions: string; onlinePayments: boolean }>("/api/accounting/payment-instructions")
@@ -38,11 +41,13 @@ export function PaymentInstructionsCard() {
         method: "PUT",
         body: JSON.stringify({ paymentInstructions: value }),
       });
+      setNeedsEmail(false);
       setSaved(d.paymentInstructions);
       setValue(d.paymentInstructions);
       toast.success(t("accounting.instructions.saved"));
     } catch (e: any) {
-      toast.error(e.message || t("accounting.instructions.saveFailed"));
+      if (isEmailUnverified(e)) setNeedsEmail(true);
+      else toast.error(e.message || t("accounting.instructions.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -76,6 +81,7 @@ export function PaymentInstructionsCard() {
                 {saving && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}{t("common.save")}
               </Button>
             </div>
+            {needsEmail && <ConfirmEmailNotice />}
           </OwnerPowerGate>
         )}
       </CardContent>

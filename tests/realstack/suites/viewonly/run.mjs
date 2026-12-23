@@ -131,7 +131,7 @@ function fillGet(line, c) {
   }).replace(/:(\w+)/g, "00000000-0000-4000-8000-000000000778");
 }
 
-const BETA = /SECRETB|Beta Course|sb1@x\.test|adminB@x\.test|tB@x\.test|"Bea"|"Bo"|4242/;
+const BETA = /SECRETB|Beta Course|sb1@x\.test|adminB@x\.test|tB@x\.test|"Bea"|"Bo"|(?<![0-9])4242(?![0-9])/; // 4242 alone: member numbers are 8 random digits and can contain it
 // JSON keys that would hand out a credential (a join link, a session, a secret).
 const CREDENTIAL_KEY = /token|secret|password|otp|api_?key|hashed/i;
 function credentials(json, at = "") {

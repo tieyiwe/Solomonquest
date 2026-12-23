@@ -978,7 +978,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
 
     // The school owner keeps their admin role: another admin demoting them
     // would take the school over without the owner's consent (ownership is
-    // only ever handed over by the owner, POST /schools/:id/transfer-ownership).
+    // only ever handed over by the owner, routes/ownership-transfer.ts).
     const { data: school } = await supabaseAdmin.from("schools").select("owner_id").eq("id", req.schoolId ?? "").maybeSingle();
     if (school?.owner_id && school.owner_id === id) {
       res.status(403).json({ error: "The school owner's role can't be changed. The owner can transfer ownership first.", code: "owner_role" });
@@ -1043,7 +1043,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
   const { data: before } = await supabaseAdmin.from("profiles").select("role, school_id").eq("id", id).maybeSingle();
   if (before?.school_id && isMembershipRole(role) && isMembershipRole(before.role)) {
     try {
-      const was = await setMemberRole(id, before.school_id as string, role);
+      const was = await setMemberRole(id, before.school_id as string, role, { allowOwner: true });
       if (was === null) {
         res.status(409).json({ error: "This person changed school just now. Reload and try again." });
         return;

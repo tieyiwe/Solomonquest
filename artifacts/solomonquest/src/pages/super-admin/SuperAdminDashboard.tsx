@@ -61,10 +61,12 @@ import {
   ScanEye,
   ShieldCheck,
   Loader2,
+  KeyRound,
 } from "lucide-react";
 import { getLocale, hasKey, t } from "@/i18n";
 import { formatDate, formatDateTime, formatMoneyCents, formatNumber, formatTime } from "@/i18n/format";
 import { tRich } from "@/components/common/RichText";
+import { SupportOwnershipDialog } from "@/components/ownership/SupportOwnershipDialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { getGetMeQueryKey } from "@workspace/api-client-react";
 import { queryClient } from "@/App";
@@ -350,6 +352,8 @@ const ACTION_COLORS: Record<string, string> = {
 };
 
 export default function SuperAdminDashboard() {
+  // Ownership and transfer code (super admins, for support): components/ownership.
+  const [ownershipDialog, setOwnershipDialog] = useState<{ id: string; name: string } | null>(null);
   const { signOut, user } = useAuth();
   // Super admins can do everything; a platform supervisor only what a super
   // admin granted (the server enforces it; this hides what wouldn't work).
@@ -1610,6 +1614,12 @@ export default function SuperAdminDashboard() {
                                     {school.status === "active" ? t("superAdmin.deactivate") : t("superAdmin.activate")}
                                   </DropdownMenuItem>
                                   )}
+                                  {isSuper && (
+                                  <DropdownMenuItem onSelect={() => setOwnershipDialog({ id: school.id, name: school.name })} data-testid={`school-ownership-${school.id}`}>
+                                    <KeyRound size={14} className="mr-2" />
+                                    {t("ownership.support.menu")}
+                                  </DropdownMenuItem>
+                                  )}
                                   {(isSuper || can("schools.archive")) && <DropdownMenuSeparator />}
                                   {/* Permanent delete is super admin only; archiving can be granted. */}
                                   {!isSuper && !can("schools.archive") ? null : school.students === 0 && school.teachers === 0 && school.courses === 0 && isSuper ? (
@@ -2792,6 +2802,8 @@ export default function SuperAdminDashboard() {
       </Dialog>
 
       {/* Feature Flags */}
+      <SupportOwnershipDialog school={ownershipDialog} onClose={() => setOwnershipDialog(null)} />
+
       <Dialog open={!!featureFlagsDialog} onOpenChange={() => setFeatureFlagsDialog(null)}>
         <DialogContent className="bg-card border-border text-foreground">
           <DialogHeader>

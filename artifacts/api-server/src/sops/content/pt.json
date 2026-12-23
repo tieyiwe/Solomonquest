@@ -641,7 +641,7 @@
       ],
       "steps": [
         { "action": "Abra Zona de perigo.", "where": "Configurações > Zona de perigo" },
-        { "action": "Para passar a escola adiante, toque em Transferir propriedade, escolha o novo proprietário, digite o nome da escola para confirmar e transfira.", "warning": "Só o novo proprietário ou um superadministrador da plataforma pode transferir de novo. Você continua como administrador." },
+        { "action": "Para entregar a escola, abra Transferir propriedade: escolha o novo proprietário e confirme com sua senha. Ele aceita com a própria senha e o código de transferência da escola (veja Transferir a propriedade da escola com segurança).", "warning": "Só o proprietário da escola pode fazer isso, e vocês dois precisam ter confirmado o e-mail. Você continua com acesso de administrador." },
         { "action": "Para encerrar a escola, resolva todos os itens listados em Exclusão da escola (alunos, professores e cursos ativos)." },
         { "action": "Toque em Solicitar exclusão, informe o motivo e toque em Enviar solicitação.", "warning": "Se a equipe da plataforma aprovar, a escola é arquivada e ninguém pode usá-la. Ela pode ser restaurada por 30 dias; depois disso, a escola e todos os seus dados são excluídos para sempre, automaticamente." },
         { "action": "Aguarde a equipe da plataforma. Ela entra em contato em 1 a 2 dias úteis para confirmar." }
@@ -652,6 +652,30 @@
       "problems": [
         { "q": "Mudei de ideia depois de pedir a exclusão.", "a": "Fale com a equipe da plataforma imediatamente, pelo e-mail que aparece na Zona de perigo. Uma escola arquivada só pode ser restaurada dentro dos seus 30 dias; depois disso, ela some para sempre." },
         { "q": "Aparece que só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.", "a": "Só o proprietário da escola, ou um administrador autorizado por ele, pode pedir a exclusão da escola. Só o proprietário pode transferir a propriedade." }
+      ]
+    },
+    "owner-transfer-ownership": {
+      "title": "Transferir a propriedade da escola com segurança",
+      "summary": "Entregue sua escola a um novo proprietário com sua senha, um código de transferência e a confirmação dele, para que ninguém a tome com uma sessão roubada.",
+      "before": [
+        "Confirme seu e-mail com o código de 6 dígitos (o aviso Confirme seu e-mail). O futuro proprietário também precisa confirmar o dele.",
+        "O futuro proprietário já é administrador ou professor desta escola."
+      ],
+      "steps": [
+        { "action": "Abra a Zona de perigo e toque em Transferir propriedade.", "where": "Configurações > Zona de perigo" },
+        { "action": "Escolha o futuro proprietário, digite sua senha e envie o pedido de transferência.", "tip": "Ele recebe um e-mail e uma notificação com um link. O pedido espera 72 horas, e você pode cancelá-lo a qualquer momento na Zona de perigo." },
+        { "action": "Abra o cartão Código de transferência e toque em Mostrar. Digite sua senha: o código aparece por 60 segundos.", "where": "Configurações > Escola > Código de transferência", "warning": "Nunca compartilhe este código com ninguém além da pessoa a quem você está entregando a escola. Entregue pessoalmente ou por telefone, nunca em um chat ou e-mail que outros possam ler." },
+        { "action": "O futuro proprietário abre o link, digita a própria senha e o código de transferência, e aceita.", "tip": "Após cinco códigos errados o pedido é cancelado e você é avisado." },
+        { "action": "Quando terminar, vocês dois recebem um e-mail. Você continua administrador, e um novo código de transferência é criado para o novo proprietário." }
+      ],
+      "done": [
+        "A Zona de perigo mostra o novo proprietário, e você recebeu o e-mail de confirmação."
+      ],
+      "problems": [
+        { "q": "Recebi um e-mail dizendo que meu código de transferência foi visualizado ou alterado, e não fui eu.", "a": "Altere sua senha imediatamente e depois toque em Gerar novo código no cartão Código de transferência. O código antigo para de funcionar na hora." },
+        { "q": "Aparece Confirme seu e-mail primeiro.", "a": "Abra o aviso Confirme seu e-mail, peça o código e digite-o. Depois tente de novo." },
+        { "q": "A pessoa que eu quero não está na lista.", "a": "Só administradores e professores atuais desta escola podem ser escolhidos. Altere o papel dela em Usuários primeiro." },
+        { "q": "Não consigo mais acessar a conta do proprietário.", "a": "Um superadministrador da plataforma pode transferir a escola como suporte, com um motivo por escrito. As duas pessoas recebem e-mail e a ação fica registrada." }
       ]
     },
     "admin-security-basics": {

@@ -758,7 +758,7 @@ router.patch(
       }
 
       // A supervisor never takes a live school's owner off admin: ownership
-      // is handed over first (POST /schools/:id/transfer-ownership), or a
+      // is handed over first (routes/ownership-transfer.ts), or a
       // super admin decides. A demoted owner is left owning the school as a
       // student or teacher, with no admin page to hand it over from.
       if (bySupervisor && role !== "admin" && profile.school_id) {
@@ -786,7 +786,7 @@ router.patch(
       if (profile.school_id && isMembershipRole(role) && isMembershipRole(profile.role)) {
         let was: string | null;
         try {
-          was = await setMemberRole(id, profile.school_id as string, role);
+          was = await setMemberRole(id, profile.school_id as string, role, { allowOwner: !bySupervisor });
         } catch (err) {
           logger.error({ err: (err as Error).message, userId: id }, "[super-admin] role change failed");
           res.status(500).json({ error: "Could not change the role. Nothing was changed." });

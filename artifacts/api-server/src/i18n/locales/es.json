@@ -509,7 +509,19 @@
     "ownership": {
       "title": "Se transfirió la propiedad de la escuela",
       "body_new": "Ahora es propietaria/o de {{school}}.",
-      "body_old": "Transfirió la propiedad de {{school}} a {{name}}."
+      "body_old": "La propiedad de {{school}} pasó a {{name}}. Conserva su acceso de administrador.",
+      "body_new_support": "Un administrador de la plataforma le hizo propietaria/o de {{school}}, como soporte. Si no lo esperaba, contacte al equipo de la plataforma.",
+      "body_old_support": "Un administrador de la plataforma entregó {{school}} a {{name}}, como soporte. Conserva su acceso de administrador. Si no lo esperaba, contacte de inmediato al equipo de la plataforma.",
+      "code_viewed_title": "Se vio el código de transferencia de su escuela",
+      "code_viewed_body": "{{name}} vio el código de transferencia de {{school}}. Si no fue usted, cambie su contraseña y cree un código nuevo en Configuración.",
+      "code_changed_title": "Se cambió el código de transferencia de su escuela",
+      "code_changed_body": "{{name}} creó un código de transferencia nuevo para {{school}}. El código anterior ya no funciona. Si no fue usted, cambie su contraseña de inmediato.",
+      "request_title": "Le piden que asuma {{school}}",
+      "request_body": "{{name}} quiere hacerle propietaria/o de {{school}}. Abra este enlace y confirme con su propia contraseña y el código de transferencia que {{name}} le entregue en persona. Vence en {{hours}} horas.",
+      "cancelled_title": "Transferencia de la escuela cancelada",
+      "cancelled_body": "Se canceló la transferencia de {{school}} a usted. No cambió nada.",
+      "wrong_codes_title": "Transferencia de la escuela cancelada: códigos incorrectos",
+      "wrong_codes_body": "{{name}} escribió un código de transferencia incorrecto {{count}} veces, así que se canceló la transferencia de {{school}}. Si no le dio el código, cree un código nuevo en Configuración."
     },
     "payout_changed": {
       "title": "Datos de pago modificados en {{school}}",
@@ -741,5 +753,8 @@
       "title": "Pago Zelle de nuevo en revisión: {{amount}}",
       "body": "{{school}} volvió a poner tu pago Zelle de {{amount}} (código {{memo}}) en \"esperando la confirmación de la escuela\". Motivo: {{reason}} No necesitas enviarlo de nuevo."
     }
+  },
+  "errors": {
+    "email_unverified": "Primero confirme su correo. Abra el aviso \"Confirme su correo\" (o la página Confirmar correo) y escriba el código de 6 dígitos que le enviamos. Los datos de cobro y las transferencias de escuela esperan esta confirmación."
   }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { OwnerOnlyNote, useOwnerPowers } from "@/components/ownerPowers/ownerPowers";
+import { ConfirmEmailNotice, isEmailUnverified } from "@/components/account/ConfirmEmailNotice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -50,6 +51,8 @@ export function ZelleSetupCard() {
   const [uploading, setUploading] = useState(false);
   const [touched, setTouched] = useState(false);
   const [pendingAsk, setPendingAsk] = useState<number | null>(null);
+  // Changing where payers send money waits for a confirmed email (api-server lib/emailGate.ts).
+  const [needsEmail, setNeedsEmail] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   // Where families send money is the owner's to set (or an admin they allow).
@@ -98,6 +101,7 @@ export function ZelleSetupCard() {
     } catch (e: any) {
       const body = e?.body as { code?: string; pendingCount?: number } | undefined;
       if (body?.code === "pending_reports") setPendingAsk(body.pendingCount ?? 1);
+      else if (isEmailUnverified(e)) setNeedsEmail(true);
       else toast.error(e?.message || t("zelle.setup.saveFailed"));
     } finally {
       setSaving(false);
@@ -255,6 +259,7 @@ export function ZelleSetupCard() {
         </div>
       </div>
 
+      {needsEmail && <ConfirmEmailNotice className="mx-5 mb-5 sm:mx-6" />}
       <AlertDialog open={pendingAsk !== null} onOpenChange={(o) => !o && setPendingAsk(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
