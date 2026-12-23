@@ -611,6 +611,12 @@ await check("a teacher of record who is one of the school's admins gets links an
   await until(() => rowsOfType("course_assigned").some((r) => r.user === "mAdm"), "handed-over notice");
   const handed = rowsOfType("course_assigned").find((r) => r.user === "mAdm");
   expect(handed.link === `/dashboard/admin/courses/${u("cA2")}/modules`, `handed-over link: ${handed.link}`);
+  // A reminder about the course to its teacher.
+  ok(await call("POST", "/reminders", "adminA", { target_role: "teacher", course_id: u("cA"), message: "Close the roll", send_at: new Date(Date.now() + 60_000).toISOString() }), "schedule a course reminder");
+  sql(`update reminders set send_at = now() - interval '1 minute' where sent = false`);
+  ok(await cron(), "scheduled run");
+  await until(() => rowsOfType("reminder").some((r) => r.user === "mAdm"), "course reminder");
+  expect(rowsOfType("reminder").find((r) => r.user === "mAdm").link === `/dashboard/admin/courses/${u("cA")}/modules`, `the reminder opens ${rowsOfType("reminder").find((r) => r.user === "mAdm").link}`);
   // An attendance alert about their course.
   const day = new Date().toISOString().slice(0, 10);
   const roll = await call("PUT", "/courses/cA/attendance/roll", "adminA", { date: day, entries: [{ studentId: u("s1"), status: "absent" }] });

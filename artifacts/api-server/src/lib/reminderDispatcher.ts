@@ -2,6 +2,7 @@ import { supabaseAdmin } from "./supabase";
 import { memberIdsWithRole } from "./memberships";
 import { logger } from "./logger";
 import { notifyUsers } from "./notifications";
+import { teacherOfRecordLink } from "./staffLinks";
 import { msg } from "../i18n";
 
 /**
@@ -82,7 +83,11 @@ export async function dispatchDueReminders(): Promise<number> {
           r.type === "teacher_to_student" && r.course_id
             ? `/dashboard/student/courses/${r.course_id}`
             : r.course_id
-            ? `/dashboard/teacher/courses/${r.course_id}`
+            ? // About one course: its teacher alone, who can be one of the school's admins.
+              await teacherOfRecordLink(userIds[0], r.school_id as string | null, {
+                teacher: `/dashboard/teacher/courses/${r.course_id}`,
+                admin: `/dashboard/admin/courses/${r.course_id}/modules`,
+              })
             : undefined,
         // Only people who still belong to the reminder's school.
         schoolId: (r.school_id as string | null) ?? null,

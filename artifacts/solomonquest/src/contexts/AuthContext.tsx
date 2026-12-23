@@ -61,7 +61,12 @@ function forgetStoredSession(): void {
 function sessionKeptForRetry(): boolean {
   try {
     const key = (supabase.auth as unknown as { storageKey?: string }).storageKey;
-    return !!key && !!localStorage.getItem(key);
+    // Only a session that can still be renewed. A saved login cut off halfway
+    // (a full disk, a crash) is never removed by the auth client: counted as
+    // "waiting", the person was shown "You're offline" for good.
+    const stored = key ? localStorage.getItem(key) : null;
+    const parsed = stored ? (JSON.parse(stored) as { refresh_token?: unknown } | null) : null;
+    return typeof parsed?.refresh_token === "string" && parsed.refresh_token !== "";
   } catch {
     return false;
   }

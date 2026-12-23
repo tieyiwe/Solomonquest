@@ -460,6 +460,21 @@ export async function journeys(env) {
     await c2.close();
   });
 
+  await jcheck("a damaged saved login (cut off, empty, no way to renew it) opens the sign-in page, never an endless \"You're offline\"", async () => {
+    for (const bad of ['{"access_token":"ey', "null", "{}", '{"access_token":"a.b.c","expires_at":1}']) {
+      const c = await newContext("iPhone 13");
+      const page = await newPage(c);
+      await page.goto(BASE + "/auth/login", { waitUntil: "load" });
+      await page.evaluate(([key, v]) => localStorage.setItem(key, v), [env.SB_KEY, bad]);
+      await page.goto(BASE + "/dashboard/student", { waitUntil: "load" });
+      await page.waitForFunction(() => location.pathname.startsWith("/auth/login"), null, { timeout: 15000 }).catch(() => {});
+      const now = await page.evaluate(() => ({ path: location.pathname, waiting: !!document.querySelector('[data-testid="waiting-for-network"]') }));
+      expect(now.path.startsWith("/auth/login") && !now.waiting, `${bad}: on ${now.path}${now.waiting ? " (You're offline)" : ""}`);
+      c.__problems.length = 0;
+      await c.close();
+    }
+  });
+
   // ── 3. Two tabs, two devices ────────────────────────────────────────────────
   await jcheck("two tabs and two devices: a tab left on the previous school is refused (X-SQ-School), says so and starts over in the active school; a save typed in it changes neither school and never says Saved", async () => {
     const fingerprint = () => sql(`select string_agg(name || ':' || md5(to_jsonb(s)::text), ' ' order by name) from schools s`).trim();
