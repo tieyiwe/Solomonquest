@@ -191,6 +191,19 @@ async function openAs(alias, p, dev, lang, { clock = false } = {}) {
   await page.evaluate(() => document.querySelector("[data-testid=dock-tab]")?.setAttribute("aria-hidden", "true"));
   return { c, page };
 }
+/** Types into the code card's password box; when it isn't there, says what was on screen instead. */
+async function typePassword(page, c, value, label) {
+  await page.getByTestId("transfer-code-password-input").fill(value, { timeout: 15000 }).catch(async (e) => {
+    const seen = await page.evaluate(() => ({
+      path: location.pathname + location.search,
+      card: document.querySelector("[data-testid=transfer-code-card]")?.innerText.slice(0, 300) ?? null,
+      dialogs: [...document.querySelectorAll("[role=dialog]")].map((d) => `${d.dataset.testid ?? "?"} ${d.dataset.state}: ${d.innerText.slice(0, 120)}`),
+      focus: document.activeElement?.dataset?.testid ?? document.activeElement?.tagName,
+    }));
+    await shot(page, "no-password-box").catch(() => {});
+    throw new Error(`${label}: ${e.message.split("\n")[0]} ${JSON.stringify(seen)} ${c.__problems.join(" | ")}`);
+  });
+}
 const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, `ownership-${name}.png`), fullPage: true });
 
 for (const dev of SIZES) {
@@ -210,14 +223,14 @@ for (const dev of SIZES) {
         await audit(page, c, `${tag} card hidden`, { phone });
         // A wrong password: the dialog says so, nothing shows.
         await page.getByTestId("transfer-code-reveal").click({ timeout: 8000 }).catch((e) => { throw new Error(`${tag}: first Reveal: ${e.message.split("\n").slice(0, 12).join(" / ")}`); });
-        await page.getByTestId("transfer-code-password-input").fill("nope");
+        await typePassword(page, c, "nope", `${tag}: wrong password`);
         await page.getByTestId("transfer-code-password-confirm").click({ timeout: 8000 }).catch((e) => { throw new Error(`${tag}: Continue: ${e.message.split("\n").slice(0, 12).join(" / ")}`); });
         await page.getByTestId("transfer-code-password-error").waitFor({ timeout: 8000 });
         const wrongText = await page.getByTestId("transfer-code-password-error").innerText();
         expect(wrongText.includes(TEXT[lang].wrong), `${tag}: wrong password message: ${wrongText}`);
         await audit(page, c, `${tag} password dialog`, { phone });
         // The right one.
-        await page.getByTestId("transfer-code-password-input").fill(PW);
+        await typePassword(page, c, PW, `${tag}: right password`);
         await page.getByTestId("transfer-code-password-confirm").click();
         await page.waitForFunction(() => document.querySelector("[data-testid=transfer-code-value]")?.getAttribute("data-revealed") === "true", null, { timeout: 8000 });
         const code = await page.getByTestId("transfer-code-value").innerText();
@@ -232,7 +245,7 @@ for (const dev of SIZES) {
         expect(await page.getByTestId("transfer-code-copy").count() === 0, `${tag}: Copy after it hid`);
         // Shown again, then leave the page and come back: hidden.
         await page.getByTestId("transfer-code-reveal").click({ timeout: 8000 }).catch((e) => { throw new Error(`${tag}: second Reveal: ${e.message.split("\n").slice(0, 12).join(" / ")}`); });
-        await page.getByTestId("transfer-code-password-input").fill(PW);
+        await typePassword(page, c, PW, `${tag}: second reveal`);
         await page.getByTestId("transfer-code-password-confirm").click();
         await page.waitForFunction(() => document.querySelector("[data-testid=transfer-code-value]")?.getAttribute("data-revealed") === "true", null, { timeout: 8000 });
         await page.evaluate(() => { window.history.pushState({}, "", "/dashboard/admin"); window.dispatchEvent(new PopStateEvent("popstate")); });
