@@ -5,6 +5,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { platformStaffWith } from "../lib/platformPermissions";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
+import { logPlatformAction } from "../lib/auditLog";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { memberIdsWithRole, upsertMembership } from "../lib/memberships";
 import { callerHasSchoolRole, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
@@ -13,6 +14,7 @@ import { requireSchoolFeature } from "../lib/featureFlags";
 import { notifyUsers } from "../lib/notifications";
 import { submissionCopiesProblem } from "../lib/submissionCopies";
 import { msg } from "../i18n";
+import { requireOwnerPower, tellOwnerPowerUsed } from "../lib/ownerPowers";
 import { publicCustomCss, validateBranding } from "../lib/brandingValidation";
 import { publicSchoolVisible } from "../lib/publicSchool";
 
@@ -326,6 +328,8 @@ router.put("/schools/:id/branding", requireAuth, async (req: AuthenticatedReques
   // one made before the rule below) is left alone.
   const { data: slugRow } = await supabaseAdmin.from("schools").select("slug").eq("id", id).maybeSingle();
   const slug = raw.slug !== undefined && raw.slug !== slugRow?.slug ? raw.slug : undefined;
+  // A new web address is the owner's to choose (or an admin they allow).
+  if (slug !== undefined && !(await requireOwnerPower(req, res, id, "web_address"))) return;
   const checked = validateBranding(raw, id);
   if (!checked.ok) {
     res.status(400).json({ error: checked.error });
@@ -416,6 +420,10 @@ router.put("/schools/:id/branding", requireAuth, async (req: AuthenticatedReques
     return;
   }
 
+  if (slug !== undefined) {
+    void logPlatformAction({ action: "school_web_address_changed", performedBy: req.userId, targetType: "school", targetId: id, metadata: { from: slugRow?.slug ?? null, to: slug } });
+    tellOwnerPowerUsed({ schoolId: id, actorId: req.userId, kind: "web_address", detail: String(slug) });
+  }
   res.json(mapSchool(data));
   } catch (err: any) {
     logger.error({ err }, "Unhandled error in PUT /schools/:id/branding");
@@ -460,6 +468,8 @@ router.post(
       res.status(403).json({ error: "Not authorized to manage this school's domain" });
       return;
     }
+    // The school's own domain is the owner's (or an admin they allow).
+    if (!(await requireOwnerPower(req, res, id, "web_address"))) return;
 
     const { domain } = req.body as { domain?: string };
     if (!domain || typeof domain !== "string" || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain.trim())) {
@@ -511,6 +521,7 @@ router.post(
       });
     }
 
+    tellOwnerPowerUsed({ schoolId: id, actorId: req.userId, kind: "custom_domain", detail: normalizedDomain });
     res.json({ status: "requested", domain: normalizedDomain });
   }
 );
@@ -528,6 +539,8 @@ router.post(
       res.status(403).json({ error: "Not authorized to manage this school's domain" });
       return;
     }
+    // The school's own domain is the owner's (or an admin they allow).
+    if (!(await requireOwnerPower(req, res, id, "web_address"))) return;
 
     const { data: school, error } = await supabaseAdmin
       .from("schools")
@@ -617,6 +630,8 @@ router.delete(
       res.status(403).json({ error: "Not authorized to manage this school's domain" });
       return;
     }
+    // The school's own domain is the owner's (or an admin they allow).
+    if (!(await requireOwnerPower(req, res, id, "web_address"))) return;
 
     const { error } = await supabaseAdmin
       .from("schools")
@@ -628,6 +643,7 @@ router.delete(
       return;
     }
 
+    tellOwnerPowerUsed({ schoolId: id, actorId: req.userId, kind: "custom_domain_removed" });
     res.sendStatus(204);
   }
 );
@@ -888,6 +904,8 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
     res.status(403).json({ error: "You must be an admin of this school to request deletion." });
     return;
   }
+  // Asking for the school to be deleted is the owner's (or an admin they allow).
+  if (!(await requireOwnerPower(req, res, id, "deletion"))) return;
 
   // Fetch school record
   const { data: school, error: schoolErr } = await supabaseAdmin
@@ -988,6 +1006,8 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
       dedupeKey: `school_deletion_requested:${deletionRequest.id}`,
     }).catch((err) => logger.error({ err }, "Failed to notify super admins of school deletion request"));
   }
+
+  tellOwnerPowerUsed({ schoolId: id, actorId: req.userId, kind: "deletion" });
 
   res.status(201).json({
     message: "Deletion request submitted. The platform team will review and contact you.",

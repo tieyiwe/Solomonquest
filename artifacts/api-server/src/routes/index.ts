@@ -43,6 +43,7 @@ import tuitionPricingRouter from "./tuition-pricing";
 import platformSettingsRouter from "./platform-settings";
 import platformTeamRouter from "./platform-team";
 import stripeConnectRouter from "./stripe-connect";
+import ownerPowersRouter from "./owner-powers";
 import impersonationRouter from "./impersonation";
 import calendarRouter from "./calendar";
 import parentsRouter from "./parents";
@@ -133,6 +134,7 @@ router.use(meSchoolsRouter);
 router.use(sopsRouter);
 router.use(bulkActionsRouter);
 router.use(platformViewRouter);
+router.use(ownerPowersRouter);
 router.use(platformAnalyticsRouter);
 
 export default router;

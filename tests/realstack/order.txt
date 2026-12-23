@@ -77,4 +77,5 @@ email-code-limits.sql
 school-request-email-codes.sql
 chat-direct-channels.sql
 role-permission-rls.sql
+owner-powers.sql
 member-numbers.sql

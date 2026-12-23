@@ -513,7 +513,8 @@
       "title": "Maelezo ya malipo yamebadilishwa katika {{school}}",
       "body_zelle": "{{name}} amebadilisha mahali malipo ya Zelle ya {{school}} yanapotumwa. Sasa yanaenda kwa: {{recipient}}. Kama hukutarajia hili, fungua Uhasibu, Mipangilio na ukague mara moja.",
       "body_zelle_off": "{{name}} amezima malipo ya Zelle kwa {{school}}. Kama hukutarajia hili, fungua Uhasibu, Mipangilio na ukague.",
-      "body_stripe": "{{name}} ameanza kuunganisha akaunti ya Stripe itakayopokea malipo ya kadi ya {{school}}. Kama hukutarajia hili, fungua Uhasibu, Mipangilio na ukague mara moja."
+      "body_stripe": "{{name}} ameanza kuunganisha akaunti ya Stripe itakayopokea malipo ya kadi ya {{school}}. Kama hukutarajia hili, fungua Uhasibu, Mipangilio na ukague mara moja.",
+      "body_instructions": "{{name}} amebadilisha maelekezo ya malipo ambayo familia huona kwa {{school}}. Kama hukutarajia hili, fungua Uhasibu, Mipangilio na ukague mara moja."
     },
     "school_deletion": {
       "title": "Ombi la kufuta shule",
@@ -698,6 +699,24 @@
     "tuition_refund_failed": {
       "title": "Marejesho ya Stripe yameshindwa: {{amount}}",
       "body": "Marejesho ya {{amount}} kwa {{name}} yameshindwa kwenye Stripe (rejea {{reference}}). Yameondolewa tena kwenye hesabu za ada."
+    },
+    "owner_power": {
+      "granted_title": "Ruhusa mpya katika {{school}}",
+      "revoked_title": "Ruhusa imeondolewa katika {{school}}",
+      "granted_payouts": "Mmiliki wa {{school}} sasa anakuruhusu kubadilisha maelezo ya malipo ya shule: mpokeaji wa Zelle, akaunti ya Stripe na maelekezo ya malipo.",
+      "granted_web_address": "Mmiliki wa {{school}} sasa anakuruhusu kubadilisha anwani ya wavuti ya shule na kikoa chake.",
+      "granted_deletion": "Mmiliki wa {{school}} sasa anakuruhusu kuomba shule ifutwe.",
+      "revoked_payouts": "Mmiliki wa {{school}} hakuruhusu tena kubadilisha maelezo ya malipo ya shule.",
+      "revoked_web_address": "Mmiliki wa {{school}} hakuruhusu tena kubadilisha anwani ya wavuti au kikoa cha shule.",
+      "revoked_deletion": "Mmiliki wa {{school}} hakuruhusu tena kuomba shule ifutwe."
+    },
+    "owner_power_used": {
+      "title_web_address": "Anwani ya wavuti imebadilishwa katika {{school}}",
+      "title_deletion": "Ombi la kufuta {{school}}",
+      "body_web_address": "{{name}} amebadilisha anwani ya wavuti ya {{school}} kuwa: {{detail}}. Viungo vyenye anwani ya zamani vinaacha kufanya kazi. Kama hukutarajia hili, fungua Utambulisho wa Shule na ukague mara moja.",
+      "body_custom_domain": "{{name}} ameomba kuunganisha kikoa {{detail}} na {{school}}. Kama hukutarajia hili, fungua Utambulisho wa Shule na ukague mara moja.",
+      "body_custom_domain_removed": "{{name}} ametenganisha kikoa cha {{school}}. Kama hukutarajia hili, fungua Utambulisho wa Shule na ukague.",
+      "body_deletion": "{{name}} ameomba jukwaa lifute {{school}}. Kama hukutarajia hili, wasiliana na timu ya jukwaa mara moja."
     }
   },
   "zelle": {
@@ -720,5 +739,13 @@
       "title": "Malipo ya Zelle yanakaguliwa tena: {{amount}}",
       "body": "{{school}} imerudisha malipo yako ya Zelle ya {{amount}} (msimbo {{memo}}) kwenye \"yanasubiri shule kuthibitisha\". Sababu: {{reason}} Huhitaji kuyatuma tena."
     }
+  },
+  "owner_powers": {
+    "refused": "Ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kubadilisha hili.",
+    "grant_owner_only": "Ni mmiliki wa shule tu anayeweza kuruhusu au kuondoa hili.",
+    "grant_self": "Huwezi kujiruhusu mwenyewe.",
+    "grant_owner_target": "Mmiliki wa shule tayari ana hili.",
+    "grant_not_admin": "Mtu huyu si msimamizi hai wa shule hii.",
+    "grant_no_owner": "Shule hii bado haina mmiliki, kwa hivyo hakuna anayeweza kuruhusiwa."
   }
 }

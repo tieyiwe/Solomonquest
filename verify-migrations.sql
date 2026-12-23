@@ -634,6 +634,13 @@ select * from (values
     and (select count(*) from pg_policies where schemaname = 'public' and qual like '%role_feature_on%'
           and policyname in ('lockdown_internal_messages_select_party', 'lockdown_chat_messages_select_member', 'lockdown_chat_channel_members_select_member',
                              'lockdown_chat_calls_select_member', 'lockdown_chat_message_reactions_select_member', 'lockdown_forum_comments_select_visible')) = 6),
+  ('owner-powers.sql: school_owner_power_grants (RLS on, closed to the browser roles) and the four triggers that keep a grant to a current admin and end it on a demotion, a suspension or a new owner',
+    to_regclass('public.school_owner_power_grants') is not null
+    and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.school_owner_power_grants')), false)
+    and coalesce(not has_table_privilege('anon', to_regclass('public.school_owner_power_grants'), 'select'), false)
+    and coalesce(not has_table_privilege('authenticated', to_regclass('public.school_owner_power_grants'), 'select, insert, update, delete'), false)
+    and to_regprocedure('public.sq_owner_power_grant_check()') is not null
+    and (select count(*) from pg_trigger where not tgisinternal and tgname in ('sq_owner_power_grant_check', 'sq_owner_power_grants_end_member', 'sq_owner_power_grants_end_account', 'sq_owner_power_grants_end_owner')) = 4),
   ('member-numbers.sql: a member number per school (school_member_numbers, RLS on, unique ignoring T-/S-), assigned on membership, old role-change ID trigger gone, sign-up makes no ID',
     to_regclass('public.school_member_numbers') is not null
     and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.school_member_numbers')), false)

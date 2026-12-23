@@ -513,7 +513,8 @@
       "title": "Payment details changed at {{school}}",
       "body_zelle": "{{name}} changed where Zelle payments to {{school}} are sent. They now go to: {{recipient}}. If you did not expect this, open Accounting, Settings and check it right away.",
       "body_zelle_off": "{{name}} switched Zelle payments off for {{school}}. If you did not expect this, open Accounting, Settings and check it.",
-      "body_stripe": "{{name}} started connecting a Stripe account that will receive the card payments of {{school}}. If you did not expect this, open Accounting, Settings and check it right away."
+      "body_stripe": "{{name}} started connecting a Stripe account that will receive the card payments of {{school}}. If you did not expect this, open Accounting, Settings and check it right away.",
+      "body_instructions": "{{name}} changed the payment instructions families see for {{school}}. If you did not expect this, open Accounting, Settings and check them right away."
     },
     "school_deletion": {
       "title": "School Deletion Request",
@@ -698,6 +699,24 @@
     "tuition_refund_failed": {
       "title": "Stripe refund failed: {{amount}}",
       "body": "The refund of {{amount}} to {{name}} failed in Stripe (reference {{reference}}). It has been taken out of the tuition books again."
+    },
+    "owner_power": {
+      "granted_title": "New permission at {{school}}",
+      "revoked_title": "Permission withdrawn at {{school}}",
+      "granted_payouts": "The owner of {{school}} now allows you to change the school's payment details: the Zelle recipient, the Stripe account and the payment instructions.",
+      "granted_web_address": "The owner of {{school}} now allows you to change the school's web address and its own domain.",
+      "granted_deletion": "The owner of {{school}} now allows you to ask for the school to be deleted.",
+      "revoked_payouts": "The owner of {{school}} no longer allows you to change the school's payment details.",
+      "revoked_web_address": "The owner of {{school}} no longer allows you to change the school's web address or domain.",
+      "revoked_deletion": "The owner of {{school}} no longer allows you to ask for the school to be deleted."
+    },
+    "owner_power_used": {
+      "title_web_address": "Web address changed at {{school}}",
+      "title_deletion": "Deletion requested for {{school}}",
+      "body_web_address": "{{name}} changed the web address of {{school}} to: {{detail}}. Links with the old address stop working. If you did not expect this, open School Branding and check it right away.",
+      "body_custom_domain": "{{name}} asked to connect the domain {{detail}} to {{school}}. If you did not expect this, open School Branding and check it right away.",
+      "body_custom_domain_removed": "{{name}} disconnected the school's own domain from {{school}}. If you did not expect this, open School Branding and check it.",
+      "body_deletion": "{{name}} asked the platform to delete {{school}}. If you did not expect this, contact the platform team right away."
     }
   },
   "zelle": {
@@ -720,5 +739,13 @@
       "title": "Zelle payment back under review: {{amount}}",
       "body": "{{school}} moved your Zelle payment of {{amount}} (memo {{memo}}) back to \"waiting for the school to confirm\". Reason: {{reason}} You don't need to send it again."
     }
+  },
+  "owner_powers": {
+    "refused": "Only the school owner, or an admin they allow, can change this.",
+    "grant_owner_only": "Only the school's owner can allow or withdraw this.",
+    "grant_self": "You can't allow this to yourself.",
+    "grant_owner_target": "The school's owner already has this.",
+    "grant_not_admin": "This person is not an active admin of this school.",
+    "grant_no_owner": "This school has no owner yet, so nobody can be allowed this."
   }
 }

@@ -17,7 +17,7 @@ export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postg
 export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-54721}
 export API_ROOT="$REPO/artifacts/api-server"
 POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
-ALL="rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation viewonly multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep"
+ALL="rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation viewonly multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers"
 SUITES=${*:-$ALL}
 mkdir -p logs out
 
@@ -78,6 +78,7 @@ for s in $SUITES; do
     role-permissions) cmd=(timeout 1500 node suites/role-permissions/run.mjs) ;;
     chat-start)    cmd=(timeout 900 node suites/chat-start/run.mjs) ;;
     privilege)     cmd=(timeout 1200 node suites/privilege/run.mjs) ;;
+    owner-powers)  cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/owner-powers/run.mjs) ;;
     role-sweep)    cmd=(env POST_SETTLE_MS=30 timeout 2400 node suites/role-sweep/run.mjs) ;;
     public)        cmd=(timeout 600 node suites/public/run.mjs) ;;
     member-ids)    cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/member-ids/run.mjs) ;;

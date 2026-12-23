@@ -5,6 +5,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { isSmtpConfigured } from "../lib/email";
 import { logPlatformAction } from "../lib/auditLog";
+import { requireOwnerPower } from "../lib/ownerPowers";
 import { tellOwnerPayoutChanged } from "../lib/payoutNotice";
 import { LedgerUnavailableError, getSchoolPaymentInfo, loadStudentLedger, profileNames, recordLedgerEntry, voidLedgerEntry } from "../lib/tuitionLedger";
 import { isCalendarDate, MAX_MONEY_CENTS, normCurrency, todayUtc, toCsvCell } from "../lib/tuitionLedgerCore";
@@ -519,6 +520,8 @@ router.get("/accounting/zelle/settings", requireAuth, async (req: AuthenticatedR
 router.put("/accounting/zelle/settings", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const schoolId = requireSchoolAdmin(req, res);
   if (!schoolId) return;
+  // Where families send money is the owner's to set (or an admin they allow).
+  if (!(await requireOwnerPower(req, res, schoolId, "payouts"))) return;
   const body = (req.body ?? {}) as Record<string, unknown>;
   const v = validateZelleSettings(body);
   if (!v.ok) {

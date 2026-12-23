@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
+import { grantedPowers } from "../lib/ownerPowers";
 import { otherSchoolsOf, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 
 const router: IRouter = Router();
@@ -152,6 +153,19 @@ router.post(
       const { data: school } = await supabaseAdmin.from("schools").select("owner_id").eq("id", req.schoolId ?? "").maybeSingle();
       if (school?.owner_id && school.owner_id === userId) {
         res.status(403).json({ error: "Only a platform administrator can view as the school owner.", code: "school_owner" });
+        return;
+      }
+      // Nor an admin the owner has allowed one of the owner's powers
+      // (payouts, web address, deletion): the session would carry it.
+      let holdsOwnerPower: boolean;
+      try {
+        holdsOwnerPower = (await grantedPowers(userId, req.schoolId ?? "")).length > 0;
+      } catch {
+        tenantLookupFailed(res);
+        return;
+      }
+      if (holdsOwnerPower) {
+        res.status(403).json({ error: "Only a platform administrator can view as an admin the owner has given owner's powers.", code: "owner_power_holder" });
         return;
       }
     }

@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { requireOwnerPower } from "../lib/ownerPowers";
 import { tellOwnerPayoutChanged } from "../lib/payoutNotice";
 import {
   isStripeConfigured,
@@ -92,6 +93,8 @@ router.post("/schools/:id/stripe/connect", requireAuth, async (req: Authenticate
     res.status(403).json({ error: "Forbidden" });
     return;
   }
+  // The account the school is paid into is the owner's (or an admin they allow).
+  if (!(await requireOwnerPower(req, res, id, "payouts"))) return;
 
   if (!isStripeConfigured()) {
     res.status(503).json({ error: "Stripe isn't connected on this platform yet. Contact the platform administrator." });
@@ -160,6 +163,8 @@ router.post("/schools/:id/stripe/dashboard-link", requireAuth, async (req: Authe
     res.status(403).json({ error: "Forbidden" });
     return;
   }
+  // The account the school is paid into is the owner's (or an admin they allow).
+  if (!(await requireOwnerPower(req, res, id, "payouts"))) return;
   if (!isStripeConfigured()) {
     res.status(503).json({ error: "Stripe isn't connected on this platform yet." });
     return;
