@@ -638,7 +638,6 @@ await check("submission copy for an admin opens the course's Assignments tab wit
 // ── Real journeys of people in several schools (journeys.mjs) ───────────────
 const env = { ctx, check, expect, u, sql, BASE, API, GW, SB_KEY, SHOTS, browser, DEVICES, PHONES, newContext, newPage, sessionFor, signInScript, settle, audit, nothingUnderFixedBars, openAs, RAW_KEY, setWorld: (w) => { WORLD = w; } };
 await journeys(env);
-if (process.env.UI_SCRATCH) await (await import(process.env.UI_SCRATCH)).default(env);
 
 await browser.close();
 preview.kill();

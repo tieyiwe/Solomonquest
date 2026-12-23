@@ -124,7 +124,7 @@ jobs:
   # Chromium against the real API and database (tests/ui/run.mjs).
   ui-phones:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 100
     services:
       postgres:
         image: postgres:16

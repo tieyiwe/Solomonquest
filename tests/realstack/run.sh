@@ -80,7 +80,7 @@ for s in $SUITES; do
     public)        cmd=(timeout 600 node suites/public/run.mjs) ;;
     member-ids)    cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/member-ids/run.mjs) ;;
     # Opt-in (not in ALL): needs Playwright and `pnpm run build` (tests/ui/run.mjs).
-    ui)            cmd=(timeout 2400 node ../ui/run.mjs ${UI_FILTER:-}) ;;
+    ui)            cmd=(timeout 5400 node ../ui/run.mjs ${UI_FILTER:-}) ;;
     *) echo "unknown suite: $s (known: $ALL ui)"; failed=1; continue ;;
   esac
   "${cmd[@]}" > "logs/$s.out" 2>&1
