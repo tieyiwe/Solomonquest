@@ -253,6 +253,10 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
     return;
   }
   Object.assign(updates, dates.updates);
+  // Closing and reopening: the "next season's dates" reminders count from here.
+  if (isActive !== undefined && "closed_at" in current && (isActive === false) !== (current.is_active === false)) {
+    updates.closed_at = isActive === false ? new Date().toISOString() : null;
+  }
 
   let query = supabaseAdmin.from("programs").update(updates).eq("id", id);
   if (req.userRole !== "super_admin") {

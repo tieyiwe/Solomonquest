@@ -565,6 +565,20 @@
       "title": "Un programme a été supprimé",
       "body": "{{actor}} a supprimé le programme {{program}}. Il se trouve dans Programmes supprimés et sera définitivement supprimé le {{date}}, sauf si un administrateur le restaure."
     },
+    "program_finished": {
+      "title_single": "Un programme est terminé : {{program}}",
+      "title_many_one": "{{count}} programme est terminé",
+      "title_many_other": "{{count}} programmes sont terminés",
+      "line": "{{program}} s'est terminé le {{date}} et est encore ouvert.",
+      "what": "Fermez-le pour ne plus recevoir de candidatures. Si des cours ont été reportés, modifiez plutôt la date de fin."
+    },
+    "program_next_dates": {
+      "title_single": "Prochaines dates pour {{program}} ?",
+      "title_many_one": "{{count}} programme fermé attend de nouvelles dates",
+      "title_many_other": "{{count}} programmes fermés attendent de nouvelles dates",
+      "line": "{{program}} s'est terminé le {{date}} et est fermé.",
+      "what": "Indiquez les dates de début et de fin de la prochaine saison ou année. S'il n'a plus lieu, ignorez ce message."
+    },
     "program_restored": {
       "title": "Un programme a été restauré",
       "body": "{{actor}} a restauré le programme {{program}}. Ses élèves et enseignants y ont de nouveau accès."

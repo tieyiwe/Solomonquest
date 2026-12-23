@@ -176,6 +176,70 @@ async function sendEvent(session, account = "acct_alpha", type = "checkout.sessi
 }
 
 // ── 1. Card payments that settle later ───────────────────────────────────────
+await check("registration fee as part of a program's tuition: a new student is billed fee + the rest (never more than the price), by enrolling, approving or starting it, 20 at once; off = on top; a student who paid registration before gets the full price; what can't fit is refused", async () => {
+  const all = (st) => JSON.parse(one(`select coalesce(json_object_agg(k, a), '{}') from (select charge_kind k, sum(amount_cents) a from tuition_payments where student_id = '${u(st)}' group by 1) q`));
+  const instSum = (st) => Number(one(`select coalesce(sum(i.amount_cents), 0) from tuition_installments i join tuition_payments p on p.id = i.payment_id where p.student_id = '${u(st)}'`));
+  const kid = (n) => {
+    const id = `00000000-0000-4000-a000-0000000007${n}`;
+    sql(`insert into auth.users (id, email) values ('${id}', 'kid${n}@x.test') on conflict do nothing;
+         insert into profiles (id, role, school_id, first_name, email) values ('${id}', 'student', '${u("sA")}', 'Kid${n}', 'kid${n}@x.test') on conflict (id) do update set role = 'student', school_id = excluded.school_id;
+         insert into school_memberships (user_id, school_id, role) values ('${id}', '${u("sA")}', 'student') on conflict do nothing`);
+    return id;
+  };
+  const plan = (x = {}) => ({ programId: "pF", amountCents: 100000, currency: "usd", allowFullPayment: false, allowInstallments: true, installmentCount: 3, ...x });
+  ok(await call("PUT", "/tuition/registration-fee", "adminA", { scope: "school", amountCents: 10000, currency: "usd" }), "school fee");
+  // Off (as before): on top.
+  ok(await setPlan(plan({ registrationIncluded: false })), "off", 201);
+  const k1 = kid(11); ok(await enroll("cF1", k1), "enrol", 201);
+  expect(JSON.stringify(all(k1)) === JSON.stringify({ registration: 10000, tuition: 100000 }) || (all(k1).registration === 10000 && all(k1).tuition === 100000), "on top " + JSON.stringify(all(k1)));
+  // On: 100 + 900 = 1,000, and the installments add up; twenty clicks bill once.
+  const saved = ok(await setPlan(plan({ registrationIncluded: true })), "on", 201);
+  expect(saved.registrationIncluded === true, "saved flag");
+  const k2 = kid(12);
+  await Promise.all(Array.from({ length: 20 }, () => enroll("cF1", k2)));
+  expect(all(k2).registration === 10000 && all(k2).tuition === 90000 && instSum(k2) === 100000, "part of it " + JSON.stringify(all(k2)) + instSum(k2));
+  expect(all(k1).tuition === 100000, "someone already billed changed");
+  // An older client saving the price without the new field keeps the choice.
+  expect(ok(await setPlan(plan()), "old client", 201).registrationIncluded === true, "the choice was lost");
+  // Its own fee, saved with the price; then an approved applicant.
+  ok(await setPlan(plan({ registrationIncluded: true, registrationFee: { amountCents: 25000, currency: "usd" } })), "own fee", 201);
+  sql(`update schools set applications_open = true where id = '${u("sA")}'`);
+  const app = ok(await call("POST", "/applications", "appl", { schoolId: "sA", programId: "pF" }), "apply", 201);
+  await Promise.all([1, 2, 3].map(() => call("PATCH", `/applications/${app.id}/status`, "adminA", { status: "approved" })));
+  expect(all("appl").registration === 25000 && all("appl").tuition === 75000 && instSum("appl") === 100000, "approved " + JSON.stringify(all("appl")));
+  // Started by the student first (full price): approval or enrolling adds nothing on top.
+  const k3 = kid(13);
+  ok(await call("POST", "/tuition-payments", k3, { tuitionPlanId: saved.id, paymentMethod: "installments" }), "self start", 201);
+  ok(await enroll("cF1", k3), "enrol", 201);
+  expect(!all(k3).registration && all(k3).tuition === 100000, "self-started " + JSON.stringify(all(k3)));
+  // Paid registration here before: this program's full price, no second fee.
+  const k4 = kid(14);
+  ok(await enroll("cS", k4), "short course", 201);
+  expect(all(k4).registration === 10000, "first registration");
+  ok(await enroll("cF1", k4), "enrol", 201);
+  expect(all(k4).registration === 10000 && all(k4).tuition === 100000, "second join " + JSON.stringify(all(k4)));
+  // Refused: a fee that doesn't fit, another currency, installments too small, a course, a non-admin.
+  const bad = async (body, code, status = 400) => { const r = await setPlan(body); expect(r.status === status && (!code || r.body?.code === code || (r.text ?? "").includes(code)), `${code}: ${show(r)}`); };
+  await bad(plan({ registrationIncluded: true, registrationFee: { amountCents: 100000, currency: "usd" } }), "registration_over_price");
+  await bad(plan({ registrationIncluded: true, registrationFee: { amountCents: 5000, currency: "eur" } }), "registration_currency");
+  await bad(plan({ registrationIncluded: true, installmentCount: 100, amountCents: 26000 }), "installment_too_small");
+  await bad(plan({ registrationIncluded: true, registrationFee: { amountCents: 20, currency: "usd" } }), "fee_below_minimum");
+  await bad(plan({ registrationIncluded: "yes" }));
+  await bad(plan({ programId: undefined, courseId: "cS", registrationIncluded: true }));
+  const put = await call("PUT", "/tuition/registration-fee", "adminA", { scope: "program", id: "pF", amountCents: 100000, currency: "usd" });
+  expect(put.status === 400 && put.text.includes("registration_over_price"), "fee route " + show(put));
+  for (const who of [...AWKWARD, "adminB", "s1"]) {
+    const r = await call("POST", "/tuition-plans", who, plan({ registrationIncluded: false, registrationFee: { amountCents: 0, currency: "usd" } }));
+    expect([401, 403, 404].includes(r.status), `${who}: ${r.status}`);
+  }
+  expect(one(`select registration_included::text || ' ' || amount_cents from tuition_plans where id = '${saved.id}'`) === "true 100000" && one(`select amount_cents from registration_fees where program_id = '${u("pF")}'`) === "25000", "a refused save changed something");
+  // The school's fee raised above the price later: the price is billed once, whole.
+  ok(await setPlan(plan({ registrationIncluded: true, registrationFee: { amountCents: null } })), "school's fee again", 201);
+  ok(await call("PUT", "/tuition/registration-fee", "adminA", { scope: "school", amountCents: 150000, currency: "usd" }), "raised");
+  const k5 = kid(15); ok(await enroll("cF1", k5), "enrol", 201);
+  expect(!all(k5).registration && all(k5).tuition === 100000, "raised fee " + JSON.stringify(all(k5)));
+});
+
 await check("a card checkout paid by bank debit (settles later) is recorded once when Stripe says it succeeded, never when it failed", async () => {
   const c = await fixedBilled("s1");
   const inst = c.inst[0];

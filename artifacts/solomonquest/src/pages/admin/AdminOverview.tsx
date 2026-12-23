@@ -41,6 +41,7 @@ import { schoolLogoUrl } from "@/lib/schoolTheme";
 import { cn } from "@/lib/utils";
 import { riskFlagLabel } from "@/pages/reports/riskFlags";
 import { t } from "@/i18n";
+import { FinishedProgramsPrompt, hasFinished, type SeasonProgram } from "@/components/admin/ProgramSeason";
 import { auditActionLabel } from "./i18nHelpers";
 import { formatDate, formatNumber, formatRelative } from "@/i18n/format";
 
@@ -335,7 +336,9 @@ export default function AdminOverview() {
 
   const zelle = useZellePending();
   const zelleRows = zelle.data?.reports ?? [];
+  const finishedPrograms = ((programs.data ?? []) as SeasonProgram[]).filter((p) => p.isActive !== false && hasFinished(p)).length;
   const needsCount =
+    (finishedPrograms > 0 ? 1 : 0) +
     (zelleRows.length > 0 ? 1 : 0) +
     toReview.length + (overdueRows.length > 0 ? 1 : 0) + (riskStudents.length > 0 ? 1 : 0) + (courseIssues.length > 0 ? 1 : 0);
   const loadingNeeds = apps.isLoading || overdue.isLoading || atRisk.isLoading;
@@ -400,6 +403,9 @@ export default function AdminOverview() {
             </Button>
           </div>
         </header>
+
+        {/* A program past its finish date: close it or move the date */}
+        <FinishedProgramsPrompt />
 
         {/* Setup: first thing a new school sees, until every step is done */}
         {showSetup && (

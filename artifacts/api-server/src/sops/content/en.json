@@ -153,6 +153,7 @@
       ],
       "problems": [
         { "q": "How do I make a program free again?", "a": "Open its price and choose Free. Payments already recorded are kept." },
+        { "q": "A program's finish date has passed. Does it close by itself?", "a": "No: classes may have been postponed, so you decide. We remind the school's admins the day after, then after 1, 2 and 4 weeks, on Home, on Programs and by notification. Tap Close program to stop applications (students keep everything), or Change finish date if it runs longer. After you close it, we ask for the next season's or year's dates; choose Later and we remind you." },
         { "q": "How do I delete a program?", "a": "Tap the bin icon in its row. Confirm, then enter your password: it is always asked, so a wrong click can't delete anything. If nobody is enrolled and it has no records, it is then deleted at once and its courses are kept as standalone courses. If it has students, teachers or records, you first see who will lose access, and it moves to Deleted programs for 10 days. Nothing is removed during those days. Five wrong passwords lock this for 15 minutes. If your account signs in without a password, type the program's name instead." },
         { "q": "I deleted a program by mistake.", "a": "Open Programs > Deleted programs and tap Restore. Everyone who had access gets it back with their work, grades and chat. After the countdown ends, the program and its courses are deleted permanently; tuition charges, payments, receipts, applications and issued certificates are kept, and each student's final course grades stay on their transcript." }
       ],
@@ -439,6 +440,7 @@
         "A newly enrolled student sees the charges on their Tuition page and in Accounting > Student Balances."
       ],
       "problems": [
+        { "q": "Can the registration fee be part of the tuition?", "a": "Yes. In a program's price (Programs, or Tuition > Prices), switch on Part of the tuition under its registration fee. With a price of 1,000 and a fee of 100, a new student is billed 100 registration + 900 tuition. Off, the 100 is added on top. A student who already paid registration at your school is billed the full price as tuition. Students already billed don't change." },
         { "q": "A course inside a program has its own price.", "a": "Students in a program pay the program's tuition only, never its courses' prices. A course inside a program can't get a price of its own any more (its course page says so); an old one stays saved but is never charged, and the Tuition page lists it." },
         { "q": "I switched a price between fixed and flexible. What happens to students already billed?", "a": "Nothing: they keep the charge and schedule they were billed with and are never billed twice. Only students admitted or enrolled afterwards get the new terms. Adjust an existing student's charge from Accounting if needed." },
         { "q": "The registration fee section says it isn't switched on.", "a": "Ask your platform administrator to run fees-and-tuition.sql. Tuition prices already work." }

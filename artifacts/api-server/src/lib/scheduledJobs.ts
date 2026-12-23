@@ -4,6 +4,7 @@ import { dispatchDueReminders } from "./reminderDispatcher";
 import { dispatchDueDigests } from "./digestDispatcher";
 import { dispatchDueOpenings } from "./availability";
 import { dispatchDueSoon } from "./dueSoon";
+import { dispatchProgramReminders } from "./programReminders";
 import { invalidateHiddenIndex } from "./deletedPrograms";
 
 /**
@@ -34,6 +35,7 @@ export interface ScheduledRunResult {
   digests: number;
   openings: number;
   dueSoon: number;
+  programReminders: number;
   retention: { notifications_deleted: number; usage_events_deleted: number } | "skipped" | "not_due" | "unavailable";
   ms: number;
 }
@@ -143,12 +145,16 @@ async function runOnce(): Promise<ScheduledRunResult> {
     logger.error({ err }, "[due-soon] dispatch failed");
     return 0;
   });
+  const programReminders = await dispatchProgramReminders().catch((err) => {
+    logger.error({ err }, "[program-reminders] dispatch failed");
+    return 0;
+  });
   await purgeDeletedProgramsIfDue().catch((err) => logger.error({ err }, "[programs] purge failed"));
   const retention = await runRetentionIfDue().catch((err) => {
     logger.error({ err }, "[retention] failed");
     return "unavailable" as const;
   });
-  return { reminders, digests, openings, dueSoon, retention, ms: Date.now() - t0 };
+  return { reminders, digests, openings, dueSoon, programReminders, retention, ms: Date.now() - t0 };
 }
 
 /** Runs every scheduled job once. Concurrent callers in this process share one run. */

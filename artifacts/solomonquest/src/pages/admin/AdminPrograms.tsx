@@ -49,6 +49,9 @@ import { useQuery } from "@tanstack/react-query";
 import { t } from "@/i18n";
 import { BackLink } from "@/components/layout/BackLink";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ownFeeCents, RegistrationFeeFields, registrationFeeProblem, type RegistrationFeeValue } from "@/components/accounting/RegistrationFeeFields";
+import type { PricingResponse } from "@/components/accounting/FeesSetup";
+import { FinishedProgramsPrompt, hasFinished, ProgramSeasonDialog, type SeasonTask } from "@/components/admin/ProgramSeason";
 import { DeleteProgramDialog, DeletedProgramsList, useDeletedPrograms, type DeletedProgram } from "@/components/admin/DeleteProgramDialog";
 
 interface ProgramFormData {
@@ -181,9 +184,13 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const flexible = allowInstallments && installmentMode === "flexible";
+  // The registration fee, right under the price (null: not switched on, or it couldn't be read, so it isn't shown or sent).
+  const [regSchoolFee, setRegSchoolFee] = useState<PricingResponse["registrationDefault"]>(null);
+  const [regHasOwn, setRegHasOwn] = useState(false);
+  const [reg, setReg] = useState<RegistrationFeeValue | null>(null);
 
   useEffect(() => {
-    apiFetch(`/api/tuition-plans?programId=${programId}`)
+    const plansLoaded = apiFetch(`/api/tuition-plans?programId=${programId}`)
       .then((r) => r.json())
       .then((plans: TuitionPlan[]) => {
         const plan = Array.isArray(plans) ? plans[0] : undefined;
@@ -200,11 +207,34 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
           setDueDate(plan.balanceDueDate ?? "");
         }
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .catch(() => {});
+    const feesLoaded = apiJson<PricingResponse>("/api/tuition/pricing")
+      .then((d) => {
+        const p = d.programs.find((x) => x.id === programId);
+        if (!d.registrationAvailable || !p) return;
+        const own = p.registrationFee;
+        setRegSchoolFee(d.registrationDefault);
+        setRegHasOwn(!!own);
+        setReg({
+          mode: own ? "custom" : "default",
+          amount: own ? (own.amountCents / 100).toFixed(2) : "",
+          currency: own?.currency ?? d.registrationDefault?.currency ?? d.currency,
+          included: p.plan?.registrationIncluded === true,
+        });
+      })
+      .catch(() => {});
+    Promise.all([plansLoaded, feesLoaded]).finally(() => setLoading(false));
   }, [programId]);
 
+  const typedCents = Number.isFinite(parseFloat(amount)) ? Math.round(parseFloat(amount) * 100) : 0;
+
   const handleSave = async () => {
+    const regProblem = reg ? registrationFeeProblem(reg, regSchoolFee, paid ? { amountCents: typedCents, currency } : null) : null;
+    if (regProblem) {
+      toast.error(regProblem);
+      return;
+    }
+    const regFee = reg && (reg.mode === "custom" || regHasOwn) ? { amountCents: ownFeeCents(reg) ?? null, currency: reg.currency } : null;
     setSaving(true);
     try {
       if (!paid) {
@@ -213,12 +243,14 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
         if (existingPlanId) {
           const res = await apiFetch("/api/tuition-plans", {
             method: "POST",
-            body: JSON.stringify({ programId, amountCents: 0, currency, pricingNote: null, allowFullPayment: true, allowInstallments: false, installmentCount: 1, installmentMode: "fixed", balanceDueDate: null }),
+            body: JSON.stringify({ programId, ...(regFee ? { registrationFee: regFee } : {}), amountCents: 0, currency, pricingNote: null, allowFullPayment: true, allowInstallments: false, installmentCount: 1, installmentMode: "fixed", balanceDueDate: null }),
           });
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.error || t("admin.programs.updatePriceFailed"));
           }
+        } else if (regFee) {
+          await apiJson("/api/tuition/registration-fee", { method: "PUT", body: JSON.stringify({ scope: "program", id: programId, ...regFee }) });
         }
         toast.success(t("admin.programs.isFree"));
         onSaved?.();
@@ -252,6 +284,8 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
           allowFullPayment: allowFull || flexible,
           allowInstallments,
           ...installmentFields(allowInstallments, installmentMode, installmentCount, dueDate),
+          ...(reg ? { registrationIncluded: reg.included } : {}),
+          ...(regFee ? { registrationFee: regFee } : {}),
         }),
       });
       if (!res.ok) {
@@ -346,6 +380,9 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
           )}
         </>
       )}
+      {reg && (
+        <RegistrationFeeFields idPrefix="adminprograms-reg" value={reg} onChange={setReg} schoolFee={regSchoolFee} price={paid ? { amountCents: typedCents, currency } : null} />
+      )}
       <p className="text-xs text-muted-foreground">
         {t("admin.programs.priceShownNote")}
       </p>
@@ -386,12 +423,15 @@ function ProgramFormDialog({
   open,
   onOpenChange,
   onPriceSaved,
+  onClosed,
 }: {
   mode: "create" | "edit";
   program?: Program;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onPriceSaved?: () => void;
+  /** Active was switched off here: ask for the next season's dates. */
+  onClosed?: (program: Program) => void;
 }) {
   const queryClient = useQueryClient();
   const createProgram = useCreateProgram();
@@ -463,6 +503,8 @@ function ProgramFormDialog({
             toast.success(t("admin.programs.updated"));
             queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
             onOpenChange(false);
+            const now = { ...program, ...(undated ? {} : { startDate: form.startDate, endDate: form.endDate }), isActive: form.isActive };
+            if (program.isActive && !form.isActive && hasFinished(now)) onClosed?.(now);
           },
           onError: (err: any) => toast.error(err.message || t("admin.programs.updateFailed")),
         }
@@ -597,6 +639,7 @@ export default function AdminPrograms() {
 
   // Deleting: DeleteProgramDialog asks the API what deleting would do (empty
   // -> at once; people/records -> password, then 10 days in Deleted programs).
+  const [season, setSeason] = useState<SeasonTask | null>(null);
   const [toDelete, setToDelete] = useState<{ id: string; name: string } | null>(null);
   const [tab, setTab] = useState<"programs" | "deleted">("programs");
   const { data: bin, refetch: refetchBin } = useDeletedPrograms();
@@ -660,6 +703,8 @@ export default function AdminPrograms() {
             {t("admin.programs.createProgram")}
           </Button>
         </div>
+
+        <FinishedProgramsPrompt />
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as "programs" | "deleted")}>
           <TabsList className="max-w-full overflow-x-auto justify-start">
@@ -756,6 +801,16 @@ export default function AdminPrograms() {
                                 {t("admin.programs.addDates")}
                               </button>
                             )}
+                            {!program.isActive && hasFinished(program) && (
+                              <button
+                                type="button"
+                                className="block text-xs font-medium text-primary underline-offset-2 hover:underline min-h-6"
+                                data-testid={`program-next-dates-${program.id}`}
+                                onClick={() => setSeason({ program, step: "next" })}
+                              >
+                                {t("admin.programs.season.setNext")}
+                              </button>
+                            )}
                           </div>
                         </div>
                       </TableCell>
@@ -839,6 +894,7 @@ export default function AdminPrograms() {
             if (!v) setEditProgram(null);
           }}
           onPriceSaved={() => refetchPlans()}
+          onClosed={(p) => setSeason({ program: p, step: "next" })}
         />
       )}
 
@@ -858,6 +914,7 @@ export default function AdminPrograms() {
           )}
         </DialogContent>
       </Dialog>
+      <ProgramSeasonDialog task={season} onChange={setSeason} />
       <DeleteProgramDialog
         program={toDelete}
         onClose={() => setToDelete(null)}

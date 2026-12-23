@@ -3,7 +3,8 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { isSupportedCurrency } from "../lib/admissions";
-import { loadRegistrationFees, type RegistrationFeeRow } from "../lib/enrollmentCharges";
+import { includedFeeProblem, loadRegistrationFees, resolveRegistrationFee, saveRegistrationFee, type RegistrationFeeRow } from "../lib/enrollmentCharges";
+import { loadProgramPlan } from "../lib/admissionApproval";
 import { hasChargeKind } from "../lib/tuitionLedger";
 import { logger } from "../lib/logger";
 
@@ -42,6 +43,8 @@ interface PlanOut {
   installmentMode: "fixed" | "flexible";
   balanceDueDate: string | null;
   pricingNote: string | null;
+  /** The registration fee is part of this price (registration-in-tuition.sql). */
+  registrationIncluded: boolean;
 }
 
 function mapPlan(p: Record<string, unknown>): PlanOut {
@@ -55,6 +58,7 @@ function mapPlan(p: Record<string, unknown>): PlanOut {
     installmentMode: p.installment_mode === "flexible" ? "flexible" : "fixed",
     balanceDueDate: (p.balance_due_date as string | null | undefined) ?? null,
     pricingNote: (p.pricing_note as string | null) ?? null,
+    registrationIncluded: p.registration_included === true,
   };
 }
 
@@ -208,33 +212,24 @@ router.put("/tuition/registration-fee", requireAuth, requireSchoolFeature("tuiti
     else courseId = id;
   }
 
-  const existing = fees.find((f) =>
-    scope === "school" ? !f.program_id && !f.course_id : scope === "program" ? f.program_id === programId : f.course_id === courseId
-  );
-
-  if (amount === null) {
-    if (existing) await supabaseAdmin.from("registration_fees").delete().eq("id", existing.id).eq("school_id", schoolId);
-    res.json({ scope, id: programId ?? courseId, registrationFee: null });
-    return;
+  // Part of this program's price: it has to fit in it.
+  if (programId) {
+    const plan = await loadProgramPlan(schoolId, programId);
+    const fee = amount === null ? resolveRegistrationFee(fees.filter((f) => f.program_id !== programId), { programId }) : { amountCents: amount, currency };
+    const problem = plan?.registration_included === true ? includedFeeProblem({ amountCents: plan.amount_cents, currency: plan.currency || "usd" }, fee) : null;
+    if (problem) {
+      res.status(400).json(problem);
+      return;
+    }
   }
 
-  const row = {
-    school_id: schoolId,
-    program_id: programId,
-    course_id: courseId,
-    amount_cents: amount,
-    currency,
-    updated_by: req.userId ?? null,
-    updated_at: new Date().toISOString(),
-  };
-  const { data, error } = existing
-    ? await supabaseAdmin.from("registration_fees").update(row).eq("id", existing.id).eq("school_id", schoolId).select().single()
-    : await supabaseAdmin.from("registration_fees").insert(row).select().single();
-  if (error || !data) {
-    res.status(400).json({ error: error?.message ?? "Failed to save the registration fee" });
+  const saved = await saveRegistrationFee({ schoolId, rows: fees, programId, courseId, amountCents: amount, currency, userId: req.userId });
+  if (saved.error) {
+    logger.error({ err: saved.error }, "registration fee: save failed");
+    res.status(400).json({ error: "Failed to save the registration fee" });
     return;
   }
-  res.json({ scope, id: programId ?? courseId, registrationFee: mapFee(data as RegistrationFeeRow) });
+  res.json({ scope, id: programId ?? courseId, registrationFee: saved.row ? mapFee(saved.row) : null });
 });
 
 export default router;

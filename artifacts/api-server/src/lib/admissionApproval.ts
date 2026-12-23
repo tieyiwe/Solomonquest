@@ -117,6 +117,19 @@ export const supabaseTuitionRepo: TuitionRepo = {
       .maybeSingle();
     return (data as { id: string; amount_cents: number; currency: string | null } | null) ?? null;
   },
+  async findIncludedRegistration(studentId, programId) {
+    const { data, error } = await supabaseAdmin
+      .from("tuition_payments")
+      .select("amount_cents")
+      .eq("student_id", studentId)
+      .eq("charge_kind", "registration")
+      .eq("part_of_program_id", programId)
+      .neq("status", "failed")
+      .maybeSingle();
+    // Billing the full price on top of the fee would overcharge: stop instead.
+    if (error) throw new Error(`registration lookup failed: ${error.message}`);
+    return Number((data as { amount_cents?: number } | null)?.amount_cents ?? 0);
+  },
   async insertPayment(row) {
     const { data, error } = await supabaseAdmin.from("tuition_payments").insert(row).select("id").single();
     if (error) logger.error({ err: error }, "[admissions] failed to create tuition payment");
@@ -660,6 +673,17 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
 export async function ensureTuitionForApplication(app: Record<string, unknown>): Promise<EnsureTuitionResult> {
   const schoolId = app.school_id as string;
   if (!(await isFeatureEnabled(schoolId, "tuition"))) return { outcome: "free" };
+  // The one-time registration fee (once per school; a no-op when none is set
+  // or fees-and-tuition.sql hasn't run). First: when it is part of the
+  // program's price, the tuition is what's left of that price.
+  const registration = await ensureRegistrationCharge({
+    schoolId,
+    studentId: app.applicant_id as string,
+    programId: (app.program_id as string | null) ?? null,
+  }).catch((err) => {
+    logger.error({ err, applicationId: app.id }, "[applications] registration fee not created");
+    return null;
+  });
   const result = await ensureProgramTuitionPayment(supabaseTuitionRepo, {
     schoolId,
     studentId: app.applicant_id as string,
@@ -669,16 +693,6 @@ export async function ensureTuitionForApplication(app: Record<string, unknown>):
     await supabaseAdmin.from("student_applications").update({ tuition_payment_id: result.paymentId }).eq("id", app.id as string);
   }
   if (result.outcome === "error") logger.error({ applicationId: app.id, message: result.message }, "[applications] tuition not created");
-  // The one-time registration fee (once per school; a no-op when none is set
-  // or fees-and-tuition.sql hasn't run).
-  const registration = await ensureRegistrationCharge({
-    schoolId,
-    studentId: app.applicant_id as string,
-    programId: (app.program_id as string | null) ?? null,
-  }).catch((err) => {
-    logger.error({ err, applicationId: app.id }, "[applications] registration fee not created");
-    return null;
-  });
   if (result.outcome === "created" || registration?.outcome === "created") {
     await syncStudentStatuses(schoolId, app.applicant_id as string);
   }

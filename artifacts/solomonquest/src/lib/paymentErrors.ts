@@ -16,6 +16,10 @@ export function paymentCodeMessage(code: unknown, currency = "usd"): string | nu
       return t("accounting.payErrors.paymentProcessing");
     case "not_a_student":
       return t("accounting.payErrors.notAStudent");
+    case "registration_over_price":
+      return t("accounting.fees.regOverPrice");
+    case "registration_currency":
+      return t("accounting.fees.regCurrency");
     case "installment_too_small":
       return t("accounting.fees.installmentTooSmall", { min: formatMoneyCents(MIN_INSTALLMENT_CENTS, currency) });
     default:

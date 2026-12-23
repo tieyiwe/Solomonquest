@@ -1222,6 +1222,114 @@ export async function journeys(env) {
     await b.close();
   });
 
+  await jcheck("a program's registration fee sits under its price: Part of the tuition works out what a family pays, in Programs and in Tuition, and a fee that doesn't fit isn't saved", async () => {
+    const id = "00000000-0000-4000-b000-000000000521";
+    const saved = () => sql(`select t.amount_cents || ' ' || t.registration_included || ' ' || coalesce(f.amount_cents::text, '-') from tuition_plans t left join registration_fees f on f.program_id = t.program_id where t.program_id = '${id}'`).trim();
+    const digits = (x) => x.replace(/[^0-9]/g, "");
+    for (const [dev, lang] of [["iPhone SE", "fr"], ["Desktop", "en"], ["iPhone 13", "sw"]]) {
+      sql(`delete from tuition_plans where program_id = '${id}'; delete from registration_fees where program_id = '${id}'; delete from programs where id = '${id}'; insert into programs (id, school_id, name, is_active) values ('${id}', '${u("sA")}', 'Fee Program', true)`);
+      const { c, page } = await open("own", `/dashboard/admin/programs`, { dev, lang });
+      await page.getByText("Fee Program").first().waitFor({ timeout: 15000 });
+      await page.locator("tr, li, div").filter({ hasText: "Fee Program" }).last().waitFor();
+      await page.evaluate(() => { const el = [...document.querySelectorAll("tr, li, [data-testid^=program-]")].filter((e) => e.textContent.includes("Fee Program")).pop(); [...el.querySelectorAll("button")].find((b) => b.className.includes("inline-flex flex-col")).click(); });
+      const form = page.getByTestId("program-price-form");
+      await form.waitFor({ timeout: 10000 });
+      await form.getByRole("radio").nth(1).click();
+      await page.locator("#adminprograms-tuition-amount").fill("1000");
+      const reg = page.getByTestId("registration-fields");
+      await reg.getByRole("radio").nth(1).click();
+      await page.locator("#adminprograms-reg-own").fill("100");
+      await page.locator("#adminprograms-reg-own-currency").selectOption("usd");
+      const total = page.getByTestId("registration-total"), part = page.getByTestId("registration-included");
+      expect(/1100/.test(digits(await total.innerText())), `${dev}: on top: ${await total.innerText()}`);
+      await part.click();
+      const txt = digits(await total.innerText());
+      expect(/^1000/.test(txt) && /900/.test(txt) && !/1100/.test(txt), `${dev}: part of it: ${await total.innerText()}`);
+      await auditPage(page, c, `program price with registration fee (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await total.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(SHOTS, `registration-part-${lang}.png`) });
+      // Doesn't fit: said on the spot, nothing saved.
+      const save = form.locator("button").last();
+      await page.locator("#adminprograms-reg-own").fill("1000");
+      await page.getByTestId("registration-problem").waitFor({ timeout: 5000 });
+      await save.click(); await settle(page, 600);
+      expect(saved() === "", `${dev}: saved a fee as big as the price: ${saved()}`);
+      await page.locator("#adminprograms-reg-own").fill("100");
+      await save.click();
+      await form.waitFor({ state: "detached", timeout: 10000 });
+      expect(saved() === "100000 true 10000", `${dev}: ${saved()}`);
+      // The same setting on the Tuition page, and switching it off there.
+      await page.goto(BASE + "/dashboard/admin/tuition", { waitUntil: "load" });
+      const row = page.locator('[data-testid="price-row"]:visible, [data-testid="price-card"]:visible').filter({ hasText: "Fee Program" });
+      await row.waitFor({ timeout: 15000 });
+      await row.getByRole("button").click();
+      await page.getByTestId("price-dialog").waitFor({ timeout: 5000 });
+      expect((await part.getAttribute("aria-checked")) === "true", `${dev}: Tuition doesn't show the choice`);
+      await part.click();
+      await page.getByTestId("price-save").click();
+      await page.getByTestId("price-dialog").waitFor({ state: "detached", timeout: 10000 });
+      expect(saved() === "100000 false 10000", `${dev}: off: ${saved()}`);
+      await c.close();
+    }
+  });
+
+  await jcheck("a finished program: Home and Programs ask the admin to close it or move its date; nothing closes by itself; closing asks for the next season's dates (Later keeps a link), saving them opens it again", async () => {
+    const id = (n) => `00000000-0000-4000-b000-00000000051${n}`;
+    const at = (d) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
+    const state = (n) => sql(`select is_active::text || ' ' || start_date || ' ' || end_date from programs where id = '${id(n)}'`).trim();
+    for (const [dev, lang] of [["iPhone SE", "fr"], ["Desktop", "en"], ["iPhone 13", "sw"]]) {
+      sql(`delete from programs where id in ('${id(1)}', '${id(2)}', '${id(3)}')`);
+      sql(`insert into programs (id, school_id, name, is_active, start_date, end_date) values ('${id(1)}', '${u("sA")}', 'Fini Un', true, '${at(-90)}', '${at(-4)}'), ('${id(2)}', '${u("sA")}', 'Fini Deux', true, '${at(-90)}', '${at(-4)}'), ('${id(3)}', '${u("sA")}', 'En cours', true, '${at(-90)}', '${at(40)}')`);
+      const { c, page } = await open("own", "/dashboard/admin", { dev, lang });
+      const card = page.getByTestId("finished-programs"), save = page.getByTestId("season-save"), later = page.getByTestId("season-later");
+      await card.waitFor({ timeout: 15000 });
+      expect(!/En cours/.test(await card.innerText()), `${dev}: a running program is called finished`);
+      await auditPage(page, c, `home, finished programs (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await page.screenshot({ path: path.join(SHOTS, `finished-home-${lang}.png`) });
+      // Postponed: from the close box to a new finish date.
+      await page.getByTestId(`finished-${id(1)}`).getByTestId("finished-close").click();
+      await page.getByTestId("season-postponed").click();
+      await page.getByTestId("season-extend").waitFor({ timeout: 5000 });
+      await page.locator("#season-end").fill(at(-1)); await save.click();
+      await page.getByTestId("season-extend").getByRole("alert").waitFor({ timeout: 5000 });
+      expect(state(1).endsWith(at(-4)), `${dev}: a past finish date was saved`);
+      await page.locator("#season-end").fill(at(15)); await save.click();
+      await page.getByTestId(`finished-${id(1)}`).waitFor({ state: "detached", timeout: 10000 });
+      expect(state(1) === `true ${at(-90)} ${at(15)}`, `${dev}: postponed: ${state(1)}`);
+      // Close the last one: the card goes, the question about the next dates stays.
+      await page.getByTestId(`finished-${id(2)}`).getByTestId("finished-close").click();
+      await save.click();
+      await page.getByTestId("season-next").waitFor({ timeout: 10000 });
+      await card.waitFor({ state: "detached", timeout: 10000 });
+      await settle(page, 500);
+      expect(await page.getByTestId("season-next").isVisible(), `${dev}: the question went away with the card`);
+      expect(state(2).startsWith("false"), `${dev}: not closed: ${state(2)}`);
+      await auditPage(page, c, `next season's dates (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await page.screenshot({ path: path.join(SHOTS, `next-dates-${lang}.png`) });
+      await later.click();
+      await page.goto(BASE + "/dashboard/admin/programs", { waitUntil: "load" });
+      const link = page.getByTestId(`program-next-dates-${id(2)}`);
+      await link.waitFor({ timeout: 15000 });
+      expect((await card.count()) === 0, `${dev}: still asked to close a closed program`);
+      await link.click();
+      await page.locator("#season-start").fill(at(60)); await save.click();
+      await page.getByTestId("season-next").getByRole("alert").waitFor({ timeout: 5000 });
+      await page.locator("#season-end").fill(at(300)); await save.click();
+      await page.getByTestId("season-next").waitFor({ state: "detached", timeout: 10000 });
+      expect(state(2) === `true ${at(60)} ${at(300)}`, `${dev}: next season: ${state(2)}`);
+      expect(state(3).startsWith("true"), `${dev}: a running program changed`);
+      await c.close();
+    }
+    // Active switched off in the edit form asks too.
+    sql(`update programs set start_date = '${at(-90)}', end_date = '${at(-4)}', is_active = true where id = '${id(2)}'`);
+    const { c, page } = await open("own", "/dashboard/admin/programs", { dev: "Desktop" });
+    await page.getByRole("button", { name: /edit.*Fini Deux/i }).click();
+    await page.getByRole("dialog").getByRole("switch").first().click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save Changes", exact: true }).click();
+    await page.getByTestId("season-next").waitFor({ timeout: 10000 });
+    await c.close();
+  });
+
   await jcheck("a program's dates: Create asks for both, refuses a finish before the start, shows them in the list and on the school page; an older program offers to add them", async () => {
     const PL = (lang) => JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), `../../artifacts/solomonquest/src/i18n/locales/${lang}/admin.json`), "utf8")).programs;
     let n = 0;

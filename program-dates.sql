@@ -9,6 +9,10 @@
 alter table public.programs add column if not exists start_date date;
 alter table public.programs add column if not exists end_date date;
 
+-- When an admin closed it (made it inactive): the "set next season's dates"
+-- reminders count from this day.
+alter table public.programs add column if not exists closed_at timestamptz;
+
 comment on column public.programs.start_date is 'First day of the program. Null only for programs created before program-dates.sql.';
 comment on column public.programs.end_date is 'Last day of the program (never before start_date).';
 

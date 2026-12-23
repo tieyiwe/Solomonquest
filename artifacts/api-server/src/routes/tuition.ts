@@ -9,6 +9,8 @@ import { isSupportedCurrency } from "../lib/admissions";
 import { recordInstallmentPayment, remainingForInstallment } from "../lib/tuitionLedgerHooks";
 import { hasChargeKind, hasFlexibleInstallments, loadStudentLedgers } from "../lib/tuitionLedger";
 import { formatMoney, MAX_MONEY_CENTS } from "../lib/tuitionLedgerCore";
+import { includedFeeProblem, loadRegistrationFees, MIN_FEE_CENTS, resolveRegistrationFee, saveRegistrationFee } from "../lib/enrollmentCharges";
+import { supabaseTuitionRepo } from "../lib/admissionApproval";
 import { logger } from "../lib/logger";
 import { inTurn, withSingleCheckout } from "../lib/checkoutGuard";
 
@@ -88,6 +90,7 @@ function mapPlan(p: Record<string, unknown>) {
     installmentMode: p.installment_mode === "flexible" ? "flexible" : "fixed",
     balanceDueDate: (p.balance_due_date as string | null | undefined) ?? null,
     pricingNote: p.pricing_note ?? null,
+    registrationIncluded: p.registration_included === true,
     createdAt: p.created_at,
   };
 }
@@ -165,7 +168,7 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
     return;
   }
 
-  const { courseId, programId, amountCents, allowFullPayment, allowInstallments, installmentCount, currency, pricingNote, installmentMode, balanceDueDate } = req.body as {
+  const { courseId, programId, amountCents, allowFullPayment, allowInstallments, installmentCount, currency, pricingNote, installmentMode, balanceDueDate, registrationIncluded, registrationFee } = req.body as {
     courseId?: string;
     programId?: string;
     amountCents?: number;
@@ -178,6 +181,10 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
     installmentMode?: string;
     /** Flexible only: optional "pay the whole balance by" date (YYYY-MM-DD). */
     balanceDueDate?: string | null;
+    /** Programs only: the registration fee is part of this price, not on top. */
+    registrationIncluded?: boolean;
+    /** Programs only: this program's own registration fee, saved with the price (amountCents null = the school's). */
+    registrationFee?: { amountCents?: number | null; currency?: string };
   };
 
   if ((!courseId && !programId) || (courseId && programId)) {
@@ -263,6 +270,32 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
     }
   }
 
+  // The program's registration fee, on the same form as its price.
+  let fees: Awaited<ReturnType<typeof loadRegistrationFees>> = null;
+  let feeToSave: { amountCents: number | null; currency: string } | null = null;
+  if (registrationIncluded !== undefined || registrationFee !== undefined) {
+    const own = registrationFee?.amountCents;
+    const ownCurrency = String(registrationFee?.currency ?? currency ?? "usd").toLowerCase();
+    if (!programId || (registrationIncluded !== undefined && typeof registrationIncluded !== "boolean") || (registrationFee !== undefined && (registrationFee === null || typeof registrationFee !== "object"))) {
+      res.status(400).json({ error: "registrationIncluded and registrationFee are for programs" });
+      return;
+    }
+    if (registrationFee !== undefined && own !== null && (typeof own !== "number" || !Number.isInteger(own) || own < 0 || own > MAX_MONEY_CENTS || !isSupportedCurrency(ownCurrency))) {
+      res.status(400).json({ error: "The registration fee must be a whole number of cents (0 or more) in a supported currency.", code: "invalid_amount" });
+      return;
+    }
+    if (typeof own === "number" && own > 0 && own < MIN_FEE_CENTS) {
+      res.status(400).json({ code: "fee_below_minimum", error: "A fee must be 0 (no fee) or at least 0.50: card payments can't be smaller." });
+      return;
+    }
+    fees = await loadRegistrationFees(req.schoolId ?? "");
+    if ((fees === null || !(await hasChargeKind())) && (registrationFee !== undefined || registrationIncluded)) {
+      res.status(503).json({ error: "Run fees-and-tuition.sql in the Supabase SQL editor first.", code: "migration_required" });
+      return;
+    }
+    if (registrationFee !== undefined) feeToSave = { amountCents: own ?? null, currency: ownCurrency };
+  }
+
   // School > program > course: a price saved on a course inside a program is
   // kept (as it always was) but never charged: enrolment bills the program
   // (lib/enrollment.ts) and POST /tuition-payments refuses it. The course
@@ -277,10 +310,27 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
 
   const { data: existing } = await supabaseAdmin
     .from("tuition_plans")
-    .select("id")
+    .select("*")
     .eq(scopeColumn, scopeId as string)
     .eq("school_id", req.schoolId ?? "")
     .maybeSingle();
+
+  // Part of the price: the fee must fit in it, and what's left must still split into payable installments.
+  const included = !!programId && amountCents > 0 && (registrationIncluded ?? (existing?.registration_included === true));
+  if (included) {
+    const rows = (fees ?? (await loadRegistrationFees(req.schoolId ?? "")) ?? []).filter((f) => !feeToSave || f.program_id !== programId);
+    const fee = feeToSave && feeToSave.amountCents !== null ? { amountCents: feeToSave.amountCents, currency: feeToSave.currency } : resolveRegistrationFee(rows, { programId });
+    const problem = includedFeeProblem({ amountCents, currency: currency ?? (existing?.currency as string | undefined) ?? "usd" }, fee);
+    if (problem) {
+      res.status(400).json(problem);
+      return;
+    }
+    const count = allowInstallments && !flexible ? Math.max(2, installmentCount ?? 2) : 1;
+    if (smallestInstallment(amountCents - fee.amountCents, { flexible, allowFull: !!allowFullPayment, allowInstallments: !!allowInstallments, count }) < MIN_INSTALLMENT_CENTS) {
+      res.status(400).json(tooSmallError(amountCents - fee.amountCents, count > 1 ? count : null));
+      return;
+    }
+  }
 
   const row: Record<string, unknown> = {
     school_id: req.schoolId,
@@ -303,6 +353,8 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
   // Only sent when the caller set them, so older clients (course tuition
   // dialog) keep working on a database without the pricing_note column.
   if (currency !== undefined) row.currency = currency.toLowerCase();
+  // Sent only by the program price form (registration-in-tuition.sql).
+  if (programId && (registrationIncluded !== undefined || included)) row.registration_included = included;
   if (pricingNote !== undefined) row.pricing_note = pricingNote?.trim() ? pricingNote.trim() : null;
 
   const { data, error } = existing
@@ -315,10 +367,23 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
         .single()
     : await supabaseAdmin.from("tuition_plans").insert(row).select().single();
 
+  if (error && /registration_included/.test(error.message ?? "")) {
+    res.status(503).json({ error: "Run registration-in-tuition.sql in the Supabase SQL editor first.", code: "migration_required" });
+    return;
+  }
   if (error || !data) {
     logger.error({ err: error }, "tuition-plans: save failed");
     res.status(400).json({ error: "Failed to save tuition plan" });
     return;
+  }
+
+  if (feeToSave && fees) {
+    const saved = await saveRegistrationFee({ schoolId: req.schoolId as string, rows: fees, programId, ...feeToSave, userId: req.userId });
+    if (saved.error) {
+      logger.error({ err: saved.error }, "tuition-plans: registration fee save failed");
+      res.status(500).json({ error: "The price was saved, but not the registration fee. Try again." });
+      return;
+    }
   }
 
   res.status(201).json(mapPlan(data));
@@ -470,6 +535,10 @@ router.post("/tuition-payments", requireAuth, async (req: AuthenticatedRequest, 
   const result = await inTurn(`tuition-start:${req.userId}:${plan.id}`, async (): Promise<{ status: number; body: unknown }> => {
     const found = await existingCharge();
     if (found) return { status: 200, body: found };
+    // A registration fee already billed as part of this price: the rest is the tuition.
+    const billedFee = plan.program_id && "registration_included" in plan ? ((await supabaseTuitionRepo.findIncludedRegistration?.(req.userId as string, plan.program_id as string)) ?? 0) : 0;
+    const amountCents = (plan.amount_cents as number) - billedFee;
+    if (billedFee > 0 && amountCents <= 0) return { status: 400, body: { error: "Your registration fee already covers this price.", code: "nothing_to_pay" } };
 
     const { data: payment, error: paymentError } = await supabaseAdmin
       .from("tuition_payments")
@@ -479,7 +548,7 @@ router.post("/tuition-payments", requireAuth, async (req: AuthenticatedRequest, 
         tuition_plan_id: plan.id,
         course_id: plan.course_id,
         program_id: plan.program_id,
-        amount_cents: plan.amount_cents,
+        amount_cents: amountCents,
         currency: plan.currency,
         payment_method: method,
         installment_count: installmentCount,
@@ -502,8 +571,8 @@ router.post("/tuition-payments", requireAuth, async (req: AuthenticatedRequest, 
     // Even split, remainder on the last one, due monthly from today (UTC,
     // day-of-month clamped) -- see buildInstallmentRows.
     const installmentRows = flexible
-      ? [buildFlexibleInstallmentRow(payment.id as string, plan.amount_cents as number, plan.balance_due_date as string | null | undefined)]
-      : buildInstallmentRows(payment.id as string, plan.amount_cents as number, installmentCount);
+      ? [buildFlexibleInstallmentRow(payment.id as string, amountCents, plan.balance_due_date as string | null | undefined)]
+      : buildInstallmentRows(payment.id as string, amountCents, installmentCount);
 
     const { data: installments, error: installmentsError } = await supabaseAdmin
       .from("tuition_installments")

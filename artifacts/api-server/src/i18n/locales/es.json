@@ -565,6 +565,20 @@
       "title": "Se eliminó un programa",
       "body": "{{actor}} eliminó el programa {{program}}. Está en Programas eliminados y se eliminará de forma permanente el {{date}}, a menos que un administrador lo restaure."
     },
+    "program_finished": {
+      "title_single": "Terminó un programa: {{program}}",
+      "title_many_one": "Terminó {{count}} programa",
+      "title_many_other": "Terminaron {{count}} programas",
+      "line": "{{program}} terminó el {{date}} y sigue abierto.",
+      "what": "Ciérralo para no recibir más solicitudes. Si se pospusieron clases, cambia la fecha de finalización."
+    },
+    "program_next_dates": {
+      "title_single": "¿Próximas fechas de {{program}}?",
+      "title_many_one": "{{count}} programa cerrado necesita nuevas fechas",
+      "title_many_other": "{{count}} programas cerrados necesitan nuevas fechas",
+      "line": "{{program}} terminó el {{date}} y está cerrado.",
+      "what": "Define las fechas de inicio y finalización de la próxima temporada o año. Si no se repetirá, ignora este aviso."
+    },
     "program_restored": {
       "title": "Se restauró un programa",
       "body": "{{actor}} restauró el programa {{program}}. Sus estudiantes y docentes vuelven a tener acceso."

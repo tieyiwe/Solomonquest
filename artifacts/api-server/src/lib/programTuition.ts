@@ -56,6 +56,8 @@ export interface PlanRow {
   installment_mode?: string | null;
   /** Flexible plans only: the whole balance is due by this date (YYYY-MM-DD). */
   balance_due_date?: string | null;
+  /** The registration fee is part of this price, not on top (registration-in-tuition.sql); missing = on top. */
+  registration_included?: boolean;
 }
 
 /** A plan whose installments are "as many as the family wants" (flexible-installments.sql). */
@@ -82,6 +84,8 @@ export interface TuitionRepo {
    * bills an enrolled student a second time.
    */
   findPayment(studentId: string, planId: string, scope?: { programId?: string | null; courseId?: string | null }): Promise<{ id: string; amount_cents: number; currency: string | null } | null>;
+  /** What this student was billed as a registration fee that is part of this program's price (0 = nothing). */
+  findIncludedRegistration?(studentId: string, programId: string): Promise<number>;
   insertPayment(row: Record<string, unknown>): Promise<{ id: string } | null>;
   insertInstallments(rows: InstallmentRow[]): Promise<boolean>;
   deletePayment(id: string): Promise<void>;
@@ -172,13 +176,18 @@ async function ensurePlanTuitionPaymentLocked(
     };
   }
 
+  // The registration fee already billed as part of this price: the rest is the tuition.
+  const included = plan.program_id && plan.registration_included !== undefined ? ((await repo.findIncludedRegistration?.(args.studentId, plan.program_id)) ?? 0) : 0;
+  const amountCents = plan.amount_cents - included;
+  if (amountCents <= 0) return { outcome: "free" };
+
   const payment = await repo.insertPayment({
     school_id: plan.school_id,
     student_id: args.studentId,
     tuition_plan_id: plan.id,
     course_id: plan.course_id,
     program_id: plan.program_id,
-    amount_cents: plan.amount_cents,
+    amount_cents: amountCents,
     currency,
     payment_method: method,
     installment_count: installmentCount,
@@ -195,8 +204,8 @@ async function ensurePlanTuitionPaymentLocked(
   }
 
   const rows = flexible
-    ? [buildFlexibleInstallmentRow(payment.id, plan.amount_cents, plan.balance_due_date)]
-    : buildInstallmentRows(payment.id, plan.amount_cents, installmentCount, args.now);
+    ? [buildFlexibleInstallmentRow(payment.id, amountCents, plan.balance_due_date)]
+    : buildInstallmentRows(payment.id, amountCents, installmentCount, args.now);
   const ok = await repo.insertInstallments(rows);
   if (!ok) {
     // No transaction spans the two inserts; without this an orphan payment
@@ -205,5 +214,5 @@ async function ensurePlanTuitionPaymentLocked(
     return { outcome: "error", message: "Failed to create the tuition installments" };
   }
 
-  return { outcome: "created", paymentId: payment.id, amountCents: plan.amount_cents, currency, installmentCount, ...(flexible ? { flexible: true } : {}) };
+  return { outcome: "created", paymentId: payment.id, amountCents, currency, installmentCount, ...(flexible ? { flexible: true } : {}) };
 }

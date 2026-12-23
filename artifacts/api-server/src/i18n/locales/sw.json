@@ -563,6 +563,20 @@
       "title": "Programu imefutwa",
       "body": "{{actor}} amefuta programu ya {{program}}. Iko kwenye Programu zilizofutwa na itafutwa kabisa tarehe {{date}} isipokuwa msimamizi aiirejeshe."
     },
+    "program_finished": {
+      "title_single": "Programu imemalizika: {{program}}",
+      "title_many_one": "Programu {{count}} imemalizika",
+      "title_many_other": "Programu {{count}} zimemalizika",
+      "line": "{{program}} ilimalizika tarehe {{date}} na bado iko wazi.",
+      "what": "Ifunge ili kusimamisha maombi mapya. Ikiwa madarasa yaliahirishwa, badilisha tarehe ya kumaliza."
+    },
+    "program_next_dates": {
+      "title_single": "Tarehe zijazo za {{program}}?",
+      "title_many_one": "Programu {{count}} iliyofungwa inahitaji tarehe mpya",
+      "title_many_other": "Programu {{count}} zilizofungwa zinahitaji tarehe mpya",
+      "line": "{{program}} ilimalizika tarehe {{date}} na imefungwa.",
+      "what": "Weka tarehe za kuanza na kumaliza za msimu au mwaka ujao. Ikiwa haitafanyika tena, puuza ujumbe huu."
+    },
     "program_restored": {
       "title": "Programu imerejeshwa",
       "body": "{{actor}} amerejesha programu ya {{program}}. Wanafunzi na walimu wake wamepata tena ufikiaji."

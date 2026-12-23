@@ -563,6 +563,20 @@
       "title": "A program was deleted",
       "body": "{{actor}} deleted the {{program}} program. It is in Deleted programs and will be permanently deleted on {{date}} unless an admin restores it."
     },
+    "program_finished": {
+      "title_single": "A program has finished: {{program}}",
+      "title_many_one": "{{count}} program has finished",
+      "title_many_other": "{{count}} programs have finished",
+      "line": "{{program}} finished on {{date}} and is still open.",
+      "what": "Close it to stop new applications. If classes were postponed, change the finish date instead."
+    },
+    "program_next_dates": {
+      "title_single": "Next dates for {{program}}?",
+      "title_many_one": "{{count}} closed program needs new dates",
+      "title_many_other": "{{count}} closed programs need new dates",
+      "line": "{{program}} finished on {{date}} and is closed.",
+      "what": "Set the start and finish dates for its next season or year. If it won't run again, you can ignore this."
+    },
     "program_restored": {
       "title": "A program was restored",
       "body": "{{actor}} restored the {{program}} program. Its students and teachers have their access back."

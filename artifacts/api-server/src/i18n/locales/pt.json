@@ -565,6 +565,20 @@
       "title": "Um programa foi excluído",
       "body": "{{actor}} excluiu o programa {{program}}. Ele está em Programas excluídos e será excluído permanentemente em {{date}}, a menos que um administrador o restaure."
     },
+    "program_finished": {
+      "title_single": "Um programa terminou: {{program}}",
+      "title_many_one": "{{count}} programa terminou",
+      "title_many_other": "{{count}} programas terminaram",
+      "line": "{{program}} terminou em {{date}} e continua aberto.",
+      "what": "Feche-o para não receber novas inscrições. Se as aulas foram adiadas, altere a data de término."
+    },
+    "program_next_dates": {
+      "title_single": "Próximas datas de {{program}}?",
+      "title_many_one": "{{count}} programa fechado precisa de novas datas",
+      "title_many_other": "{{count}} programas fechados precisam de novas datas",
+      "line": "{{program}} terminou em {{date}} e está fechado.",
+      "what": "Defina as datas de início e término da próxima temporada ou ano. Se ele não vai acontecer de novo, ignore este aviso."
+    },
     "program_restored": {
       "title": "Um programa foi restaurado",
       "body": "{{actor}} restaurou o programa {{program}}. Os alunos e professores dele voltaram a ter acesso."

@@ -2,7 +2,7 @@ import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { isFeatureEnabled } from "./featureFlags";
 import { buildInstallmentRows, ensureCourseTuitionPayment, ensureProgramTuitionPayment, type EnsureTuitionResult } from "./programTuition";
-import { supabaseTuitionRepo } from "./admissionApproval";
+import { loadProgramPlan, supabaseTuitionRepo } from "./admissionApproval";
 import { hasChargeKind } from "./tuitionLedger";
 import { syncStudentStatuses } from "./tuitionLedger";
 
@@ -66,6 +66,56 @@ export function resolveRegistrationFee(
   };
 }
 
+/** Smallest amount left as tuition, and smallest fee (a card payment can't be less). */
+export const MIN_FEE_CENTS = 50;
+
+/** Why a registration fee can't be part of a program's price, or null when it can. */
+export function includedFeeProblem(
+  price: { amountCents: number; currency: string; smallestPart?: (cents: number) => number },
+  fee: { amountCents: number; currency: string }
+): { code: string; error: string } | null {
+  if (price.amountCents <= 0 || fee.amountCents <= 0) return null;
+  if (price.currency.toLowerCase() !== fee.currency.toLowerCase()) {
+    return { code: "registration_currency", error: "To be part of the tuition, the registration fee must be in the tuition's currency." };
+  }
+  const rest = price.amountCents - fee.amountCents;
+  if (rest < MIN_FEE_CENTS) return { code: "registration_over_price", error: "The registration fee must be less than the tuition it is part of, leaving at least 0.50." };
+  return null;
+}
+
+/** Saves (or, with null, removes) a registration fee row. The caller checked the scope belongs to the school. */
+export async function saveRegistrationFee(args: {
+  schoolId: string;
+  rows: RegistrationFeeRow[];
+  programId?: string | null;
+  courseId?: string | null;
+  amountCents: number | null;
+  currency: string;
+  userId?: string | null;
+}): Promise<{ row: RegistrationFeeRow | null; error: string | null }> {
+  const programId = args.programId ?? null;
+  const courseId = args.courseId ?? null;
+  const existing = args.rows.find((f) => (f.program_id ?? null) === programId && (f.course_id ?? null) === courseId);
+  if (args.amountCents === null) {
+    if (!existing) return { row: null, error: null };
+    const { error } = await supabaseAdmin.from("registration_fees").delete().eq("id", existing.id).eq("school_id", args.schoolId);
+    return { row: null, error: error?.message ?? null };
+  }
+  const row = {
+    school_id: args.schoolId,
+    program_id: programId,
+    course_id: courseId,
+    amount_cents: args.amountCents,
+    currency: args.currency,
+    updated_by: args.userId ?? null,
+    updated_at: new Date().toISOString(),
+  };
+  const { data, error } = existing
+    ? await supabaseAdmin.from("registration_fees").update(row).eq("id", existing.id).eq("school_id", args.schoolId).select().single()
+    : await supabaseAdmin.from("registration_fees").insert(row).select().single();
+  return { row: (data as RegistrationFeeRow | null) ?? null, error: error?.message ?? (data ? null : "Failed to save the registration fee") };
+}
+
 /** Charge the registration fee once (per student, per school). */
 export async function ensureRegistrationCharge(args: {
   schoolId: string;
@@ -93,6 +143,17 @@ export async function ensureRegistrationCharge(args: {
   const fee = resolveRegistrationFee(rows, { programId: args.programId, courseId: args.courseId });
   if (fee.amountCents <= 0) return { outcome: "free" };
 
+  // Part of the program's price (registration-in-tuition.sql): the family
+  // never pays more than that price. Billed on its own only while the
+  // tuition isn't billed yet (it is then billed for the rest); a fee that no
+  // longer fits the price (raised, another currency) stays inside the tuition.
+  const plan = args.programId ? await loadProgramPlan(args.schoolId, args.programId) : null;
+  const included = !!plan && plan.registration_included === true && plan.amount_cents > 0;
+  if (included) {
+    if (includedFeeProblem({ amountCents: plan.amount_cents, currency: plan.currency || "usd" }, fee)) return { outcome: "free" };
+    if (await supabaseTuitionRepo.findPayment(args.studentId, plan.id, { programId: args.programId })) return { outcome: "free" };
+  }
+
   const { data: payment, error } = await supabaseAdmin
     .from("tuition_payments")
     .insert({
@@ -108,6 +169,7 @@ export async function ensureRegistrationCharge(args: {
       status: "pending",
       provider: "manual",
       charge_kind: "registration",
+      ...(included ? { part_of_program_id: args.programId } : {}),
     })
     .select("id")
     .single();
@@ -157,13 +219,14 @@ export async function ensureEnrollmentCharges(args: {
   const none: EnrollmentChargesResult = { tuition: { outcome: "free" }, registration: { outcome: "free" } };
   try {
     if (!(await isFeatureEnabled(args.schoolId, "tuition"))) return none;
-    const tuition = args.programId
-      ? await ensureProgramTuitionPayment(supabaseTuitionRepo, { schoolId: args.schoolId, studentId: args.studentId, programId: args.programId })
-      : await ensureCourseTuitionPayment(supabaseTuitionRepo, { schoolId: args.schoolId, studentId: args.studentId, courseId: args.courseId });
+    // First: when the fee is part of the program's price, the tuition is the rest of it.
     const registration: RegistrationResult =
       args.registration === false
         ? { outcome: "free" }
         : await ensureRegistrationCharge({ schoolId: args.schoolId, studentId: args.studentId, programId: args.programId, courseId: args.programId ? null : args.courseId });
+    const tuition = args.programId
+      ? await ensureProgramTuitionPayment(supabaseTuitionRepo, { schoolId: args.schoolId, studentId: args.studentId, programId: args.programId })
+      : await ensureCourseTuitionPayment(supabaseTuitionRepo, { schoolId: args.schoolId, studentId: args.studentId, courseId: args.courseId });
     // A student with credit on file (e.g. a deposit) has it applied at once.
     if (tuition.outcome === "created" || registration.outcome === "created") {
       await syncStudentStatuses(args.schoolId, args.studentId);

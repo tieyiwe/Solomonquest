@@ -84,3 +84,4 @@ internal-email-unique.sql
 ownership-transfer.sql
 member-numbers.sql
 program-dates.sql
+registration-in-tuition.sql

@@ -183,6 +183,57 @@ await check("resource published: enrolled members only, their preferences, langu
   schoolNamedEverywhere();
 });
 
+await check("a program past its finish date: the school's admins are told once per step, in their language, one notice for all its programs; moving the date, closing or a closed school stops it; after closing they are asked for the next dates, then left alone", async () => {
+  const id = (n) => `00000000-0000-4000-b000-00000000050${n}`;
+  const at = (d) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
+  sql(`insert into programs (id, school_id, name, is_active, start_date, end_date) values
+    ('${id(1)}', '${u("sA")}', 'Ended One', true, '${at(-90)}', '${at(-3)}'), ('${id(2)}', '${u("sA")}', 'Ended Two', true, '${at(-90)}', '${at(-3)}'),
+    ('${id(3)}', '${u("sA")}', 'Running', true, '${at(-90)}', '${at(3)}'), ('${id(4)}', '${u("sA")}', 'Last Day', true, '${at(-90)}', '${at(0)}'),
+    ('${id(5)}', '${u("sA")}', 'Long Ago', true, '${at(-400)}', '${at(-200)}'), ('${id(6)}', '${u("sB")}', 'Beta Ended', true, '${at(-90)}', '${at(-3)}')`);
+  sql(`insert into programs (id, school_id, name, is_active) values ('${id(7)}', '${u("sA")}', 'Undated', true)`);
+  const admins = (school) => one(`select string_agg(distinct x::text, ',') from (select id x from profiles where school_id = '${u(school)}' and role = 'admin' union select user_id from school_memberships where school_id = '${u(school)}' and role = 'admin') q`).split(",").map(al);
+  const run = async () => { await Promise.all([cron(), cron()]); await quiet(); };
+  const told = (kind, school = "sA") => rowsOfType(`program_${kind}`).filter((r) => r.school === school);
+  await run(); await run();
+  sameSet(told("finished").map((r) => r.user), admins("sA"), "Alpha's admins, once each");
+  sameSet(told("finished", "sB").map((r) => r.user), admins("sB"), "Beta's admins, once each");
+  const first = one(`select title || ' # ' || body from notifications where type = 'program_finished' and school_id = '${u("sA")}' limit 1`);
+  expect(/Ended One/.test(first) && /Ended Two/.test(first) && !/Running|Last Day|Long Ago|Undated|Beta/.test(first), `the notice: ${first}`);
+  expect(sql(`select count(*) from programs where is_active = false`).trim() === "0", "something closed a program by itself");
+  // Next step, a week after the finish: only what is still open and past its date.
+  ok(await call("PATCH", `/programs/${id(1)}`, "adminA", { endDate: at(20) }), "postponed");
+  const n = told("finished").length;
+  sql(`update programs set start_date = '${at(-90)}', end_date = end_date where id = '${id(2)}'`);
+  ok(await call("PATCH", `/programs/${id(2)}`, "adminA", { isActive: false }), "close");
+  expect(one(`select (closed_at > now() - interval '1 minute')::text from programs where id = '${id(2)}'`) === "true", "closing isn't dated");
+  await run();
+  expect(told("finished").length === n && told("next_dates").length === 0, "told again right after closing or postponing");
+  // A week after closing: the next season's dates.
+  sql(`update programs set closed_at = now() - interval '8 days' where id = '${id(2)}'`);
+  await run(); await run();
+  sameSet(told("next_dates").map((r) => r.user), admins("sA"), "asked for the next dates, once each");
+  sql(`update programs set closed_at = now() - interval '90 days' where id = '${id(2)}'`);
+  await run();
+  expect(told("next_dates").length === admins("sA").length, "still asked long after closing");
+  // New dates and open again: nothing more, and the close date is gone.
+  ok(await call("PATCH", `/programs/${id(2)}`, "adminA", { startDate: at(30), endDate: at(200), isActive: true }), "next season");
+  expect(one(`select (closed_at is null)::text from programs where id = '${id(2)}'`) === "true", "reopened but still dated as closed");
+  // A suspended school hears nothing.
+  sql(`update schools set is_active = false where id = '${u("sB")}'`);
+  sql(`update programs set end_date = '${at(-9)}' where id = '${id(6)}'`);
+  const b = told("finished", "sB").length;
+  await run();
+  expect(told("finished", "sB").length === b, "a suspended school was reminded");
+  sql(`update schools set is_active = true where id = '${u("sB")}'`);
+  // A deleted program is never mentioned.
+  sql(`update programs set end_date = '${at(-9)}', deleted_at = now(), purge_after = now() + interval '9 days' where id = '${id(1)}'`);
+  await run();
+  expect(told("finished").length === n, "a deleted program was mentioned");
+  noCrossSchoolRows();
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
 await check("course announcement: enrolled members (and their parents while the child is a member), never ex-members", async () => {
   ok(await call("POST", "/announcements", "tA", { title: "Field trip", content: "Bring boots", courseId: "cA" }), "post");
   await until(() => rowsOfType("announcement").length, "announcement rows");

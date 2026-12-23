@@ -17,10 +17,8 @@ import { EmptyState } from "@/components/common/States";
 import { CURRENCIES } from "@/lib/admissions";
 import { apiJson, day, money, toCents } from "./shared";
 import { InstallmentChoice, installmentFields, MAX_INSTALLMENTS, type InstallmentMode } from "./InstallmentChoice";
+import { MIN_FEE_CENTS, ownFeeCents, RegistrationFeeFields, registrationFeeProblem, type RegistrationFeeValue } from "./RegistrationFeeFields";
 import { t } from "@/i18n";
-
-/** Card payments can't be below 0.50 (Stripe): a fee is 0 or at least this (the API refuses less too). */
-const MIN_FEE_CENTS = 50;
 
 /**
  * Admin > Tuition: what each program and stand-alone course costs, and the
@@ -40,6 +38,8 @@ export interface PricePlan {
   installmentMode?: InstallmentMode;
   balanceDueDate?: string | null;
   pricingNote: string | null;
+  /** The registration fee is part of this price, not on top (programs). */
+  registrationIncluded?: boolean;
 }
 interface Fee {
   amountCents: number;
@@ -93,7 +93,13 @@ function planSummary(plan: PricePlan | null): { price: string; terms: string } {
   return { price: money(plan.amountCents, plan.currency), terms };
 }
 
-function feeText(fee: Fee | null, def: Fee | null): { text: string; isDefault: boolean } {
+function feeText(fee: Fee | null, def: Fee | null, plan: PricePlan | null): { text: string; isDefault: boolean } {
+  const out = feeAmountText(fee, def);
+  const charged = (fee ?? def)?.amountCents ?? 0;
+  return charged > 0 && plan?.registrationIncluded && plan.amountCents > 0 ? { ...out, text: `${out.text} · ${t("accounting.fees.regPartOf")}` } : out;
+}
+
+function feeAmountText(fee: Fee | null, def: Fee | null): { text: string; isDefault: boolean } {
   if (fee) return { text: fee.amountCents > 0 ? money(fee.amountCents, fee.currency) : t("accounting.fees.none"), isDefault: false };
   if (def && def.amountCents > 0) return { text: t("accounting.fees.schoolDefaultAmount", { amount: money(def.amountCents, def.currency) }), isDefault: true };
   return { text: t("accounting.fees.none"), isDefault: true };
@@ -175,7 +181,7 @@ export function FeesSetup({ schoolId }: { schoolId: string }) {
                   <TableBody>
                     {rows.map((r) => {
                       const plan = planSummary(r.item.plan);
-                      const fee = feeText(r.item.registrationFee, data.registrationDefault);
+                      const fee = feeText(r.item.registrationFee, data.registrationDefault, r.item.plan);
                       return (
                         <TableRow key={`${r.kind}-${r.item.id}`} data-testid="price-row" data-kind={r.kind}>
                           <TableCell>
@@ -202,7 +208,7 @@ export function FeesSetup({ schoolId }: { schoolId: string }) {
               <ul className="md:hidden divide-y" data-testid="price-cards">
                 {rows.map((r) => {
                   const plan = planSummary(r.item.plan);
-                  const fee = feeText(r.item.registrationFee, data.registrationDefault);
+                  const fee = feeText(r.item.registrationFee, data.registrationDefault, r.item.plan);
                   return (
                     <li key={`${r.kind}-${r.item.id}`} className="p-4 space-y-2" data-testid="price-card">
                       <div className="flex items-start justify-between gap-3">
@@ -383,9 +389,13 @@ function PriceDialog({ row, data, onClose, onSaved }: { row: Row; data: PricingR
   const flexible = allowInst && instMode === "flexible";
   const [note, setNote] = useState(plan?.pricingNote ?? "");
   const own = row.item.registrationFee;
-  const [regMode, setRegMode] = useState<"default" | "custom">(own ? "custom" : "default");
-  const [regAmount, setRegAmount] = useState(own ? (own.amountCents / 100).toFixed(2) : "");
-  const [regCurrency, setRegCurrency] = useState(own?.currency ?? data.registrationDefault?.currency ?? data.currency);
+  const isProgram = row.kind === "program";
+  const [reg, setReg] = useState<RegistrationFeeValue>({
+    mode: own ? "custom" : "default",
+    amount: own ? (own.amountCents / 100).toFixed(2) : "",
+    currency: own?.currency ?? data.registrationDefault?.currency ?? data.currency,
+    included: plan?.registrationIncluded === true,
+  });
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
@@ -411,18 +421,18 @@ function PriceDialog({ row, data, onClose, onSaved }: { row: Row; data: PricingR
       }
       cents = c;
     }
-    let regCents: number | null = null;
-    if (data.registrationAvailable && regMode === "custom") {
-      regCents = regAmount.trim() === "" ? 0 : toCents(regAmount);
-      if (regCents === null) {
-        toast.error(t("accounting.fees.badAmount"));
-        return;
-      }
-      if (regCents > 0 && regCents < MIN_FEE_CENTS) {
-        toast.error(t("accounting.fees.feeMinimum"));
+    if (data.registrationAvailable) {
+      const problem = registrationFeeProblem(reg, data.registrationDefault, isProgram && paid ? { amountCents: cents, currency } : null);
+      if (problem) {
+        toast.error(problem);
         return;
       }
     }
+    // A program's fee is saved with its price, in one go; a course's (or a free program with no plan) on its own.
+    const saveFee = data.registrationAvailable && (reg.mode === "custom" || !!own);
+    const fee = { amountCents: ownFeeCents(reg) ?? null, currency: reg.currency };
+    const withPlan = isProgram && (paid || !!plan);
+    const feeFields = withPlan && data.registrationAvailable ? { ...(paid ? { registrationIncluded: reg.included } : {}), ...(saveFee ? { registrationFee: fee } : {}) } : {};
     setSaving(true);
     try {
       const scope = row.kind === "program" ? { programId: row.item.id } : { courseId: row.item.id };
@@ -432,27 +442,26 @@ function PriceDialog({ row, data, onClose, onSaved }: { row: Row; data: PricingR
           method: "POST",
           body: JSON.stringify(
             paid
-              ? { ...scope, amountCents: cents, currency, pricingNote: note.trim() || null, allowFullPayment: allowFull || flexible, allowInstallments: allowInst, ...installmentFields(allowInst, instMode, instCount, dueDate) }
-              : { ...scope, amountCents: 0, currency, pricingNote: null, allowFullPayment: true, allowInstallments: false, installmentCount: 1, installmentMode: "fixed", balanceDueDate: null }
+              ? { ...scope, ...feeFields, amountCents: cents, currency, pricingNote: note.trim() || null, allowFullPayment: allowFull || flexible, allowInstallments: allowInst, ...installmentFields(allowInst, instMode, instCount, dueDate) }
+              : { ...scope, ...feeFields, amountCents: 0, currency, pricingNote: null, allowFullPayment: true, allowInstallments: false, installmentCount: 1, installmentMode: "fixed", balanceDueDate: null }
           ),
         });
       }
-      if (data.registrationAvailable && (regMode === "custom" || own)) {
+      if (saveFee && !withPlan) {
         await apiJson("/api/tuition/registration-fee", {
           method: "PUT",
-          body: JSON.stringify({ scope: row.kind, id: row.item.id, amountCents: regMode === "custom" ? regCents : null, currency: regCurrency }),
+          body: JSON.stringify({ scope: row.kind, id: row.item.id, ...fee }),
         });
       }
       toast.success(t("accounting.fees.priceSaved", { name }));
       onSaved();
     } catch (e: any) {
-      toast.error(e.message || t("accounting.fees.saveFailed"));
+      toast.error(paymentCodeMessage((e?.body as { code?: string } | undefined)?.code, currency) ?? (e.message || t("accounting.fees.saveFailed")));
     } finally {
       setSaving(false);
     }
   };
 
-  const def = data.registrationDefault;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" data-testid="price-dialog">
@@ -532,39 +541,7 @@ function PriceDialog({ row, data, onClose, onSaved }: { row: Row; data: PricingR
           </section>
 
           {data.registrationAvailable && (
-            <section className="space-y-3 border-t pt-4">
-              <h3 className="text-sm font-semibold">{t("accounting.fees.colRegistration")}</h3>
-              <div className="grid gap-2" role="radiogroup" aria-label={t("accounting.fees.colRegistration")}>
-                {[
-                  { v: "default" as const, label: t("accounting.fees.useDefault"), hint: def && def.amountCents > 0 ? money(def.amountCents, def.currency) : t("accounting.fees.none") },
-                  { v: "custom" as const, label: t("accounting.fees.customFee"), hint: t("accounting.fees.customFeeHint") },
-                ].map((o) => (
-                  <button
-                    key={o.v}
-                    type="button"
-                    role="radio"
-                    aria-checked={regMode === o.v}
-                    onClick={() => setRegMode(o.v)}
-                    className={`rounded-lg border p-3 text-left transition-colors ${regMode === o.v ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:border-primary/40"}`}
-                  >
-                    <p className="text-sm font-medium">{o.label}</p>
-                    <p className="text-xs text-muted-foreground">{o.hint}</p>
-                  </button>
-                ))}
-              </div>
-              {regMode === "custom" && (
-                <div className="grid grid-cols-[1fr_100px] gap-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="fees-reg-own">{t("accounting.fees.amount")}</Label>
-                    <Input id="fees-reg-own" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={regAmount} onChange={(e) => setRegAmount(e.target.value)} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="fees-reg-own-currency">{t("accounting.fees.currency")}</Label>
-                    <CurrencySelect id="fees-reg-own-currency" value={regCurrency} onChange={setRegCurrency} />
-                  </div>
-                </div>
-              )}
-            </section>
+            <RegistrationFeeFields idPrefix="fees-reg" value={reg} onChange={setReg} schoolFee={data.registrationDefault} price={isProgram && paid ? { amountCents: toCents(amount) ?? 0, currency } : null} />
           )}
 
           <p className="text-xs text-muted-foreground">{t("accounting.fees.appliesToNew")}</p>
