@@ -101,7 +101,7 @@
       "problems": [
         { "q": "El docente no ve el curso.", "a": "Revisa Asignar docente en el curso. El docente debe haber aceptado su invitación." },
         { "q": "Eliminé un periodo por error.", "a": "Sus cursos no se eliminan, solo se desvinculan. Crea el periodo de nuevo y define el Periodo de programación en cada curso." },
-        { "q": "No puedo eliminar un curso.", "a": "Un curso que todavía tiene estudiantes, tareas o asistencia no se puede eliminar: quítalos primero o despublica el curso para ocultarlo. Los anuncios y recordatorios no lo impiden; se eliminan con el curso. Las calificaciones finales de los estudiantes se quedan en sus expedientes, y la eliminación queda en el Registro de auditoría." }
+        { "q": "No puedo eliminar un curso.", "a": "Eliminar un curso siempre pide tu contraseña después de confirmar, para que un clic por error no elimine nada. Si todavía tiene estudiantes, tareas o asistencia, primero verás lo que contiene, y solo un administrador de la escuela puede eliminarlo; para solo ocultarlo, despublícalo. No se puede deshacer: su contenido, anuncios y recordatorios se eliminan con él. Las calificaciones finales de los estudiantes se quedan en sus expedientes, y la eliminación queda en el Registro de auditoría." }
       ]
     },
     "admin-programs-pricing": {
@@ -111,7 +111,7 @@
         "Conoce el precio, la moneda y si aceptas pagos a plazos."
       ],
       "steps": [
-        { "action": "Toca Crear programa. Escribe el Nombre del programa, el Código del programa y el Nivel.", "where": "Programas > Crear programa" },
+        { "action": "Toca Crear programa. Escribe el Nombre del programa, su Fecha de inicio y su Fecha de finalización, el Código del programa y el Nivel. Las dos fechas son obligatorias; los solicitantes las ven en la página de tu escuela.", "where": "Programas > Crear programa" },
         { "action": "Déjalo Activo para poder elegirlo en cursos e invitaciones de estudiantes, y créalo.", "tip": "Se crea automáticamente un chat de todo el programa, con todas sus clases." },
         { "action": "En la fila del programa, toca su precio (Gratis por defecto)." },
         { "action": "Elige De pago, escribe el monto y elige la moneda. Si quieres, agrega una nota breve; los solicitantes la ven junto al precio." },
@@ -698,7 +698,7 @@
       ],
       "problems": [
         { "q": "Creo que alguien usó una cuenta que no es suya.", "a": "Restablece su contraseña desde Usuarios, revisa el Registro de auditoría y avisa al equipo de la plataforma." },
-        { "q": "Dice Demasiadas contraseñas incorrectas.", "a": "Las acciones que piden tu contraseña, como eliminar un programa, permiten 5 intentos fallidos y luego se bloquean 15 minutos. Espera y vuelve a intentarlo. ¿La olvidaste? Usa ¿Olvidó su contraseña? en la página de inicio de sesión." },
+        { "q": "Dice Demasiadas contraseñas incorrectas.", "a": "Las acciones que piden tu contraseña, como eliminar un programa o un curso, permiten 5 intentos fallidos y luego se bloquean 15 minutos. Espera y vuelve a intentarlo. ¿La olvidaste? Usa ¿Olvidó su contraseña? en la página de inicio de sesión." },
         { "q": "El Modo de prueba de un probador dejó de funcionar.", "a": "El Modo de prueba solo funciona para una cuenta que pertenece a una sola escuela. Si el probador se unió a otra escuela, usa una cuenta de prueba que pertenezca solo a la tuya." }
       ]
     },

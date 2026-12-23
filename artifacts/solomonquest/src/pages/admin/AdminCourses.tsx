@@ -1184,7 +1184,7 @@ export default function AdminCourses() {
         },
         onError: (err: any) => {
           const data = err?.data as { code?: string; impact?: CourseImpact; canForce?: boolean; confirmWith?: CourseRecordsInfo["confirmWith"] } | undefined;
-          if (data?.code === "course_has_records" && data.impact) {
+          if ((data?.code === "course_has_records" || data?.code === "confirm_required") && data.impact) {
             setRecordsInfo({ id, title, impact: data.impact, canForce: !!data.canForce, confirmWith: data.confirmWith ?? "password" });
           } else {
             toast.error(data?.code === "course_has_records" ? t("admin.courses.deleteHasRecords") : err.message || t("admin.courses.deleteFailed"));
@@ -1197,7 +1197,7 @@ export default function AdminCourses() {
   return (
     <AdminLayout>
       <BackLink href="/dashboard/admin" label={t("admin.courses.backToDashboard")} />
-      <DeleteCourseRecordsDialog info={recordsInfo} onClose={() => setRecordsInfo(null)} />
+      <DeleteCourseRecordsDialog info={recordsInfo} onClose={() => setRecordsInfo(null)} onChanged={setRecordsInfo} />
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1377,6 +1377,7 @@ export default function AdminCourses() {
                                   size="sm"
                                   className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/20"
                                   aria-label={t("admin.courses.deleteLabel", { title: course.title })}
+                                  data-testid={`course-delete-${course.id}`}
                                   disabled={deleteCourse.isPending}
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
@@ -1393,6 +1394,7 @@ export default function AdminCourses() {
                                   <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                                   <AlertDialogAction
                                     className="bg-destructive hover:bg-destructive/90"
+                                    data-testid="course-delete-confirm"
                                     onClick={() => handleDelete(course.id, course.title)}
                                   >
                                     {t("common.delete")}

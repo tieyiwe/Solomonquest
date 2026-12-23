@@ -9,6 +9,7 @@ import { msg, t, formatLongDateL } from "../i18n";
 import { logger } from "../lib/logger";
 import { logPlatformAction } from "../lib/auditLog";
 import { invalidateHiddenIndex, isMissingSoftDeleteColumn, PROGRAM_DELETED } from "../lib/deletedPrograms";
+import { missingProgramDates, PROGRAM_DATES_SETUP, readProgramDates } from "../lib/programDates";
 import { accountHasPassword, reauthRetryAfterSeconds, verifyCurrentPassword } from "../lib/reauth";
 
 const router: IRouter = Router();
@@ -41,6 +42,11 @@ router.post("/programs", requireAuth, async (req: AuthenticatedRequest, res): Pr
     res.status(400).json({ error: "name is required" });
     return;
   }
+  const dates = readProgramDates({ startDate: req.body.startDate, endDate: req.body.endDate });
+  if (!dates.ok) {
+    res.status(400).json({ code: dates.code, error: dates.error });
+    return;
+  }
 
   const { data, error } = await supabaseAdmin
     .from("programs")
@@ -51,10 +57,15 @@ router.post("/programs", requireAuth, async (req: AuthenticatedRequest, res): Pr
       description: description ?? null,
       level: level ?? null,
       is_active: true,
+      ...dates.updates,
     })
     .select()
     .single();
 
+  if (missingProgramDates(error)) {
+    res.status(503).json(PROGRAM_DATES_SETUP);
+    return;
+  }
   if (error) {
     res.status(400).json({ error: error.message });
     return;
@@ -236,6 +247,13 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
     return;
   }
 
+  const dates = readProgramDates(req.body, current);
+  if (!dates.ok) {
+    res.status(400).json({ code: dates.code, error: dates.error });
+    return;
+  }
+  Object.assign(updates, dates.updates);
+
   let query = supabaseAdmin.from("programs").update(updates).eq("id", id);
   if (req.userRole !== "super_admin") {
     query = query.eq("school_id", req.schoolId ?? "");
@@ -243,6 +261,10 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
 
   const { data, error } = await query.select().single();
 
+  if (missingProgramDates(error)) {
+    res.status(503).json(PROGRAM_DATES_SETUP);
+    return;
+  }
   if (error || !data) {
     res.status(404).json({ error: "Program not found" });
     return;
@@ -706,6 +728,8 @@ function mapProgram(p: Record<string, unknown>) {
     description: p.description,
     level: p.level,
     isActive: p.is_active,
+    startDate: p.start_date ?? null,
+    endDate: p.end_date ?? null,
   };
 }
 

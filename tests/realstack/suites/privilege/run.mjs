@@ -195,6 +195,37 @@ await check("teacher: can't place a student into a program (admins only, as on t
   expect(one(`select count(*) from course_enrollments where student_id = '${u("s3")}' and status = 'active'`) === "1", "admin enrolment");
 });
 
+await check("programs have a start and a finish date: both needed for a new one, a real day, finish never before start; changed but never removed; older programs without them can still be edited; the database refuses half a pair too; applicants see them", async () => {
+  const mk = (body, who = "adminA") => call("POST", "/programs", who, { name: "Dated", ...body });
+  const refused = async (r, code, what) => { r = await r; expect(r.status === 400 && r.json?.code === code, `${what}: ${show(r)}`); };
+  await refused(mk({}), "program_dates_required", "no dates");
+  await refused(mk({ startDate: "2027-01-10" }), "program_dates_required", "no finish");
+  await refused(mk({ endDate: "2027-01-10", startDate: "" }), "program_dates_required", "no start");
+  await refused(mk({ startDate: "2027-01-10", endDate: "2027-01-09" }), "program_dates_order", "finish before start");
+  for (const bad of ["2027-02-30", "10/01/2027", "soon", 5, {}, ["2027-01-01"], "0001-01-01", "2027-01-01T00:00:00Z"]) await refused(mk({ startDate: bad, endDate: "2028-01-01" }), "program_dates_invalid", JSON.stringify(bad));
+  expect(sql(`select count(*) from programs where name = 'Dated'`).trim() === "0", "a refused program was created");
+  for (const who of ["tA", "stA", "s1", "p1"]) expect((await mk({ startDate: "2027-01-10", endDate: "2027-06-10" }, who)).status === 403, `${who} created a program`);
+  expect(ok(await mk({ name: "One day", startDate: "2027-01-10", endDate: "2027-01-10" }), "one day", 201).endDate === "2027-01-10", "one-day program");
+  const p = ok(await mk({ startDate: "2027-01-10", endDate: "2027-06-10" }), "create", 201);
+  expect(p.startDate === "2027-01-10" && p.endDate === "2027-06-10", JSON.stringify(p));
+  const patch = (id, body, who = "adminA") => call("PATCH", `/programs/${id}`, who, body);
+  await refused(patch(p.id, { startDate: null, endDate: null }), "program_dates_required", "both removed");
+  await refused(patch(p.id, { endDate: "" }), "program_dates_required", "finish removed");
+  await refused(patch(p.id, { endDate: "2027-01-01" }), "program_dates_order", "finish moved before the start");
+  expect(ok(await patch(p.id, { name: "Dated 2", isActive: false }), "archive").startDate === "2027-01-10", "archiving lost the dates");
+  expect(ok(await patch(p.id, { isActive: true, endDate: "2027-07-01" }), "move the finish").endDate === "2027-07-01", "finish not moved");
+  const old = "00000000-0000-4000-b000-000000000301";
+  sql(`insert into programs (id, school_id, name, is_active) values ('${old}', '${u("sA")}', 'Older', true)`);
+  ok(await patch(old, { name: "Older 2" }), "an older program is still edited");
+  await refused(patch(old, { startDate: "2027-01-10" }), "program_dates_required", "half a pair on an older program");
+  const db = (v) => { try { sql(`update programs set ${v} where id = '${old}'`); return true; } catch { return false; } };
+  expect(!db(`start_date = '2027-01-01'`) && !db(`start_date = '2027-01-02', end_date = '2027-01-01'`), "the database took half a pair or a finish before the start");
+  expect((await patch(p.id, { startDate: "2020-01-01" }, "adC2")).status >= 400, "another school's admin moved the start");
+  const seen = ok(await call("GET", `/schools/${u("sA")}/admissions/public`, null), "public page").programs;
+  expect(seen.find((x) => x.id === p.id)?.startDate === "2027-01-10" && seen.find((x) => x.id === p.id)?.endDate === "2027-07-01", "applicants don't get the dates");
+  expect(seen.find((x) => x.id === old)?.startDate === null, "an older program isn't shown");
+});
+
 await check("deleting a program always asks for the person's own password, an empty program too: nothing typed, a wrong one and another admin's password change nothing; the right one deletes; an empty box isn't a wrong guess", async () => {
   sql(`update auth.users set encrypted_password = encode(sha256(('pw-' || email)::bytea), 'hex')`);
   sql(`insert into programs (id, school_id, name, is_active) values ('${u("pEmpty")}', '${u("sA")}', 'Empty One', true), ('${u("pFull")}', '${u("sA")}', 'Full One', true)`);

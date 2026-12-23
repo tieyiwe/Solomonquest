@@ -51,7 +51,7 @@ export const visitorGuides: Guide[] = [
   {
     slug: "apply-to-a-school",
     title: "Apply to a school",
-    summary: "Confirm your email, choose courses, fill in the application form, review and submit.",
+    summary: "Choose a program, confirm your email, fill in the application form, review and submit.",
     roles: [...V, "student"],
     category: "start",
     format: "animated",
@@ -59,7 +59,7 @@ export const visitorGuides: Guide[] = [
     keywords: ["application", "admissions", "enroll", "apply now", "email code", "status link"],
     screens: {
       you: screen("public", undefined, "Apply to Westbrook Academy", [
-        tabs("wiz0", ["Your Details", "Choose Courses", "Application Form", "Review & Submit"], 0),
+        tabs("wiz0", ["Choose a Program", "Your Details", "Application Form", "Review & Submit"], 1),
         card("det", "Your details", [
           row([field("gfirst", "First name"), field("glast", "Last name")]),
           field("gemail", "Email address", undefined, "you@example.com"),
@@ -70,16 +70,16 @@ export const visitorGuides: Guide[] = [
         toast("gok", "Email confirmed"),
       ]),
       apply: screen("public", undefined, "Apply to Westbrook Academy", [
-        tabs("wiz", ["Your Details", "Choose Courses", "Application Form", "Review & Submit"], 1),
-        card("sel", "Select Courses", [
-          text("Choose one or more courses you would like to enroll in."),
-          check("c1", "Algebra II · MATH-201"),
-          check("c2", "World History · HIS-110"),
+        tabs("wiz", ["Choose a Program", "Your Details", "Application Form", "Review & Submit"], 0),
+        card("sel", "Choose a Program", [
+          text("Pick the program you're applying to."),
+          check("c1", "Science Diploma"),
+          check("c2", "Business Diploma"),
         ]),
         row([btn("continue", "Continue")], "end"),
       ]),
       form: screen("public", undefined, "Apply to Westbrook Academy", [
-        tabs("wiz2", ["Your Details", "Choose Courses", "Application Form", "Review & Submit"], 2),
+        tabs("wiz2", ["Choose a Program", "Your Details", "Application Form", "Review & Submit"], 2),
         card("af", "Application Form", [
           field("fullname", "Full Name"),
           area("why", "Why do you want to join?"),
@@ -88,9 +88,9 @@ export const visitorGuides: Guide[] = [
         row([btn("review", "Review Application")], "end"),
       ]),
       review: screen("public", undefined, "Review Your Application", [
-        tabs("wiz3", ["Your Details", "Choose Courses", "Application Form", "Review & Submit"], 3),
+        tabs("wiz3", ["Choose a Program", "Your Details", "Application Form", "Review & Submit"], 3),
         card("rv", "Review & Submit", [list("sum", [
-          { title: "Algebra II", meta: "Selected course" },
+          { title: "Science Diploma" },
           { title: "Full Name", meta: "Amara Okafor" },
         ]), text("Please review your application before submitting.")]),
         row([btn("submit", "Submit Application", "gold")], "end"),
@@ -98,11 +98,11 @@ export const visitorGuides: Guide[] = [
       ]),
     },
     steps: [
-      { title: "Open the application", text: "On the school's page, tap Apply Now. No account needed: you start with your name and email.", target: "wiz0:0", tip: "Applications can be closed between intakes. The page will say so if they are: ask the school for an invitation instead." },
-      { title: "Your name and email", text: "Enter your first and last name and your email address, then tap Email me a code.", target: "gsend", set: { gfirst: { value: "Amara" }, glast: { value: "Okafor" }, gemail: { value: "amara@example.com" } } },
+      { title: "Open the application", text: "On the school's page, tap Apply Now, or Apply on the program you want. No account needed.", screen: "apply", target: "wiz:0", tip: "Applications can be closed between intakes. The page will say so if they are: ask the school for an invitation instead." },
+      { title: "Choose your program", text: "Tap the program you want to apply to: you see its price and dates. Its courses are selected for you.", target: "c1", set: { c1: { on: true } } },
+      { title: "Continue", text: "Tap Continue to enter your details.", target: "continue" },
+      { title: "Your name and email", text: "Enter your first and last name and your email address, then tap Email me a code.", screen: "you", target: "gsend", set: { gfirst: { value: "Amara" }, glast: { value: "Okafor" }, gemail: { value: "amara@example.com" } } },
       { title: "Confirm your email", text: "Type the 6-digit code from the email and tap Confirm email. The code works for 15 minutes.", target: "gverify", set: { gcode: { value: "482913" }, gok: { open: true } }, tip: "Already have an account? Sign in first: you then skip this step and apply with your account." },
-      { title: "Choose your courses", text: "Tick one or more courses.", screen: "apply", target: "c1", set: { c1: { on: true } } },
-      { title: "Continue", text: "Tap Continue to go to the form.", target: "continue" },
       { title: "Fill in the form", text: "Answer the school's questions. Fields marked * are required.", screen: "form", target: "fullname", set: { fullname: { value: "Amara Okafor" } } },
       { title: "Tell them about you", text: "Add a short note about why you want to join.", target: "why", set: { why: { value: "I want to grow in mathematics." } } },
       { title: "Review", text: "Tap Review Application and check everything.", target: "review" },

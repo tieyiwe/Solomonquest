@@ -45,6 +45,8 @@ export interface AdmissionEmailInput {
   };
   /** The term the student's courses run in, when the school uses terms. */
   term?: { name: string; startDate: string | null } | null;
+  /** The program's own first day: used when the letter sets no start date. */
+  programStartDate?: string | null;
   /** The student's language (default English). */
   locale?: Locale;
 }
@@ -111,7 +113,8 @@ export function renderAdmissionEmail(input: AdmissionEmailInput): RenderedEmail 
   const l = input.locale ?? DEFAULT_LOCALE;
   const kind = input.account.kind;
   const details = localizedDetails(input.details, l, kind);
-  const startDate = details.startDate && /^\d{4}-\d{2}-\d{2}$/.test(details.startDate) ? formatLongDateL(details.startDate, l) : "";
+  const firstDay = details.startDate || input.programStartDate || "";
+  const startDate = /^\d{4}-\d{2}-\d{2}$/.test(firstDay) ? formatLongDateL(firstDay, l) : "";
   const termStart =
     input.term?.startDate && /^\d{4}-\d{2}-\d{2}/.test(input.term.startDate) ? formatLongDateL(input.term.startDate, l) : "";
   const vars = {

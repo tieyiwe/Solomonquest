@@ -101,7 +101,7 @@
       "problems": [
         { "q": "Mwalimu haioni kozi.", "a": "Kagua Mteue mwalimu kwenye kozi. Mwalimu lazima awe amekubali mwaliko wake kwanza." },
         { "q": "Nimefuta muhula kwa makosa.", "a": "Kozi zake hazifutwi, zinatenganishwa tu. Unda muhula tena na uweke Muhula wa ratiba kwenye kila kozi." },
-        { "q": "Siwezi kufuta kozi.", "a": "Kozi ambayo bado ina wanafunzi, kazi au mahudhurio haiwezi kufutwa: viondoe kwanza, au acha kuichapisha ili kuificha. Matangazo na vikumbusho havizuii; hufutwa pamoja na kozi. Alama za mwisho za wanafunzi hubaki kwenye nakala zao za alama, na ufutaji huandikwa kwenye Kumbukumbu za ukaguzi." }
+        { "q": "Siwezi kufuta kozi.", "a": "Kufuta kozi huomba nenosiri lako kila mara baada ya kuthibitisha, ili kubofya kwa makosa kusifute chochote. Ikiwa bado ina wanafunzi, kazi au mahudhurio, kwanza utaona kilichomo, na ni msimamizi wa shule pekee anayeweza kuifuta; ili kuificha tu, acha kuichapisha. Haiwezi kutenduliwa: maudhui, matangazo na vikumbusho vyake hufutwa pamoja nayo. Alama za mwisho za wanafunzi hubaki kwenye nakala zao za alama, na ufutaji huandikwa kwenye Kumbukumbu za ukaguzi." }
       ]
     },
     "admin-programs-pricing": {
@@ -111,7 +111,7 @@
         "Jua bei, sarafu, na kama unaruhusu kulipa kwa awamu."
       ],
       "steps": [
-        { "action": "Gusa Unda programu. Andika Jina la programu, Msimbo wa programu na Kiwango.", "where": "Programu > Unda programu" },
+        { "action": "Gusa Unda programu. Andika Jina la programu, Tarehe ya kuanza na Tarehe ya kumaliza, Msimbo wa programu na Kiwango. Tarehe zote mbili ni lazima; waombaji huziona kwenye ukurasa wa shule yako.", "where": "Programu > Unda programu" },
         { "action": "Iache ikiwa Inatumika ili ichaguliwe kwa kozi na mialiko ya wanafunzi, kisha iunde.", "tip": "Gumzo la programu nzima linaundwa kwa ajili yako, likijumuisha madarasa yake yote." },
         { "action": "Kwenye safu ya programu, gusa bei yake (Bure kwa chaguo-msingi)." },
         { "action": "Chagua Ya kulipia, andika kiasi na uchague sarafu. Ukipenda, ongeza maelezo mafupi; waombaji huyaona karibu na bei." },
@@ -698,7 +698,7 @@
       ],
       "problems": [
         { "q": "Nadhani akaunti ilitumiwa na mtu mwingine.", "a": "Weka upya nenosiri lake kwenye Watumiaji, kagua Kumbukumbu za ukaguzi, na uijulishe timu ya jukwaa." },
-        { "q": "Inasema Manenosiri mengi yasiyo sahihi.", "a": "Vitendo vinavyouliza nenosiri lako, kama kufuta programu, huruhusu majaribio 5 yasiyo sahihi kisha hufungwa kwa dakika 15. Subiri, kisha jaribu tena. Umelisahau? Tumia Umesahau nenosiri? kwenye ukurasa wa kuingia." },
+        { "q": "Inasema Manenosiri mengi yasiyo sahihi.", "a": "Vitendo vinavyouliza nenosiri lako, kama kufuta programu au kozi, huruhusu majaribio 5 yasiyo sahihi kisha hufungwa kwa dakika 15. Subiri, kisha jaribu tena. Umelisahau? Tumia Umesahau nenosiri? kwenye ukurasa wa kuingia." },
         { "q": "Hali ya majaribio ya mjaribu imeacha kufanya kazi.", "a": "Hali ya majaribio hufanya kazi tu kwa akaunti iliyo katika shule moja. Ikiwa mjaribu amejiunga na shule nyingine, tumia akaunti ya majaribio iliyo katika shule yako pekee." }
       ]
     },

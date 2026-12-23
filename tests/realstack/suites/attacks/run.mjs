@@ -117,7 +117,7 @@ await check("cross-tenant write sweep: school B's admin/teacher/student never ch
   // A few A-side objects to aim at.
   const a = ok(await call("POST", "/courses/cA/assignments", "tA", { title: "A work", points: 10, isPublished: true }), "assignment", 201);
   const sub = ok(await call("POST", `/assignments/${a.id}/submissions`, "s1", { content: "essay" }), "submit", 201);
-  const prog = ok(await call("POST", "/programs", "adminA", { name: "A prog", code: "AP" }), "program", 201);
+  const prog = ok(await call("POST", "/programs", "adminA", { name: "A prog", code: "AP", startDate: "2026-09-01", endDate: "2027-06-30" }), "program", 201);
   const term = ok(await call("POST", "/terms", "adminA", { name: "A term", startDate: "2027-01-10", endDate: "2027-04-05", status: "upcoming" }), "term", 201);
   const ann = ok(await call("POST", "/announcements", "adminA", { title: "A news", content: "x" }), "announcement", 201);
   const le = ok(await call("POST", "/accounting/students/s1/ledger", "adminA", { kind: "payment", amountCents: 100, method: "cash", allowCredit: true }), "ledger", 201);
@@ -208,7 +208,7 @@ await check("rpc / body injection: SQL-ish strings in ids, names and dates are s
   const evil = "x'); drop table profiles; --";
   const r1 = await call("POST", "/terms", "adminA", { name: evil, startDate: "2027-01-01'; drop table terms;--", endDate: "2027-02-01" });
   expect(r1.status === 400 || r1.status === 201, "term " + show(r1));
-  const r2 = await call("POST", "/programs", "adminA", { name: evil, code: "E1" });
+  const r2 = await call("POST", "/programs", "adminA", { name: evil, code: "E1", startDate: "2026-09-01", endDate: "2027-06-30" });
   expect(r2.status === 201 && r2.json.name === evil, "stored as text " + show(r2));
   const r3 = await call("GET", `/me/schools/overview?from=${encodeURIComponent("2026-01-01'::date; select 1;--")}`, "adminA");
   expect(r3.status < 500, "overview " + show(r3));

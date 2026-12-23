@@ -105,7 +105,7 @@ async function seedContent() {
   const t = ok(await call("POST", "/forum/topics", "tA", { title: "SECRETA topic", content: "c" }), "topic", 201);
   const ch = ok(await call("POST", "/chat/channels", "tA", { name: "SECRETA chan", type: "private", memberIds: ["s1", "s2"] }), "chan", 201);
   const msg = ok(await call("POST", `/chat/channels/${ch.id}/messages`, "s1", { content: "SECRETA msg" }), "msg", 201);
-  const prog = ok(await call("POST", "/programs", "adminA", { name: "SECRETA prog", code: "SA" }), "program", 201);
+  const prog = ok(await call("POST", "/programs", "adminA", { name: "SECRETA prog", code: "SA", startDate: "2026-09-01", endDate: "2027-06-30" }), "program", 201);
   const ann = ok(await call("POST", "/announcements", "adminA", { title: "SECRETA news", content: "x" }), "announcement", 201);
   const le = ok(await call("POST", "/accounting/students/s1/ledger", "adminA", { kind: "payment", amountCents: 100, method: "cash", note: "SECRETA", allowCredit: true }), "ledger", 201);
   ok(await call("POST", "/announcements", "adminB", { title: "SECRETB news", content: "x" }), "Beta announcement", 201);

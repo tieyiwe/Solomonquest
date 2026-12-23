@@ -100,6 +100,8 @@ export interface Program {
   /** @nullable */
   level?: string | null;
   isActive: boolean;
+  startDate?: string | null;
+  endDate?: string | null;
 }
 
 export interface ProgramInput {
@@ -107,6 +109,8 @@ export interface ProgramInput {
   code?: string;
   description?: string;
   level?: string;
+  startDate: string;
+  endDate: string;
 }
 
 export interface ProgramUpdate {
@@ -115,6 +119,8 @@ export interface ProgramUpdate {
   description?: string;
   level?: string;
   isActive?: boolean;
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface Course {

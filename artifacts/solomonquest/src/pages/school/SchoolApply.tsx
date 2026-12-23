@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { SafeImage } from "@/components/common/SafeImage";
-import { useParams, Link, useLocation } from "wouter";
+import { useParams, Link, useLocation, useSearch } from "wouter";
 import { useGetSchoolBySlug, type Course } from "@workspace/api-client-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { SchoolUnavailable } from "@/components/public/SchoolUnavailable";
@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 import { api, fetchPublicAdmissions, type FeeInfo, type PublicProgram } from "@/lib/admissions";
 import { installmentText, priceText } from "@/components/admissions/pricingText";
 import { rich } from "@/components/public/RichText";
+import { day } from "@/components/accounting/shared";
 import { getLocale, t } from "@/i18n";
 import { formatMoneyCents } from "@/i18n/format";
 import { CreditCard, Layers, MailCheck, ShieldCheck } from "lucide-react";
@@ -54,13 +55,14 @@ interface ApplicationFormConfig {
   fields: ApplicationFormField[];
 }
 
-// Labels are schoolSite.apply.steps.<key>, translated at render. Someone
-// without an account starts by confirming their email ("details").
+// Labels are schoolSite.apply.steps.<key>, translated at render. Everyone
+// first sees the school's programs and picks one; someone without an account
+// then confirms their email ("details").
 type StepKey = "details" | "courses" | "form" | "review";
 const ACCOUNT_STEPS: StepKey[] = ["courses", "form", "review"];
-const GUEST_STEPS: StepKey[] = ["details", "courses", "form", "review"];
+const GUEST_STEPS: StepKey[] = ["courses", "details", "form", "review"];
 
-function StepIndicator({ steps, current }: { steps: StepKey[]; current: number }) {
+function StepIndicator({ steps, current, hasPrograms }: { steps: StepKey[]; current: number; hasPrograms: boolean }) {
   const STEPS = steps.map((key, i) => ({ id: i + 1, key }));
   return (
     <div className="flex items-center justify-center mb-8">
@@ -85,7 +87,7 @@ function StepIndicator({ steps, current }: { steps: StepKey[]; current: number }
                 step.id <= current ? "text-foreground" : "text-muted-foreground",
               )}
             >
-              {t(`schoolSite.apply.steps.${step.key}`)}
+              {step.key === "courses" && hasPrograms ? t("schoolSite.apply.chooseProgram") : t(`schoolSite.apply.steps.${step.key}`)}
             </span>
           </div>
           {idx < STEPS.length - 1 && (
@@ -393,7 +395,11 @@ export default function SchoolApply() {
   const steps = isGuest ? GUEST_STEPS : ACCOUNT_STEPS;
   const [stepIdx, setStepIdx] = useState(0);
   const current = steps[Math.min(stepIdx, steps.length - 1)];
-  const goTo = (key: StepKey) => setStepIdx(Math.max(0, steps.indexOf(key)));
+  const goTo = (key: StepKey) => {
+    setStepIdx(Math.max(0, steps.indexOf(key)));
+    // The next step starts at its top, not where the last one was scrolled to.
+    window.scrollTo({ top: 0 });
+  };
   // A visitor without an account: their name and their verified email.
   const [guest, setGuest] = useState<GuestIdentity>({ firstName: "", lastName: "", email: "", verification: null });
   // Signing in (or out) mid-way switches between the two step lists.
@@ -405,6 +411,9 @@ export default function SchoolApply() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
   const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
+  // "Apply" on one program of the school's page (?program=): chosen already.
+  const wantedProgramId = new URLSearchParams(useSearch()).get("program");
+  const [wantedDone, setWantedDone] = useState(false);
 
   const { data: school, isLoading: isSchoolLoading, error: schoolError } = useGetSchoolBySlug(slug, {
     query: { enabled: !!slug },
@@ -462,10 +471,21 @@ export default function SchoolApply() {
 
   // Programs with their prices + the application fee (public endpoint, so
   // it works before the applicant belongs to the school).
-  const { data: admissions } = useQuery({
+  const {
+    data: admissions,
+    isLoading: isProgramsLoading,
+    isError: programsFailed,
+    refetch: refetchPrograms,
+  } = useQuery({
     queryKey: ["public-admissions", school?.id],
-    queryFn: () => fetchPublicAdmissions(school!.id),
+    // A failure is shown (with Try again), never taken for "no programs".
+    queryFn: async () => {
+      const found = await fetchPublicAdmissions(school!.id);
+      if (!found) throw new Error("programs unavailable");
+      return found;
+    },
     enabled: !!school?.id,
+    retry: 1,
   });
   const programs: PublicProgram[] = admissions?.programs ?? [];
   const selectedProgram = programs.find((p) => p.id === selectedProgramId) ?? null;
@@ -483,13 +503,32 @@ export default function SchoolApply() {
   // The fee can only be paid by Zelle (no card checkout yet): word it that way.
   const zelleOnly = !!admissions?.paymentOptions && !admissions.paymentOptions.card && admissions.paymentOptions.zelle;
 
+  const hasPrograms = programs.length > 0;
+  const programIds = new Set(programs.map((p) => p.id));
+  /** Not part of a program on offer: can be applied to on its own. */
+  const isStandalone = (courseId: string) => {
+    const of = schoolCourses.find((c) => c.id === courseId)?.programId;
+    return !of || !programIds.has(of);
+  };
+  // The chosen program's courses and the stand-alone ones; another program's
+  // courses are reached by choosing that program.
+  const shownCourses = hasPrograms ? schoolCourses.filter((c) => isStandalone(c.id) || c.programId === selectedProgramId) : schoolCourses;
+
   const chooseProgram = (programId: string | null) => {
     setSelectedProgramId(programId);
     if (programId) {
       // Picking a program selects its courses (still adjustable below).
-      setSelectedCourseIds(schoolCourses.filter((c) => c.programId === programId).map((c) => c.id));
+      setSelectedCourseIds((prev) => [...prev.filter(isStandalone), ...schoolCourses.filter((c) => c.programId === programId).map((c) => c.id)]);
+    } else {
+      setSelectedCourseIds((prev) => prev.filter(isStandalone));
     }
   };
+  useEffect(() => {
+    if (wantedDone || !admissions || isCoursesLoading) return;
+    setWantedDone(true);
+    if (wantedProgramId && programs.some((p) => p.id === wantedProgramId)) chooseProgram(wantedProgramId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [admissions, isCoursesLoading, wantedDone, wantedProgramId]);
 
   const toggleCourse = (courseId: string) => {
     setSelectedCourseIds((prev) =>
@@ -723,7 +762,7 @@ export default function SchoolApply() {
           <p className="text-ink-soft mt-3">{t("schoolSite.apply.lead", { school: school.name })}</p>
         </div>
 
-        <StepIndicator steps={steps} current={stepIdx + 1} />
+        <StepIndicator steps={steps} current={stepIdx + 1} hasPrograms={hasPrograms} />
 
         {current === "details" && (
           <GuestDetailsStep
@@ -731,14 +770,27 @@ export default function SchoolApply() {
             schoolName={school.name}
             value={guest}
             onChange={setGuest}
-            onContinue={() => goTo("courses")}
-            signInHref={`/auth/login?redirect=${encodeURIComponent(applyPath)}`}
+            onContinue={() => goTo("form")}
+            signInHref={`/auth/login?redirect=${encodeURIComponent(selectedProgramId ? `${applyPath}?program=${selectedProgramId}` : applyPath)}`}
           />
+        )}
+        {current === "details" && (
+          <Button variant="ghost" className="mt-4 -ml-2" onClick={() => goTo("courses")}>
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            {t("common.back")}
+          </Button>
         )}
 
         {current === "courses" && (
           <div className="space-y-6">
-            {programs.length > 0 && (
+            {isProgramsLoading && <Skeleton className="h-40 w-full rounded-xl" />}
+            {programsFailed && (
+              <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 space-y-3" role="alert" data-testid="programs-failed">
+                <p className="text-sm text-foreground">{t("schoolSite.apply.programsFailed")}</p>
+                <Button variant="outline" size="sm" onClick={() => void refetchPrograms()}>{t("common.retry")}</Button>
+              </div>
+            )}
+            {hasPrograms && (
               <div className="space-y-3" data-testid="program-picker">
                 <div>
                   <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">
@@ -768,6 +820,11 @@ export default function SchoolApply() {
                               <span className="break-words">{p.name}</span>
                             </p>
                             {p.level && <p className="text-xs text-muted-foreground mt-0.5">{p.level}</p>}
+                            {p.startDate && p.endDate && (
+                              <p className="text-xs text-muted-foreground mt-0.5" data-testid="apply-program-dates">
+                                {t("schoolSite.pricing.dates", { start: day(p.startDate), end: day(p.endDate) })}
+                              </p>
+                            )}
                           </div>
                           <div className="text-right shrink-0">
                             <p
@@ -781,6 +838,7 @@ export default function SchoolApply() {
                             {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
                           </div>
                         </div>
+                        {p.description && <p className="text-sm text-muted-foreground mt-2 line-clamp-3">{p.description}</p>}
                         {p.price?.pricingNote && p.price.amountCents > 0 && (
                           <p className="text-xs text-muted-foreground mt-2">{p.price.pricingNote}</p>
                         )}
@@ -805,14 +863,16 @@ export default function SchoolApply() {
               </div>
             )}
 
+            {(!hasPrograms || shownCourses.length > 0) && !isProgramsLoading && !programsFailed && (
             <div>
               <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">
                 {t("schoolSite.apply.selectCourses")}
               </h2>
               <p className="text-muted-foreground text-sm">{t("schoolSite.apply.selectCoursesLead")}</p>
             </div>
+            )}
 
-            {isCoursesLoading ? (
+            {isProgramsLoading || programsFailed || (hasPrograms && shownCourses.length === 0) ? null : isCoursesLoading ? (
               <div className="space-y-3">
                 {[1, 2, 3].map((i) => (
                   <Skeleton key={i} className="h-20 w-full rounded-xl" />
@@ -830,7 +890,7 @@ export default function SchoolApply() {
               </Card>
             ) : (
               <div className="space-y-3">
-                {schoolCourses.map((course) => {
+                {shownCourses.map((course) => {
                   const isSelected = selectedCourseIds.includes(course.id);
                   return (
                     <Card
@@ -893,14 +953,15 @@ export default function SchoolApply() {
               </p>
             )}
 
-            <div className={cn("flex pt-2", isGuest ? "justify-between" : "justify-end")}>
-              {isGuest && (
-                <Button variant="outline" onClick={() => goTo("details")}>
-                  <ArrowLeft className="mr-2 h-4 w-4" />
-                  {t("common.back")}
-                </Button>
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+              {hasPrograms && !canProceedStep1 && (
+                <p className="text-sm text-muted-foreground" data-testid="choose-program-hint">{t("schoolSite.apply.chooseToContinue")}</p>
               )}
-              <Button onClick={() => goTo("form")} disabled={!canProceedStep1 && schoolCourses.length > 0}>
+              <Button
+                onClick={() => goTo(isGuest ? "details" : "form")}
+                disabled={isProgramsLoading || programsFailed || (!canProceedStep1 && (hasPrograms || schoolCourses.length > 0))}
+                data-testid="apply-continue"
+              >
                 {t("common.continue")}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
@@ -960,7 +1021,7 @@ export default function SchoolApply() {
             )}
 
             <div className="flex justify-between pt-2">
-              <Button variant="outline" onClick={() => goTo("courses")}>
+              <Button variant="outline" onClick={() => goTo(isGuest ? "details" : "courses")}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 {t("common.back")}
               </Button>

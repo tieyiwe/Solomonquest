@@ -153,7 +153,8 @@ router.get("/schools/:id/admissions/public", optionalAuth, async (req: Authentic
   if (!(await publicSchoolVisible(req, res, school))) return;
 
   const [{ data: programs }, { data: plans }, settings, { data: overrides }, stripe, zelle] = await Promise.all([
-    supabaseAdmin.from("programs").select("id, name, code, description, level, is_active").eq("school_id", schoolId).order("name"),
+    // "*": the dates may not be there yet (program-dates.sql).
+    supabaseAdmin.from("programs").select("*").eq("school_id", schoolId).order("name"),
     supabaseAdmin.from("tuition_plans").select("*").eq("school_id", schoolId).not("program_id", "is", null),
     loadSchoolAdmissionSettings(schoolId),
     supabaseAdmin.from("program_admission_settings").select("program_id, application_fee_cents").eq("school_id", schoolId),
@@ -180,6 +181,8 @@ router.get("/schools/:id/admissions/public", optionalAuth, async (req: Authentic
           code: p.code ?? null,
           description: p.description ?? null,
           level: p.level ?? null,
+          startDate: p.start_date ?? null,
+          endDate: p.end_date ?? null,
           price: mapPrice(planByProgram.get(p.id as string)),
           applicationFee: { required: fee.required, amountCents: fee.amountCents, currency: fee.currency },
         };

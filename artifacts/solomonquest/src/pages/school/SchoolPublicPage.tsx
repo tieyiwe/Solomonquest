@@ -880,7 +880,9 @@ export default function SchoolPublicPage() {
               headingFontFamily={headingStack}
               radiusClass={borderRadiusClass}
               buttonTextColor={onPrimary}
-              onApply={handleApply}
+              onApply={(programId) => {
+                window.location.href = `/${slug}/apply?program=${encodeURIComponent(programId)}`;
+              }}
             />
           )}
 

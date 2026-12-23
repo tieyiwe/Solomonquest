@@ -34,13 +34,26 @@ const expect = (c, m) => { if (!c) throw new Error(m); };
 const one = (q) => sql(q).trim();
 const exists = (c) => one(`select count(*) from public.courses where id='${u(c)}'`) === "1";
 
-await check("an empty course deletes straight away", async () => {
-  const r = await call("DELETE", "/courses/cEmpty", "adminA");
+await check("an empty course asks for the password too: without it, with a wrong one or another person's, nothing is deleted; the right one deletes it", async () => {
+  sql(`update auth.users set encrypted_password = encode(sha256('steph-pw'::bytea), 'hex') where id = '${u("teachSteph")}'`);
+  for (const who of ["adminA", "teachSteph"]) for (let i = 0; i < 6; i++) {
+    const n = await call("DELETE", "/courses/cEmpty", who, i % 2 ? {} : undefined);
+    expect(n.status === 409 && n.json.code === "confirm_required" && n.json.canForce === true && n.json.confirmWith === "password" && n.json.impact.students === 0, `${who}, nothing typed: ${n.status} ${JSON.stringify(n.json)}`);
+  }
+  const e = await call("DELETE", "/courses/cEmpty", "adminA", { password: "" });
+  expect(e.status === 401 && e.json.code === "password_required", `empty box: ${e.status} ${JSON.stringify(e.json)}`);
+  for (const [who, body] of [["adminA", { password: "wrong" }], ["adminA", { password: "steph-pw" }], ["teachSteph", { password: "admin-pw" }], ["adminA", { confirmName: "Empty Test" }]]) {
+    const w = await call("DELETE", "/courses/cEmpty", who, body);
+    expect(w.status === 401 || w.status === 403, `${who} ${JSON.stringify(body)}: ${w.status} ${JSON.stringify(w.json)}`);
+  }
+  expect((await call("DELETE", "/courses/cEmpty", "adminB", { password: "admin-pw" })).status >= 400 && (await call("DELETE", "/courses/cEmpty", "stuKeep", { password: "admin-pw" })).status >= 400, "an outsider or student deleted it");
+  expect(exists("cEmpty"), "deleted without the right password");
+  const r = await call("DELETE", "/courses/cEmpty", "adminA", { password: "admin-pw" });
   expect(r.status === 204, `delete ${r.status} ${JSON.stringify(r.json)}`);
   expect(!exists("cEmpty"), "still there");
 });
 await check("leftovers (dropped enrollment of a removed student) don't block the delete", async () => {
-  const r = await call("DELETE", "/courses/cLeft", "adminA");
+  const r = await call("DELETE", "/courses/cLeft", "adminA", { password: "admin-pw" });
   expect(r.status === 204, `delete ${r.status} ${JSON.stringify(r.json)}`);
   expect(!exists("cLeft"), "still there");
 });
@@ -51,7 +64,7 @@ await check("removing a student from the school ends their enrollment, so they s
   const rm = await call("DELETE", "/users/stuGone", "adminA");
   expect(rm.status === 200 && rm.json.removedFromSchoolOnly, `remove ${rm.status} ${JSON.stringify(rm.json)}`);
   expect(one(`select status from public.course_enrollments where course_id='${u("cTmp")}' and student_id='${u("stuGone")}'`) === "dropped", "enrollment still active");
-  const r = await call("DELETE", "/courses/cTmp", "adminA");
+  const r = await call("DELETE", "/courses/cTmp", "adminA", { password: "admin-pw" });
   expect(r.status === 204, `course with only a removed student: ${r.status} ${JSON.stringify(r.json)}`);
 });
 await check("a course with real records says exactly what's in it (and who)", async () => {
@@ -62,6 +75,21 @@ await check("a course with real records says exactly what's in it (and who)", as
   expect(r.json.canForce === true && r.json.confirmWith === "password", `force ${JSON.stringify(r.json)}`);
   expect(exists("cReal"), "deleted without confirmation");
 });
+await check("when what's in a course can't be counted, it is not taken for empty: nothing is deleted", async () => {
+  const broken = "00000000-0000-4000-b000-000000000200";
+  const there = () => one(`select count(*) from public.courses where id='${broken}'`) === "1";
+  for (const table of ["attendance", "course_enrollments", "assignments", "school_memberships"]) {
+    sql(`insert into public.courses (id, school_id, title) values ('${broken}', '${u("sA")}', 'Broken') on conflict do nothing`);
+    sql(`insert into public.course_enrollments (course_id, student_id, status) values ('${broken}', '${u("stuKeep")}', 'active') on conflict do nothing`);
+    if (table === "attendance") sql(`delete from public.course_enrollments where course_id = '${broken}'`);
+    // Memberships: refused rather than missing (a missing table is an old, allowed state).
+    const refuse = table === "school_memberships";
+    sql(refuse ? `revoke select on public.${table} from service_role` : `alter table public.${table} rename to ${table}_gone`);
+    let r;
+    try { r = await call("DELETE", `/courses/${broken}`, "adminA", { password: "admin-pw", sawEmpty: true }); } finally { sql(refuse ? `grant select on public.${table} to service_role` : `alter table public.${table}_gone rename to ${table}`); }
+    expect(r.status >= 400 && there(), `${table} unreadable: ${r.status} ${JSON.stringify(r.json)}, course there: ${there()}`);
+  }
+});
 await check("the course's teacher can't force it; a wrong password changes nothing", async () => {
   const t = await call("DELETE", "/courses/cReal", "teachSteph", { password: "admin-pw" });
   expect(t.status === 409 && t.json.canForce === false, `teacher: ${t.status} ${JSON.stringify(t.json)}`);
@@ -70,6 +98,9 @@ await check("the course's teacher can't force it; a wrong password changes nothi
   expect(exists("cReal"), "deleted");
 });
 await check("admin + password deletes it; the student's grade stays on their transcript", async () => {
+  // Told "nobody is in it", then someone enrolled: shown first, not deleted.
+  const s = await call("DELETE", "/courses/cReal", "adminA", { password: "admin-pw", sawEmpty: true });
+  expect(s.status === 409 && s.json.code === "course_has_records" && s.json.impact.students === 1 && exists("cReal"), `told it was empty: ${s.status} ${JSON.stringify(s.json)}`);
   const r = await call("DELETE", "/courses/cReal", "adminA", { password: "admin-pw" });
   expect(r.status === 204, `delete ${r.status} ${JSON.stringify(r.json)}`);
   expect(!exists("cReal"), "still there");

@@ -32,6 +32,9 @@ export interface PublicProgram {
   code: string | null;
   description: string | null;
   level: string | null;
+  /** First and last day; null for older programs without dates. */
+  startDate?: string | null;
+  endDate?: string | null;
   price: ProgramPrice | null;
   applicationFee: FeeInfo;
 }

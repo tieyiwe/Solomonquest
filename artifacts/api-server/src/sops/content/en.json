@@ -124,7 +124,7 @@
       "problems": [
         { "q": "The teacher can't see the course.", "a": "Check Assign Teacher on the course. The teacher must have accepted their invitation first." },
         { "q": "I deleted a term by mistake.", "a": "Its courses are not deleted, only unlinked. Create the term again and set Scheduling Term on each course." },
-        { "q": "I can't delete a course.", "a": "A course that still has students, assignments or attendance can't be deleted: remove them first, or unpublish it to hide it. Announcements and reminders don't block it; they are deleted with the course. Students' final grades stay on their transcripts, and the deletion is recorded in the Audit Log." }
+        { "q": "I can't delete a course.", "a": "Deleting a course always asks for your password after you confirm, so a wrong click can't delete anything. If it still has students, assignments or attendance, you first see what is in it, and only a school admin can delete it; unpublish it instead to just hide it. There is no undo: its content, announcements and reminders are deleted with it. Students' final grades stay on their transcripts, and the deletion is recorded in the Audit Log." }
       ],
       "related": ["admin-programs-pricing", "teacher-course-setup", "staff-terms-scheduling"]
     },
@@ -140,7 +140,7 @@
         "Know the price, the currency and whether you allow installments."
       ],
       "steps": [
-        { "action": "Tap Create Program. Enter the Program Name, a Program Code and a Level.", "where": "Programs > Create Program", "link": "/dashboard/admin/programs" },
+        { "action": "Tap Create Program. Enter the Program Name, its Start date and Finish date, a Program Code and a Level. Both dates are required; applicants see them on your school page.", "where": "Programs > Create Program", "link": "/dashboard/admin/programs" },
         { "action": "Keep it Active so it can be chosen for courses and student invitations, then create it.", "tip": "A program-wide chat is created for you, covering all of the program's classes." },
         { "action": "In the program's row, tap its price (Free by default)." },
         { "action": "Choose Paid, type the amount and pick the currency. Add a short note if you like; applicants see it next to the price." },
@@ -901,7 +901,7 @@
       ],
       "problems": [
         { "q": "I think an account was used by someone else.", "a": "Reset its password from Users, check the Audit Log, and tell the platform team." },
-        { "q": "It says Too many wrong passwords.", "a": "Actions that ask for your password, such as deleting a program, allow 5 wrong tries and then lock for 15 minutes. Wait, then try again. Forgot it? Use Forgot password? on the sign-in page." },
+        { "q": "It says Too many wrong passwords.", "a": "Actions that ask for your password, such as deleting a program or a course, allow 5 wrong tries and then lock for 15 minutes. Wait, then try again. Forgot it? Use Forgot password? on the sign-in page." },
         { "q": "A tester's Test Mode stopped working.", "a": "Test Mode only works for an account that belongs to one school. If the tester joined another school, use a test account that belongs only to yours." }
       ],
       "related": ["admin-roles-and-removal", "all-student-privacy", "all-account-profile"]

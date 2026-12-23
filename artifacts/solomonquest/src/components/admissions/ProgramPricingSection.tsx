@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Layers } from "lucide-react";
 import { fetchPublicAdmissions, type PublicAdmissions } from "@/lib/admissions";
+import { day } from "@/components/accounting/shared";
 import { t } from "@/i18n";
 import { formatMoneyCents } from "@/i18n/format";
 import { installmentText, priceText } from "./pricingText";
@@ -25,7 +26,8 @@ export function ProgramPricingSection({
   headingFontFamily?: string;
   radiusClass: string;
   buttonTextColor: string;
-  onApply: () => void;
+  /** Opens the application with this program chosen. */
+  onApply: (programId: string) => void;
 }) {
   const [data, setData] = useState<PublicAdmissions | null>(null);
 
@@ -88,6 +90,11 @@ export function ProgramPricingSection({
                   {p.description && (
                     <p className="line-clamp-3 text-sm leading-relaxed text-ink-soft">{p.description}</p>
                   )}
+                  {p.startDate && p.endDate && (
+                    <p className="text-sm text-ink-soft" data-testid="public-program-dates">
+                      {t("schoolSite.pricing.dates", { start: day(p.startDate), end: day(p.endDate) })}
+                    </p>
+                  )}
                   <div className="mt-auto border-t border-hairline pt-4">
                     <p className={`font-serif text-3xl font-semibold sq-num ${paid ? "text-ink" : "text-verdant"}`}>
                       {priceText(p.price)}
@@ -111,7 +118,8 @@ export function ProgramPricingSection({
                 <div className="px-6 pb-6">
                   <button
                     type="button"
-                    onClick={onApply}
+                    onClick={() => onApply(p.id)}
+                    data-testid={`public-program-apply-${p.id}`}
                     className={`h-11 w-full text-sm font-semibold ${radiusClass} transition-opacity hover:opacity-90 dark:ring-1 dark:ring-white/15`}
                     style={{ background: primaryColor, color: buttonTextColor }}
                   >

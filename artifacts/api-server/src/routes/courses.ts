@@ -522,7 +522,7 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
   }
 
   // Never log the body: it can carry the admin's password.
-  const body = (req.body ?? {}) as { password?: unknown; confirmName?: unknown };
+  const body = (req.body ?? {}) as { password?: unknown; confirmName?: unknown; sawEmpty?: unknown };
 
   // What still belongs to the course. Only ACTIVE enrollments of people who
   // are still in the school count as students: dropped enrollments and
@@ -530,31 +530,107 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
   // leftovers) used to block the delete with a message that named nothing.
   const { data: courseRow } = await supabaseAdmin.from("courses").select("title, school_id").eq("id", id).maybeSingle();
   const schoolId = (courseRow?.school_id as string | null | undefined) ?? access.schoolId;
-  const { data: enrolledRows } = await supabaseAdmin
-    .from("course_enrollments")
-    .select("student_id, status")
-    .eq("course_id", id);
-  const activeIds = Array.from(new Set((enrolledRows ?? []).filter((r) => r.status === "active").map((r) => r.student_id as string)));
-  let studentIds: string[] = [];
-  if (activeIds.length > 0 && schoolId) {
-    const roles = await Promise.all(activeIds.map((sid) => schoolRoleOf(sid, schoolId).catch(() => null)));
-    studentIds = activeIds.filter((_, i) => roles[i] !== null);
-  }
-  const [assignmentsRes, attendanceRes] = await Promise.all([
-    supabaseAdmin.from("assignments").select("id", { count: "exact", head: true }).eq("course_id", id),
-    supabaseAdmin.from("attendance").select("course_id", { count: "exact", head: true }).eq("course_id", id),
-  ]);
-  const impact = {
-    students: studentIds.length,
-    assignments: assignmentsRes.count ?? 0,
-    attendance: attendanceRes.count ?? 0,
-    studentNames: [] as string[],
+  const countRecords = async () => {
+    const { data: enrolledRows, error: enrolledErr } = await supabaseAdmin
+      .from("course_enrollments")
+      .select("student_id, status")
+      .eq("course_id", id);
+    // A count that failed is never "empty": that would delete a full course.
+    if (enrolledErr) throw enrolledErr;
+    const activeIds = Array.from(new Set((enrolledRows ?? []).filter((r) => r.status === "active").map((r) => r.student_id as string)));
+    let studentIds: string[] = [];
+    if (activeIds.length > 0 && schoolId) {
+      const roles = await Promise.all(activeIds.map((sid) => schoolRoleOf(sid, schoolId)));
+      studentIds = activeIds.filter((_, i) => roles[i] !== null);
+    }
+    const [assignmentsRes, attendanceRes] = await Promise.all([
+      supabaseAdmin.from("assignments").select("id", { count: "exact", head: true }).eq("course_id", id),
+      supabaseAdmin.from("attendance").select("course_id", { count: "exact", head: true }).eq("course_id", id),
+    ]);
+    // A failed count-only request can come back with no error and no count.
+    for (const r of [assignmentsRes, attendanceRes]) {
+      if (r.error || typeof r.count !== "number") throw r.error ?? new Error("count failed");
+    }
+    const impact = {
+      students: studentIds.length,
+      assignments: assignmentsRes.count as number,
+      attendance: attendanceRes.count as number,
+      studentNames: [] as string[],
+    };
+    if (studentIds.length > 0) {
+      const { data: people } = await supabaseAdmin.from("profiles").select("first_name, last_name").in("id", studentIds.slice(0, 5));
+      impact.studentNames = (people ?? []).map((p) => `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()).filter(Boolean);
+    }
+    return { impact, hasRecords: impact.students > 0 || impact.assignments > 0 || impact.attendance > 0 };
   };
-  if (studentIds.length > 0) {
-    const { data: people } = await supabaseAdmin.from("profiles").select("first_name, last_name").in("id", studentIds.slice(0, 5));
-    impact.studentNames = (people ?? []).map((p) => `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()).filter(Boolean);
+  const lookAgain = async () => {
+    try {
+      return await countRecords();
+    } catch (err) {
+      req.log?.error?.({ err: (err as { message?: string })?.message ?? String(err), courseId: id }, "course delete: couldn't count its records");
+      res.status(500).json({ error: "Could not check what is in this course. Nothing was changed." });
+      return null;
+    }
+  };
+  const first = await lookAgain();
+  if (!first) return;
+  let { impact, hasRecords } = first;
+
+  // Always the person's password (owner's rule, 2026-12-23), an empty course
+  // included. One with people or records: only a school admin, never the
+  // course's teacher.
+  const isAdmin = req.userRole === "super_admin" || req.userRole === "admin";
+  const withConfirmation = body.password !== undefined || body.confirmName !== undefined;
+  const askToConfirm = async () => {
+    const allowed = isAdmin || !hasRecords;
+    const { hasPassword } = allowed ? await accountHasPassword(req.userId ?? "") : { hasPassword: true };
+    res.status(409).json({
+      code: hasRecords ? "course_has_records" : "confirm_required",
+      impact,
+      canForce: allowed,
+      confirmWith: !allowed ? "none" : hasPassword ? "password" : "course_title",
+      error: hasRecords ? "This course still has students, assignments or attendance." : "Enter your password to delete this course.",
+    });
+  };
+  // sawEmpty: the person was told nobody is in it. If that's no longer true,
+  // show what's there now instead of deleting it.
+  if ((hasRecords && (!isAdmin || body.sawEmpty === true)) || !withConfirmation) {
+    await askToConfirm();
+    return;
   }
-  const hasRecords = impact.students > 0 || impact.assignments > 0 || impact.attendance > 0;
+  const check = await verifyCurrentPassword(req.userId ?? "", body.password);
+  if (check === "no_password") {
+    const typed = typeof body.confirmName === "string" ? body.confirmName.trim().toLowerCase() : "";
+    if (!typed || typed !== String(courseRow?.title ?? "").trim().toLowerCase()) {
+      res.status(403).json({ code: "confirm_name_mismatch", error: "Type the course's title exactly to confirm." });
+      return;
+    }
+  } else if (check === "rate_limited") {
+    res.setHeader("Retry-After", String(reauthRetryAfterSeconds(req.userId ?? "")));
+    res.status(429).json({ code: "too_many_attempts", error: "Too many wrong passwords. Wait 15 minutes and try again." });
+    return;
+  } else if (check === "unavailable") {
+    res.status(503).json({ code: "password_check_unavailable", error: "Couldn't check your password right now. Try again in a minute." });
+    return;
+  } else if (check === "incorrect") {
+    const missing = typeof body.password !== "string" || body.password.length === 0;
+    res.status(missing ? 401 : 403).json({
+      code: missing ? "password_required" : "password_incorrect",
+      error: missing ? "Enter your password to delete this course." : "Password incorrect.",
+    });
+    return;
+  }
+  // Counted again after the password: someone enrolled meanwhile is shown
+  // first instead of being swept away with an "empty" course.
+  if (!hasRecords) {
+    const again = await lookAgain();
+    if (!again) return;
+    ({ impact, hasRecords } = again);
+    if (hasRecords) {
+      await askToConfirm();
+      return;
+    }
+  }
 
   let purged: unknown = null;
   if (!hasRecords) {
@@ -577,50 +653,13 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
     const { error } = await supabaseAdmin.from("courses").delete().eq("id", id);
     if (error) {
       if (error.code === "23503") {
-        res.status(409).json({ code: "course_has_records", impact, error: "This course still has records in it." });
+        res.status(409).json({ code: "course_in_use", error: "This course still has records in it." });
         return;
       }
       res.status(404).json({ error: "Course not found" });
       return;
     }
   } else {
-    // People or records: only a school admin (never the course's teacher),
-    // and only after confirming it's really them.
-    const isAdmin = req.userRole === "super_admin" || req.userRole === "admin";
-    const withConfirmation = body.password !== undefined || body.confirmName !== undefined;
-    if (!isAdmin || !withConfirmation) {
-      const check = isAdmin ? await accountHasPassword(req.userId ?? "") : null;
-      res.status(409).json({
-        code: "course_has_records",
-        impact,
-        canForce: isAdmin,
-        confirmWith: !isAdmin ? "none" : check?.hasPassword === false ? "course_title" : "password",
-        error: "This course still has students, assignments or attendance.",
-      });
-      return;
-    }
-    const check = await verifyCurrentPassword(req.userId ?? "", body.password);
-    if (check === "no_password") {
-      const typed = typeof body.confirmName === "string" ? body.confirmName.trim().toLowerCase() : "";
-      if (!typed || typed !== String(courseRow?.title ?? "").trim().toLowerCase()) {
-        res.status(403).json({ code: "confirm_name_mismatch", error: "Type the course's title exactly to confirm." });
-        return;
-      }
-    } else if (check === "rate_limited") {
-      res.setHeader("Retry-After", String(reauthRetryAfterSeconds(req.userId ?? "")));
-      res.status(429).json({ code: "too_many_attempts", error: "Too many wrong passwords. Wait 15 minutes and try again." });
-      return;
-    } else if (check === "unavailable") {
-      res.status(503).json({ code: "password_check_unavailable", error: "Couldn't check your password right now. Try again in a minute." });
-      return;
-    } else if (check === "incorrect") {
-      const missing = typeof body.password !== "string" || body.password.length === 0;
-      res.status(missing ? 401 : 403).json({
-        code: missing ? "password_required" : "password_incorrect",
-        error: missing ? "Enter your password to delete this course." : "Password incorrect.",
-      });
-      return;
-    }
     const { data, error } = await supabaseAdmin.rpc("purge_course", { p_course: id });
     if (error) {
       const missing = /function .*purge_course|Could not find the function/i.test(error.message ?? "") || error.code === "PGRST202";

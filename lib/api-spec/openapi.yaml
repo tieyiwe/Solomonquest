@@ -1088,10 +1088,14 @@ components:
           type: ["string", "null"]
         isActive:
           type: boolean
+        startDate:
+          type: ["string", "null"]
+        endDate:
+          type: ["string", "null"]
 
     ProgramInput:
       type: object
-      required: [name]
+      required: [name, startDate, endDate]
       properties:
         name:
           type: string
@@ -1100,6 +1104,10 @@ components:
         description:
           type: string
         level:
+          type: string
+        startDate:
+          type: string
+        endDate:
           type: string
 
     ProgramUpdate:
@@ -1115,6 +1123,10 @@ components:
           type: string
         isActive:
           type: boolean
+        startDate:
+          type: string
+        endDate:
+          type: string
 
     # ─── COURSE ──────────────────────────────────────────────────────────────
 

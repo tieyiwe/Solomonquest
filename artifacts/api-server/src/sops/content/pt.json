@@ -101,7 +101,7 @@
       "problems": [
         { "q": "O professor não vê o curso.", "a": "Confira Designar professor no curso. O professor precisa ter aceitado o convite antes." },
         { "q": "Excluí um período letivo por engano.", "a": "Os cursos dele não são excluídos, só desvinculados. Crie o período de novo e defina o Período de programação em cada curso." },
-        { "q": "Não consigo excluir um curso.", "a": "Um curso que ainda tem alunos, tarefas ou frequência não pode ser excluído: remova-os primeiro ou despublique o curso para ocultá-lo. Avisos e lembretes não impedem; eles são excluídos com o curso. As notas finais dos alunos ficam nos históricos, e a exclusão fica no Registro de auditoria." }
+        { "q": "Não consigo excluir um curso.", "a": "Excluir um curso sempre pede sua senha depois de confirmar, para que um clique errado não exclua nada. Se ainda tiver alunos, tarefas ou frequência, você vê antes o que há nele, e só um administrador da escola pode excluí-lo; para apenas ocultá-lo, despublique-o. Não dá para desfazer: o conteúdo, os avisos e os lembretes são excluídos com ele. As notas finais dos alunos ficam nos históricos, e a exclusão fica no Registro de auditoria." }
       ]
     },
     "admin-programs-pricing": {
@@ -111,7 +111,7 @@
         "Saiba o preço, a moeda e se você aceita parcelamento."
       ],
       "steps": [
-        { "action": "Toque em Criar programa. Informe o Nome do programa, o Código do programa e o Nível.", "where": "Programas > Criar programa" },
+        { "action": "Toque em Criar programa. Informe o Nome do programa, a Data de início e a Data de término, o Código do programa e o Nível. As duas datas são obrigatórias; os candidatos as veem na página da escola.", "where": "Programas > Criar programa" },
         { "action": "Deixe-o Ativo para que possa ser escolhido em cursos e convites de alunos e crie o programa.", "tip": "Um chat de todo o programa é criado automaticamente, reunindo todas as turmas dele." },
         { "action": "Na linha do programa, toque no preço (Gratuito por padrão)." },
         { "action": "Escolha Pago, digite o valor e selecione a moeda. Se quiser, acrescente uma observação curta; os candidatos a veem ao lado do preço." },
@@ -698,7 +698,7 @@
       ],
       "problems": [
         { "q": "Acho que alguém usou uma conta que não é sua.", "a": "Redefina a senha dela em Usuários, confira o Registro de auditoria e avise a equipe da plataforma." },
-        { "q": "Diz Muitas senhas erradas.", "a": "Ações que pedem sua senha, como excluir um programa, permitem 5 tentativas erradas e depois bloqueiam por 15 minutos. Aguarde e tente de novo. Esqueceu? Use Esqueceu a senha? na página de entrada." },
+        { "q": "Diz Muitas senhas erradas.", "a": "Ações que pedem sua senha, como excluir um programa ou um curso, permitem 5 tentativas erradas e depois bloqueiam por 15 minutos. Aguarde e tente de novo. Esqueceu? Use Esqueceu a senha? na página de entrada." },
         { "q": "O Modo de teste de um testador parou de funcionar.", "a": "O Modo de teste só funciona para uma conta que pertence a uma única escola. Se o testador entrou em outra escola, use uma conta de teste que pertença só à sua." }
       ]
     },

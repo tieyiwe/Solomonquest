@@ -233,7 +233,7 @@ await check("revocation: a teacher removed from a school, or made a student ther
 });
 
 await check("write sweep: the awkward accounts and Beta's staff can't act on Alpha's people", async () => {
-  ok(await call("POST", "/programs", "adminA", { name: "Alpha Program", code: "AP" }), "program", 201);
+  ok(await call("POST", "/programs", "adminA", { name: "Alpha Program", code: "AP", startDate: "2026-09-01", endDate: "2027-06-30" }), "program", 201);
   const prog = one(`select id from programs where school_id = '${u("sA")}' limit 1`);
   const soon = new Date(Date.now() + 2 * 86400000).toISOString();
   const snapshot = () => sql(`select string_agg(x, '|' order by x) from (
@@ -275,7 +275,7 @@ await check("tenant sweep: Beta's people and the awkward accounts see no Alpha d
   const ch = ok(await call("POST", "/chat/channels", "tA", { name: "SECRETA chan", type: "private", memberIds: ["s1", "s2"] }), "chan", 201);
   const msg = ok(await call("POST", `/chat/channels/${ch.id}/messages`, "s1", { content: "SECRETA msg" }), "msg", 201);
   const n = ok(await call("POST", "/notes", "s1", { title: "SECRETA note", content: "c" }), "note", 201);
-  const prog = ok(await call("POST", "/programs", "adminA", { name: "SECRETA prog", code: "SA" }), "program", 201);
+  const prog = ok(await call("POST", "/programs", "adminA", { name: "SECRETA prog", code: "SA", startDate: "2026-09-01", endDate: "2027-06-30" }), "program", 201);
   const ann = ok(await call("POST", "/announcements", "adminA", { title: "SECRETA news", content: "x" }), "announcement", 201);
   const le = ok(await call("POST", "/accounting/students/s1/ledger", "adminA", { kind: "payment", amountCents: 100, method: "cash", note: "SECRETA", allowCredit: true }), "ledger", 201);
   sql(`insert into attendance (course_id, student_id, session_date, status) values ('${u("cA")}', '${u("s1")}', '${today}', 'absent')`);

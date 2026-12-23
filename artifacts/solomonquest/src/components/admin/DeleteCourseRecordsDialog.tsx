@@ -18,11 +18,10 @@ import { apiJson, ApiError } from "@/lib/apiClient";
 import { t } from "@/i18n";
 
 /**
- * A course that still has students, assignments or attendance can't be
- * deleted with one click. This says exactly what is in it (before, the
- * message named nothing, so a removed teacher's leftovers looked like a
- * mystery) and lets an admin delete it anyway after re-entering their
- * password: grades stay on students' transcripts and payments stay in
+ * The last step of deleting any course: the person's password (an empty
+ * course too). For one that still has students, assignments or attendance, it says exactly
+ * what is in it (before, the message named nothing, so a removed teacher's
+ * leftovers looked like a mystery): grades stay on students' transcripts and payments stay in
  * Accounting (purge_course, course-delete.sql).
  */
 export interface CourseImpact {
@@ -41,13 +40,14 @@ export interface CourseRecordsInfo {
 
 const P = "admin.courses.records";
 
-export function DeleteCourseRecordsDialog({ info, onClose }: { info: CourseRecordsInfo | null; onClose: () => void }) {
+export function DeleteCourseRecordsDialog({ info, onClose, onChanged }: { info: CourseRecordsInfo | null; onClose: () => void; onChanged: (info: CourseRecordsInfo) => void }) {
   const queryClient = useQueryClient();
   const [secret, setSecret] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!info) return null;
   const { impact } = info;
+  const empty = impact.students + impact.assignments + impact.attendance === 0;
   const close = () => {
     if (busy) return;
     setSecret("");
@@ -60,14 +60,21 @@ export function DeleteCourseRecordsDialog({ info, onClose }: { info: CourseRecor
     try {
       await apiJson(`/api/courses/${encodeURIComponent(info.id)}`, {
         method: "DELETE",
-        json: info.confirmWith === "course_title" ? { confirmName: secret } : { password: secret },
+        json: { ...(info.confirmWith === "course_title" ? { confirmName: secret } : { password: secret }), sawEmpty: empty },
       });
       toast.success(t("admin.courses.deleted", { title: info.title }));
       queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
       setSecret("");
       onClose();
     } catch (err) {
-      const code = err instanceof ApiError ? (err.body as { code?: string } | undefined)?.code : undefined;
+      const body = err instanceof ApiError ? (err.body as (Partial<CourseRecordsInfo> & { code?: string }) | undefined) : undefined;
+      const code = body?.code;
+      // Someone enrolled while the box was open: show what's in it now.
+      if (code === "course_has_records" && body?.impact) {
+        setSecret("");
+        onChanged({ ...info, impact: body.impact, canForce: !!body.canForce, confirmWith: body.confirmWith ?? "password" });
+        return;
+      }
       if (code === "password_incorrect" || code === "password_required") setError(t(`${P}.passwordIncorrect`));
       else if (code === "confirm_name_mismatch") setError(t(`${P}.titleMismatch`));
       else if (code === "too_many_attempts") setError(t(`${P}.tooMany`));
@@ -87,11 +94,11 @@ export function DeleteCourseRecordsDialog({ info, onClose }: { info: CourseRecor
       <AlertDialogContent data-testid="course-records-dialog">
         <AlertDialogHeader>
           <AlertDialogTitle>{t(`${P}.title`, { title: info.title })}</AlertDialogTitle>
-          <AlertDialogDescription>{t(`${P}.intro`)}</AlertDialogDescription>
+          <AlertDialogDescription>{t(empty ? `${P}.emptyIntro` : `${P}.intro`)}</AlertDialogDescription>
         </AlertDialogHeader>
-        <ul className="list-disc pl-5 text-sm space-y-1" data-testid="course-records-list">
+        {!empty && <ul className="list-disc pl-5 text-sm space-y-1" data-testid="course-records-list">
           {lines.map((l) => <li key={l}>{l}</li>)}
-        </ul>
+        </ul>}
         {impact.studentNames.length > 0 && (
           <p className="text-xs text-muted-foreground" data-testid="course-records-names">
             {t(`${P}.names`, { names: impact.studentNames.join(", ") })}
@@ -100,9 +107,15 @@ export function DeleteCourseRecordsDialog({ info, onClose }: { info: CourseRecor
         )}
         {info.canForce ? (
           <>
-            <p className="text-sm font-medium text-destructive">{t(`${P}.warning`)}</p>
-            <p className="text-xs text-muted-foreground">{t(`${P}.kept`)}</p>
-            <div className="space-y-1.5">
+            {!empty && <p className="text-sm font-medium text-destructive">{t(`${P}.warning`)}</p>}
+            {!empty && <p className="text-xs text-muted-foreground">{t(`${P}.kept`)}</p>}
+            <form
+              className="space-y-1.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (secret.trim() && !busy) void confirm();
+              }}
+            >
               <Label htmlFor="course-records-secret">
                 {info.confirmWith === "course_title" ? t(`${P}.titleLabel`, { title: info.title }) : t(`${P}.passwordLabel`)}
               </Label>
@@ -112,10 +125,14 @@ export function DeleteCourseRecordsDialog({ info, onClose }: { info: CourseRecor
                 type={info.confirmWith === "course_title" ? "text" : "password"}
                 autoComplete={info.confirmWith === "course_title" ? "off" : "current-password"}
                 value={secret}
-                onChange={(e) => setSecret(e.target.value)}
+                onChange={(e) => {
+                  setSecret(e.target.value);
+                  setError(null);
+                }}
+                autoFocus
               />
               {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-            </div>
+            </form>
           </>
         ) : (
           <p className="text-sm text-muted-foreground">{t(`${P}.askAdmin`)}</p>
@@ -129,7 +146,7 @@ export function DeleteCourseRecordsDialog({ info, onClose }: { info: CourseRecor
               disabled={busy || secret.trim().length === 0}
               onClick={confirm}
             >
-              {t(`${P}.confirm`)}
+              {t(empty ? `${P}.confirmEmpty` : `${P}.confirm`)}
             </Button>
           )}
         </AlertDialogFooter>

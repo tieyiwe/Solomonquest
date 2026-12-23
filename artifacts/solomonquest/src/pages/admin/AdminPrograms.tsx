@@ -57,6 +57,8 @@ interface ProgramFormData {
   level: string;
   description: string;
   isActive: boolean;
+  startDate: string;
+  endDate: string;
 }
 
 const defaultForm: ProgramFormData = {
@@ -65,6 +67,8 @@ const defaultForm: ProgramFormData = {
   level: "",
   description: "",
   isActive: true,
+  startDate: "",
+  endDate: "",
 };
 
 interface ProgramRosterStudent {
@@ -401,6 +405,8 @@ function ProgramFormDialog({
           level: program.level || "",
           description: program.description || "",
           isActive: program.isActive ?? true,
+          startDate: program.startDate ?? "",
+          endDate: program.endDate ?? "",
         }
       : defaultForm
   );
@@ -414,7 +420,21 @@ function ProgramFormDialog({
       return;
     }
 
+    // A program made before the dates existed can still be edited without
+    // them; every other one needs both.
+    const undated = mode === "edit" && !program?.startDate && !program?.endDate && !form.startDate && !form.endDate;
+    if (!undated && (!form.startDate || !form.endDate)) {
+      toast.error(t("admin.programs.datesRequired"));
+      return;
+    }
+    if (!undated && form.endDate < form.startDate) {
+      toast.error(t("admin.programs.datesOrder"));
+      return;
+    }
+
     const payload = {
+      startDate: form.startDate,
+      endDate: form.endDate,
       name: form.name,
       code: form.code || undefined,
       level: form.level || undefined,
@@ -437,7 +457,7 @@ function ProgramFormDialog({
       );
     } else if (program) {
       updateProgram.mutate(
-        { id: program.id, data: payload },
+        { id: program.id, data: undated ? { ...payload, startDate: undefined, endDate: undefined } : payload },
         {
           onSuccess: () => {
             toast.success(t("admin.programs.updated"));
@@ -466,6 +486,19 @@ function ProgramFormDialog({
               value={form.name}
               onChange={(e) => set("name", e.target.value)}
             />
+          </div>
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
+              <div className="space-y-1.5 min-w-0">
+                <Label htmlFor="adminprograms-start">{t("admin.programs.startDate")}</Label>
+                <Input id="adminprograms-start" type="date" value={form.startDate} onChange={(e) => set("startDate", e.target.value)} />
+              </div>
+              <div className="space-y-1.5 min-w-0">
+                <Label htmlFor="adminprograms-end">{t("admin.programs.endDate")}</Label>
+                <Input id="adminprograms-end" type="date" min={form.startDate || undefined} value={form.endDate} onChange={(e) => set("endDate", e.target.value)} />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">{t("admin.programs.datesHint")}</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="adminprograms-description">{t("admin.programs.description")}</Label>
@@ -708,6 +741,20 @@ export default function AdminPrograms() {
                               <p className="text-xs text-muted-foreground line-clamp-1 max-w-xs">
                                 {program.description}
                               </p>
+                            )}
+                            {program.startDate && program.endDate ? (
+                              <p className="text-xs text-muted-foreground" data-testid={`program-dates-${program.id}`}>
+                                {t("admin.programs.dateRange", { start: day(program.startDate), end: day(program.endDate) })}
+                              </p>
+                            ) : (
+                              <button
+                                type="button"
+                                className="text-xs font-medium text-primary underline-offset-2 hover:underline min-h-6"
+                                data-testid={`program-add-dates-${program.id}`}
+                                onClick={() => setEditProgram(program)}
+                              >
+                                {t("admin.programs.addDates")}
+                              </button>
                             )}
                           </div>
                         </div>

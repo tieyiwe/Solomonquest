@@ -728,7 +728,11 @@ select * from (values
     and exists (select 1 from pg_trigger where tgname = 'sq_member_number_on_membership' and tgrelid = to_regclass('public.school_memberships'))
     and to_regprocedure('public.handle_role_change_id()') is null
     and not exists (select 1 from pg_trigger where tgname = 'on_role_change_update_id')
-    and coalesce((select prosrc not like '%unique_student_id%' and prosrc like '%unique_violation%' from pg_proc where oid = to_regprocedure('public.handle_new_user()')), false))
+    and coalesce((select prosrc not like '%unique_student_id%' and prosrc like '%unique_violation%' from pg_proc where oid = to_regprocedure('public.handle_new_user()')), false)),
+  ('program-dates.sql: programs.start_date + end_date, both or neither and the finish never before the start',
+    (select count(*) = 2 from information_schema.columns
+      where table_schema='public' and table_name='programs' and column_name in ('start_date', 'end_date') and data_type = 'date')
+    and exists (select 1 from pg_constraint where conname = 'programs_dates_check' and conrelid = to_regclass('public.programs')))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

@@ -3,7 +3,7 @@ import { logger } from "./logger";
 
 /**
  * Re-checks the signed-in person's password before a destructive action
- * (deleting a program, or a course with records in it).
+ * (deleting a program, or a course).
  *
  * The password is checked with Supabase Auth (a sign-in on a throwaway anon
  * client; the session it creates is revoked straight away). It is never

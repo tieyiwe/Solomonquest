@@ -12,6 +12,7 @@
 // Every piece of school content is marked QX_<A|B|C>_..., so a screen can be
 // checked for anything of a school other than the one its header names.
 import path from "node:path";
+import fs from "node:fs";
 import crypto from "node:crypto";
 import { stripe, stripeOn, stripeOff, paid } from "./stripe-standin.mjs";
 
@@ -693,9 +694,14 @@ export async function journeys(env) {
       const c = await newContext("iPhone 13", { lang: "sw" });
       const page = await newPage(c);
       await page.goto(BASE + "/alpha/apply", { waitUntil: "load" });
-      await page.locator("#guest-first-name").waitFor({ timeout: 15000 });
+      await page.getByTestId("program-picker").waitFor({ timeout: 15000 });
       await settle(page, 600);
       await auditPage(page, c, "apply, step 1 (sw)", { phone: true });
+      await page.getByRole("button", { name: /QX_A_program/ }).first().click();
+      await page.getByTestId("apply-continue").click();
+      await page.locator("#guest-first-name").waitFor({ timeout: 15000 });
+      await settle(page, 600);
+      await auditPage(page, c, "apply, your details (sw)", { phone: true });
       await c.close();
     }
     const c = await newContext("iPhone SE", { lang: "en" });
@@ -703,6 +709,11 @@ export async function journeys(env) {
     const failed = [];
     page.on("response", (r) => { const x = new URL(r.url()); if (x.pathname.startsWith("/api/") && r.status() >= 400) failed.push(`${r.status()} ${r.request().method()} ${x.pathname}`); });
     await page.goto(BASE + "/alpha/apply", { waitUntil: "load" });
+    await tap(page.getByRole("button", { name: /QX_A_program/ }).first(), "the program");
+    await settle(page, 500);
+    expect((await marksOnScreen(page)) === "A", `the apply page shows another school's programs or courses (${await marksOnScreen(page)})`);
+    await auditPage(page, c, "apply, program", { phone: true });
+    await tap(page.getByTestId("apply-continue"), "Continue to your details");
     await page.locator("#guest-first-name").fill("Nia");
     await page.locator("#guest-last-name").fill("Newcomer");
     await page.locator("#guest-email").fill("nia.new@x.test");
@@ -720,12 +731,7 @@ export async function journeys(env) {
     await page.locator("#guest-code").fill(code);
     await tap(page.getByRole("button", { name: /confirm email/i }), "Confirm email");
     await page.getByText("Email confirmed").first().waitFor({ timeout: 10000 });
-    await tap(page.getByRole("button", { name: /^continue/i }).last(), "Continue to programs");
-    await tap(page.getByRole("button", { name: /QX_A_program/ }).first(), "the program");
-    await settle(page, 500);
-    expect((await marksOnScreen(page)) === "A", `the apply page shows another school's programs or courses (${await marksOnScreen(page)})`);
-    await auditPage(page, c, "apply, program", { phone: true });
-    await tap(page.getByRole("button", { name: /^continue/i }).last(), "Continue to the form");
+    await tap(page.getByTestId("guest-continue"), "Continue to the form");
     await page.locator("textarea").first().fill("QX_A_please let me in");
     await tap(page.getByRole("button", { name: /review application/i }), "Review Application");
     await settle(page, 500);
@@ -1143,6 +1149,117 @@ export async function journeys(env) {
     }
   });
 
+  await jcheck("applying to a program: a click on a school shows its programs first, with dates, price and description; one must be chosen; only its courses are listed; Apply on a program's own card opens with it chosen, through signing in too; a failed load says so", async () => {
+    sql(`update schools set applications_open = true where id = '${u("sA")}'`);
+    const P1 = "00000000-0000-4000-b000-000000000401", P2 = "00000000-0000-4000-b000-000000000402";
+    const C = (n) => `00000000-0000-4000-b000-00000000041${n}`;
+    sql(`insert into programs (id, school_id, name, description, is_active, start_date, end_date) values
+      ('${P1}', '${u("sA")}', 'Nursing QA', 'Two years of clinical practice', true, '2027-03-01', '2027-12-31'), ('${P2}', '${u("sA")}', 'Business QA', null, true, '2027-04-01', '2028-04-30')`);
+    sql(`insert into courses (id, school_id, program_id, title, is_published) values ('${C(1)}', '${u("sA")}', '${P1}', 'Anatomy QA', true), ('${C(2)}', '${u("sA")}', '${P1}', 'Ethics QA', true), ('${C(3)}', '${u("sA")}', '${P2}', 'Finance QA', true), ('${C(4)}', '${u("sA")}', null, 'Alone QA', true)`);
+    const text = (page) => page.evaluate(() => document.body.innerText);
+    for (const [dev, lang] of [["iPhone SE", "en"], ["Desktop", "fr"], ["iPhone 13", "sw"]]) {
+      const c = await newContext(dev, { lang });
+      const page = await newPage(c);
+      // From the list of schools.
+      await page.goto(BASE + "/onboarding/join", { waitUntil: "load" });
+      await page.getByTestId("join-school-alpha").click();
+      await page.getByTestId("program-picker").waitFor({ timeout: 15000 });
+      await settle(page, 600);
+      const picker = await page.getByTestId("program-picker").innerText();
+      expect(/Nursing QA/.test(picker) && /Business QA/.test(picker) && /Two years of clinical/.test(picker) && (picker.match(/2027/g) ?? []).length >= 3, `${dev}: the programs shown: ${picker}`);
+      expect((await page.locator("#guest-first-name").count()) === 0, `${dev}: asked who they are before showing the programs`);
+      const go = page.getByTestId("apply-continue");
+      expect((await go.isDisabled()) && (await page.getByTestId("choose-program-hint").isVisible()), `${dev}: can go on without choosing`);
+      expect(!/Anatomy QA|Finance QA/.test(await text(page)) && /Alone QA/.test(await text(page)), `${dev}: courses of programs listed before one is chosen`);
+      await auditPage(page, c, `apply, choose a program (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await page.screenshot({ path: path.join(SHOTS, `apply-programs-${lang}.png`) });
+      const pick = (name) => page.getByTestId("program-picker").getByRole("button", { name }).click();
+      await pick(/Nursing QA/);
+      let now = await text(page);
+      expect(/Anatomy QA/.test(now) && /Ethics QA/.test(now) && !/Finance QA/.test(now), `${dev}: courses after choosing Nursing`);
+      await pick(/Business QA/);
+      now = await text(page);
+      expect(/Finance QA/.test(now) && !/Anatomy QA/.test(now), `${dev}: courses after changing to Business`);
+      await pick(/Business QA/);
+      expect(await go.isDisabled(), `${dev}: un-choosing leaves it possible to go on`);
+      // From the program's own card on the school's page.
+      await page.goto(BASE + "/alpha", { waitUntil: "load" });
+      const card = page.getByTestId(`public-program-apply-${P1}`);
+      await card.waitFor({ timeout: 15000 });
+      expect(/2027/.test(await page.getByTestId("public-program-dates").first().innerText()), `${dev}: no dates on the school's page`);
+      await card.click();
+      await page.getByTestId("program-picker").waitFor({ timeout: 15000 });
+      await page.locator('[data-testid=program-picker] [aria-pressed=true]').waitFor({ timeout: 8000 });
+      expect(/Nursing QA/.test(await page.locator('[data-testid=program-picker] [aria-pressed=true]').innerText()), `${dev}: another program was chosen`);
+      await go.click();
+      await page.locator("#guest-first-name").waitFor({ timeout: 8000 });
+      expect((await page.evaluate(() => scrollY)) < 5, `${dev}: the next step opens scrolled down`);
+      const signIn = await page.getByTestId("guest-details").locator('a[href*="/auth/login"]').getAttribute("href");
+      expect(decodeURIComponent(signIn).endsWith(`/alpha/apply?program=${P1}`), `${dev}: signing in forgets the program: ${signIn}`);
+      await c.close();
+    }
+    // Signed in: the program goes with the application.
+    const { c, page } = await open("orphan", `/alpha/apply?program=${P2}`, { dev: "Desktop" });
+    await page.locator('[data-testid=program-picker] [aria-pressed=true]').waitFor({ timeout: 15000 });
+    await page.getByTestId("apply-continue").click();
+    await page.getByRole("button", { name: /review application/i }).click();
+    await page.getByRole("button", { name: /submit application/i }).click();
+    for (let i = 0; i < 60 && sql(`select count(*) from student_applications where program_id = '${P2}'`).trim() === "0"; i++) await page.waitForTimeout(150);
+    expect(sql(`select count(*) from student_applications where program_id = '${P2}' and applicant_id = '${u("orphan")}'`).trim() === "1", "the application isn't for the program they chose");
+    await c.close();
+    // The programs can't be loaded.
+    const b = await newContext("iPhone 13", { lang: "en" });
+    const p = await newPage(b);
+    let broken = true;
+    await p.route("**/admissions/public", (r) => (broken ? r.fulfill({ status: 500, body: "{}" }) : r.fallback()));
+    await p.goto(BASE + "/alpha/apply", { waitUntil: "load" });
+    await p.getByTestId("programs-failed").waitFor({ timeout: 15000 });
+    expect(await p.getByTestId("apply-continue").isDisabled(), "can go on without seeing the programs");
+    broken = false;
+    await p.getByTestId("programs-failed").getByRole("button").click();
+    await p.getByTestId("program-picker").waitFor({ timeout: 8000 });
+    b.__problems = b.__problems.filter((x) => !/500/.test(x));
+    await b.close();
+  });
+
+  await jcheck("a program's dates: Create asks for both, refuses a finish before the start, shows them in the list and on the school page; an older program offers to add them", async () => {
+    const PL = (lang) => JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), `../../artifacts/solomonquest/src/i18n/locales/${lang}/admin.json`), "utf8")).programs;
+    let n = 0;
+    for (const [dev, lang] of [["iPhone SE", "fr"], ["Desktop", "en"], ["iPhone 13", "sw"]]) {
+      const name = `Daté ${++n}`, old = `00000000-0000-4000-b000-00000000031${n}`;
+      sql(`insert into programs (id, school_id, name, is_active) values ('${old}', '${u("sA")}', 'Ancien ${n}', true)`);
+      const { c, page } = await open("own", "/dashboard/admin/programs", { dev, lang });
+      await page.getByTestId(`program-add-dates-${old}`).waitFor({ timeout: 15000 });
+      await page.getByRole("button", { name: PL(lang).createProgram }).first().click();
+      const dialog = page.getByRole("dialog"), start = page.locator("#adminprograms-start"), end = page.locator("#adminprograms-end");
+      const save = dialog.getByRole("button", { name: PL(lang).createProgram });
+      const made = () => sql(`select start_date || '/' || end_date from programs where name = '${name}'`).trim();
+      await page.locator("#adminprograms-program-name").fill(name);
+      await settle(page, 400);
+      await auditPage(page, c, `create program (${dev}, ${lang})`, { phone: isPhone(dev) });
+      const boxes = await Promise.all([start.boundingBox(), end.boundingBox(), dialog.boundingBox()]);
+      expect(boxes[0].x >= boxes[2].x && boxes[1].x + boxes[1].width <= boxes[2].x + boxes[2].width, `${dev}: the date boxes leave the dialog`);
+      await page.screenshot({ path: path.join(SHOTS, `program-dates-${lang}.png`) });
+      await save.click(); await settle(page, 400);
+      expect(!made(), `${dev}: created with no dates`);
+      await start.fill("2027-03-01"); await end.fill("2027-02-01"); await save.click(); await settle(page, 400);
+      expect(!made() && (await dialog.isVisible()), `${dev}: created with the finish first`);
+      await end.fill("2027-12-31"); await save.click();
+      await dialog.waitFor({ state: "detached", timeout: 10000 });
+      expect(made() === "2027-03-01/2027-12-31", `${dev}: saved ${made()}`);
+      const id = sql(`select id from programs where name = '${name}'`).trim();
+      const line = await page.getByTestId(`program-dates-${id}`).innerText();
+      expect(/\b1\b.*2027.*\b31\b.*2027/.test(line), `${dev}: the list says "${line}"`);
+      await page.getByTestId(`program-add-dates-${old}`).click();
+      await start.fill("2027-04-01"); await end.fill("2027-05-01");
+      await dialog.getByRole("button", { name: PL(lang).saveChanges, exact: true }).click();
+      await dialog.waitFor({ state: "detached", timeout: 10000 });
+      await page.getByTestId(`program-dates-${old}`).waitFor({ timeout: 8000 });
+      await page.screenshot({ path: path.join(SHOTS, `program-list-${lang}.png`) });
+      await c.close();
+    }
+  });
+
   await jcheck("deleting a program: Delete, then the password, then it goes; an empty program asks too; Cancel at either step, Enter and a double click delete nothing; a wrong password says so", async () => {
     sql(`update auth.users set encrypted_password = encode(sha256('correct-pw'::bytea), 'hex')`);
     let n = 0;
@@ -1180,6 +1297,47 @@ export async function journeys(env) {
       await box.fill("correct-pw"); await last.click(); await closed();
       expect(!there(), `${dev}: still there after the right password`);
       c.__problems = c.__problems.filter((p) => !/40[13]/.test(p));
+      await c.close();
+    }
+  });
+
+  await jcheck("deleting a course: Delete, then the password, then it goes; an empty one asks too; Cancel and Enter on an empty box delete nothing; a wrong password says so; someone who enrolls meanwhile is shown first", async () => {
+    sql(`update auth.users set encrypted_password = encode(sha256('correct-pw'::bytea), 'hex')`);
+    let n = 0;
+    for (const [dev, lang] of [["iPhone SE", "fr"], ["Desktop", "en"], ["iPhone 13", "sw"]]) {
+      const id = `00000000-0000-4000-b000-0000000001${10 + ++n}`, title = `Cours vide ${n}`;
+      sql(`insert into courses (id, school_id, title) values ('${id}', '${u("sA")}', '${title}')`);
+      const there = () => sql(`select count(*) from courses where id = '${id}'`).trim() === "1";
+      const { c, page } = await open("own", "/dashboard/admin/courses", { dev, lang });
+      const del = page.getByTestId(`course-delete-${id}`).filter({ visible: true }).first();
+      const box = page.getByTestId("course-records-secret"), last = page.getByTestId("course-records-confirm"), dialog = page.getByTestId("course-records-dialog");
+      const toPassword = async () => { await del.scrollIntoViewIfNeeded(); await del.click(); expect((await box.count()) === 0, `${dev}: password before Delete`); await page.getByTestId("course-delete-confirm").click(); await box.waitFor({ timeout: 10000 }); };
+      await toPassword();
+      expect(there() && (await last.isDisabled()), `${dev}: it can be deleted with no password`);
+      expect((await page.getByTestId("course-records-list").count()) === 0, `${dev}: an empty list of records`);
+      await box.press("Enter");
+      await settle(page, 500);
+      expect(there(), `${dev}: Enter deleted it`);
+      await auditPage(page, c, `delete course, password step (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await page.screenshot({ path: path.join(SHOTS, `course-delete-${lang}.png`) });
+      await dialog.getByRole("button").first().click();
+      await dialog.waitFor({ state: "detached", timeout: 5000 });
+      expect(there(), `${dev}: Cancel deleted it`);
+      await toPassword();
+      expect((await box.inputValue()) === "", `${dev}: the box kept something`);
+      await box.fill("nope"); await last.click();
+      await dialog.getByRole("alert").waitFor({ timeout: 8000 });
+      expect(there(), `${dev}: a wrong password deleted it`);
+      if (n === 2) {
+        sql(`insert into course_enrollments (course_id, student_id, status) values ('${id}', '${u("ss")}', 'active')`);
+        await box.fill("correct-pw"); await last.click();
+        await page.getByTestId("course-records-list").waitFor({ timeout: 8000 });
+        expect(there() && (await box.inputValue()) === "", `${dev}: the student who had just enrolled wasn't shown first`);
+      }
+      await box.fill("correct-pw"); await box.press("Enter");
+      await dialog.waitFor({ state: "detached", timeout: 10000 });
+      expect(!there(), `${dev}: still there after the right password`);
+      c.__problems = c.__problems.filter((p) => !/40[139]/.test(p));
       await c.close();
     }
   });

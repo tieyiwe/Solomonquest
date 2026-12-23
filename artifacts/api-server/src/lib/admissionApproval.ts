@@ -308,8 +308,8 @@ async function buildCongratsEmail(app: Record<string, unknown>, opts: { account?
     recipientLocale(app.applicant_id as string),
     supabaseAdmin.from("schools").select("name, logo_url").eq("id", schoolId).maybeSingle(),
     programId
-      ? supabaseAdmin.from("programs").select("name").eq("id", programId).maybeSingle()
-      : Promise.resolve({ data: null as { name: string } | null }),
+      ? supabaseAdmin.from("programs").select("*").eq("id", programId).maybeSingle()
+      : Promise.resolve({ data: null as { name: string; start_date?: string | null } | null }),
     effectiveDetails(schoolId, programId),
     programId ? loadProgramPlan(schoolId, programId) : Promise.resolve(null),
     applicationCourseIds(app),
@@ -351,6 +351,7 @@ async function buildCongratsEmail(app: Record<string, unknown>, opts: { account?
     school: { name: (school?.name as string) ?? "Your school", logoUrl: (school?.logo_url as string | null) ?? null },
     tuition,
     term,
+    programStartDate: (program?.start_date as string | null | undefined) ?? null,
     account: {
       kind: account.kind,
       url: account.url,

@@ -12,4 +12,6 @@ export interface ProgramUpdate {
   description?: string;
   level?: string;
   isActive?: boolean;
+  startDate?: string;
+  endDate?: string;
 }
