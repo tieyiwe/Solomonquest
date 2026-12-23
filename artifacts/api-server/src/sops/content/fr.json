@@ -124,7 +124,7 @@
       ],
       "problems": [
         { "q": "Comment rendre un programme de nouveau gratuit ?", "a": "Ouvrez son prix et choisissez Gratuit. Les paiements déjà enregistrés sont conservés." },
-        { "q": "Comment supprimer un programme ?", "a": "Touchez l'icône de corbeille sur sa ligne. Si personne n'est inscrit et qu'il ne contient aucune donnée, il est supprimé tout de suite et ses cours sont conservés comme cours indépendants. S'il a des élèves, des enseignants ou des données, vous voyez qui perdra l'accès, saisissez votre mot de passe, et il passe dans Programmes supprimés pendant 10 jours. Rien n'est effacé pendant ces jours. Cinq mots de passe erronés bloquent cette action pendant 15 minutes. Si votre compte se connecte sans mot de passe, tapez plutôt le nom du programme." },
+        { "q": "Comment supprimer un programme ?", "a": "Touchez l'icône de corbeille sur sa ligne. Confirmez, puis saisissez votre mot de passe : il est toujours demandé, pour qu'un clic par erreur ne supprime rien. Si personne n'est inscrit et qu'il ne contient aucune donnée, il est alors supprimé tout de suite et ses cours sont conservés comme cours indépendants. S'il a des élèves, des enseignants ou des données, vous voyez d'abord qui perdra l'accès, et il passe dans Programmes supprimés pendant 10 jours. Rien n'est effacé pendant ces jours. Cinq mots de passe erronés bloquent cette action pendant 15 minutes. Si votre compte se connecte sans mot de passe, tapez plutôt le nom du programme." },
         { "q": "J'ai supprimé un programme par erreur.", "a": "Ouvrez Programmes > Programmes supprimés et touchez Restaurer. Tous ceux qui y avaient accès le retrouvent, avec leurs travaux, notes et discussions. À la fin du compte à rebours, le programme et ses cours sont supprimés définitivement ; les frais de scolarité, paiements, reçus, candidatures et certificats délivrés sont conservés, et la note finale de chaque élève dans chaque cours reste sur son relevé." }
       ]
     },
@@ -698,7 +698,7 @@
       ],
       "problems": [
         { "q": "Je pense qu'un compte a été utilisé par quelqu'un d'autre.", "a": "Réinitialisez son mot de passe depuis Utilisateurs, consultez le Journal d'audit et prévenez l'équipe de la plateforme." },
-        { "q": "Il est indiqué Trop de mots de passe erronés.", "a": "Les actions qui demandent votre mot de passe, comme supprimer un programme qui a des élèves ou des données, autorisent 5 essais erronés puis se bloquent pendant 15 minutes. Patientez, puis réessayez. Oublié ? Utilisez Mot de passe oublié ? sur la page de connexion." },
+        { "q": "Il est indiqué Trop de mots de passe erronés.", "a": "Les actions qui demandent votre mot de passe, comme supprimer un programme, autorisent 5 essais erronés puis se bloquent pendant 15 minutes. Patientez, puis réessayez. Oublié ? Utilisez Mot de passe oublié ? sur la page de connexion." },
         { "q": "Le Mode test d'un testeur ne fonctionne plus.", "a": "Le Mode test ne fonctionne que pour un compte qui appartient à une seule école. Si le testeur a rejoint une autre école, utilisez un compte de test qui n'appartient qu'à la vôtre." }
       ]
     },

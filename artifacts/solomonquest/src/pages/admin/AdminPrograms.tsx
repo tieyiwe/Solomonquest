@@ -763,6 +763,7 @@ export default function AdminPrograms() {
                             size="sm"
                             className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/20"
                             aria-label={t("admin.programs.deleteLabel", { name: program.name })}
+                            data-testid={`program-delete-${program.id}`}
                             onClick={() => setToDelete({ id: program.id, name: program.name })}
                           >
                             <Trash2 className="h-3.5 w-3.5" />

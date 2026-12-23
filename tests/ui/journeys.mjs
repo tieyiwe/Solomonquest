@@ -1143,6 +1143,47 @@ export async function journeys(env) {
     }
   });
 
+  await jcheck("deleting a program: Delete, then the password, then it goes; an empty program asks too; Cancel at either step, Enter and a double click delete nothing; a wrong password says so", async () => {
+    sql(`update auth.users set encrypted_password = encode(sha256('correct-pw'::bytea), 'hex')`);
+    let n = 0;
+    for (const [dev, lang] of [["iPhone SE", "fr"], ["Desktop", "en"], ["iPhone 13", "sw"]]) {
+      const id = `00000000-0000-4000-b000-00000000000${++n}`, name = `Vide ${n}`;
+      sql(`insert into programs (id, school_id, name, is_active) values ('${id}', '${u("sA")}', '${name}', true)`);
+      const there = () => sql(`select count(*) from programs where id = '${id}'`).trim() === "1";
+      const { c, page } = await open("own", "/dashboard/admin/programs", { dev, lang });
+      const del = page.getByTestId(`program-delete-${id}`).filter({ visible: true }).first();
+      const first = page.getByTestId("program-delete-confirm"), last = page.getByTestId("program-delete-final"), box = page.locator("#program-delete-secret");
+      const cancel = () => page.getByRole("alertdialog").getByRole("button").first().click();
+      const closed = () => page.getByRole("alertdialog").waitFor({ state: "detached", timeout: 5000 });
+      const openIt = async () => { await del.scrollIntoViewIfNeeded(); await del.click(); await page.waitForFunction(() => document.querySelector("[data-testid=program-delete-confirm]")?.disabled === false, null, { timeout: 10000 }); };
+      await openIt();
+      expect((await box.count()) === 0, `${dev}: the password is asked before Delete`);
+      await auditPage(page, c, `delete program, first step (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await cancel(); await closed();
+      await openIt();
+      await first.dblclick();
+      await box.waitFor({ timeout: 5000 });
+      expect(there(), `${dev}: a double click deleted it`);
+      expect(await last.isDisabled(), `${dev}: it can be deleted with no password`);
+      await page.keyboard.press("Enter");
+      await settle(page, 400);
+      expect(there(), `${dev}: Enter deleted it`);
+      await auditPage(page, c, `delete program, password step (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await page.screenshot({ path: path.join(SHOTS, `program-delete-${lang}.png`) });
+      await cancel(); await closed();
+      // Asked from the start again, with nothing left in the box.
+      await openIt(); await first.click(); await box.waitFor({ timeout: 5000 });
+      expect((await box.inputValue()) === "", `${dev}: the box kept something`);
+      await box.fill("nope"); await last.click();
+      await page.locator("#program-delete-error").waitFor({ timeout: 8000 });
+      expect(there(), `${dev}: a wrong password deleted it`);
+      await box.fill("correct-pw"); await last.click(); await closed();
+      expect(!there(), `${dev}: still there after the right password`);
+      c.__problems = c.__problems.filter((p) => !/40[13]/.test(p));
+      await c.close();
+    }
+  });
+
   await jcheck("no school yet: instead of an empty dashboard, Join a school and Create a school lead somewhere; a request being reviewed and applications are shown; someone removed from their school gets the same page; members and parents keep their dashboards", async () => {
     const at = (page) => new URL(page.url()).pathname;
     for (const [dev, lang] of [["iPhone SE", "fr"], ["iPhone 13", "en"], ["iPhone SE", "sw"], ["iPhone SE", "pt"], ["Desktop", "es"]]) {

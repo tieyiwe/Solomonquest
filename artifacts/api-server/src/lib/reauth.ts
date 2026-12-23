@@ -3,7 +3,7 @@ import { logger } from "./logger";
 
 /**
  * Re-checks the signed-in person's password before a destructive action
- * (deleting a program that has people in it).
+ * (deleting a program, or a course with records in it).
  *
  * The password is checked with Supabase Auth (a sign-in on a throwaway anon
  * client; the session it creates is revoked straight away). It is never
@@ -73,9 +73,9 @@ export async function verifyCurrentPassword(userId: string, password: unknown): 
   const { email, hasPassword } = await accountHasPassword(userId);
   if (!hasPassword) { release(); return "no_password"; }
   if (!email) { release(); return "unavailable"; }
-  if (typeof password !== "string" || password.length === 0 || password.length > 1024) {
-    return "incorrect";
-  }
+  // Nothing typed isn't a guess: it doesn't use up one of the tries.
+  if (typeof password !== "string" || password.length === 0) { release(); return "incorrect"; }
+  if (password.length > 1024) return "incorrect";
   try {
     const client = newAnonAuthClient();
     const { data, error } = await client.auth.signInWithPassword({ email, password });

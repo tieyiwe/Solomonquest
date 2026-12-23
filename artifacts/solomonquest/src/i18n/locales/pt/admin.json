@@ -1333,6 +1333,8 @@
     "del": {
       "title": "Excluir “{{name}}”?",
       "checking": "Verificando o que há neste programa…",
+      "lastStepNow": "Última etapa, para garantir que é você. Este programa é excluído de vez, imediatamente.",
+      "lastStepBin": "Última etapa, para garantir que é você. Este programa vai para Programas excluídos por {{days}} dias.",
       "emptyBody": "Ninguém está matriculado neste programa e ele não tem registros, então será excluído imediatamente.",
       "emptyCourses_one": "O curso dele não tem alunos e será mantido como curso avulso.",
       "emptyCourses_other": "Os {{count}} cursos dele não têm alunos e serão mantidos como cursos avulsos.",

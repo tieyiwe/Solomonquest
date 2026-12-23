@@ -195,6 +195,34 @@ await check("teacher: can't place a student into a program (admins only, as on t
   expect(one(`select count(*) from course_enrollments where student_id = '${u("s3")}' and status = 'active'`) === "1", "admin enrolment");
 });
 
+await check("deleting a program always asks for the person's own password, an empty program too: nothing typed, a wrong one and another admin's password change nothing; the right one deletes; an empty box isn't a wrong guess", async () => {
+  sql(`update auth.users set encrypted_password = encode(sha256(('pw-' || email)::bytea), 'hex')`);
+  sql(`insert into programs (id, school_id, name, is_active) values ('${u("pEmpty")}', '${u("sA")}', 'Empty One', true), ('${u("pFull")}', '${u("sA")}', 'Full One', true)`);
+  sql(`insert into student_applications (school_id, applicant_id, program_id, status) values ('${u("sA")}', '${u("sDrop")}', '${u("pFull")}', 'submitted')`);
+  const there = (p) => sql(`select count(*) from programs where id = '${u(p)}' and deleted_at is null`).trim() === "1";
+  const pw = (who) => ({ password: "pw-" + sql(`select email from auth.users where id = '${u(who)}'`).trim() });
+  for (const p of ["pEmpty", "pFull"]) {
+    const prev = ok(await call("GET", `/programs/${p}/delete-preview`, "adminA"), "preview");
+    expect(prev.confirmWith === "password", `${p}: the app isn't told to ask for the password: ${prev.confirmWith}`);
+    for (let i = 0; i < 6; i++) {
+      const none = await call("DELETE", `/programs/${p}`, "adminA", i % 2 ? { password: "" } : undefined);
+      expect(none.status === 401 && none.json?.code === "password_required", `${p} without a password: ${show(none)}`);
+    }
+    for (const body of [{ password: "nope" }, pw("adminA2"), { confirmName: p === "pEmpty" ? "Empty One" : "Full One", password: "nope" }]) {
+      const r = await call("DELETE", `/programs/${p}`, "adminA", body);
+      expect(r.status === 403 && r.json?.code === "password_incorrect", `${p} with ${JSON.stringify(body)}: ${show(r)}`);
+    }
+    expect(there(p), `${p} is gone without the right password`);
+    for (const who of ["tA", "stA", "s1", "p1", "adC2"]) expect((await call("DELETE", `/programs/${p}`, who, pw(who))).status >= 400 && there(p), `${who} deleted ${p}`);
+    const done = ok(await call("DELETE", `/programs/${p}`, "adminA", pw("adminA")), `${p} with the right password`);
+    expect(!there(p) && done.status === (p === "pEmpty" ? "deleted" : "scheduled"), `${p}: ${JSON.stringify(done)}`);
+  }
+  // The owner of the school is asked too, and a super admin.
+  sql(`insert into programs (id, school_id, name, is_active) values ('${u("pE2")}', '${u("sA")}', 'Empty Two', true)`);
+  expect(ownerOf("sA") === "adminA", "adminA is the owner here");
+  expect((await call("DELETE", "/programs/pE2", "super", {})).status >= 400 && there("pE2"), "a super admin wasn't asked");
+});
+
 await check("assistant: reopening the chat shows the latest messages in order, however long the conversation", async () => {
   sql(`insert into agent_conversations (school_id, user_id, role, content, created_at) select '${u("sA")}', '${u("adminA")}', case when i % 2 = 0 then 'assistant' else 'user' end, 'msg ' || i, now() - interval '1 day' + i * interval '1 minute' from generate_series(1, 70) i`);
   const m = ok(await call("GET", "/agent/conversations", "adminA"), "history").messages.map((x) => x.content);

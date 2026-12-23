@@ -153,7 +153,7 @@
       ],
       "problems": [
         { "q": "How do I make a program free again?", "a": "Open its price and choose Free. Payments already recorded are kept." },
-        { "q": "How do I delete a program?", "a": "Tap the bin icon in its row. If nobody is enrolled and it has no records, it is deleted at once and its courses are kept as standalone courses. If it has students, teachers or records, you see who will lose access, enter your password, and it moves to Deleted programs for 10 days. Nothing is removed during those days. Five wrong passwords lock this for 15 minutes. If your account signs in without a password, type the program's name instead." },
+        { "q": "How do I delete a program?", "a": "Tap the bin icon in its row. Confirm, then enter your password: it is always asked, so a wrong click can't delete anything. If nobody is enrolled and it has no records, it is then deleted at once and its courses are kept as standalone courses. If it has students, teachers or records, you first see who will lose access, and it moves to Deleted programs for 10 days. Nothing is removed during those days. Five wrong passwords lock this for 15 minutes. If your account signs in without a password, type the program's name instead." },
         { "q": "I deleted a program by mistake.", "a": "Open Programs > Deleted programs and tap Restore. Everyone who had access gets it back with their work, grades and chat. After the countdown ends, the program and its courses are deleted permanently; tuition charges, payments, receipts, applications and issued certificates are kept, and each student's final course grades stay on their transcript." }
       ],
       "related": ["admin-courses-terms", "admin-admissions-setup", "admin-record-payment"]
@@ -901,7 +901,7 @@
       ],
       "problems": [
         { "q": "I think an account was used by someone else.", "a": "Reset its password from Users, check the Audit Log, and tell the platform team." },
-        { "q": "It says Too many wrong passwords.", "a": "Actions that ask for your password, such as deleting a program that has students or records, allow 5 wrong tries and then lock for 15 minutes. Wait, then try again. Forgot it? Use Forgot password? on the sign-in page." },
+        { "q": "It says Too many wrong passwords.", "a": "Actions that ask for your password, such as deleting a program, allow 5 wrong tries and then lock for 15 minutes. Wait, then try again. Forgot it? Use Forgot password? on the sign-in page." },
         { "q": "A tester's Test Mode stopped working.", "a": "Test Mode only works for an account that belongs to one school. If the tester joined another school, use a test account that belongs only to yours." }
       ],
       "related": ["admin-roles-and-removal", "all-student-privacy", "all-account-profile"]

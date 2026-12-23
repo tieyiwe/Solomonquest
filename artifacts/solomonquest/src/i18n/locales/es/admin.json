@@ -1333,6 +1333,8 @@
     "del": {
       "title": "¿Eliminar “{{name}}”?",
       "checking": "Revisando qué hay en este programa…",
+      "lastStepNow": "Último paso, para asegurarnos de que eres tú. Este programa se elimina para siempre, de inmediato.",
+      "lastStepBin": "Último paso, para asegurarnos de que eres tú. Este programa pasa a Programas eliminados durante {{days}} días.",
       "emptyBody": "Nadie está inscrito en este programa y no tiene registros, así que se eliminará de inmediato.",
       "emptyCourses_one": "Su curso no tiene estudiantes y se conservará como curso independiente.",
       "emptyCourses_other": "Sus {{count}} cursos no tienen estudiantes y se conservarán como cursos independientes.",

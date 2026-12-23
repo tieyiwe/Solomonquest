@@ -124,7 +124,7 @@
       ],
       "problems": [
         { "q": "Como deixo um programa gratuito de novo?", "a": "Abra o preço e escolha Gratuito. Os pagamentos já registrados são mantidos." },
-        { "q": "Como excluo um programa?", "a": "Toque no ícone de lixeira na linha dele. Se ninguém estiver matriculado e não houver registros, ele é excluído na hora e os cursos ficam como cursos avulsos. Se tiver alunos, professores ou registros, você vê quem perderá o acesso, digita sua senha e ele vai para Programas excluídos por 10 dias. Nada é apagado nesses dias. Cinco senhas erradas bloqueiam isso por 15 minutos. Se sua conta entra sem senha, digite o nome do programa." },
+        { "q": "Como excluo um programa?", "a": "Toque no ícone de lixeira na linha dele. Confirme e digite sua senha: ela é sempre pedida, para que um clique errado não exclua nada. Se ninguém estiver matriculado e não houver registros, ele é então excluído na hora e os cursos ficam como cursos avulsos. Se tiver alunos, professores ou registros, você vê antes quem perderá o acesso, e ele vai para Programas excluídos por 10 dias. Nada é apagado nesses dias. Cinco senhas erradas bloqueiam isso por 15 minutos. Se sua conta entra sem senha, digite o nome do programa." },
         { "q": "Excluí um programa por engano.", "a": "Abra Programas > Programas excluídos e toque em Restaurar. Todos que tinham acesso o recuperam, com trabalhos, notas e chat. Quando a contagem termina, o programa e seus cursos são excluídos permanentemente; cobranças de mensalidade, pagamentos, recibos, inscrições e certificados emitidos são mantidos, e a nota final de cada aluno em cada curso continua no seu histórico." }
       ]
     },
@@ -698,7 +698,7 @@
       ],
       "problems": [
         { "q": "Acho que alguém usou uma conta que não é sua.", "a": "Redefina a senha dela em Usuários, confira o Registro de auditoria e avise a equipe da plataforma." },
-        { "q": "Diz Muitas senhas erradas.", "a": "Ações que pedem sua senha, como excluir um programa que tem alunos ou registros, permitem 5 tentativas erradas e depois bloqueiam por 15 minutos. Aguarde e tente de novo. Esqueceu? Use Esqueceu a senha? na página de entrada." },
+        { "q": "Diz Muitas senhas erradas.", "a": "Ações que pedem sua senha, como excluir um programa, permitem 5 tentativas erradas e depois bloqueiam por 15 minutos. Aguarde e tente de novo. Esqueceu? Use Esqueceu a senha? na página de entrada." },
         { "q": "O Modo de teste de um testador parou de funcionar.", "a": "O Modo de teste só funciona para uma conta que pertence a uma única escola. Se o testador entrou em outra escola, use uma conta de teste que pertença só à sua." }
       ]
     },

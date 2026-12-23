@@ -1333,6 +1333,8 @@
     "del": {
       "title": "Supprimer « {{name}} » ?",
       "checking": "Vérification du contenu de ce programme…",
+      "lastStepNow": "Dernière étape, pour vérifier que c'est bien vous. Ce programme est supprimé définitivement, tout de suite.",
+      "lastStepBin": "Dernière étape, pour vérifier que c'est bien vous. Ce programme passe dans Programmes supprimés pendant {{days}} jours.",
       "emptyBody": "Personne n'est inscrit à ce programme et il ne contient aucune donnée : il sera supprimé immédiatement.",
       "emptyCourses_one": "Son cours n'a aucun élève et sera conservé comme cours indépendant.",
       "emptyCourses_other": "Ses {{count}} cours n'ont aucun élève et seront conservés comme cours indépendants.",

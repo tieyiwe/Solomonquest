@@ -1333,6 +1333,8 @@
     "del": {
       "title": "Delete “{{name}}”?",
       "checking": "Checking what's in this program…",
+      "lastStepNow": "Last step, to make sure it's you. This program is deleted for good right away.",
+      "lastStepBin": "Last step, to make sure it's you. This program moves to Deleted programs for {{days}} days.",
       "emptyBody": "Nobody is enrolled in this program and it has no records, so it will be deleted right away.",
       "emptyCourses_one": "Its course has no students and will be kept as a standalone course.",
       "emptyCourses_other": "Its {{count}} courses have no students and will be kept as standalone courses.",

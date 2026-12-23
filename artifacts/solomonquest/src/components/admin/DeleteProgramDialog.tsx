@@ -22,9 +22,10 @@ import { formatDate } from "@/i18n/format";
 
 /**
  * Deleting a program (API: routes/programs.ts).
- *   - Empty program: one confirm, deleted at once (its courses are kept).
+ * Two steps, always: what will happen and Delete, then the person's password.
+ *   - Empty program: deleted at once (its courses are kept).
  *   - Program with people or records: the impact in plain words with real
- *     counts, the admin's password, then 10 days in "Deleted programs".
+ *     counts, then 10 days in "Deleted programs".
  */
 
 export interface ProgramImpact {
@@ -50,7 +51,7 @@ interface DeletePreview {
   impact: ProgramImpact;
   hasActivity: boolean;
   mode: "delete_now" | "soft_delete" | "blocked";
-  confirmWith: "none" | "password" | "program_name";
+  confirmWith: "password" | "program_name";
   retentionDays: number;
 }
 
@@ -73,8 +74,10 @@ export function DeleteProgramDialog({
   const [secret, setSecret] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
 
   useEffect(() => {
+    setConfirmed(false);
     setSecret("");
     setError(null);
     setBusy(false);
@@ -93,8 +96,7 @@ export function DeleteProgramDialog({
     setBusy(true);
     setError(null);
     try {
-      const body =
-        preview.confirmWith === "password" ? { password: secret } : preview.confirmWith === "program_name" ? { confirmName: secret } : {};
+      const body = preview.confirmWith === "password" ? { password: secret } : { confirmName: secret };
       const res = await apiJson<{ status: "deleted" | "scheduled" }>(`/api/programs/${program.id}`, { method: "DELETE", json: body });
       setSecret("");
       onDone(res?.status === "scheduled" ? "scheduled" : "deleted");
@@ -113,7 +115,7 @@ export function DeleteProgramDialog({
 
   const i = preview?.impact;
   const keptParts = i ? KEPT_KINDS.filter((k) => i[k] > 0).map((k) => t(`${P}.kept.${k}`, { count: i[k] })) : [];
-  const needsSecret = preview?.confirmWith === "password" || preview?.confirmWith === "program_name";
+  const askSecret = confirmed && !!preview && preview.mode !== "blocked";
   const strong = { b: (s: ReactNode) => <strong className="text-foreground">{s}</strong> };
 
   return (
@@ -127,6 +129,10 @@ export function DeleteProgramDialog({
             </AlertDialogDescription>
           ) : isError ? (
             <AlertDialogDescription>{t("admin.programs.deleteFailed")}</AlertDialogDescription>
+          ) : askSecret ? (
+            <AlertDialogDescription data-testid="program-delete-last-step">
+              {preview!.mode === "delete_now" ? t(`${P}.lastStepNow`) : t(`${P}.lastStepBin`, { days: preview!.retentionDays })}
+            </AlertDialogDescription>
           ) : preview!.mode === "delete_now" ? (
             <AlertDialogDescription asChild>
               <div className="space-y-2">
@@ -169,7 +175,7 @@ export function DeleteProgramDialog({
           )}
         </AlertDialogHeader>
 
-        {preview?.mode === "soft_delete" && needsSecret && (
+        {askSecret && preview && (
           <form
             className="space-y-1.5"
             onSubmit={(e) => {
@@ -211,11 +217,12 @@ export function DeleteProgramDialog({
           ) : (
             <Button
               variant="destructive"
-              disabled={!preview || busy || (needsSecret && preview.mode === "soft_delete" && !secret)}
-              onClick={() => void submit()}
+              disabled={!preview || busy || (askSecret && !secret)}
+              onClick={() => (askSecret ? void submit() : setConfirmed(true))}
+              data-testid={askSecret ? "program-delete-final" : "program-delete-confirm"}
             >
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {preview?.mode === "soft_delete" ? t(`${P}.confirmDelete`) : t("common.delete")}
+              {t(`${P}.confirmDelete`)}
             </Button>
           )}
         </AlertDialogFooter>

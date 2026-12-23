@@ -1333,6 +1333,8 @@
     "del": {
       "title": "Ufute “{{name}}”?",
       "checking": "Inaangalia kilichomo kwenye programu hii…",
+      "lastStepNow": "Hatua ya mwisho, kuhakikisha ni wewe. Programu hii inafutwa kabisa mara moja.",
+      "lastStepBin": "Hatua ya mwisho, kuhakikisha ni wewe. Programu hii inahamia Programu zilizofutwa kwa siku {{days}}.",
       "emptyBody": "Hakuna aliyesajiliwa kwenye programu hii na haina kumbukumbu, kwa hiyo itafutwa mara moja.",
       "emptyCourses_one": "Kozi yake haina wanafunzi na itabaki kama kozi inayojitegemea.",
       "emptyCourses_other": "Kozi zake {{count}} hazina wanafunzi na zitabaki kama kozi zinazojitegemea.",

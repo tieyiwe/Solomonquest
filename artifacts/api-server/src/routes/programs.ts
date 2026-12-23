@@ -404,7 +404,7 @@ router.get("/programs/:id/delete-preview", requireAuth, async (req: Authenticate
       return;
     }
     const { impact, hasActivity } = await programImpact(id);
-    const { hasPassword } = hasActivity ? await accountHasPassword(req.userId ?? "") : { hasPassword: true };
+    const { hasPassword } = await accountHasPassword(req.userId ?? "");
     res.json({
       programId: id,
       name: program.name,
@@ -412,7 +412,7 @@ router.get("/programs/:id/delete-preview", requireAuth, async (req: Authenticate
       hasActivity,
       // What DELETE will do.
       mode: !hasActivity ? "delete_now" : softDeleteAvailable(program) ? "soft_delete" : "blocked",
-      confirmWith: !hasActivity ? "none" : hasPassword ? "password" : "program_name",
+      confirmWith: hasPassword ? "password" : "program_name",
       retentionDays: RETENTION_DAYS,
     });
   } catch (err) {
@@ -444,30 +444,9 @@ router.delete("/programs/:id", requireAuth, async (req: AuthenticatedRequest, re
       return;
     }
 
-    const { impact, hasActivity } = await programImpact(id);
+    let { impact, hasActivity } = await programImpact(id);
 
-    if (!hasActivity) {
-      // Empty: delete now. Its courses have nobody in them and are kept as
-      // standalone courses (never deleted here).
-      if (impact.courses > 0) {
-        const { error: detachErr } = await supabaseAdmin.from("courses").update({ program_id: null }).eq("program_id", id).eq("school_id", schoolId);
-        if (detachErr) throw detachErr;
-      }
-      const { error } = await supabaseAdmin.from("programs").delete().eq("id", id).eq("school_id", schoolId);
-      if (error) throw error;
-      void logPlatformAction({
-        action: "program_deleted",
-        performedBy: req.userId,
-        targetType: "program",
-        targetId: id,
-        targetName: program.name,
-        metadata: { schoolId, mode: "immediate", coursesKept: impact.courses },
-      });
-      res.json({ status: "deleted", coursesKept: impact.courses });
-      return;
-    }
-
-    if (!softDeleteAvailable(program)) {
+    if (hasActivity && !softDeleteAvailable(program)) {
       res.status(409).json({
         code: "program_has_history",
         error: "This program has people or records in it, so it can't be deleted yet. Archive it instead to hide it.",
@@ -476,7 +455,8 @@ router.delete("/programs/:id", requireAuth, async (req: AuthenticatedRequest, re
       return;
     }
 
-    // People or records: confirm it's really the admin.
+    // Always the person's password, an empty program included (owner's rule,
+    // 2026-12-23): one stray click on Delete and Confirm must not be enough.
     const check = await verifyCurrentPassword(req.userId ?? "", body.password);
     if (check === "no_password") {
       const typed = typeof body.confirmName === "string" ? body.confirmName.trim().toLowerCase() : "";
@@ -497,6 +477,31 @@ router.delete("/programs/:id", requireAuth, async (req: AuthenticatedRequest, re
         code: missing ? "password_required" : "password_incorrect",
         error: missing ? "Enter your password to delete this program." : "Password incorrect.",
       });
+      return;
+    }
+
+    // Looked at again after the password: someone who joined meanwhile sends it
+    // to Deleted programs instead of deleting it for good.
+    if (!hasActivity && softDeleteAvailable(program)) ({ impact, hasActivity } = await programImpact(id));
+
+    if (!hasActivity) {
+      // Empty: delete now. Its courses have nobody in them and are kept as
+      // standalone courses (never deleted here).
+      if (impact.courses > 0) {
+        const { error: detachErr } = await supabaseAdmin.from("courses").update({ program_id: null }).eq("program_id", id).eq("school_id", schoolId);
+        if (detachErr) throw detachErr;
+      }
+      const { error } = await supabaseAdmin.from("programs").delete().eq("id", id).eq("school_id", schoolId);
+      if (error) throw error;
+      void logPlatformAction({
+        action: "program_deleted",
+        performedBy: req.userId,
+        targetType: "program",
+        targetId: id,
+        targetName: program.name,
+        metadata: { schoolId, mode: "immediate", coursesKept: impact.courses },
+      });
+      res.json({ status: "deleted", coursesKept: impact.courses });
       return;
     }
 
