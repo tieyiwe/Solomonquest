@@ -4,6 +4,9 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { logger } from "../lib/logger";
+import { logPlatformAction } from "../lib/auditLog";
+import { requireOwnerPower } from "../lib/ownerPowers";
+import { tellOwnerPayoutChanged } from "../lib/payoutNotice";
 import { isSmtpConfigured, sendEmailStrict } from "../lib/email";
 import {
   checkPayment,
@@ -428,6 +431,8 @@ router.get("/accounting/payment-instructions", requireAuth, async (req: Authenti
 
 router.put("/accounting/payment-instructions", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   if (!requireAccountingAccess(req, res)) return;
+  // How families are told to pay is where the money goes: the owner's (or an admin they allow).
+  if (!(await requireOwnerPower(req, res, req.schoolId, "payouts"))) return;
   const raw = req.body?.paymentInstructions;
   if (raw !== null && raw !== undefined && typeof raw !== "string") {
     res.status(400).json({ error: "paymentInstructions must be text" });
@@ -438,6 +443,7 @@ router.put("/accounting/payment-instructions", requireAuth, async (req: Authenti
     res.status(400).json({ error: "Keep payment instructions under 2,000 characters." });
     return;
   }
+  const { data: before } = await supabaseAdmin.from("schools").select("payment_instructions").eq("id", req.schoolId as string).maybeSingle();
   const { error } = await supabaseAdmin
     .from("schools")
     .update({ payment_instructions: value || null })
@@ -447,6 +453,10 @@ router.put("/accounting/payment-instructions", requireAuth, async (req: Authenti
       error: /payment_instructions/.test(error.message) ? "Run tuition-ledger.sql in the Supabase SQL editor first." : "Failed to save the payment instructions.",
     });
     return;
+  }
+  if ((before?.payment_instructions ?? null) !== (value || null)) {
+    void logPlatformAction({ action: "payment_instructions_updated", performedBy: req.userId, targetType: "school", targetId: req.schoolId as string });
+    tellOwnerPayoutChanged({ schoolId: req.schoolId as string, actorId: req.userId, kind: "instructions" });
   }
   res.json({ paymentInstructions: value });
 });

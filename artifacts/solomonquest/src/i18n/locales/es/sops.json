@@ -33,7 +33,8 @@
     "admin": "Solo administradores",
     "teacher": "Docentes",
     "staff": "Personal",
-    "all_staff": "Todo el equipo"
+    "all_staff": "Todo el equipo",
+    "owner": "Solo el propietario de la escuela"
   },
   "categories": {
     "setup": "Primeros pasos",

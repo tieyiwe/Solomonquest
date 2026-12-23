@@ -13,7 +13,8 @@
 //
 //   node suites/role-permissions/run.mjs [filter]
 import { makeCtx } from "../../realctx.mjs";
-import { alias } from "../../harness.mjs";
+import { alias, tokenFor, ANON_KEY } from "../../harness.mjs";
+import { PGRST } from "../../config.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
 function seedObject() {
@@ -268,6 +269,103 @@ await check("SOPs: filtered by role on the server; an admin-only SOP by id is no
     const one = await call("GET", "/sops/admin-launch-checklist", who);
     expect(list.status >= 401 && list.status <= 403 && one.status >= 401 && one.status <= 404 && !/Launch your school/.test(list.text + one.text), `${who ?? "visitor"}: ${list.status}/${one.status}`);
   }
+});
+
+// ── side doors (deepsweep 2026-12-22): routes outside the feature's own path ──
+
+await check("side door: bulk grading and bulk extensions follow the teacher's Assignments switch", async () => {
+  sql(`insert into submissions (id, assignment_id, student_id, status, content, submitted_at) values ('${u("sub2")}', '${u("asg")}', '${u("s2")}', 'submitted', 'mine', now())`);
+  const due = new Date(Date.now() + 9 * 86400000).toISOString();
+  await setSwitch("teacher", "assignments", false);
+  const g = await call("POST", "/bulk/submissions/grade", "tA", { ids: [u("sub2")], grade: 7, feedback: "bulk" });
+  expect(isOff(g) && g.json.feature === "assignments", `bulk grade with assignments off: ${g.status} ${g.text.slice(0, 160)}`);
+  expect(sql(`select coalesce(grade::text, 'none') from submissions where id = '${u("sub2")}'`).trim() === "none", "graded anyway");
+  const e = await call("POST", `/bulk/assignments/${u("asg")}/extensions`, "tA", { studentIds: [u("s2")], extendedDueAt: due, reason: "x" });
+  expect(isOff(e), `bulk extensions with assignments off: ${e.status} ${e.text.slice(0, 160)}`);
+  expect(sql(`select count(*) from assignment_extensions`).trim() === "0", "extension stored anyway");
+  for (const p of ["/Bulk/Submissions/Grade/", "/BULK/submissions/grade"]) expect(isOff(await call("POST", p, "tA", { ids: [u("sub2")], grade: 7 })), `${p} not refused`);
+  // Admins, and the switch back on: the bulk routes work.
+  expect(!isOff(await call("POST", "/bulk/submissions/grade", "adminA", { ids: [u("sub2")], grade: 7 })), "admin refused");
+  await setSwitch("teacher", "assignments", true);
+  sql(`update submissions set grade = null, status = 'submitted' where id = '${u("sub2")}'`);
+  const on = ok(await call("POST", "/bulk/submissions/grade", "tA", { ids: [u("sub2")], grade: 8 }), "bulk grade back on");
+  expect(on.succeeded === 1, `back on: ${JSON.stringify(on).slice(0, 200)}`);
+});
+
+await check("side door: the AI assistant's actions follow the switch of what they create (announcements, forum, reminders)", async () => {
+  const soon = new Date(Date.now() + 3 * 86400000).toISOString();
+  const actions = {
+    announcements: ["announcements", { tool: "create_announcement", input: { title: "RPX via assistant", content: "x", course_id: u("cA") } }],
+    forum: ["forum_topics", { tool: "post_forum_note", input: { title: "RPX via assistant", content: "x" } }],
+    reminders: ["reminders", { tool: "create_reminder", input: { message: "RPX via assistant", target_role: "student", send_at: soon, course_id: u("cA") } }],
+  };
+  for (const [feature, [table, body]] of Object.entries(actions)) {
+    const count = () => Number(sql(`select count(*) from ${table}`).trim());
+    const n0 = count();
+    await setSwitch("teacher", feature, false);
+    const r = await call("POST", "/agent/execute-action", "tA", body);
+    expect(isOff(r) && r.json.feature === feature, `${body.tool} with ${feature} off: ${r.status} ${r.text.slice(0, 160)}`);
+    expect(count() === n0, `${body.tool} stored a row with ${feature} off`);
+    // The admin is never bound by a teacher's switch; and back on, the teacher's action works.
+    await setSwitch("teacher", feature, true);
+    const back = await call("POST", "/agent/execute-action", "tA", body);
+    expect(back.status < 300 && count() === n0 + 1, `${body.tool} with ${feature} on: ${back.status} ${back.text.slice(0, 160)}`);
+  }
+});
+
+await check("side door: the dashboard tiles give no mark with Grades off and no assignment figures with Assignments off", async () => {
+  const before = ok(await call("GET", "/dashboard/student/stats", "s1"), "student stats");
+  expect(before.averageGrade === 90 && before.recentActivity.length === 1, `while on: ${JSON.stringify(before)}`);
+  await setSwitch("student", "grades", false);
+  let st = ok(await call("GET", "/dashboard/student/stats", "s1"), "student stats");
+  expect(st.averageGrade === null, `average mark with grades off: ${JSON.stringify(st)}`);
+  expect(st.recentActivity.every((a) => !/graded/i.test(a.description)), `"graded" in recent activity with grades off: ${JSON.stringify(st.recentActivity)}`);
+  await setSwitch("student", "assignments", false);
+  st = ok(await call("GET", "/dashboard/student/stats", "s2"), "s2 stats");
+  expect(st.pendingAssignments === 0 && st.recentActivity.length === 0 && st.enrolledCourses === 1, `assignment figures with assignments off: ${JSON.stringify(st)}`);
+  // The teacher's tiles.
+  sql(`insert into submissions (id, assignment_id, student_id, status, content, submitted_at) values ('${u("sub2")}', '${u("asg")}', '${u("s2")}', 'submitted', 'mine', now())`);
+  let t = ok(await call("GET", "/dashboard/teacher/stats", "tA"), "teacher stats");
+  expect(t.pendingGrading === 1 && t.dueThisWeek === 1 && t.recentActivity.length === 2, `teacher while on: ${JSON.stringify(t)}`);
+  await setSwitch("teacher", "assignments", false);
+  t = ok(await call("GET", "/dashboard/teacher/stats", "tA"), "teacher stats");
+  expect(t.pendingGrading === 0 && t.dueThisWeek === 0 && t.recentActivity.length === 0 && t.totalCourses === 1 && t.totalStudents === 2, `teacher with assignments off: ${JSON.stringify(t)}`);
+  // Another role's switch changes nothing for the admin's view or the other role.
+  const s3 = ok(await call("GET", "/dashboard/student/stats", "s1"), "s1 again");
+  expect(s3.averageGrade === null, "grades stayed off for students");
+});
+
+await check("side door: direct database reads (the live-update tables) follow the chat, messages and forum switches (role-permission-rls.sql)", async () => {
+  sql(`insert into chat_channels (id, school_id, name, type, created_by) values ('${u("chA")}', '${u("sA")}', 'Alpha room', 'private', '${u("tA")}');
+       insert into chat_channel_members (channel_id, user_id) values ('${u("chA")}', '${u("tA")}'), ('${u("chA")}', '${u("s1")}'), ('${u("chA")}', '${u("stA")}');
+       insert into chat_messages (id, channel_id, sender_id, content) values ('${u("cm1")}', '${u("chA")}', '${u("tA")}', 'RPX chat line'), ('${u("cm2")}', '${u("chA")}', '${u("s1")}', 'RPX own line');
+       insert into internal_messages (school_id, from_user_id, to_user_id, subject, body) values ('${u("sA")}', '${u("adminA")}', '${u("s1")}', 'RPX subject', 'RPX private'), ('${u("sA")}', '${u("adminA")}', '${u("tA")}', 'RPX subject', 'RPX private'), ('${u("sA")}', '${u("adminA")}', '${u("stA")}', 'RPX subject', 'RPX private');
+       insert into forum_topics (id, school_id, title, posted_by) values ('${u("ft1")}', '${u("sA")}', 'Alpha topic', '${u("tA")}');
+       insert into forum_comments (topic_id, content, posted_by) values ('${u("ft1")}', 'RPX comment', '${u("tA")}');`);
+  const rows = async (who, table) => {
+    const r = await fetch(`${PGRST}/${table}?select=*`, { headers: { apikey: ANON_KEY, Authorization: `Bearer ${tokenFor(u(who))}` } });
+    const j = await r.json().catch(() => null);
+    return Array.isArray(j) ? j.length : -1;
+  };
+  const DOORS = { chat: ["chat_messages", "chat_channel_members"], messages: ["internal_messages"], forum: ["forum_comments"] };
+  for (const [role, who] of Object.entries(ROLES)) {
+    for (const [feature, tables] of Object.entries(DOORS)) {
+      for (const t of tables) expect((await rows(who, t)) > 0, `${role} reads ${t} while ${feature} is on: ${await rows(who, t)}`);
+      await setSwitch(role, feature, false);
+      for (const t of tables) expect((await rows(who, t)) === 0, `${role} still reads ${t} from the database with ${feature} off: ${await rows(who, t)} row(s)`);
+      // Another role, and the admin, are untouched; back on, the rows are back.
+      const other = role === "teacher" ? "s1" : "tA";
+      for (const t of tables) expect((await rows(other, t)) > 0, `${other} lost ${t} when ${feature} went off for ${role}s`);
+      await setSwitch(role, feature, true);
+      for (const t of tables) expect((await rows(who, t)) > 0, `${role} ${t} not back with ${feature} on`);
+    }
+  }
+  // Beta's switch doesn't close Alpha's people out; an admin and a parent are never switched off.
+  await setSwitch("student", "chat", false, "sB", "adminB");
+  expect((await rows("s1", "chat_messages")) > 0, "Alpha's student closed out by Beta's switch");
+  // The function only ever answers about the caller, and never to a visitor.
+  const anon = await fetch(`${PGRST}/rpc/role_feature_on`, { method: "POST", headers: { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_feature: "chat" }) });
+  expect(anon.status >= 400, `a visitor called role_feature_on: ${anon.status}`);
 });
 
 process.exit(ctx.finish() ? 1 : 0);

@@ -181,6 +181,7 @@ export const accountingGuides: Guide[] = [
       { title: "Open Payment settings", text: "In Accounting, open the Payment settings tab.", target: "acctabs" },
       { title: "Write the instructions", text: "Add bank details, mobile money numbers and where to pay cash. Ask families to use the student's name as the reference.", target: "txt", set: { txt: { value: "Bank transfer: First Bank, acct 0123456789 (Westbrook Academy). Reference: student's name.\nCash: bursar's office, Mon–Fri 9am–4pm." } } },
       { title: "Save", text: "Tap Save. Students see it on their Tuition page, and reminders include it with a View balance link.", target: "save", set: { ok: { open: true } }, tip: "Once online payment (Stripe) is connected, reminders link to View and pay instead." },
+      { title: "Who can change this", text: "Only the school owner, or an admin they allow, can change this. Other admins see it greyed out.", target: "txt" },
     ],
     related: ["admin-balance-reminders", "admin-stripe-connect"],
   },

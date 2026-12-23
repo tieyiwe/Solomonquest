@@ -51,7 +51,8 @@
       ],
       "problems": [
         { "q": "Aparece \"Este endereço já está em uso.\"", "a": "Outra escola já usa esse endereço. Acrescente a cidade ou uma palavra curta, por exemplo colegio-luz-recife." },
-        { "q": "O domínio personalizado mostra Falha na verificação.", "a": "Compare cada registro (Tipo, Host / Nome, Valor) com o do seu provedor de DNS, caractere por caractere, salve e aguarde algumas horas." }
+        { "q": "O domínio personalizado mostra Falha na verificação.", "a": "Compare cada registro (Tipo, Host / Nome, Valor) com o do seu provedor de DNS, caractere por caractere, salve e aguarde algumas horas." },
+        { "q": "Aparece que só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.", "a": "O endereço web e o domínio próprio pertencem ao proprietário da escola. Você pode vê-los, mas não alterá-los até que o proprietário permita. Todo o resto da Identidade visual continua salvando." }
       ]
     },
     "admin-school-settings": {
@@ -448,7 +449,8 @@
         "Configurações de pagamento mostra Pagamentos com cartão como Conectado (se você usa)."
       ],
       "problems": [
-        { "q": "Famílias fora dos EUA perguntam sobre o Zelle.", "a": "O Zelle só funciona entre contas bancárias dos EUA. Quem está em outro país segue as suas instruções de pagamento." }
+        { "q": "Famílias fora dos EUA perguntam sobre o Zelle.", "a": "O Zelle só funciona entre contas bancárias dos EUA. Quem está em outro país segue as suas instruções de pagamento." },
+        { "q": "Aparece que só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.", "a": "As instruções de pagamento, o Zelle e o Stripe decidem para onde vai o dinheiro da escola, por isso pertencem ao proprietário. Peça ao proprietário que libere os dados de pagamento para você." }
       ]
     },
     "admin-zelle-setup": {
@@ -470,7 +472,8 @@
         "Alunos e responsáveis veem Pagar com Zelle na página de Mensalidades."
       ],
       "problems": [
-        { "q": "Aparece que o Zelle ainda não está configurado na plataforma.", "a": "O responsável pela plataforma precisa concluir a configuração do Zelle antes. Fale com a equipe da plataforma." }
+        { "q": "Aparece que o Zelle ainda não está configurado na plataforma.", "a": "O responsável pela plataforma precisa concluir a configuração do Zelle antes. Fale com a equipe da plataforma." },
+        { "q": "Aparece que só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.", "a": "O destinatário do Zelle decide para onde vai o dinheiro da escola, por isso pertence ao proprietário. Peça ao proprietário que libere os dados de pagamento para você." }
       ]
     },
     "admin-zelle-confirm": {
@@ -647,7 +650,8 @@
         "Aparece o novo proprietário, ou a página diz Solicitação de exclusão enviada."
       ],
       "problems": [
-        { "q": "Mudei de ideia depois de pedir a exclusão.", "a": "Fale com a equipe da plataforma imediatamente, pelo e-mail que aparece na Zona de perigo. Uma escola arquivada só pode ser restaurada dentro dos seus 30 dias; depois disso, ela some para sempre." }
+        { "q": "Mudei de ideia depois de pedir a exclusão.", "a": "Fale com a equipe da plataforma imediatamente, pelo e-mail que aparece na Zona de perigo. Uma escola arquivada só pode ser restaurada dentro dos seus 30 dias; depois disso, ela some para sempre." },
+        { "q": "Aparece que só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.", "a": "Só o proprietário da escola, ou um administrador autorizado por ele, pode pedir a exclusão da escola. Só o proprietário pode transferir a propriedade." }
       ]
     },
     "admin-security-basics": {
@@ -1009,6 +1013,30 @@
       ],
       "problems": [
         { "q": "Um responsável pergunta sobre um aluno ao qual não está vinculado.", "a": "Não compartilhe nada. Peça que procure a secretaria da escola, que vincula os responsáveis aos alunos." }
+      ]
+    },
+    "owner-allow-admins": {
+      "title": "Permita a outro administrador um dos poderes do proprietário",
+      "summary": "Três coisas são só suas como proprietário da escola. Deixe um administrador de confiança fazer uma delas e retire quando quiser.",
+      "before": [
+        "Você é o proprietário da escola (a conta que criou a escola, ou para a qual a propriedade foi transferida).",
+        "A pessoa já é administradora desta escola."
+      ],
+      "steps": [
+        { "action": "Abra Usuários. O cartão O que os outros administradores podem fazer fica no topo; só você o vê.", "where": "Usuários" },
+        { "action": "Encontre o administrador. Cada um tem três chaves: Dados de pagamento, Endereço web e Exclusão da escola.", "tip": "Dados de pagamento inclui o destinatário do Zelle, a conta Stripe e as instruções de pagamento. Endereço web inclui o endereço web da escola e o domínio próprio dela." },
+        { "action": "Ative só o que essa pessoa precisa. Vale na hora, e ela recebe uma notificação.", "warning": "Dados de pagamento permite alterar para onde vai o dinheiro da escola. Permita apenas a quem você confiaria a conta bancária da escola." },
+        { "action": "Para retirar, desative a chave. Deixa de valer na hora, e a pessoa é avisada." },
+        { "action": "Fique de olho nas notificações: você é avisado sempre que um administrador autorizado altera os dados de pagamento, o endereço web ou o domínio, ou pede a exclusão da escola." }
+      ],
+      "done": [
+        "A chave continua ativada para esse administrador, e ele já pode alterar essa configuração.",
+        "Todo administrador que você não autorizou vê essas configurações desativadas."
+      ],
+      "problems": [
+        { "q": "Uma chave se desativou sozinha.", "a": "O que você permitiu termina quando a pessoa deixa de ser administradora da escola, quando a conta dela é suspensa e, para todos, quando a escola ganha um novo proprietário. Não volta sozinho: ative de novo se ela ainda precisar." },
+        { "q": "Não encontro o administrador no cartão.", "a": "Só aparecem os administradores atuais desta escola. Torne a pessoa administradora primeiro e depois volte aqui." },
+        { "q": "Um administrador que eu autorizei pode passar isso para outra pessoa?", "a": "Não. Só o proprietário da escola pode permitir ou retirar essas três coisas." }
       ]
     }
   }

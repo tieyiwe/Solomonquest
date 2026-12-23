@@ -42,12 +42,15 @@ const seedObject = () => {
   S.profiles.push(
     { id: "superP", role: "super_admin", school_id: null, first_name: "Sue", last_name: "Per", email: "super@x.test" },
     { id: "supP", role: "platform_supervisor", school_id: null, first_name: "Sal", last_name: "Sup", email: "sup@x.test" },
+    { id: "adminP2", role: "admin", school_id: "sA", first_name: "Abe", last_name: "Second", email: "adminp2@x.test" },
   );
   S.assignments.push({ id: "essay", course_id: "cA", title: "QX_essay", is_published: true, points_possible: 100, due_date: new Date(Date.now() + 5 * DAY).toISOString() });
   return S;
 };
 const ctx = await makeCtx({ name: "ui", seedObject, afterSeed: () => {
   sql(`insert into platform_supervisor_permissions (user_id, permissions) select id, array['schools.toggle_active'] from profiles where email = 'sup@x.test' on conflict do nothing`);
+  // adminA owns Alpha; adminP2 is its second admin (the owner's powers check).
+  sql(`update schools set owner_id = (select id from profiles where email = 'adminA@x.test') where slug = 'alpha'`);
 } });
 const { check, expect, A } = ctx;
 const GW = process.env.SUPABASE_URL;
@@ -91,7 +94,9 @@ async function newContext(dev, { lang = "en", sw = "block", dismissInstall = tru
     const url = new URL(req.url());
     if (url.host === `127.0.0.1:${port}` && url.pathname.startsWith("/api/")) {
       try {
-        const resp = await route.fetch({ url: API + url.pathname + url.search, headers: { ...req.headers(), "x-forwarded-for": `10.44.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` } });
+        // The preview's origin stands for the app's own address, which the API's allow-list names when deployed (ALLOWED_ORIGINS).
+        const own = req.headers().origin ? { origin: (process.env.ALLOWED_ORIGINS ?? "http://localhost:3000").split(",")[0] } : {};
+        const resp = await route.fetch({ url: API + url.pathname + url.search, headers: { ...req.headers(), ...own, "x-forwarded-for": `10.44.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` } });
         if (resp.status() >= 500) c.__problems.push(`api ${resp.status()} ${req.method()} ${url.pathname}`);
         return route.fulfill({ response: resp });
       } catch { return route.abort(); }
@@ -535,6 +540,12 @@ await check("Role Permissions in the browser: by default every feature shows; sw
     }
     c.__problems = c.__problems.filter((p) => !/ 403 /.test(p));
     await audit(page, c, `${role} direct links`, { phone: false });
+    if (role === "teacher") {
+      // The home page's assignment tiles go with the switch (the API answers 0 for them).
+      await page.goto(BASE + "/dashboard/teacher"); await settle(page, 1200);
+      for (const label of ["Pending Grading", "Due This Week"]) expect(!(await has(page, `text="${label}"`)), `teacher: the "${label}" tile is shown with assignments off`);
+      expect(await has(page, 'text="Total Students"'), "teacher: the other tiles are gone too");
+    }
     if (role !== "teacher") {
       await page.goto(BASE + `/dashboard/student/courses/${u("cA")}`); await settle(page, 1000);
       for (const [f, label] of COURSE_TABS) expect(!(await has(page, `[role="tab"]:has-text("${label}")`)), `${role}: course tab ${f} shown with it off`);
@@ -591,6 +602,94 @@ await check("Help Center layers: platform guides for super admins only; a school
   }
   const st = await listing("s1");
   expect(st.length > 0 && !st.some((x) => /^(admin|super|teacher)-/.test(x)), `student lists ${st.filter((x) => /^(admin|super|teacher)-/.test(x))}`);
+});
+
+await check("owner's powers in the browser: the owner has three switches for each other admin; an admin who wasn't allowed sees the web address, payment details and deletion read-only with the reason (390px and 1280px, five languages)", async () => {
+  sql(`delete from school_owner_power_grants`);
+  const grants = () => sql(`select coalesce(string_agg(power, ',' order by power), '-') from school_owner_power_grants where user_id = '${u("adminP2")}'`).trim();
+  const fits = async (page, label) => {
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over <= 1, `${label}: the page is ${over}px wider than the screen`);
+  };
+  const NOTE = { en: /Only the school owner/, pt: /Só o proprietário/, fr: /Seul le propriétaire/, es: /Solo el propietario/, sw: /mmiliki wa shule/ };
+  for (const dev of ["iPhone 13", "Desktop"]) {
+    const tag = dev.replace(/\W+/g, "");
+    // The admin who wasn't allowed: read-only, with the reason, in every language.
+    for (const lang of dev === "Desktop" ? ["en"] : ["en", "pt", "fr", "es", "sw"]) {
+      const c = await newContext(dev, { lang });
+      await signInScript(c, "adminP2");
+      const page = await newPage(c);
+      await page.goto(BASE + "/dashboard/admin/branding", { waitUntil: "load" });
+      await page.locator("#adminschoolbranding-url-slug").waitFor({ timeout: 15000 });
+      await settle(page, 900);
+      expect(await page.locator("#adminschoolbranding-url-slug").isDisabled(), `${dev} ${lang}: the web address can be typed in`);
+      const note = await page.getByTestId("owner-only-note").first().innerText();
+      expect(NOTE[lang].test(note) && !RAW_KEY.test(note), `${dev} ${lang}: the reason reads "${note}"`);
+      await fits(page, `${dev} ${lang} branding`);
+      if (lang === "en") await page.screenshot({ path: path.join(SHOTS, `owner-powers-locked-branding-${tag}.png`), fullPage: true });
+      await page.goto(BASE + "/dashboard/admin/accounting?tab=settings", { waitUntil: "load" });
+      await page.getByTestId("zelle-setup").waitFor({ timeout: 15000 });
+      await settle(page, 900);
+      expect(await page.getByTestId("zelle-enabled").isDisabled() && await page.locator("#zelle-name").isDisabled() && await page.getByTestId("zelle-save").isDisabled(), `${dev} ${lang}: the Zelle recipient can be changed`);
+      expect(await page.locator("#payment-instructions").isDisabled(), `${dev} ${lang}: the payment instructions can be typed in`);
+      expect((await page.getByTestId("owner-only-note").count()) >= 2, `${dev} ${lang}: payment settings give no reason`);
+      await fits(page, `${dev} ${lang} payment settings`);
+      if (lang === "en") await page.screenshot({ path: path.join(SHOTS, `owner-powers-locked-payments-${tag}.png`), fullPage: true });
+      await page.goto(BASE + "/dashboard/admin/danger-zone", { waitUntil: "load" });
+      await page.getByTestId("owner-only-note").first().waitFor({ timeout: 15000 });
+      expect(NOTE[lang].test(await page.getByTestId("owner-only-note").first().innerText()), `${dev} ${lang}: the deletion card gives no reason`);
+      await fits(page, `${dev} ${lang} danger zone`);
+      await page.goto(BASE + "/dashboard/admin/users", { waitUntil: "load" });
+      await settle(page, 1500);
+      expect((await page.getByTestId("owner-powers-card").count()) === 0, `${dev} ${lang}: an admin sees the owner's switches`);
+      await c.close();
+    }
+    // The owner: three switches for the other admin, each with its description; one switched on.
+    const c = await newContext(dev);
+    await signInScript(c, "adminA");
+    const page = await newPage(c);
+    await page.goto(BASE + "/dashboard/admin/users", { waitUntil: "load" });
+    const card = page.getByTestId("owner-powers-card");
+    await card.waitFor({ timeout: 15000 });
+    const text = await card.innerText();
+    expect(/Abe Second/.test(text) && /Payment details/.test(text) && /Web address/.test(text) && /School deletion/.test(text) && !RAW_KEY.test(text), `${dev}: the owner's card reads: ${text.slice(0, 400)}`);
+    expect(!/Ada Admin/.test(text), `${dev}: the owner is listed among the admins`);
+    const switches = card.locator('button[role="switch"]');
+    expect((await switches.count()) === 3, `${dev}: ${await switches.count()} switches`);
+    const boxes = await switches.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { right: r.right, w: window.innerWidth }; }));
+    expect(boxes.every((b) => b.right <= b.w + 1), `${dev}: a switch runs off the screen ${JSON.stringify(boxes)}`);
+    await fits(page, `${dev} owner's users page`);
+    await page.screenshot({ path: path.join(SHOTS, `owner-powers-card-${tag}.png`), fullPage: true });
+    const sw = card.locator(`[data-testid="owner-power-${u("adminP2")}-web_address"]`);
+    const seen = [];
+    page.on("response", (r) => { if (/owner-powers/.test(r.url())) r.text().catch(() => "").then((body) => seen.push(`${r.request().method()} ${r.status()} ${body.slice(0, 200)}`)); });
+    await sw.scrollIntoViewIfNeeded();
+    await sw.click();
+    await page.waitForFunction((id) => document.querySelector(`[data-testid="${id}"]`)?.getAttribute("aria-checked") === "true", `owner-power-${u("adminP2")}-web_address`, { timeout: 10000 }).catch(async () => {
+      throw new Error(`${dev}: the switch didn't turn on (grants ${grants()}; page says: ${(await page.locator("[data-sonner-toast]").allInnerTexts()).join(" | ") || "nothing"}; switch ${await sw.getAttribute("aria-checked")}, disabled ${await sw.isDisabled()}; ${seen.join(" || ")})`);
+    });
+    expect(grants() === "web_address", `${dev}: after the switch, grants are ${grants()}`);
+    // The owner's own pages are not locked.
+    await page.goto(BASE + "/dashboard/admin/branding", { waitUntil: "load" });
+    await page.locator("#adminschoolbranding-url-slug").waitFor({ timeout: 15000 });
+    await settle(page, 900);
+    expect(!(await page.locator("#adminschoolbranding-url-slug").isDisabled()) && (await page.getByTestId("owner-only-note").count()) === 0, `${dev}: the owner's web address is locked`);
+    await c.close();
+    // The admin, now allowed the web address: that one opens, the other two stay closed.
+    const c2 = await newContext(dev);
+    await signInScript(c2, "adminP2");
+    const p2 = await newPage(c2);
+    await p2.goto(BASE + "/dashboard/admin/branding", { waitUntil: "load" });
+    await p2.locator("#adminschoolbranding-url-slug").waitFor({ timeout: 15000 });
+    await settle(p2, 900);
+    expect(!(await p2.locator("#adminschoolbranding-url-slug").isDisabled()), `${dev}: allowed the web address, it is still locked`);
+    await p2.goto(BASE + "/dashboard/admin/accounting?tab=settings", { waitUntil: "load" });
+    await p2.getByTestId("zelle-setup").waitFor({ timeout: 15000 });
+    await settle(p2, 900);
+    expect(await p2.getByTestId("zelle-enabled").isDisabled(), `${dev}: allowed the web address only, payment details opened too`);
+    await c2.close();
+    sql(`delete from school_owner_power_grants`);
+  }
 });
 
 await check("submission copy for an admin opens the course's Assignments tab with that work", async () => {

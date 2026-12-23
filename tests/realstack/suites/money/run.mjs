@@ -44,8 +44,10 @@ const ctx = await makeCtx({
   name: "money",
   seedObject,
   afterSeed: () => {
-    // mm: a teacher at Beta who is a student at Alpha.
-    ctx.sql(`insert into school_memberships (user_id, school_id, role) values ('${ctx.A.toU.get("mm")}', '${ctx.A.toU.get("sA")}', 'student') on conflict (user_id, school_id) do update set role = excluded.role;
+    // mm: a teacher at Beta who is a student at Alpha. adminA owns Alpha
+    // (payment details are the owner's to set: lib/ownerPowers.ts).
+    ctx.sql(`update schools set owner_id = '${ctx.A.toU.get("adminA")}' where id = '${ctx.A.toU.get("sA")}';
+             insert into school_memberships (user_id, school_id, role) values ('${ctx.A.toU.get("mm")}', '${ctx.A.toU.get("sA")}', 'student') on conflict (user_id, school_id) do update set role = excluded.role;
              insert into platform_supervisor_permissions (user_id, permissions) values ('${ctx.A.toU.get("sup")}', array['schools.toggle_active']) on conflict (user_id) do update set permissions = excluded.permissions;`);
   },
 });
@@ -245,6 +247,36 @@ await check("emailing a receipt or a balance reminder to parents reaches only pa
 });
 
 // ── 3. Stripe Connect ────────────────────────────────────────────────────────
+await check("connecting Stripe: when another admin starts it, the owner is told once (who, which school); the owner's own start tells nobody", async () => {
+  stripeOn({ connected: false });
+  ctx.db.profiles.push({ id: "adminA9", role: "admin", school_id: "sA", first_name: "Abe", last_name: "Second", email: "admina9@x.test" });
+  sql(`update schools set stripe_connect_account_id = null, stripe_connect_charges_enabled = false, owner_id = '${u("adminA")}' where id = '${u("sA")}'`);
+  try {
+    const told = () => JSON.parse(one(`select coalesce(json_agg(json_build_object('to', user_id, 'body', body, 'link', link, 'school', school_id)), '[]') from notifications where type = 'payout_details_changed'`));
+    // Without the owner's say-so another admin gets nowhere, and no account is made.
+    const refused = await call("POST", "/schools/sA/stripe/connect", "adminA9", {});
+    expect(refused.status === 403 && refused.json?.code === "owner_power_required" && told().length === 0, `admin not allowed payment details: ${show(refused)}`);
+    expect(one(`select coalesce(stripe_connect_account_id, '-') from schools where id = '${u("sA")}'`) === "-", "a Stripe account was stored for an admin who wasn't allowed");
+    ok(await call("PUT", "/schools/sA/owner-powers/adminA9", "adminA", { power: "payouts", allowed: true }), "owner allows payment details");
+    const rs = await Promise.all([1, 2, 3].map(() => call("POST", "/schools/sA/stripe/connect", "adminA9", {})));
+    expect(rs.every((r) => r.status === 200), "responses: " + rs.map(show).join(" | "));
+    await ctx.settle(400);
+    let n = told();
+    expect(n.length === 1 && n[0].to === u("adminA") && /Abe Second/.test(n[0].body) && /Stripe/.test(n[0].body) && n[0].school === u("sA") && n[0].link === `/dashboard/admin/accounting?tab=settings&school=${u("sA")}`, `notices: ${JSON.stringify(n)}`);
+    // Opening the onboarding link again makes no new account and no new notice.
+    ok(await call("POST", "/schools/sA/stripe/connect", "adminA9", {}), "again");
+    await ctx.settle(300);
+    expect(told().length === 1, "told again for the same account");
+    // The owner connecting their own school: nobody to tell.
+    sql(`delete from notifications; update schools set stripe_connect_account_id = null where id = '${u("sA")}'`);
+    ok(await call("POST", "/schools/sA/stripe/connect", "adminA", {}), "owner connects");
+    await ctx.settle(300);
+    expect(told().length === 0, `the owner was told about their own change: ${JSON.stringify(told())}`);
+  } finally {
+    stripeOff();
+  }
+});
+
 await check("connecting Stripe with two clicks (or two admins) at once makes one Stripe account, not two", async () => {
   stripeOn({ connected: false });
   sql(`update schools set stripe_connect_account_id = null, stripe_connect_charges_enabled = false where id = '${u("sA")}'`);

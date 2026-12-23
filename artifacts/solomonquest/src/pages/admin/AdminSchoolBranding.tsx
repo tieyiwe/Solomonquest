@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { OwnerOnlyNote, OwnerPowerGate, useOwnerPowers } from "@/components/ownerPowers/ownerPowers";
 import { shrinkLogo, EXT_FOR_IMAGE_TYPE } from "@/lib/imageShrink";
 import { SafeImage, sizedImageUrl } from "@/components/common/SafeImage";
 import { useAuth } from "@/contexts/AuthContext";
@@ -313,6 +314,8 @@ function SlugField({
 }) {
   const [status, setStatus] = useState<"idle" | "checking" | "available" | "taken">("idle");
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The web address is the owner's to change (or an admin they allow).
+  const locked = useOwnerPowers(schoolId).locked("web_address");
 
   const checkSlug = useCallback(
     async (slug: string) => {
@@ -345,6 +348,7 @@ function SlugField({
             value={value}
             onChange={(e) => handleChange(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
             placeholder="my-school"
+            disabled={locked}
           />
           <div className="absolute right-2 top-1/2 -translate-y-1/2">
             {status === "checking" && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
@@ -355,6 +359,7 @@ function SlugField({
       </div>
       {status === "available" && <p className="text-xs text-success mt-1">{t("admin.branding.slugAvailable")}</p>}
       {status === "taken" && <p className="text-xs text-destructive mt-1">{t("admin.branding.slugTaken")}</p>}
+      {locked && <OwnerOnlyNote className="mt-2" />}
     </div>
   );
 }
@@ -1505,7 +1510,7 @@ export default function AdminSchoolBranding() {
               </TabsContent>
 
               <TabsContent value="domain" className="space-y-4 mt-0">
-                <DomainTab schoolId={schoolId} />
+                <OwnerPowerGate power="web_address" schoolId={schoolId}><DomainTab schoolId={schoolId} /></OwnerPowerGate>
               </TabsContent>
 
             </div>

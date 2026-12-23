@@ -210,6 +210,31 @@ begin
 end;
 $$;
 
+-- Settings → Role Permissions (role-permission-rls.sql has the same function
+-- and explains it): false when the school the caller is working in switched
+-- the feature off for their role. Keep the two definitions identical.
+create or replace function public.role_feature_on(p_feature text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_role text := public.current_user_role();
+  v_school uuid := public.current_user_school_id();
+begin
+  if v_role is null or v_role not in ('teacher', 'student', 'staff') or v_school is null then
+    return true;
+  end if;
+  return not exists (
+    select 1 from public.role_permissions rp
+     where rp.school_id = v_school and rp.role = v_role
+       and rp.feature = p_feature and rp.is_enabled = false
+  );
+end;
+$$;
+
 -- Policies evaluate as the querying role, so `authenticated` must be able
 -- to execute the helpers; nobody else needs them.
 revoke execute on function public.current_user_role() from public, anon;
@@ -217,11 +242,13 @@ revoke execute on function public.current_user_school_id() from public, anon;
 revoke execute on function public.is_channel_member(uuid) from public, anon;
 revoke execute on function public.can_view_chat_message(uuid) from public, anon;
 revoke execute on function public.can_view_forum_topic(uuid) from public, anon;
+revoke execute on function public.role_feature_on(text) from public, anon;
 grant execute on function public.current_user_role() to authenticated, service_role;
 grant execute on function public.current_user_school_id() to authenticated, service_role;
 grant execute on function public.is_channel_member(uuid) to authenticated, service_role;
 grant execute on function public.can_view_chat_message(uuid) to authenticated, service_role;
 grant execute on function public.can_view_forum_topic(uuid) to authenticated, service_role;
+grant execute on function public.role_feature_on(text) to authenticated, service_role;
 
 -- ─── 2. Enable RLS, drop every policy, revoke browser privileges ──────────
 do $$
@@ -372,6 +399,8 @@ begin
 end $$;
 
 -- ─── 3. The narrow policies the browser actually needs ────────────────────
+-- Chat, internal messages and forum comments also follow the school's Role
+-- Permissions switch for the caller's role (role_feature_on, above).
 -- Each is SELECT-only, `to authenticated`. Realtime postgres_changes checks
 -- the subscriber's SELECT RLS before delivering a row, so these are what
 -- keep live updates working.
@@ -391,7 +420,7 @@ begin
   if to_regclass('public.internal_messages') is not null then
     create policy "lockdown_internal_messages_select_party" on public.internal_messages
       for select to authenticated
-      using (from_user_id = auth.uid() or to_user_id = auth.uid());
+      using (public.role_feature_on('messages') and (from_user_id = auth.uid() or to_user_id = auth.uid()));
     grant select on public.internal_messages to authenticated;
   end if;
 
@@ -399,7 +428,7 @@ begin
   if to_regclass('public.chat_messages') is not null then
     create policy "lockdown_chat_messages_select_member" on public.chat_messages
       for select to authenticated
-      using (sender_id = auth.uid() or public.is_channel_member(channel_id));
+      using (public.role_feature_on('chat') and (sender_id = auth.uid() or public.is_channel_member(channel_id)));
     grant select on public.chat_messages to authenticated;
   end if;
 
@@ -408,7 +437,7 @@ begin
   if to_regclass('public.chat_channel_members') is not null then
     create policy "lockdown_chat_channel_members_select_member" on public.chat_channel_members
       for select to authenticated
-      using (user_id = auth.uid() or public.is_channel_member(channel_id));
+      using (public.role_feature_on('chat') and (user_id = auth.uid() or public.is_channel_member(channel_id)));
     grant select on public.chat_channel_members to authenticated;
   end if;
 
@@ -416,7 +445,7 @@ begin
   if to_regclass('public.chat_calls') is not null then
     create policy "lockdown_chat_calls_select_member" on public.chat_calls
       for select to authenticated
-      using (public.is_channel_member(channel_id));
+      using (public.role_feature_on('chat') and public.is_channel_member(channel_id));
     grant select on public.chat_calls to authenticated;
   end if;
 
@@ -424,7 +453,7 @@ begin
   if to_regclass('public.chat_message_reactions') is not null then
     create policy "lockdown_chat_message_reactions_select_member" on public.chat_message_reactions
       for select to authenticated
-      using (user_id = auth.uid() or public.can_view_chat_message(message_id));
+      using (public.role_feature_on('chat') and (user_id = auth.uid() or public.can_view_chat_message(message_id)));
     grant select on public.chat_message_reactions to authenticated;
   end if;
 
@@ -432,7 +461,7 @@ begin
   if to_regclass('public.forum_comments') is not null then
     create policy "lockdown_forum_comments_select_visible" on public.forum_comments
       for select to authenticated
-      using (public.can_view_forum_topic(topic_id));
+      using (public.role_feature_on('forum') and public.can_view_forum_topic(topic_id));
     grant select on public.forum_comments to authenticated;
   end if;
 

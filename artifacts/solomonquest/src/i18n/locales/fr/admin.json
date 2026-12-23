@@ -2005,5 +2005,26 @@
       "parent": "Parents",
       "staff": "Personnel"
     }
+  },
+  "ownerPowers": {
+    "locked": "Seul le propriétaire de l'école, ou un administrateur qu'il autorise, peut modifier ceci.",
+    "title": "Ce que les autres administrateurs peuvent faire",
+    "desc": "Trois choses que vous seul, propriétaire de l'école, pouvez faire. Activez-en une pour qu'un autre administrateur puisse la faire aussi. Vous pouvez la désactiver à tout moment.",
+    "noAdmins": "Cette école n'a pas encore d'autre administrateur. Quand vous en ajouterez un, vous déciderez ici de ce qu'il peut faire.",
+    "allowed": "Autorisé. La personne a été prévenue.",
+    "withdrawn": "Retiré. La personne a été prévenue.",
+    "saveFailed": "Impossible d'enregistrer. Veuillez réessayer.",
+    "payouts": {
+      "label": "Coordonnées de paiement",
+      "desc": "Changer où va l'argent de l'école : le destinataire Zelle, le compte Stripe et les instructions de paiement que voient les familles."
+    },
+    "web_address": {
+      "label": "Adresse web",
+      "desc": "Changer l'adresse web de l'école et connecter, changer ou retirer son propre domaine."
+    },
+    "deletion": {
+      "label": "Suppression de l'école",
+      "desc": "Demander à la plateforme de supprimer l'école."
+    }
   }
 }

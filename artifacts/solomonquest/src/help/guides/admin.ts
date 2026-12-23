@@ -63,6 +63,7 @@ export const adminGuides: Guide[] = [
       { title: "Request a custom domain", text: "On the Custom Domain tab, enter your domain and submit. It shows Awaiting platform approval." },
       { title: "Add DNS records", text: "Once approved, add the two records shown (Type, Host / Name, Value) wherever you manage DNS for your domain." },
       { title: "Wait for Connected", text: "DNS can take a few hours. The status changes to Connected when it works.", tip: "If it says Verification failed, double-check each record was copied exactly." },
+      { title: "Who can change this", text: "Only the school owner, or an admin they allow, can change this. Other admins see it greyed out." },
     ],
   },
   {
@@ -344,6 +345,7 @@ export const adminGuides: Guide[] = [
       { title: "Connect", text: "Tap Connect Stripe. You're taken to Stripe to enter your school's bank and business details.", target: "connect" },
       { title: "Finish on Stripe", text: "If you stop halfway, the button becomes Finish connecting Stripe. Come back any time.", target: "st", set: { st: { label: "Setup incomplete", tone: "warning" }, connect: { label: "Finish connecting Stripe" } } },
       { title: "Connected", text: "When it says Connected, families can also pay by card on their Tuition page. Open Stripe dashboard shows your payouts.", target: "connect", set: { st: { label: "Connected", tone: "success" }, connect: { label: "Open Stripe dashboard", variant: "outline" } }, tip: "SolomonQuest never holds your funds. Money goes directly to your Stripe account." },
+      { title: "Who can change this", text: "Only the school owner, or an admin they allow, can change this. Other admins see it greyed out.", target: "connect" },
     ],
     related: ["admin-tuition-plans", "admin-accounting"],
   },
@@ -778,6 +780,7 @@ export const adminGuides: Guide[] = [
       { title: "Think twice", text: "This affects everyone at your school. Export anything you need first (grades, payments)." },
       { title: "Request deletion", text: "Go to Settings → Danger Zone and submit a deletion request with a reason." },
       { title: "Platform review", text: "The SolomonQuest team reviews it. Approved schools are archived, and can be restored until the archive expires." },
+      { title: "Who can change this", text: "Only the school owner, or an admin they allow, can change this. Other admins see it greyed out." },
     ],
   },
 ];

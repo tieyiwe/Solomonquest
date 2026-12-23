@@ -51,7 +51,8 @@
       ],
       "problems": [
         { "q": "Le message « Cet identifiant est déjà pris. » s'affiche.", "a": "Une autre école l'utilise. Ajoutez votre ville ou un mot court, par exemple lycee-soleil-dakar." },
-        { "q": "Mon domaine personnalisé indique Échec de la vérification.", "a": "Comparez chaque enregistrement (Type, Hôte / Nom, Valeur) avec celui de votre fournisseur DNS, caractère par caractère, enregistrez et patientez quelques heures." }
+        { "q": "Mon domaine personnalisé indique Échec de la vérification.", "a": "Comparez chaque enregistrement (Type, Hôte / Nom, Valeur) avec celui de votre fournisseur DNS, caractère par caractère, enregistrez et patientez quelques heures." },
+        { "q": "Il est indiqué que seul le propriétaire de l'école, ou un administrateur qu'il autorise, peut modifier ceci.", "a": "L'adresse web et le domaine personnalisé appartiennent au propriétaire de l'école. Vous pouvez les voir, mais pas les modifier tant que le propriétaire ne vous y autorise pas. Tout le reste de l'Image de marque s'enregistre toujours." }
       ]
     },
     "admin-school-settings": {
@@ -448,7 +449,8 @@
         "Paramètres de paiement indique Paiements par carte comme Connecté (si vous l'utilisez)."
       ],
       "problems": [
-        { "q": "Des familles hors des États-Unis demandent Zelle.", "a": "Zelle ne fonctionne qu'entre comptes bancaires américains. Les autres suivent vos instructions de paiement." }
+        { "q": "Des familles hors des États-Unis demandent Zelle.", "a": "Zelle ne fonctionne qu'entre comptes bancaires américains. Les autres suivent vos instructions de paiement." },
+        { "q": "Il est indiqué que seul le propriétaire de l'école, ou un administrateur qu'il autorise, peut modifier ceci.", "a": "Les instructions de paiement, Zelle et Stripe décident où va l'argent de l'école : ils appartiennent donc au propriétaire. Demandez-lui de vous autoriser les coordonnées de paiement." }
       ]
     },
     "admin-zelle-setup": {
@@ -470,7 +472,8 @@
         "Élèves et parents voient Payer avec Zelle sur leur page Frais de scolarité."
       ],
       "problems": [
-        { "q": "Un message dit que Zelle n'est pas encore configuré sur cette plateforme.", "a": "Le responsable de la plateforme doit d'abord terminer la configuration de Zelle. Contactez l'équipe de la plateforme." }
+        { "q": "Un message dit que Zelle n'est pas encore configuré sur cette plateforme.", "a": "Le responsable de la plateforme doit d'abord terminer la configuration de Zelle. Contactez l'équipe de la plateforme." },
+        { "q": "Il est indiqué que seul le propriétaire de l'école, ou un administrateur qu'il autorise, peut modifier ceci.", "a": "Le destinataire Zelle décide où va l'argent de l'école : il appartient donc au propriétaire. Demandez-lui de vous autoriser les coordonnées de paiement." }
       ]
     },
     "admin-zelle-confirm": {
@@ -647,7 +650,8 @@
         "Le nouveau propriétaire s'affiche, ou la page indique Demande de suppression envoyée."
       ],
       "problems": [
-        { "q": "J'ai changé d'avis après avoir demandé la suppression.", "a": "Contactez tout de suite l'équipe de la plateforme à l'adresse indiquée dans la Zone de danger. Une école archivée ne peut être restaurée que pendant ses 30 jours ; ensuite, elle est perdue pour de bon." }
+        { "q": "J'ai changé d'avis après avoir demandé la suppression.", "a": "Contactez tout de suite l'équipe de la plateforme à l'adresse indiquée dans la Zone de danger. Une école archivée ne peut être restaurée que pendant ses 30 jours ; ensuite, elle est perdue pour de bon." },
+        { "q": "Il est indiqué que seul le propriétaire de l'école, ou un administrateur qu'il autorise, peut modifier ceci.", "a": "Seul le propriétaire de l'école, ou un administrateur qu'il autorise, peut demander la suppression de l'école. Seul le propriétaire peut transférer la propriété." }
       ]
     },
     "admin-security-basics": {
@@ -1009,6 +1013,30 @@
       ],
       "problems": [
         { "q": "Un parent pose des questions sur un enfant auquel il n'est pas lié.", "a": "Ne partagez rien. Demandez-lui de contacter le secrétariat de l'école, qui lie les parents aux enfants." }
+      ]
+    },
+    "owner-allow-admins": {
+      "title": "Autoriser un autre administrateur à utiliser un des pouvoirs du propriétaire",
+      "summary": "Trois choses n'appartiennent qu'à vous, propriétaire de l'école. Laissez un administrateur de confiance en faire une, et reprenez-la quand vous voulez.",
+      "before": [
+        "Vous êtes le propriétaire de l'école (le compte qui a créé l'école, ou auquel la propriété a été transférée).",
+        "La personne est déjà administratrice de cette école."
+      ],
+      "steps": [
+        { "action": "Ouvrez Utilisateurs. La carte Ce que les autres administrateurs peuvent faire est en haut ; vous seul la voyez.", "where": "Utilisateurs" },
+        { "action": "Trouvez l'administrateur. Chacun a trois interrupteurs : Coordonnées de paiement, Adresse web et Suppression de l'école.", "tip": "Coordonnées de paiement couvre le destinataire Zelle, le compte Stripe et les instructions de paiement. Adresse web couvre l'adresse web de l'école et son propre domaine." },
+        { "action": "Activez seulement ce dont cette personne a besoin. C'est effectif tout de suite, et elle reçoit une notification.", "warning": "Coordonnées de paiement permet de changer où va l'argent de l'école. Ne l'accordez qu'à quelqu'un à qui vous confieriez le compte bancaire de l'école." },
+        { "action": "Pour la reprendre, désactivez l'interrupteur. Cela s'arrête tout de suite, et la personne est prévenue." },
+        { "action": "Surveillez vos notifications : vous êtes prévenu chaque fois qu'un administrateur autorisé modifie les coordonnées de paiement, l'adresse web ou le domaine, ou demande la suppression de l'école." }
+      ],
+      "done": [
+        "L'interrupteur reste activé pour cet administrateur, qui peut maintenant modifier ce réglage.",
+        "Tout administrateur que vous n'avez pas autorisé voit ces réglages grisés."
+      ],
+      "problems": [
+        { "q": "Un interrupteur s'est désactivé tout seul.", "a": "Ce que vous avez accordé prend fin quand la personne n'est plus administratrice de l'école, quand son compte est suspendu et, pour tout le monde, quand l'école change de propriétaire. Cela ne revient pas : réactivez-le si elle en a encore besoin." },
+        { "q": "Je ne trouve pas l'administrateur dans la carte.", "a": "Seuls les administrateurs actuels de cette école sont listés. Nommez d'abord la personne administratrice, puis revenez ici." },
+        { "q": "Un administrateur que j'ai autorisé peut-il le transmettre à quelqu'un d'autre ?", "a": "Non. Seul le propriétaire de l'école peut accorder ou reprendre ces trois choses." }
       ]
     }
   }

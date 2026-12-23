@@ -5,14 +5,16 @@ import { supabaseAdmin } from "../lib/supabase";
 import { platformStaffWith } from "../lib/platformPermissions";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
+import { logPlatformAction } from "../lib/auditLog";
 import { invalidateCachedProfile } from "../lib/profileCache";
-import { upsertMembership } from "../lib/memberships";
-import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { memberIdsWithRole, upsertMembership } from "../lib/memberships";
+import { callerHasSchoolRole, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { notifyUsers } from "../lib/notifications";
 import { submissionCopiesProblem } from "../lib/submissionCopies";
 import { msg } from "../i18n";
+import { requireOwnerPower, tellOwnerPowerUsed } from "../lib/ownerPowers";
 import { publicCustomCss, validateBranding } from "../lib/brandingValidation";
 import { publicSchoolVisible } from "../lib/publicSchool";
 
@@ -93,7 +95,15 @@ router.get("/schools/my", requireAuth, async (req: AuthenticatedRequest, res): P
     return;
   }
 
-  res.json(mapSchool(data));
+  // The owner's account id, the staff chosen for submission copies and the
+  // custom-domain request are for the school's admins (Settings, Danger
+  // zone). Teachers, students, staff and parents got them too.
+  if (req.userRole === "admin" || req.userRole === "super_admin") {
+    res.json(mapSchool(data));
+    return;
+  }
+  const { ownerId: _o, assignment_routing: _r, customDomain: _d, customDomainStatus: _ds, ...forMembers } = mapSchool(data);
+  res.json(forMembers);
 });
 
 // Look up a school by its verified custom domain (public) — used by the
@@ -318,6 +328,8 @@ router.put("/schools/:id/branding", requireAuth, async (req: AuthenticatedReques
   // one made before the rule below) is left alone.
   const { data: slugRow } = await supabaseAdmin.from("schools").select("slug").eq("id", id).maybeSingle();
   const slug = raw.slug !== undefined && raw.slug !== slugRow?.slug ? raw.slug : undefined;
+  // A new web address is the owner's to choose (or an admin they allow).
+  if (slug !== undefined && !(await requireOwnerPower(req, res, id, "web_address"))) return;
   const checked = validateBranding(raw, id);
   if (!checked.ok) {
     res.status(400).json({ error: checked.error });
@@ -408,6 +420,10 @@ router.put("/schools/:id/branding", requireAuth, async (req: AuthenticatedReques
     return;
   }
 
+  if (slug !== undefined) {
+    void logPlatformAction({ action: "school_web_address_changed", performedBy: req.userId, targetType: "school", targetId: id, metadata: { from: slugRow?.slug ?? null, to: slug } });
+    tellOwnerPowerUsed({ schoolId: id, actorId: req.userId, kind: "web_address", detail: String(slug) });
+  }
   res.json(mapSchool(data));
   } catch (err: any) {
     logger.error({ err }, "Unhandled error in PUT /schools/:id/branding");
@@ -452,6 +468,8 @@ router.post(
       res.status(403).json({ error: "Not authorized to manage this school's domain" });
       return;
     }
+    // The school's own domain is the owner's (or an admin they allow).
+    if (!(await requireOwnerPower(req, res, id, "web_address"))) return;
 
     const { domain } = req.body as { domain?: string };
     if (!domain || typeof domain !== "string" || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain.trim())) {
@@ -503,6 +521,7 @@ router.post(
       });
     }
 
+    tellOwnerPowerUsed({ schoolId: id, actorId: req.userId, kind: "custom_domain", detail: normalizedDomain });
     res.json({ status: "requested", domain: normalizedDomain });
   }
 );
@@ -520,6 +539,8 @@ router.post(
       res.status(403).json({ error: "Not authorized to manage this school's domain" });
       return;
     }
+    // The school's own domain is the owner's (or an admin they allow).
+    if (!(await requireOwnerPower(req, res, id, "web_address"))) return;
 
     const { data: school, error } = await supabaseAdmin
       .from("schools")
@@ -609,6 +630,8 @@ router.delete(
       res.status(403).json({ error: "Not authorized to manage this school's domain" });
       return;
     }
+    // The school's own domain is the owner's (or an admin they allow).
+    if (!(await requireOwnerPower(req, res, id, "web_address"))) return;
 
     const { error } = await supabaseAdmin
       .from("schools")
@@ -620,6 +643,7 @@ router.delete(
       return;
     }
 
+    tellOwnerPowerUsed({ schoolId: id, actorId: req.userId, kind: "custom_domain_removed" });
     res.sendStatus(204);
   }
 );
@@ -874,17 +898,14 @@ router.post(
 router.post("/schools/:id/request-deletion", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-  // Verify caller is admin of this school
-  const { data: callerProfile } = await supabaseAdmin
-    .from("profiles")
-    .select("role, school_id")
-    .eq("id", req.userId)
-    .single();
-
-  if (!callerProfile || callerProfile.role !== "admin" || callerProfile.school_id !== id) {
+  // The caller is an admin of this school, working in it (from the request,
+  // not a second read of their profile row).
+  if (!callerHasSchoolRole(req, id, ["admin"], { superAdmin: false })) {
     res.status(403).json({ error: "You must be an admin of this school to request deletion." });
     return;
   }
+  // Asking for the school to be deleted is the owner's (or an admin they allow).
+  if (!(await requireOwnerPower(req, res, id, "deletion"))) return;
 
   // Fetch school record
   const { data: school, error: schoolErr } = await supabaseAdmin
@@ -898,30 +919,29 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
     return;
   }
 
-  // Prerequisite 1: active students
-  const { count: studentCount } = await supabaseAdmin
-    .from("profiles")
-    .select("id", { count: "exact", head: true })
-    .eq("school_id", id)
-    .eq("role", "student");
+  // Prerequisites 1 and 2: no students and no teachers, by membership. The
+  // counts read profiles.school_id, so a student or teacher working in
+  // another of their schools right now wasn't counted and the school could
+  // be put up for deletion with people still in it.
+  let studentCount: number;
+  let teacherCount: number;
+  try {
+    [studentCount, teacherCount] = (await Promise.all([memberIdsWithRole(id, "student"), memberIdsWithRole(id, "teacher")])).map((ids) => ids.length);
+  } catch {
+    tenantLookupFailed(res);
+    return;
+  }
 
-  if ((studentCount ?? 0) > 0) {
+  if (studentCount > 0) {
     res.status(400).json({
-      error: `Cannot request deletion: school has ${studentCount} active students. Please unenroll all students first.`,
+      error: `Cannot request deletion: school has ${studentCount} active student${studentCount === 1 ? "" : "s"}. Please unenroll all students first.`,
     });
     return;
   }
 
-  // Prerequisite 2: teachers
-  const { count: teacherCount } = await supabaseAdmin
-    .from("profiles")
-    .select("id", { count: "exact", head: true })
-    .eq("school_id", id)
-    .eq("role", "teacher");
-
-  if ((teacherCount ?? 0) > 0) {
+  if (teacherCount > 0) {
     res.status(400).json({
-      error: `Cannot request deletion: school has ${teacherCount} teachers. Please remove all teachers first.`,
+      error: `Cannot request deletion: school has ${teacherCount} teacher${teacherCount === 1 ? "" : "s"}. Please remove all teachers first.`,
     });
     return;
   }
@@ -986,6 +1006,8 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
       dedupeKey: `school_deletion_requested:${deletionRequest.id}`,
     }).catch((err) => logger.error({ err }, "Failed to notify super admins of school deletion request"));
   }
+
+  tellOwnerPowerUsed({ schoolId: id, actorId: req.userId, kind: "deletion" });
 
   res.status(201).json({
     message: "Deletion request submitted. The platform team will review and contact you.",

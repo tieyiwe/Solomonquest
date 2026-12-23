@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { OwnerPowerGate } from "@/components/ownerPowers/ownerPowers";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -55,11 +56,11 @@ export function PaymentInstructionsCard() {
           {online ? t("accounting.instructions.descOnline") : t("accounting.instructions.descOffline")}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-3 [&_fieldset]:space-y-3">
         {loading ? (
           <Skeleton className="h-32" />
         ) : (
-          <>
+          <OwnerPowerGate power="payouts">
             <Label htmlFor="payment-instructions" className="sr-only">{t("accounting.instructions.title")}</Label>
             <Textarea
               id="payment-instructions"
@@ -75,7 +76,7 @@ export function PaymentInstructionsCard() {
                 {saving && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}{t("common.save")}
               </Button>
             </div>
-          </>
+          </OwnerPowerGate>
         )}
       </CardContent>
     </Card>

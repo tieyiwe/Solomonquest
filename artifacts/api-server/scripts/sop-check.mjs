@@ -20,11 +20,11 @@ import path from "node:path";
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const DIR = path.join(root, "src/sops/content");
 const LANGS = ["pt", "fr", "es", "sw"];
-const AUDIENCES = new Set(["admin", "teacher", "staff", "all_staff"]);
+const AUDIENCES = new Set(["admin", "teacher", "staff", "all_staff", "owner"]);
 const CATEGORIES = new Set(["setup", "people", "admissions", "finance", "academics", "teaching", "grading", "communication", "insights", "account", "security"]);
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-// Who can read each audience (admins read everything).
-const READERS = { admin: ["admin"], teacher: ["admin", "teacher"], staff: ["admin", "staff"], all_staff: ["admin", "teacher", "staff"] };
+// Who can read each audience (admins read everything but "owner": the school's owner and the super admin only).
+const READERS = { admin: ["admin"], teacher: ["admin", "teacher"], staff: ["admin", "staff"], all_staff: ["admin", "teacher", "staff"], owner: [] };
 
 let failures = 0;
 let warnings = 0;

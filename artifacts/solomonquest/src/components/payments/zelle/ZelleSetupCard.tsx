@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { OwnerOnlyNote, useOwnerPowers } from "@/components/ownerPowers/ownerPowers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -51,6 +52,8 @@ export function ZelleSetupCard() {
   const [pendingAsk, setPendingAsk] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Where families send money is the owner's to set (or an admin they allow).
+  const locked = useOwnerPowers().locked("payouts");
 
   const apply = (d: ZelleSettingsView) => {
     setData(d);
@@ -74,7 +77,7 @@ export function ZelleSetupCard() {
     !!data &&
     (enabled !== data.enabled || name !== data.recipientName || handle !== (data.handleDisplay || data.handle) || note !== data.instructions || qrUrl !== data.qrUrl);
   // Missing fields are explained on Save (see `touched`), so the button stays usable.
-  const canSave = dirty && handleOk && !saving && !uploading;
+  const canSave = dirty && handleOk && !saving && !uploading && !locked;
 
   const save = async (confirmPending = false) => {
     setTouched(true);
@@ -150,7 +153,7 @@ export function ZelleSetupCard() {
         </div>
         <div className="flex shrink-0 items-center gap-2 pt-1">
           <Label htmlFor="zelle-enabled" className="text-sm">{enabled ? t("zelle.setup.on") : t("zelle.setup.off")}</Label>
-          <Switch id="zelle-enabled" checked={enabled} onCheckedChange={setEnabled} data-testid="zelle-enabled" />
+          <Switch id="zelle-enabled" checked={enabled} onCheckedChange={setEnabled} disabled={locked} data-testid="zelle-enabled" />
         </div>
       </div>
 
@@ -163,8 +166,10 @@ export function ZelleSetupCard() {
         <p className="mx-5 mt-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm sm:mx-6">{t("zelle.setup.notSetUp")}</p>
       )}
 
+      {locked && <OwnerOnlyNote className="mx-5 mt-3 sm:mx-6" />}
+
       <div className="grid gap-6 px-5 py-5 sm:px-6 lg:grid-cols-2">
-        <div className="space-y-4">
+        <fieldset disabled={locked} className="m-0 min-w-0 space-y-4 border-0 p-0">
           <div className="space-y-1.5">
             <Label htmlFor="zelle-name">{t("zelle.setup.nameLabel")}</Label>
             <Input id="zelle-name" value={name} maxLength={LIMITS.recipientName} onChange={(e) => setName(e.target.value)} aria-invalid={touched && nameMissing} />
@@ -231,7 +236,7 @@ export function ZelleSetupCard() {
             </Button>
             {dirty && <span className="text-xs text-muted-foreground">{t("zelle.setup.unsaved")}</span>}
           </div>
-        </div>
+        </fieldset>
 
         <div className="space-y-3" data-testid="zelle-preview">
           <p className="sq-label text-muted-foreground">{t("zelle.setup.preview")}</p>

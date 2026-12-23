@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { requireSchoolFeature } from "../lib/featureFlags";
 import { supabaseAdmin } from "../lib/supabase";
 import { CHAT_LANGS, translateMessages, type ChatLang } from "../lib/chatTranslate";
 import { assertChannelMember } from "./chat";
@@ -22,7 +23,9 @@ async function loadMessages(ids: string[]): Promise<Row[]> {
 
 // POST /chat/translate { messageIds: string[], target: "pt" }
 // Returns { results: { [id]: { status: "translated", text, sourceLang } | { status: "same" } | { status: "skipped" } }, notice? }
-router.post("/chat/translate", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+// The school's chat flag (platform console) closes this with the rest of chat:
+// it answered with message text while every /chat route refused.
+router.post("/chat/translate", requireAuth, requireSchoolFeature("chat"), async (req: AuthenticatedRequest, res): Promise<void> => {
   const body = (req.body ?? {}) as { messageIds?: unknown; target?: unknown };
   const target = body.target;
   if (typeof target !== "string" || !(CHAT_LANGS as readonly string[]).includes(target)) {

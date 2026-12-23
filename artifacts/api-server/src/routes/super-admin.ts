@@ -8,12 +8,15 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
-import { upsertMembership } from "../lib/memberships";
+import { unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { estimateCostCents } from "../lib/usageTracking";
 import { requirePlatformPermission, requireSuperAdmin, invalidateSupervisorPermissions } from "../lib/platformPermissions";
 import { memberNumbersIn } from "../lib/memberNumbers";
+
+/** The per-school features the console can switch (lib/featureFlags.ts FeatureKey). */
+const SCHOOL_FEATURE_KEYS: string[] = ["chat", "video_calls", "forum", "ai_agent", "custom_domain", "notes", "tuition"];
 
 const router: IRouter = Router();
 
@@ -599,13 +602,17 @@ router.patch(
       const { id } = req.params;
       const { enabled_features } = req.body as { enabled_features?: Record<string, boolean> };
 
-      if (!enabled_features || typeof enabled_features !== "object") {
+      if (!enabled_features || typeof enabled_features !== "object" || Array.isArray(enabled_features)) {
         res.status(400).json({ error: "enabled_features object is required" });
         return;
       }
+      // Only the console's own switches, true or false: any other key or
+      // value used to be stored as sent (the dialog sends back what it read,
+      // so unknown ones are left out rather than refused).
+      const known = Object.fromEntries(Object.entries(enabled_features).filter(([k, v]) => SCHOOL_FEATURE_KEYS.includes(k) && typeof v === "boolean"));
 
       const { data: current } = await supabaseAdmin.from("schools").select("enabled_features, name").eq("id", id).single();
-      const merged = { ...((current?.enabled_features as Record<string, boolean>) ?? {}), ...enabled_features };
+      const merged = { ...((current?.enabled_features as Record<string, boolean>) ?? {}), ...known };
 
       const { error } = await supabaseAdmin.from("schools").update({ enabled_features: merged }).eq("id", id);
       if (error) {
@@ -622,7 +629,7 @@ router.patch(
         targetType: "school",
         targetId: id,
         targetName: current?.name,
-        details: enabled_features,
+        details: known,
         ipAddress: req.ip,
       });
 
@@ -748,6 +755,28 @@ router.patch(
         return;
       }
 
+      // A supervisor never takes a live school's owner off admin: ownership
+      // is handed over first (POST /schools/:id/transfer-ownership), or a
+      // super admin decides. A demoted owner is left owning the school as a
+      // student or teacher, with no admin page to hand it over from.
+      if (bySupervisor && role !== "admin" && profile.school_id) {
+        const { data: owned, error: ownedErr } = await supabaseAdmin
+          .from("schools")
+          .select("id, name")
+          .eq("id", profile.school_id)
+          .eq("owner_id", id)
+          .is("deleted_at", null);
+        if (ownedErr) throw ownedErr;
+        if ((owned ?? []).length > 0) {
+          res.status(409).json({
+            code: "owns_school",
+            error: "This person owns the school. Ownership is transferred first, or a super admin changes their role.",
+            schools: (owned ?? []).map((s) => ({ id: s.id, name: s.name })),
+          });
+          return;
+        }
+      }
+
       const { error: updateErr } = await supabaseAdmin
         .from("profiles")
         .update({ role })
@@ -760,6 +789,8 @@ router.patch(
 
       // Keep the active school's membership in step with the new role.
       if (profile.school_id && role !== "super_admin") await upsertMembership(id, profile.school_id as string, role);
+      // No longer teaching staff there: not the teacher of its courses either.
+      if (profile.school_id && (role === "student" || role === "staff")) await unassignFromSchoolCourses(id, profile.school_id as string);
       // A supervisor moved to another role loses their platform permissions.
       if (profile.role === "platform_supervisor") {
         await supabaseAdmin.from("platform_supervisor_permissions").delete().eq("user_id", id);

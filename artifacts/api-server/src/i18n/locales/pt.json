@@ -511,6 +511,13 @@
       "body_new": "Agora você é o(a) proprietário(a) de {{school}}.",
       "body_old": "Você transferiu a propriedade de {{school}} para {{name}}."
     },
+    "payout_changed": {
+      "title": "Dados de pagamento alterados em {{school}}",
+      "body_zelle": "{{name}} alterou o destino dos pagamentos por Zelle de {{school}}. Agora vão para: {{recipient}}. Se não esperava esta alteração, abra Contabilidade, Definições e verifique de imediato.",
+      "body_zelle_off": "{{name}} desativou os pagamentos por Zelle em {{school}}. Se não esperava esta alteração, abra Contabilidade, Definições e verifique.",
+      "body_stripe": "{{name}} começou a ligar uma conta Stripe que vai receber os pagamentos por cartão de {{school}}. Se não esperava esta alteração, abra Contabilidade, Definições e verifique de imediato.",
+      "body_instructions": "{{name}} alterou as instruções de pagamento que as famílias veem em {{school}}. Se você não esperava isso, abra Contabilidade, Configurações e verifique imediatamente."
+    },
     "school_deletion": {
       "title": "Pedido de exclusão de escola",
       "body": "A escola \"{{school}}\" enviou um pedido de exclusão."
@@ -694,6 +701,24 @@
     "tuition_refund_failed": {
       "title": "Reembolso no Stripe falhou: {{amount}}",
       "body": "O reembolso de {{amount}} para {{name}} falhou no Stripe (referência {{reference}}). Ele foi retirado novamente dos registros de mensalidades."
+    },
+    "owner_power": {
+      "granted_title": "Nova permissão em {{school}}",
+      "revoked_title": "Permissão retirada em {{school}}",
+      "granted_payouts": "O proprietário de {{school}} agora permite que você altere os dados de pagamento da escola: o destinatário do Zelle, a conta Stripe e as instruções de pagamento.",
+      "granted_web_address": "O proprietário de {{school}} agora permite que você altere o endereço web da escola e o domínio próprio dela.",
+      "granted_deletion": "O proprietário de {{school}} agora permite que você solicite a exclusão da escola.",
+      "revoked_payouts": "O proprietário de {{school}} não permite mais que você altere os dados de pagamento da escola.",
+      "revoked_web_address": "O proprietário de {{school}} não permite mais que você altere o endereço web ou o domínio da escola.",
+      "revoked_deletion": "O proprietário de {{school}} não permite mais que você solicite a exclusão da escola."
+    },
+    "owner_power_used": {
+      "title_web_address": "Endereço web alterado em {{school}}",
+      "title_deletion": "Exclusão solicitada para {{school}}",
+      "body_web_address": "{{name}} alterou o endereço web de {{school}} para: {{detail}}. Os links com o endereço antigo deixam de funcionar. Se você não esperava isso, abra Identidade visual e verifique imediatamente.",
+      "body_custom_domain": "{{name}} pediu para conectar o domínio {{detail}} a {{school}}. Se você não esperava isso, abra Identidade visual e verifique imediatamente.",
+      "body_custom_domain_removed": "{{name}} desconectou o domínio próprio de {{school}}. Se você não esperava isso, abra Identidade visual e verifique.",
+      "body_deletion": "{{name}} pediu à plataforma que exclua {{school}}. Se você não esperava isso, entre em contato com a equipe da plataforma imediatamente."
     }
   },
   "zelle": {

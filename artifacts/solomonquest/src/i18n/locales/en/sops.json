@@ -33,7 +33,8 @@
     "admin": "Admins only",
     "teacher": "Teachers",
     "staff": "Staff",
-    "all_staff": "All staff"
+    "all_staff": "All staff",
+    "owner": "School owner only"
   },
   "categories": {
     "setup": "Getting set up",

@@ -4,6 +4,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { isLocale, type Locale } from "../i18n/core";
 import { schoolLocale } from "../i18n/recipients";
 import { audiencesForRole, getSop, listSops, localeFromAcceptLanguage } from "../sops";
+import { isSchoolOwner } from "../lib/tenant";
 
 /**
  * SOP hub: step-by-step procedures for school staff.
@@ -13,8 +14,9 @@ import { audiencesForRole, getSop, listSops, localeFromAcceptLanguage } from "..
  *                    caller's role may not read it (same answer, so an
  *                    admin-only SOP's existence isn't revealed)
  *
- * Admins and super admins read everything; teachers read teacher and
- * all-staff SOPs; staff read staff and all-staff SOPs. Students, parents and
+ * Admins and super admins read everything, except that "owner" SOPs (what
+ * only the school's owner can do) go to the owner of the school the admin is
+ * working in and the super admin; teachers read teacher and all-staff SOPs; staff read staff and all-staff SOPs. Students, parents and
  * accounts without a role get 403. The content is filtered here, on the
  * server: nothing admin-only is sent to anyone else.
  *
@@ -51,6 +53,16 @@ async function requestLocale(req: AuthenticatedRequest): Promise<Locale> {
   }
 }
 
+/** The caller owns the school they are working in (owner-only SOPs). A failed lookup reads as "no". */
+async function callerOwnsSchool(req: AuthenticatedRequest): Promise<boolean> {
+  if (req.userRole !== "admin" || req.viewSession) return false;
+  try {
+    return await isSchoolOwner(req.userId, req.schoolId);
+  } catch {
+    return false;
+  }
+}
+
 function forbidden(res: Response) {
   res.status(403).json({ error: "The SOP hub is for school staff." });
 }
@@ -59,14 +71,14 @@ router.get("/sops", requireAuth, async (req: AuthenticatedRequest, res): Promise
   if (!audiencesForRole(req.userRole)) return forbidden(res);
   const locale = await requestLocale(req);
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ locale, sops: listSops(req.userRole, locale) });
+  res.json({ locale, sops: listSops(req.userRole, locale, await callerOwnsSchool(req)) });
 });
 
 router.get("/sops/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   if (!audiencesForRole(req.userRole)) return forbidden(res);
   const id = String(req.params.id ?? "");
   const locale = await requestLocale(req);
-  const sop = /^[a-z0-9-]{1,80}$/.test(id) ? getSop(req.userRole, id, locale) : null;
+  const sop = /^[a-z0-9-]{1,80}$/.test(id) ? getSop(req.userRole, id, locale, await callerOwnsSchool(req)) : null;
   res.setHeader("Cache-Control", "private, no-store");
   if (!sop) {
     res.status(404).json({ error: "SOP not found" });

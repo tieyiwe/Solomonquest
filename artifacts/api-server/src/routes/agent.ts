@@ -6,6 +6,7 @@ import { sendBroadcastEmail } from "../lib/email";
 import { recipientLocales } from "../i18n";
 import { schoolMemberIds } from "../lib/notifications";
 import { isFeatureEnabled } from "../lib/featureFlags";
+import { callerMayUse, featureOffBody, type RoleFeature } from "../lib/roleFeatures";
 import { logUsageEvent } from "../lib/usageTracking";
 import type Anthropic from "@anthropic-ai/sdk";
 
@@ -556,6 +557,13 @@ router.post(
         return;
       }
 
+      // The school's AI assistant flag (platform console) closes the actions
+      // too: only the chat route checked it.
+      if (!(await isFeatureEnabled(schoolId, "ai_agent"))) {
+        res.status(403).json({ error: "The AI assistant is not enabled for your school. Contact your platform administrator." });
+        return;
+      }
+
       const { tool, input } = req.body as { tool?: string; input?: Record<string, unknown> };
       if (!tool || !input) {
         res.status(400).json({ error: "tool and input are required" });
@@ -564,6 +572,15 @@ router.post(
 
       let summary = "";
       let result: unknown = null;
+
+      // An action creates something of another feature: the school's Role
+      // Permissions switch for THAT feature applies too (the assistant was a
+      // way round "Announcements off for teachers").
+      const actionFeature = ({ create_reminder: "reminders", create_announcement: "announcements", post_forum_note: "forum" } as Record<string, RoleFeature>)[tool];
+      if (actionFeature && !(await callerMayUse(req, actionFeature))) {
+        res.status(403).json(featureOffBody(actionFeature));
+        return;
+      }
 
       if (tool === "create_reminder") {
         const { message, target_role, send_at, course_id } = input as {

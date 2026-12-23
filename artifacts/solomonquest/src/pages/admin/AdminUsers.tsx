@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { OwnerPowersCard } from "@/components/ownerPowers/ownerPowers";
 import { Link } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { StudentDetailDialog } from "@/components/StudentDetailDialog";
@@ -1677,6 +1678,9 @@ export default function AdminUsers() {
             />
           </div>
         </div>
+
+        {/* The owner's page: what each other admin is allowed (drawn for the owner only). */}
+        <OwnerPowersCard />
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
