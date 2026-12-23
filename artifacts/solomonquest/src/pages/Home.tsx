@@ -3,8 +3,7 @@ import { START_SCHOOL_PATH } from "@/lib/joinSchool";
 import { Link } from "wouter";
 import { useListSchools } from "@workspace/api-client-react";
 import {
-  ArrowDown,
-  ArrowRight,
+    ArrowRight,
   ArrowUpRight,
   BadgeCheck,
   BookOpenCheck,
@@ -22,7 +21,7 @@ import {
 } from "lucide-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { BrandSymbol } from "@/components/brand/BrandMark";
-import { SchoolsShowcase } from "@/components/public/SchoolsShowcase";
+import { SchoolsHeroButton, SchoolsShowcase } from "@/components/public/SchoolsShowcase";
 import { HeroSlideshow } from "@/components/public/HeroSlideshow";
 import {
   Container,
@@ -137,8 +136,8 @@ export default function Home() {
           <div className="absolute inset-x-0 bottom-0 h-px bg-hairline" />
           <div className="sq-grain absolute inset-0 opacity-[0.035] mix-blend-multiply dark:opacity-[0.05] dark:mix-blend-screen" />
         </div>
-        <Container className="grid items-center gap-10 pb-10 pt-10 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-12 lg:pb-16 lg:pt-16">
-          <div className="max-w-xl">
+        <Container className="grid items-center gap-10 pb-8 pt-8 sm:pb-10 sm:pt-12 lg:grid-cols-[1.05fr_1fr] lg:gap-12 lg:pb-10 lg:pt-10">
+          <div className="flex max-w-xl flex-col">
             <div className="sq-rise" style={{ ["--i" as string]: 0 }}>
               <Eyebrow>{t("public.home.hero.eyebrow")}</Eyebrow>
             </div>
@@ -147,10 +146,17 @@ export default function Home() {
                 em: (s) => <em className="font-medium italic text-gold-ink">{s}</em>,
               })}
             </h1>
-            <p className="sq-lead sq-rise mt-6 text-ink-soft" style={{ ["--i" as string]: 2 }}>
+            <p className="sq-lead sq-rise mt-6 text-ink-soft max-sm:order-1" style={{ ["--i" as string]: 2 }}>
               {t("public.home.hero.lead")}
             </p>
-            <div className="sq-rise mt-9 flex flex-col gap-3 sm:flex-row" style={{ ["--i" as string]: 3 }}>
+            {/* The schools, on the first screen at every size (owner's rule): on phones straight under the title. */}
+            {isLoading ? (
+              <div className="mt-7 h-[68px] w-full max-w-md rounded-2xl bg-[#141d33]/10 dark:bg-white/10" aria-hidden="true" />
+            ) : (
+              showcase.length > 0 && <SchoolsHeroButton schools={showcase} />
+            )}
+            {/* Phones have these two in the bar at the bottom of the screen. */}
+            <div className="sq-rise mt-6 hidden gap-3 sm:flex" style={{ ["--i" as string]: 3 }}>
               <Link href={START_SCHOOL_PATH} className={goldCta}>
                 {t("public.cta.createSchool")} <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
@@ -158,7 +164,7 @@ export default function Home() {
                 {t("public.cta.joinSchool")}
               </Link>
             </div>
-            <p className="sq-rise mt-5 text-sm text-ink-soft" style={{ ["--i" as string]: 4 }}>
+            <p className="sq-rise mt-5 text-sm text-ink-soft max-sm:order-2" style={{ ["--i" as string]: 4 }}>
               {rich(t("public.home.hero.haveAccount"), {
                 link: (s) => (
                   <Link href="/auth/login" className={inlineLink}>
@@ -167,18 +173,13 @@ export default function Home() {
                 ),
               })}
             </p>
-            {showcase.length > 0 && (
-              <a href="#explore" className="sq-rise mt-2 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-gold-ink underline-offset-4 hover:underline" style={{ ["--i" as string]: 5 }} data-testid="hero-see-schools">
-                {t("public.slides.moreSchools.seeAll")} <ArrowDown className="h-4 w-4" aria-hidden="true" />
-              </a>
-            )}
           </div>
           {wide && <div className="pb-6 lg:pl-4">{slideshow}</div>}
         </Container>
       </section>
 
       {/* ── Schools: right under the hero (owner's rule: never far down the page) ── */}
-      <SchoolsShowcase schools={showcase} isLoading={isLoading} />
+      <SchoolsShowcase schools={showcase} hsmmId={hsmm ? String(hsmm.id) : null} isLoading={isLoading} />
 
       {/* One column (phones, tablets): the slideshow comes after the schools, so they stay near the top. */}
       {!wide && (

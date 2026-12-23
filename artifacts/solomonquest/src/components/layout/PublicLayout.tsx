@@ -171,7 +171,8 @@ export function PublicLayout({
         )}
       >
         <Container className="flex h-16 items-center justify-between gap-3 md:h-[72px] lg:gap-1.5">
-          <Link href="/" className="flex min-w-0 items-center gap-2.5 rounded-md lg:shrink-0" aria-label={t("public.nav.home")}>
+          {/* Where the name has no room beside "Sign in" (320px phones, French), it wraps out of sight and the emblem stays. */}
+          <Link href="/" className="flex h-9 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-4 overflow-hidden rounded-md lg:shrink-0" aria-label={t("public.nav.home")}>
             <BrandTile className="h-9 w-9" rounded="rounded-[10px]" />
             <span className="font-serif text-[1.35rem] font-semibold tracking-tight text-ink" translate="no">
               SolomonQuest

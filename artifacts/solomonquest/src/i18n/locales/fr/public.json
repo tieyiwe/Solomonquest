@@ -194,7 +194,17 @@
       "cardSub": "Programmes et candidatures",
       "showAll": "Afficher les {{count}} écoles",
       "emptyTitle": "Aucune école pour l'instant",
-      "emptyBody": "Les écoles qui publient une page publique apparaîtront ici."
+      "emptyBody": "Les écoles qui publient une page publique apparaîtront ici.",
+      "hsmm": {
+        "title": "Postulez à {{school}}",
+        "body": "Formez-vous à la mission et au ministère. Choisissez un programme et envoyez votre candidature en ligne en quelques minutes.",
+        "cta": "Postuler à HSMM"
+      },
+      "platform": {
+        "eyebrow": "La plateforme",
+        "title": "Amenez votre école sur SolomonQuest",
+        "body": "Admissions, cours, notes, frais de scolarité et communication avec les familles au même endroit, au nom de votre école."
+      }
     },
     "faq": {
       "eyebrow": "Questions",

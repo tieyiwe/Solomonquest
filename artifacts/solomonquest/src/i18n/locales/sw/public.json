@@ -194,7 +194,17 @@
       "cardSub": "Programu na maombi",
       "showAll": "Onyesha shule zote {{count}}",
       "emptyTitle": "Bado hakuna shule zilizoorodheshwa",
-      "emptyBody": "Shule zinazochapisha ukurasa wa umma zitaonekana hapa."
+      "emptyBody": "Shule zinazochapisha ukurasa wa umma zitaonekana hapa.",
+      "hsmm": {
+        "title": "Tuma ombi kwa {{school}}",
+        "body": "Jifunze kwa ajili ya misheni na huduma. Chagua programu na utume ombi lako mtandaoni kwa dakika chache.",
+        "cta": "Tuma ombi HSMM"
+      },
+      "platform": {
+        "eyebrow": "Jukwaa",
+        "title": "Leta shule yako kwenye SolomonQuest",
+        "body": "Udahili, kozi, alama, ada na mawasiliano na familia mahali pamoja, kwa jina la shule yako."
+      }
     },
     "faq": {
       "eyebrow": "Maswali",

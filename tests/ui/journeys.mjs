@@ -1273,7 +1273,7 @@ export async function journeys(env) {
     }
   });
 
-  await jcheck("home page: the schools come right after the hero, one card each with its full name and page; the hero link jumps there; many schools show six, then all", async () => {
+  await jcheck("home page: the schools come right after the hero, a rotating slide each; the hero link jumps there; new schools join the rotation, and Show all lists them", async () => {
     const ids = (n) => `00000000-0000-4000-b000-0000000006${String(n).padStart(2, "0")}`;
     const many = Array.from({ length: 8 }, (_, i) => i + 1);
     const clear = () => sql(`delete from schools where id in (${many.map((n) => `'${ids(n)}'`).join(",")})`);
@@ -1285,6 +1285,10 @@ export async function journeys(env) {
         await box.locator("a").first().waitFor({ timeout: 15000 });
         const pos = await page.evaluate(() => { const s = document.querySelector('[data-testid="home-schools"]'); return { second: s.previousElementSibling && !s.previousElementSibling.previousElementSibling?.matches("section"), top: (s.getBoundingClientRect().top + scrollY) / innerHeight }; });
         expect(pos.second && pos.top < (isPhone(dev) ? 1.35 : 1.1), `${dev}: the schools start ${pos.top.toFixed(2)} screens down`);
+        // The button to them is on the first screen, clear of the phones' bottom bar.
+        const btn = await page.evaluate(() => { const r = document.querySelector('[data-testid="hero-see-schools"]').getBoundingClientRect(); const bar = [...document.querySelectorAll("[data-bottom-bar]")].map((e) => e.getBoundingClientRect()).find((b) => b.height > 0); return { bottom: r.bottom + scrollY, limit: bar ? bar.top : innerHeight }; });
+        expect(btn.bottom <= btn.limit, `${dev}: the schools button is not on the first screen: ${JSON.stringify(btn)}`);
+        await page.screenshot({ path: path.join(SHOTS, `home-first-${dev.replace(/ /g, "")}.png`) });
         await page.getByTestId("hero-see-schools").click();
         await settle(page, 1200);
         const top = await page.evaluate(() => document.querySelector("#schools-heading").getBoundingClientRect().top / innerHeight);
@@ -1296,7 +1300,10 @@ export async function journeys(env) {
         await page.reload({ waitUntil: "load" });
         const cards = box.locator('a[data-testid^="home-school-"]');
         await page.getByTestId("home-schools-all").waitFor({ timeout: 15000 });
-        expect((await cards.count()) === 6, `${dev}: ${await cards.count()} cards before Show all`);
+        // Every new school joined the rotation; the list is closed until asked for.
+        const slides = await box.locator('[data-testid^="schools-slide-school-"]').evaluateAll((a) => a.map((x) => x.dataset.testid));
+        expect(many.every((n) => slides.includes(`schools-slide-school-extra-${n}`)), `${dev}: new schools without a slide: ${slides}`);
+        expect((await cards.count()) === 0, `${dev}: the list is open before Show all`);
         await page.getByTestId("home-schools-all").click();
         expect((await cards.count()) >= 9, `${dev}: ${await cards.count()} cards after Show all`);
         const cut = await cards.evaluateAll((a) => a.filter((x) => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > innerWidth + 1).map((x) => x.dataset.testid));
@@ -1309,6 +1316,56 @@ export async function journeys(env) {
         await c.close();
       }
     } finally { clear(); }
+  });
+
+  await jcheck("home page, one school: its slide with a dark purple cover, an invitation to apply to HSMM and the platform rotate by themselves; the links work; a chosen colour or three schools change that", async () => {
+    const hs = (n, extra = {}) => ({ id: `h${n}`, name: n === 1 ? "Harvest School of Missions and Ministry" : `School ${n}`, slug: n === 1 ? "hsmm" : `school-${n}`, primaryColor: "#141d33", tagline: null, logoUrl: null, isActive: true, ...extra });
+    let list = [hs(1)];
+    const langs = [["iPhone SE", "fr"], ["iPhone 13", "sw"], ["Desktop", "en"], ["iPhone SE", "es"], ["Desktop", "pt"]];
+    for (const [dev, lang] of langs) {
+      list = [hs(1)];
+      const { c, page } = await open(null, "/help", { dev, lang });
+      await page.route(/\/api\/schools(\?.*)?$/, (r) => r.fulfill({ json: list }));
+      await page.goto(BASE + "/", { waitUntil: "load" });
+      // Test browsers ask for reduced motion, which stops the rotation (as it should).
+      await page.waitForTimeout(400);
+      const still = page.getByTestId("schools-slideshow");
+      await still.waitFor({ timeout: 15000 });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.reload({ waitUntil: "load" });
+      const show = page.getByTestId("schools-slideshow");
+      await show.waitFor({ timeout: 15000 });
+      const keys = () => show.locator('[data-testid^="schools-slide-"]').evaluateAll((a) => a.map((x) => x.dataset.testid.replace("schools-slide-", "")).join(","));
+      const active = () => show.locator('[data-testid^="schools-slide-"][aria-hidden="false"]').getAttribute("data-testid");
+      expect((await keys()) === "school-hsmm,apply-hsmm,platform", `${dev}: slides ${await keys()}`);
+      const cover = () => show.getByTestId("schools-slide-school-hsmm").evaluate((e) => getComputedStyle(e.firstElementChild.firstElementChild).backgroundColor);
+      expect((await cover()) === "rgb(59, 26, 102)", `${dev}: cover ${await cover()}`);
+      await page.evaluate(() => { location.hash = "explore"; });
+      const seen = new Set();
+      for (let i = 0; i < 30 && seen.size < 3; i++) {
+        const now = await active();
+        if (!seen.has(now)) {
+          seen.add(now);
+          await page.waitForTimeout(900);
+          await auditPage(page, c, `${now} (${dev}, ${lang})`, { phone: isPhone(dev) });
+          await page.screenshot({ path: path.join(SHOTS, `${now}-${dev.replace(/ /g, "")}-${lang}.png`) });
+        }
+        await page.waitForTimeout(500);
+      }
+      expect(seen.size === 3, `${dev}: only ${[...seen]} came round by themselves`);
+      if (lang === "en" || lang === "fr") {
+        const at = async (key) => { for (let i = 0; i < 4 && (await active()) !== `schools-slide-${key}`; i++) { await show.locator("button").last().click(); await page.waitForTimeout(150); } await page.waitForTimeout(800); };
+        await at("apply-hsmm");
+        await page.getByTestId("home-slide-apply-hsmm").click();
+        await page.waitForURL(/\/hsmm\/apply/, { timeout: 10000 });
+        list = [hs(1, { primaryColor: "#0a7a3c" }), hs(2), hs(3)];
+        await page.goto(BASE + "/", { waitUntil: "load" });
+        await show.waitFor({ timeout: 15000 });
+        expect((await keys()) === "school-hsmm,school-school-2,school-school-3", `${dev}: three schools: ${await keys()}`);
+        expect((await cover()) === "rgb(10, 122, 60)", `${dev}: a chosen colour is ignored: ${await cover()}`);
+      }
+      await c.close();
+    }
   });
 
   await jcheck("Explore schools in the public menu: on the home page and from the help page it lands on the schools, on phones and desktop; the desktop menu fits in every language", async () => {
@@ -1332,6 +1389,13 @@ export async function journeys(env) {
         });
         expect(!m.hits.length && !m.uneven.length && !m.off.length && !m.cut.length, `${lang} ${width}px: ${JSON.stringify(m)}`);
       }
+      await c.close();
+    }
+    // The smallest phone: "Sign in" never prints over the name.
+    for (const lang of ["en", "pt", "fr", "es", "sw"]) {
+      const { c, page } = await open(null, "/", { dev: "iPhone SE", lang });
+      const m = await page.evaluate(() => { const home = document.querySelector('header a[href="/"]').getBoundingClientRect(), sign = document.querySelector('[data-testid="btn-login"]').getBoundingClientRect(), name = document.querySelector('header a[href="/"] [translate="no"]').getBoundingClientRect(); return { over: home.right > sign.left || (name.top < home.bottom && name.right > sign.left), cut: name.top < home.bottom && name.right > home.right + 1 }; });
+      expect(!m.over && !m.cut, `iPhone SE ${lang}: header ${JSON.stringify(m)}`);
       await c.close();
     }
     for (const [dev, lang] of [["iPhone SE", "fr"], ["iPhone 13", "sw"], ["Desktop", "en"]]) {

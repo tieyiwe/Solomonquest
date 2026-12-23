@@ -194,7 +194,17 @@
       "cardSub": "Programs and applications",
       "showAll": "Show all {{count}} schools",
       "emptyTitle": "No schools listed yet",
-      "emptyBody": "Schools that publish a public page will appear here."
+      "emptyBody": "Schools that publish a public page will appear here.",
+      "hsmm": {
+        "title": "Apply to {{school}}",
+        "body": "Train for missions and ministry. Choose a program and send your application online in a few minutes.",
+        "cta": "Apply to HSMM"
+      },
+      "platform": {
+        "eyebrow": "The platform",
+        "title": "Bring your school to SolomonQuest",
+        "body": "Admissions, courses, grades, tuition and family communication in one place, under your school's own name."
+      }
     },
     "faq": {
       "eyebrow": "Questions",

@@ -194,7 +194,17 @@
       "cardSub": "Programas y solicitudes",
       "showAll": "Mostrar las {{count}} escuelas",
       "emptyTitle": "Aún no hay escuelas",
-      "emptyBody": "Las escuelas que publiquen una página pública aparecerán aquí."
+      "emptyBody": "Las escuelas que publiquen una página pública aparecerán aquí.",
+      "hsmm": {
+        "title": "Presente su solicitud a {{school}}",
+        "body": "Fórmese para las misiones y el ministerio. Elija un programa y envíe su solicitud en línea en pocos minutos.",
+        "cta": "Solicitar ingreso a HSMM"
+      },
+      "platform": {
+        "eyebrow": "La plataforma",
+        "title": "Traiga su escuela a SolomonQuest",
+        "body": "Admisiones, cursos, calificaciones, colegiatura y comunicación con las familias en un solo lugar, con el nombre de su escuela."
+      }
     },
     "faq": {
       "eyebrow": "Preguntas",

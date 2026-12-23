@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "wouter";
 import {
   ArrowUpRight,
   BookOpen,
   CalendarCheck,
-  ChevronLeft,
-  ChevronRight,
   Clock3,
   Copy,
   GraduationCap,
@@ -15,7 +13,9 @@ import {
 } from "lucide-react";
 import { BrandTile } from "@/components/brand/BrandMark";
 import { SafeImage, sizedImageUrl } from "@/components/common/SafeImage";
+import { Carousel } from "@/components/public/Carousel";
 import { HeroIllustration } from "@/components/public/HeroIllustration";
+import { coverColor } from "@/lib/schoolCover";
 import { t } from "@/i18n";
 
 /**
@@ -47,19 +47,9 @@ export interface SpotlightSchool {
 /** At most this many school slides; the rest are summed up on one slide. */
 const MAX_SCHOOL_SLIDES = 6;
 const NEW_FOR_DAYS = 60;
-const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-const INTERVAL_MS = 5000; // owner asked for a slightly faster slideshow (was 7 s)
 /** Proper name: never translated. */
-const HSMM_NAME = "Harvest School of Missions and Ministry";
-
-function prefersReducedMotion(): boolean {
-  try {
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  } catch {
-    return false;
-  }
-}
+export const HSMM_NAME = "Harvest School of Missions and Ministry";
 
 /** Shared window frame so the custom slides match the dashboard picture. */
 function Frame({ children, url = "solomonquest.com/your-school" }: { children: ReactNode; url?: string }) {
@@ -229,7 +219,7 @@ function PhoneSlide() {
 }
 
 function SchoolSpotlightSlide({ school }: { school: SpotlightSchool }) {
-  const color = school.primaryColor && HEX.test(school.primaryColor) ? school.primaryColor : "#141d33";
+  const color = coverColor(school);
   const isNew = !!school.createdAt && Date.now() - Date.parse(school.createdAt) < NEW_FOR_DAYS * 86_400_000;
   const initials = school.name
     .split(/\s+/)
@@ -302,7 +292,7 @@ function MoreSchoolsSlide({ schools, more }: { schools: SpotlightSchool[]; more:
             {schools.slice(0, 6).map((s) => (
               <li key={s.id}>
                 <Link href={`/${s.slug}`} className="flex items-center gap-2 rounded-xl border border-hairline bg-paper/60 px-3 py-2.5 text-xs font-medium text-ink hover:bg-ink/[0.03]">
-                  <span className="h-5 w-5 shrink-0 rounded-md" style={{ background: s.primaryColor && HEX.test(s.primaryColor) ? s.primaryColor : "#141d33" }} />
+                  <span className="h-5 w-5 shrink-0 rounded-md" style={{ background: coverColor(s) }} />
                   <span className="truncate">{s.name}</span>
                 </Link>
               </li>
@@ -340,128 +330,5 @@ export function HeroSlideshow({ hsmm, schools = [] }: { hsmm?: HsmmSchool | null
   if (rest.length) {
     slides.push({ key: "more-schools", label: t("public.slides.moreSchools.label"), node: <MoreSchoolsSlide schools={rest} more={rest.length} /> });
   }
-  const count = slides.length;
-  const [index, setIndex] = useState(0);
-  // Why autoplay is paused right now. Kept separate so one can't undo another:
-  // a real mouse hovering, a finger on the slides, or keyboard focus inside.
-  // (Phones report a tap as "mouse enter" with no "mouse leave", and the old
-  // touch handler paused for good, so autoplay never ran again on mobile.)
-  const [hovering, setHovering] = useState(false);
-  const [touching, setTouching] = useState(false);
-  const [keyboardFocus, setKeyboardFocus] = useState(false);
-  const paused = hovering || touching || keyboardFocus;
-  const [reduced] = useState(prefersReducedMotion);
-
-  const go = useCallback((i: number) => setIndex(((i % count) + count) % count), [count]);
-  useEffect(() => {
-    if (index >= count) setIndex(0);
-  }, [index, count]);
-
-  useEffect(() => {
-    if (paused || reduced) return;
-    const id = window.setInterval(() => {
-      if (document.visibilityState === "visible") setIndex((i) => (i + 1) % count);
-    }, INTERVAL_MS);
-    return () => window.clearInterval(id);
-    // index in the deps: choosing a slide (swipe, arrow, dot) restarts the
-    // full interval instead of flipping away right after.
-  }, [paused, reduced, count, index]);
-
-  return (
-    <section
-      className="relative"
-      // No swiping between slides: on phones the page only scrolls up and down
-      // (a fast scroll flick used to flip the slides sideways). The arrows,
-      // dots and autoplay change slides; a finger on it pauses autoplay.
-      aria-roledescription="carousel"
-      aria-label={t("public.slides.label")}
-      onPointerEnter={(e) => {
-        if (e.pointerType === "mouse") setHovering(true);
-      }}
-      onPointerLeave={(e) => {
-        if (e.pointerType === "mouse") setHovering(false);
-      }}
-      onFocusCapture={(e) => {
-        // Only keyboard focus pauses: a tap also focuses the button it hits.
-        const el = e.target as HTMLElement;
-        let visible = false;
-        try {
-          visible = el.matches(":focus-visible");
-        } catch {
-          visible = false;
-        }
-        if (visible) setKeyboardFocus(true);
-      }}
-      onBlurCapture={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setKeyboardFocus(false);
-      }}
-      onTouchStart={() => setTouching(true)}
-      onTouchEnd={() => setTouching(false)}
-      onTouchCancel={() => setTouching(false)}
-      onKeyDown={(e) => {
-        if (e.key === "ArrowRight") go(index + 1);
-        else if (e.key === "ArrowLeft") go(index - 1);
-      }}
-      data-testid="hero-slideshow"
-    >
-      <div className="grid">
-        {slides.map((s, i) => (
-          <div
-            key={s.key}
-            role="group"
-            aria-roledescription="slide"
-            aria-label={t("public.slides.position", { n: i + 1, total: count, name: s.label })}
-            aria-hidden={i !== index}
-            inert={i !== index ? true : undefined}
-            className={`col-start-1 row-start-1 transition-all duration-700 ease-out motion-reduce:transition-none ${
-              i === index ? "visible translate-x-0 opacity-100" : "invisible translate-x-3 opacity-0"
-            }`}
-            data-testid={`hero-slide-${s.key}`}
-          >
-            {s.node}
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-10 flex items-center justify-center gap-1 sm:gap-3">
-        <button
-          type="button"
-          onClick={() => go(index - 1)}
-          aria-label={t("public.slides.previous")}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-hairline text-ink-soft transition-colors hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <div className="flex min-w-0 flex-wrap items-center justify-center sm:gap-x-1" role="group" aria-label={t("public.slides.choose")}>
-          {slides.map((s, i) => (
-            <button
-              key={s.key}
-              type="button"
-              onClick={() => go(i)}
-              aria-label={s.label}
-              aria-current={i === index ? "true" : undefined}
-              className="group flex h-9 w-7 shrink-0 items-center justify-center focus-visible:outline-none"
-            >
-              <span
-                className={`block h-1.5 rounded-full transition-all duration-300 group-focus-visible:ring-2 group-focus-visible:ring-ring ${
-                  i === index ? "w-6 bg-gold-fill" : "w-1.5 bg-ink/25 group-hover:bg-ink/40"
-                }`}
-              />
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={() => go(index + 1)}
-          aria-label={t("public.slides.next")}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-hairline text-ink-soft transition-colors hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <ChevronRight className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </div>
-      <p className="sr-only" aria-live={paused || reduced ? "polite" : "off"}>
-        {t("public.slides.position", { n: index + 1, total: count, name: slides[index].label })}
-      </p>
-    </section>
-  );
+  return <Carousel slides={slides} label={t("public.slides.label")} testId="hero-slideshow" slideTestId="hero-slide" />;
 }

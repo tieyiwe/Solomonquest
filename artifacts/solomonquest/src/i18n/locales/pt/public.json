@@ -194,7 +194,17 @@
       "cardSub": "Programas e candidaturas",
       "showAll": "Mostrar todas as {{count}} escolas",
       "emptyTitle": "Nenhuma escola listada ainda",
-      "emptyBody": "As escolas que publicarem uma página pública aparecerão aqui."
+      "emptyBody": "As escolas que publicarem uma página pública aparecerão aqui.",
+      "hsmm": {
+        "title": "Candidate-se à {{school}}",
+        "body": "Prepare-se para missões e ministério. Escolha um programa e envie sua candidatura online em poucos minutos.",
+        "cta": "Candidatar-se à HSMM"
+      },
+      "platform": {
+        "eyebrow": "A plataforma",
+        "title": "Traga sua escola para o SolomonQuest",
+        "body": "Admissões, cursos, notas, mensalidades e comunicação com as famílias num só lugar, com o nome da sua escola."
+      }
     },
     "faq": {
       "eyebrow": "Perguntas",
