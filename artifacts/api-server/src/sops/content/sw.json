@@ -687,7 +687,7 @@
       "steps": [
         { "action": "Tumia nenosiri refu na la kipekee kwa akaunti yako ya msimamizi, na ulibadilishe kama liliwahi kushirikiwa.", "where": "Wasifu wangu > Badilisha nenosiri" },
         { "action": "Pitia Watumiaji kila muhula: ondoa walioondoka na hakikisha hakuna aliye na jukumu la juu kuliko anavyohitaji.", "where": "Watumiaji" },
-        { "action": "Kagua Ruhusa kwa majukumu: walimu na wafanyakazi wanaona nini kuhusu wanafunzi (mawasiliano, programu, mahudhurio).", "where": "Mipangilio > Ruhusa kwa majukumu" },
+        { "action": "Kagua Ruhusa kwa majukumu: walimu na wafanyakazi wanaona nini kuhusu wanafunzi (mawasiliano, programu, mahudhurio).", "where": "Mipangilio > Ruhusa kwa majukumu", "tip": "Mawasiliano ya wanafunzi yamezimwa hadi uyawashe. Yakiwa yamezimwa, walimu hawaoni barua pepe wala simu za wanafunzi kwenye kadi, orodha za darasa, ripoti au faili zilizopakuliwa." },
         { "action": "Tumia Ona kama kuthibitisha jukumu linaona nini hasa kabla ya kubadilisha ruhusa.", "tip": "Kwa usalama, Ona kama na Hali ya majaribio kamwe hazifungui akaunti ya mmiliki wa shule, wala ya mtu aliye pia katika shule nyingine." },
         { "action": "Pitia Kumbukumbu za ukaguzi kutafuta mialiko, mabadiliko ya majukumu, uwekaji upya wa manenosiri au ufutaji wa watu, programu, kozi, kazi na majaribio usiyoyatarajia.", "where": "Kumbukumbu za ukaguzi" },
         { "action": "Usitume kamwe viungo vya kuingia au manenosiri kwa barua pepe. Tumia Weka upya nenosiri ili kila mtu achague lake.", "warning": "Wafanyakazi hawaombi kamwe nenosiri la mtu. Chukulia maombi kama hayo kuwa ulaghai." }

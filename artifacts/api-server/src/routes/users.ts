@@ -2,12 +2,14 @@ import { describePurgeError } from "../lib/purgeErrors";
 import { Router, type IRouter } from "express";
 import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
+import { seesStudentContact } from "../lib/studentContact";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendPasswordResetEmail } from "../lib/email";
 import { notifyUsers } from "../lib/notifications";
 import { logger } from "../lib/logger";
 import { has, msg, recipientLocale, t, type Locale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
+import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion } from "../lib/ownerRole";
 import { isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { otherSchoolsOf, refuseIfOwnerAccount, schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
@@ -70,9 +72,9 @@ router.get("/users", requireAuth, async (req: AuthenticatedRequest, res): Promis
       }
       own.push(...((rows ?? []) as Record<string, unknown>[]));
     }
-    const numbers = await memberNumbersIn(req.schoolId, ids);
+    const [numbers, contact] = await Promise.all([memberNumbersIn(req.schoolId, ids), seesStudentContact(req)]);
     res.json(own.map((p) => ({
-      ...mapProfile(p, p.email as string | null),
+      ...mapProfile(p, contact ? (p.email as string | null) : null),
       schoolId: req.schoolId,
       role: "student",
       testModeEnabled: false,
@@ -568,13 +570,13 @@ router.get("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): Pr
   // anyone in the school collect the addresses of all its students and
   // parents (ids come from GET /users/search). Staff who list the school's
   // users (GET /users: admins, teachers) still get it.
-  // A teacher: the students of their own courses and their colleagues (the
-  // school's admins, teachers and staff), not every student and parent.
+  // A teacher: their colleagues (the school's admins, teachers and staff) and,
+  // when the school allows it, the students of their own courses.
   let teacherMaySee = false;
   if (!canSeePhone && req.userRole === "teacher" && req.schoolId) {
     const theirRole = roleHere ?? (data.role as string | null);
     try {
-      teacherMaySee = theirRole === "admin" || theirRole === "teacher" || theirRole === "staff" || (theirRole === "student" && (await ownStudentIds(req.userId ?? "", req.schoolId)).includes(id));
+      teacherMaySee = theirRole === "admin" || theirRole === "teacher" || theirRole === "staff" || (theirRole === "student" && (await seesStudentContact(req)) && (await ownStudentIds(req.userId ?? "", req.schoolId)).includes(id));
     } catch {
       tenantLookupFailed(res);
       return;
@@ -678,11 +680,11 @@ router.get("/users/:id/detail", requireAuth, async (req: AuthenticatedRequest, r
       .select("feature, is_enabled")
       .eq("school_id", req.schoolId ?? "")
       .eq("role", "teacher")
-      .in("feature", ["student_contact_info", "student_program_info", "student_attendance"]);
+      .in("feature", ["student_program_info", "student_attendance"]);
 
     const map = new Map((perms ?? []).map((p) => [p.feature, p.is_enabled]));
     allowedFields = {
-      contact: map.get("student_contact_info") === true,
+      contact: await seesStudentContact(req),
       program: map.get("student_program_info") === true,
       attendance: map.get("student_attendance") === true,
     };
@@ -1008,6 +1010,11 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
     try {
       changedFrom = await setMemberRole(id, req.schoolId!, role);
     } catch (err) {
+      // Became the owner a moment ago (a transfer accepted just now).
+      if (becameOwner(err)) {
+        res.status(403).json({ error: "The school owner's role can't be changed. The owner can transfer ownership first.", code: "owner_role" });
+        return;
+      }
       req.log?.warn?.({ err: (err as Error).message }, "role change failed");
       res.status(500).json({ error: "Could not change the role. Nothing was changed." });
       return;
@@ -1041,14 +1048,19 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
   // is working in. A school role goes through the same one-step change, named
   // for that school, so a switch at the same moment can't move it elsewhere.
   const { data: before } = await supabaseAdmin.from("profiles").select("role, school_id").eq("id", id).maybeSingle();
+  if (await refuseOwnerDemotion(res, id, role, (before?.school_id as string | null) ?? null)) return;
   if (before?.school_id && isMembershipRole(role) && isMembershipRole(before.role)) {
     try {
-      const was = await setMemberRole(id, before.school_id as string, role, { allowOwner: true });
+      const was = await setMemberRole(id, before.school_id as string, role);
       if (was === null) {
         res.status(409).json({ error: "This person changed school just now. Reload and try again." });
         return;
       }
-    } catch {
+    } catch (err) {
+      if (becameOwner(err)) {
+        res.status(409).json(OWNS_SCHOOL);
+        return;
+      }
       res.status(500).json({ error: "Could not change the role. Nothing was changed." });
       return;
     }

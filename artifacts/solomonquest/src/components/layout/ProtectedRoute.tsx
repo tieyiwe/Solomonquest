@@ -5,6 +5,7 @@ import { Loader2, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { safeRedirectPath } from "@/lib/roleHome";
+import { NoSchoolHome } from "@/pages/onboarding/NoSchoolHome";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -37,6 +38,14 @@ export function ProtectedRoute({
     return () => clearTimeout(timer);
   }, [switchPending]);
 
+  // Signed in but in no school (never joined one, or removed from it): the
+  // dashboard home would be an empty page. NoSchoolHome says what they can do.
+  // Parents keep their own page, and records pages (transcript) still open.
+  const noSchoolHome =
+    !!user && !user.schoolId && !switchPending &&
+    user.role !== "super_admin" && user.role !== "platform_supervisor" && user.role !== "parent" &&
+    /^\/dashboard\/(admin|teacher|student)\/?$/.test(location);
+
   // No signal: wait here and pick up again by itself when it is back.
   useEffect(() => {
     if (!waitingForNetwork) return;
@@ -46,7 +55,7 @@ export function ProtectedRoute({
   }, [waitingForNetwork]);
 
   useEffect(() => {
-    if (switchPending || waitingForNetwork) return;
+    if (switchPending || waitingForNetwork || noSchoolHome) return;
     if (!isLoading && !user) {
       // Back to this page after signing in: a link from an e-mail (a grade,
       // a message, a receipt) opened while signed out used to land on the
@@ -73,7 +82,7 @@ export function ProtectedRoute({
         setLocation("/");
       }
     }
-  }, [user, isLoading, allowedRoles, setLocation, superWithoutSchool, switchPending, waitingForNetwork]);
+  }, [user, isLoading, allowedRoles, setLocation, superWithoutSchool, switchPending, waitingForNetwork, noSchoolHome]);
 
   if (waitingForNetwork && !user) {
     return (
@@ -95,6 +104,8 @@ export function ProtectedRoute({
       </div>
     );
   }
+
+  if (noSchoolHome) return <NoSchoolHome />;
 
   if (!user || superWithoutSchool || (allowedRoles && !allowedRoles.includes(user.role || ""))) {
     return null; // Will redirect in useEffect

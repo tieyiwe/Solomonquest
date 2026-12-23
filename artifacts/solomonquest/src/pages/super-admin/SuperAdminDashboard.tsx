@@ -999,6 +999,11 @@ export default function SuperAdminDashboard() {
         method: "PATCH",
         body: JSON.stringify({ role: changeRoleUser.role }),
       });
+      if (res.status === 409 && ((await res.clone().json().catch(() => ({}))) as { code?: string }).code === "owns_school") {
+        toast.error(t("superAdmin.ownerRoleKept", { name: changeRoleUser.user.name }), { duration: 10000 });
+        setChangeRoleUser(null);
+        return;
+      }
       if (!res.ok) throw new Error();
       toast.success(t("superAdmin.roleUpdated"));
       setChangeRoleUser(null);

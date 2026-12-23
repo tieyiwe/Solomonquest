@@ -8,6 +8,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
+import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion } from "../lib/ownerRole";
 import { isMembershipRole, memberIdsWithRole, schoolHeadcount, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
@@ -757,27 +758,10 @@ router.patch(
         return;
       }
 
-      // A supervisor never takes a live school's owner off admin: ownership
-      // is handed over first (routes/ownership-transfer.ts), or a
-      // super admin decides. A demoted owner is left owning the school as a
-      // student or teacher, with no admin page to hand it over from.
-      if (bySupervisor && role !== "admin" && profile.school_id) {
-        const { data: owned, error: ownedErr } = await supabaseAdmin
-          .from("schools")
-          .select("id, name")
-          .eq("id", profile.school_id)
-          .eq("owner_id", id)
-          .is("deleted_at", null);
-        if (ownedErr) throw ownedErr;
-        if ((owned ?? []).length > 0) {
-          res.status(409).json({
-            code: "owns_school",
-            error: "This person owns the school. Ownership is transferred first, or a super admin changes their role.",
-            schools: (owned ?? []).map((s) => ({ id: s.id, name: s.name })),
-          });
-          return;
-        }
-      }
+      // A live school's owner is never taken off admin from here, by a
+      // supervisor or a super admin (lib/ownerRole.ts): ownership is handed
+      // over first, or moved with the recorded override.
+      if (await refuseOwnerDemotion(res, id, role, (profile.school_id as string | null) ?? null)) return;
 
       // A school role for someone who has one: changed in the school they
       // are working in, named, in one step (sq_set_member_role). The profile's
@@ -786,8 +770,12 @@ router.patch(
       if (profile.school_id && isMembershipRole(role) && isMembershipRole(profile.role)) {
         let was: string | null;
         try {
-          was = await setMemberRole(id, profile.school_id as string, role, { allowOwner: !bySupervisor });
+          was = await setMemberRole(id, profile.school_id as string, role);
         } catch (err) {
+          if (becameOwner(err)) {
+            res.status(409).json(OWNS_SCHOOL);
+            return;
+          }
           logger.error({ err: (err as Error).message, userId: id }, "[super-admin] role change failed");
           res.status(500).json({ error: "Could not change the role. Nothing was changed." });
           return;

@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import { teacherOfRecordLink } from "../lib/staffLinks";
 import { supabaseAdmin } from "../lib/supabase";
+import { seesStudentContact } from "../lib/studentContact";
 import { formatDateTimeUtcL, msg, recipientLocales, t, type Locale } from "../i18n";
 import { dispatchNotifications } from "../lib/notifyAudience";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -709,6 +710,7 @@ router.get("/courses/:id/students", requireAuth, async (req: AuthenticatedReques
     return;
   }
 
+  const contact = !isEnrolledStudent && (await seesStudentContact(req));
   const withEmails = (profiles ?? []).map((p: Record<string, unknown>) => ({
     id: p.id,
     schoolId: p.school_id,
@@ -717,8 +719,8 @@ router.get("/courses/:id/students", requireAuth, async (req: AuthenticatedReques
     lastName: p.last_name,
     avatarUrl: p.avatar_url,
     bio: p.bio,
-    // Classmates see names only; contact details are for staff.
-    email: isEnrolledStudent ? null : (p.email as string | null) ?? null,
+    // Classmates see names only; contact details are for staff (a teacher: when the school allows it).
+    email: !contact ? null : (p.email as string | null) ?? null,
   }));
 
   res.json(withEmails);

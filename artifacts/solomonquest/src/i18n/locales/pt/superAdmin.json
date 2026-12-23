@@ -640,5 +640,6 @@
     "suspended": "suspensa",
     "noSchools": "Ainda não há escolas.",
     "growthHeading": "Crescimento da plataforma"
-  }
+  },
+  "ownerRoleKept": "{{name}} é proprietário(a) da escola, então a função não pode ser alterada aqui. Transfira a propriedade primeiro (Escolas, depois Propriedade e código de transferência)."
 }

@@ -1651,7 +1651,7 @@
       "sops": "Las guías paso a paso de la escuela para el trabajo del personal.",
       "terms": "Gestionar los periodos y el horario de los cursos.",
       "applications": "El estado de sus propias solicitudes en esta escuela (solicitar siempre está permitido).",
-      "student_contact_info": "Correo y teléfono de los estudiantes en su ficha.",
+      "student_contact_info": "Correo y teléfono de los estudiantes, en todo lugar donde los profesores ven estudiantes: fichas, listas de clase, informes y exportaciones.",
       "student_program_info": "Programa y cursos de los estudiantes en su ficha.",
       "student_attendance": "Asistencia de los estudiantes en su ficha."
     },

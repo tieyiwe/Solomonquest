@@ -121,7 +121,9 @@ function exportCSV(
   submissionMap: Record<string, Record<string, { grade: number | null }>>,
   courseAverages: Map<string, number | null>
 ) {
-  const headers = [t("common.roles.student"), t("teacher.gradebook.email"), ...assignments.map((a) => a.title), t("teacher.gradebook.averagePct")];
+  // The school decides whether teachers see students' e-mail addresses: no empty column then.
+  const withEmail = students.some((s) => s.email);
+  const headers = [t("common.roles.student"), ...(withEmail ? [t("teacher.gradebook.email")] : []), ...assignments.map((a) => a.title), t("teacher.gradebook.averagePct")];
   const rows = students.map((s) => {
     const grades = assignments.map((a) => submissionMap[s.id]?.[a.id]?.grade ?? null);
     const avg = courseAverages.has(s.id)
@@ -129,7 +131,7 @@ function exportCSV(
       : calcAverage(grades, assignments.map((a) => a.pointsPossible ?? null));
     return [
       `${s.firstName || ""} ${s.lastName || ""}`.trim(),
-      s.email || "",
+      ...(withEmail ? [s.email || ""] : []),
       ...grades.map((g, i) => {
         const max = assignments[i].pointsPossible;
         if (g == null) return "";

@@ -687,7 +687,7 @@
       "steps": [
         { "action": "Use uma senha longa e exclusiva na conta de administrador e troque-a se ela já foi compartilhada.", "where": "Meu perfil > Alterar senha" },
         { "action": "Revise Usuários uma vez por período: remova quem saiu e confira se ninguém tem função acima do necessário.", "where": "Usuários" },
-        { "action": "Confira Permissões por função: o que professores e funcionários podem ver dos alunos (contato, programa, frequência).", "where": "Configurações > Permissões por função" },
+        { "action": "Confira Permissões por função: o que professores e funcionários podem ver dos alunos (contato, programa, frequência).", "where": "Configurações > Permissões por função", "tip": "O contato dos alunos fica desligado até você ligar. Enquanto está desligado, os professores não veem e-mail nem telefone de alunos em fichas, listas de turma, relatórios ou arquivos baixados." },
         { "action": "Use Ver como para confirmar o que uma função realmente vê antes de mudar uma permissão.", "tip": "Por segurança, Ver como e o Modo de teste nunca abrem a conta do dono da escola, nem a de quem também pertence a outra escola." },
         { "action": "Dê uma olhada no Registro de auditoria em busca de convites, mudanças de função, redefinições de senha ou exclusões de pessoas, programas, cursos, tarefas e questionários inesperados.", "where": "Registro de auditoria" },
         { "action": "Nunca mande links de acesso ou senhas por e-mail. Use Redefinir senha para que cada pessoa escolha a sua.", "warning": "A equipe nunca pede a senha de ninguém. Trate pedidos assim como golpe." }

@@ -202,11 +202,13 @@ export default function AtRiskStudents() {
   const countByRule = (rule: RiskRule) => (data?.students ?? []).filter((s) => s.flags.some((f) => f.rule === rule)).length;
 
   const exportCsv = () => {
+    // Teachers whose school hides students' e-mail addresses: no empty column.
+    const withEmail = students.some((s) => s.email);
     downloadCsv(t("reports.atRisk.csvFilename"), [
-      ["csvStudent", "csvEmail", "csvFlags", "csvAverage", "csvAttendance", "csvMissing", "csvLate", "csvLastLogin"].map((k) => t(`reports.atRisk.${k}`)),
+      ["csvStudent", ...(withEmail ? ["csvEmail"] : []), "csvFlags", "csvAverage", "csvAttendance", "csvMissing", "csvLate", "csvLastLogin"].map((k) => t(`reports.atRisk.${k}`)),
       ...students.map((s) => [
         s.name,
-        s.email,
+        ...(withEmail ? [s.email] : []),
         s.flags.map((f) => riskFlagLabel(f)).join("; "),
         s.averageGrade,
         s.attendancePercent,

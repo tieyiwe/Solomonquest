@@ -141,7 +141,7 @@ await check("demotion: a teacher made a student or staff member is taken off thi
   expect(teacherOf("cA") === "tA", "a promoted teacher lost their course");
 });
 
-await check("demotion: a supervisor can't take a live school's owner off admin (ownership moves first, or a super admin decides)", async () => {
+await check("demotion: a supervisor can't take a live school's owner off admin (ownership moves first)", async () => {
   const r = await call("PATCH", "/super-admin/users/adminA/role", "sup", { role: "student" });
   expect(r.status === 409 && r.json?.code === "owns_school" && r.json.schools?.[0]?.name === "Alpha", `a supervisor demoted the owner: ${show(r)}`);
   expect(profile("adminA").startsWith("admin|") && ownerOf("sA") === "adminA", `owner's role: ${profile("adminA")}`);
@@ -155,8 +155,20 @@ await check("demotion: a supervisor can't take a live school's owner off admin (
   sql(`select public.override_ownership_transfer('${u("sA")}', '${u("adminA2")}', '${u("super")}')`);
   expect(ownerOf("sA") === "adminA2", "ownership moved");
   ok(await call("PATCH", "/super-admin/users/adminA/role", "sup", { role: "teacher" }), "demote the previous owner");
-  // A super admin still can (rc F9 keeps that control).
-  ok(await call("PATCH", "/super-admin/users/adminA2/role", "super", { role: "teacher" }), "super admin on the owner");
+});
+
+await check("demotion: not even a super admin takes a live school's owner off admin (console and Users route, any role that isn't admin, supervisor included); the recorded override moves ownership first", async () => {
+  for (const [path, role] of [["/super-admin/users/adminA/role", "teacher"], ["/super-admin/users/adminA/role", "student"], ["/super-admin/users/adminA/role", "platform_supervisor"], ["/users/adminA/role", "teacher"], ["/users/adminA/role", "staff"]]) {
+    const r = await call("PATCH", path, "super", { role });
+    expect(r.status === 409 && r.json?.code === "owns_school" && r.json.schools?.[0]?.name === "Alpha", `${path} -> ${role}: ${show(r)}`);
+  }
+  expect(profile("adminA").startsWith("admin|") && ownerOf("sA") === "adminA", `owner's role: ${profile("adminA")}`);
+  expect(sql(`select role from school_memberships where user_id = '${u("adminA")}' and school_id = '${u("sA")}'`).trim() === "admin", "their membership changed");
+  // Another admin of the school isn't held back, nor the owner once ownership has moved.
+  ok(await call("PATCH", "/super-admin/users/adminA2/role", "super", { role: "teacher" }), "an admin who isn't the owner");
+  ok(await call("PATCH", "/super-admin/users/adminA2/role", "super", { role: "admin" }), "back to admin");
+  sql(`select public.override_ownership_transfer('${u("sA")}', '${u("adminA2")}', '${u("super")}')`);
+  ok(await call("PATCH", "/super-admin/users/adminA/role", "super", { role: "teacher" }), "the previous owner");
 });
 
 await check("a parent account is never given another role (single and bulk, working here or elsewhere)", async () => {

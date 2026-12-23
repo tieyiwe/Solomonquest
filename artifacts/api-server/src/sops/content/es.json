@@ -687,7 +687,7 @@
       "steps": [
         { "action": "Usa una contraseña larga y única en tu cuenta de administrador y cámbiala si alguna vez la compartiste.", "where": "Mi perfil > Cambiar contraseña" },
         { "action": "Revisa Usuarios una vez por periodo: elimina a quienes se fueron y comprueba que nadie tenga un rol mayor del necesario.", "where": "Usuarios" },
-        { "action": "Revisa Permisos por rol: lo que docentes y personal pueden ver de los estudiantes (contacto, programa, asistencia).", "where": "Configuración > Permisos por rol" },
+        { "action": "Revisa Permisos por rol: lo que docentes y personal pueden ver de los estudiantes (contacto, programa, asistencia).", "where": "Configuración > Permisos por rol", "tip": "El contacto de los estudiantes está apagado hasta que lo enciendas. Mientras está apagado, los docentes no ven correos ni teléfonos de estudiantes en fichas, listas de clase, informes ni archivos descargados." },
         { "action": "Usa Ver como para confirmar lo que realmente ve un rol antes de cambiar un permiso.", "tip": "Por seguridad, Ver como y el Modo de prueba nunca abren la cuenta del propietario de la escuela, ni la de quien también pertenece a otra escuela." },
         { "action": "Revisa el Registro de auditoría en busca de invitaciones, cambios de rol, restablecimientos de contraseña o eliminaciones de personas, programas, cursos, tareas y cuestionarios inesperados.", "where": "Registro de auditoría" },
         { "action": "Nunca envíes enlaces de acceso ni contraseñas por correo. Usa Restablecer contraseña para que cada persona elija la suya.", "warning": "El personal nunca pide la contraseña de nadie. Trata esos pedidos como intentos de fraude." }

@@ -1993,7 +1993,7 @@
   "Console → All Users / Audit Log": "Console → Todos os usuários / Registro de auditoria",
   "Filter by role and school, or search by name or email.": "Filtre por perfil e escola, ou pesquise por nome ou e-mail.",
   "Change a role": "Mude um perfil",
-  "Pick a new role and confirm in Confirm Role Change. Use with care: roles control what people can see.": "Escolha o novo perfil e confirme em Confirmar mudança de perfil. Cuidado: os perfis controlam o que as pessoas podem ver.",
+  "Pick a new role and confirm in Confirm Role Change. Use with care: roles control what people can see. A school's owner stays its admin: move the ownership first (Schools, then Ownership and transfer code).": "Escolha o novo perfil e confirme em Confirmar mudança de perfil. Cuidado: os perfis controlam o que as pessoas podem ver. O proprietário de uma escola continua administrador dela: transfira a propriedade primeiro (Escolas, depois Propriedade e código de transferência).",
   "Platform actions such as school_created, role_changed and user_deleted are logged with actor and timestamp. Use Apply Filters to narrow down.": "Ações da plataforma como school_created, role_changed e user_deleted ficam registradas com autor e horário. Use Aplicar filtros para refinar.",
   "users": "usuários",
   "role change": "mudança de perfil",

@@ -640,5 +640,6 @@
     "suspended": "suspendue",
     "noSchools": "Aucune école pour l'instant.",
     "growthHeading": "Croissance de la plateforme"
-  }
+  },
+  "ownerRoleKept": "{{name}} est propriétaire de l'école : son rôle ne peut pas être modifié ici. Transférez d'abord la propriété (Écoles, puis Propriété et code de transfert)."
 }

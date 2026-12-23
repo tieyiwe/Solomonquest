@@ -1103,4 +1103,59 @@ export async function journeys(env) {
       await c.close();
     }
   });
+
+  await jcheck("no school yet: instead of an empty dashboard, Join a school and Create a school lead somewhere; a request being reviewed and applications are shown; someone removed from their school gets the same page; members and parents keep their dashboards", async () => {
+    const at = (page) => new URL(page.url()).pathname;
+    for (const [dev, lang] of [["iPhone SE", "fr"], ["iPhone 13", "en"], ["iPhone SE", "sw"], ["iPhone SE", "pt"], ["Desktop", "es"]]) {
+      const { c, page } = await open("orphan", "/dashboard/student", { dev, lang });
+      await page.getByTestId("no-school-home").waitFor({ timeout: 15000 });
+      await page.getByTestId("no-school-create").waitFor({ timeout: 10000 });
+      await auditPage(page, c, `no school (${dev}, ${lang})`, { phone: isPhone(dev) });
+      if (lang === "en" || lang === "es") await page.screenshot({ path: path.join(SHOTS, `no-school-${lang}.png`), fullPage: true });
+      if (lang === "en") {
+        await tap(page.getByTestId("no-school-join"), "Join a school");
+        await page.waitForFunction(() => location.pathname === "/onboarding/join", null, { timeout: 10000 });
+        await page.goBack();
+        await tap(page.getByTestId("no-school-create"), "Create a school");
+        await page.waitForFunction(() => location.pathname === "/onboarding/setup", null, { timeout: 10000 });
+      }
+      await c.close();
+    }
+    // A request on its way and an application.
+    sql(`insert into school_creation_requests (requester_id, requester_name, requester_email, suggested_school_name, status) values ('${u("orphan")}', 'Orla Noschool', 'orphan@x.test', 'Orla Academy', 'pending');
+         insert into student_applications (school_id, applicant_id, status) values ('${u("sA")}', '${u("orphan")}', 'pending')`);
+    {
+      const { c, page } = await open("orphan", "/dashboard/student", { dev: "iPhone 13" });
+      await page.getByTestId("no-school-request-pending").waitFor({ timeout: 15000 });
+      expect(/Orla Academy/.test(await page.getByTestId("no-school-request-pending").innerText()), "the request's school isn't named");
+      expect((await page.getByTestId("no-school-create").count()) === 0, "a second request is offered while one is reviewed");
+      expect(/Alpha/.test(await page.getByTestId("no-school-applications").innerText()), "the application doesn't name its school");
+      await auditPage(page, c, "no school, request and application", { phone: true });
+      await page.screenshot({ path: path.join(SHOTS, "no-school-request.png"), fullPage: true });
+      await tap(page.getByTestId("no-school-sign-out"), "Sign out");
+      await page.waitForFunction(() => location.pathname.startsWith("/auth/login"), null, { timeout: 15000 });
+      await c.close();
+    }
+    // Their school was approved once, and they have left it since: no stale card, and Create a school opens the form.
+    sql(`update school_creation_requests set status = 'approved' where requester_id = '${u("orphan")}'`);
+    {
+      const { c, page } = await open("orphan", "/dashboard/student", { dev: "iPhone 13" });
+      await tap(page.getByTestId("no-school-create"), "Create a school again");
+      await page.locator('input[name="suggestedSchoolName"]').waitFor({ timeout: 10000 }).catch(() => { throw new Error("Create a school didn't open the form for someone whose earlier school was approved"); });
+      await c.close();
+    }
+    // A teacher removed from their only school; roles whose dashboards are elsewhere end up here too.
+    for (const [role, home] of [["teacher", "/dashboard/teacher"], ["admin", "/dashboard/admin"], ["staff", "/dashboard/student"]]) {
+      sql(`update profiles set role = '${role}', school_id = null where id = '${u("orphan")}'`);
+      const { c, page } = await open("orphan", home, { dev: "iPhone 13" });
+      await page.getByTestId("no-school-home").waitFor({ timeout: 15000 }).catch(() => { throw new Error(`${role} with no school: no page on ${at(page)}`); });
+      await c.close();
+    }
+    for (const [who, home] of [["sA1", "/dashboard/student"], ["own", "/dashboard/admin"]]) {
+      const { c, page } = await open(who, home, { dev: "iPhone 13" });
+      await settle(page, 1000);
+      expect((await page.getByTestId("no-school-home").count()) === 0 && at(page) === home, `${who}, a member, is on ${at(page)}`);
+      await c.close();
+    }
+  });
 }

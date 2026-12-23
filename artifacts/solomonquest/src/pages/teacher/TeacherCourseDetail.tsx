@@ -705,7 +705,7 @@ export default function TeacherCourseDetail() {
                               <p className="font-medium text-sm">
                                 {student.firstName} {student.lastName}
                               </p>
-                              <p className="text-xs text-muted-foreground">{student.email}</p>
+                              {student.email && <p className="text-xs text-muted-foreground">{student.email}</p>}
                             </div>
                           </div>
                           <div className="flex items-center gap-3">

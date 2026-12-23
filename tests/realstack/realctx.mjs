@@ -46,8 +46,14 @@ export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name
     afterSeed?.();
   }
   let ipSeq = 1;
+  // Past 3000 calls a minute from one address the API answers 429, and a sweep
+  // that skips refusals would pass having checked nothing: a new address every
+  // 1000 calls (and per check, below). What is still refused is printed.
+  let fromThisIp = 0;
+  const refused = new Map();
   const serverErrors = [];
   async function call(method, p, user, body, extraHeaders = {}) {
+    if (++fromThisIp > 1000) { fromThisIp = 1; ipSeq++; }
     const isForm = typeof FormData !== "undefined" && body instanceof FormData;
     const headers = { "X-Forwarded-For": `10.9.${Math.floor(ipSeq / 250)}.${ipSeq % 250}`, ...extraHeaders };
     if (user) {
@@ -62,21 +68,24 @@ export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name
     try { json = fromDb(JSON.parse(text)); } catch {}
     // fire-and-forget side effects (notifications, audit log) land a few ms after the response
     if (method !== "GET") await new Promise((res) => setTimeout(res, Number(process.env.POST_SETTLE_MS ?? 80)));
+    if (r.status === 429) refused.set(`${method} ${p.split("?")[0]}`, (refused.get(`${method} ${p.split("?")[0]}`) ?? 0) + 1);
     if (r.status >= 500) serverErrors.push(`${method} ${p} -> ${r.status} ${text.slice(0, 200)}`);
     return { status: r.status, json, text: fromDb(text), headers: r.headers };
   }
   async function callText(method, p, user) { const r = await call(method, p, user); return { status: r.status, text: r.text, type: r.headers.get("content-type") }; }
   const settle = (ms = 250) => new Promise((r) => setTimeout(r, ms));
   const results = [];
+  const tooMany = () => { const n = [...refused.values()].reduce((a, b) => a + b, 0); return n ? `  [429 x${n}: ${[...refused.keys()].slice(0, 4).join(", ")}]` : ""; };
   async function check(nm, fn) {
     if (filter && !nm.includes(filter)) return;
     try { seed(); } catch (e) { results.push(["FAIL", `${nm}: SEED ERROR ${e.message}`]); return; }
-    ipSeq++;
+    ipSeq++; fromThisIp = 0;
+    refused.clear();
     serverErrors.length = 0;
     try {
       await fn();
       await settle();
-      results.push(["ok  ", nm + (serverErrors.length ? `  [5xx seen: ${serverErrors.join(" | ")}]` : "")]);
+      results.push(["ok  ", nm + (serverErrors.length ? `  [5xx seen: ${serverErrors.join(" | ")}]` : "") + tooMany()]);
     } catch (e) {
       results.push(["FAIL", `${nm}: ${e.message}${serverErrors.length ? `  [5xx: ${serverErrors.join(" | ")}]` : ""}`]);
     }

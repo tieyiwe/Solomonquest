@@ -640,5 +640,6 @@
     "suspended": "imesimamishwa",
     "noSchools": "Bado hakuna shule.",
     "growthHeading": "Ukuaji wa jukwaa"
-  }
+  },
+  "ownerRoleKept": "{{name}} anamiliki shule, kwa hiyo jukumu lake haliwezi kubadilishwa hapa. Hamisha umiliki kwanza (Shule, kisha Umiliki na msimbo wa uhamisho)."
 }

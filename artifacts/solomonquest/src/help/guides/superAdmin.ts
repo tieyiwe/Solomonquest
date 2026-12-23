@@ -179,7 +179,7 @@ export const superAdminGuides: Guide[] = [
     keywords: ["users", "role change", "suspend", "audit", "platform users"],
     steps: [
       { title: "All Users", text: "Filter by role and school, or search by name or email." },
-      { title: "Change a role", text: "Pick a new role and confirm in Confirm Role Change. Use with care: roles control what people can see." },
+      { title: "Change a role", text: "Pick a new role and confirm in Confirm Role Change. Use with care: roles control what people can see. A school's owner stays its admin: move the ownership first (Schools, then Ownership and transfer code)." },
       { title: "Audit Log", text: "Platform actions such as school_created, role_changed and user_deleted are logged with actor and timestamp. Use Apply Filters to narrow down." },
     ],
   },

@@ -1651,7 +1651,7 @@
       "sops": "The school's step-by-step guides for staff work.",
       "terms": "Managing terms and the course schedule.",
       "applications": "Their own applications' status in this school (applying is always allowed).",
-      "student_contact_info": "Students' e-mail and phone on the student card.",
+      "student_contact_info": "Students' e-mail and phone, everywhere teachers see students: cards, class lists, reports and exports.",
       "student_program_info": "Students' program and courses on the student card.",
       "student_attendance": "Students' attendance record on the student card."
     },

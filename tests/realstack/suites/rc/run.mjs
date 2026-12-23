@@ -195,7 +195,10 @@ await check("F9 role change: another admin can't demote the school owner", async
   expect(peer.status === 200, "control: the owner can change another admin " + show(peer));
   db.profiles.push({ id: "super", role: "super_admin", school_id: null, email: "super@x.test", first_name: "Sue", last_name: "Per" });
   const sa = await call("PATCH", "/super-admin/users/ownerA/role", "super", { role: "teacher" });
-  expect(sa.status === 200, "control: a super admin still can " + show(sa));
+  expect(sa.status === 409 && sa.json?.code === "owns_school", "a super admin demoted the owner: " + show(sa));
+  // Once the school is someone else's, the same change goes through.
+  sql(`update schools set owner_id = null where id = '${u("sA")}'`);
+  expect((await call("PATCH", "/super-admin/users/ownerA/role", "super", { role: "teacher" })).status === 200, "control: not the owner any more");
 });
 
 // ── F10 ──────────────────────────────────────────────────────────────────────

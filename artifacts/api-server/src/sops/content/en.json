@@ -890,7 +890,7 @@
       "steps": [
         { "action": "Use a long, unique password for your admin account and change it if it was ever shared.", "where": "My Profile > Change Password", "link": "/profile" },
         { "action": "Review Users once a term: remove people who left and check nobody has a higher role than they need.", "where": "Users", "link": "/dashboard/admin/users" },
-        { "action": "Check Role Permissions: what teachers and staff can see about students (contact info, program, attendance).", "where": "Settings > Role Permissions", "link": "/dashboard/admin/settings" },
+        { "action": "Check Role Permissions: what teachers and staff can see about students (contact info, program, attendance).", "where": "Settings > Role Permissions", "link": "/dashboard/admin/settings", "tip": "Student Contact Info is off until you turn it on. While it's off, teachers see no student e-mail or phone in cards, class lists, reports or downloaded files." },
         { "action": "Use View As to confirm what a role really sees before changing a permission.", "tip": "For safety, View As and Test Mode never open the school owner's account, or the account of someone who also belongs to another school." },
         { "action": "Skim the Audit Log for unexpected invitations, role changes, password resets or deletions of people, programs, courses, assignments and quizzes.", "where": "Audit Log", "link": "/dashboard/admin/audit-log" },
         { "action": "Never share sign-in links or passwords by email. Use Reset Password so people choose their own.", "warning": "Staff never ask for someone's password. Treat such requests as phishing." }

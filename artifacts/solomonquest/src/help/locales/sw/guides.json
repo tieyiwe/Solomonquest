@@ -1993,7 +1993,7 @@
   "Console → All Users / Audit Log": "Dashibodi → Watumiaji wote / Kumbukumbu za ukaguzi",
   "Filter by role and school, or search by name or email.": "Chuja kwa jukumu na shule, au tafuta kwa jina au barua pepe.",
   "Change a role": "Badilisha jukumu",
-  "Pick a new role and confirm in Confirm Role Change. Use with care: roles control what people can see.": "Chagua jukumu jipya na uthibitishe kwenye Thibitisha kubadilisha jukumu. Tumia kwa uangalifu: majukumu yanadhibiti watu wanaona nini.",
+  "Pick a new role and confirm in Confirm Role Change. Use with care: roles control what people can see. A school's owner stays its admin: move the ownership first (Schools, then Ownership and transfer code).": "Chagua jukumu jipya na uthibitishe kwenye Thibitisha kubadilisha jukumu. Tumia kwa uangalifu: majukumu yanadhibiti watu wanaona nini. Mmiliki wa shule anabaki kuwa msimamizi wake: hamisha umiliki kwanza (Shule, kisha Umiliki na msimbo wa uhamisho).",
   "Platform actions such as school_created, role_changed and user_deleted are logged with actor and timestamp. Use Apply Filters to narrow down.": "Vitendo vya jukwaa kama school_created, role_changed na user_deleted vinarekodiwa pamoja na mtendaji na muda. Tumia Tumia vichujio kupunguza.",
   "users": "watumiaji",
   "role change": "kubadilisha jukumu",

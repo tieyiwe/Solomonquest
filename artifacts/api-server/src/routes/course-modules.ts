@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { featuresFor } from "../lib/roleFeatures";
 import { supabaseAdmin } from "../lib/supabase";
+import { seesStudentContact } from "../lib/studentContact";
 import { checkNewVideoLink } from "../lib/videoLinks";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { maybeIssueCertificate } from "../lib/certificates";
@@ -842,9 +843,10 @@ router.get("/courses/:courseId/progress", requireAuth, async (req: Authenticated
       res.json({ courseId, students: [] });
       return;
     }
-    const [{ data: profiles }, progressById] = await Promise.all([
+    const [{ data: profiles }, progressById, contact] = await Promise.all([
       supabaseAdmin.from("profiles").select("id, first_name, last_name, email, avatar_url, role").in("id", studentIds),
       getCourseProgressForStudents(courseId, studentIds),
+      seesStudentContact(req),
     ]);
     const students = (profiles ?? [])
       .map((p) => {
@@ -853,7 +855,7 @@ router.get("/courses/:courseId/progress", requireAuth, async (req: Authenticated
           studentId: p.id,
           firstName: p.first_name ?? null,
           lastName: p.last_name ?? null,
-          email: (p.email as string | null) ?? null,
+          email: contact ? (p.email as string | null) ?? null : null,
           avatarUrl: p.avatar_url ?? null,
           ...prog,
         };

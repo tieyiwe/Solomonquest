@@ -146,11 +146,11 @@ export async function setActiveSchool(userId: string, schoolId: string, role: Me
  * in a school they have no say in. Returns the role they had there before
  * ("" when none was recorded), or null when they are not a member of that
  * school (nothing changed). Throws when the write failed, or when they own
- * the school and would stop being its admin (allowOwner: a super admin's call).
+ * the school and would stop being its admin ("owns_school", lib/ownerRole.ts).
  */
-export async function setMemberRole(userId: string, schoolId: string, role: MembershipRole, opts: { allowOwner?: boolean } = {}): Promise<string | null> {
+export async function setMemberRole(userId: string, schoolId: string, role: MembershipRole): Promise<string | null> {
   if (!userId || !schoolId || !isMembershipRole(role)) return null;
-  const args = { p_user: userId, p_school: schoolId, p_role: role, p_allow_owner: opts.allowOwner === true };
+  const args = { p_user: userId, p_school: schoolId, p_role: role };
   let { data, error } = await supabaseAdmin.rpc("sq_set_member_role", args);
   if (crossed(error)) ({ data, error } = await supabaseAdmin.rpc("sq_set_member_role", args));
   if (error && missingFunction(error, "sq_set_member_role")) {

@@ -1651,7 +1651,7 @@
       "sops": "Les guides pas à pas de l'école pour le travail du personnel.",
       "terms": "Gérer les trimestres et le planning des cours.",
       "applications": "Le suivi de leurs propres candidatures dans cette école (postuler reste toujours possible).",
-      "student_contact_info": "E-mail et téléphone des élèves sur leur fiche.",
+      "student_contact_info": "E-mail et téléphone des élèves, partout où les enseignants voient des élèves : fiches, listes de classe, rapports et exports.",
       "student_program_info": "Programme et cours des élèves sur leur fiche.",
       "student_attendance": "Assiduité des élèves sur leur fiche."
     },

@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { TtlCache } from "../lib/ttlCache";
 import { supabaseAdmin } from "../lib/supabase";
+import { seesStudentContact } from "../lib/studentContact";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { memberNumberOf } from "../lib/memberNumbers";
@@ -128,7 +129,13 @@ router.get("/at-risk", requireAuth, async (req: AuthenticatedRequest, res): Prom
   const payload = await atRiskCache.wrap(`${schoolId}:${scope}:${courseFilter}`, () =>
     computeAtRisk(schoolId, courseIds, courses ?? []),
   );
-  res.json(payload);
+  // Not part of the cached list: the school's switch counts at once.
+  if (await seesStudentContact(req)) {
+    res.json(payload);
+    return;
+  }
+  const list = payload as { students: { email: string | null }[] };
+  res.json({ ...list, students: list.students.map((s) => ({ ...s, email: null })) });
 });
 
 /**
@@ -354,7 +361,7 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
     student: {
       id: student.id,
       name: fullName(student),
-      email: student.email ?? null,
+      email: (await seesStudentContact(req)) ? student.email ?? null : null,
       avatarUrl: student.avatar_url ?? null,
       // Their number in the school the report is from (member-numbers.sql).
       uniqueStudentId: await memberNumberOf(studentId, reportSchoolId),

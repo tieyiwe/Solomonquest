@@ -640,5 +640,6 @@
     "suspended": "suspended",
     "noSchools": "No schools yet.",
     "growthHeading": "Platform growth"
-  }
+  },
+  "ownerRoleKept": "{{name}} owns the school, so their role can't be changed here. Transfer the ownership first (Schools, then Ownership and transfer code)."
 }

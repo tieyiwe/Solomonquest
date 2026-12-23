@@ -284,6 +284,19 @@ await check("own account: a student or parent can't enrol themselves elsewhere, 
 
 // ── 3. GET sweep ─────────────────────────────────────────────────────────────
 const GET_ROUTES = routes.filter((l) => l.startsWith("GET ")).map((l) => l.slice(4));
+/**
+ * A sweep makes thousands of calls. The per-address request limit (3000 a
+ * minute) answers 429 past that, and a refused call has shown nothing: it must
+ * never pass for "sees nothing". The harness changes address as it goes
+ * (realctx.mjs); any 429 left fails the check.
+ */
+const refused = new Set();
+async function sweepGet(p, who) {
+  const r = await call("GET", p, who);
+  if (r.status === 429) refused.add(p.split("?")[0]);
+  return r;
+}
+const noneRefused = () => { const all = [...refused]; refused.clear(); expect(!all.length, `calls refused by the request limit, so not checked: ${all.slice(0, 8).join(", ")} (${all.length} routes)`); };
 const EXTRA_GETS = ["/search?q=QX", "/search?q=Olga", "/search?q=other", "/search?q=sother", "/users/search", "/users/search?query=Olga", "/users/search?query=x.test",
   "/forum/mentionable-users", "/forum/mentionable-users?q=Olga", "/schools/alpha", "/schools/slug/alpha", "/courses/public?school_id=sA", "/courses?programId=progP"];
 for (const [reader, where] of [...READERS.map((r) => [r, ""]), ["sTwo", "sB"], ["sFlow", ""]]) {
@@ -298,7 +311,7 @@ for (const [reader, where] of [...READERS.map((r) => [r, ""]), ["sTwo", "sB"], [
     let calls = 0;
     const probe = async (p) => {
       calls++;
-      const r = await call("GET", p, reader);
+      const r = await sweepGet(p, reader);
       if (r.status >= 500) note(`5xx GET ${p} as ${reader}: ${r.status} ${r.text.slice(0, 100)}`);
       if (r.status >= 300) return;
       const f = scan(r.text, reader);
@@ -320,8 +333,56 @@ for (const [reader, where] of [...READERS.map((r) => [r, ""]), ["sTwo", "sB"], [
     console.log(`GET sweep ${reader}: ${calls} calls over ${GET_ROUTES.length} routes`);
     const uniq = [...new Set(hard)];
     expect(!uniq.length, `${reader} saw:\n   ` + uniq.join("\n   "));
+    noneRefused();
   });
 }
+
+// ── 3b. A teacher and Settings → "Student Contact Info" ──────────────────────
+const contactSwitch = (on) => sql(on === null
+  ? `delete from role_permissions where school_id = '${u("sA")}' and role = 'teacher' and feature = 'student_contact_info'`
+  : `insert into role_permissions (school_id, role, feature, is_enabled) values ('${u("sA")}', 'teacher', 'student_contact_info', ${on}) on conflict (school_id, role, feature) do update set is_enabled = excluded.is_enabled`);
+/** Students' e-mails and phones in every GET answer (lists, cards, exports, searches) for this teacher. */
+async function contactSweep(who) {
+  const seen = new Map();
+  const probe = async (p) => {
+    const r = await sweepGet(p, who);
+    if (r.status >= 300) return;
+    for (const st of STUDENTS) for (const secret of [emailOf(st), phoneOf(st)]) if (r.text.includes(secret)) seen.set(p.split("?")[0], `${st} (${secret})`);
+  };
+  for (const route of GET_ROUTES) {
+    if (!route.includes(":")) await probe(route);
+    for (const v of ["S1", "MATE", "P2", "S2"]) {
+      const V = variant(v), p = fillPath(route, V);
+      if (route.includes(":")) await probe(p);
+      await probe(p + (p.includes("?") ? "&" : "?") + probeQuery(V));
+    }
+  }
+  for (const p of EXTRA_GETS) await probe(p);
+  noneRefused();
+  return seen;
+}
+await check("Student Contact Info off (or never set, which Settings shows as off): a teacher gets no student's e-mail or phone from any list, card, export or search; the names stay; on again brings them back; admins always see them", async () => {
+  const list = async (who) => ok(await call("GET", "/courses/cS1/students", who), `${who} roster`);
+  for (const state of [null, false]) {
+    contactSwitch(state);
+    for (const who of state === null ? ["tS1"] : ["tS1", "tP"]) {
+      const seen = await contactSweep(who);
+      expect(!seen.size, `${who}, switch ${state === null ? "never set" : "off"}, still sees:\n   ` + [...seen].map(([p, w]) => `${p} -> ${w}`).join("\n   "));
+    }
+    expect(/Una/.test(JSON.stringify(await list("tS1"))), "the roster lost the students' names");
+    expect(JSON.stringify(await list("adminA")).includes(emailOf("sOne")), "the admin lost the e-mails");
+  }
+  // Straight from the database, with the teacher's own token.
+  const r = await fetch(`${PGRST}/profiles?select=id,email,phone`, { headers: { apikey: ANON_KEY, Authorization: `Bearer ${tokenFor("tS1")}` } });
+  const direct = await r.text();
+  expect(!STUDENTS.some((st) => direct.includes(emailOf(st)) || direct.includes(phoneOf(st))), `the database gives a teacher the students' contacts: ${direct.slice(0, 200)}`);
+  contactSwitch(true);
+  expect(JSON.stringify(await list("tS1")).includes(emailOf("sOne")), "switched on, the roster still hides e-mails");
+  const card = ok(await call("GET", "/users/sOne/detail", "tS1"), "card");
+  expect(card.email === emailOf("sOne") && card.phone === phoneOf("sOne"), "switched on, the card still hides them");
+  // Only that school's switch counts, and only for its teachers.
+  contactSwitch(null);
+});
 
 // ── 4. Write sweep ───────────────────────────────────────────────────────────
 // Rows are compared before/after each call; a change is fine only when it is
