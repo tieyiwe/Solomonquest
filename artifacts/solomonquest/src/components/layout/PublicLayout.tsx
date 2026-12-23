@@ -15,12 +15,13 @@ const EXPLORE = "/#explore";
 
 // Labels are public.nav.<key>, translated at render.
 // `wide: false`: in the phone menu only. The desktop bar has room for the
-// Explore button and three links beside the name, in every language.
+// Explore button and two links beside the name, in every language and with
+// wider fallback fonts (room to spare is checked in tests/ui/journeys.mjs).
 const NAV = [
   { href: "/#features", key: "features", wide: true },
   { href: "/#roles", key: "roles", wide: false },
   { href: "/#trust", key: "trust", wide: false },
-  { href: "/#faq", key: "faq", wide: true },
+  { href: "/#faq", key: "faq", wide: false },
   { href: "/help", key: "help", wide: true },
 ] as const;
 

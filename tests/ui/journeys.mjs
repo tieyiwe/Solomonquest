@@ -1385,9 +1385,12 @@ export async function journeys(env) {
           const hits = [];
           for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const a = els[i].r, b = els[j].r; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits.push(els[i].t + " / " + els[j].t); }
           const left = Math.min(...els.map((e) => e.r.left)), right = innerWidth - Math.max(...els.map((e) => e.r.right));
-          return { hits, uneven: Math.abs(left - right) > 3 ? [left, right] : [], cut: [...h.querySelectorAll("a, button")].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => (e.textContent || "").trim().slice(0, 20)), off: els.filter((e) => e.r.right > innerWidth + 1 || e.r.left < -1).map((e) => e.t) };
+          // Room to spare: fonts differ from one computer to the next.
+          const bar = [...h.firstElementChild.children].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect());
+          const spare = Math.round(bar.slice(1).reduce((n, r, k) => n + r.left - bar[k].right, 0));
+          return { spare, hits, uneven: Math.abs(left - right) > 3 ? [left, right] : [], cut: [...h.querySelectorAll("a, button")].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => (e.textContent || "").trim().slice(0, 20)), off: els.filter((e) => e.r.right > innerWidth + 1 || e.r.left < -1).map((e) => e.t) };
         });
-        expect(!m.hits.length && !m.uneven.length && !m.off.length && !m.cut.length, `${lang} ${width}px: ${JSON.stringify(m)}`);
+        expect(m.spare >= 60 && !m.hits.length && !m.uneven.length && !m.off.length && !m.cut.length, `${lang} ${width}px: ${JSON.stringify(m)}`);
       }
       await c.close();
     }
