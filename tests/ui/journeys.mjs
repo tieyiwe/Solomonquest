@@ -930,4 +930,70 @@ export async function journeys(env) {
       }
     } finally { stripeOff(); }
   });
+
+  // ── 12. Public pages and the phone bars at large text sizes ──
+  await jcheck("large text: public pages and the bottom bars (Join / Create, the app's tabs) at 125% and 150% text on 320px and 390px phones, in French and Swahili: nothing runs off the screen, no label is cut, nothing hides under a bar", async () => {
+    const bigger = async (page, pct) => { await page.addStyleTag({ content: `html { font-size: ${pct}% !important; }` }); await settle(page, 500); };
+    /** Controls cut off by the screen edge, clipped labels in fixed bars, and how much of the screen the bars take. */
+    const measure = (page) => page.evaluate(() => {
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const visible = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && !el.closest("[aria-hidden=true]"); };
+      const scrolled = (el) => { for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === "auto" || o === "scroll") return true; } return false; };
+      const off = [];
+      for (const el of document.querySelectorAll("a[href],button,input,select,textarea,h1,h2")) {
+        if (!visible(el) || scrolled(el)) continue;
+        const r = el.getBoundingClientRect();
+        // Cut by the screen's edge (something wholly outside is a drawer put away on purpose).
+        if ((r.right > vw + 2 && r.left < vw - 2) || (r.left < -2 && r.right > 2)) off.push(`${el.tagName.toLowerCase()}[${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 24)}] ${Math.round(r.left)}..${Math.round(r.right)}`);
+      }
+      const bars = [...document.querySelectorAll("body *")].filter((el) => { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.position === "fixed" && r.height > 0 && r.width >= vw - 2 && r.bottom >= vh - 2 && r.height < vh * 0.8 && visible(el); });
+      const cut = [];
+      let tallest = 0;
+      for (const bar of bars) {
+        tallest = Math.max(tallest, bar.getBoundingClientRect().height);
+        for (const el of bar.querySelectorAll("a,button")) {
+          if (!visible(el)) continue;
+          const label = [...el.querySelectorAll("span,div,p")].find((x) => x.children.length === 0 && x.textContent.trim()) ?? el;
+          const cs = getComputedStyle(label);
+          const clipped = (label.scrollWidth > label.clientWidth + 1 && cs.overflowX !== "visible") || (label.scrollHeight > label.clientHeight + 1 && cs.overflowY !== "visible");
+          if (clipped) cut.push(`"${label.textContent.trim().slice(0, 24)}" ${label.clientWidth}/${label.scrollWidth}px`);
+        }
+      }
+      return { overflow: document.documentElement.scrollWidth - vw, off: [...new Set(off)].slice(0, 5), cut: [...new Set(cut)].slice(0, 6), bar: Math.round((tallest / vh) * 100) };
+    });
+    const look = async (page, label) => {
+      const m = await measure(page);
+      const bad = [...(m.overflow > 2 ? [`sideways scroll ${m.overflow}px`] : []), ...m.off.map((x) => "off the screen: " + x), ...m.cut.map((x) => "label cut in the bottom bar: " + x), ...(m.bar > 34 ? [`the bottom bar takes ${m.bar}% of the screen`] : [])];
+      if (bad.length) { await shot(page, `large-text-${label.replace(/\W+/g, "-").slice(0, 60)}`); issues.push(`${label}: ${bad.join(" | ")}`); }
+    };
+    const issues = [];
+    sql(`update schools set applications_open = true where id = '${u("sA")}'`);
+    const pages = ["/", "/alpha", "/alpha/apply", "/schools/alpha", "/auth/login", "/auth/register", "/onboarding/join", "/help", "/verify"];
+    for (const [dev, lang, pct] of [["iPhone SE", "sw", 125], ["iPhone SE", "fr", 150], ["iPhone 13", "sw", 150]]) {
+      const c = await newContext(dev, { lang });
+      const page = await newPage(c);
+      for (const p of pages) {
+        await page.goto(BASE + p, { waitUntil: "load" });
+        await settle(page, 500);
+        await bigger(page, pct);
+        await look(page, `${dev} ${lang} ${pct}% ${p}`);
+        await env.nothingUnderFixedBars(page, `${dev} ${lang} ${pct}% ${p}`).catch((e) => issues.push(e.message));
+      }
+      c.__problems.length = 0;
+      await c.close();
+    }
+    // Signed in: the header and the tab bar of each kind of person.
+    await activate("own", "sA");
+    await activate("pw", "sA");
+    for (const [who, home, lang, pct] of [["own", "/dashboard/admin", "sw", 125], ["sA1", "/dashboard/student", "fr", 150], ["pw", "/dashboard/parent", "sw", 150], ["tA", "/dashboard/teacher", "fr", 125]]) {
+      const { c, page } = await open(who, home, { dev: "iPhone SE", lang });
+      await bigger(page, pct);
+      await look(page, `${who} ${lang} ${pct}% ${home}`);
+      expect((await headerSchool(page)) === "Alpha", `${who} at ${pct}%: the header no longer names the school ("${await headerSchool(page)}")`);
+      await env.nothingUnderFixedBars(page, `${who} ${lang} ${pct}% ${home}`).catch((e) => issues.push(e.message));
+      c.__problems.length = 0;
+      await c.close();
+    }
+    expect(issues.length === 0, issues.join("\n     "));
+  });
 }
