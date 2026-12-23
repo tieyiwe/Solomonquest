@@ -99,7 +99,8 @@ for s in $SUITES; do
   if [ $code -ne 0 ] || [ -z "$summary" ]; then
     failed=1
     echo "== $s: FAILED (exit $code) ${summary}"
-    grep -E "^FAIL" "logs/$s.out" | cut -c1-400
+    # A failure's details are the indented lines under it: they name the culprit.
+    awk '/^FAIL/{p=1; n=0} !/^(FAIL|   )/{p=0} p && n++<25' "logs/$s.out" | cut -c1-600
     [ -z "$summary" ] && tail -15 "logs/$s.out"
   else
     echo "== $s: $summary"
