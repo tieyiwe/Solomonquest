@@ -158,7 +158,9 @@ await check("profile card: classmates, other students and parents get a member's
   }
   expect(ok(await call("GET", "/users/sOne", "sOne"), "own").email === emailOf("sOne"), "own email");
   expect(ok(await call("GET", "/users/sOther", "adminA"), "admin").email === emailOf("sOther"), "admin sees the email");
-  expect(ok(await call("GET", "/users/sOne", "tS1"), "teacher").email === emailOf("sOne"), "teacher sees the email (as on GET /users)");
+  expect(!ok(await call("GET", "/users/sOne", "tS1"), "teacher").email, "a teacher sees the email though the school never allowed it");
+  sql(`insert into role_permissions (school_id, role, feature, is_enabled) values ('${u("sA")}', 'teacher', 'student_contact_info', true) on conflict (school_id, role, feature) do update set is_enabled = true`);
+  expect(ok(await call("GET", "/users/sOne", "tS1"), "teacher").email === emailOf("sOne"), "allowed, the teacher still doesn't see the email");
   expect((await call("GET", "/users/sB1", "sOne")).status === 403, "another school's student");
 });
 
