@@ -162,7 +162,11 @@ async function audit(page, c, label, { phone }) {
       const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
       if (!r.width || !r.height || cs.visibility === "hidden" || el.closest("[aria-hidden=true]") || el.classList.contains("sr-only")) continue;
       if (el.tagName === "A" && cs.display === "inline" && el.closest("p,li,span,label")) continue; // links inside text
-      if (r.width < 24 || r.height < 24) small.push(`${el.tagName.toLowerCase()}[${(el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 24)}] ${Math.round(r.width)}x${Math.round(r.height)}`);
+      // A control may reach beyond its drawing with an invisible ::after (the switches do): that is what a thumb hits.
+      const after = getComputedStyle(el, "::after");
+      const w = after.position === "absolute" && after.content !== "none" ? Math.max(r.width, parseFloat(after.width) || 0) : r.width;
+      const h = after.position === "absolute" && after.content !== "none" ? Math.max(r.height, parseFloat(after.height) || 0) : r.height;
+      if (w < 24 || h < 24) small.push(`${el.tagName.toLowerCase()}[${(el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 24)}] ${Math.round(r.width)}x${Math.round(r.height)}`);
     }
     return { overflow, small: [...new Set(small)].slice(0, 6) };
   }, phone);

@@ -537,8 +537,10 @@ export async function journeys(env) {
       expect(/Tia Twoschools/.test(text) && !/Olu Owner/.test(text.split("Tia Twoschools")[0].slice(-40)), `${NAMES[school]}: the chat isn't Tia's: ${text.replace(/\s+/g, " ").slice(0, 200)}`);
       // Say something, so the other school's conversation can be told apart.
       await page.locator("textarea").last().fill(`QX_${LETTER[school]}_hello Tia`);
-      await page.locator("textarea").last().press("Enter");
-      await page.getByText(`QX_${LETTER[school]}_hello Tia`).first().waitFor({ timeout: 10000 });
+      // On a phone Enter is a new line: the round Send button sends.
+      await tap(page.getByRole("button", { name: /^send/i }).last(), "Send");
+      for (let i = 0; i < 60 && !sql(`select count(*) from chat_messages where content = 'QX_${LETTER[school]}_hello Tia'`).trim().startsWith("1"); i++) await page.waitForTimeout(150);
+      await page.locator("[data-message-id], li, div").filter({ hasText: new RegExp(`^\\s*QX_${LETTER[school]}_hello Tia`) }).first().waitFor({ timeout: 10000 });
       await auditPage(page, c, `${NAMES[school]} chat with Tia`, { phone: true });
       await page.goBack();
       await settle(page, 800);
@@ -655,5 +657,130 @@ export async function journeys(env) {
       await c.close();
     }
     expect(row("sA").endsWith("|QX_A_tag_fr") && row("sB").endsWith("|QX_B_tag_en") && row("sC").endsWith("|QX_C_tagline"), `each school kept its own tagline: ${row("sA")} / ${row("sB")} / ${row("sC")}`);
+  });
+
+  // ── 6. Admissions: apply → email code → approve → set a password → the dashboard ──
+  await jcheck("admissions: a visitor applies on a 320px phone with the emailed code, the owner approves on a phone, the applicant sets a password from the email and lands on Alpha's student dashboard, then signs in with it", async () => {
+    const mailTo = (to) => ctx.emails.filter((e) => e.to === to);
+    const linksIn = (mail) => [...(mail?.html ?? "").matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
+    await activate("own", "sA");
+    // The owner opens applications from the Admissions page.
+    const admin = await open("own", "/dashboard/admin/admissions", { dev: "iPhone 13" });
+    await tap(admin.page.getByRole("button", { name: /publish now/i }), "Publish Now");
+    for (let i = 0; i < 40 && sql(`select applications_open from schools where id = '${u("sA")}'`).trim() !== "t"; i++) await admin.page.waitForTimeout(150);
+    expect(sql(`select applications_open::text || '/' || (select applications_open::text from schools where id = '${u("sB")}') from schools where id = '${u("sA")}'`).trim() === "true/false", "Publish Now opened applications somewhere other than Alpha only");
+    // The visitor, in Swahili first (nothing untranslated on the way in), then in English.
+    {
+      const c = await newContext("iPhone 13", { lang: "sw" });
+      const page = await newPage(c);
+      await page.goto(BASE + "/alpha/apply", { waitUntil: "load" });
+      await page.locator("#guest-first-name").waitFor({ timeout: 15000 });
+      await settle(page, 600);
+      await auditPage(page, c, "apply, step 1 (sw)", { phone: true });
+      await c.close();
+    }
+    const c = await newContext("iPhone SE", { lang: "en" });
+    const page = await newPage(c);
+    const failed = [];
+    page.on("response", (r) => { const x = new URL(r.url()); if (x.pathname.startsWith("/api/") && r.status() >= 400) failed.push(`${r.status()} ${r.request().method()} ${x.pathname}`); });
+    await page.goto(BASE + "/alpha/apply", { waitUntil: "load" });
+    await page.locator("#guest-first-name").fill("Nia");
+    await page.locator("#guest-last-name").fill("Newcomer");
+    await page.locator("#guest-email").fill("nia.new@x.test");
+    await tap(page.getByRole("button", { name: /email me a code/i }), "Email me a code");
+    await page.locator("#guest-code").waitFor({ timeout: 10000 });
+    await auditPage(page, c, "apply, code sent", { phone: true });
+    const code = (mailTo("nia.new@x.test").at(-1)?.subject.match(/\b\d{6}\b/) ?? [])[0];
+    expect(!!code, "no code was emailed to the applicant");
+    // A wrong code says so and lets nobody through.
+    await page.locator("#guest-code").fill(code === "000000" ? "111111" : "000000");
+    await tap(page.getByRole("button", { name: /confirm email/i }), "Confirm email (wrong code)");
+    await settle(page, 800);
+    expect(!/Email confirmed/.test(await page.evaluate(() => document.body.innerText)), "a wrong code confirmed the email");
+    failed.length = 0; c.__problems.length = 0;
+    await page.locator("#guest-code").fill(code);
+    await tap(page.getByRole("button", { name: /confirm email/i }), "Confirm email");
+    await page.getByText("Email confirmed").first().waitFor({ timeout: 10000 });
+    await tap(page.getByRole("button", { name: /^continue/i }).last(), "Continue to programs");
+    await tap(page.getByRole("button", { name: /QX_A_program/ }).first(), "the program");
+    await settle(page, 500);
+    expect((await marksOnScreen(page)) === "A", `the apply page shows another school's programs or courses (${await marksOnScreen(page)})`);
+    await auditPage(page, c, "apply, program", { phone: true });
+    await tap(page.getByRole("button", { name: /^continue/i }).last(), "Continue to the form");
+    await page.locator("textarea").first().fill("QX_A_please let me in");
+    await tap(page.getByRole("button", { name: /review application/i }), "Review Application");
+    await settle(page, 500);
+    await auditPage(page, c, "apply, review", { phone: true });
+    await tap(page.getByRole("button", { name: /submit application/i }), "Submit Application");
+    await page.waitForFunction(() => location.pathname === "/applications/status", null, { timeout: 15000 });
+    await settle(page, 800);
+    await auditPage(page, c, "application status", { phone: true });
+    await shot(page, "apply-status-320");
+    const app = sql(`select status || '|' || school_id from student_applications where school_id = '${u("sA")}' order by created_at desc limit 1`).trim();
+    expect(app === `submitted|${u("sA")}`, `the application: ${app}`);
+    expect(sql(`select count(*) from student_applications where school_id <> '${u("sA")}' and applicant_email = 'nia.new@x.test'`).trim() === "0", "the application reached another school");
+    expect(failed.length === 0, `applying: ${failed.join(", ")}`);
+    // The private status link in the "we received it" email opens the same page on another device.
+    const statusLink = linksIn(mailTo("nia.new@x.test").find((e) => /received/i.test(e.subject))).find((l) => /applications\/status/.test(l));
+    expect(!!statusLink, "the confirmation email carries no status link");
+    {
+      const c2 = await newContext("Desktop", { lang: "fr" });
+      const p2 = await newPage(c2);
+      await p2.goto(statusLink.replace("https://app.test", BASE), { waitUntil: "load" });
+      await settle(p2, 1200);
+      expect(/Nia Newcomer/.test(await p2.evaluate(() => document.body.innerText)), "the emailed status link doesn't show the application");
+      await auditPage(p2, c2, "status link (fr, desktop)", { phone: false });
+      await c2.close();
+    }
+    await c.close();
+    // Every admin of Alpha is told, nobody else.
+    const told = ctx.emails.filter((e) => /candidature|application to/i.test(e.subject) && e.to !== "nia.new@x.test").map((e) => e.to).sort().join(",");
+    expect(told === "admina@x.test,mx@x.test,own@x.test", `told about the application: ${told}`);
+    // The owner approves on the phone.
+    await admin.page.reload({ waitUntil: "load" });
+    await settle(admin.page, 1200);
+    await tap(admin.page.getByRole("button", { name: /Nia Newcomer/ }).last(), "Nia's application");
+    await tap(admin.page.getByRole("button", { name: /approve application/i }), "Approve Application");
+    for (let i = 0; i < 60 && !sql(`select status from student_applications where school_id = '${u("sA")}' order by created_at desc limit 1`).trim().startsWith("approved"); i++) await admin.page.waitForTimeout(200);
+    const nia = sql(`select applicant_id from student_applications where school_id = '${u("sA")}' and status = 'approved' order by created_at desc limit 1`).trim();
+    expect(/^[0-9a-f-]{36}$/.test(nia), `approving made no account ("${await toasts(admin.page)}")`);
+    expect(sql(`select string_agg(school_id::text || ':' || role, ',') from school_memberships where user_id = '${nia}'`).trim() === `${u("sA")}:student`, "the new student belongs somewhere other than Alpha as a student");
+    await settle(admin.page, 800);
+    await auditPage(admin.page, admin.c, "admissions after approving", { phone: true });
+    expect(admin.failed.filter((f) => !/schools\/locate/.test(f)).length === 0, `approving: ${admin.failed.join(", ")}`);
+    await admin.c.close();
+    // The applicant: the link in the congratulations email, a password, the dashboard.
+    const action = linksIn(mailTo("nia.new@x.test").at(-1)).find((l) => /\/auth\/v1\/verify/.test(l));
+    expect(!!action, `the admission email carries no set-up link: ${mailTo("nia.new@x.test").at(-1)?.subject}`);
+    const landing = (await fetch(action, { redirect: "manual" })).headers.get("location");
+    const sc = await newContext("iPhone SE", { lang: "en" });
+    const sp = await newPage(sc);
+    await sp.goto(landing.replace("https://app.test", BASE), { waitUntil: "load" });
+    await sp.locator("input[type=password]").first().waitFor({ timeout: 15000 });
+    await settle(sp, 500);
+    await auditPage(sp, sc, "choose a password", { phone: true });
+    for (const i of [0, 1]) await sp.locator("input[type=password]").nth(i).fill(PASSWORD);
+    await tap(sp.locator("button[type=submit]").last(), "Update password");
+    await sp.waitForFunction(() => location.pathname === "/dashboard/student", null, { timeout: 20000 });
+    await settle(sp, 1500);
+    await onlyThisSchool(sp, "sA", "the new student's first dashboard");
+    expect(/Nia/.test(await sp.evaluate(() => document.body.innerText)), "the dashboard doesn't greet the new student");
+    await auditPage(sp, sc, "the new student's dashboard", { phone: true });
+    await shot(sp, "admitted-dashboard-320");
+    // The emailed link is spent: opening it again signs nobody in.
+    const again = (await fetch(action, { redirect: "manual" })).headers.get("location");
+    expect(/error=/.test(again), "the set-up link works twice");
+    await sc.close();
+    // Later, on another device: the sign-in page with the email and that password.
+    const lc = await newContext("iPhone 13", { lang: "en" });
+    const lp = await newPage(lc);
+    await lp.goto(BASE + "/auth/login", { waitUntil: "load" });
+    await lp.locator("input[type=email]").first().fill("nia.new@x.test");
+    await lp.locator("input[type=password]").first().fill(PASSWORD);
+    await tap(lp.locator("button[type=submit]").first(), "Sign in");
+    await lp.waitForFunction(() => location.pathname.startsWith("/dashboard/student"), null, { timeout: 20000 });
+    await settle(lp, 1200);
+    await onlyThisSchool(lp, "sA", "after signing in with the new password");
+    await lc.close();
   });
 }

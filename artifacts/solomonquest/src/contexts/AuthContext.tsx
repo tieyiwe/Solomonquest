@@ -39,6 +39,17 @@ const AuthContext = createContext<AuthContextType>({
  * when the network is back. Their unsent work must not be wiped for that.
  * A session that is really over is removed from storage by the auth client.
  */
+/** Removes the stored session by hand, for when the auth client can't (no signal). */
+function forgetStoredSession(): void {
+  try {
+    const key = (supabase.auth as unknown as { storageKey?: string }).storageKey;
+    if (!key) return;
+    for (const k of [key, `${key}-user`, `${key}-code-verifier`]) localStorage.removeItem(k);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 function sessionKeptForRetry(): boolean {
   try {
     const key = (supabase.auth as unknown as { storageKey?: string }).storageKey;
@@ -160,15 +171,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } else {
       // With no signal the server can't be told, and the auth client then
       // keeps the session: the person saw the sign-in page while the device
-      // stayed signed in for whoever opened it next. The device always forgets.
-      const { error } = await supabase.auth.signOut().catch((e) => ({ error: e as Error }));
-      if (error) await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+      // stayed signed in for whoever opened it next. The device always forgets
+      // (the client's own "local" sign-out asks the server too, so it can't).
+      await supabase.auth.signOut().catch(() => {});
     }
+    forgetStoredSession();
     clearImpersonationState();
     clearLinkedSchools();
     removeAllDrafts();
     setExpectedSchool(null, null);
     queryClient.clear();
+    setSession(null);
+    sessionUserIdRef.current = null;
     setLocation("/auth/login");
   };
 
