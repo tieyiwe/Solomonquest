@@ -423,16 +423,16 @@ export function HeroSlideshow({ hsmm, schools = [] }: { hsmm?: HsmmSchool | null
         ))}
       </div>
 
-      <div className="mt-10 flex items-center justify-center gap-3">
+      <div className="mt-10 flex items-center justify-center gap-1 sm:gap-3">
         <button
           type="button"
           onClick={() => go(index - 1)}
           aria-label={t("public.slides.previous")}
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-hairline text-ink-soft transition-colors hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-hairline text-ink-soft transition-colors hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </button>
-        <div className="flex items-center gap-1" role="group" aria-label={t("public.slides.choose")}>
+        <div className="flex min-w-0 flex-wrap items-center justify-center sm:gap-x-1" role="group" aria-label={t("public.slides.choose")}>
           {slides.map((s, i) => (
             <button
               key={s.key}
@@ -440,7 +440,7 @@ export function HeroSlideshow({ hsmm, schools = [] }: { hsmm?: HsmmSchool | null
               onClick={() => go(i)}
               aria-label={s.label}
               aria-current={i === index ? "true" : undefined}
-              className="group flex h-9 w-7 items-center justify-center focus-visible:outline-none"
+              className="group flex h-9 w-7 shrink-0 items-center justify-center focus-visible:outline-none"
             >
               <span
                 className={`block h-1.5 rounded-full transition-all duration-300 group-focus-visible:ring-2 group-focus-visible:ring-ring ${
@@ -454,7 +454,7 @@ export function HeroSlideshow({ hsmm, schools = [] }: { hsmm?: HsmmSchool | null
           type="button"
           onClick={() => go(index + 1)}
           aria-label={t("public.slides.next")}
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-hairline text-ink-soft transition-colors hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-hairline text-ink-soft transition-colors hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>

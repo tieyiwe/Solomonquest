@@ -8,6 +8,7 @@
     "backToHome": "Rudi mwanzo"
   },
   "nav": {
+    "explore": "Gundua shule",
     "features": "Inachofanya",
     "roles": "Ni kwa nani",
     "trust": "Uaminifu",
@@ -191,6 +192,7 @@
       "title": "Shule zilizo kwenye SolomonQuest",
       "lead": "Tembelea ukurasa wa shule kuona programu zake na kutuma ombi.",
       "cardSub": "Programu na maombi",
+      "showAll": "Onyesha shule zote {{count}}",
       "emptyTitle": "Bado hakuna shule zilizoorodheshwa",
       "emptyBody": "Shule zinazochapisha ukurasa wa umma zitaonekana hapa."
     },

@@ -8,6 +8,7 @@
     "backToHome": "Volver al inicio"
   },
   "nav": {
+    "explore": "Explorar escuelas",
     "features": "Qué hace",
     "roles": "Para quién",
     "trust": "Confianza",
@@ -191,6 +192,7 @@
       "title": "Escuelas en SolomonQuest",
       "lead": "Visite la página de una escuela para ver sus programas y presentar su solicitud.",
       "cardSub": "Programas y solicitudes",
+      "showAll": "Mostrar las {{count}} escuelas",
       "emptyTitle": "Aún no hay escuelas",
       "emptyBody": "Las escuelas que publiquen una página pública aparecerán aquí."
     },

@@ -798,7 +798,7 @@ export default function SchoolApply() {
                   </h2>
                   <p className="text-muted-foreground text-sm">{t("schoolSite.apply.chooseProgramLead")}</p>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {programs.map((p) => {
                     const active = selectedProgramId === p.id;
                     const hint = installmentText(p.price);
@@ -809,15 +809,15 @@ export default function SchoolApply() {
                         onClick={() => chooseProgram(active ? null : p.id)}
                         aria-pressed={active}
                         className={cn(
-                          "text-left rounded-xl border-2 p-4 transition-all",
+                          "min-w-0 text-left rounded-xl border-2 p-4 transition-all",
                           active ? "border-primary bg-primary/5" : "border-border hover:border-primary/50",
                         )}
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
+                        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                          <div className="min-w-0 flex-1 basis-32">
                             <p className="font-semibold text-foreground flex items-start gap-1.5">
                               <Layers className="h-4 w-4 text-primary shrink-0" />
-                              <span className="break-words">{p.name}</span>
+                              <span className="min-w-0 break-words">{p.name}</span>
                             </p>
                             {p.level && <p className="text-xs text-muted-foreground mt-0.5">{p.level}</p>}
                             {p.startDate && p.endDate && (
@@ -915,7 +915,7 @@ export default function SchoolApply() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start gap-2 flex-wrap">
-                            <p className="font-semibold text-foreground">{course.title}</p>
+                            <p className="min-w-0 break-words font-semibold text-foreground">{course.title}</p>
                             {course.code && (
                               <Badge variant="secondary" className="text-xs shrink-0">
                                 {course.code}

@@ -8,6 +8,7 @@
     "backToHome": "Back to home"
   },
   "nav": {
+    "explore": "Explore schools",
     "features": "What it does",
     "roles": "Who it's for",
     "trust": "Trust",
@@ -191,6 +192,7 @@
       "title": "Schools on SolomonQuest",
       "lead": "Visit a school's page to see its programs and apply.",
       "cardSub": "Programs and applications",
+      "showAll": "Show all {{count}} schools",
       "emptyTitle": "No schools listed yet",
       "emptyBody": "Schools that publish a public page will appear here."
     },

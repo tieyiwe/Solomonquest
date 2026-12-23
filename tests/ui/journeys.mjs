@@ -41,7 +41,7 @@ export async function journeys(env) {
   /** A signed-in page; `failed` collects the API calls that answered 4xx/5xx. */
   const open = async (who, p, { dev = "iPhone 13", lang = "en", dismissInstall = true } = {}) => {
     const c = await newContext(dev, { lang, dismissInstall });
-    await signInScript(c, who);
+    if (who) await signInScript(c, who);
     const page = await newPage(c);
     const failed = [];
     page.on("response", (r) => { const x = new URL(r.url()); if (x.pathname.startsWith("/api/") && r.status() >= 400) failed.push(`${r.status()} ${r.request().method()} ${x.pathname}`); });
@@ -1270,6 +1270,90 @@ export async function journeys(env) {
       await page.getByTestId("price-dialog").waitFor({ state: "detached", timeout: 10000 });
       expect(saved() === "100000 false 10000", `${dev}: off: ${saved()}`);
       await c.close();
+    }
+  });
+
+  await jcheck("home page: the schools come right after the hero, one card each with its full name and page; the hero link jumps there; many schools show six, then all", async () => {
+    const ids = (n) => `00000000-0000-4000-b000-0000000006${String(n).padStart(2, "0")}`;
+    const many = Array.from({ length: 8 }, (_, i) => i + 1);
+    const clear = () => sql(`delete from schools where id in (${many.map((n) => `'${ids(n)}'`).join(",")})`);
+    try {
+      for (const [dev, lang] of [["iPhone SE", "sw"], ["Desktop", "en"], ["iPhone 13", "fr"]]) {
+        clear();
+        const { c, page } = await open(null, "/", { dev, lang });
+        const box = page.getByTestId("home-schools");
+        await box.locator("a").first().waitFor({ timeout: 15000 });
+        const pos = await page.evaluate(() => { const s = document.querySelector('[data-testid="home-schools"]'); return { second: s.previousElementSibling && !s.previousElementSibling.previousElementSibling?.matches("section"), top: (s.getBoundingClientRect().top + scrollY) / innerHeight }; });
+        expect(pos.second && pos.top < (isPhone(dev) ? 1.35 : 1.1), `${dev}: the schools start ${pos.top.toFixed(2)} screens down`);
+        await page.getByTestId("hero-see-schools").click();
+        await settle(page, 1200);
+        const top = await page.evaluate(() => document.querySelector("#schools-heading").getBoundingClientRect().top / innerHeight);
+        expect(top > 0 && top < 0.6, `${dev}: the hero link stopped at ${top}`);
+        await page.screenshot({ path: path.join(SHOTS, `home-schools-${dev.replace(/ /g, "")}.png`) });
+        await auditPage(page, c, `home (${dev}, ${lang})`, { phone: isPhone(dev) });
+        // Eight more, one with a very long name in one word.
+        sql(`insert into schools (id, name, slug, tagline, primary_color) values ${many.map((n) => `('${ids(n)}', '${n === 1 ? "Internationalelehrerausbildungsakademie of the Nations" : `Extra ${n}`}', 'extra-${n}', 'A tagline', '#2f6b4f')`).join(",")}`);
+        await page.reload({ waitUntil: "load" });
+        const cards = box.locator('a[data-testid^="home-school-"]');
+        await page.getByTestId("home-schools-all").waitFor({ timeout: 15000 });
+        expect((await cards.count()) === 6, `${dev}: ${await cards.count()} cards before Show all`);
+        await page.getByTestId("home-schools-all").click();
+        expect((await cards.count()) >= 9, `${dev}: ${await cards.count()} cards after Show all`);
+        const cut = await cards.evaluateAll((a) => a.filter((x) => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > innerWidth + 1).map((x) => x.dataset.testid));
+        expect(cut.length === 0, `${dev}: cards cut off: ${cut}`);
+        await auditPage(page, c, `home, many schools (${dev}, ${lang})`, { phone: isPhone(dev) });
+        await box.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(SHOTS, `home-many-${dev.replace(/ /g, "")}.png`) });
+        await page.getByTestId("home-school-extra-2").click();
+        await page.waitForURL(/\/extra-2/, { timeout: 10000 });
+        await c.close();
+      }
+    } finally { clear(); }
+  });
+
+  await jcheck("Explore schools in the public menu: on the home page and from the help page it lands on the schools, on phones and desktop; the desktop menu fits in every language", async () => {
+    const landed = async (page, what) => {
+      await page.getByTestId("home-schools").locator("a").first().waitFor({ timeout: 15000 });
+      await settle(page, 1200);
+      const top = await page.evaluate(() => document.querySelector("#schools-heading").getBoundingClientRect().top / innerHeight);
+      expect(top > 0 && top < 0.6, `${what}: the schools' title is ${top.toFixed(2)} screens from the top`);
+    };
+    for (const lang of ["en", "pt", "fr", "es", "sw"]) {
+      const { c, page } = await open(null, "/", { dev: "Desktop", lang });
+      for (const width of [1024, 1280, 1440]) {
+        await page.setViewportSize({ width, height: 800 });
+        await settle(page, 200);
+        const m = await page.evaluate(() => {
+          const h = document.querySelector("header"), els = [...h.querySelectorAll("a, button, select")].filter((e) => e.offsetParent && e.getBoundingClientRect().width > 0).map((e) => ({ t: (e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 20), r: e.getBoundingClientRect() }));
+          const hits = [];
+          for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const a = els[i].r, b = els[j].r; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits.push(els[i].t + " / " + els[j].t); }
+          const left = Math.min(...els.map((e) => e.r.left)), right = innerWidth - Math.max(...els.map((e) => e.r.right));
+          return { hits, uneven: Math.abs(left - right) > 3 ? [left, right] : [], cut: [...h.querySelectorAll("a, button")].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => (e.textContent || "").trim().slice(0, 20)), off: els.filter((e) => e.r.right > innerWidth + 1 || e.r.left < -1).map((e) => e.t) };
+        });
+        expect(!m.hits.length && !m.uneven.length && !m.off.length && !m.cut.length, `${lang} ${width}px: ${JSON.stringify(m)}`);
+      }
+      await c.close();
+    }
+    for (const [dev, lang] of [["iPhone SE", "fr"], ["iPhone 13", "sw"], ["Desktop", "en"]]) {
+      for (const from of ["/", "/help"]) {
+        const { c, page } = await open(null, from, { dev, lang });
+        if (isPhone(dev)) {
+          await page.locator('button[aria-controls="public-menu"]').click();
+          await page.getByTestId("menu-explore-schools").waitFor({ timeout: 5000 });
+          if (from === "/") { await auditPage(page, c, `public menu (${dev}, ${lang})`, { phone: true }); await page.screenshot({ path: path.join(SHOTS, `menu-explore-${lang}.png`) }); }
+          await page.getByTestId("menu-explore-schools").click();
+        } else await page.locator('[data-testid="nav-explore-schools"]:visible').click({ timeout: 10000 });
+        await landed(page, `${dev} from ${from}`);
+        expect((await page.locator("#public-menu").count()) === 0, `${dev}: the menu stayed open`);
+        // The other menu links show their section's heading too.
+        for (const id of ["features", "trust", "faq"]) {
+          await page.evaluate((h) => { location.hash = h; }, id);
+          await settle(page, 1100);
+          const top = await page.evaluate((h) => document.querySelector(`#${h} h2`).getBoundingClientRect().top / innerHeight, id);
+          expect(top > 0 && top < 0.7, `${dev}: #${id}'s heading is ${top.toFixed(2)} screens from the top`);
+        }
+        await c.close();
+      }
     }
   });
 

@@ -1,15 +1,15 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { START_SCHOOL_PATH } from "@/lib/joinSchool";
 import { Link } from "wouter";
 import { useListSchools } from "@workspace/api-client-react";
 import {
+  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   BadgeCheck,
   BookOpenCheck,
   ClipboardList,
   FileCheck2,
-  GraduationCap,
   KeyRound,
   Layers,
   Lock,
@@ -20,20 +20,18 @@ import {
   ScrollText,
   ShieldCheck,
 } from "lucide-react";
-import { SafeImage, sizedImageUrl } from "@/components/common/SafeImage";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { BrandSymbol } from "@/components/brand/BrandMark";
+import { SchoolsShowcase } from "@/components/public/SchoolsShowcase";
 import { HeroSlideshow } from "@/components/public/HeroSlideshow";
 import {
   Container,
   Eyebrow,
-  schoolTileColors,
   goldCta,
   inlineLink,
   nightCta,
   quietCta,
 } from "@/components/public/Primitives";
-import { Skeleton } from "@/components/ui/skeleton";
 import { setPageMeta } from "@/lib/seo";
 import { rich } from "@/components/public/RichText";
 import { t } from "@/i18n";
@@ -75,7 +73,22 @@ const GLANCE = [
   { icon: FileCheck2, key: "verifiable" },
 ] as const;
 
+const WIDE = "(min-width: 1024px)";
+/** Two-column hero (Tailwind's lg). */
+function useWide() {
+  const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
+  useEffect(() => {
+    const m = window.matchMedia(WIDE);
+    const on = () => setWide(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
 export default function Home() {
+  const wide = useWide();
   const { data: schools, isLoading } = useListSchools();
 
   useEffect(() => {
@@ -91,7 +104,29 @@ export default function Home() {
     () => (schools ?? []).find((s) => /harvest/i.test(s.name) || /^(hsmm|harvest)/i.test(s.slug)),
     [schools],
   );
-  const listed = [...(hsmm ? [hsmm] : []), ...(schools ?? []).filter((s) => s.id !== hsmm?.id)];
+  // The public list also carries each school's tagline and banner (api-server routes/schools.ts).
+  const showcase = [...(hsmm ? [hsmm] : []), ...(schools ?? []).filter((s) => s.id !== hsmm?.id)]
+    .filter((s) => !!s.slug)
+    .map((s) => {
+      const x = s as unknown as Record<string, unknown>;
+      return {
+        id: String(s.id),
+        name: s.name,
+        slug: s.slug,
+        logoUrl: (x.logoUrl ?? x.logo_url ?? null) as string | null,
+        tagline: (x.tagline ?? null) as string | null,
+        primaryColor: (x.primaryColor ?? x.primary_color ?? null) as string | null,
+        bannerUrl: (x.banner_url ?? x.bannerUrl ?? null) as string | null,
+        createdAt: (x.createdAt ?? x.created_at ?? null) as string | null,
+      };
+    });
+
+  const slideshow = (
+    <HeroSlideshow
+      hsmm={hsmm ? { name: hsmm.name, slug: hsmm.slug, logoUrl: (hsmm as { logoUrl?: string | null }).logoUrl ?? null } : null}
+      schools={showcase.filter((s) => s.id !== hsmm?.id)}
+    />
+  );
 
   return (
     <PublicLayout showFeatured>
@@ -102,7 +137,7 @@ export default function Home() {
           <div className="absolute inset-x-0 bottom-0 h-px bg-hairline" />
           <div className="sq-grain absolute inset-0 opacity-[0.035] mix-blend-multiply dark:opacity-[0.05] dark:mix-blend-screen" />
         </div>
-        <Container className="grid items-center gap-14 pb-20 pt-10 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-12 lg:pb-28 lg:pt-20">
+        <Container className="grid items-center gap-10 pb-10 pt-10 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-12 lg:pb-16 lg:pt-16">
           <div className="max-w-xl">
             <div className="sq-rise" style={{ ["--i" as string]: 0 }}>
               <Eyebrow>{t("public.home.hero.eyebrow")}</Eyebrow>
@@ -132,29 +167,25 @@ export default function Home() {
                 ),
               })}
             </p>
+            {showcase.length > 0 && (
+              <a href="#explore" className="sq-rise mt-2 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-gold-ink underline-offset-4 hover:underline" style={{ ["--i" as string]: 5 }} data-testid="hero-see-schools">
+                {t("public.slides.moreSchools.seeAll")} <ArrowDown className="h-4 w-4" aria-hidden="true" />
+              </a>
+            )}
           </div>
-          <div className="pb-6 lg:pl-4">
-            <HeroSlideshow
-              hsmm={hsmm ? { name: hsmm.name, slug: hsmm.slug, logoUrl: (hsmm as { logoUrl?: string | null }).logoUrl ?? null } : null}
-              schools={(schools ?? [])
-                .filter((s) => s.id !== hsmm?.id && !!s.slug)
-                .map((s) => {
-                  const x = s as unknown as Record<string, unknown>;
-                  return {
-                    id: String(s.id),
-                    name: s.name,
-                    slug: s.slug,
-                    logoUrl: (x.logoUrl ?? x.logo_url ?? null) as string | null,
-                    tagline: (x.tagline ?? null) as string | null,
-                    primaryColor: (x.primaryColor ?? x.primary_color ?? null) as string | null,
-                    bannerUrl: (x.banner_url ?? x.bannerUrl ?? null) as string | null,
-                    createdAt: (x.createdAt ?? x.created_at ?? null) as string | null,
-                  };
-                })}
-            />
-          </div>
+          {wide && <div className="pb-6 lg:pl-4">{slideshow}</div>}
         </Container>
       </section>
+
+      {/* ── Schools: right under the hero (owner's rule: never far down the page) ── */}
+      <SchoolsShowcase schools={showcase} isLoading={isLoading} />
+
+      {/* One column (phones, tablets): the slideshow comes after the schools, so they stay near the top. */}
+      {!wide && (
+        <section className="border-b border-hairline bg-paper py-14">
+          <Container className="max-w-2xl">{slideshow}</Container>
+        </section>
+      )}
 
       {/* ── Assurances strip ─────────────────────────────────────────────── */}
       <section aria-label={t("public.home.glance.label")} className="border-b border-hairline bg-paper">
@@ -317,74 +348,6 @@ export default function Home() {
               {t("public.cta.joinSchool")} <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
-        </Container>
-      </section>
-
-      {/* ── Schools ──────────────────────────────────────────────────────── */}
-      <section id="explore" className="scroll-mt-20 border-y border-hairline bg-paper-2 py-20 sm:py-24">
-        <Container>
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <Eyebrow>{t("public.home.schools.eyebrow")}</Eyebrow>
-              <h2 className="sq-h2 mt-5 text-ink">{t("public.home.schools.title")}</h2>
-              <p className="mt-3 text-ink-soft">{t("public.home.schools.lead")}</p>
-            </div>
-          </div>
-
-          {isLoading ? (
-            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {[1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-[92px] rounded-2xl" />
-              ))}
-            </div>
-          ) : listed.length > 0 ? (
-            <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {listed.map((school) => {
-                return (
-                  <li key={school.id}>
-                    <Link
-                      href={`/${school.slug}`}
-                      className="group flex items-center gap-4 rounded-2xl border border-hairline bg-paper-card p-4 pr-5 transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-0.5 hover:border-gold-fill/50 hover:shadow-[0_20px_40px_-28px_rgba(20,29,51,0.5)]"
-                    >
-                      <span
-                        className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl font-serif text-2xl font-semibold"
-                        style={schoolTileColors(school.primaryColor)}
-                      >
-                        {school.logoUrl ? (
-                          <SafeImage
-                            src={sizedImageUrl(school.logoUrl, 112)}
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            width={56}
-                            height={56}
-                            className="h-full w-full bg-white object-contain p-1"
-                            fallback={school.name.charAt(0)}
-                          />
-                        ) : (
-                          school.name.charAt(0)
-                        )}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-serif text-xl font-semibold text-ink">{school.name}</span>
-                        <span className="block text-sm text-ink-soft">{t("public.home.schools.cardSub")}</span>
-                      </span>
-                      <ArrowUpRight
-                        className="h-5 w-5 shrink-0 text-ink-soft transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-gold-ink"
-                        aria-hidden="true"
-                      />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <div className="mt-10 rounded-2xl border border-dashed border-hairline p-10 text-center">
-              <GraduationCap className="mx-auto h-8 w-8 text-gold-ink" aria-hidden="true" />
-              <p className="mt-3 font-serif text-xl text-ink">{t("public.home.schools.emptyTitle")}</p>
-              <p className="mt-1 text-sm text-ink-soft">{t("public.home.schools.emptyBody")}</p>
-            </div>
-          )}
         </Container>
       </section>
 

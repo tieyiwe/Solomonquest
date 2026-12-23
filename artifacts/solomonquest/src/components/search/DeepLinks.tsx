@@ -83,7 +83,9 @@ export function DeepLinks() {
       return waitFor(
         () => document.getElementById(id),
         (el) => {
-          el.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+          // A field or a small card in the middle; a tall section from its top (centred, its heading was off the screen).
+          const tall = el.getBoundingClientRect().height > window.innerHeight * 0.6;
+          el.scrollIntoView({ block: tall ? "start" : "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
           if (el.matches("input, select, textarea")) (el as HTMLElement).focus({ preventScroll: true });
         },
       );

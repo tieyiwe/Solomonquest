@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { START_SCHOOL_PATH } from "@/lib/joinSchool";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link, useLocation } from "wouter";
-import { Menu, Monitor, Moon, Sun, X } from "lucide-react";
+import { Compass, Menu, Monitor, Moon, Sun, X } from "lucide-react";
 import { BrandSymbol, BrandTile } from "@/components/brand/BrandMark";
 import { Container, goldCta, inkCta } from "@/components/public/Primitives";
 import { getThemePreference, setThemePreference, type ThemePreference } from "@/lib/theme";
@@ -10,13 +10,18 @@ import { cn } from "@/lib/utils";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { t } from "@/i18n";
 
+/** The schools on the platform: components/public/SchoolsShowcase on the home page. */
+const EXPLORE = "/#explore";
+
 // Labels are public.nav.<key>, translated at render.
+// `wide: false`: in the phone menu only. The desktop bar has room for the
+// Explore button and three links beside the name, in every language.
 const NAV = [
-  { href: "/#features", key: "features" },
-  { href: "/#roles", key: "roles" },
-  { href: "/#trust", key: "trust" },
-  { href: "/#faq", key: "faq" },
-  { href: "/help", key: "help" },
+  { href: "/#features", key: "features", wide: true },
+  { href: "/#roles", key: "roles", wide: false },
+  { href: "/#trust", key: "trust", wide: false },
+  { href: "/#faq", key: "faq", wide: true },
+  { href: "/help", key: "help", wide: true },
 ] as const;
 
 function roleHome(role?: string | null) {
@@ -165,8 +170,8 @@ export function PublicLayout({
             : "border-b border-transparent bg-paper/0",
         )}
       >
-        <Container className="flex h-16 items-center justify-between gap-3 md:h-[72px]">
-          <Link href="/" className="flex min-w-0 items-center gap-2.5 rounded-md" aria-label={t("public.nav.home")}>
+        <Container className="flex h-16 items-center justify-between gap-3 md:h-[72px] lg:gap-1.5">
+          <Link href="/" className="flex min-w-0 items-center gap-2.5 rounded-md lg:shrink-0" aria-label={t("public.nav.home")}>
             <BrandTile className="h-9 w-9" rounded="rounded-[10px]" />
             <span className="font-serif text-[1.35rem] font-semibold tracking-tight text-ink" translate="no">
               SolomonQuest
@@ -175,11 +180,21 @@ export function PublicLayout({
 
           <nav aria-label={t("public.nav.main")} className="hidden lg:block">
             <ul className="flex items-center gap-1">
-              {NAV.map((n) => (
+              <li>
+                <a
+                  href={EXPLORE}
+                  data-testid="nav-explore-schools"
+                  className="mr-1 inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-gold-fill/60 bg-gold-fill/15 px-3 text-sm font-semibold text-ink transition-colors hover:bg-gold-fill/30"
+                >
+                  <Compass className="h-4 w-4 text-gold-ink" aria-hidden="true" />
+                  {t("public.nav.explore")}
+                </a>
+              </li>
+              {NAV.filter((n) => n.wide).map((n) => (
                 <li key={n.href}>
                   <a
                     href={n.href}
-                    className="whitespace-nowrap rounded-full px-3 py-2 text-sm text-ink-soft transition-colors hover:text-ink xl:px-3.5"
+                    className="whitespace-nowrap rounded-full px-2.5 py-2 text-sm text-ink-soft transition-colors hover:text-ink"
                   >
                     {t(`public.nav.${n.key}`)}
                   </a>
@@ -234,6 +249,15 @@ export function PublicLayout({
         {menuOpen && (
           <div id="public-menu" className="border-t border-hairline bg-paper lg:hidden">
             <Container className="py-4">
+              <a
+                href={EXPLORE}
+                onClick={() => setMenuOpen(false)}
+                data-testid="menu-explore-schools"
+                className="mb-3 flex min-h-12 items-center justify-center gap-2 rounded-full border border-gold-fill/60 bg-gold-fill/15 px-5 text-center font-semibold text-ink"
+              >
+                <Compass className="h-5 w-5 shrink-0 text-gold-ink" aria-hidden="true" />
+                {t("public.nav.explore")}
+              </a>
               <nav aria-label={t("public.nav.mobile")}>
                 <ul className="divide-y divide-hairline">
                   {NAV.map((n) => (
