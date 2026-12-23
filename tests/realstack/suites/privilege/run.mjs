@@ -369,6 +369,7 @@ const CONSOLE = {
   "GET /super-admin/audit-log": "audit_log.view",
   "GET /super-admin/platform-settings": "platform_settings.manage",
   "PUT /super-admin/platform-settings": "platform_settings.manage",
+  "POST /super-admin/schools/:id/assist": SUPER,
   "DELETE /super-admin/schools/:id/quick-delete": SUPER,
   "DELETE /super-admin/users/:id": SUPER,
   "POST /super-admin/archive/:id/delete-permanently": SUPER,
