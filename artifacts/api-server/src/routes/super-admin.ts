@@ -1657,7 +1657,7 @@ router.post(
       // owner of two schools working in the other one that day never heard
       // that this school's domain was approved. The notice carries the school,
       // so its link opens there.
-      const adminIds = await memberIdsWithRole(id, "admin").catch(() => [] as string[]);
+      const adminIds = await memberIdsWithRole(String(id), "admin").catch(() => [] as string[]);
       if (adminIds.length > 0) {
         await notifyUsers({
           userIds: adminIds,
@@ -1666,7 +1666,7 @@ router.post(
           title: msg("notifications.domain_approved.title"),
           body: msg("notifications.domain_approved.body", { domain: school.custom_domain }),
           link: "/dashboard/admin/branding",
-          schoolId: id,
+          schoolId: String(id),
           membersOnly: ["admin"],
         });
       }

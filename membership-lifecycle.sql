@@ -29,6 +29,9 @@
 --                                             its membership, and the profile
 --                                             only while they work there
 --   sq_remove_membership(user, school)        removal, in the same lock order
+--   sq_purge_member(user, school)             a school deletes the account of
+--                                             someone who is ONLY theirs: the
+--                                             check and the purge in one step
 --
 -- Also here (the same function is in school-memberships.sql, so re-running
 -- that file keeps it):
@@ -154,6 +157,41 @@ begin
 end;
 $$;
 
+-- ─── 2c. A school deletes one of its people for good ────────────────────────
+-- A school's admin may delete the ACCOUNT of someone who belongs to that
+-- school only. The API checked "belongs to no other school" and then purged,
+-- two steps: someone taken in by a second school between them (an invitation
+-- accepted, an application approved) was deleted for good, with what the
+-- second school had just given them. Here the check and the purge are one
+-- step: the profile row is locked first (a membership being added waits on
+-- it), and the purge only runs for someone who belongs to p_school alone.
+-- Returns {"elsewhere": true} when they belong to another school (nothing is
+-- deleted; the API then removes them from this school only), {"gone": true}
+-- when the account no longer exists, else what purge_user returns.
+create or replace function public.sq_purge_member(p_user uuid, p_school uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_school uuid;
+begin
+  if p_user is null or p_school is null then
+    raise exception 'sq_purge_member: a user and a school are required';
+  end if;
+  select school_id into v_school from public.profiles where id = p_user for update;
+  if not found then
+    return jsonb_build_object('gone', true);
+  end if;
+  if v_school is distinct from p_school
+     or exists (select 1 from public.school_memberships where user_id = p_user and school_id <> p_school) then
+    return jsonb_build_object('elsewhere', true);
+  end if;
+  return public.purge_user(p_user);
+end;
+$$;
+
 -- ─── 3. Losing a membership ─────────────────────────────────────────────────
 -- (also in school-memberships.sql: keep the two the same)
 create or replace function public.sq_membership_removed()
@@ -262,6 +300,8 @@ revoke execute on function public.sq_set_member_role(uuid, uuid, text) from publ
 revoke execute on function public.sq_membership_removed() from public, anon, authenticated;
 revoke execute on function public.sq_remove_membership(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.sq_remove_membership(uuid, uuid) to service_role;
+revoke execute on function public.sq_purge_member(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.sq_purge_member(uuid, uuid) to service_role;
 -- member-numbers.sql left its prefix helper open to the browser roles (a
 -- harmless text function, but nothing here is for the browser to call).
 do $$

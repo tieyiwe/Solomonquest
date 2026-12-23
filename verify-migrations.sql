@@ -636,6 +636,8 @@ select * from (values
     and to_regprocedure('public.sq_set_member_role(uuid, uuid, text)') is not null
     and to_regprocedure('public.sq_remove_membership(uuid, uuid)') is not null
     and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_remove_membership(uuid, uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_purge_member(uuid, uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_purge_member(uuid, uuid)'), 'execute'), false)
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_remove_membership(uuid, uuid)'), 'execute'), false)
     and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_set_active_school(uuid, uuid)'), 'execute'), false)
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_set_active_school(uuid, uuid)'), 'execute'), false)

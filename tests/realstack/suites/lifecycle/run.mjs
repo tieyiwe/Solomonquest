@@ -50,6 +50,8 @@ const seedObject = () => {
     { id: "sigOnly", role: "teacher", school_id: "sS", first_name: "Sig", last_name: "Only", email: "sigonly@x.test" },
     { id: "zOnly", role: "teacher", school_id: "sZ", first_name: "Zed", last_name: "Only", email: "zonly@x.test" },
   );
+  // Sixteen single-school students of Alpha for the delete-against-join race.
+  for (let i = 1; i <= 16; i++) s.profiles.push({ id: `rc${i}`, role: "student", school_id: "sA", first_name: "Race", last_name: `R${i}`, email: `rc${i}@x.test` });
   s.school_memberships = [
     { user_id: "own", school_id: "sC", role: "admin" },
     { user_id: "mx", school_id: "sB", role: "teacher" },
@@ -812,6 +814,32 @@ await check("a person who works in two schools on the same day is counted as act
   // Someone of another school is never listed, and the two schools' lists don't mix.
   const a = ok(await call("GET", "/admin/activity?range=day", "adminA"), "Alpha again");
   expect(!JSON.stringify(a).includes('"adminB"'), "Alpha's activity lists Beta's admin");
+});
+
+await check("a school's admin deleting a single-school person at the moment another school takes them in never deletes the account the other school now relies on", async () => {
+  // rcN is a student of Alpha only. Beta invites them as a teacher; they accept
+  // at the very moment Alpha's admin deletes them. Whoever wins, an account
+  // that Beta has just taken in is not purged: it is removed from Alpha only.
+  let purgedAfterJoin = 0, kept = 0, purged = 0;
+  for (let i = 1; i <= 16; i++) {
+    const who = `rc${i}`;
+    const inv = ok(await call("POST", "/invitations", "adminB", { email: `${who}@x.test`, role: "teacher" }), `invite ${who}`, 201).invitation;
+    const token = one(`select token from invitations where id='${u(inv.id)}'`);
+    const [acc, del] = await Promise.all([
+      callOn(ctx.base, "POST", `/invitations/accept/${token}`, who),
+      sleep(i % 8).then(() => callOn(ctx.base, "DELETE", `/users/${who}`, "adminA", { confirmPayments: true })),
+    ]);
+    expect(del.status === 200 || del.status === 409, `delete ${who}: ${del.status} ${del.text}`);
+    const exists = one(`select count(*) from profiles where id='${u(who)}'`) === "1";
+    if (acc.status === 200 && !exists) purgedAfterJoin++;
+    if (exists) {
+      kept++;
+      // Joined Beta: a teacher there, whatever Alpha did.
+      if (acc.status === 200) expect(mRole(who, "sB") === "teacher", `${who} joined Beta but is "${mRole(who, "sB")}" there`);
+    } else purged++;
+    expect(one(`select count(*) from school_memberships m where m.user_id='${u(who)}' and not exists (select 1 from profiles p where p.id=m.user_id)`) === "0", `${who} left a membership without an account`);
+  }
+  expect(purgedAfterJoin === 0, `${purgedAfterJoin} of 16 accounts were deleted for good after Beta had taken them in (kept ${kept}, purged ${purged})`);
 });
 
 

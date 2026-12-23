@@ -240,6 +240,25 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   // Someone who also belongs to other schools is only removed from this
   // one (their account, and their other schools' records, stay). A school
   // admin can never delete an account another school relies on.
+  const removeFromThisSchool = async (): Promise<void> => {
+    try {
+      await removeMembership(id, req.schoolId!);
+    } catch (err) {
+      req.log?.warn?.({ err: (err as Error).message }, "remove membership failed");
+      res.status(500).json({ error: "Could not remove this user from your school. Nothing was changed." });
+      return;
+    }
+    logPlatformAction({
+      action: "user.removed_from_school",
+      performedBy: req.userId,
+      targetType: "user",
+      targetId: id,
+      targetName: [target.first_name, target.last_name].filter(Boolean).join(" ") || String(target.email ?? id),
+      metadata: { role: roleHere, schoolId: req.schoolId },
+    });
+    notifyRemovedFromSchool(id, req.schoolId!);
+    res.json({ success: true, removedFromSchoolOnly: true });
+  };
   if (role !== "super_admin" && req.schoolId) {
     // Never purge an account on a failed lookup: it may belong to other schools.
     let elsewhere: string[];
@@ -252,23 +271,7 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
     // A member of another school, or not active here right now: this school only.
     const activeHere = target.school_id === req.schoolId;
     if (elsewhere.length > 0 || !activeHere) {
-      try {
-        await removeMembership(id, req.schoolId);
-      } catch (err) {
-        req.log?.warn?.({ err: (err as Error).message }, "remove membership failed");
-        res.status(500).json({ error: "Could not remove this user from your school. Nothing was changed." });
-        return;
-      }
-      logPlatformAction({
-        action: "user.removed_from_school",
-        performedBy: req.userId,
-        targetType: "user",
-        targetId: id,
-        targetName: [target.first_name, target.last_name].filter(Boolean).join(" ") || String(target.email ?? id),
-        metadata: { role: roleHere, schoolId: req.schoolId },
-      });
-      notifyRemovedFromSchool(id, req.schoolId);
-      res.json({ success: true, removedFromSchoolOnly: true });
+      await removeFromThisSchool();
       return;
     }
   }
@@ -295,7 +298,27 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
     }
   }
 
-  const { data, error } = await supabaseAdmin.rpc("purge_user", { p_user: id });
+  // A school's admin purges through sq_purge_member: the "belongs to no other
+  // school" check and the purge in one step, under a lock on the person. With
+  // two steps, someone another school took in between them (an invitation
+  // accepted at that moment) was deleted for good. A database without the
+  // function (membership-lifecycle.sql not run yet) keeps the two steps.
+  let data: unknown = null;
+  let error: { code?: string; message?: string; details?: string } | null = null;
+  if (role !== "super_admin" && req.schoolId) {
+    const guarded = await supabaseAdmin.rpc("sq_purge_member", { p_user: id, p_school: req.schoolId });
+    const missing = !!guarded.error && (guarded.error.code === "PGRST202" || guarded.error.code === "42883" || /sq_purge_member/.test(guarded.error.message ?? "") && /does not exist|schema cache|Could not find/i.test(guarded.error.message ?? ""));
+    if (missing) {
+      ({ data, error } = await supabaseAdmin.rpc("purge_user", { p_user: id }));
+    } else if ((guarded.data as { elsewhere?: boolean } | null)?.elsewhere === true) {
+      await removeFromThisSchool();
+      return;
+    } else {
+      ({ data, error } = guarded);
+    }
+  } else {
+    ({ data, error } = await supabaseAdmin.rpc("purge_user", { p_user: id }));
+  }
   if (error) {
     const answer = describePurgeError(error, "purge_user", "user");
     req.log?.warn?.({ err: error.message, code: error.code, details: error.details }, "purge_user failed");
