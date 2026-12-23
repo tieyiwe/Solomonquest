@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getTourKey, type UserRole } from "./tourKey";
 import { useAuth } from "@/contexts/AuthContext";
 import { LANGUAGE_CHOSEN_EVENT, languageChoicePending } from "@/components/onboarding/LanguageWelcome";
-import { isViewOnly } from "@/lib/viewOnly";
+import { isInsideSchool } from "@/lib/viewOnly";
 
 export function useTour(role?: UserRole | null) {
   const [showTour, setShowTour] = useState(false);
@@ -18,8 +18,8 @@ export function useTour(role?: UserRole | null) {
   }, [user?.id, user?.role, user?.locale]);
 
   useEffect(() => {
-    // Not for platform staff viewing a school read-only: the tour is the school admin's.
-    if (!role || langPending || isViewOnly()) return;
+    // Not for platform staff viewing or assisting a school: the tour is the school admin's.
+    if (!role || langPending || isInsideSchool()) return;
     const key = getTourKey(role);
     const done = localStorage.getItem(key);
     if (!done) {

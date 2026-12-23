@@ -331,7 +331,8 @@ router.get(
     // Never from a read-only "View school" tab: that would make the viewing
     // platform account a lasting member of the school's channels (a write,
     // and access that outlives the view).
-    if (req.userId && req.schoolId && !isViewOnly(req)) {
+    // Nor from School assist, for the same reason.
+    if (req.userId && req.schoolId && !isViewOnly(req) && !req.assistSession) {
       try {
         await enrollUserInSchoolChannels(req.userId, req.schoolId);
       } catch (e) {

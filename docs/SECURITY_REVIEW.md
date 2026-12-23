@@ -89,6 +89,13 @@ both, or a parent linked by one school to a child at another.
       an incidental write (mark read, self-heal, cache refresh) skips it when
       `isViewOnly(req)`. The `viewonly` suite compares the database before
       and after every route.
+- [ ] School assist (same file, mode `assist`, X-Assist-Session header) is
+      super admin only, in one school: a read-only token is refused in it and
+      an assist token in the read-only header; every change re-reads the
+      session and the account; writes on the super admin's own account are
+      refused (`assistGuard`, `assistOnOwnAccount`: add any new route that
+      acts on "me"); every change has a `school_assist_change` audit row. The
+      `assist` suite tries every write route against another school.
 
 ## 3. Rate limits and lockouts
 

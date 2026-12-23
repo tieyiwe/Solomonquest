@@ -85,3 +85,4 @@ ownership-transfer.sql
 member-numbers.sql
 program-dates.sql
 registration-in-tuition.sql
+school-assist.sql

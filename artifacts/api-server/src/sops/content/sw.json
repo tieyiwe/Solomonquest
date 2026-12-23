@@ -6,11 +6,11 @@
       "summary": "Ifikishe shule mpya kutoka mwanzo hadi iko tayari kupokea wanafunzi, kwa mpangilio unaoepusha kurudia kazi.",
       "before": [
         "Umeingia kama msimamizi wa shule.",
-        "Uwe na nembo yako (PNG, JPG au SVG, hadi MB 2), tarehe za mihula na orodha ya programu na kozi."
+        "Uwe na nembo yako (PNG, JPG, WebP au GIF, hadi MB 2), tarehe za mihula na orodha ya programu na kozi."
       ],
       "steps": [
         { "action": "Fungua Muhtasari. Kadi ya \"Kamilisha kuweka shule yako\" inaorodhesha kazi saba na kuweka alama kila moja unapoikamilisha.", "where": "Muhtasari" },
-        { "action": "Pakia nembo yako na uchague rangi, kisha gusa Hifadhi utambulisho.", "where": "Mipangilio > Utambulisho" },
+        { "action": "Pakia nembo yako na uchague rangi, kisha gusa Hifadhi utambulisho.", "where": "Utambulisho" },
         { "action": "Chini ya Lugha ya shule, chagua Lugha ya chaguo-msingi na uhifadhi. Akaunti mpya na barua pepe zitaitumia.", "where": "Mipangilio > Mipangilio ya shule" },
         { "action": "Unda muhula wako wa kwanza (kwa mfano Muhula wa 1 2026) wenye tarehe ya kuanza na ya kumalizika.", "where": "Mihula na ratiba > Muhula mpya" },
         { "action": "Unda programu zako, kisha kozi. Ipe kila kozi mwalimu, programu na Muhula wa ratiba.", "where": "Programu > Unda programu", "tip": "Unda programu kwanza: kozi inaweza kuunganishwa tu na programu iliyopo na iliyowekwa Inatumika." },
@@ -33,17 +33,17 @@
       "title": "Ipe programu na ukurasa wa umma sura ya shule yako",
       "summary": "Ongeza nembo, rangi, bango na anwani ya wavuti ili programu na ukurasa wa umma vifanane na shule yako.",
       "before": [
-        "Faili ya nembo yako: PNG, JPG au SVG, hadi MB 2."
+        "Faili ya nembo yako: PNG, JPG, WebP au GIF, hadi MB 2."
       ],
       "steps": [
-        { "action": "Fungua Utambulisho. Unaanza kwenye kichupo cha Utambulisho.", "where": "Mipangilio > Utambulisho > Utambulisho" },
+        { "action": "Fungua Utambulisho. Unaanza kwenye kichupo cha Utambulisho.", "where": "Utambulisho > Utambulisho" },
         { "action": "Pakia nembo yako na uongeze kauli mbiu fupi, kama wito wa shule." },
         { "action": "Weka Kitambulisho cha URL (herufi ndogo, namba na vistari) na usubiri \"Kitambulisho kinapatikana!\".", "tip": "Ukurasa wako wa umma uko kwenye /kitambulisho-chako ndani ya jukwaa. Kukibadilisha baadaye huvunja viungo ulivyokwisha kushiriki." },
-        { "action": "Chagua rangi kuu na ya msisitizo, fonti na mtindo wa vitufe.", "where": "Mipangilio > Utambulisho > Rangi na fonti" },
-        { "action": "Si lazima: ongeza slaidi kwenye Bango kuu (kwa mfano zenye kitufe cha Omba sasa) na ujaze Sehemu, Tangazo na Mitandao na viungo.", "where": "Mipangilio > Utambulisho > Bango kuu" },
+        { "action": "Chagua rangi kuu na ya msisitizo, fonti na mtindo wa vitufe.", "where": "Utambulisho > Rangi na fonti" },
+        { "action": "Si lazima: ongeza slaidi kwenye Bango kuu (kwa mfano zenye kitufe cha Omba sasa) na ujaze Sehemu, Tangazo na Mitandao na viungo.", "where": "Utambulisho > Bango kuu" },
         { "action": "Gusa Onyesho la moja kwa moja kukagua ukurasa wa umma, kisha Hifadhi utambulisho." },
-        { "action": "Shule yako pia hupata slaidi yake katika onyesho la slaidi kwenye ukurasa wa mwanzo wa SolomonQuest. Inaonyesha nembo yako, picha ya kwanza ya Bango kuu lako kama mandharinyuma, jina la shule, kauli mbiu na rangi kuu, na beji ya Mpya kwa siku zake 60 za kwanza, kwa hiyo jaza hivi.", "tip": "Shule zinazotumika pekee ndizo huonyeshwa, mpya kwanza. Bila nembo slaidi huonyesha herufi zako za mwanzo, na bila kauli mbiu sentensi ya kawaida." },
-        { "action": "Kutumia kikoa chako (kama shule.ac.tz), fungua Kikoa maalum, kiandike na utume. Kikishaidhinishwa, ongeza rekodi za DNS zinazoonyeshwa na usubiri Kimeunganishwa.", "where": "Mipangilio > Utambulisho > Kikoa maalum", "warning": "Nakili kila rekodi ya DNS kama ilivyo. Mabadiliko ya DNS yanaweza kuchukua saa kadhaa." }
+        { "action": "Shule yako pia hupata slaidi yake katika onyesho la slaidi kwenye ukurasa wa mwanzo wa SolomonQuest. Inaonyesha nembo yako, picha ya kwanza ya Bango kuu lako kama mandharinyuma, jina la shule, kauli mbiu na rangi kuu, na beji ya Mpya kwa siku zake 60 za kwanza, kwa hiyo jaza hivi.", "tip": "Shule zinazotumika pekee ndizo huonyeshwa, mpya kwanza. Bila nembo slaidi huonyesha herufi zako za mwanzo, na bila kauli mbiu sentensi ya kawaida. Hadi uchague rangi kuu, slaidi huwa ya zambarau iliyokolea." },
+        { "action": "Kutumia kikoa chako (kama shule.ac.tz), fungua Kikoa maalum, kiandike na utume. Kikishaidhinishwa, ongeza rekodi za DNS zinazoonyeshwa na usubiri Kimeunganishwa.", "where": "Utambulisho > Kikoa maalum", "warning": "Nakili kila rekodi ya DNS kama ilivyo. Mabadiliko ya DNS yanaweza kuchukua saa kadhaa." }
       ],
       "done": [
         "Utepe wa pembeni na ukurasa wa umma vinaonyesha nembo na rangi zako.",

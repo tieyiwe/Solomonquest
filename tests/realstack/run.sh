@@ -17,7 +17,7 @@ export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postg
 export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-54721}
 export API_ROOT="$REPO/artifacts/api-server"
 POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
-ALL="rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation viewonly multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle isolation isolation-writes isolation-db ownership-transfer"
+ALL="rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation viewonly assist multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle isolation isolation-writes isolation-db ownership-transfer"
 SUITES=${*:-$ALL}
 mkdir -p logs out
 
@@ -70,6 +70,7 @@ for s in $SUITES; do
     tuition-flex)  cmd=(timeout 1200 node suites/tuition-flex/run.mjs) ;;
     student-isolation) cmd=(env POST_SETTLE_MS=30 timeout 2400 node suites/student-isolation/run.mjs) ;;
     viewonly)      cmd=(env POST_SETTLE_MS=20 timeout 1800 node suites/viewonly/run.mjs) ;;
+    assist)        cmd=(env POST_SETTLE_MS=20 timeout 1800 node suites/assist/run.mjs) ;;
     multi-owner)   cmd=(env POST_SETTLE_MS=30 timeout 3600 node suites/multi-owner/run.mjs) ;;
     notifications) cmd=(timeout 900 node suites/notifications/run.mjs) ;;
     standalone)    cmd=(timeout 1200 node suites/standalone/run.mjs) ;;

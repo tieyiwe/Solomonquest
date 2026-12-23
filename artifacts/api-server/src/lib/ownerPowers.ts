@@ -20,7 +20,7 @@ import type { AuthenticatedRequest } from "../middlewares/auth";
  * ONE check, used by every route that does any of these:
  *   requireOwnerPower(req, res, schoolId, power)
  * Who passes:
- *   - the super admin;
+ *   - the super admin, also in School assist (in the school they assist only);
  *   - the school's owner, working in that school as its admin;
  *   - an admin working in that school who holds the grant for THAT power.
  * Who never does: anyone in a "View school (read only)" tab, a platform
@@ -64,7 +64,7 @@ export async function callerOwnerPowers(req: AuthenticatedRequest, schoolId: str
   const none = { payouts: false, web_address: false, deletion: false };
   const all = { payouts: true, web_address: true, deletion: true };
   if (!schoolId || !req.userId || req.viewSession) return { owner: false, powers: none };
-  if (req.userRole === "super_admin") return { owner: true, powers: all };
+  if (req.userRole === "super_admin" || (req.assistSession && req.schoolId === schoolId)) return { owner: true, powers: all };
   if (!callerHasSchoolRole(req, schoolId, ["admin"], { superAdmin: false })) return { owner: false, powers: none };
   const { data: school, error } = await supabaseAdmin.from("schools").select("owner_id").eq("id", schoolId).maybeSingle();
   if (error) throw new Error(error.message);

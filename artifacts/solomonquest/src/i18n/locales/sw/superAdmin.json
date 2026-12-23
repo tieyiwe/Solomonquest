@@ -367,7 +367,8 @@
     "platform-settings": "Mipangilio ya jukwaa",
     "advanced-settings": "Mipangilio ya kina",
     "profile": "Wasifu",
-    "platform-team": "Timu ya jukwaa"
+    "platform-team": "Timu ya jukwaa",
+    "school-assist": "Msaada kwa shule"
   },
   "purge": {
     "button": "Futa kabisa",
@@ -641,5 +642,20 @@
     "noSchools": "Bado hakuna shule.",
     "growthHeading": "Ukuaji wa jukwaa"
   },
-  "ownerRoleKept": "{{name}} anamiliki shule, kwa hiyo jukumu lake haliwezi kubadilishwa hapa. Hamisha umiliki kwanza (Shule, kisha Umiliki na msimbo wa uhamisho)."
+  "ownerRoleKept": "{{name}} anamiliki shule, kwa hiyo jukumu lake haliwezi kubadilishwa hapa. Hamisha umiliki kwanza (Shule, kisha Umiliki na msimbo wa uhamisho).",
+  "assist": {
+    "nav": "Msaada kwa shule",
+    "intro": "Ingia katika shule yoyote na ufanye kazi humo kama msimamizi wake, ukiwa na mamlaka ya mmiliki, ili kuwasaidia watu wake ukiwa hapa.",
+    "action": "Saidia shule hii",
+    "start": "Anza kusaidia",
+    "confirmTitle": "Usaidie {{school}}?",
+    "confirmBody": "Utafanya kazi ndani ya shule hii kama msimamizi wake, ukiwa na mamlaka ya mmiliki. Kila badiliko ni la kweli na hufanyika mara moja. Kumbukumbu za ukaguzi za shule huonyesha ulipoingia na kutoka, na mabadiliko muhimu. Huisha unapobofya Toka, au baada ya saa 2.",
+    "banner": "Unasaidia {{school}}: mabadiliko yako ni ya kweli",
+    "setupMissing": "Msaada kwa shule unahitaji school-assist.sql iendeshwe katika kihariri cha SQL cha Supabase.",
+    "archived": "Shule hii iko kwenye Kumbukumbu. Irejeshe kabla ya kuisaidia.",
+    "notAllowed": "Msimamizi mkuu pekee ndiye anayeweza kusaidia shule.",
+    "ended": "Msaada kwa shule umekwisha. Fungua shule tena ili kuendelea kusaidia.",
+    "endedNotAllowed": "Msaada kwa shule umekwisha: msimamizi mkuu pekee ndiye anayeweza kusaidia shule.",
+    "ownAccount": "Msaada kwa shule ni kwa kazi ya shule hii. Toka kwanza ili kufanya hili kwa akaunti yako mwenyewe."
+  }
 }

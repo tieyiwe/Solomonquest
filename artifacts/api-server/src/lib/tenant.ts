@@ -188,7 +188,8 @@ export async function isSchoolOwner(userId: string | null | undefined, schoolId:
  * the request itself (403 `school_owner`, or 503) and returns false.
  */
 export async function refuseIfOwnerAccount(req: AuthenticatedRequest, res: Response, targetId: string): Promise<boolean> {
-  if (req.userRole === "super_admin" || req.userId === targetId) return true;
+  // assistSession: a super admin helping this school (lib/viewSession.ts).
+  if (req.userRole === "super_admin" || req.assistSession || req.userId === targetId) return true;
   let owner: boolean;
   try {
     owner = await isSchoolOwner(targetId, req.schoolId);

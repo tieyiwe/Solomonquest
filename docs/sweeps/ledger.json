@@ -291,7 +291,9 @@
   "A card grid with no column size on phones": null,
   "A link to a tall section scrolled to its middle": null,
   "A header that fits in English only": null,
-  "A layout that fits by a few pixels": null
+  "A layout that fits by a few pixels": null,
+  "A fixed bar with a guessed height": null,
+  "Guides that describe an older app": null
  },
  "runs": []
 }

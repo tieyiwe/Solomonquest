@@ -1655,4 +1655,85 @@ export async function journeys(env) {
       await c.close();
     }
   });
+
+  await jcheck("School assist: from the console's menu a super admin finds a school, is told changes are real, works in it as its admin (a program is really created there), can't use View as, and Exit goes back; the school's audit log names the help; a supervisor has no such page; phones and desktop", async () => {
+    for (const [dev, lang] of [["iPhone SE", "fr"], ["Desktop", "en"]]) {
+      const { c, page, failed } = await open("superP", "/super_admin?section=school-assist", { dev, lang });
+      await page.getByTestId("school-assist").waitFor({ timeout: 15000 });
+      const go = page.getByTestId(`assist-${u("sB")}`);
+      await go.waitFor({ timeout: 15000 });
+      await auditPage(page, c, `School assist (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await page.getByTestId("assist-search").fill("beta");
+      expect((await page.locator('[data-testid="school-assist"] li').count()) === 1, `${dev}: searching beta leaves one school`);
+      await page.screenshot({ path: path.join(SHOTS, `assist-list-${lang}.png`) });
+      await tap(go, "Assist Beta");
+      await page.getByTestId("assist-dialog").waitFor({ timeout: 5000 });
+      await settle(page, 300);
+      await page.screenshot({ path: path.join(SHOTS, `assist-dialog-${lang}.png`) });
+      await tap(page.getByTestId("assist-confirm"), "Start assisting");
+      await page.waitForFunction(() => location.pathname === "/dashboard/admin", null, { timeout: 15000 });
+      const banner = page.getByTestId("assist-banner");
+      await banner.waitFor({ timeout: 15000 });
+      expect(/Beta/.test(await banner.innerText()), `${dev}: the banner names the school`);
+      for (const p of ["/dashboard/admin", "/dashboard/admin/users", "/dashboard/admin/branding", "/dashboard/admin/settings", "/dashboard/admin/accounting", "/dashboard/admin/danger-zone"]) {
+        await page.goto(BASE + p, { waitUntil: "load" });
+        await settle(page, 900);
+        expect(await banner.isVisible(), `${dev}: no banner on ${p}`);
+        const over = await page.evaluate(() => {
+          const b = document.querySelector('[data-testid="assist-banner"]').getBoundingClientRect();
+          scrollTo(0, 0);
+          const h = [...document.querySelectorAll("header")].map((e) => e.getBoundingClientRect()).find((r) => r.width > 0);
+          return { bar: Math.round(b.bottom), header: h ? Math.round(h.top) : null };
+        });
+        expect(over.header === null || over.header >= over.bar - 1, `${dev}: the banner covers the page's header on ${p}: ${JSON.stringify(over)}`);
+        const marks = await marksOnScreen(page);
+        expect(!/[AC]/.test(marks), `${dev}: ${p} shows another school's content (${marks})`);
+        await auditPage(page, c, `assisting on ${p} (${dev}, ${lang})`, { phone: isPhone(dev) });
+      }
+      const name = `Helped ${lang}`;
+      await page.goto(BASE + "/dashboard/admin/programs", { waitUntil: "load" });
+      await settle(page, 900);
+      await tap(page.locator('[data-sq-action="new-program"]'), "Create Program");
+      const form = page.getByRole("dialog");
+      await page.locator("#adminprograms-program-name").fill(name);
+      await page.locator("#adminprograms-start").fill("2027-01-10");
+      await page.locator("#adminprograms-end").fill("2027-06-30");
+      await tap(form.getByRole("button", { name: lang === "en" ? "Create Program" : "Créer" }), "save the program");
+      await settle(page, 1200);
+      await page.screenshot({ path: path.join(SHOTS, `assist-program-${lang}.png`) });
+      expect(sql(`select school_id from programs where name = '${name}'`).trim() === u("sB"), `${dev}: the program isn't in Beta: ${await toasts(page)}`);
+      const said = await page.evaluate(async () => {
+        const token = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k)))).access_token;
+        const r = await fetch("/api/admin/impersonate/x", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: "{}" });
+        return { status: r.status, ...(await r.json()) };
+      });
+      expect(said.status === 403 && said.code === "assist_own_account" && (lang === "en" ? /Exit first/ : /Quittez/).test(said.error), `${dev}: View as while assisting: ${JSON.stringify(said)}`);
+      await tap(page.getByTestId("view-only-exit"), "Exit");
+      await page.waitForFunction(() => location.pathname === "/super_admin", null, { timeout: 15000 });
+      await settle(page, 800);
+      expect((await banner.count()) === 0, `${dev}: the banner stays after Exit`);
+      const bad = failed.filter((f) => !/impersonate|403 GET .*\/ownership-transfer$/.test(f)); // ownership: the console's; the page hides the card, as for any admin who isn't the owner
+      expect(!bad.length, `${dev}: refused or failed calls while assisting: ${[...new Set(bad)].join(" | ")}`);
+      c.__problems = c.__problems.filter((p) => !/403/.test(p));
+      await c.close();
+    }
+    await activate("own", "sB");
+    const o = await open("own", "/dashboard/admin/audit-log", { dev: "Desktop", lang: "fr" });
+    await settle(o.page, 1200);
+    const log = await o.page.evaluate(() => document.body.innerText);
+    expect(/L'assistance de la plateforme est entrée/.test(log) && /Sue Per/.test(log), "the school's audit log doesn't show the help");
+    await o.c.close();
+    // The guides describe it, in the person's language, and every step points at something.
+    for (const [who, slug, dev, lang] of [["superP", "super-school-assist", "iPhone 13", "fr"], ["superP", "super-school-assist", "Desktop", "en"], ["own", "admin-programs", "iPhone 13", "sw"], ["own", "admin-branding", "Desktop", "pt"]]) {
+      const g = await open(who, `/help/${slug}`, { dev, lang });
+      expect(new URL(g.page.url()).pathname === `/help/${slug}`, `${slug} went to ${g.page.url()}`);
+      await auditPage(g.page, g.c, `guide ${slug} (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await g.page.screenshot({ path: path.join(SHOTS, `guide-${slug}-${lang}.png`), fullPage: true });
+      await g.c.close();
+    }
+    const s = await open("supP", "/super_admin?section=school-assist", { dev: "Desktop" });
+    expect((await s.page.getByTestId("school-assist").count()) === 0, "a supervisor opens School assist");
+    s.c.__problems = [];
+    await s.c.close();
+  });
 }

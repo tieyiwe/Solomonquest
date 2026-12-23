@@ -12,7 +12,7 @@ import { maybeCatchUpScheduledJobs } from "./lib/scheduledJobs";
 import { invalidateSchoolCaches } from "./lib/ttlCache";
 import { deletedProgramGate } from "./lib/deletedPrograms";
 import { verifyAccessToken } from "./lib/verifyToken";
-import { viewOnlyGuard } from "./lib/viewSession";
+import { assistGuard, viewOnlyGuard } from "./lib/viewSession";
 import { isVerifiedSchoolOrigin } from "./lib/customDomainOrigin";
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -262,6 +262,9 @@ app.use((req, res, next) => {
 // tab (X-View-Session header) that could change anything is refused here,
 // before any router, whatever access the account has otherwise.
 app.use("/api", viewOnlyGuard);
+// School assist (X-Assist-Session header): changes go through, except those on
+// the super admin's own account.
+app.use("/api", assistGuard);
 
 // Mounted before express.json(): Stripe webhook signature verification
 // needs the raw request body, not the parsed-and-restringified JSON every

@@ -65,6 +65,8 @@ const AUDIT_ACTIONS = new Set([
   "bulk_courses_update",
   "bulk_submissions_grade",
   "bulk_assignments_extensions",
+  "school_assist_started",
+  "school_assist_ended",
 ]);
 
 /**

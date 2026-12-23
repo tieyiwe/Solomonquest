@@ -11,11 +11,11 @@
       "summary": "Take a new school from empty to ready for students, in an order that avoids rework.",
       "before": [
         "You are signed in as the school's admin.",
-        "Have your logo (PNG, JPG or SVG, up to 2 MB), your term dates and your list of programs and courses to hand."
+        "Have your logo (PNG, JPG, WebP or GIF, up to 2 MB), your term dates and your list of programs and courses to hand."
       ],
       "steps": [
         { "action": "Open your Overview. The card \"Finish setting up your school\" lists seven tasks and ticks each one as you finish it.", "where": "Overview", "link": "/dashboard/admin" },
-        { "action": "Upload your logo and pick your colours, then tap Save Branding.", "where": "Settings > Branding", "link": "/dashboard/admin/branding" },
+        { "action": "Upload your logo and pick your colours, then tap Save Branding.", "where": "Branding", "link": "/dashboard/admin/branding" },
         { "action": "Choose the school's Default language under School language and save. New accounts and emails use it.", "where": "Settings > School Settings", "link": "/dashboard/admin/settings" },
         { "action": "Create your first term (for example Fall 2026) with a start and end date.", "where": "Terms & Scheduling > New Term", "link": "/dashboard/admin/terms" },
         { "action": "Create your programs, then your courses. Give each course a teacher, a program and its Scheduling Term.", "where": "Programs > Create Program", "link": "/dashboard/admin/programs", "tip": "Create programs first: a course can only be linked to a program that already exists and is Active." },
@@ -44,17 +44,17 @@
       "title": "Brand your school and its public page",
       "summary": "Add your logo, colours, banner and web address so the app and your public page look like your school.",
       "before": [
-        "Your logo file: PNG, JPG or SVG, up to 2 MB."
+        "Your logo file: PNG, JPG, WebP or GIF, up to 2 MB."
       ],
       "steps": [
-        { "action": "Open Branding. It starts on the Identity tab.", "where": "Settings > Branding > Identity", "link": "/dashboard/admin/branding" },
+        { "action": "Open Branding. It starts on the Identity tab.", "where": "Branding > Identity", "link": "/dashboard/admin/branding" },
         { "action": "Upload your logo and add a short tagline, such as your motto." },
         { "action": "Set the URL Slug (lowercase letters, numbers and hyphens) and wait for \"Slug is available!\".", "tip": "Your public page lives at /your-slug on the platform. Changing the slug later breaks links you have already shared." },
-        { "action": "Choose your primary and accent colours, fonts and button style.", "where": "Settings > Branding > Colors & Fonts" },
-        { "action": "Optional: add slides on Hero Banner (for example with an Apply Now button) and fill in Sections, Announcement and Social & Links.", "where": "Settings > Branding > Hero Banner" },
+        { "action": "Choose your primary and accent colours, fonts and button style.", "where": "Branding > Colors & Fonts" },
+        { "action": "Optional: add slides on Hero Banner (for example with an Apply Now button) and fill in Sections, Announcement and Social & Links.", "where": "Branding > Hero Banner" },
         { "action": "Tap Preview Live to check your public page, then tap Save Branding." },
-        { "action": "Your school also gets its own slide in the slideshow on the SolomonQuest home page. It shows your logo, the first image of your Hero Banner as its background, your school name, tagline and primary colour, with a New badge for its first 60 days, so fill these in.", "tip": "Only active schools are shown, newest first. Without a logo the slide shows your initials, and without a tagline a standard sentence." },
-        { "action": "To use your own domain (like school.edu), open Custom Domain, enter it and submit. Once it is approved, add the DNS records shown and wait for Connected.", "where": "Settings > Branding > Custom Domain", "warning": "Copy each DNS record exactly. DNS changes can take a few hours to work." }
+        { "action": "Your school also gets its own slide in the slideshow on the SolomonQuest home page. It shows your logo, the first image of your Hero Banner as its background, your school name, tagline and primary colour, with a New badge for its first 60 days, so fill these in.", "tip": "Only active schools are shown, newest first. Without a logo the slide shows your initials, and without a tagline a standard sentence. Until you choose a primary colour, the slide is dark purple." },
+        { "action": "To use your own domain (like school.edu), open Custom Domain, enter it and submit. Once it is approved, add the DNS records shown and wait for Connected.", "where": "Branding > Custom Domain", "warning": "Copy each DNS record exactly. DNS changes can take a few hours to work." }
       ],
       "done": [
         "The sidebar and your public page show your logo and colours.",

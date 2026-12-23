@@ -367,7 +367,8 @@
     "platform-settings": "Configuración de la plataforma",
     "advanced-settings": "Configuración avanzada",
     "profile": "Perfil",
-    "platform-team": "Equipo de la plataforma"
+    "platform-team": "Equipo de la plataforma",
+    "school-assist": "Asistencia a escuelas"
   },
   "purge": {
     "button": "Eliminar definitivamente",
@@ -641,5 +642,20 @@
     "noSchools": "Todavía no hay escuelas.",
     "growthHeading": "Crecimiento de la plataforma"
   },
-  "ownerRoleKept": "{{name}} es propietario(a) de la escuela, así que su rol no se puede cambiar aquí. Transfiere primero la propiedad (Escuelas, luego Propiedad y código de transferencia)."
+  "ownerRoleKept": "{{name}} es propietario(a) de la escuela, así que su rol no se puede cambiar aquí. Transfiere primero la propiedad (Escuelas, luego Propiedad y código de transferencia).",
+  "assist": {
+    "nav": "Asistencia a escuelas",
+    "intro": "Entra en cualquier escuela y trabaja en ella como su administrador, con los poderes del propietario, para ayudar a su gente desde aquí.",
+    "action": "Asistir a esta escuela",
+    "start": "Empezar a asistir",
+    "confirmTitle": "¿Asistir a {{school}}?",
+    "confirmBody": "Trabajarás dentro de esta escuela como su administrador, con los poderes del propietario. Cada cambio es real y se aplica al momento. El registro de auditoría de la escuela muestra cuándo entraste y saliste, y los cambios importantes. Termina cuando tocas Salir o después de 2 horas.",
+    "banner": "Asistiendo a {{school}}: tus cambios son reales",
+    "setupMissing": "La asistencia a escuelas necesita que se ejecute school-assist.sql en el editor SQL de Supabase.",
+    "archived": "Esta escuela está en el Archivo. Restáurala antes de asistirla.",
+    "notAllowed": "Solo un superadministrador puede asistir a una escuela.",
+    "ended": "La asistencia terminó. Abre la escuela de nuevo para seguir ayudando.",
+    "endedNotAllowed": "La asistencia terminó: solo un superadministrador puede asistir a una escuela.",
+    "ownAccount": "La asistencia es para el trabajo de esta escuela. Sal primero para hacer esto con tu propia cuenta."
+  }
 }

@@ -6,11 +6,11 @@
       "summary": "Leve uma escola nova do zero até pronta para receber alunos, numa ordem que evita retrabalho.",
       "before": [
         "Você está conectado como administrador da escola.",
-        "Tenha em mãos o logotipo (PNG, JPG ou SVG, até 2 MB), as datas dos períodos letivos e a lista de programas e cursos."
+        "Tenha em mãos o logotipo (PNG, JPG, WebP ou GIF, até 2 MB), as datas dos períodos letivos e a lista de programas e cursos."
       ],
       "steps": [
         { "action": "Abra a Visão geral. O cartão \"Conclua a configuração da sua escola\" lista sete tarefas e marca cada uma quando você a conclui.", "where": "Visão geral" },
-        { "action": "Envie o logotipo e escolha as cores; depois toque em Salvar identidade visual.", "where": "Configurações > Identidade visual" },
+        { "action": "Envie o logotipo e escolha as cores; depois toque em Salvar identidade visual.", "where": "Identidade visual" },
         { "action": "Em Idioma da escola, escolha o Idioma padrão e salve. Novas contas e e-mails passam a usá-lo.", "where": "Configurações > Configurações da escola" },
         { "action": "Crie o primeiro período letivo (por exemplo, 1º semestre 2026) com data de início e de término.", "where": "Períodos e horários > Novo período letivo" },
         { "action": "Crie os programas e depois os cursos. Dê a cada curso um professor, um programa e o Período de programação.", "where": "Programas > Criar programa", "tip": "Crie os programas primeiro: um curso só pode ser vinculado a um programa que já existe e está Ativo." },
@@ -33,17 +33,17 @@
       "title": "Dê a cara da sua escola ao app e à página pública",
       "summary": "Adicione logotipo, cores, banner e endereço web para que o app e a página pública tenham a identidade da escola.",
       "before": [
-        "O arquivo do logotipo: PNG, JPG ou SVG, até 2 MB."
+        "O arquivo do logotipo: PNG, JPG, WebP ou GIF, até 2 MB."
       ],
       "steps": [
-        { "action": "Abra Identidade visual. Ela começa na aba Identidade.", "where": "Configurações > Identidade visual > Identidade" },
+        { "action": "Abra Identidade visual. Ela começa na aba Identidade.", "where": "Identidade visual > Identidade" },
         { "action": "Envie o logotipo e adicione um slogan curto, como o lema da escola." },
         { "action": "Defina o Endereço (slug) (letras minúsculas, números e hífens) e espere aparecer \"Endereço disponível!\".", "tip": "Sua página pública fica em /seu-slug na plataforma. Mudar o slug depois quebra os links que você já divulgou." },
-        { "action": "Escolha as cores principal e de destaque, as fontes e o estilo dos botões.", "where": "Configurações > Identidade visual > Cores e fontes" },
-        { "action": "Opcional: adicione slides no Banner principal (por exemplo, com um botão Candidate-se) e preencha Seções, Aviso e Redes e links.", "where": "Configurações > Identidade visual > Banner principal" },
+        { "action": "Escolha as cores principal e de destaque, as fontes e o estilo dos botões.", "where": "Identidade visual > Cores e fontes" },
+        { "action": "Opcional: adicione slides no Banner principal (por exemplo, com um botão Candidate-se) e preencha Seções, Aviso e Redes e links.", "where": "Identidade visual > Banner principal" },
         { "action": "Toque em Ver página publicada para conferir a página pública e depois em Salvar identidade visual." },
-        { "action": "Sua escola também ganha um slide próprio na apresentação da página inicial do SolomonQuest. Ele mostra o logotipo, a primeira imagem do seu Banner principal como fundo, o nome da escola, o slogan e a cor principal, com o selo Nova nos primeiros 60 dias; por isso, preencha esses campos.", "tip": "Só escolas ativas aparecem, das mais novas para as mais antigas. Sem logotipo, o slide mostra suas iniciais; sem slogan, uma frase padrão." },
-        { "action": "Para usar seu próprio domínio (como escola.edu.br), abra Domínio personalizado, informe o domínio e envie. Depois da aprovação, crie os registros DNS mostrados e aguarde o status Conectado.", "where": "Configurações > Identidade visual > Domínio personalizado", "warning": "Copie cada registro DNS exatamente como aparece. Mudanças de DNS podem levar algumas horas." }
+        { "action": "Sua escola também ganha um slide próprio na apresentação da página inicial do SolomonQuest. Ele mostra o logotipo, a primeira imagem do seu Banner principal como fundo, o nome da escola, o slogan e a cor principal, com o selo Nova nos primeiros 60 dias; por isso, preencha esses campos.", "tip": "Só escolas ativas aparecem, das mais novas para as mais antigas. Sem logotipo, o slide mostra suas iniciais; sem slogan, uma frase padrão. Até você escolher uma cor principal, o slide fica roxo-escuro." },
+        { "action": "Para usar seu próprio domínio (como escola.edu.br), abra Domínio personalizado, informe o domínio e envie. Depois da aprovação, crie os registros DNS mostrados e aguarde o status Conectado.", "where": "Identidade visual > Domínio personalizado", "warning": "Copie cada registro DNS exatamente como aparece. Mudanças de DNS podem levar algumas horas." }
       ],
       "done": [
         "O menu lateral e a página pública mostram seu logotipo e suas cores.",

@@ -449,7 +449,9 @@
       "bulk_applications_status": "Applications updated (bulk)",
       "bulk_courses_update": "Courses updated (bulk)",
       "bulk_submissions_grade": "Submissions graded (bulk)",
-      "bulk_assignments_extensions": "Extensions granted (bulk)"
+      "bulk_assignments_extensions": "Extensions granted (bulk)",
+      "school_assist_started": "Platform support came in",
+      "school_assist_ended": "Platform support left"
     },
     "actorName": "Actor name",
     "allActions": "All actions",

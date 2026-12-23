@@ -12,11 +12,11 @@ export const NAV: Record<MockChrome, string[]> = {
   admin: [
     "Overview", "Calendar", "Analytics", "Users", "Courses", "Programs", "Terms & Scheduling", "Admissions",
     "Resources", "At-risk students", "Certificates", "Question Banks", "Tuition", "Accounting", "Chat",
-    "Parent digest", "Help Center", "Audit Log", "Bulk Import", "Settings",
+    "Parent digest", "Help Center", "Audit Log", "Bulk Import", "Settings", "Branding",
   ],
   super_admin: [
-    "Dashboard", "Analytics", "Schools", "School Requests", "All Users", "Deletion Requests", "Domain Requests",
-    "Subscriptions", "Usage & Costs", "Archive", "Audit Log", "Platform Settings", "Advanced Settings",
+    "Dashboard", "Analytics", "Schools", "School assist", "School Requests", "All Users", "Deletion Requests", "Domain Requests",
+    "Subscriptions", "Usage & Costs", "Archive", "Audit Log", "Platform team", "Platform Settings", "Advanced Settings",
   ],
   parent: [],
   public: [],

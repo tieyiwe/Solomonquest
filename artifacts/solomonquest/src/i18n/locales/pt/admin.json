@@ -449,7 +449,9 @@
       "bulk_applications_status": "Candidaturas atualizadas (em massa)",
       "bulk_courses_update": "Cursos atualizados (em massa)",
       "bulk_submissions_grade": "Entregas avaliadas (em massa)",
-      "bulk_assignments_extensions": "Prorrogações concedidas (em massa)"
+      "bulk_assignments_extensions": "Prorrogações concedidas (em massa)",
+      "school_assist_started": "Suporte da plataforma entrou",
+      "school_assist_ended": "Suporte da plataforma saiu"
     },
     "actorName": "Nome de quem fez",
     "allActions": "Todas as ações",

@@ -125,7 +125,14 @@ router.post("/schools/:id/stripe/connect", requireAuth, async (req: Authenticate
       const { data: fresh } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", id).maybeSingle();
       const existing = (fresh?.stripe_connect_account_id as string | null | undefined) ?? null;
       if (existing) return existing;
-      const { data: owner } = await supabaseAdmin.from("profiles").select("email").eq("id", req.userId ?? "").maybeSingle();
+      // The Stripe account is the school's: from School assist it is opened
+      // with the owner's email, never the platform administrator's.
+      let contactId = req.userId ?? "";
+      if (req.assistSession) {
+        const { data: s } = await supabaseAdmin.from("schools").select("owner_id").eq("id", id).maybeSingle();
+        contactId = (s?.owner_id as string | null | undefined) ?? "";
+      }
+      const { data: owner } = contactId ? await supabaseAdmin.from("profiles").select("email").eq("id", contactId).maybeSingle() : { data: null };
       const created = await createConnectAccount(school.name as string, (owner?.email as string | null | undefined) ?? null);
       const { data: stored } = await supabaseAdmin
         .from("schools")

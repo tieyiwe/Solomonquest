@@ -740,7 +740,16 @@ select * from (values
     exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='tuition_plans' and column_name='registration_included')
     and exists (select 1 from information_schema.columns
-      where table_schema='public' and table_name='tuition_payments' and column_name='part_of_program_id'))
+      where table_schema='public' and table_name='tuition_payments' and column_name='part_of_program_id')),
+
+  ('school-assist.sql: platform_view_sessions.mode (School assist), fixed once the session starts',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='platform_view_sessions' and column_name='mode')
+    and exists (select 1 from pg_constraint
+      where conrelid=to_regclass('public.platform_view_sessions') and conname='platform_view_sessions_mode_check')
+    and exists (select 1 from pg_trigger
+      where tgrelid=to_regclass('public.platform_view_sessions') and tgname='platform_view_sessions_mode_fixed')
+    and to_regprocedure('public.sq_view_session_mode_fixed()') is not null)
 
 ) as checks(migration, ok)
 order by ok asc, migration;

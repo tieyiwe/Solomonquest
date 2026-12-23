@@ -449,7 +449,9 @@
       "bulk_applications_status": "Maombi yamesasishwa (kwa pamoja)",
       "bulk_courses_update": "Kozi zimesasishwa (kwa pamoja)",
       "bulk_submissions_grade": "Kazi zimepewa alama (kwa pamoja)",
-      "bulk_assignments_extensions": "Nyongeza za muda zimetolewa (kwa pamoja)"
+      "bulk_assignments_extensions": "Nyongeza za muda zimetolewa (kwa pamoja)",
+      "school_assist_started": "Msaada wa jukwaa umeingia",
+      "school_assist_ended": "Msaada wa jukwaa umetoka"
     },
     "actorName": "Jina la mtendaji",
     "allActions": "Vitendo vyote",

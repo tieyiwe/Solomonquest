@@ -59,6 +59,8 @@ async function requestLocale(req: AuthenticatedRequest): Promise<Locale> {
 /** The owner of the school this request is about (not a read-only "View school" tab). A failed lookup reads as "no". */
 async function readerOf(req: AuthenticatedRequest): Promise<SopReader> {
   if (!req.userId || !req.schoolId || isViewOnly(req)) return {};
+  // School assist: the super admin helps with the owner's work too.
+  if (req.assistSession) return { isOwner: true };
   try {
     return { isOwner: await isSchoolOwner(req.userId, req.schoolId) };
   } catch {

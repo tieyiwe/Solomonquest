@@ -69,7 +69,7 @@ jobs:
           - name: core
             suites: rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation public
           - name: multi-owner
-            suites: multi-owner viewonly notifications
+            suites: multi-owner viewonly assist notifications
           - name: enrollment
             suites: standalone money settings-grading member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle ownership-transfer
           - name: isolation

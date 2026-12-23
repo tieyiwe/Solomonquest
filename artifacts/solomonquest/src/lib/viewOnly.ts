@@ -2,7 +2,7 @@ import { toast } from "sonner";
 import { t } from "@/i18n";
 
 /**
- * "View school (read only)" in this tab (API: lib/viewSession.ts).
+ * "View school (read only)" and "School assist" in this tab (API: lib/viewSession.ts).
  *
  * The platform console starts a short-lived viewing session for one school
  * and this tab keeps its token in sessionStorage (so other tabs, and the
@@ -17,6 +17,10 @@ import { t } from "@/i18n";
  *  - when the API says the session is over (expired, ended, permission
  *    removed), the tab leaves the view and goes back to the console.
  *
+ * School assist (a super admin helping a school) works the same way with its
+ * own header, X-Assist-Session: the API answers as that school's admin and
+ * changes go through, also those sent straight to storage.
+ *
  * Installed by main.tsx before anything else, so every fetch() in the app
  * (generated client, apiJson, authedApi, raw fetch, supabase-js) goes
  * through it.
@@ -25,6 +29,7 @@ import { t } from "@/i18n";
 const KEY = "sq_view_school";
 const FLASH_KEY = "sq_view_flash";
 export const VIEW_HEADER = "X-View-Session";
+export const ASSIST_HEADER = "X-Assist-Session";
 
 export interface ViewState {
   token: string;
@@ -33,6 +38,8 @@ export interface ViewState {
   expiresAt: string;
   archived?: boolean;
   suspended?: boolean;
+  /** School assist: changes allowed. Absent: read-only. */
+  assist?: boolean;
 }
 
 export function getViewState(): ViewState | null {
@@ -48,8 +55,16 @@ export function getViewState(): ViewState | null {
 
 /** True while this tab views a school read-only. */
 export function isViewOnly(): boolean {
+  const v = getViewState();
+  return v !== null && v.assist !== true;
+}
+
+/** True while this tab is inside a school from the console: read-only, or School assist. */
+export function isInsideSchool(): boolean {
   return getViewState() !== null;
 }
+
+const headerOf = (v: ViewState) => (v.assist === true ? ASSIST_HEADER : VIEW_HEADER);
 
 function setViewState(v: ViewState | null): void {
   try {
@@ -71,6 +86,7 @@ export function takeViewFlash(): string | null {
     const code = sessionStorage.getItem(FLASH_KEY);
     sessionStorage.removeItem(FLASH_KEY);
     if (!code) return null;
+    if (code.startsWith("assist:")) return code === "assist:view_not_allowed" ? t("superAdmin.assist.endedNotAllowed") : t("superAdmin.assist.ended");
     return code === "view_not_allowed" ? t("superAdmin.viewOnly.endedNotAllowed") : t("superAdmin.viewOnly.endedExpired");
   } catch {
     return null;
@@ -91,9 +107,18 @@ async function bearer(): Promise<string | null> {
  * dashboard. Throws with a translated message when the API refuses.
  */
 export async function startViewOnly(schoolId: string): Promise<void> {
+  return openSchool(schoolId, false);
+}
+
+/** Starts School assist for `schoolId` in this tab (super admins only) and opens its admin dashboard, changes allowed. */
+export async function startAssist(schoolId: string): Promise<void> {
+  return openSchool(schoolId, true);
+}
+
+async function openSchool(schoolId: string, assist: boolean): Promise<void> {
   const token = await bearer();
   if (!token) throw new Error(t("ui.lib.notSignedIn"));
-  const res = await nativeFetch(`/api/super-admin/schools/${encodeURIComponent(schoolId)}/view`, {
+  const res = await nativeFetch(`/api/super-admin/schools/${encodeURIComponent(schoolId)}/${assist ? "assist" : "view"}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: "{}",
@@ -106,8 +131,9 @@ export async function startViewOnly(schoolId: string): Promise<void> {
     code?: string;
   };
   if (!res.ok || !body.token || !body.school) {
-    if (body.code === "setup_missing") throw new Error(t("superAdmin.viewOnly.setupMissing"));
-    if (res.status === 403) throw new Error(t("superAdmin.viewOnly.notAllowed"));
+    if (body.code === "setup_missing") throw new Error(assist ? t("superAdmin.assist.setupMissing") : t("superAdmin.viewOnly.setupMissing"));
+    if (body.code === "school_archived") throw new Error(t("superAdmin.assist.archived"));
+    if (res.status === 403) throw new Error(assist ? t("superAdmin.assist.notAllowed") : t("superAdmin.viewOnly.notAllowed"));
     throw new Error(body.error || t("superAdmin.viewOnly.startFailed"));
   }
   setViewState({
@@ -117,6 +143,7 @@ export async function startViewOnly(schoolId: string): Promise<void> {
     expiresAt: body.expiresAt ?? "",
     archived: !!body.school.archived,
     suspended: !!body.school.suspended,
+    ...(assist ? { assist: true } : {}),
   });
   // A full load: nothing cached from the console carries over into the view.
   window.location.href = "/dashboard/admin";
@@ -130,7 +157,7 @@ export async function exitViewOnlyQuietly(): Promise<void> {
     const token = await bearer();
     await nativeFetch("/api/super-admin/view/end", {
       method: "POST",
-      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), [VIEW_HEADER]: v.token, "Content-Type": "application/json" },
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), [headerOf(v)]: v.token, "Content-Type": "application/json" },
       body: "{}",
     });
   } catch {
@@ -188,16 +215,20 @@ export function installViewOnlyFetch(): void {
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
     if (url && url.origin === window.location.origin && /^\/api\//.test(url.pathname)) {
       const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
-      headers.set(VIEW_HEADER, v.token);
+      headers.set(headerOf(v), v.token);
       const res = await nativeFetch(input, { ...init, headers });
       if (res.status !== 403) return res;
       const body = (await res.clone().json().catch(() => null)) as { code?: string } | null;
       if (body?.code === "view_only") return refused();
+      if (body?.code === "assist_own_account") {
+        const said = t("superAdmin.assist.ownAccount");
+        return new Response(JSON.stringify({ error: said, message: said, code: "assist_own_account", statusCode: "403" }), { status: 403, statusText: "Forbidden", headers: { "Content-Type": "application/json" } });
+      }
       if (body?.code && SESSION_OVER.has(body.code) && !leaving) {
         leaving = true;
         clearViewState();
         try {
-          sessionStorage.setItem(FLASH_KEY, body.code);
+          sessionStorage.setItem(FLASH_KEY, v.assist ? `assist:${body.code}` : body.code);
         } catch {
           /* no flash */
         }
@@ -206,7 +237,8 @@ export function installViewOnlyFetch(): void {
       return res;
     }
     // Writes this tab would make straight to Supabase never reach the API's guard.
-    if (url && supabaseOrigin && url.origin === supabaseOrigin && method !== "GET" && method !== "HEAD" && /^\/(storage|rest)\/v1\//.test(url.pathname)) {
+    // (School assist may upload: storage lets a super admin manage any school's files.)
+    if (v.assist !== true && url && supabaseOrigin && url.origin === supabaseOrigin && method !== "GET" && method !== "HEAD" && /^\/(storage|rest)\/v1\//.test(url.pathname)) {
       return refused();
     }
     return nativeFetch(input, init);

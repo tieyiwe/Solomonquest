@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "./supabase";
 import { getCachedProfile } from "./profileCache";
+import { assistOf } from "./assistContext";
 
 interface LogPlatformActionParams {
   action: string;
@@ -27,10 +28,13 @@ export function missingAuditSchoolColumn(err: { code?: string; message?: string 
 /**
  * The school a performer's action belongs to: the one they are working in
  * (requireAuth has just read it into the profile cache; else the profile).
- * Platform staff act in no school.
+ * Platform staff act in no school, except a super admin in School assist
+ * (lib/assistContext.ts): the school they are assisting.
  */
 export async function auditSchoolOf(userId: string | undefined | null): Promise<string | null> {
   if (!userId) return null;
+  const assist = assistOf(userId);
+  if (assist) return assist.schoolId;
   const cached = getCachedProfile(userId);
   if (cached) return cached.role === "super_admin" || cached.role === "platform_supervisor" ? null : cached.schoolId;
   const { data } = await supabaseAdmin.from("profiles").select("role, school_id").eq("id", userId).maybeSingle();
@@ -39,7 +43,14 @@ export async function auditSchoolOf(userId: string | undefined | null): Promise<
 }
 
 /** Inserts audit rows with their school; without the column (SQL not run yet), without it. */
-export async function insertAuditRow(row: Record<string, unknown> & { school_id?: string | null }): Promise<{ message: string } | null> {
+export async function insertAuditRow(input: Record<string, unknown> & { school_id?: string | null }): Promise<{ message: string } | null> {
+  // Done through School assist: say so on the row, so the school (and the
+  // console) can tell platform help from its own admins' changes.
+  const assist = assistOf(input.performed_by as string | null | undefined);
+  const meta = input.metadata;
+  const row = assist && (meta === null || meta === undefined || (typeof meta === "object" && !Array.isArray(meta)))
+    ? { ...input, metadata: { ...((meta as Record<string, unknown> | null | undefined) ?? {}), school_assist: assist.sessionId } }
+    : input;
   const { error } = await supabaseAdmin.from("platform_audit_log").insert(row);
   if (!error) return null;
   if (missingAuditSchoolColumn(error)) {

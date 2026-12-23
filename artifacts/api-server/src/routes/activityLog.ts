@@ -115,7 +115,9 @@ router.get("/activity-log", requireAuth, async (req: AuthenticatedRequest, res):
         performerName: profile
           ? `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() || (profile.email as string)
           : "Unknown",
-        performerRole: rolesHere.get(e.performed_by as string) ?? "",
+        // Not a member: someone from the platform who came through School assist.
+        performerRole: rolesHere.get(e.performed_by as string) ??
+          (String(e.action).startsWith("school_assist_") || (e.metadata as { school_assist?: unknown } | null)?.school_assist ? "super_admin" : ""),
         createdAt: e.created_at,
       };
     }),

@@ -18,8 +18,10 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
   // "View school (read only)" tab (lib/viewSession.ts): the viewed school's
   // read-only admin. Nothing below (profile repair, email backfill) runs, and
   // no console permission is reported, so the app shows only school pages.
-  if (req.viewSession) {
-    const v = req.viewSession;
+  // School assist is the same with changes allowed: `assist` instead of `viewOnly`.
+  const tabSession = req.viewSession ?? req.assistSession;
+  if (tabSession) {
+    const v = tabSession;
     const [{ data: me }, { data: school }] = await Promise.all([
       supabaseAdmin.from("profiles").select("id, first_name, last_name, avatar_url, bio, email, locale, chat_auto_translate").eq("id", req.userId!).maybeSingle(),
       supabaseAdmin.from("schools").select("default_locale").eq("id", v.schoolId).maybeSingle(),
@@ -41,7 +43,7 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
       schoolDefaultLocale: (school as { default_locale?: string | null } | null)?.default_locale ?? null,
       chatAutoTranslate: p.chat_auto_translate ?? true,
       platformPermissions: [],
-      viewOnly: { schoolId: v.schoolId, schoolName: v.schoolName, expiresAt: v.expiresAt, archived: v.schoolArchived, suspended: !v.schoolActive },
+      [req.assistSession ? "assist" : "viewOnly"]: { schoolId: v.schoolId, schoolName: v.schoolName, expiresAt: v.expiresAt, archived: v.schoolArchived, suspended: !v.schoolActive },
     });
     return;
   }

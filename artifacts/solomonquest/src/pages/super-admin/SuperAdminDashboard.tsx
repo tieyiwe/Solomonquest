@@ -28,6 +28,7 @@ import {
   Legend,
 } from "recharts";
 import {
+  LifeBuoy,
   Building2,
   Users,
   BookOpen,
@@ -74,6 +75,7 @@ import { PLATFORM_PERMISSIONS } from "@/lib/platformPermissions";
 import PlatformTeam, { RiskBadge } from "./PlatformTeam";
 import PlatformAnalytics from "./PlatformAnalytics";
 import { startViewOnly, takeViewFlash } from "@/lib/viewOnly";
+import { AssistDialog, SchoolAssist, type AssistTarget } from "./SchoolAssist";
 
 async function apiFetch(url: string, options: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
@@ -96,6 +98,7 @@ type Section =
   | "dashboard"
   | "analytics"
   | "schools"
+  | "school-assist"
   | "school-requests"
   | "users"
   | "deletion-requests"
@@ -117,6 +120,7 @@ const SECTION_PERMISSION: Record<Section, string | "super" | null> = {
   dashboard: "dashboard.view",
   analytics: "analytics.view",
   schools: "schools.view",
+  "school-assist": "super",
   "school-requests": "school_requests.review",
   users: "users.view",
   "deletion-requests": "deletion_requests.review",
@@ -131,7 +135,7 @@ const SECTION_PERMISSION: Record<Section, string | "super" | null> = {
   profile: null,
 };
 const SECTION_ORDER: Section[] = [
-  "dashboard", "analytics", "schools", "school-requests", "users", "deletion-requests", "domain-requests",
+  "dashboard", "analytics", "schools", "school-assist", "school-requests", "users", "deletion-requests", "domain-requests",
   "subscriptions", "usage", "archive", "audit-log", "platform-team", "platform-settings", "advanced-settings", "profile",
 ];
 
@@ -964,7 +968,7 @@ export default function SuperAdminDashboard() {
     if (!canSee(activeSection)) return;
     if (activeSection === "dashboard") fetchDashboard();
     if (activeSection === "analytics") fetchAnalytics();
-    if (activeSection === "schools") fetchSchools();
+    if (activeSection === "schools" || activeSection === "school-assist") fetchSchools();
     if (activeSection === "school-requests") fetchSchoolRequests();
     if (activeSection === "users") fetchUsers();
     if (activeSection === "deletion-requests") fetchDeletionRequests();
@@ -1017,6 +1021,8 @@ export default function SuperAdminDashboard() {
 
   // "View school (read only)": this tab opens the school's admin dashboard,
   // read-only (lib/viewOnly.ts; the API refuses every change).
+  // School assist: the same with changes allowed (super admins only).
+  const [assistSchool, setAssistSchool] = useState<AssistTarget | null>(null);
   const [openingViewId, setOpeningViewId] = useState<string | null>(null);
   const handleViewSchool = async (schoolId: string) => {
     setOpeningViewId(schoolId);
@@ -1201,6 +1207,7 @@ export default function SuperAdminDashboard() {
     { section: "dashboard", label: t("superAdmin.dashboard"), icon: <LayoutDashboard size={16} />, group: "OVERVIEW" },
     { section: "analytics", label: t("superAdmin.analytics"), icon: <TrendingUp size={16} />, group: "OVERVIEW" },
     { section: "schools", label: t("superAdmin.schools"), icon: <Building2 size={16} />, group: "MANAGEMENT" },
+    { section: "school-assist", label: t("superAdmin.assist.nav"), icon: <LifeBuoy size={16} />, group: "MANAGEMENT" },
     { section: "school-requests", label: t("superAdmin.schoolRequests"), icon: <Clock size={16} />, group: "MANAGEMENT" },
     { section: "users", label: t("superAdmin.allUsers"), icon: <Users size={16} />, group: "MANAGEMENT" },
     { section: "deletion-requests", label: t("superAdmin.deletionRequests"), icon: <AlertTriangle size={16} />, group: "MANAGEMENT" },
@@ -1337,7 +1344,7 @@ export default function SuperAdminDashboard() {
                 fetchAnalytics();
                 setAnalyticsRefresh((n) => n + 1);
               }
-              if (activeSection === "schools") fetchSchools();
+              if (activeSection === "schools" || activeSection === "school-assist") fetchSchools();
               if (activeSection === "school-requests") fetchSchoolRequests();
               if (activeSection === "users") fetchUsers();
               if (activeSection === "deletion-requests") fetchDeletionRequests();
@@ -1597,6 +1604,12 @@ export default function SuperAdminDashboard() {
                                     <Eye size={14} className="mr-2" />
                                     {expandedSchool === school.id ? t("superAdmin.hide") : t("superAdmin.view")}
                                   </DropdownMenuItem>
+                                  {isSuper && (
+                                  <DropdownMenuItem onSelect={() => setAssistSchool(school)} data-testid={`school-assist-${school.id}`}>
+                                    <LifeBuoy size={14} className="mr-2" />
+                                    {t("superAdmin.assist.action")}
+                                  </DropdownMenuItem>
+                                  )}
                                   {can("schools.view_inside") && (
                                   <DropdownMenuItem
                                     onSelect={() => void handleViewSchool(school.id)}
@@ -2493,6 +2506,7 @@ export default function SuperAdminDashboard() {
 
           {/* ADVANCED SETTINGS */}
           {/* PLATFORM TEAM (super admin only) */}
+          {activeSection === "school-assist" && isSuper && <SchoolAssist schools={schools} loading={schoolsLoading} onAssist={setAssistSchool} />}
           {activeSection === "platform-team" && isSuper && <PlatformTeam refreshKey={teamRefresh} />}
 
           {activeSection === "advanced-settings" && isSuper && (
@@ -2807,6 +2821,7 @@ export default function SuperAdminDashboard() {
       </Dialog>
 
       {/* Feature Flags */}
+      <AssistDialog school={assistSchool} onClose={() => setAssistSchool(null)} />
       <SupportOwnershipDialog school={ownershipDialog} onClose={() => setOwnershipDialog(null)} />
 
       <Dialog open={!!featureFlagsDialog} onOpenChange={() => setFeatureFlagsDialog(null)}>

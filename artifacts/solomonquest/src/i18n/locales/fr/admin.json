@@ -449,7 +449,9 @@
       "bulk_applications_status": "Candidatures mises à jour (en masse)",
       "bulk_courses_update": "Cours mis à jour (en masse)",
       "bulk_submissions_grade": "Rendus notés (en masse)",
-      "bulk_assignments_extensions": "Prolongations accordées (en masse)"
+      "bulk_assignments_extensions": "Prolongations accordées (en masse)",
+      "school_assist_started": "L'assistance de la plateforme est entrée",
+      "school_assist_ended": "L'assistance de la plateforme est sortie"
     },
     "actorName": "Nom de l'auteur",
     "allActions": "Toutes les actions",

@@ -367,7 +367,8 @@
     "platform-settings": "Paramètres de la plateforme",
     "advanced-settings": "Paramètres avancés",
     "profile": "Profil",
-    "platform-team": "Équipe de la plateforme"
+    "platform-team": "Équipe de la plateforme",
+    "school-assist": "Assistance école"
   },
   "purge": {
     "button": "Supprimer définitivement",
@@ -641,5 +642,20 @@
     "noSchools": "Aucune école pour l'instant.",
     "growthHeading": "Croissance de la plateforme"
   },
-  "ownerRoleKept": "{{name}} est propriétaire de l'école : son rôle ne peut pas être modifié ici. Transférez d'abord la propriété (Écoles, puis Propriété et code de transfert)."
+  "ownerRoleKept": "{{name}} est propriétaire de l'école : son rôle ne peut pas être modifié ici. Transférez d'abord la propriété (Écoles, puis Propriété et code de transfert).",
+  "assist": {
+    "nav": "Assistance école",
+    "intro": "Entrez dans n'importe quelle école et travaillez-y comme son administrateur, avec les pouvoirs du propriétaire, pour aider son équipe à distance.",
+    "action": "Assister cette école",
+    "start": "Commencer l'assistance",
+    "confirmTitle": "Assister {{school}} ?",
+    "confirmBody": "Vous travaillerez dans cette école comme son administrateur, avec les pouvoirs du propriétaire. Chaque modification est réelle et immédiate. Le journal d'audit de l'école montre quand vous êtes entré et sorti, et les changements importants. L'assistance se termine quand vous touchez Quitter, ou après 2 heures.",
+    "banner": "Vous assistez {{school}} : vos modifications sont réelles",
+    "setupMissing": "L'assistance école nécessite d'exécuter school-assist.sql dans l'éditeur SQL de Supabase.",
+    "archived": "Cette école est dans les Archives. Restaurez-la avant de l'assister.",
+    "notAllowed": "Seul un super administrateur peut assister une école.",
+    "ended": "L'assistance est terminée. Ouvrez à nouveau l'école pour continuer à aider.",
+    "endedNotAllowed": "L'assistance est terminée : seul un super administrateur peut assister une école.",
+    "ownAccount": "L'assistance sert au travail de cette école. Quittez-la d'abord pour faire ceci avec votre propre compte."
+  }
 }

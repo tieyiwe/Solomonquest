@@ -5,7 +5,8 @@ import { supabaseAdmin } from "../lib/supabase";
 import { getCachedProfile, invalidateCachedProfile, setCachedProfile } from "../lib/profileCache";
 import { verifyAccessToken } from "../lib/verifyToken";
 import { recordUserActivity } from "../lib/userActivity";
-import { resolveViewSession, viewTokenOf, VIEW_PERMISSION, type ViewSession } from "../lib/viewSession";
+import { ASSIST_REFUSED, assistOnOwnAccount, recordAssistChange, resolveViewSession, tabSessionOf, VIEW_PERMISSION, type SessionMode, type ViewSession } from "../lib/viewSession";
+import { runInAssist } from "../lib/assistContext";
 import { effectivePermissions, getGrantedPermissions, isMissingSupervisorTable, normalizePermissions } from "../lib/platformPermissions";
 import { staleSchoolRefusal } from "../lib/activeSchoolGuard";
 
@@ -16,6 +17,8 @@ export interface AuthenticatedRequest extends Request {
   user?: { id: string; role: string; school_id: string | null; email?: string };
   /** Set while the request comes from a "View school (read only)" tab (lib/viewSession.ts). */
   viewSession?: ViewSession;
+  /** Set while a super admin works in a school through School assist (lib/viewSession.ts); changes are allowed. */
+  assistSession?: ViewSession;
 }
 
 type CachedProfile = NonNullable<ReturnType<typeof getCachedProfile>>;
@@ -44,27 +47,40 @@ async function mayViewInside(userId: string, role: string | null | undefined): P
  * false when the session doesn't check out: a viewing tab never falls back
  * to the account's own, wider access. Nothing is recorded as the person's
  * activity in that school.
+ *
+ * School assist (X-Assist-Session header) is the same, for a super admin
+ * only and with changes allowed: req.assistSession instead of
+ * req.viewSession, and every change is written to the audit log.
  */
 async function applyViewSession(
   req: AuthenticatedRequest,
   res: Response | null,
   userId: string,
   cached: CachedProfile | null,
-  token: string,
+  { mode, token }: { mode: SessionMode; token: string },
 ): Promise<boolean> {
   const realRole = cached?.role ?? "";
-  const allowed = await mayViewInside(userId, realRole);
-  const r = await resolveViewSession(token, userId, realRole, allowed, req.ip);
+  const isWrite = !["GET", "HEAD", "OPTIONS"].includes(req.method);
+  const allowed = mode === "assist" ? realRole === "super_admin" : await mayViewInside(userId, realRole);
+  const r = await resolveViewSession(token, userId, realRole, allowed, req.ip, { mode, fresh: mode === "assist" && isWrite });
   if (!r.ok) {
     res?.status(r.failure.status).json({ error: r.failure.error, code: r.failure.code });
     return false;
   }
   const schoolId = r.session.schoolId;
+  if (mode === "assist" && assistOnOwnAccount(req, userId)) {
+    res?.status(403).json(ASSIST_REFUSED);
+    return false;
+  }
   req.user = { id: userId, role: "admin", school_id: schoolId };
   req.userId = userId;
   req.userRole = "admin";
   req.schoolId = schoolId;
-  req.viewSession = r.session;
+  if (mode === "assist") {
+    const session = r.session;
+    req.assistSession = session;
+    if (isWrite && res) res.on("finish", () => recordAssistChange(session, req, res.statusCode));
+  } else req.viewSession = r.session;
   return true;
 }
 
@@ -166,6 +182,7 @@ async function authenticate(
     // removed or suspended can't change anything), and so does a request
     // whose tab names another school than the cached one (below). Plain
     // reads keep the cache.
+    const tab = tabSessionOf(req);
     const isWrite = req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
     let fromCache = !isWrite && getCachedProfile(verified.id) !== null;
     let cached: CachedProfile | null;
@@ -174,7 +191,7 @@ async function authenticate(
       // The tab says it shows another school than the one cached here: it may
       // be right (the switch went through another instance). Ask the database
       // before refusing, or before answering with the previous school's data.
-      if (fromCache && !allowSuspendedSchool && viewTokenOf(req) === null && staleSchoolRefusal(req, cached?.schoolId ?? null)) {
+      if (fromCache && !allowSuspendedSchool && !tab && staleSchoolRefusal(req, cached?.schoolId ?? null)) {
         cached = await loadAuthProfile(verified.id, true);
         fromCache = false;
       }
@@ -192,7 +209,7 @@ async function authenticate(
     // instance (the app runs on several), the tab that just switched was
     // refused here as "school changed", told to go back to the school it had
     // just left. Ask the database once before deciding who is out of date.
-    if (!allowSuspendedSchool && viewTokenOf(req) === null && staleSchoolRefusal(req, cached?.schoolId ?? null)) {
+    if (!allowSuspendedSchool && !tab && staleSchoolRefusal(req, cached?.schoolId ?? null)) {
       invalidateCachedProfile(verified.id);
       try {
         cached = await loadAuthProfile(verified.id);
@@ -212,9 +229,9 @@ async function authenticate(
 
     // "View school (read only)": the viewed school, read-only (an archived or
     // suspended school can be viewed too; writes never get this far).
-    const viewToken = viewTokenOf(req);
-    if (viewToken !== null) {
-      if (await applyViewSession(req, res, verified.id, cached, viewToken)) next();
+    // School assist: the same school scope, changes allowed (super admin only).
+    if (tab) {
+      if (await applyViewSession(req, res, verified.id, cached, tab)) continueIn(req, next);
       return;
     }
 
@@ -270,6 +287,7 @@ export async function optionalAuth(
   _res: Response,
   next: NextFunction
 ): Promise<void> {
+  const tab = tabSessionOf(req);
   try {
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith("Bearer ")) {
@@ -277,18 +295,18 @@ export async function optionalAuth(
       const verified = await verifyAccessToken(token);
       if (verified) {
         req.userId = verified.id;
-        const cached = await loadAuthProfile(verified.id);
+        const cached = await loadAuthProfile(verified.id, tab?.mode === "assist");
         // A suspended account or school is treated as anonymous here.
         const locked = cached?.suspended || (!isPlatformStaff(cached?.role) && cached?.schoolActive === false);
-        const viewToken = viewTokenOf(req);
-        if (viewToken !== null) {
-          // A viewing tab: the viewed school, read-only, or nobody at all.
-          if (cached?.suspended || !(await applyViewSession(req, null, verified.id, cached, viewToken))) {
+        if (tab) {
+          // A viewing (or School assist) tab: that school, or nobody at all.
+          if (cached?.suspended || !(await applyViewSession(req, null, verified.id, cached, tab))) {
             req.userId = undefined;
             req.userRole = undefined;
             req.schoolId = undefined;
             req.user = undefined;
             req.viewSession = undefined;
+            req.assistSession = undefined;
           }
         } else if (cached && !locked) {
           req.userRole = cached.role ?? undefined;
@@ -306,7 +324,14 @@ export async function optionalAuth(
   } catch (_err) {
     // Ignore errors in optional auth — just proceed unauthenticated
   }
-  next();
+  continueIn(req, next);
+}
+
+/** next(), with the rest of the request marked as School assist when it is (lib/assistContext.ts). */
+function continueIn(req: AuthenticatedRequest, next: NextFunction): void {
+  const s = req.assistSession;
+  if (s) runInAssist({ sessionId: s.id, userId: s.userId, schoolId: s.schoolId }, () => next());
+  else next();
 }
 
 /** The request's path under /api (whichever router it reached). */

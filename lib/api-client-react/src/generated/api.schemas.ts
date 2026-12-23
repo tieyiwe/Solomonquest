@@ -64,6 +64,8 @@ export interface Profile {
   platformPermissions?: string[];
   /** Set while the request comes from a "View school (read only)" tab; the profile is then the viewed school's read-only admin. */
   viewOnly?: ProfileViewOnly;
+  /** Set while a super admin works in the school through School assist; the profile is then that school's admin, changes allowed. */
+  assist?: ProfileAssist;
 }
 
 /**
@@ -71,6 +73,18 @@ export interface Profile {
  * @nullable
  */
 export type ProfileViewOnly = {
+  schoolId?: string;
+  schoolName?: string;
+  expiresAt?: string;
+  archived?: boolean;
+  suspended?: boolean;
+} | null;
+
+/**
+ * Set while a super admin works in the school through School assist; the profile is then that school's admin, changes allowed.
+ * @nullable
+ */
+export type ProfileAssist = {
   schoolId?: string;
   schoolName?: string;
   expiresAt?: string;

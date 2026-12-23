@@ -6,11 +6,11 @@
       "summary": "Faites passer une nouvelle école de zéro à prête pour les élèves, dans un ordre qui évite de refaire le travail.",
       "before": [
         "Vous êtes connecté en tant qu'administrateur de l'école.",
-        "Ayez sous la main votre logo (PNG, JPG ou SVG, 2 Mo maximum), les dates de vos périodes et la liste de vos programmes et cours."
+        "Ayez sous la main votre logo (PNG, JPG, WebP ou GIF, 2 Mo maximum), les dates de vos périodes et la liste de vos programmes et cours."
       ],
       "steps": [
         { "action": "Ouvrez l'Aperçu. La carte « Terminez la configuration de votre école » liste sept tâches et coche chacune dès qu'elle est faite.", "where": "Aperçu" },
-        { "action": "Importez votre logo et choisissez vos couleurs, puis touchez Enregistrer.", "where": "Paramètres > Image de marque" },
+        { "action": "Importez votre logo et choisissez vos couleurs, puis touchez Enregistrer.", "where": "Image de marque" },
         { "action": "Sous Langue de l'école, choisissez la Langue par défaut et enregistrez. Les nouveaux comptes et les e-mails l'utilisent.", "where": "Paramètres > Paramètres de l'école" },
         { "action": "Créez votre première période (par exemple Automne 2026) avec une date de début et de fin.", "where": "Périodes et horaires > Nouvelle période" },
         { "action": "Créez vos programmes, puis vos cours. Donnez à chaque cours un enseignant, un programme et sa Période de planification.", "where": "Programmes > Créer le programme", "tip": "Créez d'abord les programmes : un cours ne peut être lié qu'à un programme qui existe déjà et qui est Actif." },
@@ -33,17 +33,17 @@
       "title": "Donner l'image de votre école à l'application et à sa page publique",
       "summary": "Ajoutez logo, couleurs, bannière et adresse web pour que l'application et la page publique ressemblent à votre école.",
       "before": [
-        "Le fichier de votre logo : PNG, JPG ou SVG, 2 Mo maximum."
+        "Le fichier de votre logo : PNG, JPG, WebP ou GIF, 2 Mo maximum."
       ],
       "steps": [
-        { "action": "Ouvrez Image de marque. La page s'ouvre sur l'onglet Identité.", "where": "Paramètres > Image de marque > Identité" },
+        { "action": "Ouvrez Image de marque. La page s'ouvre sur l'onglet Identité.", "where": "Image de marque > Identité" },
         { "action": "Importez votre logo et ajoutez un slogan court, comme votre devise." },
         { "action": "Définissez l'Identifiant d'URL (minuscules, chiffres et tirets) et attendez « Identifiant disponible ! ».", "tip": "Votre page publique se trouve à /votre-identifiant sur la plateforme. Le changer plus tard casse les liens déjà partagés." },
-        { "action": "Choisissez vos couleurs principale et d'accent, vos polices et le style des boutons.", "where": "Paramètres > Image de marque > Couleurs et polices" },
-        { "action": "Facultatif : ajoutez des diapositives dans Bannière (par exemple avec un bouton Postuler) et remplissez Sections, Annonce et Réseaux et liens.", "where": "Paramètres > Image de marque > Bannière" },
+        { "action": "Choisissez vos couleurs principale et d'accent, vos polices et le style des boutons.", "where": "Image de marque > Couleurs et polices" },
+        { "action": "Facultatif : ajoutez des diapositives dans Bannière (par exemple avec un bouton Postuler) et remplissez Sections, Annonce et Réseaux et liens.", "where": "Image de marque > Bannière" },
         { "action": "Touchez Voir en ligne pour vérifier la page publique, puis Enregistrer." },
-        { "action": "Votre école a aussi sa propre diapositive dans le diaporama de la page d'accueil de SolomonQuest. Elle montre votre logo, la première image de votre Bannière en arrière-plan, le nom de l'école, le slogan et la couleur principale, avec un badge Nouveau pendant ses 60 premiers jours : remplissez donc ces champs.", "tip": "Seules les écoles actives apparaissent, les plus récentes d'abord. Sans logo, la diapositive affiche vos initiales, et sans slogan une phrase standard." },
-        { "action": "Pour utiliser votre propre domaine (comme ecole.fr), ouvrez Domaine personnalisé, saisissez-le et envoyez. Une fois la demande approuvée, ajoutez les enregistrements DNS affichés et attendez Connecté.", "where": "Paramètres > Image de marque > Domaine personnalisé", "warning": "Copiez chaque enregistrement DNS à l'identique. Les changements DNS peuvent prendre quelques heures." }
+        { "action": "Votre école a aussi sa propre diapositive dans le diaporama de la page d'accueil de SolomonQuest. Elle montre votre logo, la première image de votre Bannière en arrière-plan, le nom de l'école, le slogan et la couleur principale, avec un badge Nouveau pendant ses 60 premiers jours : remplissez donc ces champs.", "tip": "Seules les écoles actives apparaissent, les plus récentes d'abord. Sans logo, la diapositive affiche vos initiales, et sans slogan une phrase standard. Tant que vous n'avez pas choisi de couleur principale, la diapositive est violet foncé." },
+        { "action": "Pour utiliser votre propre domaine (comme ecole.fr), ouvrez Domaine personnalisé, saisissez-le et envoyez. Une fois la demande approuvée, ajoutez les enregistrements DNS affichés et attendez Connecté.", "where": "Image de marque > Domaine personnalisé", "warning": "Copiez chaque enregistrement DNS à l'identique. Les changements DNS peuvent prendre quelques heures." }
       ],
       "done": [
         "Le menu latéral et la page publique affichent votre logo et vos couleurs.",

@@ -75,8 +75,10 @@ router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest
   try {
     // A read-only "View school" tab is in exactly one school: the viewed one
     // (never the viewing account's own memberships).
-    if (req.viewSession) {
-      const v = req.viewSession;
+    // So is a School assist tab.
+    const tabSession = req.viewSession ?? req.assistSession;
+    if (tabSession) {
+      const v = tabSession;
       res.json({
         activeSchoolId: v.schoolId,
         schools: [{ schoolId: v.schoolId, name: v.schoolName, slug: null, logoUrl: null, primaryColor: null, role: "admin", active: true, suspended: !v.schoolActive, isOwner: false, memberNumber: null }],
@@ -440,7 +442,7 @@ async function computeFigures(ids: string[], monthStart: string, today: string):
 // GET /me/schools/overview
 router.get("/me/schools/overview", requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    if (PLATFORM_STAFF_ROLES.has(req.userRole ?? "") || req.viewSession) {
+    if (PLATFORM_STAFF_ROLES.has(req.userRole ?? "") || req.viewSession || req.assistSession) {
       res.status(403).json({ error: "Use the platform console for every school's figures." });
       return;
     }

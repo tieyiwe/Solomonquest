@@ -367,7 +367,8 @@
     "platform-settings": "Configurações da plataforma",
     "advanced-settings": "Configurações avançadas",
     "profile": "Perfil",
-    "platform-team": "Equipe da plataforma"
+    "platform-team": "Equipe da plataforma",
+    "school-assist": "Ajuda à escola"
   },
   "purge": {
     "button": "Excluir definitivamente",
@@ -641,5 +642,20 @@
     "noSchools": "Ainda não há escolas.",
     "growthHeading": "Crescimento da plataforma"
   },
-  "ownerRoleKept": "{{name}} é proprietário(a) da escola, então a função não pode ser alterada aqui. Transfira a propriedade primeiro (Escolas, depois Propriedade e código de transferência)."
+  "ownerRoleKept": "{{name}} é proprietário(a) da escola, então a função não pode ser alterada aqui. Transfira a propriedade primeiro (Escolas, depois Propriedade e código de transferência).",
+  "assist": {
+    "nav": "Ajuda à escola",
+    "intro": "Entre em qualquer escola e trabalhe nela como administrador, com os poderes do proprietário, para ajudar a equipe a partir daqui.",
+    "action": "Ajudar esta escola",
+    "start": "Começar a ajudar",
+    "confirmTitle": "Ajudar {{school}}?",
+    "confirmBody": "Você vai trabalhar dentro desta escola como administrador, com os poderes do proprietário. Toda alteração é real e vale na hora. O registro de auditoria da escola mostra quando você entrou e saiu, e as alterações importantes. Termina quando você toca em Sair ou após 2 horas.",
+    "banner": "Ajudando {{school}}: suas alterações são reais",
+    "setupMissing": "A ajuda à escola precisa que school-assist.sql seja executado no editor SQL do Supabase.",
+    "archived": "Esta escola está no Arquivo. Restaure-a antes de ajudá-la.",
+    "notAllowed": "Só um superadministrador pode ajudar uma escola.",
+    "ended": "A ajuda à escola terminou. Abra a escola novamente para continuar ajudando.",
+    "endedNotAllowed": "A ajuda à escola terminou: só um superadministrador pode ajudar uma escola.",
+    "ownAccount": "A ajuda à escola é para o trabalho desta escola. Saia primeiro para fazer isto com a sua própria conta."
+  }
 }

@@ -35,6 +35,13 @@ export const GetMeResponse = zod.object({
   "expiresAt": zod.string().optional(),
   "archived": zod.boolean().optional(),
   "suspended": zod.boolean().optional()
+}).nullish(),
+  "assist": zod.object({
+  "schoolId": zod.string().optional(),
+  "schoolName": zod.string().optional(),
+  "expiresAt": zod.string().optional(),
+  "archived": zod.boolean().optional(),
+  "suspended": zod.boolean().optional()
 }).nullish()
 })
 

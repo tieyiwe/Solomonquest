@@ -367,7 +367,8 @@
     "platform-settings": "platform settings",
     "advanced-settings": "advanced settings",
     "profile": "profile",
-    "platform-team": "platform team"
+    "platform-team": "platform team",
+    "school-assist": "school assist"
   },
   "purge": {
     "button": "Delete permanently",
@@ -641,5 +642,20 @@
     "noSchools": "No schools yet.",
     "growthHeading": "Platform growth"
   },
-  "ownerRoleKept": "{{name}} owns the school, so their role can't be changed here. Transfer the ownership first (Schools, then Ownership and transfer code)."
+  "ownerRoleKept": "{{name}} owns the school, so their role can't be changed here. Transfer the ownership first (Schools, then Ownership and transfer code).",
+  "assist": {
+    "nav": "School assist",
+    "intro": "Go into any school and work in it as its admin, with the owner's powers, to help its people from here.",
+    "action": "Assist this school",
+    "start": "Start assisting",
+    "confirmTitle": "Assist {{school}}?",
+    "confirmBody": "You'll work inside this school as its admin, with the owner's powers. Every change is real and happens straight away. The school's audit log shows when you came and left, and important changes. It ends when you tap Exit, or after 2 hours.",
+    "banner": "Assisting {{school}}: your changes are real",
+    "setupMissing": "School assist needs school-assist.sql to be run in the Supabase SQL editor.",
+    "archived": "This school is in the Archive. Restore it before assisting it.",
+    "notAllowed": "Only a super admin can assist a school.",
+    "ended": "School assist ended. Open the school again to keep helping.",
+    "endedNotAllowed": "School assist ended: only a super admin can assist a school.",
+    "ownAccount": "School assist is for this school's work. Exit first to do this with your own account."
+  }
 }

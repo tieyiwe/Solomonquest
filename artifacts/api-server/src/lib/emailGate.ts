@@ -23,7 +23,7 @@ import { logger } from "./logger";
 export const EMAIL_UNVERIFIED_CODE = "email_unverified";
 
 export async function requireConfirmedEmail(req: AuthenticatedRequest, res: Response): Promise<boolean> {
-  if (req.userRole === "super_admin" && !req.viewSession) return true;
+  if ((req.userRole === "super_admin" && !req.viewSession) || req.assistSession) return true;
   const userId = req.userId;
   if (!userId) {
     res.status(401).json({ error: "Sign in first." });

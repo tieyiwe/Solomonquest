@@ -3,7 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { PRESENCE_PING_MS } from "@/components/chat/format";
 import { isUserActive, onActivityChange } from "@/lib/userActivity";
-import { isViewOnly } from "@/lib/viewOnly";
+import { isInsideSchool } from "@/lib/viewOnly";
 
 /**
  * The app's one presence heartbeat: PUT /api/users/me/online every 4 minutes
@@ -20,8 +20,8 @@ export function PresenceHeartbeat(): null {
   const userId = user?.id ?? null;
 
   useEffect(() => {
-    // A read-only "View school" tab isn't anyone being present in that school.
-    if (!userId || isViewOnly()) return;
+    // A "View school" or School assist tab isn't anyone being present in that school.
+    if (!userId || isInsideSchool()) return;
     let last = 0;
     let iv: ReturnType<typeof setInterval> | null = null;
     const ping = async () => {
