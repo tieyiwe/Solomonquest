@@ -171,7 +171,7 @@ function TransferOwnershipCard({
       });
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data?.error ?? t("admin.danger.transferFailed"));
+        toast.error(data?.code === "owner_changed" ? t("admin.danger.ownerChanged") : (data?.error ?? t("admin.danger.transferFailed")));
         return;
       }
       toast.success(

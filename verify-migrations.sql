@@ -334,12 +334,16 @@ select * from (values
     and to_regprocedure('public.purge_user(uuid)') is not null
     and to_regprocedure('public.sq_purge_rows(regclass, text, integer, text)') is not null),
 
-  ('user-activity.sql: user_activity_days (RLS on) + touch_user_activity()/activity_*() + profiles online_at index',
+  ('user-activity.sql: user_activity_days (RLS on, one row per person, school and day) + touch_user_activity()/activity_*() (people by membership) + profiles online_at index',
     exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname='public' and c.relname='user_activity_days' and c.relrowsecurity)
     and exists (select 1 from pg_proc where proname='touch_user_activity')
     and exists (select 1 from pg_proc where proname='activity_people')
-    and exists (select 1 from pg_indexes where schemaname='public' and indexname='profiles_school_online_at_idx')),
+    and exists (select 1 from pg_indexes where schemaname='public' and indexname='profiles_school_online_at_idx')
+    -- one activity row per person, SCHOOL and day (re-run user-activity.sql if this is false)
+    and to_regclass('public.user_activity_days_user_school_day_key') is not null
+    and not exists (select 1 from pg_constraint where conname='user_activity_days_pkey' and conrelid=to_regclass('public.user_activity_days'))
+    and coalesce((select prosrc like '%school_memberships%' from pg_proc where oid = to_regprocedure('public.activity_people(uuid, date, date, text, text, integer, integer)')), false)),
 
   ('launch-hardening.sql: chat realtime follows the reader''s current school; newer tables revoked',
     exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -641,6 +645,24 @@ select * from (values
     and coalesce(not has_table_privilege('authenticated', to_regclass('public.school_owner_power_grants'), 'select, insert, update, delete'), false)
     and to_regprocedure('public.sq_owner_power_grant_check()') is not null
     and (select count(*) from pg_trigger where not tgisinternal and tgname in ('sq_owner_power_grant_check', 'sq_owner_power_grants_end_member', 'sq_owner_power_grants_end_account', 'sq_owner_power_grants_end_owner')) = 4),
+  ('membership-lifecycle.sql: switching school and changing a role are one step each (sq_set_active_school, sq_set_member_role, closed to the browser); losing a membership moves to an open school and takes Test Mode off; one General chat channel per school (chat_channels.school_default, unique)',
+    to_regprocedure('public.sq_set_active_school(uuid, uuid)') is not null
+    and to_regprocedure('public.sq_set_member_role(uuid, uuid, text)') is not null
+    and to_regprocedure('public.sq_remove_membership(uuid, uuid)') is not null
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_remove_membership(uuid, uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_purge_member(uuid, uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_purge_member(uuid, uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_remove_membership(uuid, uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_set_active_school(uuid, uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_set_active_school(uuid, uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_set_member_role(uuid, uuid, text)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_set_member_role(uuid, uuid, text)'), 'execute'), false)
+    and coalesce((select prosrc like '%for update%' from pg_proc where oid = to_regprocedure('public.sq_set_active_school(uuid, uuid)')), false)
+    and coalesce((select prosrc like '%test_mode_enabled%' and prosrc like '%is_active%' from pg_proc where oid = to_regprocedure('public.sq_membership_removed()')), false)
+    and exists (select 1 from pg_trigger where tgname = 'sq_membership_removed' and tgrelid = to_regclass('public.school_memberships'))
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='chat_channels' and column_name='school_default')
+    and to_regclass('public.chat_channels_school_default_idx') is not null
+    and (to_regclass('public.school_deletion_requests') is null or to_regclass('public.school_deletion_requests_one_pending') is not null)),
   ('member-numbers.sql: a member number per school (school_member_numbers, RLS on, unique ignoring T-/S-), assigned on membership, old role-change ID trigger gone, sign-up makes no ID',
     to_regclass('public.school_member_numbers') is not null
     and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.school_member_numbers')), false)
@@ -649,6 +671,7 @@ select * from (values
     and coalesce(not has_table_privilege('authenticated', to_regclass('public.school_member_numbers'), 'select'), false)
     and coalesce(not has_table_privilege('anon', to_regclass('public.school_member_numbers'), 'select'), false)
     and to_regprocedure('public.sq_member_prefix(text)') is not null
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_member_prefix(text)'), 'execute'), false)
     and to_regprocedure('public.sq_school_code(uuid)') is not null
     and to_regprocedure('public.sq_assign_member_number(uuid, uuid, text)') is not null
     and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_assign_member_number(uuid, uuid, text)'), 'execute'), false)

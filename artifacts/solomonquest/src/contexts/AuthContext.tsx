@@ -11,6 +11,9 @@ import { announceSchoolChanged, getExpectedSchool, setExpectedSchool } from "@/l
 import type { Profile } from "@workspace/api-client-react/src/generated/api.schemas";
 import { useLocation } from "wouter";
 import { queryClient } from "@/App";
+import { toast } from "sonner";
+import { apiJson } from "@/lib/apiClient";
+import { t } from "@/i18n";
 
 interface AuthContextType {
   user: Profile | null;
@@ -42,7 +45,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(({ data: { session } }) => {
       // Nobody signed in on this browser (signed out, or the last session
       // expired while the app was closed): no one's unsent drafts stay.
-      if (!session) removeAllDrafts();
+      // Nor the saved logins of other accounts ("log in to another account"
+      // keeps their live sessions on this device): they were only forgotten
+      // by the Sign Out button, so after a session that expired or was ended
+      // on another device, the next person to sign in on a shared computer
+      // found them in the school switcher and could open them.
+      if (!session) {
+        removeAllDrafts();
+        clearLinkedSchools();
+      }
       setSession(session);
       setIsLoadingSession(false);
       sessionUserIdRef.current = session?.user?.id ?? null;
@@ -77,8 +88,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === "SIGNED_OUT" || !session) {
         loggedInRef.current = false;
         // Signed out here, in another tab, or the session expired / was
-        // ended elsewhere: the person's unsent drafts leave with them.
+        // ended elsewhere: the person's unsent drafts leave with them, and
+        // so do the saved logins of their other accounts.
         removeAllDrafts();
+        clearLinkedSchools();
       }
     });
 
@@ -118,9 +131,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [session, profileId, profileSchool]);
 
+  // The school the person is working in was suspended or deleted (the API
+  // refuses everything with 403 school_suspended). Someone who also belongs
+  // to an OPEN school is moved to it and carries on. Before, the login page
+  // signed them out with "this school has been suspended" every time they
+  // signed in, so a teacher or owner of two schools was locked out of the
+  // open one as well, with no way to reach the school switcher.
+  const profileErrorCode = (profileError as { data?: { code?: string } } | null | undefined)?.data?.code;
+  const profileErrorMessage = (profileError as { message?: string } | null | undefined)?.message;
+  const schoolClosed =
+    !!session && !profile &&
+    (profileErrorCode === "school_suspended" || (!profileErrorCode && !!profileErrorMessage && /school has been suspended/i.test(profileErrorMessage)));
+  const [rescue, setRescue] = useState<"idle" | "trying" | "none">("idle");
+  const sessionUserId = session?.user?.id ?? null;
+  useEffect(() => {
+    if (!schoolClosed) {
+      if (rescue !== "idle") setRescue("idle");
+      return;
+    }
+    if (rescue !== "idle" || !sessionUserId) return;
+    setRescue("trying");
+    void (async () => {
+      try {
+        const mine = await apiJson<{ schools: { schoolId: string; name: string; active: boolean; suspended: boolean }[] }>("/api/me/schools");
+        const open = mine.schools.find((s) => !s.suspended);
+        if (!open) {
+          setRescue("none");
+          return;
+        }
+        const closed = mine.schools.find((s) => s.active && s.suspended);
+        await apiJson("/api/me/active-school", { method: "POST", json: { schoolId: open.schoolId } });
+        setExpectedSchool(sessionUserId, open.schoolId);
+        await queryClient.resetQueries({ queryKey: getGetMeQueryKey() });
+        toast.info(
+          closed?.name
+            ? t("schools.switcher.movedFromClosed", { closed: closed.name, school: open.name })
+            : t("schools.switcher.movedFromClosedNoName", { school: open.name }),
+          { duration: 10000 },
+        );
+      } catch {
+        setRescue("none");
+      }
+    })();
+  }, [schoolClosed, rescue, sessionUserId]);
+
   const suspendedSchoolMessage = (() => {
-    const message = (profileError as { message?: string } | null | undefined)?.message;
-    return message && /suspended/i.test(message) ? message : null;
+    const message = profileErrorMessage;
+    if (!message || !/suspended/i.test(message)) return null;
+    // Their school is closed: only once we know they have no open school to work in.
+    if (schoolClosed && rescue !== "none") return null;
+    return message;
   })();
 
   const signOut = async () => {
@@ -150,7 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLocation("/auth/login");
   };
 
-  const isLoading = isLoadingSession || (!!session && isLoadingProfile);
+  const isLoading = isLoadingSession || (!!session && isLoadingProfile) || (schoolClosed && rescue !== "none");
 
   return (
     <AuthContext.Provider

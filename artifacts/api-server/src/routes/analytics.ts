@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { memberIdsWithRole } from "../lib/memberships";
 
 const router: IRouter = Router();
 
@@ -160,11 +161,10 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
 
     // Avg assignments submitted per student
     let avg_assignments_submitted = 0;
-    const { count: totalStudentsCount } = await supabaseAdmin
-      .from("profiles")
-      .select("*", { count: "exact", head: true })
-      .eq("school_id", schoolId)
-      .eq("role", "student");
+    // The school's students by membership: counted from profiles.school_id,
+    // a student working in another of their schools that day dropped out of
+    // the average (and came back when they switched).
+    const totalStudentsCount = (await memberIdsWithRole(schoolId, "student").catch(() => [] as string[])).length;
 
     if ((totalStudentsCount ?? 0) > 0 && courseIds.length > 0) {
       const allAssignIds: string[] = [];
@@ -190,11 +190,12 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
     };
 
     // ── Teacher performance ─────────────────────────────────────────────────
-    const { data: teacherRows } = await supabaseAdmin
-      .from("profiles")
-      .select("id, first_name, last_name")
-      .eq("school_id", schoolId)
-      .eq("role", "teacher");
+    // Teachers of this school by membership (someone who teaches here and is
+    // working in another of their schools right now is still this school's teacher).
+    const teacherIdsHere = await memberIdsWithRole(schoolId, "teacher").catch(() => [] as string[]);
+    const { data: teacherRows } = teacherIdsHere.length
+      ? await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", teacherIdsHere)
+      : { data: [] as { id: string; first_name: string | null; last_name: string | null }[] };
 
     const teacherList = teacherRows ?? [];
     let teacher_performance: { teacher_id: string; name: string; courses: number; avg_student_grade: number | null }[] = [];
@@ -538,11 +539,11 @@ router.get(
     const schoolId = req.schoolId ?? "";
 
     try {
-      const { data: teacherRows } = await supabaseAdmin
-        .from("profiles")
-        .select("id, first_name, last_name, avatar_url, online_at")
-        .eq("school_id", schoolId)
-        .eq("role", "teacher");
+      // By membership, like the dashboard above.
+      const teacherIdsHere = await memberIdsWithRole(schoolId, "teacher").catch(() => [] as string[]);
+      const { data: teacherRows } = teacherIdsHere.length
+        ? await supabaseAdmin.from("profiles").select("id, first_name, last_name, avatar_url, online_at").in("id", teacherIdsHere)
+        : { data: [] as { id: string; first_name: string | null; last_name: string | null; avatar_url: string | null; online_at: string | null }[] };
 
       const teachers = teacherRows ?? [];
       if (teachers.length === 0) {

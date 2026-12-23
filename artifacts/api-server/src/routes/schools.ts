@@ -7,7 +7,7 @@ import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
 import { logPlatformAction } from "../lib/auditLog";
 import { invalidateCachedProfile } from "../lib/profileCache";
-import { memberIdsWithRole, upsertMembership } from "../lib/memberships";
+import { schoolHeadcount, setMemberRole } from "../lib/memberships";
 import { callerHasSchoolRole, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
@@ -830,35 +830,44 @@ router.post(
       return;
     }
 
-    // The owner must hold admin rights in this school; promote if the
-    // target is currently teacher/staff here.
-    if (targetMembership.role !== "admin") {
-      await upsertMembership(newOwnerId, id, "admin");
-      // Their active role too, when this is the school they're working in.
-      const { error: promoteError } = await supabaseAdmin
-        .from("profiles")
-        .update({ role: "admin" })
-        .eq("id", newOwnerId)
-        .eq("school_id", id);
+    // Claim the hand-over first: only while the school still has the owner
+    // this request checked. Two transfers at the same moment (a double
+    // click, two tabs) both passed the owner check above, so the second was
+    // carried out for someone who no longer owned the school, and whoever
+    // lost was left promoted to admin anyway.
+    let claim = supabaseAdmin.from("schools").update({ owner_id: newOwnerId }).eq("id", id);
+    claim = school.owner_id ? claim.eq("owner_id", school.owner_id as string) : claim.is("owner_id", null);
+    const { data: claimedRows, error: updateError } = await claim.select();
+    const updatedSchool = (claimedRows ?? [])[0];
 
-      if (promoteError) {
-        res.status(500).json({ error: promoteError.message });
-        return;
-      }
-
-      invalidateCachedProfile(newOwnerId);
+    if (updateError) {
+      logger.error({ err: updateError.message, schoolId: id }, "transfer ownership failed");
+      res.status(500).json({ error: "Failed to transfer ownership" });
+      return;
+    }
+    if (!updatedSchool) {
+      res.status(409).json({ error: "This school's owner changed a moment ago. Reload the page.", code: "owner_changed" });
+      return;
     }
 
-    const { data: updatedSchool, error: updateError } = await supabaseAdmin
-      .from("schools")
-      .update({ owner_id: newOwnerId })
-      .eq("id", id)
-      .select()
-      .single();
-
-    if (updateError || !updatedSchool) {
-      res.status(500).json({ error: updateError?.message ?? "Failed to transfer ownership" });
-      return;
+    // The owner must hold admin rights in this school; promote if the
+    // target is currently teacher/staff here (in this school only, and their
+    // active role too when this is the school they're working in).
+    if (targetMembership.role !== "admin") {
+      let promoted: string | null = null;
+      try {
+        promoted = await setMemberRole(newOwnerId, id, "admin");
+      } catch (err) {
+        logger.error({ err: (err as Error).message, schoolId: id }, "promoting the new owner failed");
+      }
+      if (promoted === null) {
+        // Not promoted (they left the school meanwhile, or the write failed):
+        // the school goes back to the owner it had.
+        await supabaseAdmin.from("schools").update({ owner_id: school.owner_id }).eq("id", id).eq("owner_id", newOwnerId);
+        res.status(500).json({ error: "Failed to transfer ownership. Nothing was changed." });
+        return;
+      }
+      invalidateCachedProfile(newOwnerId);
     }
 
     const newOwnerName =
@@ -919,19 +928,18 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
     return;
   }
 
-  // Prerequisites 1 and 2: no students and no teachers, by membership. The
-  // counts read profiles.school_id, so a student or teacher working in
-  // another of their schools right now wasn't counted and the school could
-  // be put up for deletion with people still in it.
-  let studentCount: number;
-  let teacherCount: number;
+  // Prerequisites 1 and 2: no students and no teachers, by membership.
+  // Counting profiles.school_id missed everyone working in another of their
+  // schools right now, so a school that still had people could be put up for
+  // deletion.
+  let headcount: Awaited<ReturnType<typeof schoolHeadcount>>;
   try {
-    [studentCount, teacherCount] = (await Promise.all([memberIdsWithRole(id, "student"), memberIdsWithRole(id, "teacher")])).map((ids) => ids.length);
+    headcount = await schoolHeadcount(id);
   } catch {
     tenantLookupFailed(res);
     return;
   }
-
+  const studentCount = headcount.student;
   if (studentCount > 0) {
     res.status(400).json({
       error: `Cannot request deletion: school has ${studentCount} active student${studentCount === 1 ? "" : "s"}. Please unenroll all students first.`,
@@ -939,6 +947,7 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
     return;
   }
 
+  const teacherCount = headcount.teacher;
   if (teacherCount > 0) {
     res.status(400).json({
       error: `Cannot request deletion: school has ${teacherCount} teacher${teacherCount === 1 ? "" : "s"}. Please remove all teachers first.`,
@@ -961,6 +970,25 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
 
   const { reason } = req.body;
 
+  // One open request per school. A double click, two admins or a retry each
+  // filed another one (ten at once made ten, and ten notices to the platform
+  // team). Asking again while one is waiting answers with that one.
+  const alreadyWaiting = async () => {
+    const { data } = await supabaseAdmin
+      .from("school_deletion_requests")
+      .select("id")
+      .eq("school_id", id)
+      .eq("status", "pending")
+      .order("created_at", { ascending: true })
+      .limit(1);
+    return (data?.[0]?.id as string | undefined) ?? null;
+  };
+  const waiting = await alreadyWaiting();
+  if (waiting) {
+    res.status(200).json({ message: "A deletion request for this school is already waiting for review.", request_id: waiting, already: true });
+    return;
+  }
+
   // Insert deletion request
   const { data: deletionRequest, error: insertErr } = await supabaseAdmin
     .from("school_deletion_requests")
@@ -974,6 +1002,14 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
     .select("id, status, created_at")
     .single();
 
+  if (insertErr?.code === "23505") {
+    // Filed by another request at the same moment (membership-lifecycle.sql: one pending per school).
+    const theirs = await alreadyWaiting();
+    if (theirs) {
+      res.status(200).json({ message: "A deletion request for this school is already waiting for review.", request_id: theirs, already: true });
+      return;
+    }
+  }
   if (insertErr || !deletionRequest) {
     logger.error({ error: insertErr }, "Failed to insert school_deletion_requests");
     res.status(500).json({ error: "Failed to create deletion request." });

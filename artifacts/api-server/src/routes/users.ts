@@ -8,7 +8,7 @@ import { notifyUsers } from "../lib/notifications";
 import { logger } from "../lib/logger";
 import { has, msg, recipientLocale, t, type Locale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { removeMembership, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
+import { isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { otherSchoolsOf, refuseIfOwnerAccount, schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { memberNumberOf, memberNumbersIn, usersWithMemberNumberLike } from "../lib/memberNumbers";
@@ -295,6 +295,25 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   // Someone who also belongs to other schools is only removed from this
   // one (their account, and their other schools' records, stay). A school
   // admin can never delete an account another school relies on.
+  const removeFromThisSchool = async (): Promise<void> => {
+    try {
+      await removeMembership(id, req.schoolId!);
+    } catch (err) {
+      req.log?.warn?.({ err: (err as Error).message }, "remove membership failed");
+      res.status(500).json({ error: "Could not remove this user from your school. Nothing was changed." });
+      return;
+    }
+    logPlatformAction({
+      action: "user.removed_from_school",
+      performedBy: req.userId,
+      targetType: "user",
+      targetId: id,
+      targetName: [target.first_name, target.last_name].filter(Boolean).join(" ") || String(target.email ?? id),
+      metadata: { role: roleHere, schoolId: req.schoolId },
+    });
+    notifyRemovedFromSchool(id, req.schoolId!);
+    res.json({ success: true, removedFromSchoolOnly: true });
+  };
   if (role !== "super_admin" && req.schoolId) {
     // Never purge an account on a failed lookup: it may belong to other schools.
     let elsewhere: string[];
@@ -307,23 +326,7 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
     // A member of another school, or not active here right now: this school only.
     const activeHere = target.school_id === req.schoolId;
     if (elsewhere.length > 0 || !activeHere) {
-      try {
-        await removeMembership(id, req.schoolId);
-      } catch (err) {
-        req.log?.warn?.({ err: (err as Error).message }, "remove membership failed");
-        res.status(500).json({ error: "Could not remove this user from your school. Nothing was changed." });
-        return;
-      }
-      logPlatformAction({
-        action: "user.removed_from_school",
-        performedBy: req.userId,
-        targetType: "user",
-        targetId: id,
-        targetName: [target.first_name, target.last_name].filter(Boolean).join(" ") || String(target.email ?? id),
-        metadata: { role: roleHere, schoolId: req.schoolId },
-      });
-      notifyRemovedFromSchool(id, req.schoolId);
-      res.json({ success: true, removedFromSchoolOnly: true });
+      await removeFromThisSchool();
       return;
     }
   }
@@ -350,7 +353,27 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
     }
   }
 
-  const { data, error } = await supabaseAdmin.rpc("purge_user", { p_user: id });
+  // A school's admin purges through sq_purge_member: the "belongs to no other
+  // school" check and the purge in one step, under a lock on the person. With
+  // two steps, someone another school took in between them (an invitation
+  // accepted at that moment) was deleted for good. A database without the
+  // function (membership-lifecycle.sql not run yet) keeps the two steps.
+  let data: unknown = null;
+  let error: { code?: string; message?: string; details?: string } | null = null;
+  if (role !== "super_admin" && req.schoolId) {
+    const guarded = await supabaseAdmin.rpc("sq_purge_member", { p_user: id, p_school: req.schoolId });
+    const missing = !!guarded.error && (guarded.error.code === "PGRST202" || guarded.error.code === "42883" || /sq_purge_member/.test(guarded.error.message ?? "") && /does not exist|schema cache|Could not find/i.test(guarded.error.message ?? ""));
+    if (missing) {
+      ({ data, error } = await supabaseAdmin.rpc("purge_user", { p_user: id }));
+    } else if ((guarded.data as { elsewhere?: boolean } | null)?.elsewhere === true) {
+      await removeFromThisSchool();
+      return;
+    } else {
+      ({ data, error } = guarded);
+    }
+  } else {
+    ({ data, error } = await supabaseAdmin.rpc("purge_user", { p_user: id }));
+  }
   if (error) {
     const answer = describePurgeError(error, "purge_user", "user");
     req.log?.warn?.({ err: error.message, code: error.code, details: error.details }, "purge_user failed");
@@ -970,35 +993,83 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
     // A parent account stays a parent, wherever they are working right now
     // (this was only refused for a parent active in another school, so a
     // parent working here could be made a teacher and keep their child links).
+    const roleBefore: string = membershipHere?.role ?? String(targetProfile.role ?? "");
     if ((membershipHere?.role ?? (activeHere ? targetProfile.role : null)) === "parent") {
       res.status(400).json({ error: "A parent account can't be given a staff or student role" });
       return;
     }
 
-    if (membershipHere) {
-      if (!(await upsertMembership(id, req.schoolId!, role))) {
-        res.status(500).json({ error: "Could not change the role. Nothing was changed." });
-        return;
-      }
-      // No longer staff here: not the teacher of this school's courses either
-      // (they're a teacher in their active school, and course access trusts
-      // the course's teacher wherever the teacher is working).
-      if (role === "student" || role === "staff") await unassignFromSchoolCourses(id, req.schoolId!);
-      logPlatformAction({
-        action: "user.role_changed",
-        performedBy: req.userId,
-        targetType: "user",
-        targetId: id,
-        targetName: [targetProfile.first_name, targetProfile.last_name].filter(Boolean).join(" ") || id,
-        metadata: { newRole: role, oldRole: membershipHere.role, schoolId: req.schoolId, activeElsewhere: true },
-      });
-      if (membershipHere.role !== role) notifyRoleChanged(id, req.schoolId!, role);
-      res.json({ ...mapProfile(targetProfile, targetProfile.email as string | null), schoolId: req.schoolId, role, uniqueStudentId: await memberNumberOf(id, req.schoolId) });
+    // Their role in THIS school, in one step in the database
+    // (sq_set_member_role): the membership, and the active role only while
+    // they work here. Before, someone working here had profiles.role written
+    // without naming the school, so a switch landing between the check above
+    // and the write changed their role in the OTHER school.
+    let changedFrom: string | null;
+    try {
+      changedFrom = await setMemberRole(id, req.schoolId!, role);
+    } catch (err) {
+      req.log?.warn?.({ err: (err as Error).message }, "role change failed");
+      res.status(500).json({ error: "Could not change the role. Nothing was changed." });
       return;
     }
+    if (changedFrom === null) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+    // No longer staff here: not the teacher of this school's courses either
+    // (course access trusts the course's teacher wherever they are working).
+    // This used to be skipped for someone working here, who stayed teacher
+    // of record after being made a student.
+    if (role === "student" || role === "staff") await unassignFromSchoolCourses(id, req.schoolId!);
+    const oldRole = changedFrom || roleBefore;
+    logPlatformAction({
+      action: "user.role_changed",
+      performedBy: req.userId,
+      targetType: "user",
+      targetId: id,
+      targetName: [targetProfile.first_name, targetProfile.last_name].filter(Boolean).join(" ") || id,
+      metadata: { newRole: role, oldRole, schoolId: req.schoolId, ...(activeHere ? {} : { activeElsewhere: true }) },
+    });
+    if (oldRole !== role) notifyRoleChanged(id, req.schoolId!, role);
+    const { data: after } = await supabaseAdmin.from("profiles").select("*").eq("id", id).maybeSingle();
+    const shown = after ?? targetProfile;
+    res.json({ ...mapProfile(shown, shown.email as string | null), schoolId: req.schoolId, role, uniqueStudentId: await memberNumberOf(id, req.schoolId) });
+    return;
   }
 
-  const { data: before } = await supabaseAdmin.from("profiles").select("role").eq("id", id).maybeSingle();
+  // A super admin (not tied to a school): the role in the school the person
+  // is working in. A school role goes through the same one-step change, named
+  // for that school, so a switch at the same moment can't move it elsewhere.
+  const { data: before } = await supabaseAdmin.from("profiles").select("role, school_id").eq("id", id).maybeSingle();
+  if (before?.school_id && isMembershipRole(role) && isMembershipRole(before.role)) {
+    try {
+      const was = await setMemberRole(id, before.school_id as string, role);
+      if (was === null) {
+        res.status(409).json({ error: "This person changed school just now. Reload and try again." });
+        return;
+      }
+    } catch {
+      res.status(500).json({ error: "Could not change the role. Nothing was changed." });
+      return;
+    }
+    if (role === "student" || role === "staff") await unassignFromSchoolCourses(id, before.school_id as string);
+    const { data: now } = await supabaseAdmin.from("profiles").select("*").eq("id", id).maybeSingle();
+    if (!now) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    if (before.role !== role) notifyRoleChanged(id, before.school_id as string, role);
+    logPlatformAction({
+      action: "user.role_changed",
+      performedBy: req.userId,
+      targetType: "user",
+      targetId: id,
+      targetName: [now.first_name, now.last_name].filter(Boolean).join(" ") || id,
+      metadata: { newRole: role, oldRole: before.role, schoolId: before.school_id },
+    });
+    res.json({ ...mapProfile(now, now.email as string | null), schoolId: before.school_id, role, uniqueStudentId: await memberNumberOf(id, before.school_id as string) });
+    return;
+  }
   const { data, error } = await supabaseAdmin
     .from("profiles")
     .update({ role })

@@ -2,7 +2,7 @@ import { logger } from "../lib/logger";
 import { roleFeatureRefusal } from "../lib/roleFeatures";
 import { type Request, type Response, type NextFunction } from "express";
 import { supabaseAdmin } from "../lib/supabase";
-import { getCachedProfile, setCachedProfile } from "../lib/profileCache";
+import { getCachedProfile, invalidateCachedProfile, setCachedProfile } from "../lib/profileCache";
 import { verifyAccessToken } from "../lib/verifyToken";
 import { recordUserActivity } from "../lib/userActivity";
 import { resolveViewSession, viewTokenOf, VIEW_PERMISSION, type ViewSession } from "../lib/viewSession";
@@ -169,10 +169,27 @@ async function authenticate(
       return;
     }
 
+    // The tab says it shows another school than the one we remember for
+    // this account. That memory (lib/profileCache.ts) is this server's own
+    // and up to 30 seconds old: when the switch was handled by ANOTHER
+    // instance (the app runs on several), the tab that just switched was
+    // refused here as "school changed", told to go back to the school it had
+    // just left. Ask the database once before deciding who is out of date.
+    if (!allowSuspendedSchool && viewTokenOf(req) === null && staleSchoolRefusal(req, cached?.schoolId ?? null)) {
+      invalidateCachedProfile(verified.id);
+      try {
+        cached = await loadAuthProfile(verified.id);
+      } catch (err) {
+        logger.error({ err: (err as { message?: string })?.message ?? String(err) }, "[auth] profile lookup failed");
+        res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+        return;
+      }
+    }
+
     // A suspended account (super admin "Suspend user") is locked out of
     // every API route. This flag used to be written but never checked.
     if (cached?.suspended) {
-      res.status(403).json({ error: "This account has been suspended. Contact the platform administrator." });
+      res.status(403).json({ error: "This account has been suspended. Contact the platform administrator.", code: "account_suspended" });
       return;
     }
 
@@ -188,7 +205,9 @@ async function authenticate(
     // (super_admin / platform_supervisor), who aren't scoped to any school
     // and need access to lift the suspension.
     if (!allowSuspendedSchool && !isPlatformStaff(cached?.role) && cached?.schoolActive === false) {
-      res.status(403).json({ error: "This school has been suspended. Contact the platform administrator." });
+      // The code lets the app tell this from a suspended ACCOUNT: someone who
+      // also belongs to an open school is moved to it instead of signed out.
+      res.status(403).json({ error: "This school has been suspended. Contact the platform administrator.", code: "school_suspended" });
       return;
     }
 

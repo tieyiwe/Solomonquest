@@ -1,13 +1,13 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
-import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { requireAuth, requireAuthAnySchool, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendEnhancedInvite, sendWelcomeEmail } from "../lib/email";
 import { enrollUserInSchoolChannels } from "./chat";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { notifyUsers } from "../lib/notifications";
 import { has, localeForEmail, msg, recipientLocale, t } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { ensureMembership, getMembership, isMembershipRole, upsertMembership } from "../lib/memberships";
+import { ensureMembership, getMembership, isMembershipRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { schoolRoleOf } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { isHiddenProgram, PROGRAM_DELETED } from "../lib/deletedPrograms";
@@ -655,9 +655,13 @@ router.get(
 
 // ─── POST /invitations/accept/:token — accept invitation ─────────────────────
 
+// requireAuthAnySchool: accepting is about the person's own account, not the
+// school they are working in. Someone whose school is suspended or deleted
+// (archived, up to 30 days) was refused here with "this school has been
+// suspended", so they couldn't take up an invitation from another school.
 router.post(
   "/invitations/accept/:token",
-  requireAuth,
+  requireAuthAnySchool,
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const { token } = req.params;
@@ -762,6 +766,15 @@ router.post(
       }
 
       invalidateCachedProfile(userId!);
+
+      // A teacher (or staff member) of this school who accepts a student or
+      // parent invitation to it is no longer the teacher of its courses:
+      // course access trusts the course's teacher, whatever their role, so
+      // they kept rosters and grading as a "student". The same rule as a
+      // role change or a removal (lib/memberships.ts).
+      if (current && current.role !== invitation.role && (invitation.role === "student" || invitation.role === "parent")) {
+        await unassignFromSchoolCourses(userId!, invitation.school_id);
+      }
 
       // Auto-enroll user in school's public chat channels (non-blocking)
       enrollUserInSchoolChannels(userId!, invitation.school_id, invitation.invited_by).catch((e) =>

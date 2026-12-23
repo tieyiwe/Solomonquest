@@ -2,6 +2,7 @@ import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
+import { memberIdsWithRole } from "../lib/memberships";
 import { isSmtpConfigured, sendRenderedEmail } from "../lib/email";
 import { recipientLocale } from "../i18n";
 import {
@@ -137,13 +138,18 @@ router.get("/parent-digest/options", requireAuth, async (req: AuthenticatedReque
   const schoolId = adminSchool(req, res);
   if (!schoolId) return;
   const [{ data: students }, { data: programs }, courses] = await Promise.all([
-    supabaseAdmin
-      .from("profiles")
-      .select("id, first_name, last_name")
-      .eq("school_id", schoolId)
-      .eq("role", "student")
-      .order("first_name", { ascending: true })
-      .limit(2000),
+    // The school's students by membership (a student working in another of
+    // their schools right now is still on this school's list).
+    (async () => {
+      const studentIds = (await memberIdsWithRole(schoolId, "student").catch(() => [] as string[])).slice(0, 2000);
+      const rows: { id: string; first_name: string | null; last_name: string | null }[] = [];
+      for (let i = 0; i < studentIds.length; i += 150) {
+        const { data } = await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", studentIds.slice(i, i + 150));
+        rows.push(...((data ?? []) as typeof rows));
+      }
+      rows.sort((x, y) => (x.first_name ?? "").localeCompare(y.first_name ?? ""));
+      return { data: rows };
+    })(),
     supabaseAdmin.from("programs").select("id, name").eq("school_id", schoolId).order("name"),
     schoolCourses(schoolId),
   ]);
@@ -224,8 +230,7 @@ router.post("/parent-digest/test", requireAuth, async (req: AuthenticatedRequest
   }
   let studentId = typeof req.body?.studentId === "string" ? req.body.studentId : "";
   if (!studentId) {
-    const { data } = await supabaseAdmin.from("profiles").select("id").eq("school_id", schoolId).eq("role", "student").limit(1);
-    studentId = (data?.[0]?.id as string) ?? "";
+    studentId = (await memberIdsWithRole(schoolId, "student").catch(() => [] as string[]))[0] ?? "";
   }
   if (!studentId) {
     res.status(400).json({ error: "Your school has no students yet, so there's nothing to put in a test digest" });

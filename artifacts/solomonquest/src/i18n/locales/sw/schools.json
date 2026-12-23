@@ -19,7 +19,9 @@
     "followed": "Sasa unafanya kazi katika {{school}}: shule ilibadilishwa kwenye kichupo kingine au kifaa kingine.",
     "followedNoName": "Shule ilibadilishwa kwenye kichupo kingine au kifaa kingine. Ukurasa huu sasa unaonyesha shule unayofanyia kazi.",
     "belongsTo": "Ukurasa huu ni wa {{school}}. Unafanya kazi katika {{current}}.",
-    "switchHere": "Hamia {{school}}"
+    "switchHere": "Hamia {{school}}",
+    "movedFromClosed": "{{closed}} haipatikani kwa sasa, kwa hiyo unafanya kazi katika {{school}}.",
+    "movedFromClosedNoName": "Shule uliyokuwa ukifanyia kazi haipatikani kwa sasa, kwa hiyo unafanya kazi katika {{school}}."
   },
   "overview": {
     "title": "Shule zangu zote",

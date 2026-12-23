@@ -140,18 +140,33 @@ router.post("/me/active-school", requireAuthAnySchool, async (req: Authenticated
       return;
     }
     const previousSchoolId = req.schoolId ?? null;
-    if (previousSchoolId !== schoolId || req.userRole !== hit.m.role) {
-      await setActiveSchool(req.userId!, schoolId, hit.m.role);
+    // The role comes back from the database, read and written in one step
+    // (sq_set_active_school): the membership row read above may already be
+    // out of date (a role change by the school's admin a moment ago), and
+    // writing it would have put the old role back. Always asked, also for
+    // "the same school": that is how a role changed meanwhile is picked up.
+    let role: Membership["role"];
+    try {
+      role = await setActiveSchool(req.userId!, schoolId, hit.m.role);
+    } catch (err) {
+      // Removed from the school between the lookup and the switch.
+      if (/not a member/.test((err as Error).message ?? "")) {
+        res.status(404).json({ error: "You are not a member of that school" });
+        return;
+      }
+      throw err;
+    }
+    if (previousSchoolId !== schoolId || req.userRole !== role) {
       logPlatformAction({
         action: "user.school_switched",
         performedBy: req.userId,
         targetType: "school",
         targetId: schoolId,
         targetName: hit.s.name ?? schoolId,
-        metadata: { fromSchoolId: previousSchoolId, toSchoolId: schoolId, role: hit.m.role },
+        metadata: { fromSchoolId: previousSchoolId, toSchoolId: schoolId, role },
       });
     }
-    res.json({ schoolId, role: hit.m.role, schoolName: hit.s.name ?? "", home: homeFor(hit.m.role) });
+    res.json({ schoolId, role, schoolName: hit.s.name ?? "", home: homeFor(role) });
   } catch (err) {
     logger.error({ err }, "[me/active-school] switch failed");
     res.status(500).json({ error: "Could not switch school" });

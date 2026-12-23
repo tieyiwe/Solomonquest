@@ -94,9 +94,12 @@ async function newContext(dev, { lang = "en", sw = "block", dismissInstall = tru
     const url = new URL(req.url());
     if (url.host === `127.0.0.1:${port}` && url.pathname.startsWith("/api/")) {
       try {
-        // The preview's origin stands for the app's own address, which the API's allow-list names when deployed (ALLOWED_ORIGINS).
-        const own = req.headers().origin ? { origin: (process.env.ALLOWED_ORIGINS ?? "http://localhost:3000").split(",")[0] } : {};
-        const resp = await route.fetch({ url: API + url.pathname + url.search, headers: { ...req.headers(), ...own, "x-forwarded-for": `10.44.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` } });
+        // The app's own origin is an allowed one in production; here the preview runs on a
+        // free port the API was never told about, so a write from the page (a school
+        // switch) was refused as "CORS not allowed". Name the origin the test API allows.
+        const headers = { ...req.headers(), "x-forwarded-for": `10.44.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` };
+        if (headers.origin) headers.origin = (process.env.ALLOWED_ORIGINS ?? "http://localhost:3000").split(",")[0].trim();
+        const resp = await route.fetch({ url: API + url.pathname + url.search, headers });
         if (resp.status() >= 500) c.__problems.push(`api ${resp.status()} ${req.method()} ${url.pathname}`);
         return route.fulfill({ response: resp });
       } catch { return route.abort(); }
@@ -704,6 +707,67 @@ await check("submission copy for an admin opens the course's Assignments tab wit
   expect(/QX_essay/.test(text) && /QX_my_answer|Sam One/.test(text), `the admin's page: ${text.slice(0, 300)}`);
   await audit(page, c, "admin copy link", { phone: false });
   await c.close();
+});
+
+// ── One person, several schools: the device and a closed school ─────────────
+await check("shared computer: the saved logins of a person's other accounts leave when their session ends without Sign Out (expired, or ended on another device)", async () => {
+  const c = await newContext("Desktop");
+  try {
+    await c.addInitScript((id) => localStorage.setItem("sq_lang_chosen_" + id, "1"), u("adminA"));
+    const ada = await sessionFor("adminA");
+    const page = await newPage(c);
+    const saved = () => page.evaluate(() => localStorage.getItem("sq_linked_schools"));
+    // Ada is signed in, and "log in to another account" kept her Beta account's live session on this computer.
+    await page.goto(BASE + "/auth/login", { waitUntil: "load" });
+    await page.evaluate(([key, s, linked]) => {
+      localStorage.setItem(key, JSON.stringify(s));
+      localStorage.setItem("sq_linked_schools", JSON.stringify(linked));
+    }, [SB_KEY, ada, [{ schoolId: u("sB"), schoolName: "Beta", userId: u("adminB"), role: "admin", email: "adminB@x.test", access_token: tokenFor("adminB"), refresh_token: "r" }]]);
+    await page.goto(BASE + "/dashboard/admin", { waitUntil: "load" });
+    await settle(page, 1200);
+    expect(/adminB@x\.test/.test((await saved()) ?? ""), "the saved login is kept while Ada is signed in");
+    // Her session runs out (or she signs out from her phone): it can't be renewed here.
+    await page.evaluate((key) => { const s = JSON.parse(localStorage.getItem(key)); s.expires_at = Math.floor(Date.now() / 1000) - 60; localStorage.setItem(key, JSON.stringify(s)); }, SB_KEY);
+    await page.goto(BASE + "/dashboard/admin", { waitUntil: "load" });
+    await settle(page, 1500);
+    expect((await saved()) === null, `after Ada's session ended, the live session of her other account (Beta's admin) is still on this computer for the next person: ${String(await saved()).slice(0, 120)}`);
+    c.__problems.length = 0; // the refused renewal is expected
+  } finally { await c.close(); }
+});
+
+await check("a closed school among someone's schools: a teacher of Alpha (suspended) who studies at Beta is moved to Beta and told why, not signed out; someone with no open school gets the notice", async () => {
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("tA")}', '${u("sB")}', 'student'), ('${u("tA2")}', '${u("sB")}', 'student') on conflict do nothing;
+       update schools set is_active = false where id = '${u("sA")}';`);
+  for (const [lang, who] of [["en", "tA"], ["fr", "tA2"]]) {
+    const c = await newContext("iPhone 13", { lang });
+    try {
+      await signInScript(c, who);
+      const page = await newPage(c);
+      await page.goto(BASE + "/dashboard/teacher", { waitUntil: "load" });
+      await page.waitForFunction(() => location.pathname.startsWith("/dashboard/student"), null, { timeout: 20000 }).catch(() => {});
+      await settle(page, 800);
+      const where = await page.evaluate(() => location.pathname);
+      const signedIn = await page.evaluate((key) => !!localStorage.getItem(key), SB_KEY);
+      expect(signedIn && where.startsWith("/dashboard/student"), `${lang}: ${who} should be working in Beta as a student, but is at ${where} (${signedIn ? "signed in" : "signed OUT"})`);
+      expect(sql(`select school_id from profiles where id = '${u(who)}'`).trim() === u("sB"), `${lang}: ${who}'s active school was not moved to Beta`);
+      const text = await page.locator("body").innerText();
+      expect(/Alpha/.test(text) && /Beta/.test(text) && (lang === "en" ? /isn't available right now/ : /n'est pas disponible/).test(text), `${lang}: no notice naming the closed school and the one he works in now: ${text.slice(0, 300)}`);
+      expect(!(text.match(RAW_KEY) ?? []).length, `${lang}: raw key on screen: ${(text.match(RAW_KEY) ?? []).join(", ")}`);
+      c.__problems.length = 0; // the refused profile requests are expected
+    } finally { await c.close(); }
+  }
+  // Sam belongs to Alpha only: signed out, with the reason on the sign-in page.
+  const c = await newContext("iPhone 13");
+  try {
+    await signInScript(c, "s1");
+    const page = await newPage(c);
+    await page.goto(BASE + "/dashboard/student", { waitUntil: "load" });
+    await page.waitForFunction(() => location.pathname.startsWith("/auth/login"), null, { timeout: 20000 }).catch(() => {});
+    await settle(page, 800);
+    const text = await page.locator("body").innerText();
+    expect((await page.evaluate(() => location.pathname)).startsWith("/auth/login") && /suspended/i.test(text), `Sam (only school suspended): ${(await page.evaluate(() => location.pathname))} ${text.slice(0, 200)}`);
+    c.__problems.length = 0;
+  } finally { await c.close(); }
 });
 
 await browser.close();

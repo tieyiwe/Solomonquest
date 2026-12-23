@@ -19,7 +19,9 @@
     "followed": "You're now working in {{school}}: the school was changed in another tab or on another device.",
     "followedNoName": "The school was changed in another tab or on another device. This page now shows the school you're working in.",
     "belongsTo": "This page belongs to {{school}}. You're working in {{current}}.",
-    "switchHere": "Switch to {{school}}"
+    "switchHere": "Switch to {{school}}",
+    "movedFromClosed": "{{closed}} isn't available right now, so you're working in {{school}}.",
+    "movedFromClosedNoName": "The school you were working in isn't available right now, so you're working in {{school}}."
   },
   "overview": {
     "title": "All my schools",

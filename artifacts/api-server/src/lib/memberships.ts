@@ -93,16 +93,84 @@ export async function getMembership(userId: string, schoolId: string): Promise<M
   return all.find((m) => m.schoolId === schoolId) ?? null;
 }
 
+/** The database function isn't there yet (membership-lifecycle.sql not run). */
+function missingFunction(err: { code?: string; message?: string } | null | undefined, name: string): boolean {
+  if (!err) return false;
+  return err.code === "PGRST202" || err.code === "42883" || (new RegExp(name).test(err.message ?? "") && /does not exist|schema cache|Could not find/i.test(err.message ?? ""));
+}
+
+let warnedLifecycle = false;
+function warnLifecycle(): void {
+  if (warnedLifecycle) return;
+  warnedLifecycle = true;
+  logger.warn("[memberships] sq_set_active_school / sq_set_member_role / sq_remove_membership missing: run membership-lifecycle.sql. Switching, role changes and removals fall back to two steps.");
+}
+
+/** Two requests for the same person crossed in the database (one is retried). */
+const crossed = (err: { code?: string } | null | undefined) => err?.code === "40P01" || err?.code === "40001";
+
 /**
  * Makes `schoolId` the person's active school, with the role their
- * membership there gives them. The caller has already checked the
- * membership. Invalidates the auth profile cache so the very next request is
- * scoped to the new school.
+ * membership there gives them, read and written in ONE step in the database
+ * (sq_set_active_school, membership-lifecycle.sql). Before, the caller read
+ * the membership and this wrote its role to the profile: a role change by
+ * the school's admin landing in between was written back by the switch (the
+ * profile trigger copies the profile's role into the membership), so someone
+ * demoted while switching kept their old role. Returns the role they have
+ * there. Throws when they are not a member (or the write failed). `role` is
+ * only used on a database without the function. Invalidates the auth profile
+ * cache so the very next request is scoped to the new school.
  */
-export async function setActiveSchool(userId: string, schoolId: string, role: MembershipRole): Promise<void> {
-  const { error } = await supabaseAdmin.from("profiles").update({ school_id: schoolId, role }).eq("id", userId);
+export async function setActiveSchool(userId: string, schoolId: string, role: MembershipRole): Promise<MembershipRole> {
+  let { data, error } = await supabaseAdmin.rpc("sq_set_active_school", { p_user: userId, p_school: schoolId });
+  if (crossed(error)) ({ data, error } = await supabaseAdmin.rpc("sq_set_active_school", { p_user: userId, p_school: schoolId }));
+  if (error && missingFunction(error, "sq_set_active_school")) {
+    warnLifecycle();
+    const { error: updateError } = await supabaseAdmin.from("profiles").update({ school_id: schoolId, role }).eq("id", userId);
+    invalidateCachedProfile(userId);
+    if (updateError) throw new Error(updateError.message);
+    return role;
+  }
   invalidateCachedProfile(userId);
   if (error) throw new Error(error.message);
+  if (!isMembershipRole(data)) throw new Error("not a member of that school");
+  return data;
+}
+
+/**
+ * Changes the person's role in ONE school (sq_set_member_role): that school's
+ * membership, and their active role only while it is the school they are
+ * working in. Before, the role was written to the profile "of the school
+ * they are working in": a switch landing between the check and the write
+ * made that another school, so one school's admin changed the person's role
+ * in a school they have no say in. Returns the role they had there before
+ * ("" when none was recorded), or null when they are not a member of that
+ * school (nothing changed). Throws when the write failed.
+ */
+export async function setMemberRole(userId: string, schoolId: string, role: MembershipRole): Promise<string | null> {
+  if (!userId || !schoolId || !isMembershipRole(role)) return null;
+  const args = { p_user: userId, p_school: schoolId, p_role: role };
+  let { data, error } = await supabaseAdmin.rpc("sq_set_member_role", args);
+  if (crossed(error)) ({ data, error } = await supabaseAdmin.rpc("sq_set_member_role", args));
+  if (error && missingFunction(error, "sq_set_member_role")) {
+    warnLifecycle();
+    // Two steps, in the safe order: the membership first, then the active
+    // role only while this is still the school they are working in.
+    const [{ data: p }, before] = await Promise.all([
+      supabaseAdmin.from("profiles").select("role, school_id").eq("id", userId).maybeSingle(),
+      getMembership(userId, schoolId).catch(() => null),
+    ]);
+    if (!p || p.role === "super_admin" || p.role === "platform_supervisor") return null;
+    if (!before && p.school_id !== schoolId) return null;
+    await upsertMembership(userId, schoolId, role);
+    const { error: updateError } = await supabaseAdmin.from("profiles").update({ role }).eq("id", userId).eq("school_id", schoolId);
+    invalidateCachedProfile(userId);
+    if (updateError) throw new Error(updateError.message);
+    return before?.role ?? String(p.role ?? "");
+  }
+  invalidateCachedProfile(userId);
+  if (error) throw new Error(error.message);
+  return typeof data === "string" ? data : null;
 }
 
 /**
@@ -111,7 +179,22 @@ export async function setActiveSchool(userId: string, schoolId: string, role: Me
  * school if it was their only one. Returns the school they are now active in.
  */
 export async function removeMembership(userId: string, schoolId: string): Promise<string | null> {
-  const { error } = await supabaseAdmin.from("school_memberships").delete().eq("user_id", userId).eq("school_id", schoolId);
+  // Through the database function (sq_remove_membership): it locks the
+  // person's profile first, like a switch does. A plain delete locks the
+  // membership and then (in its trigger) the profile; with the person
+  // switching into this school at that moment the two waited on each other
+  // and the removal failed. Retried once if they still cross; a plain
+  // delete on a database without the function.
+  const args = { p_user: userId, p_school: schoolId };
+  let rpc = await supabaseAdmin.rpc("sq_remove_membership", args);
+  if (crossed(rpc.error)) rpc = await supabaseAdmin.rpc("sq_remove_membership", args);
+  let error: { code?: string; message?: string } | null = rpc.error;
+  if (error && missingFunction(error, "sq_remove_membership")) {
+    warnLifecycle();
+    let del = await supabaseAdmin.from("school_memberships").delete().eq("user_id", userId).eq("school_id", schoolId);
+    if (crossed(del.error)) del = await supabaseAdmin.from("school_memberships").delete().eq("user_id", userId).eq("school_id", schoolId);
+    error = del.error;
+  }
   if (error && !missingTable(error)) throw new Error(error.message);
   await unassignFromSchoolCourses(userId, schoolId);
   await endSchoolEnrollments(userId, schoolId);
@@ -120,9 +203,12 @@ export async function removeMembership(userId: string, schoolId: string): Promis
   if (p?.school_id && p.school_id !== schoolId) return p.school_id as string;
   const rest = error ? [] : await listMemberships(userId);
   if (rest.length > 0) {
-    const { data: schools } = await supabaseAdmin.from("schools").select("id, name").in("id", rest.map((m) => m.schoolId));
-    const byName = new Map(((schools ?? []) as { id: string; name: string }[]).map((s) => [s.id, s.name ?? ""]));
-    rest.sort((a, b) => (byName.get(a.schoolId) ?? "").localeCompare(byName.get(b.schoolId) ?? ""));
+    // An open school first, then a suspended one, then a deleted one (the
+    // database trigger sq_membership_removed uses the same order).
+    const { data: schools } = await supabaseAdmin.from("schools").select("id, name, is_active, deleted_at").in("id", rest.map((m) => m.schoolId));
+    const info = new Map(((schools ?? []) as { id: string; name: string; is_active: boolean | null; deleted_at: string | null }[]).map((s) => [s.id, s]));
+    const rank = (id: string) => { const s = info.get(id); return !s || s.deleted_at ? 2 : s.is_active === false ? 1 : 0; };
+    rest.sort((a, b) => rank(a.schoolId) - rank(b.schoolId) || (info.get(a.schoolId)?.name ?? "").localeCompare(info.get(b.schoolId)?.name ?? ""));
     await setActiveSchool(userId, rest[0].schoolId, rest[0].role);
     return rest[0].schoolId;
   }
@@ -228,6 +314,17 @@ export async function schoolMemberRoles(schoolId: string): Promise<Map<string, M
     }
     if (!data || data.length < PAGE) break;
   }
+  return out;
+}
+
+/**
+ * How many people the school has per role, by membership (schoolMemberRoles):
+ * "is this school empty?" asked of profiles.school_id missed everyone working
+ * in another of their schools right now.
+ */
+export async function schoolHeadcount(schoolId: string): Promise<Record<MembershipRole, number>> {
+  const out: Record<MembershipRole, number> = { admin: 0, teacher: 0, staff: 0, student: 0, parent: 0 };
+  for (const role of (await schoolMemberRoles(schoolId)).values()) out[role]++;
   return out;
 }
 

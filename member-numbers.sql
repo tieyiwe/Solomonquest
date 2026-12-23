@@ -274,6 +274,7 @@ begin
 end $$;
 
 -- ─── 6. Grants ──────────────────────────────────────────────────────────────
+revoke execute on function public.sq_member_prefix(text) from public, anon, authenticated;
 revoke execute on function public.sq_school_code(uuid) from public, anon, authenticated;
 revoke execute on function public.sq_assign_member_number(uuid, uuid, text) from public, anon, authenticated;
 revoke execute on function public.sq_member_number_on_membership() from public, anon, authenticated;

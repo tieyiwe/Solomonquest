@@ -231,6 +231,8 @@
   "requestCodeSent": "Code sent to {{email}}.",
   "requestCodeAlreadySent": "A code was sent a moment ago.",
   "requestEmailNotVerified": "The requester hasn't confirmed their email yet. Tap Send code, then approve once they have entered it.",
+  "requestRequesterPlatformStaff": "This person is now on the platform team, and platform staff don't belong to a school. Reject the request, or remove them from the platform team first.",
+  "requestRequesterMissing": "The account that asked for this school no longer exists. Reject the request instead.",
   "sendCode": "Send code",
   "allUsers": "All Users",
   "deletionRequests": "Deletion Requests",

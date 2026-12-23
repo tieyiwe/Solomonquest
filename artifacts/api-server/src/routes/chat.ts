@@ -11,7 +11,7 @@ import { logger } from "../lib/logger";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
 import { takesProgram, whoTakesProgram } from "../lib/courseAccess";
-import { schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
+import { schoolRoleOf, schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
 import { isMembershipRole } from "../lib/memberships";
 import { inTurn } from "../lib/checkoutGuard";
 import { hiddenIndex } from "../lib/deletedPrograms";
@@ -1745,9 +1745,55 @@ export default router;
 // ─── Exported helper — called from invitations.ts ────────────────────────────
 
 /**
+ * The school's General channel (everyone who joins is put in it), made on
+ * first need. ONE per school: it used to be "look for a public channel named
+ * General, else insert one", so people joining at the same moment (a new
+ * school's staff accepting their invitations) each made one, and once there
+ * were two, the lookup (maybeSingle) failed and EVERY later join made
+ * another. The channel is now marked (chat_channels.school_default, unique
+ * per school: membership-lifecycle.sql), so a second insert collides and the
+ * loser uses the winner's. Without that column yet: the oldest by name.
+ */
+async function schoolGeneralChannel(schoolId: string, createdBy: string): Promise<string | null> {
+  const marked = await supabaseAdmin.from("chat_channels").select("id").eq("school_id", schoolId).eq("school_default", true).limit(1);
+  const hasMark = !marked.error;
+  if (marked.data?.[0]) return marked.data[0].id as string;
+
+  const { data: byName } = await supabaseAdmin
+    .from("chat_channels")
+    .select("id")
+    .eq("school_id", schoolId)
+    .eq("type", "public")
+    .eq("name", "General")
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true })
+    .limit(1);
+  if (byName?.[0]) {
+    // An older school's General: it becomes the marked one (the same row for everyone asking).
+    if (hasMark) await supabaseAdmin.from("chat_channels").update({ school_default: true }).eq("id", byName[0].id as string);
+    return byName[0].id as string;
+  }
+
+  const { data: created, error: createErr } = await supabaseAdmin
+    .from("chat_channels")
+    .insert({ name: "General", type: "public", school_id: schoolId, created_by: createdBy, ...(hasMark ? { school_default: true } : {}) })
+    .select("id")
+    .single();
+  if (created) return created.id as string;
+  if (createErr?.code === "23505") {
+    // Someone joining at the same moment made it: use theirs.
+    const { data: theirs } = await supabaseAdmin.from("chat_channels").select("id").eq("school_id", schoolId).eq("school_default", true).limit(1);
+    if (theirs?.[0]) return theirs[0].id as string;
+  }
+  console.error("[chat] Failed to create General channel:", createErr?.message);
+  return null;
+}
+
+/**
  * Ensure a "General" public channel exists for the school, then add the user
  * to every public channel in that school they are not yet a member of.
- * Also adds the creatorId (inviting admin) to the General channel if not present.
+ * Also adds the creatorId (inviting admin) to the General channel if not
+ * present and still a member of the school.
  */
 export async function enrollUserInSchoolChannels(
   userId: string,
@@ -1755,32 +1801,8 @@ export async function enrollUserInSchoolChannels(
   creatorId?: string
 ): Promise<void> {
   // 1. Ensure General channel exists
-  let { data: general } = await supabaseAdmin
-    .from("chat_channels")
-    .select("id")
-    .eq("school_id", schoolId)
-    .eq("type", "public")
-    .eq("name", "General")
-    .maybeSingle();
-
-  if (!general) {
-    const { data: created, error: createErr } = await supabaseAdmin
-      .from("chat_channels")
-      .insert({
-        name: "General",
-        type: "public",
-        school_id: schoolId,
-        created_by: creatorId ?? userId,
-      })
-      .select("id")
-      .single();
-
-    if (createErr) {
-      console.error("[chat] Failed to create General channel:", createErr.message);
-      return;
-    }
-    general = created;
-  }
+  const generalId = await schoolGeneralChannel(schoolId, creatorId ?? userId);
+  if (!generalId) return;
 
   // 2. Fetch all public channels for this school
   const { data: publicChannels } = await supabaseAdmin
@@ -1792,35 +1814,18 @@ export async function enrollUserInSchoolChannels(
   const channelIds = (publicChannels ?? []).map((c: { id: string }) => c.id);
   if (channelIds.length === 0) return;
 
-  // 3. Find which ones the user already belongs to
-  const { data: existing } = await supabaseAdmin
+  // 3. Join the ones the user isn't in yet (a row that is already there is
+  // left alone: a plain insert failed the whole batch when one existed).
+  await supabaseAdmin
     .from("chat_channel_members")
-    .select("channel_id")
-    .eq("user_id", userId)
-    .in("channel_id", channelIds);
+    .upsert(channelIds.map((cid) => ({ channel_id: cid, user_id: userId })), { onConflict: "channel_id,user_id", ignoreDuplicates: true });
 
-  const joined = new Set((existing ?? []).map((r: { channel_id: string }) => r.channel_id));
-  const toJoin = channelIds.filter((id) => !joined.has(id));
-
-  if (toJoin.length > 0) {
+  // 4. Also add creatorId (admin) to General channel if not already there,
+  // and only while they still belong to the school (an inviter who has left
+  // since was put back into its chat by a later acceptance).
+  if (creatorId && creatorId !== userId && (await schoolRoleOf(creatorId, schoolId).catch(() => null))) {
     await supabaseAdmin
       .from("chat_channel_members")
-      .insert(toJoin.map((cid) => ({ channel_id: cid, user_id: userId })));
-  }
-
-  // 4. Also add creatorId (admin) to General channel if not already there
-  if (creatorId && creatorId !== userId) {
-    const { data: adminMembership } = await supabaseAdmin
-      .from("chat_channel_members")
-      .select("channel_id")
-      .eq("channel_id", general.id)
-      .eq("user_id", creatorId)
-      .maybeSingle();
-
-    if (!adminMembership) {
-      await supabaseAdmin
-        .from("chat_channel_members")
-        .insert({ channel_id: general.id, user_id: creatorId });
-    }
+      .upsert({ channel_id: generalId, user_id: creatorId }, { onConflict: "channel_id,user_id", ignoreDuplicates: true });
   }
 }
