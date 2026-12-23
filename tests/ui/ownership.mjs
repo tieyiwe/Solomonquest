@@ -238,6 +238,9 @@ for (const dev of SIZES) {
         expect(await page.getByTestId("transfer-code-copy").isVisible(), `${tag}: Copy while shown`);
         await shot(page, `card-${dev.replace(/\W+/g, "")}-${lang}`);
         await audit(page, c, `${tag} card shown`, { phone });
+        // The password box must be gone before the clock jumps: pressing Reveal again within
+        // its 200 ms fade-out (never 60 real seconds later) closes the new box with the old one.
+        await page.getByTestId("transfer-code-password").waitFor({ state: "detached", timeout: 8000 });
         await page.clock.fastForward(61_000);
         // A minute later on a phone the install card (InstallPrompt) may come up: dismiss it like a person would.
         if (await page.getByTestId("install-dismiss").isVisible().catch(() => false)) await page.getByTestId("install-dismiss").click();
