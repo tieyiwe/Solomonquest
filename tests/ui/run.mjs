@@ -104,9 +104,15 @@ async function newContext(dev, { lang = "en", sw = "block", dismissInstall = tru
     } catch { /* storage blocked */ }
   }, [lang, dismissInstall]);
   c.__problems = [];
+  // Requests answered from here (the API and the auth gateway) would still get
+  // through with the context "offline": no signal means no signal for them too.
+  let offline = false;
+  const setOffline = c.setOffline.bind(c);
+  c.setOffline = async (v) => { offline = !!v; await setOffline(v); };
   await c.route(/^https?:\/\//, async (route) => {
     const req = route.request();
     const url = new URL(req.url());
+    if (offline && !(url.host === `127.0.0.1:${port}` && !url.pathname.startsWith("/api/"))) return route.abort("internetdisconnected");
     if (url.host === `127.0.0.1:${port}` && url.pathname.startsWith("/api/")) {
       try {
         const resp = await route.fetch({ url: API + url.pathname + url.search, headers: { ...req.headers(), "x-forwarded-for": `10.44.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` } });

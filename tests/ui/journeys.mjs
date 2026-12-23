@@ -47,6 +47,17 @@ export async function journeys(env) {
     return { c, page, failed };
   };
   const isPhone = (dev) => dev !== "Desktop";
+  // The dock's tab is 12px wide on purpose, with a 40px touch area drawn by ::after
+  // (FloatingDock.tsx); the audit measures the element box, so leave it out.
+  const rawAudit = audit;
+  const auditPage = async (page, c, label, opts) => { await page.evaluate(() => document.querySelector("[data-testid=dock-tab]")?.setAttribute("aria-hidden", "true")); await rawAudit(page, c, label, opts); };
+  /** A click that says what couldn't be clicked. */
+  const tap = async (locator, what) => {
+    try { await locator.click({ timeout: 12000 }); } catch (e) {
+      await shot(locator.page(), `stuck-${what.replace(/\W+/g, "-").slice(0, 40)}`);
+      throw new Error(`couldn't tap ${what}: ${e.message.split("\n")[0]}`);
+    }
+  };
   /** The header names `school`, and nothing marked for another school is on screen. */
   const onlyThisSchool = async (page, school, label) => {
     const name = await headerSchool(page);
@@ -89,6 +100,20 @@ export async function journeys(env) {
         await settle(page, 1200);
         expect(new URL(page.url()).pathname === HOME[role1], `${label}: signed in to ${page.url()}`);
         await onlyThisSchool(page, first, `${label} after signing in`);
+        if (!isPhone(dev)) {
+          // Nothing floats over the sidebar's Sign Out (the round Help button sat on it).
+          const covered = await page.evaluate(() => {
+            const out = [...document.querySelectorAll("aside button")].filter((b) => b.getBoundingClientRect().width > 0).pop();
+            if (!out) return "no Sign Out button in the sidebar";
+            const r = out.getBoundingClientRect();
+            for (const x of [r.left + 14, r.left + r.width / 4, r.left + r.width / 2]) {
+              const top = document.elementFromPoint(x, r.top + r.height / 2);
+              if (top && !out.contains(top)) return `${(top.getAttribute("aria-label") || top.tagName).slice(0, 40)} covers "${out.textContent.trim()}"`;
+            }
+            return "";
+          });
+          expect(covered === "" || /no Sign Out/.test(covered) && role1 === "parent", `${label}: ${covered}`);
+        }
         // The header's switcher.
         await switchFromHeader(page, second);
         expect(new URL(page.url()).pathname === HOME[role2], `${label}: switched to ${page.url()}`);
@@ -118,8 +143,7 @@ export async function journeys(env) {
           expect(text.includes(STAFF_WORD[lang]) && (lang === "en" || !/\bStaff\b/.test(text)), `${label}: the staff role isn't in ${lang} on the profile: ${JSON.stringify(rows)}`);
         }
         await onlyThisSchool(page, second, `${label} on the profile`);
-        await page.evaluate(() => document.querySelector("[data-testid=dock-tab]")?.setAttribute("aria-hidden", "true"));
-        await audit(page, c, `${label} profile`, { phone: isPhone(dev) });
+        await auditPage(page, c, `${label} profile`, { phone: isPhone(dev) });
         await c.close();
       }
     });
@@ -191,7 +215,7 @@ export async function journeys(env) {
       await settle(page, 1000);
       expect(await page.getByTestId("feature-off").isVisible(), `${label}: /chat in Alpha doesn't say it is turned off`);
       expect((await headerSchool(page)) === "Alpha", `${label}: the turned-off page doesn't name the school it speaks for (header: "${await headerSchool(page)}")`);
-      await audit(page, c, `${label} turned-off page`, { phone: isPhone(dev) });
+      await auditPage(page, c, `${label} turned-off page`, { phone: isPhone(dev) });
       // From there, the other school (where it is on) is one switch away, and Chat works there.
       await switchFromHeader(page, on);
       await onlyThisSchool(page, on, `${label} back in ${NAMES[on]}`);
@@ -203,5 +227,433 @@ export async function journeys(env) {
       await onlyThisSchool(page, on, `${label} chat in ${NAMES[on]}`);
       await c.close();
     }
+  });
+
+  // ── 8. Assignments: hand in → copies to the teacher and admins → grade → student and parent ──
+  await jcheck("assignments: a student hands in on a phone, the owner who teaches and the admins open their copy (from another school too), the grade reaches the student and the parents", async () => {
+    // Alpha's owner teaches QX_A_course1 (owners of small schools teach) and sets an essay.
+    const made = await ctx.call("POST", `/courses/${u("cA1")}/assignments`, "own", { title: "QX_A_essay", description: "write", pointsPossible: 100, isPublished: true, dueDate: new Date(Date.now() + 5 * 86400000).toISOString() });
+    expect(made.status === 201, `the essay is set: ${made.status}`);
+    const essay = made.json.id;
+    // Sam hands it in on an iPhone, in French.
+    {
+      const { c, page, failed } = await open("sA1", "/dashboard/student/assignments", { dev: "iPhone 13", lang: "fr" });
+      await page.getByRole("button", { name: /Rendre le travail/ }).first().click();
+      await page.locator("#comment").fill("QX_A_myanswer from Sam");
+      await page.getByRole("button", { name: /Rendre à l'enseignant/ }).click();
+      await page.getByText(/Rendu/).first().waitFor({ timeout: 15000 });
+      await auditPage(page, c, "hand-in confirmation (fr)", { phone: true });
+      expect(failed.length === 0, `handing in: ${failed.join(", ")}`);
+      await c.close();
+    }
+    const handed = sql(`select status || '|' || content from submissions where assignment_id = '${essay}' and student_id = '${u("sA1")}'`).trim();
+    expect(handed === "submitted|QX_A_myanswer from Sam", `the hand-in is stored: ${handed}`);
+    let copies = "";
+    for (let i = 0; i < 50 && copies.split(",").length < 3; i++) { copies = sql(`select string_agg(p.email, ',' order by p.email) from notifications n join profiles p on p.id = n.user_id where n.type = 'submission_received'`).trim(); await new Promise((r) => setTimeout(r, 100)); }
+    expect(copies === "admina@x.test,mx@x.test,own@x.test", `copies went to ${copies} (want the teacher of record and both other admins)`);
+    // Each of them taps the copy and sees Sam's work in Alpha: the owner and Mia start in Beta.
+    for (const [who, from] of [["own", "sB"], ["mx", "sB"], ["adminA", "sA"]]) {
+      await activate(who, from);
+      const { c, page } = await open(who, "/notifications", { dev: "iPhone 13" });
+      await page.getByTestId("notification-row").filter({ hasText: "QX_A_essay" }).first().click();
+      await page.getByText("QX_A_myanswer from Sam").first().waitFor({ timeout: 15000 }).catch(() => {});
+      await settle(page, 800);
+      const text = await page.evaluate(() => document.body.innerText);
+      expect(text.includes("QX_A_myanswer from Sam"), `${who} (from ${NAMES[from]}) tapped the copy and landed on ${new URL(page.url()).pathname} without Sam's work`);
+      await onlyThisSchool(page, "sA", `${who}'s copy`);
+      await c.close();
+    }
+    // The owner grades it from that page (desktop).
+    {
+      await activate("own", "sA");
+      const { c, page, failed } = await open("own", `/dashboard/admin/courses/${u("cA1")}/modules?tab=assignments&assignment=${essay}`, { dev: "Desktop" });
+      const row = page.locator("tr", { hasText: "Sam Alpha" }).first();
+      await row.locator('input[type="number"]').fill("88");
+      await row.locator('input[type="number"]').press("Enter"); // Enter saves, like leaving the box does
+      let grade = "";
+      for (let i = 0; i < 40 && grade !== "88"; i++) { grade = sql(`select coalesce(grade::text, '') from submissions where assignment_id = '${essay}'`).trim().replace(/\.0+$/, ""); if (grade !== "88") await page.waitForTimeout(150); }
+      expect(grade === "88", `a grade typed on the admin's page and confirmed with Enter is saved: "${grade}" (${(await toasts(page)) || "no message on screen"})`);
+      expect(failed.filter((f) => !/schools\/locate/.test(f)).length === 0, `grading: ${failed.join(", ")}`);
+      await c.close();
+    }
+    // Sam and both parents (Pat; and Pip, who is staff at Beta and starts there) see 88, in Swahili.
+    const AGO = /\b(seconds?|minutes?|hours?|days?) ago\b|\bless than a\b|\babout \d/;
+    {
+      const { c, page } = await open("sA1", "/dashboard/student/assignments", { dev: "iPhone SE", lang: "sw" });
+      const text = await page.evaluate(() => document.body.innerText);
+      expect(/88\s*\/\s*100/.test(text), `Sam doesn't see 88/100: ${text.replace(/\s+/g, " ").slice(0, 300)}`);
+      await auditPage(page, c, "Sam's assignments (sw, 320px)", { phone: true });
+      await c.close();
+    }
+    for (const who of ["pA", "ps"]) {
+      if (who === "ps") await activate("ps", "sB");
+      const { c, page } = await open(who, who === "ps" ? `/dashboard/parent?school=${u("sA")}` : "/dashboard/parent", { dev: "iPhone SE", lang: "sw" });
+      await page.getByText(/QX_A_essay/).first().waitFor({ timeout: 15000 }).catch(() => {});
+      await settle(page, 600);
+      const text = await page.evaluate(() => document.body.innerText);
+      expect(/QX_A_essay:\s*88\s*\/\s*100/.test(text), `${who} doesn't see the grade: ${text.replace(/\s+/g, " ").slice(0, 400)}`);
+      expect(!AGO.test(text), `${who}'s page in Swahili says "${text.match(AGO)?.[0]}"`);
+      await onlyThisSchool(page, "sA", `${who}'s parent page`);
+      await auditPage(page, c, `${who}'s parent page (sw, 320px)`, { phone: true });
+      await c.close();
+    }
+  });
+
+  // ── 2. Links into another school, and Back after a switch ──────────────────
+  await jcheck("links into another school: a chat notice opens that conversation there; Back to a page of the school just left offers the switch, also when the role differs (admin here, teacher there)", async () => {
+    // Beta's admin writes in Beta's General channel; the owner is working in Alpha.
+    expect((await ctx.call("POST", `/chat/channels/${u("chGen_sB")}/messages`, "adminB", { content: "QX_B_newchat hello" })).status === 201, "Bea posts in Beta");
+    await activate("own", "sA");
+    for (const dev of ["iPhone 13", "Desktop"]) {
+      await activate("own", "sA");
+      const { c, page } = await open("own", "/notifications", { dev });
+      await page.getByTestId("notification-row").filter({ hasText: "QX_B_newchat" }).first().click();
+      await page.getByText("QX_B_newchat hello").first().waitFor({ timeout: 15000 }).catch(() => {});
+      await settle(page, 1000);
+      expect(new URL(page.url()).pathname === "/chat" && !/school=/.test(page.url()), `${dev}: the chat notice opened ${page.url()}`);
+      await onlyThisSchool(page, "sB", `${dev}: the chat notice`);
+      const conversation = await page.evaluate(() => document.body.innerText);
+      expect(/QX_B_newchat hello/.test(conversation) && /Message #General|General/.test(conversation), `${dev}: the conversation isn't open: ${conversation.replace(/\s+/g, " ").slice(0, 200)}`);
+      expect(!/no longer|isn't available|n'existe plus/i.test(await toasts(page)), `${dev}: an error was shown on the way: ${await toasts(page)}`);
+      await c.close();
+    }
+    // Back after a switch. Sid is a student in both; Mia is a teacher at Beta and an admin at Alpha.
+    for (const [who, page1, home] of [["sw", `/dashboard/student/courses/${u("cB1")}`, "/dashboard/student"], ["mx", `/dashboard/teacher/courses/${u("cB2")}`, "/dashboard/teacher"]]) {
+      await activate(who, "sB");
+      const { c, page } = await open(who, home, { dev: "Desktop" });
+      await page.goto(BASE + page1, { waitUntil: "load" });
+      await settle(page, 1000);
+      await switchFromHeader(page, "sA");
+      await onlyThisSchool(page, "sA", `${who} after the switch`);
+      await page.goBack();
+      const offer = page.locator("[data-sonner-toast]", { hasText: "Beta" }).filter({ hasText: "Alpha" });
+      await offer.first().waitFor({ timeout: 8000 }).catch(() => {});
+      expect((await offer.count()) > 0, `${who}: Back to a Beta page while in Alpha (now on ${new URL(page.url()).pathname}) doesn't offer to switch: "${await toasts(page)}"`);
+      await onlyThisSchool(page, "sA", `${who} after Back`);
+      await offer.first().getByRole("button").first().click();
+      await page.getByTestId("school-switch-cover").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+      await settle(page, 1200);
+      expect(new URL(page.url()).pathname === page1, `${who}: the offer's switch went to ${new URL(page.url()).pathname}`);
+      await onlyThisSchool(page, "sB", `${who} after taking the offer`);
+      await c.close();
+    }
+  });
+
+  // ── 15. A shared device ────────────────────────────────────────────────────
+  await jcheck("shared device: signing out leaves no quiz answers behind, and unsent attendance marks are never picked up and sent by the next account", async () => {
+    // A student starts a quiz, types an answer and signs out.
+    {
+      const c = await newContext("Desktop");
+      const sam = await env.sessionFor("sA1");
+      await c.addInitScript(([key, s, id]) => { try { localStorage.setItem("sq_lang_chosen_" + id, "1"); if (!sessionStorage.getItem("__seeded")) { sessionStorage.setItem("__seeded", "1"); localStorage.setItem(key, JSON.stringify(s)); } } catch { /* sandboxed frame */ } }, [env.SB_KEY, sam, u("sA1")]);
+      const page = await newPage(c);
+      await page.goto(BASE + `/dashboard/student/quiz/${u("q_cA2")}`, { waitUntil: "load" });
+      await settle(page, 1200);
+      await tap(page.getByRole("button", { name: /start|begin|resume|continue|retake/i }).first(), "the quiz's Start button");
+      await page.locator("textarea, input[type=text]").first().fill("QX_private_quiz_answer");
+      await page.waitForTimeout(1200);
+      const kept = () => page.evaluate(() => Object.keys(localStorage).filter((k) => /QX_private_quiz_answer/.test(localStorage.getItem(k) ?? "")));
+      expect((await kept()).length === 1, `the answer is kept on the device while Sam works: ${JSON.stringify(await kept())}`);
+      await page.goto(BASE + "/profile", { waitUntil: "load" });
+      await settle(page, 800);
+      await tap(page.getByRole("button", { name: /^sign out$/i }).last(), "Sign Out");
+      await page.waitForFunction(() => location.pathname.startsWith("/auth/login"), null, { timeout: 15000 });
+      await page.waitForTimeout(500);
+      expect((await kept()).length === 0, `after signing out Sam's quiz answer is still on this computer: ${JSON.stringify(await kept())}`);
+      const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => !/^(sq_locale|sq_lang_chosen_|tour_done_|sq_install_|sq_pwa_|sq-chat-auto|theme|sq_theme)/.test(k)));
+      expect(left.length === 0, `left on the device after signing out: ${left.join(", ")}`);
+      // Back never shows the previous person's pages.
+      await page.goBack().catch(() => {});
+      await settle(page, 1000);
+      const text = await page.evaluate(() => document.body.innerText);
+      expect(!/QX_|Sam Alpha/.test(text), `Back after signing out shows ${text.match(/QX_\w+|Sam Alpha/)?.[0]}`);
+      await c.close();
+    }
+    // A teacher marks the roll with no signal, the tab is closed; the school's admin then uses the same browser.
+    {
+      await activate("mx", "sB");
+      await activate("own", "sB");
+      const today = new Date().toISOString().slice(0, 10);
+      const mark = () => sql(`select a.status || '|' || p.email from attendance a join profiles p on p.id = a.marked_by where a.course_id = '${u("cB2")}' and a.student_id = '${u("sB1")}' and a.session_date = '${today}'`).trim();
+      expect(mark() === "absent|mx@x.test", `seeded mark: ${mark()}`);
+      const c = await newContext("Desktop");
+      const mia = await env.sessionFor("mx"), olu = await env.sessionFor("own");
+      await c.addInitScript((ids) => { try { for (const id of ids) localStorage.setItem("sq_lang_chosen_" + id, "1"); } catch { /* sandboxed frame */ } }, [u("mx"), u("own")]);
+      const page = await newPage(c);
+      await page.goto(BASE + "/auth/login", { waitUntil: "load" });
+      await page.evaluate(([key, s]) => localStorage.setItem(key, JSON.stringify(s)), [env.SB_KEY, mia]);
+      await page.goto(BASE + `/dashboard/teacher/attendance?course=${u("cB2")}&date=${today}`, { waitUntil: "load" });
+      await settle(page, 1500);
+      await c.setOffline(true);
+      await tap(page.locator("button, [role=radio]").filter({ hasText: /^Present$/ }).first(), "Present on the roll");
+      await page.waitForTimeout(800);
+      const pending = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("sq_att_pending:")));
+      expect(pending.length === 1, `the unsent mark is kept on the device: ${JSON.stringify(pending)}`);
+      // The next account on this browser (the session is replaced; nothing was sent yet).
+      await page.goto("about:blank");
+      await c.setOffline(false);
+      await page.goto(BASE + "/auth/login", { waitUntil: "load" });
+      await page.evaluate(([key, s]) => localStorage.setItem(key, JSON.stringify(s)), [env.SB_KEY, olu]);
+      await page.goto(BASE + `/dashboard/admin/attendance?course=${u("cB2")}&date=${today}`, { waitUntil: "load" });
+      await settle(page, 2500);
+      expect(mark() === "absent|mx@x.test", `the admin's visit sent the teacher's unsent mark as their own: ${mark()}`);
+      // The teacher comes back: their mark is sent, under their own name.
+      await page.evaluate(([key, s]) => localStorage.setItem(key, JSON.stringify(s)), [env.SB_KEY, mia]);
+      await page.goto(BASE + `/dashboard/teacher/attendance?course=${u("cB2")}&date=${today}`, { waitUntil: "load" });
+      for (let i = 0; i < 40 && mark() !== "present|mx@x.test"; i++) await page.waitForTimeout(250);
+      expect(mark() === "present|mx@x.test", `the teacher's own unsent mark is sent when they return: ${mark()}`);
+      c.__problems.length = 0; // offline requests failed on purpose
+      await c.close();
+    }
+  });
+
+  await jcheck("no signal is not signing out: opening the app offline after the session's hour ran out keeps the student's unsent answer; Sign Out with no signal still makes the device forget the account", async () => {
+    sql(`insert into assignments (id, course_id, title, is_published, points_possible, due_date) values (gen_random_uuid(), '${u("cA1")}', 'QX_A_offline', true, 10, now() + interval '3 days')`);
+    const c = await newContext("iPhone 13", { sw: "allow" });
+    await signInScript(c, "sA1");
+    const page = await newPage(c);
+    await page.goto(BASE + "/dashboard/student/assignments", { waitUntil: "load" });
+    await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => true), null, { timeout: 20000 });
+    await page.reload({ waitUntil: "load" }); // now served through the installed app's cache
+    await settle(page, 1500);
+    await page.getByText("QX_A_offline").first().waitFor({ timeout: 15000 });
+    await tap(page.getByRole("button", { name: /submit/i }).first(), "Submit on the assignment");
+    await page.locator("#comment").fill("QX_typed_on_the_bus");
+    await page.waitForTimeout(500);
+    await page.keyboard.press("Escape");
+    const drafts = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("sq_draft:")).length);
+    expect((await drafts()) === 1, "the draft is kept while signed in");
+    // An hour later, no signal: the access token ran out and can't be renewed right now.
+    await page.evaluate((key) => { const s = JSON.parse(localStorage.getItem(key)); s.expires_at = Math.floor(Date.now() / 1000) - 60; localStorage.setItem(key, JSON.stringify(s)); }, env.SB_KEY);
+    await c.setOffline(true);
+    await page.reload({ waitUntil: "load" }).catch(() => {});
+    // The auth client keeps trying to renew for about half a minute before it gives up for now.
+    await page.waitForFunction(() => location.pathname.startsWith("/auth/login"), null, { timeout: 50000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    const still = await page.evaluate((key) => !!localStorage.getItem(key), env.SB_KEY);
+    expect(still, "the stored session survives an offline start (it is renewed when the network is back)");
+    expect((await drafts()) === 1, "opening the app with no signal wiped the student's unsent answer, though they never signed out");
+    await c.setOffline(false);
+    c.__problems.length = 0;
+    await c.close();
+    // Sign Out with no signal.
+    const c2 = await newContext("Desktop");
+    const sam = await env.sessionFor("sA1");
+    await c2.addInitScript(([key, session, id]) => { try { localStorage.setItem("sq_lang_chosen_" + id, "1"); if (!sessionStorage.getItem("__seeded")) { sessionStorage.setItem("__seeded", "1"); localStorage.setItem(key, JSON.stringify(session)); } } catch { /* sandboxed frame */ } }, [env.SB_KEY, sam, u("sA1")]);
+    const p2 = await newPage(c2);
+    await p2.goto(BASE + "/dashboard/student", { waitUntil: "load" });
+    await settle(p2, 1200);
+    await c2.setOffline(true);
+    await tap(p2.getByRole("button", { name: /^sign out$/i }).last(), "Sign Out with no signal");
+    await p2.waitForTimeout(2500);
+    // The next person opens the browser when the network is back.
+    await c2.setOffline(false);
+    await p2.goto(BASE + "/dashboard/student", { waitUntil: "load" }).catch(() => {});
+    await settle(p2, 1500);
+    const forgotten = await p2.evaluate((key) => !localStorage.getItem(key), env.SB_KEY);
+    expect(forgotten && new URL(p2.url()).pathname.startsWith("/auth/login"), `Sign Out with no signal left the account signed in on this device (now on ${new URL(p2.url()).pathname})`);
+    c2.__problems.length = 0;
+    await c2.close();
+  });
+
+  // ── 3. Two tabs, two devices ────────────────────────────────────────────────
+  await jcheck("two tabs and two devices: a tab left on the previous school is refused (X-SQ-School), says so and starts over in the active school; a save typed in it changes neither school and never says Saved", async () => {
+    const fingerprint = () => sql(`select string_agg(name || ':' || md5(to_jsonb(s)::text), ' ' order by name) from schools s`).trim();
+    // Another device moves the owner to Beta while this page shows Alpha's settings.
+    await activate("own", "sA");
+    {
+      const { c, page } = await open("own", "/dashboard/admin/settings", { dev: "Desktop" });
+      await tap(page.getByRole("tab", { name: /school/i }).first(), "the School tab");
+      await page.locator("#adminsettings-description").waitFor({ timeout: 10000 });
+      expect((await page.locator("#adminsettings-school-name").inputValue()) === "Alpha", "the form is Alpha's");
+      const before = fingerprint();
+      await activate("own", "sB");
+      await page.locator("#adminsettings-description").fill("QX_typed_in_a_stale_tab");
+      await tap(page.locator("[role=tabpanel]:visible").getByRole("button", { name: /^save/i }).first(), "Save");
+      const said = [];
+      for (let i = 0; i < 30; i++) { said.push(await toasts(page)); if ((await headerSchool(page)) === "Beta") break; await page.waitForTimeout(200); }
+      await settle(page, 1500);
+      said.push(await toasts(page));
+      const all = [...new Set(said)].join(" | ");
+      expect(fingerprint() === before, "a save from the stale tab changed a school");
+      expect(!/saved/i.test(all.replace(/not saved|wasn't saved|n't saved/gi, "")), `the stale tab said the save worked: ${all}`);
+      expect(/Beta/.test(all), `the tab moved to Beta without telling the person: "${all}"`);
+      await onlyThisSchool(page, "sB", "the stale tab after it was refused");
+      await c.close();
+    }
+    // Two tabs of one browser: switching in one moves the other.
+    await activate("mx", "sA");
+    {
+      const { c, page } = await open("mx", "/dashboard/admin/users", { dev: "Desktop" });
+      const tab2 = await c.newPage();
+      await tab2.goto(BASE + "/dashboard/admin", { waitUntil: "load" });
+      await settle(tab2, 1000);
+      await switchFromHeader(tab2, "sB");
+      await onlyThisSchool(tab2, "sB", "the tab that switched");
+      for (let i = 0; i < 40 && (await headerSchool(page)) !== "Beta"; i++) await page.waitForTimeout(250);
+      await settle(page, 1200);
+      expect(new URL(page.url()).pathname === "/dashboard/teacher", `the other tab is on ${new URL(page.url()).pathname}`);
+      await onlyThisSchool(page, "sB", "the other tab");
+      c.__problems = c.__problems.filter((x) => !/409/.test(x));
+      await c.close();
+    }
+    // A phone left on a list: the first tap after the account moved lands in the active school.
+    await activate("pw", "sB");
+    {
+      const { c, page } = await open("pw", "/dashboard/parent", { dev: "iPhone 13" });
+      await onlyThisSchool(page, "sB", "the parent's phone before");
+      await activate("pw", "sA");
+      await tap(page.locator('[data-testid="bottom-nav"] a[href="/dashboard/parent/tuition"]').first(), "Tuition in the tab bar");
+      for (let i = 0; i < 40 && (await headerSchool(page)) !== "Alpha"; i++) await page.waitForTimeout(250);
+      await settle(page, 1200);
+      await onlyThisSchool(page, "sA", "the parent's phone after the account moved");
+      c.__problems = c.__problems.filter((x) => !/409/.test(x));
+      await c.close();
+    }
+  });
+
+  // ── 4. The Message button ───────────────────────────────────────────────────
+  await jcheck("Message on people lists: opens the 1:1 chat with that person in the school on screen (two people who share two schools get one conversation per school), Back returns to the list, thumb-sized on phones", async () => {
+    const dm = (a, b, school) => sql(`select c.id from chat_channels c where c.type = 'direct' and c.school_id = '${u(school)}' and (select count(*) from chat_channel_members m where m.channel_id = c.id and m.user_id in ('${u(a)}', '${u(b)}')) = 2 and (select count(*) from chat_channel_members m where m.channel_id = c.id) = 2`).trim().split("\n").filter(Boolean);
+    const message = async (page, c, target, label, { phone }) => {
+      const button = page.locator(`[data-testid="message-person"][data-person="${u(target)}"]`).first();
+      await button.waitFor({ timeout: 10000 }).catch(() => { throw new Error(`${label}: no Message button for ${target}`); });
+      await button.scrollIntoViewIfNeeded();
+      const box = await button.boundingBox();
+      if (phone) expect(box.width >= 40 && box.height >= 40, `${label}: the Message button is ${Math.round(box.width)}x${Math.round(box.height)}px`);
+      const from = page.url();
+      await tap(button, `${label}: Message`);
+      await page.waitForFunction(() => location.pathname === "/chat", null, { timeout: 15000 });
+      await settle(page, 1200);
+      return from;
+    };
+    // The owner and Tia are both in Beta and in Gamma.
+    for (const [school, dev] of [["sB", "iPhone 13"], ["sC", "iPhone SE"]]) {
+      await activate("own", school);
+      const { c, page, failed } = await open("own", "/dashboard/admin/users", { dev });
+      const from = await message(page, c, "tw", `${NAMES[school]} Users list`, { phone: true });
+      await onlyThisSchool(page, school, `${NAMES[school]}: the conversation`);
+      const text = await page.evaluate(() => document.body.innerText);
+      expect(/Tia Twoschools/.test(text) && !/Olu Owner/.test(text.split("Tia Twoschools")[0].slice(-40)), `${NAMES[school]}: the chat isn't Tia's: ${text.replace(/\s+/g, " ").slice(0, 200)}`);
+      // Say something, so the other school's conversation can be told apart.
+      await page.locator("textarea").last().fill(`QX_${LETTER[school]}_hello Tia`);
+      await page.locator("textarea").last().press("Enter");
+      await page.getByText(`QX_${LETTER[school]}_hello Tia`).first().waitFor({ timeout: 10000 });
+      await auditPage(page, c, `${NAMES[school]} chat with Tia`, { phone: true });
+      await page.goBack();
+      await settle(page, 800);
+      expect(page.url() === from, `${NAMES[school]}: Back from the chat went to ${page.url()}`);
+      expect(failed.filter((f) => !/schools\/locate/.test(f)).length === 0, `${NAMES[school]}: ${failed.join(", ")}`);
+      await c.close();
+    }
+    expect(dm("own", "tw", "sB").length === 1 && dm("own", "tw", "sC").length === 1 && dm("own", "tw", "sA").length === 0, `one conversation per school they share: Beta ${dm("own", "tw", "sB").length}, Gamma ${dm("own", "tw", "sC").length}, Alpha ${dm("own", "tw", "sA").length}`);
+    const said = (school) => sql(`select string_agg(content, ',') from chat_messages where channel_id = '${dm("own", "tw", school)[0]}'`).trim();
+    expect(said("sB") === "QX_B_hello Tia" && said("sC") === "QX_C_hello Tia", `each school's conversation holds its own words: Beta "${said("sB")}", Gamma "${said("sC")}"`);
+    // Tia opens Gamma's from the notification while working in Beta: Gamma's words only.
+    await activate("tw", "sB");
+    {
+      const { c, page } = await open("tw", "/notifications", { dev: "iPhone 13" });
+      await tap(page.getByTestId("notification-row").filter({ hasText: "QX_C_hello" }).first(), "Tia's Gamma chat notice");
+      await page.getByText("QX_C_hello Tia").first().waitFor({ timeout: 15000 });
+      await settle(page, 800);
+      await onlyThisSchool(page, "sC", "Tia's notice from Gamma");
+      await c.close();
+    }
+    // A teacher: the course roster, the gradebook and the roll (Mia teaches at Beta; she is an admin at Alpha).
+    await activate("mx", "sB");
+    for (const dev of ["iPhone SE", "Desktop"]) {
+      for (const [where, go] of [
+        ["course roster", async (page) => { await page.goto(BASE + `/dashboard/teacher/courses/${u("cB2")}`, { waitUntil: "load" }); await settle(page, 1200); await tap(page.getByRole("tab", { name: /students/i }), "the Students tab"); }],
+        ["gradebook", async (page) => { await page.goto(BASE + "/dashboard/teacher/gradebook", { waitUntil: "load" }); await settle(page, 1200); await tap(page.getByText("QX_B_course2").last(), "the course in the gradebook"); await settle(page, 800); }],
+        ["attendance", async (page) => { await page.goto(BASE + `/dashboard/teacher/attendance?course=${u("cB2")}`, { waitUntil: "load" }); await settle(page, 1200); }],
+      ]) {
+        const { c, page } = await open("mx", null, { dev });
+        await go(page);
+        await message(page, c, "sB1", `${dev} ${where}`, { phone: isPhone(dev) });
+        await onlyThisSchool(page, "sB", `${dev} ${where}: the conversation`);
+        expect(/Bo Beta/.test(await page.evaluate(() => document.body.innerText)), `${dev} ${where}: the chat isn't Bo's`);
+        await c.close();
+      }
+    }
+    expect(dm("mx", "sB1", "sB").length === 1, `six starts from three lists made ${dm("mx", "sB1", "sB").length} conversations`);
+    // The student's card on the Users list (phone): Sid is a student at Alpha and at Beta; the owner is in Alpha.
+    await activate("own", "sA");
+    {
+      const { c, page } = await open("own", "/dashboard/admin/users", { dev: "iPhone 13", lang: "fr" });
+      await tap(page.getByRole("tab").nth(1), "the Students tab");
+      await tap(page.getByText("Sid Twoschools").first(), "Sid's row");
+      const inCard = page.locator('[role=dialog] [data-testid="message-person"]').first();
+      await inCard.waitFor({ timeout: 10000 });
+      await tap(inCard, "Message on Sid's card");
+      await page.waitForFunction(() => location.pathname === "/chat", null, { timeout: 15000 });
+      await settle(page, 1000);
+      await onlyThisSchool(page, "sA", "from Sid's card");
+      await auditPage(page, c, "chat from the card (fr)", { phone: true });
+      await c.close();
+    }
+    expect(dm("own", "sw", "sA").length === 1 && dm("own", "sw", "sB").length === 0, "Sid's conversation is Alpha's only");
+    // Nobody messages themselves, and students and parents get no Message buttons.
+    for (const [who, p] of [["sA1", `/dashboard/student/courses/${u("cA1")}`], ["pA", "/dashboard/parent"]]) {
+      const { c, page } = await open(who, p, { dev: "Desktop" });
+      expect((await page.locator('[data-testid="message-person"]').count()) === 0, `${who} sees Message buttons on ${p}`);
+      await c.close();
+    }
+  });
+
+  // ── 10 + 11. Settings and Branding: save, reload, read back; the other school untouched ──
+  await jcheck("settings and branding: what is saved is there after a reload, in that school only; the home-card preview shows the school on screen (320px, 390px, 1280px; French and Swahili)", async () => {
+    const row = (s) => sql(`select coalesce(description, '') || '|' || coalesce(website, '') || '|' || coalesce(tagline, '') from schools where id = '${u(s)}'`).trim();
+    await activate("own", "sB");
+    {
+      const { c, page, failed } = await open("own", "/dashboard/admin/settings", { dev: "iPhone 13" });
+      await tap(page.getByRole("tab", { name: /school/i }).first(), "the School tab");
+      await page.locator("#adminsettings-description").fill("QX_B_newdescription");
+      await page.locator("#adminsettings-website").fill("https://beta.example.org");
+      await tap(page.locator("[role=tabpanel]:visible").getByRole("button", { name: /^save/i }).first(), "Save");
+      await page.locator("[data-sonner-toast]").first().waitFor({ timeout: 10000 });
+      expect(row("sB").startsWith("QX_B_newdescription|https://beta.example.org|"), `Beta after saving: ${row("sB")} ("${await toasts(page)}")`);
+      expect(!/QX_B_new|beta\.example/.test(row("sA") + row("sC")), "another school got Beta's settings");
+      await page.reload({ waitUntil: "load" });
+      await settle(page, 1200);
+      await tap(page.getByRole("tab", { name: /school/i }).first(), "the School tab");
+      expect((await page.locator("#adminsettings-description").inputValue()) === "QX_B_newdescription" && (await page.locator("#adminsettings-website").inputValue()) === "https://beta.example.org", "the saved settings aren't there after a reload");
+      // In Alpha the form is Alpha's.
+      await switchFromMore(page, "sA");
+      await page.goto(BASE + "/dashboard/admin/settings", { waitUntil: "load" });
+      await settle(page, 1200);
+      await tap(page.getByRole("tab", { name: /school/i }).first(), "the School tab");
+      expect((await page.locator("#adminsettings-school-name").inputValue()) === "Alpha" && (await page.locator("#adminsettings-description").inputValue()) === "", "Alpha's form shows Beta's values");
+      await auditPage(page, c, "Alpha settings", { phone: true });
+      expect(failed.filter((f) => !/schools\/locate/.test(f)).length === 0, `settings: ${failed.join(", ")}`);
+      await c.close();
+    }
+    for (const [dev, lang, school, word] of [["iPhone SE", "sw", "sB", "QX_B_tag_sw"], ["iPhone 13", "fr", "sA", "QX_A_tag_fr"], ["Desktop", "en", "sB", "QX_B_tag_en"]]) {
+      await activate("own", school);
+      const { c, page, failed } = await open("own", "/dashboard/admin/branding", { dev, lang });
+      await page.locator("#adminschoolbranding-tagline").waitFor({ timeout: 15000 });
+      await page.locator("#adminschoolbranding-tagline").fill(word);
+      // The Hero tab's preview of the school's card on the home page.
+      await tap(page.getByRole("tab").nth(1), "the Hero tab");
+      const preview = page.getByTestId("home-card-preview");
+      await preview.waitFor({ timeout: 10000 });
+      await preview.scrollIntoViewIfNeeded();
+      const seen = await preview.evaluate((el) => { const r = el.getBoundingClientRect(); const strip = el.querySelector(".h-28"); return { text: el.innerText, left: r.left, right: r.right, vw: window.innerWidth, strip: strip ? getComputedStyle(strip).backgroundImage : "" }; });
+      expect(seen.text.includes(NAMES[school]) && !seen.text.includes(NAMES[school === "sA" ? "sB" : "sA"]), `${dev} ${lang}: the preview names ${JSON.stringify(seen.text.slice(0, 120))}`);
+      expect(seen.left >= 0 && seen.right <= seen.vw + 1, `${dev} ${lang}: the preview runs off the screen (${Math.round(seen.left)}..${Math.round(seen.right)} of ${seen.vw})`);
+      const rgb = school === "sA" ? "170, 34, 51" : "34, 68, 170";
+      expect(seen.strip.includes(rgb), `${dev} ${lang}: the preview isn't in ${NAMES[school]}'s colour: ${seen.strip}`);
+      await shot(page, `branding-preview-${dev.replace(/\W/g, "")}-${lang}`);
+      await auditPage(page, c, `branding ${dev} ${lang}`, { phone: isPhone(dev) });
+      await tap(page.getByRole("button", { name: /^(save|enregistrer|hifadhi)/i }).first(), "Save branding");
+      for (let i = 0; i < 40 && !row(school).endsWith(`|${word}`); i++) await page.waitForTimeout(150);
+      expect(row(school).endsWith(`|${word}`), `${dev} ${lang}: the tagline wasn't saved: ${row(school)} ("${await toasts(page)}")`);
+      await page.reload({ waitUntil: "load" });
+      await page.locator("#adminschoolbranding-tagline").waitFor({ timeout: 15000 });
+      await settle(page, 800);
+      expect((await page.locator("#adminschoolbranding-tagline").inputValue()) === word, `${dev} ${lang}: the tagline isn't there after a reload`);
+      expect(failed.filter((f) => !/schools\/locate/.test(f)).length === 0, `branding ${dev}: ${failed.join(", ")}`);
+      await c.close();
+    }
+    expect(row("sA").endsWith("|QX_A_tag_fr") && row("sB").endsWith("|QX_B_tag_en") && row("sC").endsWith("|QX_C_tagline"), `each school kept its own tagline: ${row("sA")} / ${row("sB")} / ${row("sC")}`);
   });
 }

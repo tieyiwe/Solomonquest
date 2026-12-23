@@ -381,6 +381,10 @@ function SubmissionsPanel({
                         // apply the penalty twice.
                         defaultValue={(sub as any).rawGrade ?? sub.grade ?? ""}
                         className="h-7 w-16 text-xs"
+                        // Enter saves too (it used to do nothing: the score was saved only on leaving the box).
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") e.currentTarget.blur();
+                        }}
                         onBlur={(e) => {
                           // Only a changed score is saved: re-saving on every
                           // blur (tabbing through the column) re-sent the grade

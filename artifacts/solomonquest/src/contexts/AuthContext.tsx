@@ -31,6 +31,23 @@ const AuthContext = createContext<AuthContextType>({
   suspendedSchoolMessage: null,
 });
 
+/**
+ * True when the browser still holds a session that merely couldn't be renewed
+ * right now. Opening the app with no signal an hour after the last use reads
+ * as "no session" (the access token ran out and the renewal can't reach the
+ * server), but the person is not signed out: the session is kept and renewed
+ * when the network is back. Their unsent work must not be wiped for that.
+ * A session that is really over is removed from storage by the auth client.
+ */
+function sessionKeptForRetry(): boolean {
+  try {
+    const key = (supabase.auth as unknown as { storageKey?: string }).storageKey;
+    return !!key && !!localStorage.getItem(key);
+  } catch {
+    return false;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoadingSession, setIsLoadingSession] = useState(true);
@@ -42,7 +59,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(({ data: { session } }) => {
       // Nobody signed in on this browser (signed out, or the last session
       // expired while the app was closed): no one's unsent drafts stay.
-      if (!session) removeAllDrafts();
+      // Not when the session is only waiting for the network (see below).
+      if (!session && !sessionKeptForRetry()) removeAllDrafts();
       setSession(session);
       setIsLoadingSession(false);
       sessionUserIdRef.current = session?.user?.id ?? null;
@@ -78,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loggedInRef.current = false;
         // Signed out here, in another tab, or the session expired / was
         // ended elsewhere: the person's unsent drafts leave with them.
-        removeAllDrafts();
+        if (event === "SIGNED_OUT" || !sessionKeptForRetry()) removeAllDrafts();
       }
     });
 
@@ -140,7 +158,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         /* the saved session had already expired */
       }
     } else {
-      await supabase.auth.signOut();
+      // With no signal the server can't be told, and the auth client then
+      // keeps the session: the person saw the sign-in page while the device
+      // stayed signed in for whoever opened it next. The device always forgets.
+      const { error } = await supabase.auth.signOut().catch((e) => ({ error: e as Error }));
+      if (error) await supabase.auth.signOut({ scope: "local" }).catch(() => {});
     }
     clearImpersonationState();
     clearLinkedSchools();

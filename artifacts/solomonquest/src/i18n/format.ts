@@ -68,11 +68,6 @@ export function formatRelative(d: DateIn): string {
   return rtf.format(Math.round(diffSec / 31536000), "year");
 }
 
-/** date-fns formatDistanceToNow in the current language ("3 days" / "3 dias"). */
-export function formatDistance(d: DateIn, opts: { addSuffix?: boolean } = {}): string {
-  const date = toDate(d);
-  return date ? formatDistanceToNow(date, { ...opts, locale: dateFnsLocale() }) : "";
-}
 
 /** 1234.5 -> "1,234.5" / "1.234,5" */
 export function formatNumber(n: number | null | undefined, opts?: Intl.NumberFormatOptions): string {
@@ -94,5 +89,27 @@ export function formatMoney(amount: number | null | undefined, currency = "usd")
     return new Intl.NumberFormat(bcp47(), { style: "currency", currency: (currency || "usd").toUpperCase() }).format(amount ?? 0);
   } catch {
     return `${(currency || "").toUpperCase()} ${formatNumber(amount ?? 0, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+}
+
+/**
+ * "3 days" / "3 dias" / "siku 3" (and "3 days ago" / "siku 3 zilizopita" with
+ * addSuffix) in the current language. date-fns has no Swahili, and its English
+ * fallback put "2 minutes ago" inside Swahili sentences: a language without a
+ * date-fns locale is worded by the browser (Intl) instead.
+ */
+export function formatDistance(d: DateIn, opts: { addSuffix?: boolean } = {}): string {
+  const date = toDate(d);
+  if (!date) return "";
+  if (DF_LOCALES[getLocale()]) return formatDistanceToNow(date, { ...opts, locale: dateFnsLocale() });
+  if (opts.addSuffix) return formatRelative(date);
+  const abs = Math.abs(Math.round((date.getTime() - Date.now()) / 1000));
+  const [n, unit] =
+    abs < 45 ? [Math.max(abs, 1), "second"] : abs < 2700 ? [Math.round(abs / 60), "minute"] : abs < 79200 ? [Math.round(abs / 3600), "hour"]
+    : abs < 2160000 ? [Math.round(abs / 86400), "day"] : abs < 26000000 ? [Math.round(abs / 2592000), "month"] : [Math.round(abs / 31536000), "year"];
+  try {
+    return new Intl.NumberFormat(bcp47(), { style: "unit", unit: unit as string, unitDisplay: "long" }).format(n as number);
+  } catch {
+    return formatDistanceToNow(date, { ...opts, locale: dateFnsLocale() });
   }
 }

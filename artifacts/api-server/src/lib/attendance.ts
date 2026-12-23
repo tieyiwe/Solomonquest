@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "./supabase";
+import { teacherOfRecordLink } from "./staffLinks";
 import { memberIdsWithRole } from "./memberships";
 import { logger } from "./logger";
 import { invalidateSchoolCaches } from "./ttlCache";
@@ -497,9 +498,16 @@ export async function evaluateAttendanceAlerts(course: CourseScheduleRow, studen
       memberIdsWithRole(course.school_id as string, "admin").catch(() => [] as string[]),
     ]);
     const nameOf = new Map((students ?? []).map((p) => [p.id as string, [p.first_name, p.last_name].filter(Boolean).join(" ") || "Student"]));
+    // A teacher of record who is one of the school's admins opens the admin's roll.
+    const teacherLink = course.teacher_id
+      ? await teacherOfRecordLink(course.teacher_id as string, course.school_id as string, {
+          teacher: `/dashboard/teacher/attendance?course=${course.id}`,
+          admin: `/dashboard/admin/attendance?course=${course.id}`,
+        })
+      : null;
     for (const f of fresh) {
       const recipients: AudienceRecipient[] = [];
-      if (course.teacher_id) recipients.push({ userId: course.teacher_id, link: `/dashboard/teacher/attendance?course=${course.id}` });
+      if (course.teacher_id && teacherLink) recipients.push({ userId: course.teacher_id, link: teacherLink });
       for (const a of adminIds) recipients.push({ userId: a, link: `/dashboard/admin/at-risk` });
       const params = { name: nameOf.get(f.studentId) ?? "Student", course: course.title ?? "", value: f.value, target: f.threshold, count: f.value };
       dispatchNotifications({

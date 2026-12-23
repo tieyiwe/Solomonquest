@@ -30,19 +30,30 @@ export function writeAssignmentDraft(userId: string | null, assignmentId: string
   }
 }
 
+// Other things typed and kept on this device until the server has them:
+// a quiz attempt's answers (StudentQuizTake) and, before they were kept per
+// teacher, unsent attendance marks (TeacherAttendance).
+const QUIZ_ANSWERS = "sq_quiz_answers:";
+const ATTENDANCE = "sq_att_pending:";
+/** `sq_att_pending:<course>:<date>`: the old key, owned by nobody. */
+const isUnownedAttendance = (k: string) => k.startsWith(ATTENDANCE) && k.slice(ATTENDANCE.length).split(":").length < 3;
+
 /**
  * Removes every unsent draft kept on this device. Called whenever nobody is
  * signed in here: an explicit sign-out, a sign-out or expiry seen from
  * another tab, a session that could not be renewed, or opening the app
  * with no session. Nothing of the last person stays on a shared computer
- * (their own drafts included: the owner chose that over keeping them).
+ * (their own drafts included: the owner chose that over keeping them):
+ * assignment answers and a quiz's answers. Unsent attendance marks stay, each
+ * under the teacher who made them (they are a class's record, and are sent
+ * the next time that teacher opens the roll).
  */
 export function removeAllDrafts(): void {
   try {
     const keys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith(PREFIX)) keys.push(k);
+      if (k && (k.startsWith(PREFIX) || k.startsWith(QUIZ_ANSWERS) || isUnownedAttendance(k))) keys.push(k);
     }
     for (const k of keys) localStorage.removeItem(k);
   } catch {

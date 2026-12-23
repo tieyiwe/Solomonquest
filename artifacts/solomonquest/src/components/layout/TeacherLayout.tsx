@@ -228,7 +228,7 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
       {/* Phone tab bar + "More" sheet */}
       <TeacherBottomNav />
 
-      <HelpButton onClick={() => setHelpOpen(true)} />
+      <HelpButton onClick={() => setHelpOpen(true)} besideSidebar />
       <FloatingDock />
       <StickyNotesLayer />
       {helpOpen && (

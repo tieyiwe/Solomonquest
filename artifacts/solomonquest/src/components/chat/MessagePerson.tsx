@@ -119,7 +119,7 @@ export function MessagePersonButton({
       data-testid="message-person"
       data-person={target.id}
       className={cn(
-        iconOnly ? "h-9 w-9 shrink-0 rounded-full" : labelFromSm ? "h-9 w-9 shrink-0 gap-1.5 rounded-full px-0 sm:w-auto sm:px-3" : "h-9 shrink-0 gap-1.5 rounded-full",
+        iconOnly ? "h-9 w-9 shrink-0 rounded-full" : labelFromSm ? "h-9 w-10 shrink-0 gap-1.5 rounded-full px-0 sm:w-auto sm:px-3" : "h-9 shrink-0 gap-1.5 rounded-full",
         className
       )}
     >
