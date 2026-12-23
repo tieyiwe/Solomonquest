@@ -178,7 +178,8 @@ export async function journeys(env) {
       const size = await web.boundingBox();
       expect(size && size.height >= 40, `${dev}: "or Continue on web" is ${Math.round(size?.height ?? 0)}px tall`);
       await web.click();
-      await page.waitForTimeout(300);
+      // The card slides away; on a busy machine that takes longer than a fixed pause.
+      await page.locator('[data-testid^="install-"]').first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
       expect((await page.locator('[data-testid^="install-"]').count()) === 0, `${dev}: the card stays after "or Continue on web"`);
       await page.reload({ waitUntil: "load" });
       await settle(page, 1500);
