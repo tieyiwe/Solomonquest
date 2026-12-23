@@ -39,6 +39,8 @@
     "na": "N/D",
     "applicationStatus": "Statut de la candidature",
     "appStatuses": {
+      "received": "reçue",
+      "finalizing": "en cours de finalisation",
       "pending": "en attente",
       "approved": "approuvée",
       "rejected": "refusée",

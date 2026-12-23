@@ -39,6 +39,8 @@
     "na": "N/D",
     "applicationStatus": "Status da inscrição",
     "appStatuses": {
+      "received": "recebida",
+      "finalizing": "em finalização",
       "pending": "pendente",
       "approved": "aprovada",
       "rejected": "recusada",

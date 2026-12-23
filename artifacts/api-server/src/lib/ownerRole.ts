@@ -19,21 +19,23 @@ export const becameOwner = (err: unknown): boolean => /owns_school/.test((err as
 
 /**
  * Answers 409 (and returns true) when `role` would take the owner of a live
- * school off admin: a school role in the school they own (`schoolId`, where
- * the change applies), or platform supervisor, who belongs to no school, when
- * they own any. An archived school doesn't hold its owner back.
+ * school off admin there (`schoolId`: where the change applies). An archived
+ * school doesn't hold its owner back. (Platform supervisors are only made in
+ * Platform team, which refuses anyone who owns or belongs to a school.)
  */
 export async function refuseOwnerDemotion(res: Response, userId: string, role: string, schoolId: string | null): Promise<boolean> {
-  if (role === "admin" || role === "super_admin") return false;
-  if (role !== "platform_supervisor" && !schoolId) return false;
-  let query = supabaseAdmin.from("schools").select("id, name").eq("owner_id", userId).is("deleted_at", null);
-  if (role !== "platform_supervisor") query = query.eq("id", schoolId as string);
-  const { data, error } = await query;
+  if (role === "admin" || role === "super_admin" || !schoolId) return false;
+  const { data, error } = await supabaseAdmin
+    .from("schools")
+    .select("id, name")
+    .eq("id", schoolId)
+    .eq("owner_id", userId)
+    .is("deleted_at", null);
   if (error) {
     res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
     return true;
   }
   if (!data?.length) return false;
-  res.status(409).json({ ...OWNS_SCHOOL, schools: data.map((s) => ({ id: s.id, name: s.name })) });
+  res.status(409).json({ ...OWNS_SCHOOL, schools: data });
   return true;
 }

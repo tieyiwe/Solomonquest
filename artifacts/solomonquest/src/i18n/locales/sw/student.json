@@ -39,6 +39,8 @@
     "na": "Hakuna",
     "applicationStatus": "Hali ya maombi",
     "appStatuses": {
+      "received": "imepokelewa",
+      "finalizing": "inakamilishwa",
       "pending": "inasubiri",
       "approved": "imeidhinishwa",
       "rejected": "imekataliwa",

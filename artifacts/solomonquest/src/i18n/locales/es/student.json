@@ -39,6 +39,8 @@
     "na": "N/D",
     "applicationStatus": "Estado de la solicitud",
     "appStatuses": {
+      "received": "recibida",
+      "finalizing": "en trámite final",
       "pending": "pendiente",
       "approved": "aprobada",
       "rejected": "rechazada",

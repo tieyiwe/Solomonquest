@@ -158,10 +158,12 @@ await check("demotion: a supervisor can't take a live school's owner off admin (
 });
 
 await check("demotion: not even a super admin takes a live school's owner off admin (console and Users route, any role that isn't admin, supervisor included); the recorded override moves ownership first", async () => {
-  for (const [path, role] of [["/super-admin/users/adminA/role", "teacher"], ["/super-admin/users/adminA/role", "student"], ["/super-admin/users/adminA/role", "platform_supervisor"], ["/users/adminA/role", "teacher"], ["/users/adminA/role", "staff"]]) {
+  for (const [path, role] of [["/super-admin/users/adminA/role", "teacher"], ["/super-admin/users/adminA/role", "student"], ["/users/adminA/role", "teacher"], ["/users/adminA/role", "staff"]]) {
     const r = await call("PATCH", path, "super", { role });
     expect(r.status === 409 && r.json?.code === "owns_school" && r.json.schools?.[0]?.name === "Alpha", `${path} -> ${role}: ${show(r)}`);
   }
+  // Supervisor: never through these routes.
+  for (const path of ["/super-admin/users/adminA/role", "/users/adminA/role"]) expect((await call("PATCH", path, "super", { role: "platform_supervisor" })).status === 400, `${path}: supervisor`);
   expect(profile("adminA").startsWith("admin|") && ownerOf("sA") === "adminA", `owner's role: ${profile("adminA")}`);
   expect(sql(`select role from school_memberships where user_id = '${u("adminA")}' and school_id = '${u("sA")}'`).trim() === "admin", "their membership changed");
   // Another admin of the school isn't held back, nor the owner once ownership has moved.
@@ -193,6 +195,33 @@ await check("teacher: can't place a student into a program (admins only, as on t
   expect(one(`select count(*) from course_enrollments where student_id = '${u("s3")}' and status = 'active'`) === "1", "admin enrolment");
 });
 
+await check("assistant: reopening the chat shows the latest messages in order, however long the conversation", async () => {
+  sql(`insert into agent_conversations (school_id, user_id, role, content, created_at) select '${u("sA")}', '${u("adminA")}', case when i % 2 = 0 then 'assistant' else 'user' end, 'msg ' || i, now() - interval '1 day' + i * interval '1 minute' from generate_series(1, 70) i`);
+  const m = ok(await call("GET", "/agent/conversations", "adminA"), "history").messages.map((x) => x.content);
+  expect(m.length === 50 && m[0] === "msg 21" && m.at(-1) === "msg 70", `shows ${m.length} messages, ${m[0]} to ${m.at(-1)}`);
+});
+
+await check("search: an admin finds their own applicants however many namesakes other schools have (with or without an account), only theirs; a cut-off people list is the same every time", async () => {
+  // 60 people called Zed at Gamma, written first; one applied to Alpha, and a guest did too.
+  sql(`insert into auth.users (id, email) select ('00000000-0000-4000-a000-' || lpad(i::text, 12, '0'))::uuid, 'zed' || i || '@x.test' from generate_series(1, 60) i on conflict do nothing;
+       insert into profiles (id, role, school_id, first_name, last_name, email) select ('00000000-0000-4000-a000-' || lpad(i::text, 12, '0'))::uuid, 'student', '${u("sC")}', 'Zed', 'Gamma' || i, 'zed' || i || '@x.test' from generate_series(1, 60) i
+         on conflict (id) do update set role = excluded.role, school_id = excluded.school_id, first_name = excluded.first_name, last_name = excluded.last_name, email = excluded.email;
+       insert into student_applications (school_id, applicant_id, status) select '${u("sC")}', id, 'submitted' from profiles where last_name like 'Gamma%';
+       insert into auth.users (id, email) values ('00000000-0000-4000-a000-000000000099', 'zeda@x.test') on conflict do nothing;
+       insert into profiles (id, role, first_name, last_name, email) values ('00000000-0000-4000-a000-000000000099', 'student', 'Zed', 'Alphason', 'zeda@x.test')
+         on conflict (id) do update set role = excluded.role, first_name = excluded.first_name, last_name = excluded.last_name, email = excluded.email;
+       insert into student_applications (school_id, applicant_id, status) values ('${u("sA")}', '00000000-0000-4000-a000-000000000099', 'submitted');
+       insert into student_applications (school_id, applicant_email, applicant_first_name, applicant_last_name, email_verified_at, status) values ('${u("sA")}', 'guest@x.test', 'Zed', 'Guestson', now(), 'submitted');`);
+  const found = ok(await call("GET", "/search?q=Zed", "adminA"), "search").applications.map((x) => x.title).sort();
+  expect(found.join() === "Zed Alphason,Zed Guestson", `Alpha's admin finds: ${JSON.stringify(found)}`);
+  for (const who of ["tA", "s1", "p1"]) expect(!(ok(await call("GET", "/search?q=Zed", who), who).applications ?? []).length, `${who} finds applications`);
+  sql(`update school_memberships set school_id = school_id; insert into school_memberships (user_id, school_id, role) select id, '${u("sC")}', 'student' from profiles where last_name like 'Gamma%' on conflict do nothing`);
+  const people = async () => JSON.stringify(ok(await call("GET", "/search?q=Zed", "ownC"), "ownC").users.map((x) => x.title));
+  const first = await people();
+  sql(`update profiles set bio = 'moved' where last_name in ('Gamma1', 'Gamma10', 'Gamma11')`);
+  expect((await people()) === first && JSON.parse(first)[0] === "Zed Gamma1", `the list changed: ${first} -> ${await people()}`);
+});
+
 await check("teacher: the user list is their own students only; no contact details of people they don't teach", async () => {
   const all = ok(await call("GET", "/users", "tA"), "teacher's list");
   const ids = all.map((p) => p.id).sort();
@@ -208,7 +237,11 @@ await check("teacher: the user list is their own students only; no contact detai
   expect(ok(await call("GET", "/users", "tA2"), "tA2").map((p) => p.id).join() === "s1", "tA2's list");
   // One person's card: the address of someone they teach, a colleague's, never another student's or a parent's.
   const card = async (who, id) => ok(await call("GET", `/users/${id}`, who), `${who} reads ${id}`);
+  // Their own student's: when the school lets teachers see students' contact info (off until it does).
+  expect((await card("tA", "s1")).email === null && all.every((p) => !p.email), "student contact info was never switched on, yet tA got a student's address");
+  sql(`insert into role_permissions (school_id, role, feature, is_enabled) values ('${u("sA")}', 'teacher', 'student_contact_info', true) on conflict (school_id, role, feature) do update set is_enabled = true`);
   expect((await card("tA", "s1")).email === "s1@x.test", "own student's address");
+  expect(ok(await call("GET", "/users", "tA"), "list").every((p) => /@x\.test$/.test(p.email ?? "")), "own students' addresses in the list");
   expect((await card("tA", "adminA")).email === "adminA@x.test" && (await card("tA", "tA2")).email === "tA2@x.test", "a colleague's address");
   for (const id of ["s3", "sDrop", "p1", "p2"]) expect((await card("tA", id)).email === null, `tA got ${id}'s address`);
   expect((await card("tA2", "s2")).email === null, "tA2 got s2's address");

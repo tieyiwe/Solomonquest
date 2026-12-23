@@ -171,6 +171,8 @@ async function searchPrograms(req: AuthenticatedRequest, q: string): Promise<Pro
     .eq("school_id", req.schoolId)
     .is("deleted_at", null)
     .or(`name.ilike.%${q}%,code.ilike.%${q}%`)
+    .order("name")
+    .order("id")
     .limit(GROUP_LIMIT);
   if (error || !data) return [];
   return data.map((p) => ({ type: "program" as const, id: p.id as string, title: (p.name as string) ?? "", subtitle: (p.code as string | null) ?? "" }));
@@ -179,28 +181,35 @@ async function searchPrograms(req: AuthenticatedRequest, q: string): Promise<Pro
 /** Applications to the admin's school, by applicant name or email. */
 async function searchApplications(req: AuthenticatedRequest, q: string): Promise<ApplicationResult[]> {
   if (!isAdminRole(req.userRole) || !req.schoolId) return [];
-  const { data: people } = await supabaseAdmin
-    .from("profiles")
-    .select("id, first_name, last_name, email")
-    .or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,email.ilike.%${q}%`)
-    .limit(50);
-  const byId = new Map((people ?? []).map((p) => [p.id as string, [p.first_name, p.last_name].filter(Boolean).join(" ") || (p.email as string) || ""]));
-  if (!byId.size) return [];
-  const { data, error } = await supabaseAdmin
-    .from("student_applications")
-    .select("id, applicant_id, status, program_name_snapshot, created_at")
-    .eq("school_id", req.schoolId)
-    .in("applicant_id", Array.from(byId.keys()))
-    .order("created_at", { ascending: false })
-    .limit(GROUP_LIMIT);
-  if (error || !data) return [];
-  return data.map((a) => ({
-    type: "application" as const,
-    id: a.id as string,
-    title: byId.get(a.applicant_id as string) ?? "",
-    status: (a.status as string) ?? "",
-    programName: (a.program_name_snapshot as string | null) ?? null,
-  }));
+  // Asked from this school's applications: matching people platform-wide first
+  // (at most 50 of them) let other schools' namesakes push out our applicant.
+  const mine = (cols: string) => supabaseAdmin.from("student_applications").select(cols).eq("school_id", req.schoolId as string);
+  const base = "id, status, program_name_snapshot, created_at";
+  const [withAccount, guests] = await Promise.all([
+    mine(`${base}, applicant:profiles!student_applications_applicant_id_fkey!inner(first_name, last_name, email)`)
+      .or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,email.ilike.%${q}%`, { referencedTable: "applicant" })
+      .order("created_at", { ascending: false })
+      .limit(GROUP_LIMIT),
+    // Applied without an account (apply-first-join.sql): their name and e-mail are on the application.
+    mine(`${base}, first_name:applicant_first_name, last_name:applicant_last_name, email:applicant_email`)
+      .is("applicant_id", null)
+      .or(`applicant_first_name.ilike.%${q}%,applicant_last_name.ilike.%${q}%,applicant_email.ilike.%${q}%`)
+      .order("created_at", { ascending: false })
+      .limit(GROUP_LIMIT),
+  ]);
+  type Row = Record<string, string | null> & { applicant?: Record<string, string | null> };
+  const rows = [withAccount, guests].flatMap((r) => (r.error || !r.data ? [] : (r.data as unknown as Row[])));
+  rows.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  return rows.slice(0, GROUP_LIMIT).map((a) => {
+    const who = a.applicant ?? a;
+    return {
+      type: "application" as const,
+      id: a.id as string,
+      title: [who.first_name, who.last_name].filter(Boolean).join(" ") || who.email || "",
+      status: a.status ?? "",
+      programName: a.program_name_snapshot ?? null,
+    };
+  });
 }
 
 /** Announcements the caller can read (same rules as GET /announcements). */
@@ -254,6 +263,9 @@ async function searchUsers(req: AuthenticatedRequest, q: string): Promise<UserRe
   };
   const { data, error } = await base()
     .or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,internal_email.ilike.%${q}%`)
+    .order("last_name")
+    .order("first_name")
+    .order("id")
     .limit(USER_LIMIT);
   if (error || !data) return [];
   const rows = data as unknown as Record<string, unknown>[];
@@ -309,7 +321,7 @@ async function searchCourses(req: AuthenticatedRequest, q: string): Promise<Cour
   } else if (!isStaffRole(req.userRole)) {
     return [];
   }
-  const [{ data, error }, hidden] = await Promise.all([query.limit(COURSE_LIMIT), deletedProgramCourseIds(req.schoolId)]);
+  const [{ data, error }, hidden] = await Promise.all([query.order("title").order("id").limit(COURSE_LIMIT), deletedProgramCourseIds(req.schoolId)]);
 
   if (error || !data) return [];
 
@@ -378,6 +390,8 @@ async function searchSubmissions(req: AuthenticatedRequest, q: string): Promise<
   let submissionsQuery = supabaseAdmin
     .from("submissions")
     .select("id, assignment_id, student_id, grade, status, assignments(id, title, course_id, courses(id, title, school_id))")
+    .order("submitted_at", { ascending: false, nullsFirst: false })
+    .order("id")
     .limit(SUBMISSION_CANDIDATE_LIMIT);
 
   if (studentIdFilter !== null) {

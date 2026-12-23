@@ -39,6 +39,8 @@
     "na": "N/A",
     "applicationStatus": "Application Status",
     "appStatuses": {
+      "received": "received",
+      "finalizing": "finalizing",
       "pending": "pending",
       "approved": "approved",
       "rejected": "rejected",

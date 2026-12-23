@@ -1123,7 +1123,7 @@ export async function journeys(env) {
     }
     // A request on its way and an application.
     sql(`insert into school_creation_requests (requester_id, requester_name, requester_email, suggested_school_name, status) values ('${u("orphan")}', 'Orla Noschool', 'orphan@x.test', 'Orla Academy', 'pending');
-         insert into student_applications (school_id, applicant_id, status) values ('${u("sA")}', '${u("orphan")}', 'pending')`);
+         insert into student_applications (school_id, applicant_id, status) values ('${u("sA")}', '${u("orphan")}', 'submitted')`);
     {
       const { c, page } = await open("orphan", "/dashboard/student", { dev: "iPhone 13" });
       await page.getByTestId("no-school-request-pending").waitFor({ timeout: 15000 });

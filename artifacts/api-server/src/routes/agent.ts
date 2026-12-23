@@ -348,7 +348,9 @@ router.get(
         .select("id, role, content, created_at")
         .eq("school_id", schoolId)
         .eq("user_id", userId)
-        .order("created_at", { ascending: true })
+        // The latest 50 (put back in order below): oldest first with a limit
+        // stopped showing anything new after the 50th message.
+        .order("created_at", { ascending: false })
         .limit(50);
 
       if (error) {
@@ -356,7 +358,7 @@ router.get(
         return;
       }
 
-      res.json({ messages: data ?? [] });
+      res.json({ messages: (data ?? []).reverse() });
     } catch (err: any) {
       req.log?.error?.({ err }, "agent route failed");
       res.status(500).json({ error: "Something went wrong. Please try again." });
