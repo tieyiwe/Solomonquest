@@ -136,7 +136,8 @@ async function newContext(dev, { lang = "en", sw = "block", dismissInstall = tru
     }
     return route.abort();
   });
-  await c.route("wss://**", (r) => r.abort());
+  // The build names the live project: its realtime sockets never leave this machine (route() does not see WebSockets).
+  await c.routeWebSocket(/^wss:/, (ws) => { ws.close(); });
   return c;
 }
 async function newPage(c) {
