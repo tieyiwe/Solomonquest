@@ -252,6 +252,7 @@ await check("emailing a receipt or a balance reminder to parents reaches only pa
 await check("connecting Stripe: when another admin starts it, the owner is told once (who, which school); the owner's own start tells nobody", async () => {
   stripeOn({ connected: false });
   ctx.db.profiles.push({ id: "adminA9", role: "admin", school_id: "sA", first_name: "Abe", last_name: "Second", email: "admina9@x.test" });
+  sql(`update profiles set email_verified_at = now(), email_verified_address = 'admina9@x.test' where id = '${u("adminA9")}'`);
   sql(`update schools set stripe_connect_account_id = null, stripe_connect_charges_enabled = false, owner_id = '${u("adminA")}' where id = '${u("sA")}'`);
   try {
     const told = () => JSON.parse(one(`select coalesce(json_agg(json_build_object('to', user_id, 'body', body, 'link', link, 'school', school_id)), '[]') from notifications where type = 'payout_details_changed'`));

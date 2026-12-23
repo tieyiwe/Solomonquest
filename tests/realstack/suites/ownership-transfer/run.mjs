@@ -28,7 +28,7 @@ const PW = "right-pw-123";
 // The cast (two schools plus Gamma, owned by the same person as Alpha):
 //   own     owner of Alpha (admin, active there) and of Gamma (admin)
 //   ownB    owner of Beta
-//   adminA  a second admin of Alpha (not the owner), French
+//   adminA  a second admin of Alpha (not the owner), French, allowed the payment details (owner-powers.sql)
 //   tA      teacher of Alpha: the usual future owner
 //   tA2     another teacher of Alpha
 //   staffA  staff of Alpha; s1 student; p1 parent of s1 (Alpha) and of sB1 (Beta)
@@ -67,6 +67,7 @@ const ctx = await makeCtx({
     const U = (x) => ctx.A.toU.get(x);
     ctx.sql(`update schools set owner_id = '${U("own")}' where id in ('${U("sA")}', '${U("sC")}');
              update schools set owner_id = '${U("ownB")}' where id = '${U("sB")}';
+             insert into school_owner_power_grants (school_id, user_id, power, granted_by) values ('${U("sA")}', '${U("adminA")}', 'payouts', '${U("own")}') on conflict do nothing;
              update auth.users set encrypted_password = encode(sha256('${PW}'::bytea), 'hex');`);
     globalThis.__resetReauth?.();
   },
