@@ -133,6 +133,34 @@ async function callOn(b, method, p, who, body, headers = {}) {
   return { status: r.status, json, text };
 }
 
+// ── 0. A school's own reports don't depend on where its people are working ──
+await check("a school's analytics, digest student list and bulk teacher assignment go by membership: people working in another of their schools right now are still this school's", async () => {
+  // mx teaches "Beta by Mia" in Beta and is working in Alpha (as its admin) right now; xT is a student of Beta working in Alpha.
+  const dash = ok(await call("GET", "/analytics/admin", "adminB"), "Beta's analytics");
+  expect((dash.teacher_performance ?? []).some((t) => t.teacher_id === "mx"), "Beta's teacher performance leaves out mx, who teaches there: " + JSON.stringify(dash.teacher_performance));
+  const act = ok(await call("GET", "/analytics/admin/teacher-activity", "adminB"), "Beta's teacher activity");
+  expect(JSON.stringify(act.teachers ?? []).includes('"mx"'), "Beta's teacher activity leaves out mx: " + JSON.stringify(act.teachers).slice(0, 300));
+  // Alpha's lists hold Alpha's teachers only: mx is its admin, Beta's teacher tB is not there.
+  const a = ok(await call("GET", "/analytics/admin/teacher-activity", "adminA"), "Alpha's teacher activity");
+  expect(!/"(mx|tB)"/.test(JSON.stringify(a.teachers ?? [])) && JSON.stringify(a.teachers).includes('"xT"'), "Alpha's teacher activity: " + JSON.stringify(a.teachers).slice(0, 300));
+  // The digest's student picker and the bulk "assign a teacher" follow the same rule.
+  const opts = ok(await call("GET", "/parent-digest/options", "adminB"), "Beta's digest options");
+  expect((opts.students ?? []).some((x) => x.id === "xT") && !(opts.students ?? []).some((x) => x.id === "s1"), "Beta's digest students: " + JSON.stringify(opts.students));
+  const bulk = ok(await call("POST", "/bulk/courses/update", "adminB", { ids: ["cB"], teacherId: "mx" }), "Beta assigns mx to a course in bulk");
+  expect(one(`select teacher_id from courses where id='${u("cB")}'`) === u("mx"), "bulk assign of a teacher working elsewhere: " + JSON.stringify(bulk));
+  // ... and never someone who is a teacher only in ANOTHER school, or this school's admin.
+  for (const [admin, course, who] of [["adminB", "cB", "tA"], ["adminA", "cA", "mx"], ["adminA", "cA", "tB"]]) {
+    const r = await call("POST", "/bulk/courses/update", admin, { ids: [course], teacherId: who });
+    expect(r.status === 400 && one(`select teacher_id from courses where id='${u(course)}'`) !== u(who), `${admin} bulk-assigned ${who} to ${course}: ${show(r)}`);
+  }
+  ok(await call("POST", "/bulk/courses/update", "adminB", { ids: ["cB"], teacherId: "tB" }), "cB back to tB");
+  // The same after mx switches to Beta: nothing changes for either school.
+  await switchTo("mx", "sB");
+  const act2 = ok(await call("GET", "/analytics/admin/teacher-activity", "adminB"), "Beta's teacher activity again");
+  expect((act2.teachers ?? []).length === (act.teachers ?? []).length, "Beta's teacher list changed when mx switched");
+  await switchTo("mx", "sA");
+});
+
 // ── 1. A role in one school never changes the role in another ───────────────
 await check("role change racing a school switch: Alpha's admin changing a role never lands on the person's role in Beta", async () => {
   // ss is a student of Alpha and staff of Beta. While ss switches back and
