@@ -55,6 +55,10 @@
     "forbidden": "Vous n'avez pas accès à cet élément.",
     "sessionExpired": "Votre session a expiré. Veuillez vous reconnecter."
   },
+  "offline": {
+    "title": "Vous êtes hors ligne",
+    "body": "Vous restez connecté sur cet appareil, et ce que vous avez saisi est conservé. Cette page se rouvrira d'elle-même au retour de la connexion."
+  },
   "roles": {
     "super_admin": "Administrateur de la plateforme",
     "admin": "Administrateur",

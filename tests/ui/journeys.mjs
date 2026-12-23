@@ -434,6 +434,8 @@ export async function journeys(env) {
     const still = await page.evaluate((key) => !!localStorage.getItem(key), env.SB_KEY);
     expect(still, "the stored session survives an offline start (it is renewed when the network is back)");
     expect((await drafts()) === 1, "opening the app with no signal wiped the student's unsent answer, though they never signed out");
+    const where = await page.evaluate(() => ({ waiting: !!document.querySelector('[data-testid="waiting-for-network"]'), path: location.pathname }));
+    expect(where.waiting && !where.path.startsWith("/auth/login"), `with no signal and the hour run out, the student was shown ${where.path} instead of being told they're offline`);
     await c.setOffline(false);
     c.__problems.length = 0;
     await c.close();
@@ -995,5 +997,94 @@ export async function journeys(env) {
       await c.close();
     }
     expect(issues.length === 0, issues.join("\n     "));
+  });
+
+  // ── 14. Signed in, the signal drops, then comes back ──
+  await jcheck("offline then online, signed in: a hand-in sent with no signal never says it was handed in and keeps the answer; pages already opened still open; back online the same answer goes through once", async () => {
+    sql(`insert into assignments (id, course_id, title, is_published, points_possible, due_date) values (gen_random_uuid(), '${u("cA1")}', 'QX_A_tunnel', true, 10, now() + interval '3 days')`);
+    const stored = () => sql(`select count(*) || '|' || coalesce(string_agg(content, ','), '') from submissions s join assignments a on a.id = s.assignment_id where a.title = 'QX_A_tunnel'`).trim();
+    const c = await newContext("iPhone 13", { sw: "allow" });
+    await signInScript(c, "sA1");
+    const page = await newPage(c);
+    await page.goto(BASE + "/dashboard/student", { waitUntil: "load" });
+    await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => true), null, { timeout: 20000 });
+    await page.goto(BASE + "/dashboard/student/assignments", { waitUntil: "load" });
+    await settle(page, 1500);
+    const row = page.getByText("QX_A_tunnel").first().locator("xpath=ancestor::*[.//button][1]");
+    await row.waitFor({ timeout: 15000 });
+    await tap(row.getByRole("button", { name: /submit/i }).first(), "Submit on the assignment");
+    await page.locator("#comment").fill("QX_A_written in the tunnel");
+    await page.waitForTimeout(400);
+    await c.setOffline(true);
+    await tap(page.getByRole("button", { name: /submit to teacher|hand in|submit/i }).last(), "Submit with no signal");
+    await page.waitForTimeout(3500);
+    const said = `${await toasts(page)} ${await page.evaluate(() => document.body.innerText.replace(/\s+/g, " "))}`;
+    expect(stored().startsWith("0|"), `a hand-in with no signal reached the server?! ${stored()}`);
+    expect(!/handed in|submitted (successfully|to)|turned in/i.test(await toasts(page)), `with no signal the app said the work was handed in: "${await toasts(page)}"`);
+    const kept = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("sq_draft:")).map(([, v]) => v).join(" "));
+    const inBox = await page.locator("#comment").inputValue().catch(() => "");
+    expect(/written in the tunnel/.test(kept) || /written in the tunnel/.test(inBox), `the answer typed before the signal dropped is gone (box: "${inBox}", saved: "${kept.slice(0, 80)}"; the screen said: ${said.slice(0, 200)})`);
+    // Opening the app again with no signal: it says so and waits; it never shows the sign-in page
+    // (or a "couldn't load" error) to someone who hasn't signed out.
+    await page.goto(BASE + "/dashboard/student", { waitUntil: "load" }).catch(() => {});
+    await page.getByTestId("waiting-for-network").waitFor({ timeout: 25000 }).catch(() => {});
+    const offline = await page.evaluate(() => ({ waiting: !!document.querySelector('[data-testid="waiting-for-network"]'), path: location.pathname, text: document.body.innerText.replace(/\s+/g, " ").slice(0, 160) }));
+    await shot(page, "offline-dashboard");
+    expect(offline.waiting && offline.path === "/dashboard/student", `with no signal a signed-in student was sent to ${offline.path}: "${offline.text}"`);
+    await auditPage(page, c, "the no-signal screen", { phone: true }).catch((e) => { if (!/Failed to load|ERR_INTERNET|net::/.test(e.message)) throw e; });
+    // The signal is back: the page opens by itself.
+    await c.setOffline(false);
+    c.__problems.length = 0;
+    await page.locator('[data-testid="bottom-nav"]').waitFor({ timeout: 25000 }).catch(() => { throw new Error("back online, the page didn't open again by itself"); });
+    // The signal is back: the answer is still there and goes through, once.
+    await page.goto(BASE + "/dashboard/student/assignments", { waitUntil: "load" });
+    await settle(page, 1500);
+    const row2 = page.getByText("QX_A_tunnel").first().locator("xpath=ancestor::*[.//button][1]");
+    await tap(row2.getByRole("button", { name: /submit/i }).first(), "Submit on the assignment (online again)");
+    await page.locator("#comment").waitFor({ timeout: 10000 });
+    await page.waitForTimeout(600);
+    expect((await page.locator("#comment").inputValue()) === "QX_A_written in the tunnel", `back online the answer isn't in the box: "${await page.locator("#comment").inputValue()}"`);
+    await tap(page.getByRole("button", { name: /submit to teacher|hand in|submit/i }).last(), "Submit");
+    for (let i = 0; i < 60 && stored().startsWith("0|"); i++) await page.waitForTimeout(200);
+    await settle(page, 800);
+    expect(stored() === "1|QX_A_written in the tunnel", `after the signal came back: ${stored()}`);
+    expect((await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("sq_draft:")).length)) === 0, "the draft stays on the device after the work was handed in");
+    await auditPage(page, c, "after handing in online", { phone: true });
+    await c.close();
+  });
+
+  // ── The platform supervisor (default permission) and the account with no school, on phones ──
+  await jcheck("supervisor and no-school account on phones: the supervisor's console (fr 390px, sw 320px) has only what they may use and thumb-sized links, a school link or dashboard address never puts them inside a school; the account with no school gets no school's content and no failed requests", async () => {
+    for (const [dev, lang] of [["iPhone 13", "fr"], ["iPhone SE", "sw"]]) {
+      const { c, page, failed } = await open("supP", "/super_admin", { dev, lang });
+      await page.locator("table, [role=table]").first().waitFor({ timeout: 15000 }).catch(() => {});
+      await settle(page, 800);
+      await auditPage(page, c, `supervisor console (${dev}, ${lang})`, { phone: true });
+      const small = await page.evaluate(() => [...document.querySelectorAll('a[href^="mailto:"]')].filter((a) => a.getBoundingClientRect().width > 0).map((a) => Math.round(a.getBoundingClientRect().height)).filter((h) => h < 40));
+      expect(small.length === 0, `${dev}: the owners' email links are ${small[0]}px tall (a thumb needs 40)`);
+      for (const p of ["/dashboard/admin", `/dashboard/admin/users?school=${u("sA")}`, "/dashboard/teacher", "/chat"]) {
+        await page.goto(BASE + p, { waitUntil: "load" });
+        await settle(page, 1200);
+        const at = new URL(page.url()).pathname;
+        expect(at === "/super_admin" || at === "/chat", `${dev}: ${p} took the supervisor to ${at}`);
+        expect((await headerSchool(page)) === "" , `${dev}: on ${p} the supervisor's header names a school ("${await headerSchool(page)}")`);
+      }
+      expect(sql(`select coalesce(school_id::text, 'none') || '/' || (select count(*) from school_memberships where user_id = '${u("supP")}') from profiles where id = '${u("supP")}'`).trim() === "none/0", "a school link gave the supervisor a school");
+      expect(failed.filter((f) => !/^40[34] /.test(f)).length === 0, `${dev}: ${failed.join(", ")}`);
+      c.__problems.length = 0;
+      await c.close();
+    }
+    for (const [dev, lang] of [["iPhone SE", "fr"], ["Desktop", "sw"]]) {
+      const { c, page, failed } = await open("orphan", "/dashboard/student", { dev, lang });
+      for (const p of ["/dashboard/student", "/dashboard/student/assignments", "/calendar", "/notifications", "/chat", "/profile", `/dashboard/admin/users?school=${u("sA")}`, `/dashboard/student/courses/${u("cA1")}`]) {
+        await page.goto(BASE + p, { waitUntil: "load" });
+        await settle(page, 1000);
+        expect((await marksOnScreen(page)) === "", `${dev}: the account with no school sees a school's content on ${p} (${await marksOnScreen(page)})`);
+        expect(!new URL(page.url()).pathname.startsWith("/dashboard/admin"), `${dev}: the account with no school is on an admin page (${p})`);
+        await auditPage(page, c, `no-school account ${p} (${dev}, ${lang})`, { phone: isPhone(dev) });
+      }
+      expect(failed.filter((f) => !/^40[34] /.test(f)).length === 0, `${dev}: ${failed.join(", ")}`);
+      await c.close();
+    }
   });
 }

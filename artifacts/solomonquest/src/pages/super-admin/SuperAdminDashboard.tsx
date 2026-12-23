@@ -1625,7 +1625,7 @@ export default function SuperAdminDashboard() {
                           <td className="px-4 py-3 text-foreground/80">{school.owner}</td>
                           <td className="px-4 py-3 text-foreground/80">
                             {school.ownerEmail ? (
-                              <a href={`mailto:${school.ownerEmail}`} className="text-primary hover:underline font-mono text-xs">
+                              <a href={`mailto:${school.ownerEmail}`} className="text-primary hover:underline font-mono text-xs max-md:inline-flex max-md:min-h-10 max-md:items-center">
                                 {school.ownerEmail}
                               </a>
                             ) : (
@@ -1696,7 +1696,7 @@ export default function SuperAdminDashboard() {
                                 <div>
                                   <p className="text-muted-foreground text-xs mb-1">{t("superAdmin.creatorEmail")}</p>
                                   {school.ownerEmail ? (
-                                    <a href={`mailto:${school.ownerEmail}`} className="text-primary hover:underline">
+                                    <a href={`mailto:${school.ownerEmail}`} className="text-primary hover:underline max-md:inline-flex max-md:min-h-10 max-md:items-center">
                                       {school.ownerEmail}
                                     </a>
                                   ) : (
@@ -1783,7 +1783,7 @@ export default function SuperAdminDashboard() {
                         <td className="px-4 py-3 text-foreground/80">
                           <div className="flex flex-col gap-0.5">
                             {r.requesterEmail && (
-                              <a href={`mailto:${r.requesterEmail}`} className="text-primary hover:underline text-xs font-mono">
+                              <a href={`mailto:${r.requesterEmail}`} className="text-primary hover:underline text-xs font-mono max-md:inline-flex max-md:min-h-10 max-md:items-center">
                                 {r.requesterEmail}
                               </a>
                             )}

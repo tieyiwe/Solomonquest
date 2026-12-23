@@ -17,6 +17,10 @@ interface AuthContextType {
   session: Session | null;
   isLoading: boolean;
   signOut: () => Promise<void>;
+  /** Signed in on this device, but the server can't be reached to say who it
+   *  is (no signal): pages wait and say so; they never send the person to the
+   *  sign-in page as if they had signed out. */
+  waitingForNetwork: boolean;
   /** Set when the profile fetch failed because the user's school was
    *  suspended by a super admin (403 from requireAuth) — surfaced on the
    *  login page instead of a silent, unexplained redirect there. */
@@ -28,6 +32,7 @@ const AuthContext = createContext<AuthContextType>({
   session: null,
   isLoading: true,
   signOut: async () => {},
+  waitingForNetwork: false,
   suspendedSchoolMessage: null,
 });
 
@@ -187,6 +192,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const isLoading = isLoadingSession || (!!session && isLoadingProfile);
+  // The profile request never got an answer (a refused one has a status), or
+  // the session's hour ran out and it couldn't be renewed yet.
+  const unanswered = !!profileError && typeof (profileError as { status?: unknown }).status !== "number";
+  const waitingForNetwork = !isLoading && !profile && ((!!session && unanswered) || (!session && sessionKeptForRetry()));
 
   return (
     <AuthContext.Provider
@@ -195,6 +204,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: profile ?? null,
         isLoading,
         signOut,
+        waitingForNetwork,
         suspendedSchoolMessage,
       }}
     >

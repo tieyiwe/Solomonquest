@@ -55,6 +55,10 @@
     "forbidden": "No tiene acceso a esto.",
     "sessionExpired": "Su sesión terminó. Vuelva a iniciar sesión."
   },
+  "offline": {
+    "title": "No tienes conexión",
+    "body": "Sigues con la sesión iniciada en este dispositivo, y lo que escribiste está guardado. Esta página se abrirá sola cuando vuelva la conexión."
+  },
   "roles": {
     "super_admin": "Administrador de la plataforma",
     "admin": "Administrador",

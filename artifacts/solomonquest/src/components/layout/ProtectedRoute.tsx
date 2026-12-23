@@ -1,7 +1,9 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocation, useSearch } from "wouter";
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, WifiOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { safeRedirectPath } from "@/lib/roleHome";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,7 +15,7 @@ export function ProtectedRoute({
   children: React.ReactNode;
   allowedRoles?: string[];
 }) {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, waitingForNetwork } = useAuth();
   const [_, setLocation] = useLocation();
 
   const [location] = useLocation();
@@ -35,8 +37,16 @@ export function ProtectedRoute({
     return () => clearTimeout(timer);
   }, [switchPending]);
 
+  // No signal: wait here and pick up again by itself when it is back.
   useEffect(() => {
-    if (switchPending) return;
+    if (!waitingForNetwork) return;
+    const again = () => window.location.reload();
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [waitingForNetwork]);
+
+  useEffect(() => {
+    if (switchPending || waitingForNetwork) return;
     if (!isLoading && !user) {
       // Back to this page after signing in: a link from an e-mail (a grade,
       // a message, a receipt) opened while signed out used to land on the
@@ -63,7 +73,20 @@ export function ProtectedRoute({
         setLocation("/");
       }
     }
-  }, [user, isLoading, allowedRoles, setLocation, superWithoutSchool, switchPending]);
+  }, [user, isLoading, allowedRoles, setLocation, superWithoutSchool, switchPending, waitingForNetwork]);
+
+  if (waitingForNetwork && !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background p-6" data-testid="waiting-for-network">
+        <div className="max-w-sm text-center space-y-3" role="status">
+          <WifiOff className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />
+          <h1 className="text-xl font-semibold">{t("common.offline.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("common.offline.body")}</p>
+          <Button className="min-h-11" onClick={() => window.location.reload()}>{t("common.retry")}</Button>
+        </div>
+      </div>
+    );
+  }
 
   if (isLoading || switchPending) {
     return (
