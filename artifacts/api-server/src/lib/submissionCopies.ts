@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "./supabase";
+import { teacherOfRecordLink } from "./staffLinks";
 import { logger } from "./logger";
 import { msg, type Locale } from "../i18n";
 import { schoolRolesOf } from "./tenant";
@@ -129,10 +130,13 @@ export async function sendSubmissionCopies(submission: Record<string, unknown>):
 
     // Opens this assignment's submissions (TeacherAssignments reads ?assignment=).
     const gradebook = `/dashboard/teacher/courses/${encodeURIComponent(course.id)}/assignments?assignment=${encodeURIComponent(String(assignment.id))}`;
+    // The admin's page for this course, on its Assignments tab with this one's submissions open.
+    const adminPage = `/dashboard/admin/courses/${encodeURIComponent(course.id)}/modules?tab=assignments&assignment=${encodeURIComponent(String(assignment.id))}`;
+    // A teacher of record who is one of the school's admins can't open the teacher's page.
+    const teacherLinks = await Promise.all(teacherIds.map((id) => teacherOfRecordLink(id, schoolId, { teacher: gradebook, admin: adminPage })));
     const recipients = [
-      ...teacherIds.map((userId) => ({ userId, link: gradebook })),
-      // The admin's page for this course, on its Assignments tab with this one's submissions open.
-      ...adminIds.map((userId) => ({ userId, link: `/dashboard/admin/courses/${encodeURIComponent(course.id)}/modules?tab=assignments&assignment=${encodeURIComponent(String(assignment.id))}` })),
+      ...teacherIds.map((userId, i) => ({ userId, link: teacherLinks[i] })),
+      ...adminIds.map((userId) => ({ userId, link: adminPage })),
       ...staffIds.map((userId) => ({ userId, link: "/notifications" })),
     ];
     await deliver({

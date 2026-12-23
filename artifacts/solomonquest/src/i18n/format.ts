@@ -16,9 +16,34 @@ function toDate(d: DateIn): Date | null {
 
 const DF_LOCALES: Record<string, DfLocale> = { en: enUS, pt: ptBR, fr, es };
 
-/** date-fns locale for the current language (Swahili falls back to English month names). */
+/**
+ * date-fns ships no Swahili, and falling back to English put "23 Dec 2026"
+ * beside "23 Des 2026" on the same page. For a language without a date-fns
+ * locale, month and weekday names come from Intl, the rest from English.
+ */
+const intlLocales = new Map<string, DfLocale>();
+function intlBackedLocale(tag: string): DfLocale {
+  const cached = intlLocales.get(tag);
+  if (cached) return cached;
+  const width = (w: unknown): "long" | "short" | "narrow" => (w === "wide" ? "long" : w === "narrow" ? "narrow" : "short");
+  const name = (opts: Intl.DateTimeFormatOptions, date: Date) => new Intl.DateTimeFormat(tag, { ...opts, timeZone: "UTC" }).format(date);
+  const made: DfLocale = {
+    ...enUS,
+    code: tag,
+    localize: {
+      ...enUS.localize,
+      month: ((n: number, o?: { width?: string }) => name({ month: width(o?.width) }, new Date(Date.UTC(2024, n, 15)))) as DfLocale["localize"]["month"],
+      // 2024-09-01 was a Sunday (date-fns counts days from Sunday = 0).
+      day: ((n: number, o?: { width?: string }) => name({ weekday: width(o?.width) }, new Date(Date.UTC(2024, 8, 1 + n)))) as DfLocale["localize"]["day"],
+    },
+  };
+  intlLocales.set(tag, made);
+  return made;
+}
+
+/** date-fns locale for the current language. */
 export function dateFnsLocale(): DfLocale {
-  return DF_LOCALES[getLocale()] ?? enUS;
+  return DF_LOCALES[getLocale()] ?? intlBackedLocale(bcp47());
 }
 
 /** date-fns `format` with the current language. Prefer the named helpers below where they fit. */
@@ -68,11 +93,6 @@ export function formatRelative(d: DateIn): string {
   return rtf.format(Math.round(diffSec / 31536000), "year");
 }
 
-/** date-fns formatDistanceToNow in the current language ("3 days" / "3 dias"). */
-export function formatDistance(d: DateIn, opts: { addSuffix?: boolean } = {}): string {
-  const date = toDate(d);
-  return date ? formatDistanceToNow(date, { ...opts, locale: dateFnsLocale() }) : "";
-}
 
 /** 1234.5 -> "1,234.5" / "1.234,5" */
 export function formatNumber(n: number | null | undefined, opts?: Intl.NumberFormatOptions): string {
@@ -94,5 +114,27 @@ export function formatMoney(amount: number | null | undefined, currency = "usd")
     return new Intl.NumberFormat(bcp47(), { style: "currency", currency: (currency || "usd").toUpperCase() }).format(amount ?? 0);
   } catch {
     return `${(currency || "").toUpperCase()} ${formatNumber(amount ?? 0, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+}
+
+/**
+ * "3 days" / "3 dias" / "siku 3" (and "3 days ago" / "siku 3 zilizopita" with
+ * addSuffix) in the current language. date-fns has no Swahili, and its English
+ * fallback put "2 minutes ago" inside Swahili sentences: a language without a
+ * date-fns locale is worded by the browser (Intl) instead.
+ */
+export function formatDistance(d: DateIn, opts: { addSuffix?: boolean } = {}): string {
+  const date = toDate(d);
+  if (!date) return "";
+  if (DF_LOCALES[getLocale()]) return formatDistanceToNow(date, { ...opts, locale: dateFnsLocale() });
+  if (opts.addSuffix) return formatRelative(date);
+  const abs = Math.abs(Math.round((date.getTime() - Date.now()) / 1000));
+  const [n, unit] =
+    abs < 45 ? [Math.max(abs, 1), "second"] : abs < 2700 ? [Math.round(abs / 60), "minute"] : abs < 79200 ? [Math.round(abs / 3600), "hour"]
+    : abs < 2160000 ? [Math.round(abs / 86400), "day"] : abs < 26000000 ? [Math.round(abs / 2592000), "month"] : [Math.round(abs / 31536000), "year"];
+  try {
+    return new Intl.NumberFormat(bcp47(), { style: "unit", unit: unit as string, unitDisplay: "long" }).format(n as number);
+  } catch {
+    return formatDistanceToNow(date, { ...opts, locale: dateFnsLocale() });
   }
 }

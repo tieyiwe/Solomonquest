@@ -67,9 +67,28 @@ export function InstallPrompt() {
   useEffect(() => {
     if (!visible) return;
     // The app's tab bar, or a page's own fixed bar (the home page's Join /
-    // Create buttons on phones): the card sat on top of those buttons.
-    const bars = Array.from(document.querySelectorAll("nav.bottom-nav, [data-bottom-bar]"));
-    setAboveTabBar(bars.some((bar) => getComputedStyle(bar).display !== "none"));
+    // Create buttons on phones): the card sat on top of those buttons. The
+    // bar often arrives after the card (right after signing in the dashboard
+    // is still loading, and a school switch keeps the address), so keep
+    // looking while the card is up, not only when the address changes.
+    let frame = 0;
+    const look = () => {
+      frame = 0;
+      const bars = Array.from(document.querySelectorAll("nav.bottom-nav, [data-bottom-bar]"));
+      setAboveTabBar(bars.some((bar) => getComputedStyle(bar).display !== "none"));
+    };
+    const soon = () => {
+      if (!frame) frame = window.requestAnimationFrame(look);
+    };
+    look();
+    const observer = new MutationObserver(soon);
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", soon);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", soon);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, [visible, location]);
 
   if (!visible || !mode) return null;

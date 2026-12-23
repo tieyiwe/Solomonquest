@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getExpectedSchool } from "@/lib/activeSchool";
 import { useSearch } from "wouter";
 import {
   CalendarCheck,
@@ -60,7 +61,9 @@ import {
 type Pending = { status: AttendanceStatus | null; note?: string | null };
 type SaveState = "idle" | "saving" | "saved" | "error";
 
-const pendingKey = (courseId: string, date: string) => `sq_att_pending:${courseId}:${date}`;
+// Kept under the person who made the marks: on a shared computer the next
+// account to open the same roll used to pick them up and send them as its own.
+const pendingKey = (courseId: string, date: string) => `sq_att_pending:${getExpectedSchool()?.userId ?? "-"}:${courseId}:${date}`;
 
 function readPending(courseId: string, date: string): Record<string, Pending> {
   try {

@@ -787,7 +787,7 @@ export default function StudentOverview() {
 
       {/* Help: in the menu on phones (the floating button sat on top of the page there). */}
       <div className="hidden md:block">
-        <HelpButton onClick={() => setHelpOpen(true)} />
+        <HelpButton onClick={() => setHelpOpen(true)} besideSidebar />
       </div>
       {helpOpen && (
         <HelpCenter

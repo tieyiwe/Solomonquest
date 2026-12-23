@@ -87,7 +87,7 @@ for s in $SUITES; do
     isolation-writes) cmd=(env POST_SETTLE_MS=30 ISO_NAME=isolation-writes ISO_MIN_ACCEPTED=130 timeout 3000 node suites/isolation/writes.mjs) ;;
     isolation-db)     cmd=(env POST_SETTLE_MS=30 ISO_NAME=isolation-db timeout 900 node suites/isolation/db.mjs) ;;
     # Opt-in (not in ALL): needs Playwright and `pnpm run build` (tests/ui/run.mjs).
-    ui)            cmd=(timeout 2400 node ../ui/run.mjs ${UI_FILTER:-}) ;;
+    ui)            cmd=(timeout 5400 node ../ui/run.mjs ${UI_FILTER:-}) ;;
     *) echo "unknown suite: $s (known: $ALL ui)"; failed=1; continue ;;
   esac
   "${cmd[@]}" > "logs/$s.out" 2>&1

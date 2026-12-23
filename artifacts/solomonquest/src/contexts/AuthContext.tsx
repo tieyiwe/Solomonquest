@@ -20,6 +20,10 @@ interface AuthContextType {
   session: Session | null;
   isLoading: boolean;
   signOut: () => Promise<void>;
+  /** Signed in on this device, but the server can't be reached to say who it
+   *  is (no signal): pages wait and say so; they never send the person to the
+   *  sign-in page as if they had signed out. */
+  waitingForNetwork: boolean;
   /** Set when the profile fetch failed because the user's school was
    *  suspended by a super admin (403 from requireAuth) — surfaced on the
    *  login page instead of a silent, unexplained redirect there. */
@@ -31,8 +35,37 @@ const AuthContext = createContext<AuthContextType>({
   session: null,
   isLoading: true,
   signOut: async () => {},
+  waitingForNetwork: false,
   suspendedSchoolMessage: null,
 });
+
+/** Removes the stored session by hand, for when the auth client can't (no signal). */
+function forgetStoredSession(): void {
+  try {
+    const key = (supabase.auth as unknown as { storageKey?: string }).storageKey;
+    if (!key) return;
+    for (const k of [key, `${key}-user`, `${key}-code-verifier`]) localStorage.removeItem(k);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/**
+ * True when the browser still holds a session that merely couldn't be renewed
+ * right now. Opening the app with no signal an hour after the last use reads
+ * as "no session" (the access token ran out and the renewal can't reach the
+ * server), but the person is not signed out: the session is kept and renewed
+ * when the network is back. Their unsent work must not be wiped for that.
+ * A session that is really over is removed from storage by the auth client.
+ */
+function sessionKeptForRetry(): boolean {
+  try {
+    const key = (supabase.auth as unknown as { storageKey?: string }).storageKey;
+    return !!key && !!localStorage.getItem(key);
+  } catch {
+    return false;
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -50,7 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // by the Sign Out button, so after a session that expired or was ended
       // on another device, the next person to sign in on a shared computer
       // found them in the school switcher and could open them.
-      if (!session) {
+      // Not when the session is only waiting for the network (see above).
+      if (!session && !sessionKeptForRetry()) {
         removeAllDrafts();
         clearLinkedSchools();
       }
@@ -90,8 +124,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Signed out here, in another tab, or the session expired / was
         // ended elsewhere: the person's unsent drafts leave with them, and
         // so do the saved logins of their other accounts.
-        removeAllDrafts();
-        clearLinkedSchools();
+        if (event === "SIGNED_OUT" || !sessionKeptForRetry()) {
+          removeAllDrafts();
+          clearLinkedSchools();
+        }
       }
     });
 
@@ -200,17 +236,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         /* the saved session had already expired */
       }
     } else {
-      await supabase.auth.signOut();
+      // With no signal the server can't be told, and the auth client then
+      // keeps the session: the person saw the sign-in page while the device
+      // stayed signed in for whoever opened it next. The device always forgets
+      // (the client's own "local" sign-out asks the server too, so it can't).
+      await supabase.auth.signOut().catch(() => {});
     }
+    forgetStoredSession();
     clearImpersonationState();
     clearLinkedSchools();
     removeAllDrafts();
     setExpectedSchool(null, null);
     queryClient.clear();
+    setSession(null);
+    sessionUserIdRef.current = null;
     setLocation("/auth/login");
   };
 
   const isLoading = isLoadingSession || (!!session && isLoadingProfile) || (schoolClosed && rescue !== "none");
+  // The profile request never got an answer (a refused one has a status), or
+  // the session's hour ran out and it couldn't be renewed yet.
+  const unanswered = !!profileError && typeof (profileError as { status?: unknown }).status !== "number";
+  const waitingForNetwork = !isLoading && !profile && ((!!session && unanswered) || (!session && sessionKeptForRetry()));
 
   return (
     <AuthContext.Provider
@@ -219,6 +266,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: profile ?? null,
         isLoading,
         signOut,
+        waitingForNetwork,
         suspendedSchoolMessage,
       }}
     >

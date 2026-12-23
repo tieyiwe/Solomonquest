@@ -38,7 +38,7 @@ function AppearanceSwitch() {
     { v: "system", label: t("public.footer.system"), Icon: Monitor },
   ];
   return (
-    <div role="radiogroup" aria-label={t("public.footer.appearance")} className="inline-flex rounded-full border border-white/12 p-1">
+    <div role="radiogroup" aria-label={t("public.footer.appearance")} className="inline-flex max-w-full flex-wrap justify-center rounded-[1.75rem] border border-white/12 p-1">
       {opts.map(({ v, label, Icon }) => (
         <button
           key={v}

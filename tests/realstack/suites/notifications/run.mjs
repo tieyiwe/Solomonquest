@@ -591,4 +591,36 @@ await check("assignments due soon: one batched notice per student, never twice, 
   schoolNamedEverywhere();
 });
 
+await check("a teacher of record who is one of the school's admins gets links an admin can open (submission copy, attendance alert, course handed over), also while working in another school", async () => {
+  // Owners of small schools teach: mAdm (admin at Alpha and Beta, working in Beta) is Biology's teacher of record.
+  sql(`update courses set teacher_id = '${u("mAdm")}' where id = '${u("cA")}';
+       insert into assignments (id, course_id, title, points_possible, is_published) values ('${u("asgOwn")}', '${u("cA")}', 'Owner essay', 10, true)`);
+  ok(await call("POST", "/assignments/asgOwn/submissions", "s1", { content: "For the owner who teaches." }), "s1 hands in");
+  await until(() => rowsOfType("submission_received").some((r) => r.user === "mAdm"), "the owner's copy");
+  await quiet();
+  const copy = rowsOfType("submission_received").filter((r) => r.user === "mAdm");
+  expect(copy.length === 1, `one copy for the owner who teaches: ${copy.length}`);
+  expect(copy[0].link === `/dashboard/admin/courses/${u("cA")}/modules?tab=assignments&assignment=${u("asgOwn")}` && copy[0].school === "sA", `the owner's copy opens ${copy[0].link}`);
+  // A real teacher of record keeps the teacher's page.
+  sql(`insert into assignments (id, course_id, title, points_possible, is_published) values ('${u("asgT")}', '${u("cA2")}', 'Teacher essay', 10, true)`);
+  ok(await call("POST", "/assignments/asgT/submissions", "s1", { content: "For the teacher." }), "s1 hands in to History");
+  await until(() => rowsOfType("submission_received").some((r) => r.user === "tA2"), "the teacher's copy");
+  expect(/^\/dashboard\/teacher\/courses\/.+\/assignments\?assignment=/.test(rowsOfType("submission_received").find((r) => r.user === "tA2").link), "a teacher keeps the teacher's page");
+  // A course handed to an admin.
+  ok(await call("PATCH", "/courses/cA2", "adminA", { teacherId: u("mAdm") }), "History handed to the owner");
+  await until(() => rowsOfType("course_assigned").some((r) => r.user === "mAdm"), "handed-over notice");
+  const handed = rowsOfType("course_assigned").find((r) => r.user === "mAdm");
+  expect(handed.link === `/dashboard/admin/courses/${u("cA2")}/modules`, `handed-over link: ${handed.link}`);
+  // An attendance alert about their course.
+  const day = new Date().toISOString().slice(0, 10);
+  const roll = await call("PUT", "/courses/cA/attendance/roll", "adminA", { date: day, entries: [{ studentId: u("s1"), status: "absent" }] });
+  expect(roll.status < 300, `mark absent: ${roll.status} ${roll.text.slice(0, 200)}`);
+  await until(() => rowsOfType("attendance_alert").some((r) => r.user === "mAdm"), "attendance alert").catch(() => {});
+  const alerts = rowsOfType("attendance_alert").filter((r) => r.user === "mAdm");
+  expect(alerts.length > 0, "the owner who teaches gets the attendance alert");
+  expect(alerts.every((r) => r.link.startsWith("/dashboard/admin/")), `attendance alert link: ${alerts.map((r) => r.link)}`);
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
 process.exit(ctx.finish() ? 1 : 0);

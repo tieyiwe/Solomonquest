@@ -11,6 +11,8 @@ import { spawn, execSync } from "node:child_process";
 import { makeCtx } from "../realstack/realctx.mjs";
 import { seedObject as coreSeed } from "../realstack/suites/seed-core.mjs";
 import { tokenFor, sql } from "../realstack/harness.mjs";
+import { seedObject as multiSeed } from "../realstack/suites/multi-owner/world.mjs";
+import { journeys } from "./journeys.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const REPO = path.resolve(HERE, "../..");
@@ -37,7 +39,18 @@ const { chromium, devices } = loadPlaywright();
 // The world: the core seed, a live course, an assignment, a super admin and a
 // platform supervisor with only the default permission.
 const DAY = 86400000;
+// The journeys (journeys.mjs) run in the multi-owner world: people with different roles in several schools.
+let WORLD = "core";
 const seedObject = () => {
+  if (WORLD === "multi") {
+    const M = multiSeed();
+    M.profiles.push(
+      { id: "superP", role: "super_admin", school_id: null, first_name: "Sue", last_name: "Per", email: "super@x.test" },
+      { id: "supP", role: "platform_supervisor", school_id: null, first_name: "Sal", last_name: "Sup", email: "sup@x.test" },
+      { id: "orphan", role: "student", school_id: null, first_name: "Orla", last_name: "Noschool", email: "orphan@x.test" },
+    );
+    return M;
+  }
   const S = coreSeed();
   S.profiles.push(
     { id: "superP", role: "super_admin", school_id: null, first_name: "Sue", last_name: "Per", email: "super@x.test" },
@@ -47,19 +60,24 @@ const seedObject = () => {
   S.assignments.push({ id: "essay", course_id: "cA", title: "QX_essay", is_published: true, points_possible: 100, due_date: new Date(Date.now() + 5 * DAY).toISOString() });
   return S;
 };
+// The web app's own address must be an allowed origin, or the API refuses every
+// write the page makes (browsers send Origin on POST/PUT/PATCH/DELETE): pick the
+// preview's port before the API starts.
+const port = await new Promise((resolve) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); }); });
+process.env.ALLOWED_ORIGINS = `http://127.0.0.1:${port}`;
 const ctx = await makeCtx({ name: "ui", seedObject, afterSeed: () => {
+  if (WORLD === "multi") sql(`update schools set owner_id = (select id from profiles where email = 'own@x.test')`);
   sql(`insert into platform_supervisor_permissions (user_id, permissions) select id, array['schools.toggle_active'] from profiles where email = 'sup@x.test' on conflict do nothing`);
   // adminA owns Alpha; adminP2 is its second admin (the owner's powers check).
-  sql(`update schools set owner_id = (select id from profiles where email = 'adminA@x.test') where slug = 'alpha'`);
+  if (WORLD !== "multi") sql(`update schools set owner_id = (select id from profiles where email = 'adminA@x.test') where slug = 'alpha'`);
 } });
 const { check, expect, A } = ctx;
 const GW = process.env.SUPABASE_URL;
 const API = ctx.base.replace(/\/api$/, "");
 const u = (a) => A.toU.get(a) ?? a;
 
-// vite preview of the built app on a free port.
-const port = await new Promise((resolve) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); }); });
-const preview = spawn(process.execPath, [path.join(WEB, "node_modules/vite/bin/vite.js"), "preview", "--config", "vite.config.ts", "--port", String(port), "--strictPort", "--host", "127.0.0.1"], { cwd: WEB, stdio: ["ignore", "pipe", "pipe"] });
+// vite preview of the built app, on the port chosen above.
+const preview = spawn(process.execPath, [path.join(WEB, "node_modules/vite/bin/vite.js"), "preview", "--config", "vite.config.ts", "--port", String(port), "--strictPort", "--host", "127.0.0.1", ...(process.env.UI_DIST ? ["--outDir", process.env.UI_DIST] : [])], { cwd: WEB, stdio: ["ignore", "pipe", "pipe"] });
 const BASE = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + "/")).ok) break; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 500)); }
 const SB_KEY = (() => {
@@ -84,14 +102,20 @@ async function newContext(dev, { lang = "en", sw = "block", dismissInstall = tru
   await c.addInitScript(([l, dismiss]) => {
     try {
       localStorage.setItem("sq_locale", l);
-      if (dismiss) localStorage.setItem("sq_install_dismissed", String(Date.now()));
+      if (dismiss) localStorage.setItem("sq_install_dismissed_until", String(Date.now() + 86400000));
       for (const x of ["admin", "teacher", "staff", "student", "parent", "super_admin", "platform_supervisor"]) localStorage.setItem("tour_done_" + x, "true");
     } catch { /* storage blocked */ }
   }, [lang, dismissInstall]);
   c.__problems = [];
+  // Requests answered from here (the API and the auth gateway) would still get
+  // through with the context "offline": no signal means no signal for them too.
+  let offline = false;
+  const setOffline = c.setOffline.bind(c);
+  c.setOffline = async (v) => { offline = !!v; await setOffline(v); };
   await c.route(/^https?:\/\//, async (route) => {
     const req = route.request();
     const url = new URL(req.url());
+    if (offline && !(url.host === `127.0.0.1:${port}` && !url.pathname.startsWith("/api/"))) return route.abort("internetdisconnected");
     if (url.host === `127.0.0.1:${port}` && url.pathname.startsWith("/api/")) {
       try {
         // The app's own origin is an allowed one in production; here the preview runs on a
@@ -146,7 +170,11 @@ async function audit(page, c, label, { phone }) {
       const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
       if (!r.width || !r.height || cs.visibility === "hidden" || el.closest("[aria-hidden=true]") || el.classList.contains("sr-only")) continue;
       if (el.tagName === "A" && cs.display === "inline" && el.closest("p,li,span,label")) continue; // links inside text
-      if (r.width < 24 || r.height < 24) small.push(`${el.tagName.toLowerCase()}[${(el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 24)}] ${Math.round(r.width)}x${Math.round(r.height)}`);
+      // A control may reach beyond its drawing with an invisible ::after (the switches do): that is what a thumb hits.
+      const after = getComputedStyle(el, "::after");
+      const w = after.position === "absolute" && after.content !== "none" ? Math.max(r.width, parseFloat(after.width) || 0) : r.width;
+      const h = after.position === "absolute" && after.content !== "none" ? Math.max(r.height, parseFloat(after.height) || 0) : r.height;
+      if (w < 24 || h < 24) small.push(`${el.tagName.toLowerCase()}[${(el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 24)}] ${Math.round(r.width)}x${Math.round(r.height)}`);
     }
     return { overflow, small: [...new Set(small)].slice(0, 6) };
   }, phone);
@@ -769,6 +797,9 @@ await check("a closed school among someone's schools: a teacher of Alpha (suspen
     c.__problems.length = 0;
   } finally { await c.close(); }
 });
+// ── Real journeys of people in several schools (journeys.mjs) ───────────────
+const env = { ctx, check, expect, u, sql, BASE, API, GW, SB_KEY, SHOTS, browser, DEVICES, PHONES, newContext, newPage, sessionFor, signInScript, settle, audit, nothingUnderFixedBars, openAs, RAW_KEY, setWorld: (w) => { WORLD = w; } };
+await journeys(env);
 
 await browser.close();
 preview.kill();

@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Response } from "express";
+import { teacherOfRecordLink } from "../lib/staffLinks";
 import { supabaseAdmin } from "../lib/supabase";
 import { formatDateTimeUtcL, msg, recipientLocales, t, type Locale } from "../i18n";
 import { dispatchNotifications } from "../lib/notifyAudience";
@@ -1023,9 +1024,17 @@ function liveClassDate(raw: string, l: Locale): string {
  */
 function notifyTeacherAssigned(teacherId: string, course: Record<string, unknown>, actorId: string | null): void {
   if (!teacherId || teacherId === actorId) return;
+  void sendTeacherAssigned(teacherId, course).catch(() => {});
+}
+async function sendTeacherAssigned(teacherId: string, course: Record<string, unknown>): Promise<void> {
   const title = String(course.title ?? "");
+  // One of the school's admins made teacher of record opens the admin's page for the course.
+  const link = await teacherOfRecordLink(teacherId, (course.school_id as string | null) ?? null, {
+    teacher: `/dashboard/teacher/courses/${course.id as string}`,
+    admin: `/dashboard/admin/courses/${course.id as string}/modules`,
+  });
   dispatchNotifications({
-    recipients: [{ userId: teacherId, link: `/dashboard/teacher/courses/${course.id as string}` }],
+    recipients: [{ userId: teacherId, link }],
     type: "course_assigned",
     category: "platform",
     title: msg("notifications.course_assigned.title", { course: title }),

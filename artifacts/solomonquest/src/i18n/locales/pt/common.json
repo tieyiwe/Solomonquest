@@ -55,12 +55,18 @@
     "forbidden": "Você não tem acesso a isto.",
     "sessionExpired": "Sua sessão terminou. Entre novamente."
   },
+  "offline": {
+    "title": "Você está offline",
+    "body": "Você continua conectado neste dispositivo, e o que você digitou está guardado. Esta página abre de novo sozinha quando a conexão voltar."
+  },
   "roles": {
     "super_admin": "Administrador da plataforma",
     "admin": "Administrador",
     "teacher": "Professor",
     "student": "Aluno",
-    "parent": "Responsável"
+    "parent": "Responsável",
+    "staff": "Equipe",
+    "platform_supervisor": "Supervisor da plataforma"
   },
   "items_one": "{{count}} item",
   "items_other": "{{count}} itens",

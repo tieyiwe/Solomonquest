@@ -55,12 +55,18 @@
     "forbidden": "You don't have access to this.",
     "sessionExpired": "Your session has ended. Please sign in again."
   },
+  "offline": {
+    "title": "You're offline",
+    "body": "You're still signed in on this device, and what you typed is kept. This page opens again by itself when the connection is back."
+  },
   "roles": {
     "super_admin": "Platform admin",
     "admin": "Admin",
     "teacher": "Teacher",
     "student": "Student",
-    "parent": "Parent"
+    "parent": "Parent",
+    "staff": "Staff",
+    "platform_supervisor": "Platform supervisor"
   },
   "items_one": "{{count}} item",
   "items_other": "{{count}} items",

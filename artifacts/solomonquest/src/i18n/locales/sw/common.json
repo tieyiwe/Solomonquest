@@ -55,12 +55,18 @@
     "forbidden": "Huna ruhusa ya kufikia hiki.",
     "sessionExpired": "Kipindi chako kimeisha. Tafadhali ingia tena."
   },
+  "offline": {
+    "title": "Huna mtandao",
+    "body": "Bado umeingia kwenye kifaa hiki, na ulichoandika kimehifadhiwa. Ukurasa huu utafunguka wenyewe mtandao ukirudi."
+  },
   "roles": {
     "super_admin": "Msimamizi wa jukwaa",
     "admin": "Msimamizi",
     "teacher": "Mwalimu",
     "student": "Mwanafunzi",
-    "parent": "Mzazi"
+    "parent": "Mzazi",
+    "staff": "Mfanyakazi",
+    "platform_supervisor": "Msimamizi wa jukwaa"
   },
   "items_one": "Kipengele {{count}}",
   "items_other": "Vipengele {{count}}",

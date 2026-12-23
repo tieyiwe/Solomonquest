@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { followActiveSchool, switchActiveSchool, useMySchools } from "@/lib/memberships";
 import { SCHOOL_CHANGED_EVENT, SCHOOL_SWITCHING_EVENT } from "@/lib/activeSchool";
 import { apiJson } from "@/lib/apiClient";
+import { dashboardPathForRole } from "@/lib/roleHome";
 import { t } from "@/i18n";
 
 /**
@@ -126,7 +127,21 @@ export function OtherSchoolNotice(): null {
   const { user } = useAuth();
   const { data: mine } = useMySchools();
   const queryClient = useQueryClient();
-  const id = location.match(UUID_IN_PATH)?.[0] ?? null;
+  // The page the address names. Someone whose role differs between their
+  // schools (admin here, teacher there) is sent to their home here before the
+  // answer comes back: the page they asked for is remembered across that one
+  // redirect, so they still get the offer instead of an unexplained home page.
+  const asked = useRef<{ id: string; path: string; at: number; keptOn: string | null } | null>(null);
+  const idInPath = location.match(UUID_IN_PATH)?.[0] ?? null;
+  if (idInPath) asked.current = { id: idInPath, path: location, at: Date.now(), keptOn: null };
+  else if (asked.current && asked.current.keptOn !== location) {
+    // Kept on the home the redirect led to, and only there: the next move forgets it.
+    const redirected = asked.current.keptOn === null && location === dashboardPathForRole(user?.role) && Date.now() - asked.current.at < 4000;
+    if (redirected) asked.current.keptOn = location;
+    else asked.current = null;
+  }
+  const id = asked.current?.id ?? null;
+  const askedPath = asked.current?.path ?? location;
   const several = (mine?.schools.length ?? 0) > 1;
   const current = mine?.schools.find((s) => s.active);
   const { data: owner } = useQuery({
@@ -141,7 +156,7 @@ export function OtherSchoolNotice(): null {
     if (!owner || !id || owner.schoolId === user?.schoolId) return;
     const target = mine?.schools.find((s) => s.schoolId === owner.schoolId);
     if (!target) return;
-    const path = location;
+    const path = askedPath;
     toast(t("schools.switcher.belongsTo", { school: target.name, current: current?.name ?? "" }), {
       id: "other-school",
       duration: 15000,

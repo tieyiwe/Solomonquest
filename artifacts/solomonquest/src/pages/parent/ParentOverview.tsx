@@ -198,7 +198,7 @@ export default function ParentOverview() {
                       <p className="text-sm text-muted-foreground">{t("parent.overview.noTuition")}</p>
                     )}
                     {overview && overview.tuition.length > 0 && (
-                      <Link href={`/dashboard/parent/tuition?student=${child.id}`} className="mt-2 inline-block text-sm text-primary hover:underline">
+                      <Link href={`/dashboard/parent/tuition?student=${child.id}`} className="mt-1 inline-flex min-h-10 items-center text-sm text-primary hover:underline">
                         {t("parent.overview.tuitionLink")}
                       </Link>
                     )}

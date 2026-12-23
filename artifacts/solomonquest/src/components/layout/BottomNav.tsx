@@ -78,7 +78,7 @@ export function BottomNav({ links, more, hidden }: BottomNavProps) {
     : [];
 
   const tabClass = (active: boolean) =>
-    `sq-tab relative flex-1 min-w-0 flex flex-col items-center justify-center gap-1 pt-2 pb-1.5 min-h-[56px] transition-colors select-none ${
+    `sq-tab relative flex-1 min-w-0 flex flex-col items-center justify-start gap-1 pt-2 pb-1.5 min-h-[56px] transition-colors select-none ${
       active ? "text-primary" : "text-muted-foreground"
     }`;
   const pill = (active: boolean) =>
@@ -106,7 +106,8 @@ export function BottomNav({ links, more, hidden }: BottomNavProps) {
               <span className={pill(isActive)}>
                 <Icon className="h-[22px] w-[22px]" strokeWidth={isActive ? 2.3 : 1.8} aria-hidden="true" />
               </span>
-              <span className={`text-[11px] leading-none truncate max-w-full px-1 ${isActive ? "font-semibold" : "font-medium"}`}>
+              {/* A label too long for its tab ("Carnet de notes" on a 320px phone) takes a second line instead of being cut. */}
+              <span className={`text-[11px] leading-[1.15] line-clamp-2 text-center break-words max-w-full px-0.5 ${isActive ? "font-semibold" : "font-medium"}`}>
                 {link.shortLabel ?? link.label}
               </span>
             </Link>
@@ -125,7 +126,7 @@ export function BottomNav({ links, more, hidden }: BottomNavProps) {
             <span className={pill(moreActive)}>
               <MoreHorizontal className="h-[22px] w-[22px]" strokeWidth={moreActive ? 2.3 : 1.8} aria-hidden="true" />
             </span>
-            <span className={`text-[11px] leading-none ${moreActive ? "font-semibold" : "font-medium"}`}>{t("layout.more")}</span>
+            <span className={`text-[11px] leading-[1.15] ${moreActive ? "font-semibold" : "font-medium"}`}>{t("layout.more")}</span>
           </button>
         )}
       </nav>
