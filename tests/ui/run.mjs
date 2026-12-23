@@ -94,7 +94,9 @@ async function newContext(dev, { lang = "en", sw = "block", dismissInstall = tru
     const url = new URL(req.url());
     if (url.host === `127.0.0.1:${port}` && url.pathname.startsWith("/api/")) {
       try {
-        const resp = await route.fetch({ url: API + url.pathname + url.search, headers: { ...req.headers(), "x-forwarded-for": `10.44.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` } });
+        // The preview's origin stands for the app's own address, which the API's allow-list names when deployed (ALLOWED_ORIGINS).
+        const own = req.headers().origin ? { origin: (process.env.ALLOWED_ORIGINS ?? "http://localhost:3000").split(",")[0] } : {};
+        const resp = await route.fetch({ url: API + url.pathname + url.search, headers: { ...req.headers(), ...own, "x-forwarded-for": `10.44.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` } });
         if (resp.status() >= 500) c.__problems.push(`api ${resp.status()} ${req.method()} ${url.pathname}`);
         return route.fulfill({ response: resp });
       } catch { return route.abort(); }
@@ -659,8 +661,13 @@ await check("owner's powers in the browser: the owner has three switches for eac
     await fits(page, `${dev} owner's users page`);
     await page.screenshot({ path: path.join(SHOTS, `owner-powers-card-${tag}.png`), fullPage: true });
     const sw = card.locator(`[data-testid="owner-power-${u("adminP2")}-web_address"]`);
+    const seen = [];
+    page.on("response", (r) => { if (/owner-powers/.test(r.url())) r.text().catch(() => "").then((body) => seen.push(`${r.request().method()} ${r.status()} ${body.slice(0, 200)}`)); });
+    await sw.scrollIntoViewIfNeeded();
     await sw.click();
-    await page.waitForFunction((id) => document.querySelector(`[data-testid="${id}"]`)?.getAttribute("aria-checked") === "true", `owner-power-${u("adminP2")}-web_address`, { timeout: 10000 });
+    await page.waitForFunction((id) => document.querySelector(`[data-testid="${id}"]`)?.getAttribute("aria-checked") === "true", `owner-power-${u("adminP2")}-web_address`, { timeout: 10000 }).catch(async () => {
+      throw new Error(`${dev}: the switch didn't turn on (grants ${grants()}; page says: ${(await page.locator("[data-sonner-toast]").allInnerTexts()).join(" | ") || "nothing"}; switch ${await sw.getAttribute("aria-checked")}, disabled ${await sw.isDisabled()}; ${seen.join(" || ")})`);
+    });
     expect(grants() === "web_address", `${dev}: after the switch, grants are ${grants()}`);
     // The owner's own pages are not locked.
     await page.goto(BASE + "/dashboard/admin/branding", { waitUntil: "load" });

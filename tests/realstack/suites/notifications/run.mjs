@@ -422,6 +422,8 @@ await check("transcripts released: every student by membership, their preference
 });
 
 await check("custom domain request: platform staff get a link to a real page", async () => {
+  // The school's own domain is its owner's to ask for (lib/ownerPowers.ts).
+  sql(`update schools set owner_id = '${u("adminA")}' where id = '${u("sA")}'`);
   ok(await call("POST", "/schools/sA/custom-domain/request", "adminA", { domain: "alpha-school.test" }), "request");
   await until(() => rowsOfType("domain_request").length, "domain notice");
   const r = rowsOfType("domain_request");

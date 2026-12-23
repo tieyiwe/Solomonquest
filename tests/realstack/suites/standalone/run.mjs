@@ -64,6 +64,8 @@ const ctx = await makeCtx({
   afterSeed: () => {
     // Alpha's owner (set after the profiles exist).
     ctx.sql(`update schools set owner_id = '${ctx.A.toU.get("owner")}' where id = '${ctx.A.toU.get("sA")}'`);
+    // adminA sets the Zelle recipient in these checks: the owner allowed them payment details (lib/ownerPowers.ts).
+    ctx.sql(`insert into school_owner_power_grants (school_id, user_id, power) values ('${ctx.A.toU.get("sA")}', '${ctx.A.toU.get("adminA")}', 'payouts') on conflict do nothing`);
     ctx.sql(`insert into platform_supervisor_permissions (user_id, permissions) values ('${ctx.A.toU.get("sup")}', array['schools.toggle_active']) on conflict (user_id) do update set permissions = excluded.permissions;`);
     seenOverpay.clear();
   },
