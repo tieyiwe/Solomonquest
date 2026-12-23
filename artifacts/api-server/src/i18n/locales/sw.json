@@ -713,9 +713,9 @@
     "owner_power_used": {
       "title_web_address": "Anwani ya wavuti imebadilishwa katika {{school}}",
       "title_deletion": "Ombi la kufuta {{school}}",
-      "body_web_address": "{{name}} amebadilisha anwani ya wavuti ya {{school}} kuwa: {{detail}}. Viungo vyenye anwani ya zamani vinaacha kufanya kazi. Kama hukutarajia hili, fungua Utambulisho wa Shule na ukague mara moja.",
-      "body_custom_domain": "{{name}} ameomba kuunganisha kikoa {{detail}} na {{school}}. Kama hukutarajia hili, fungua Utambulisho wa Shule na ukague mara moja.",
-      "body_custom_domain_removed": "{{name}} ametenganisha kikoa cha {{school}}. Kama hukutarajia hili, fungua Utambulisho wa Shule na ukague.",
+      "body_web_address": "{{name}} amebadilisha anwani ya wavuti ya {{school}} kuwa: {{detail}}. Viungo vyenye anwani ya zamani vinaacha kufanya kazi. Kama hukutarajia hili, fungua Utambulisho na ukague mara moja.",
+      "body_custom_domain": "{{name}} ameomba kuunganisha kikoa {{detail}} na {{school}}. Kama hukutarajia hili, fungua Utambulisho na ukague mara moja.",
+      "body_custom_domain_removed": "{{name}} ametenganisha kikoa cha {{school}}. Kama hukutarajia hili, fungua Utambulisho na ukague.",
       "body_deletion": "{{name}} ameomba jukwaa lifute {{school}}. Kama hukutarajia hili, wasiliana na timu ya jukwaa mara moja."
     }
   },
@@ -739,13 +739,5 @@
       "title": "Malipo ya Zelle yanakaguliwa tena: {{amount}}",
       "body": "{{school}} imerudisha malipo yako ya Zelle ya {{amount}} (msimbo {{memo}}) kwenye \"yanasubiri shule kuthibitisha\". Sababu: {{reason}} Huhitaji kuyatuma tena."
     }
-  },
-  "owner_powers": {
-    "refused": "Ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kubadilisha hili.",
-    "grant_owner_only": "Ni mmiliki wa shule tu anayeweza kuruhusu au kuondoa hili.",
-    "grant_self": "Huwezi kujiruhusu mwenyewe.",
-    "grant_owner_target": "Mmiliki wa shule tayari ana hili.",
-    "grant_not_admin": "Mtu huyu si msimamizi hai wa shule hii.",
-    "grant_no_owner": "Shule hii bado haina mmiliki, kwa hivyo hakuna anayeweza kuruhusiwa."
   }
 }

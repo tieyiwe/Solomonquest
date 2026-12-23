@@ -516,7 +516,7 @@
       "body_zelle": "{{name}} alterou o destino dos pagamentos por Zelle de {{school}}. Agora vão para: {{recipient}}. Se não esperava esta alteração, abra Contabilidade, Definições e verifique de imediato.",
       "body_zelle_off": "{{name}} desativou os pagamentos por Zelle em {{school}}. Se não esperava esta alteração, abra Contabilidade, Definições e verifique.",
       "body_stripe": "{{name}} começou a ligar uma conta Stripe que vai receber os pagamentos por cartão de {{school}}. Se não esperava esta alteração, abra Contabilidade, Definições e verifique de imediato.",
-      "body_instructions": "{{name}} alterou as instruções de pagamento que as famílias veem em {{school}}. Se não esperava isto, abra Contabilidade, Definições e verifique de imediato."
+      "body_instructions": "{{name}} alterou as instruções de pagamento que as famílias veem em {{school}}. Se você não esperava isso, abra Contabilidade, Configurações e verifique imediatamente."
     },
     "school_deletion": {
       "title": "Pedido de exclusão de escola",
@@ -705,20 +705,20 @@
     "owner_power": {
       "granted_title": "Nova permissão em {{school}}",
       "revoked_title": "Permissão retirada em {{school}}",
-      "granted_payouts": "O proprietário de {{school}} autoriza-o agora a alterar os dados de pagamento da escola: o destinatário Zelle, a conta Stripe e as instruções de pagamento.",
-      "granted_web_address": "O proprietário de {{school}} autoriza-o agora a alterar o endereço web da escola e o seu domínio próprio.",
-      "granted_deletion": "O proprietário de {{school}} autoriza-o agora a pedir a eliminação da escola.",
-      "revoked_payouts": "O proprietário de {{school}} já não o autoriza a alterar os dados de pagamento da escola.",
-      "revoked_web_address": "O proprietário de {{school}} já não o autoriza a alterar o endereço web ou o domínio da escola.",
-      "revoked_deletion": "O proprietário de {{school}} já não o autoriza a pedir a eliminação da escola."
+      "granted_payouts": "O proprietário de {{school}} agora permite que você altere os dados de pagamento da escola: o destinatário do Zelle, a conta Stripe e as instruções de pagamento.",
+      "granted_web_address": "O proprietário de {{school}} agora permite que você altere o endereço web da escola e o domínio próprio dela.",
+      "granted_deletion": "O proprietário de {{school}} agora permite que você solicite a exclusão da escola.",
+      "revoked_payouts": "O proprietário de {{school}} não permite mais que você altere os dados de pagamento da escola.",
+      "revoked_web_address": "O proprietário de {{school}} não permite mais que você altere o endereço web ou o domínio da escola.",
+      "revoked_deletion": "O proprietário de {{school}} não permite mais que você solicite a exclusão da escola."
     },
     "owner_power_used": {
       "title_web_address": "Endereço web alterado em {{school}}",
-      "title_deletion": "Eliminação pedida para {{school}}",
-      "body_web_address": "{{name}} alterou o endereço web de {{school}} para: {{detail}}. As ligações com o endereço antigo deixam de funcionar. Se não esperava isto, abra a Identidade da Escola e verifique de imediato.",
-      "body_custom_domain": "{{name}} pediu para ligar o domínio {{detail}} a {{school}}. Se não esperava isto, abra a Identidade da Escola e verifique de imediato.",
-      "body_custom_domain_removed": "{{name}} desligou o domínio próprio de {{school}}. Se não esperava isto, abra a Identidade da Escola e verifique.",
-      "body_deletion": "{{name}} pediu à plataforma que elimine {{school}}. Se não esperava isto, contacte de imediato a equipa da plataforma."
+      "title_deletion": "Exclusão solicitada para {{school}}",
+      "body_web_address": "{{name}} alterou o endereço web de {{school}} para: {{detail}}. Os links com o endereço antigo deixam de funcionar. Se você não esperava isso, abra Identidade visual e verifique imediatamente.",
+      "body_custom_domain": "{{name}} pediu para conectar o domínio {{detail}} a {{school}}. Se você não esperava isso, abra Identidade visual e verifique imediatamente.",
+      "body_custom_domain_removed": "{{name}} desconectou o domínio próprio de {{school}}. Se você não esperava isso, abra Identidade visual e verifique.",
+      "body_deletion": "{{name}} pediu à plataforma que exclua {{school}}. Se você não esperava isso, entre em contato com a equipe da plataforma imediatamente."
     }
   },
   "zelle": {
@@ -741,13 +741,5 @@
       "title": "Pagamento Zelle voltou para análise: {{amount}}",
       "body": "{{school}} voltou seu pagamento Zelle de {{amount}} (código {{memo}}) para \"aguardando confirmação da escola\". Motivo: {{reason}} Você não precisa enviar novamente."
     }
-  },
-  "owner_powers": {
-    "refused": "Só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.",
-    "grant_owner_only": "Só o proprietário da escola pode autorizar ou retirar isto.",
-    "grant_self": "Não pode autorizar-se a si próprio.",
-    "grant_owner_target": "O proprietário da escola já tem isto.",
-    "grant_not_admin": "Esta pessoa não é um administrador ativo desta escola.",
-    "grant_no_owner": "Esta escola ainda não tem proprietário, por isso ninguém pode ser autorizado."
   }
 }

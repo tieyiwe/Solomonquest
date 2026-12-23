@@ -51,7 +51,8 @@
       ],
       "problems": [
         { "q": "Inasema \"Kitambulisho hiki kimeshachukuliwa.\"", "a": "Shule nyingine inakitumia. Ongeza jina la mji au neno fupi, kwa mfano shule-nuru-arusha." },
-        { "q": "Kikoa changu maalum kinaonyesha Uthibitisho umeshindwa.", "a": "Linganisha kila rekodi (Aina, Mwenyeji / Jina, Thamani) na ya mtoa huduma wako wa DNS herufi kwa herufi, hifadhi, na usubiri saa kadhaa." }
+        { "q": "Kikoa changu maalum kinaonyesha Uthibitisho umeshindwa.", "a": "Linganisha kila rekodi (Aina, Mwenyeji / Jina, Thamani) na ya mtoa huduma wako wa DNS herufi kwa herufi, hifadhi, na usubiri saa kadhaa." },
+        { "q": "Inasema ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kubadilisha hili.", "a": "Anwani ya wavuti na kikoa maalum ni vya mmiliki wa shule. Unaweza kuviona lakini huwezi kuvibadilisha hadi mmiliki akuruhusu. Mengine yote kwenye Utambulisho bado yanahifadhiwa." }
       ]
     },
     "admin-school-settings": {
@@ -448,7 +449,8 @@
         "Mipangilio ya malipo inaonyesha Malipo kwa kadi kama Imeunganishwa (ukiitumia)."
       ],
       "problems": [
-        { "q": "Familia zilizo nje ya Marekani zinauliza kuhusu Zelle.", "a": "Zelle hufanya kazi kati ya akaunti za benki za Marekani pekee. Walio nchi nyingine hufuata maelekezo yako ya malipo." }
+        { "q": "Familia zilizo nje ya Marekani zinauliza kuhusu Zelle.", "a": "Zelle hufanya kazi kati ya akaunti za benki za Marekani pekee. Walio nchi nyingine hufuata maelekezo yako ya malipo." },
+        { "q": "Inasema ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kubadilisha hili.", "a": "Maelekezo ya malipo, Zelle na Stripe huamua pesa za shule zinakoenda, kwa hivyo ni vya mmiliki wa shule. Mwombe mmiliki akuruhusu maelezo ya malipo." }
       ]
     },
     "admin-zelle-setup": {
@@ -470,7 +472,8 @@
         "Wanafunzi na wazazi wanaona Lipa kwa Zelle kwenye ukurasa wao wa Ada."
       ],
       "problems": [
-        { "q": "Inasema Zelle bado haijawekwa kwenye jukwaa hili.", "a": "Mmiliki wa jukwaa lazima amalize kuweka Zelle kwanza. Uliza timu ya jukwaa." }
+        { "q": "Inasema Zelle bado haijawekwa kwenye jukwaa hili.", "a": "Mmiliki wa jukwaa lazima amalize kuweka Zelle kwanza. Uliza timu ya jukwaa." },
+        { "q": "Inasema ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kubadilisha hili.", "a": "Mpokeaji wa Zelle huamua pesa za shule zinakoenda, kwa hivyo ni wa mmiliki wa shule. Mwombe mmiliki akuruhusu maelezo ya malipo." }
       ]
     },
     "admin-zelle-confirm": {
@@ -647,7 +650,8 @@
         "Mmiliki mpya anaonekana, au ukurasa unasema Ombi la kufuta limetumwa."
       ],
       "problems": [
-        { "q": "Nimebadilisha mawazo baada ya kuomba kufuta.", "a": "Wasiliana na timu ya jukwaa mara moja kwa barua pepe iliyo kwenye ukurasa wa Eneo la hatari. Shule iliyohifadhiwa inaweza kurejeshwa ndani ya siku zake 30 tu; baada ya hapo imepotea kabisa." }
+        { "q": "Nimebadilisha mawazo baada ya kuomba kufuta.", "a": "Wasiliana na timu ya jukwaa mara moja kwa barua pepe iliyo kwenye ukurasa wa Eneo la hatari. Shule iliyohifadhiwa inaweza kurejeshwa ndani ya siku zake 30 tu; baada ya hapo imepotea kabisa." },
+        { "q": "Inasema ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kubadilisha hili.", "a": "Ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kuomba shule ifutwe. Ni mmiliki tu anayeweza kuhamisha umiliki." }
       ]
     },
     "admin-security-basics": {
@@ -1009,6 +1013,30 @@
       ],
       "problems": [
         { "q": "Mzazi anauliza kuhusu mtoto ambaye hajaunganishwa naye.", "a": "Usishiriki chochote. Mwombe awasiliane na ofisi ya shule, ambayo huwaunganisha wazazi na watoto." }
+      ]
+    },
+    "owner-allow-admins": {
+      "title": "Mruhusu msimamizi mwingine mojawapo ya mamlaka ya mmiliki",
+      "summary": "Mambo matatu ni yako peke yako kama mmiliki wa shule. Mruhusu msimamizi unayemwamini afanye mojawapo, na uliondoe unapotaka.",
+      "before": [
+        "Wewe ni mmiliki wa shule (akaunti iliyounda shule, au iliyohamishiwa umiliki).",
+        "Mtu huyo tayari ni msimamizi wa shule hii."
+      ],
+      "steps": [
+        { "action": "Fungua Watumiaji. Kadi ya Wasimamizi wengine wanaruhusiwa nini iko juu; ni wewe tu unayeiona.", "where": "Watumiaji" },
+        { "action": "Mtafute msimamizi. Kila mmoja ana swichi tatu: Maelezo ya malipo, Anwani ya wavuti na Kufuta shule.", "tip": "Maelezo ya malipo yanahusu mpokeaji wa Zelle, akaunti ya Stripe na maelekezo ya malipo. Anwani ya wavuti inahusu anwani ya wavuti ya shule na kikoa chake." },
+        { "action": "Washa kile tu ambacho mtu huyu anahitaji. Inaanza kufanya kazi papo hapo, na anapata arifa.", "warning": "Maelezo ya malipo yanamruhusu kubadilisha pesa za shule zinakoenda. Mruhusu tu mtu ambaye ungemwamini na akaunti ya benki ya shule." },
+        { "action": "Ili kuliondoa, zima swichi. Linaacha kufanya kazi papo hapo, na anajulishwa." },
+        { "action": "Fuatilia arifa zako: unajulishwa kila mara msimamizi aliyeruhusiwa anapobadilisha maelezo ya malipo, anwani ya wavuti au kikoa, au anapoomba shule ifutwe." }
+      ],
+      "done": [
+        "Swichi inabaki imewashwa kwa msimamizi huyo, na sasa anaweza kubadilisha mpangilio huo.",
+        "Kila msimamizi ambaye hukumruhusu anaona mipangilio hiyo imefifia."
+      ],
+      "problems": [
+        { "q": "Swichi imejizima yenyewe.", "a": "Ulichoruhusu kinaisha mtu anapoacha kuwa msimamizi wa shule, akaunti yake inaposimamishwa, na kwa wote shule inapopata mmiliki mpya. Hakirudi chenyewe: washa tena kama bado anakihitaji." },
+        { "q": "Simwoni msimamizi kwenye kadi.", "a": "Ni wasimamizi wa sasa wa shule hii tu wanaoorodheshwa. Mfanye mtu huyo msimamizi kwanza, kisha urudi hapa." },
+        { "q": "Je, msimamizi niliyemruhusu anaweza kumpa mtu mwingine?", "a": "Hapana. Ni mmiliki wa shule tu anayeweza kuruhusu au kuondoa mambo haya matatu." }
       ]
     }
   }

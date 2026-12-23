@@ -378,7 +378,8 @@ await check("payout details: the owner is told (in the app and by e-mail, whatev
   // The owner sets it up: nobody to tell.
   ok(await zelle("adminA", "office@alpha.example"), "owner sets Zelle up");
   expect(notices().length === 0 && !emails.some((e) => /adminA@x\.test/i.test(JSON.stringify(e.to))), `the owner was told about their own change: ${JSON.stringify(notices())}`);
-  // Another admin points it somewhere else.
+  // Another admin, whom the owner allowed payment details (suite owner-powers), points it somewhere else.
+  ok(await call("PUT", "/schools/sA/owner-powers/adminA2", "adminA", { power: "payouts", allowed: true }), "owner allows payment details");
   emails.length = 0;
   ok(await zelle("adminA2", "abe.private@mail.example"), "second admin changes the recipient");
   await ctx.settle(400);

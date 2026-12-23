@@ -2005,5 +2005,26 @@
       "parent": "Padres",
       "staff": "Personal"
     }
+  },
+  "ownerPowers": {
+    "locked": "Solo el propietario de la escuela, o un administrador autorizado por él, puede cambiar esto.",
+    "title": "Lo que pueden hacer los demás administradores",
+    "desc": "Tres cosas que solo usted, el propietario de la escuela, puede hacer. Active una para que otro administrador también pueda hacerla. Puede desactivarla en cualquier momento.",
+    "noAdmins": "Esta escuela aún no tiene otro administrador. Cuando añada uno, aquí podrá decidir qué se le permite.",
+    "allowed": "Permitido. Se le ha avisado.",
+    "withdrawn": "Retirado. Se le ha avisado.",
+    "saveFailed": "No se pudo guardar. Inténtelo de nuevo.",
+    "payouts": {
+      "label": "Datos de pago",
+      "desc": "Cambiar adónde va el dinero de la escuela: el destinatario de Zelle, la cuenta de Stripe y las instrucciones de pago que ven las familias."
+    },
+    "web_address": {
+      "label": "Dirección web",
+      "desc": "Cambiar la dirección web de la escuela y conectar, cambiar o quitar su dominio propio."
+    },
+    "deletion": {
+      "label": "Eliminación de la escuela",
+      "desc": "Pedir a la plataforma que elimine la escuela."
+    }
   }
 }

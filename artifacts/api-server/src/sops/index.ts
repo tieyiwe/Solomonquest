@@ -20,7 +20,7 @@ import { DEFAULT_LOCALE, LOCALES, isLocale, type Locale } from "../i18n/core";
  * English for that SOP only. scripts/sop-check.mjs checks all of this.
  */
 
-export const SOP_AUDIENCES = ["admin", "teacher", "staff", "all_staff"] as const;
+export const SOP_AUDIENCES = ["admin", "teacher", "staff", "all_staff", "owner"] as const;
 export type SopAudience = (typeof SOP_AUDIENCES)[number];
 
 export const SOP_CATEGORIES = [
@@ -74,15 +74,19 @@ const TEXT: Record<Exclude<Locale, "en">, Record<string, SopText>> = {
 };
 
 /**
- * Which audiences a role may read. Admins (and super admins) read every SOP;
- * teachers read teacher + all-staff ones; staff read staff + all-staff ones.
- * Anyone else (students, parents, accounts without a role) reads none: null.
+ * Which audiences a role may read. Admins (and super admins) read every
+ * school SOP; teachers read teacher + all-staff ones; staff read staff +
+ * all-staff ones. "owner" SOPs (what only the school's owner can do) are for
+ * the owner of the school the admin is working in, and the super admin: the
+ * route says whether the caller is that owner. Anyone else (students,
+ * parents, accounts without a role) reads none: null.
  */
-export function audiencesForRole(role: string | null | undefined): ReadonlySet<SopAudience> | null {
+export function audiencesForRole(role: string | null | undefined, owner = false): ReadonlySet<SopAudience> | null {
   switch (role) {
-    case "admin":
     case "super_admin":
       return new Set(SOP_AUDIENCES);
+    case "admin":
+      return new Set(SOP_AUDIENCES.filter((a) => a !== "owner" || owner));
     case "teacher":
       return new Set<SopAudience>(["teacher", "all_staff"]);
     case "staff":
@@ -92,8 +96,8 @@ export function audiencesForRole(role: string | null | undefined): ReadonlySet<S
   }
 }
 
-export function canReadSop(role: string | null | undefined, sop: Pick<SopBase, "audience">): boolean {
-  return audiencesForRole(role)?.has(sop.audience) ?? false;
+export function canReadSop(role: string | null | undefined, sop: Pick<SopBase, "audience">, owner = false): boolean {
+  return audiencesForRole(role, owner)?.has(sop.audience) ?? false;
 }
 
 function sameShape(base: SopBase, text: SopText | undefined): text is SopText {
@@ -144,8 +148,8 @@ export interface SopSummary {
 }
 
 /** Every SOP the role may read, in the content's order. Empty for roles with no access. */
-export function listSops(role: string | null | undefined, locale: Locale): SopSummary[] {
-  const allowed = audiencesForRole(role);
+export function listSops(role: string | null | undefined, locale: Locale, owner = false): SopSummary[] {
+  const allowed = audiencesForRole(role, owner);
   if (!allowed) return [];
   return BASE.filter((s) => allowed.has(s.audience)).map((s) => {
     const l = localized(s, locale);
@@ -166,13 +170,13 @@ export interface SopDetail extends Omit<SopBase, "related"> {
  * route answers 404 either way, so its existence isn't revealed). Related
  * SOPs the role can't read are left out.
  */
-export function getSop(role: string | null | undefined, id: string, locale: Locale): SopDetail | null {
+export function getSop(role: string | null | undefined, id: string, locale: Locale, owner = false): SopDetail | null {
   const base = BY_ID.get(id);
-  if (!base || !canReadSop(role, base)) return null;
+  if (!base || !canReadSop(role, base, owner)) return null;
   const l = localized(base, locale);
   const related = base.related
     .map((rid) => BY_ID.get(rid))
-    .filter((r): r is SopBase => !!r && canReadSop(role, r))
+    .filter((r): r is SopBase => !!r && canReadSop(role, r, owner))
     .map((r) => {
       const rl = localized(r, locale);
       return { id: rl.id, title: rl.title, audience: rl.audience };

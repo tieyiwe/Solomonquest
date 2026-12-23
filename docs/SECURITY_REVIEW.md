@@ -50,6 +50,12 @@ both, or a parent linked by one school to a child at another.
       the owner's transfer; a supervisor never demotes a live school's owner.
 - [ ] A change to where the school's money goes (Zelle recipient, Stripe
       account) by anyone but the owner tells the owner (`lib/payoutNotice.ts`).
+- [ ] The owner's powers (payment details, web address and domain, school
+      deletion) go through `requireOwnerPower` (`lib/ownerPowers.ts`) on every
+      route that touches them, including new ones; no admin holds one by
+      default; a grant ends with the admin role, a suspension or a new owner
+      and never comes back; a school with no owner is the super admin's only
+      (`tests/realstack/suites/owner-powers`).
 - [ ] A demotion takes the person off the school's courses on every path
       (single, bulk, console); a parent account never gets another role.
 - [ ] A role the API lets into a route has a screen that calls it for that

@@ -40,7 +40,7 @@
       "category": "setup",
       "audience": "admin",
       "minutes": 15,
-      "updated": "2026-12-19",
+      "updated": "2026-12-23",
       "title": "Brand your school and its public page",
       "summary": "Add your logo, colours, banner and web address so the app and your public page look like your school.",
       "before": [
@@ -62,7 +62,8 @@
       ],
       "problems": [
         { "q": "It says \"This slug is already taken.\"", "a": "Another school uses it. Add your city or a short word, for example westbrook-accra." },
-        { "q": "My custom domain shows Verification failed.", "a": "Compare each record (Type, Host / Name, Value) with your DNS provider character by character, save, and wait a few hours." }
+        { "q": "My custom domain shows Verification failed.", "a": "Compare each record (Type, Host / Name, Value) with your DNS provider character by character, save, and wait a few hours." },
+        { "q": "It says only the school owner, or an admin they allow, can change this.", "a": "The web address and the custom domain belong to the school's owner. You can see them but not change them until the owner allows it for you. Everything else on Branding still saves." }
       ],
       "related": ["admin-launch-checklist", "admin-school-settings"]
     },
@@ -536,7 +537,7 @@
       "category": "finance",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-18",
+      "updated": "2026-12-23",
       "title": "Tell families how to pay: instructions, Zelle and card",
       "summary": "Write clear payment instructions and, if you want card payments, connect your school's own Stripe account.",
       "before": [
@@ -555,7 +556,8 @@
         "Payment settings shows Card payments as Connected (if you use them)."
       ],
       "problems": [
-        { "q": "Families outside the US ask about Zelle.", "a": "Zelle only works between US bank accounts. Payers elsewhere follow your payment instructions." }
+        { "q": "Families outside the US ask about Zelle.", "a": "Zelle only works between US bank accounts. Payers elsewhere follow your payment instructions." },
+        { "q": "It says only the school owner, or an admin they allow, can change this.", "a": "Payment instructions, Zelle and Stripe decide where the school's money goes, so they belong to the school's owner. Ask the owner to allow payment details for you." }
       ],
       "related": ["admin-zelle-setup", "admin-balance-reminders"]
     },
@@ -564,7 +566,7 @@
       "category": "finance",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-18",
+      "updated": "2026-12-23",
       "title": "Turn on Zelle payments",
       "summary": "Let US families pay tuition and application fees from their bank app with Zelle, then confirm each payment yourself.",
       "before": [
@@ -583,7 +585,8 @@
         "Students and parents see Pay with Zelle on their Tuition page."
       ],
       "problems": [
-        { "q": "It says Zelle isn't set up on this platform yet.", "a": "The platform owner must finish the Zelle setup first. Ask the platform team." }
+        { "q": "It says Zelle isn't set up on this platform yet.", "a": "The platform owner must finish the Zelle setup first. Ask the platform team." },
+        { "q": "It says only the school owner, or an admin they allow, can change this.", "a": "The Zelle recipient decides where the school's money goes, so it belongs to the school's owner. Ask the owner to allow payment details for you." }
       ],
       "related": ["admin-zelle-confirm", "admin-payment-instructions"]
     },
@@ -790,7 +793,7 @@
       "category": "security",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-19",
+      "updated": "2026-12-23",
       "title": "Transfer ownership or request school deletion",
       "summary": "Hand the school to someone else, or close it for good, without surprises.",
       "before": [
@@ -808,9 +811,40 @@
         "The new owner is shown, or the page says Deletion Request Submitted."
       ],
       "problems": [
-        { "q": "I changed my mind after requesting deletion.", "a": "Contact the platform team at once, using the email on the Danger Zone page. An archived school can only be restored within its 30 days; after that it is gone for good." }
+        { "q": "I changed my mind after requesting deletion.", "a": "Contact the platform team at once, using the email on the Danger Zone page. An archived school can only be restored within its 30 days; after that it is gone for good." },
+        { "q": "It says only the school owner, or an admin they allow, can change this.", "a": "Only the school's owner, or an admin the owner allows, can ask for the school to be deleted. Only the owner can transfer ownership." }
       ],
       "related": ["admin-multi-school", "admin-security-basics"]
+    },
+    {
+      "id": "owner-allow-admins",
+      "category": "security",
+      "audience": "owner",
+      "minutes": 5,
+      "updated": "2026-12-23",
+      "title": "Allow another admin one of the owner's powers",
+      "summary": "Three things are yours alone as the school's owner. Let a trusted admin do one of them, and take it back when you want.",
+      "before": [
+        "You are the school's owner (the account that created the school, or that ownership was transferred to).",
+        "The person is already an admin of this school."
+      ],
+      "steps": [
+        { "action": "Open Users. The card What other admins are allowed is at the top; only you see it.", "where": "Users", "link": "/dashboard/admin/users" },
+        { "action": "Find the admin. Each one has three switches: Payment details, Web address and School deletion.", "tip": "Payment details covers the Zelle recipient, the Stripe account and the payment instructions. Web address covers the school's web address and its own domain." },
+        { "action": "Switch on only what this person needs. It works at once, and they get a notification.", "warning": "Payment details lets them change where the school's money goes. Allow it only to someone you would trust with the school's bank account." },
+        { "action": "To take it back, switch it off. It stops at once, and they are told." },
+        { "action": "Watch your notifications: you are told every time an allowed admin changes the payment details, the web address or the domain, or asks for the school to be deleted." }
+      ],
+      "done": [
+        "The switch stays on for that admin, and they can now change that setting.",
+        "Every admin you did not allow sees those settings greyed out."
+      ],
+      "problems": [
+        { "q": "A switch went off by itself.", "a": "What you allowed ends when the person stops being an admin of the school, when their account is suspended, and for everyone when the school gets a new owner. It does not come back: switch it on again if they still need it." },
+        { "q": "I can't find the admin in the card.", "a": "Only current admins of this school are listed. Make the person an admin first, then come back here." },
+        { "q": "Can an admin I allowed pass it on to someone else?", "a": "No. Only the school's owner can allow or take back these three things." }
+      ],
+      "related": ["admin-school-deletion", "admin-payment-instructions", "admin-branding"]
     },
     {
       "id": "admin-security-basics",

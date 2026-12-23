@@ -715,9 +715,9 @@
     "owner_power_used": {
       "title_web_address": "Adresse web modifiée à {{school}}",
       "title_deletion": "Suppression demandée pour {{school}}",
-      "body_web_address": "{{name}} a changé l'adresse web de {{school}} en : {{detail}}. Les liens avec l'ancienne adresse ne fonctionnent plus. Si vous ne vous y attendiez pas, ouvrez Identité de l'école et vérifiez tout de suite.",
-      "body_custom_domain": "{{name}} a demandé à connecter le domaine {{detail}} à {{school}}. Si vous ne vous y attendiez pas, ouvrez Identité de l'école et vérifiez tout de suite.",
-      "body_custom_domain_removed": "{{name}} a déconnecté le domaine propre de {{school}}. Si vous ne vous y attendiez pas, ouvrez Identité de l'école et vérifiez.",
+      "body_web_address": "{{name}} a changé l'adresse web de {{school}} en : {{detail}}. Les liens avec l'ancienne adresse ne fonctionnent plus. Si vous ne vous y attendiez pas, ouvrez Image de marque et vérifiez tout de suite.",
+      "body_custom_domain": "{{name}} a demandé à connecter le domaine {{detail}} à {{school}}. Si vous ne vous y attendiez pas, ouvrez Image de marque et vérifiez tout de suite.",
+      "body_custom_domain_removed": "{{name}} a déconnecté le domaine propre de {{school}}. Si vous ne vous y attendiez pas, ouvrez Image de marque et vérifiez.",
       "body_deletion": "{{name}} a demandé à la plateforme de supprimer {{school}}. Si vous ne vous y attendiez pas, contactez tout de suite l'équipe de la plateforme."
     }
   },
@@ -741,13 +741,5 @@
       "title": "Paiement Zelle de nouveau en vérification : {{amount}}",
       "body": "{{school}} a remis votre paiement Zelle de {{amount}} (code {{memo}}) en « en attente de confirmation par l'école ». Motif : {{reason}} Vous n'avez pas besoin de l'envoyer à nouveau."
     }
-  },
-  "owner_powers": {
-    "refused": "Seul le propriétaire de l'école, ou un administrateur qu'il autorise, peut modifier ceci.",
-    "grant_owner_only": "Seul le propriétaire de l'école peut accorder ou retirer ceci.",
-    "grant_self": "Vous ne pouvez pas vous l'accorder à vous-même.",
-    "grant_owner_target": "Le propriétaire de l'école l'a déjà.",
-    "grant_not_admin": "Cette personne n'est pas un administrateur actif de cette école.",
-    "grant_no_owner": "Cette école n'a pas encore de propriétaire : personne ne peut recevoir cette autorisation."
   }
 }

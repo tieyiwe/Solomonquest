@@ -2005,5 +2005,26 @@
       "parent": "Parents",
       "staff": "Staff"
     }
+  },
+  "ownerPowers": {
+    "locked": "Only the school owner, or an admin they allow, can change this.",
+    "title": "What other admins are allowed",
+    "desc": "Three things only you, the school's owner, can do. Switch one on to let another admin do it too. You can switch it off again at any time.",
+    "noAdmins": "This school has no other admin yet. When you add one, you can decide here what they are allowed.",
+    "allowed": "Allowed. They have been told.",
+    "withdrawn": "Withdrawn. They have been told.",
+    "saveFailed": "That couldn't be saved. Please try again.",
+    "payouts": {
+      "label": "Payment details",
+      "desc": "Change where the school's money goes: the Zelle recipient, the Stripe account and the payment instructions families see."
+    },
+    "web_address": {
+      "label": "Web address",
+      "desc": "Change the school's web address and connect, change or remove its own domain."
+    },
+    "deletion": {
+      "label": "School deletion",
+      "desc": "Ask the platform to delete the school."
+    }
   }
 }

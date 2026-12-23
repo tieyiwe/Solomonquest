@@ -33,7 +33,8 @@
     "admin": "Wasimamizi tu",
     "teacher": "Walimu",
     "staff": "Wafanyakazi",
-    "all_staff": "Wafanyakazi wote"
+    "all_staff": "Wafanyakazi wote",
+    "owner": "Mmiliki wa shule tu"
   },
   "categories": {
     "setup": "Kuanza",

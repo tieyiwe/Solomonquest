@@ -44,8 +44,10 @@ const ctx = await makeCtx({
   name: "money",
   seedObject,
   afterSeed: () => {
-    // mm: a teacher at Beta who is a student at Alpha.
-    ctx.sql(`insert into school_memberships (user_id, school_id, role) values ('${ctx.A.toU.get("mm")}', '${ctx.A.toU.get("sA")}', 'student') on conflict (user_id, school_id) do update set role = excluded.role;
+    // mm: a teacher at Beta who is a student at Alpha. adminA owns Alpha
+    // (payment details are the owner's to set: lib/ownerPowers.ts).
+    ctx.sql(`update schools set owner_id = '${ctx.A.toU.get("adminA")}' where id = '${ctx.A.toU.get("sA")}';
+             insert into school_memberships (user_id, school_id, role) values ('${ctx.A.toU.get("mm")}', '${ctx.A.toU.get("sA")}', 'student') on conflict (user_id, school_id) do update set role = excluded.role;
              insert into platform_supervisor_permissions (user_id, permissions) values ('${ctx.A.toU.get("sup")}', array['schools.toggle_active']) on conflict (user_id) do update set permissions = excluded.permissions;`);
   },
 });
@@ -251,6 +253,11 @@ await check("connecting Stripe: when another admin starts it, the owner is told 
   sql(`update schools set stripe_connect_account_id = null, stripe_connect_charges_enabled = false, owner_id = '${u("adminA")}' where id = '${u("sA")}'`);
   try {
     const told = () => JSON.parse(one(`select coalesce(json_agg(json_build_object('to', user_id, 'body', body, 'link', link, 'school', school_id)), '[]') from notifications where type = 'payout_details_changed'`));
+    // Without the owner's say-so another admin gets nowhere, and no account is made.
+    const refused = await call("POST", "/schools/sA/stripe/connect", "adminA9", {});
+    expect(refused.status === 403 && refused.json?.code === "owner_power_required" && told().length === 0, `admin not allowed payment details: ${show(refused)}`);
+    expect(one(`select coalesce(stripe_connect_account_id, '-') from schools where id = '${u("sA")}'`) === "-", "a Stripe account was stored for an admin who wasn't allowed");
+    ok(await call("PUT", "/schools/sA/owner-powers/adminA9", "adminA", { power: "payouts", allowed: true }), "owner allows payment details");
     const rs = await Promise.all([1, 2, 3].map(() => call("POST", "/schools/sA/stripe/connect", "adminA9", {})));
     expect(rs.every((r) => r.status === 200), "responses: " + rs.map(show).join(" | "));
     await ctx.settle(400);

@@ -77,11 +77,11 @@ router.put("/schools/:id/owner-powers/:userId", requireAuth, async (req: Authent
   try {
     const mine = await callerOwnerPowers(req, id);
     if (!mine.owner) {
-      res.status(403).json({ error: msg("owner_powers.grant_owner_only"), code: "school_owner_only" });
+      res.status(403).json({ error: "Only the school's owner can allow or withdraw this.", code: "school_owner_only" });
       return;
     }
     if (userId === req.userId) {
-      res.status(400).json({ error: msg("owner_powers.grant_self") });
+      res.status(400).json({ error: "You can't allow this to yourself." });
       return;
     }
     const { data: school, error: schoolErr } = await supabaseAdmin.from("schools").select("name, owner_id").eq("id", id).maybeSingle();
@@ -91,11 +91,11 @@ router.put("/schools/:id/owner-powers/:userId", requireAuth, async (req: Authent
       return;
     }
     if (!school.owner_id) {
-      res.status(409).json({ error: msg("owner_powers.grant_no_owner"), code: "no_owner" });
+      res.status(409).json({ error: "This school has no owner yet, so nobody can be allowed this.", code: "no_owner" });
       return;
     }
     if (school.owner_id === userId) {
-      res.status(400).json({ error: msg("owner_powers.grant_owner_target") });
+      res.status(400).json({ error: "The school's owner already has this." });
       return;
     }
     if (allowed) {
@@ -104,7 +104,7 @@ router.put("/schools/:id/owner-powers/:userId", requireAuth, async (req: Authent
         supabaseAdmin.from("profiles").select("is_suspended").eq("id", userId).maybeSingle(),
       ]);
       if (role !== "admin" || target.data?.is_suspended === true) {
-        res.status(400).json({ error: msg("owner_powers.grant_not_admin"), code: "not_admin" });
+        res.status(400).json({ error: "This person is not an active admin of this school.", code: "not_admin" });
         return;
       }
       const { error } = await supabaseAdmin
@@ -117,7 +117,7 @@ router.put("/schools/:id/owner-powers/:userId", requireAuth, async (req: Authent
         }
         // The database refuses a grant for someone who stopped being an admin a moment ago.
         if (error.code === "23514") {
-          res.status(400).json({ error: msg("owner_powers.grant_not_admin"), code: "not_admin" });
+          res.status(400).json({ error: "This person is not an active admin of this school.", code: "not_admin" });
           return;
         }
         throw new Error(error.message);

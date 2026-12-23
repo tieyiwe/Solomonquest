@@ -2724,5 +2724,7 @@
   "Chat opens on your one-to-one conversation with them. If you have written to each other before, it's the same conversation, never a second one.": "Gumzo linafunguka kwenye mazungumzo yako ya ana kwa ana naye. Kama mmeshaandikiana awali, ni mazungumzo yale yale, kamwe si mapya.",
   "Who you can message": "Unaweza kumtumia nani ujumbe",
   "Anyone who is a member of the school you're working in right now: students, parents, teachers, staff and admins. Not yourself, not someone whose account is suspended, and not people of another school.": "Mwanachama yeyote wa shule unayofanyia kazi sasa hivi: wanafunzi, wazazi, walimu, wafanyakazi na wasimamizi. Si wewe mwenyewe, si mtu ambaye akaunti yake imesimamishwa, na si watu wa shule nyingine.",
-  "No Message button? Your school may have chat turned off, or you're viewing the school read-only.": "Hakuna kitufe cha Ujumbe? Huenda shule yako imezima gumzo, au unaitazama shule kwa kusoma tu."
+  "No Message button? Your school may have chat turned off, or you're viewing the school read-only.": "Hakuna kitufe cha Ujumbe? Huenda shule yako imezima gumzo, au unaitazama shule kwa kusoma tu.",
+  "Who can change this": "Nani anaweza kubadilisha hili",
+  "Only the school owner, or an admin they allow, can change this. Other admins see it greyed out.": "Ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kubadilisha hili. Wasimamizi wengine wanaliona limefifia."
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { OwnerOnlyNote, useOwnerPowers } from "@/components/ownerPowers/ownerPowers";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -114,6 +115,7 @@ function Option({ icon: Icon, label, value, tone }: { icon: typeof CreditCard; l
 /** Accounting > Settings: card payments through the school's own Stripe account (optional). */
 export function CardPaymentsCard({ schoolId }: { schoolId: string }) {
   const stripe = useStripeStatus(schoolId);
+  const locked = useOwnerPowers(schoolId).locked("payouts");
   const [busy, setBusy] = useState(false);
   const state = cardState(stripe.data);
 
@@ -155,16 +157,17 @@ export function CardPaymentsCard({ schoolId }: { schoolId: string }) {
           </p>
         </div>
         {state === "connected" ? (
-          <Button size="sm" variant="outline" onClick={openDashboard} disabled={busy}>
+          <Button size="sm" variant="outline" onClick={openDashboard} disabled={busy || locked}>
             {busy ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5 mr-1.5" />}
             {t("accounting.payOptions.openDashboard")}
           </Button>
         ) : state !== "coming_soon" && stripe.data ? (
-          <Button size="sm" variant="outline" onClick={connect} disabled={busy || !schoolId}>
+          <Button size="sm" variant="outline" onClick={connect} disabled={busy || !schoolId || locked}>
             {busy ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5 mr-1.5" />}
             {state === "pending" ? t("accounting.payOptions.finishConnecting") : t("accounting.payOptions.connectStripe")}
           </Button>
         ) : null}
+        {locked && state !== "coming_soon" && <OwnerOnlyNote className="basis-full" />}
       </CardContent>
     </Card>
   );

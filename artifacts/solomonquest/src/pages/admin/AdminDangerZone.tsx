@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { OwnerOnlyNote, useOwnerPowers } from "@/components/ownerPowers/ownerPowers";
 import { Rich } from "@/components/accounting/Rich";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
@@ -326,6 +327,8 @@ export default function AdminDangerZone() {
   const { user } = useAuth();
   const { data: school, isLoading: schoolLoading } = useGetMySchool();
   const schoolId = school?.id as string | undefined;
+  // Asking for the school to be deleted is the owner's (or an admin they allow).
+  const deletionLocked = useOwnerPowers(schoolId).locked("deletion");
 
   // counts
   const [counts, setCounts] = useState<Counts>({ students: 0, teachers: 0, courses: 0 });
@@ -540,6 +543,7 @@ export default function AdminDangerZone() {
             </CardHeader>
 
             <CardContent className="space-y-5">
+              {deletionLocked && <OwnerOnlyNote />}
               {/* Warning */}
               <div className="flex items-start gap-3 p-3 rounded-lg bg-warning/10 border border-warning/30 text-warning text-sm">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -569,7 +573,7 @@ export default function AdminDangerZone() {
 
               <Button
                 variant="destructive"
-                disabled={!allClear}
+                disabled={!allClear || deletionLocked}
                 onClick={handleRequestDeletion}
                 className="w-full sm:w-auto"
               >

@@ -739,13 +739,5 @@
       "title": "Zelle payment back under review: {{amount}}",
       "body": "{{school}} moved your Zelle payment of {{amount}} (memo {{memo}}) back to \"waiting for the school to confirm\". Reason: {{reason}} You don't need to send it again."
     }
-  },
-  "owner_powers": {
-    "refused": "Only the school owner, or an admin they allow, can change this.",
-    "grant_owner_only": "Only the school's owner can allow or withdraw this.",
-    "grant_self": "You can't allow this to yourself.",
-    "grant_owner_target": "The school's owner already has this.",
-    "grant_not_admin": "This person is not an active admin of this school.",
-    "grant_no_owner": "This school has no owner yet, so nobody can be allowed this."
   }
 }

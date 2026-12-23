@@ -2724,5 +2724,7 @@
   "Chat opens on your one-to-one conversation with them. If you have written to each other before, it's the same conversation, never a second one.": "La Discussion s'ouvre sur votre conversation privée avec cette personne. Si vous vous êtes déjà écrit, c'est la même conversation, jamais une deuxième.",
   "Who you can message": "À qui pouvez-vous écrire",
   "Anyone who is a member of the school you're working in right now: students, parents, teachers, staff and admins. Not yourself, not someone whose account is suspended, and not people of another school.": "À tout membre de l'école dans laquelle vous travaillez en ce moment : élèves, parents, enseignants, personnel et administrateurs. Pas à vous-même, pas à une personne dont le compte est suspendu, ni aux personnes d'une autre école.",
-  "No Message button? Your school may have chat turned off, or you're viewing the school read-only.": "Pas de bouton Écrire ? Votre école a peut-être désactivé la Discussion, ou vous consultez l'école en lecture seule."
+  "No Message button? Your school may have chat turned off, or you're viewing the school read-only.": "Pas de bouton Écrire ? Votre école a peut-être désactivé la Discussion, ou vous consultez l'école en lecture seule.",
+  "Who can change this": "Qui peut modifier ceci",
+  "Only the school owner, or an admin they allow, can change this. Other admins see it greyed out.": "Seul le propriétaire de l'école, ou un administrateur qu'il autorise, peut modifier ceci. Les autres administrateurs le voient grisé."
 }

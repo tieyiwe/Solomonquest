@@ -89,7 +89,7 @@ export async function requireOwnerPower(req: AuthenticatedRequest, res: Response
     return false;
   }
   if (ok) return true;
-  res.status(403).json({ error: msg("owner_powers.refused"), code: OWNER_POWER_CODE, power });
+  res.status(403).json({ error: "Only the school owner, or an admin they allow, can change this.", code: OWNER_POWER_CODE, power });
   return false;
 }
 
