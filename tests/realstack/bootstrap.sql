@@ -99,6 +99,7 @@ create table if not exists realtime.messages (
 alter table realtime.messages enable row level security;
 create or replace function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '')::text $$;
 grant select, insert on realtime.messages to authenticated;
+grant usage on all sequences in schema realtime to authenticated;
 do $$ begin
   if not exists (select 1 from pg_publication where pubname='supabase_realtime') then create publication supabase_realtime; end if;
 end $$;

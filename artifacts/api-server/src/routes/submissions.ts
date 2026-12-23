@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { courseHere } from "../lib/courseAccess";
 import { gradeSubmission } from "../lib/gradingEngine";
 import { scanFile } from "../lib/fileScan";
 import { lockedItemError } from "../lib/courseProgress";
@@ -107,6 +108,13 @@ async function assertStudentCanSubmit(
     .single();
 
   if (!assignment) return { ok: false, status: 404, error: "Assignment not found", code: "not_found" };
+  // Being enrolled is a tie to the course wherever the student is working:
+  // someone who studies in two schools could hand in the other school's
+  // assignment from here (its teacher and admins were told, under this
+  // school's name on the screen). Work is handed in from inside its school.
+  if (!(await courseHere(assignment.course_id as string, req))) {
+    return { ok: false, status: 404, error: "Assignment not found", code: "not_found" };
+  }
   if (!assignment.is_published) return { ok: false, status: 403, error: "This assignment is not yet published", code: "not_published" };
   // Start date (assignment-start-dates.sql): nothing can be handed in before it.
   if (isNotOpenYet(assignment)) {

@@ -484,11 +484,15 @@ bulkRoute("/bulk/courses/update", {
     if (hasPublish && typeof b.isPublished !== "boolean") return "isPublished must be true or false";
     if (hasTeacher) {
       if (typeof b.teacherId !== "string" || !ID_RX.test(b.teacherId)) return "teacherId is required";
-      // A teacher of THIS school by membership (like PATCH /courses/:id): read
-      // from the profile, a teacher working in another of their schools right
-      // now was "not found" here, and could only be assigned one course at a time.
-      const here = await schoolRoleOf(b.teacherId, req.schoolId!).catch(() => null);
-      if (here !== "teacher") return "Teacher not found in your school";
+      // A teacher of this school by membership: one working in another of
+      // their schools right now is still a teacher here.
+      let roleHere: string | null = null;
+      try {
+        roleHere = await schoolRoleOf(b.teacherId, req.schoolId);
+      } catch {
+        return "Could not check the teacher right now. Please try again.";
+      }
+      if (roleHere !== "teacher") return "Teacher not found in your school";
     }
     return null;
   },

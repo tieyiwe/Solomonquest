@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { linkWithSchool } from "../lib/notificationSchool";
 import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { logger } from "../lib/logger";
@@ -523,7 +524,10 @@ router.post("/accounting/reminders/send", requireAuth, async (req: Authenticated
  */
 async function canSeeEntry(req: AuthenticatedRequest, entry: LedgerRow): Promise<boolean> {
   if (canManageAccounting(req.userRole) && req.schoolId === entry.school_id) return true;
-  if (req.userId === entry.student_id) return true;
+  // The payer's own receipt, in the school it belongs to: someone who studies
+  // in two schools opened Alpha's receipt (its name, logo and balance) while
+  // working at Beta. The page offers the switch (GET /me/schools/locate).
+  if (req.userId === entry.student_id) return !req.schoolId || req.schoolId === entry.school_id;
   if (req.userRole === "parent" && req.userId && (await isParentOf(req.userId, entry.student_id))) {
     return (await parentBooksSchool(req.schoolId, entry.student_id)) === entry.school_id;
   }
@@ -564,14 +568,16 @@ router.post("/tuition/receipts/:entryId/email", requireAuth, async (req: Authent
     const school = await getSchoolPaymentInfo(entry.school_id);
     const receipt = await buildReceipt(entry, school.name);
     const recipients: { id: string; email: string; path: string }[] = [];
-    if (receipt.studentEmail) recipients.push({ id: entry.student_id, email: receipt.studentEmail, path: `/receipts/${entry.id}` });
+    // The link opens in this school (?school=): a recipient working in another of their schools is taken there first.
+    const receiptPath = linkWithSchool(`/receipts/${entry.id}`, entry.school_id) ?? `/receipts/${entry.id}`;
+    if (receipt.studentEmail) recipients.push({ id: entry.student_id, email: receipt.studentEmail, path: receiptPath });
     if (req.body?.includeParents === true) {
       const { data: links } = await supabaseAdmin.from("parent_student_links").select("parent_id").eq("student_id", entry.student_id);
       // Only parents at this school: a parent linked by another school isn't told this school's balance.
       const pids = await parentsForSchool((links ?? []).map((l) => l.parent_id as string), entry.student_id, entry.school_id);
       if (pids.length) {
         const { data: parents } = await supabaseAdmin.from("profiles").select("id, email").in("id", pids);
-        for (const p of parents ?? []) if (p.email) recipients.push({ id: p.id as string, email: p.email as string, path: `/receipts/${entry.id}` });
+        for (const p of parents ?? []) if (p.email) recipients.push({ id: p.id as string, email: p.email as string, path: receiptPath });
       }
     }
     if (!recipients.length) {

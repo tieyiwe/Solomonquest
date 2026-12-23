@@ -2,13 +2,14 @@ import { Router, type IRouter } from "express";
 import { randomBytes } from "crypto";
 import { resolveTxt } from "dns/promises";
 import { supabaseAdmin } from "../lib/supabase";
+import { insertAuditRow } from "../lib/auditLog";
 import { platformStaffWith } from "../lib/platformPermissions";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
 import { logPlatformAction } from "../lib/auditLog";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { schoolHeadcount, setMemberRole } from "../lib/memberships";
-import { callerHasSchoolRole, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { assertSameSchool, callerHasSchoolRole, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { notifyUsers } from "../lib/notifications";
@@ -779,6 +780,13 @@ router.post(
 
     const isCurrentOwner = school.owner_id === req.userId;
     const isSuperAdmin = req.userRole === "super_admin";
+    // Owning a school is a tie to it wherever the owner is working: the
+    // owner of Alpha and Beta, working at Beta, could hand Alpha to someone
+    // from there. A school is given away from inside it.
+    if (!isSuperAdmin && !assertSameSchool(req, id)) {
+      res.status(404).json({ error: "School not found" });
+      return;
+    }
     if (!isCurrentOwner && !isSuperAdmin) {
       res.status(403).json({ error: "Only the current owner or a super admin can transfer ownership" });
       return;
@@ -1017,12 +1025,13 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
   }
 
   // Audit log
-  await supabaseAdmin.from("platform_audit_log").insert({
+  await insertAuditRow({
     action: "deletion_requested",
     target_type: "school",
     target_id: id,
     target_name: school.name,
     performed_by: req.userId,
+    school_id: req.userRole === "super_admin" ? null : id,
   });
 
   // Notify super_admins

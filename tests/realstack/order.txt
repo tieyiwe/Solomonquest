@@ -79,4 +79,5 @@ chat-direct-channels.sql
 role-permission-rls.sql
 owner-powers.sql
 membership-lifecycle.sql
+audit-log-school.sql
 member-numbers.sql

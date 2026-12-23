@@ -3,7 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { checkNewVideoLink } from "../lib/videoLinks";
 import { logPlatformAction } from "../lib/auditLog";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { activeCourseIdsOf } from "../lib/courseAccess";
+import { activeCourseIdsOf, courseHere } from "../lib/courseAccess";
 import { roleFeatureAllowed } from "../lib/roleFeatures";
 import { gradeSubmission } from "../lib/gradingEngine";
 import {
@@ -702,6 +702,11 @@ router.get("/assignments/:id/watch-progress", requireAuth, async (req: Authentic
       .maybeSingle(),
     loadWatchAssignment(assignmentId),
   ]);
+  // In the school the student is working in (someone who studies in two schools).
+  if (!assignment || !(await courseHere(assignment.course_id as string, req))) {
+    res.status(404).json({ error: "Assignment not found" });
+    return;
+  }
   const trueDuration = assignment ? assignmentVideoDuration(assignment) : null;
   res.json({
     maxWatchedSeconds: Number(data?.max_watched_seconds ?? 0),
@@ -738,7 +743,8 @@ router.post("/assignments/:id/watch-progress", requireAuth, async (req: Authenti
   }
 
   const assignment = await loadWatchAssignment(assignmentId);
-  if (!assignment) {
+  // Watched from inside the assignment's school, like handing it in.
+  if (!assignment || !(await courseHere(assignment.course_id as string, req))) {
     res.status(404).json({ error: "Assignment not found" });
     return;
   }

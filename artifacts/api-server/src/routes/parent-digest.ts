@@ -2,7 +2,7 @@ import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
-import { memberIdsWithRole } from "../lib/memberships";
+import { memberIdsWithRole, memberProfiles } from "../lib/memberships";
 import { isSmtpConfigured, sendRenderedEmail } from "../lib/email";
 import { recipientLocale } from "../i18n";
 import {
@@ -137,19 +137,11 @@ router.put("/parent-digest/settings", requireAuth, async (req: AuthenticatedRequ
 router.get("/parent-digest/options", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const schoolId = adminSchool(req, res);
   if (!schoolId) return;
-  const [{ data: students }, { data: programs }, courses] = await Promise.all([
-    // The school's students by membership (a student working in another of
-    // their schools right now is still on this school's list).
-    (async () => {
-      const studentIds = (await memberIdsWithRole(schoolId, "student").catch(() => [] as string[])).slice(0, 2000);
-      const rows: { id: string; first_name: string | null; last_name: string | null }[] = [];
-      for (let i = 0; i < studentIds.length; i += 150) {
-        const { data } = await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", studentIds.slice(i, i + 150));
-        rows.push(...((data ?? []) as typeof rows));
-      }
-      rows.sort((x, y) => (x.first_name ?? "").localeCompare(y.first_name ?? ""));
-      return { data: rows };
-    })(),
+  const [students, { data: programs }, courses] = await Promise.all([
+    // By membership: a student working in another of their schools is still one here.
+    memberProfiles(schoolId, "student", "id, first_name, last_name")
+      .then((rows) => rows.sort((a, b) => String(a.first_name ?? "").localeCompare(String(b.first_name ?? ""))).slice(0, 2000))
+      .catch(() => [] as Record<string, unknown>[]),
     supabaseAdmin.from("programs").select("id, name").eq("school_id", schoolId).order("name"),
     schoolCourses(schoolId),
   ]);

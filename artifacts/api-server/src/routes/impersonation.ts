@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { insertAuditRow } from "../lib/auditLog";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { grantedPowers } from "../lib/ownerPowers";
@@ -196,13 +197,14 @@ router.post(
       return;
     }
 
-    await supabaseAdmin.from("platform_audit_log").insert({
+    await insertAuditRow({
       action: isAdmin ? "admin_impersonate_start" : "test_mode_switch_start",
       performed_by: req.userId,
       target_type: "user",
       target_id: userId,
       target_name: `${target.first_name ?? ""} ${target.last_name ?? ""}`.trim() || targetEmail,
       metadata: { targetRole },
+      school_id: req.userRole === "super_admin" ? null : (req.schoolId ?? null),
     });
 
     logger.info(

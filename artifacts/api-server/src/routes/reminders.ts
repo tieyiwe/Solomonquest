@@ -174,11 +174,13 @@ router.delete("/reminders/:id", requireAuth, async (req: AuthenticatedRequest, r
   // Check ownership
   const { data: existing } = await supabaseAdmin
     .from("reminders")
-    .select("created_by")
+    .select("created_by, school_id")
     .eq("id", id)
     .single();
 
-  if (!existing) {
+  // Their own reminder, in the school they are working in: someone who
+  // teaches in two schools could delete the other school's from here.
+  if (!existing || (req.userRole !== "super_admin" && existing.school_id !== req.schoolId)) {
     res.status(404).json({ error: "Reminder not found" });
     return;
   }

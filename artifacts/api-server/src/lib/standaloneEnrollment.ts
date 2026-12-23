@@ -1,3 +1,4 @@
+import { linkWithSchool } from "./notificationSchool";
 import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
@@ -763,7 +764,7 @@ async function sendEnrolledEmail(
       accountKind: link.kind,
       fallbackUrl: link.fallbackUrl,
       expiresInHours: link.expiresInHours,
-      tuitionUrl: hasCharges ? `${APP_URL}/dashboard/student/tuition` : null,
+      tuitionUrl: hasCharges ? `${APP_URL}${linkWithSchool("/dashboard/student/tuition", course.schoolId)}` : null,
       newAccount: accountCreated,
       locale,
     });

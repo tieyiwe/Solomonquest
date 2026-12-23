@@ -94,10 +94,16 @@ await check("F3 transcript share made by a school admin shows only that school's
   const v = await call("POST", "/transcripts/verify", null, { code: share.code });
   expect(v.status === 200 && /Biology/.test(v.text), "verify works " + show(v));
   expect(!/Beta Course|PRIORB/.test(v.text), "admin-made share leaks the other school's records: " + v.text.slice(0, 400));
-  // The student's own share still covers all of their schools.
+  // The student's own share is the school it was made in too: it goes out
+  // under that school's name and holds what their transcript page shows
+  // there. The other school's code is made after switching to it.
   const own = ok(await call("POST", "/transcripts/shares", "s1", { expiresInDays: 7 }), "own share", 201);
   const ov = await call("POST", "/transcripts/verify", null, { code: own.code });
-  expect(ov.status === 200 && /Beta Course/.test(ov.text) && /PRIORB/.test(ov.text) && /Biology/.test(ov.text), "student's own share covers both schools " + ov.text.slice(0, 300));
+  expect(ov.status === 200 && /Biology/.test(ov.text) && !/Beta Course|PRIORB/.test(ov.text), "student's own share made in Alpha shows Beta's records " + ov.text.slice(0, 300));
+  ok(await call("POST", "/me/active-school", "s1", { schoolId: "sB" }), "s1 switches to Beta");
+  const ownB = ok(await call("POST", "/transcripts/shares", "s1", { expiresInDays: 7 }), "own share in Beta", 201);
+  const ovB = await call("POST", "/transcripts/verify", null, { code: ownB.code });
+  expect(ovB.status === 200 && /Beta Course/.test(ovB.text) && /PRIORB/.test(ovB.text) && !/Biology/.test(ovB.text), "student's own share made in Beta " + ovB.text.slice(0, 300));
 });
 
 // ── F4 ───────────────────────────────────────────────────────────────────────
@@ -249,7 +255,11 @@ await check("F16 progress report (admin, parent) and parent overview show only t
   member("s1", "sB", "student");
   db.course_enrollments.push({ course_id: "cB", student_id: "s1", status: "active" });
   const aB = ok(await call("POST", "/courses/cB/assignments", "tB", { title: "SECRETB work", points: 10, isPublished: true }), "B assignment", 201);
+  // Work is handed in from inside its school: from Alpha the Beta assignment isn't there.
+  expect((await call("POST", `/assignments/${aB.id}/submissions`, "s1", { content: "x" })).status === 404, "Beta work handed in from Alpha");
+  ok(await call("POST", "/me/active-school", "s1", { schoolId: "sB" }), "s1 switches to Beta to hand in");
   const subB = ok(await call("POST", `/assignments/${aB.id}/submissions`, "s1", { content: "x" }), "B submit", 201);
+  ok(await call("POST", "/me/active-school", "s1", { schoolId: "sA" }), "s1 back to Alpha");
   sql(`update submissions set grade = 3, status = 'graded', graded_at = now(), feedback = 'SECRETB feedback' where id = '${subB.id}'`);
   const day = new Date().toISOString().slice(0, 10);
   sql(`insert into attendance (course_id, student_id, session_date, status) values ('${u("cB")}', '${u("s1")}', '${day}', 'absent')`);

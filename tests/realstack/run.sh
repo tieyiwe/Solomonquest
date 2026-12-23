@@ -17,7 +17,7 @@ export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postg
 export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-54721}
 export API_ROOT="$REPO/artifacts/api-server"
 POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
-ALL="rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation viewonly multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle"
+ALL="rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation viewonly multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle isolation isolation-writes isolation-db"
 SUITES=${*:-$ALL}
 mkdir -p logs out
 
@@ -83,6 +83,9 @@ for s in $SUITES; do
     public)        cmd=(timeout 600 node suites/public/run.mjs) ;;
     member-ids)    cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/member-ids/run.mjs) ;;
     lifecycle)     cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/lifecycle/run.mjs) ;;
+    isolation)        cmd=(env POST_SETTLE_MS=30 ISO_NAME=isolation timeout 3000 node suites/isolation/run.mjs) ;;
+    isolation-writes) cmd=(env POST_SETTLE_MS=30 ISO_NAME=isolation-writes ISO_MIN_ACCEPTED=130 timeout 3000 node suites/isolation/writes.mjs) ;;
+    isolation-db)     cmd=(env POST_SETTLE_MS=30 ISO_NAME=isolation-db timeout 900 node suites/isolation/db.mjs) ;;
     # Opt-in (not in ALL): needs Playwright and `pnpm run build` (tests/ui/run.mjs).
     ui)            cmd=(timeout 2400 node ../ui/run.mjs ${UI_FILTER:-}) ;;
     *) echo "unknown suite: $s (known: $ALL ui)"; failed=1; continue ;;

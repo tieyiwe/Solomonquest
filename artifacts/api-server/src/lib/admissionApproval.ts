@@ -1,3 +1,4 @@
+import { linkWithSchool } from "./notificationSchool";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
@@ -327,7 +328,8 @@ async function buildCongratsEmail(app: Record<string, unknown>, opts: { account?
       installmentCount: plan.allow_full_payment || !plan.allow_installments ? 1 : plan.installment_count,
       flexible: isFlexiblePlan(plan),
       pricingNote: ((plan as unknown as Record<string, unknown>).pricing_note as string | null) ?? null,
-      url: `${APP_URL}/dashboard/student/tuition`,
+      // Opens in this school (?school=): an applicant who already works in another school lands on the right balance.
+      url: `${APP_URL}${linkWithSchool("/dashboard/student/tuition", schoolId)}`,
     };
   }
 

@@ -70,6 +70,10 @@ jobs:
             suites: multi-owner viewonly notifications
           - name: enrollment
             suites: standalone money settings-grading member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle
+          - name: isolation
+            suites: isolation isolation-db
+          - name: isolation-writes
+            suites: isolation-writes
     services:
       postgres:
         image: postgres:16

@@ -6,9 +6,17 @@ import { sendBroadcastEmail } from "../lib/email";
 import { recipientLocales } from "../i18n";
 import { schoolMemberIds } from "../lib/notifications";
 import { isFeatureEnabled } from "../lib/featureFlags";
-import { callerMayUse, featureOffBody, type RoleFeature } from "../lib/roleFeatures";
+import { featureOffBody, roleFeatureAllowed, type RoleFeature } from "../lib/roleFeatures";
 import { logUsageEvent } from "../lib/usageTracking";
 import type Anthropic from "@anthropic-ai/sdk";
+
+/** The Role Permissions switch each of the assistant's actions falls under. */
+const TOOL_FEATURES: Record<string, RoleFeature> = {
+  create_reminder: "reminders",
+  create_announcement: "announcements",
+  post_forum_note: "forum",
+  send_broadcast: "messages",
+};
 
 const router: IRouter = Router();
 
@@ -570,17 +578,27 @@ router.post(
         return;
       }
 
+      // The assistant acts for the person asking, under the same Role
+      // Permissions switches as the pages: a teacher whose school turned
+      // announcements (or reminders, or the forum) off for teachers could
+      // still post one by asking the assistant.
+      const toolFeature = TOOL_FEATURES[tool];
+      if (toolFeature) {
+        let allowed: boolean;
+        try {
+          allowed = await roleFeatureAllowed(schoolId, userRole, toolFeature);
+        } catch {
+          res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+          return;
+        }
+        if (!allowed) {
+          res.status(403).json(featureOffBody(toolFeature));
+          return;
+        }
+      }
+
       let summary = "";
       let result: unknown = null;
-
-      // An action creates something of another feature: the school's Role
-      // Permissions switch for THAT feature applies too (the assistant was a
-      // way round "Announcements off for teachers").
-      const actionFeature = ({ create_reminder: "reminders", create_announcement: "announcements", post_forum_note: "forum" } as Record<string, RoleFeature>)[tool];
-      if (actionFeature && !(await callerMayUse(req, actionFeature))) {
-        res.status(403).json(featureOffBody(actionFeature));
-        return;
-      }
 
       if (tool === "create_reminder") {
         const { message, target_role, send_at, course_id } = input as {

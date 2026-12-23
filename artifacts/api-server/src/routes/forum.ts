@@ -1034,10 +1034,18 @@ router.get(
   async (req: AuthenticatedRequest, res): Promise<void> => {
     const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
 
+    // The school's people by membership, with their role HERE: a member
+    // working in another of their schools right now can still be mentioned
+    // (they are told, lib/notifications.ts), and nobody shows up with the
+    // role they have somewhere else.
+    if (!req.schoolId) {
+      res.json([]);
+      return;
+    }
     let query = supabaseAdmin
       .from("profiles")
-      .select("id, first_name, last_name, role")
-      .eq("school_id", req.schoolId ?? "")
+      .select("id, first_name, last_name, school_memberships!inner(role, school_id)")
+      .eq("school_memberships.school_id", req.schoolId)
       .neq("id", req.userId ?? "")
       .limit(20);
 
@@ -1059,12 +1067,15 @@ router.get(
     }
 
     res.json(
-      (data ?? []).map((p) => ({
-        id: p.id,
-        firstName: p.first_name,
-        lastName: p.last_name,
-        role: p.role,
-      }))
+      ((data ?? []) as unknown as Record<string, unknown>[]).map((p) => {
+        const m = p.school_memberships as { role?: string } | { role?: string }[] | null;
+        return {
+          id: p.id,
+          firstName: p.first_name,
+          lastName: p.last_name,
+          role: (Array.isArray(m) ? m[0]?.role : m?.role) ?? null,
+        };
+      })
     );
   }
 );

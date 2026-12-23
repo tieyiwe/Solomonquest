@@ -301,11 +301,11 @@ router.post("/certificates/issue", requireAuth, async (req: AuthenticatedRequest
 
 router.get("/certificates/mine", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   try {
-    const { data, error } = await supabaseAdmin
-      .from("certificates")
-      .select("*")
-      .eq("student_id", req.userId ?? "")
-      .order("issued_at", { ascending: false });
+    // The school the person is working in: someone who studies in two
+    // schools sees each school's certificates under that school's name.
+    let query = supabaseAdmin.from("certificates").select("*").eq("student_id", req.userId ?? "");
+    if (req.schoolId) query = query.eq("school_id", req.schoolId);
+    const { data, error } = await query.order("issued_at", { ascending: false });
     if (error) { res.status(500).json({ error: error.message }); return; }
     res.json((data ?? []).map(mapCertificate));
   } catch (err: any) {
@@ -379,10 +379,14 @@ router.get("/certificates/:id", requireAuth, async (req: AuthenticatedRequest, r
   try {
     const { data } = await supabaseAdmin.from("certificates").select("*").eq("id", id).maybeSingle();
     if (!data) { res.status(404).json({ error: "Certificate not found" }); return; }
-    const isOwner = data.student_id === req.userId;
+    // Being the student, or the student's parent, is a tie to the person:
+    // the certificate must also be one of the school they are working in
+    // (an account with no school keeps its own).
+    const here = !req.schoolId || req.schoolId === data.school_id;
+    const isOwner = here && data.student_id === req.userId;
     const isSchoolAdmin = req.userRole === "admin" && req.schoolId === data.school_id;
     let isParent = false;
-    if (!isOwner && !isSchoolAdmin && req.userRole === "parent") {
+    if (here && !isOwner && !isSchoolAdmin && req.userRole === "parent") {
       const { data: link } = await supabaseAdmin
         .from("parent_student_links")
         .select("student_id")

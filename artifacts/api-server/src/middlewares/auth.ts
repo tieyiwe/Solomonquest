@@ -76,8 +76,8 @@ async function applyViewSession(
  * trusted, letting a user of a suspended school back in for 30 seconds at a
  * time by first hitting a public route.
  */
-async function loadAuthProfile(userId: string): Promise<CachedProfile | null> {
-  const cached = getCachedProfile(userId);
+async function loadAuthProfile(userId: string, fresh = false): Promise<CachedProfile | null> {
+  const cached = fresh ? null : getCachedProfile(userId);
   if (cached) return cached;
 
   let { data: profile, error } = await supabaseAdmin
@@ -158,9 +158,26 @@ async function authenticate(
       return;
     }
 
+    // The profile cache lives in this process only, and the app runs as
+    // several (autoscale): a school switch, a removal or a suspension done
+    // through another instance isn't known here for up to 30 seconds. So a
+    // request that CHANGES something always reads the account afresh (a
+    // write never lands in the school the person just left, and someone just
+    // removed or suspended can't change anything), and so does a request
+    // whose tab names another school than the cached one (below). Plain
+    // reads keep the cache.
+    const isWrite = req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
+    let fromCache = !isWrite && getCachedProfile(verified.id) !== null;
     let cached: CachedProfile | null;
     try {
-      cached = await loadAuthProfile(verified.id);
+      cached = await loadAuthProfile(verified.id, isWrite);
+      // The tab says it shows another school than the one cached here: it may
+      // be right (the switch went through another instance). Ask the database
+      // before refusing, or before answering with the previous school's data.
+      if (fromCache && !allowSuspendedSchool && viewTokenOf(req) === null && staleSchoolRefusal(req, cached?.schoolId ?? null)) {
+        cached = await loadAuthProfile(verified.id, true);
+        fromCache = false;
+      }
     } catch (err) {
       // Log the real cause (e.g. a database/PostgREST error) so a login
       // lockout shows up in the deployment logs instead of a silent 503.

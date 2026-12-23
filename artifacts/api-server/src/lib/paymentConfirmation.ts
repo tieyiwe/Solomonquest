@@ -4,6 +4,7 @@ import { isSmtpConfigured, sendEmailStrict } from "./email";
 import { getSchoolPaymentInfo, type LedgerRow } from "./tuitionLedger";
 import { buildReceipt } from "./tuitionBalances";
 import { receiptEmailHtml } from "./tuitionEmails";
+import { linkWithSchool } from "./notificationSchool";
 import { formatMoneyL, recipientLocale, t } from "../i18n";
 
 /**
@@ -56,7 +57,8 @@ export async function sendPaymentConfirmation(entry: LedgerRow): Promise<void> {
       await sendEmailStrict(
         receipt.studentEmail,
         subject,
-        receiptEmailHtml(receipt, { name: school.name, logoUrl: school.logoUrl }, path, locale)
+        // Opens in the school that issued it (?school=), like the bell's link.
+        receiptEmailHtml(receipt, { name: school.name, logoUrl: school.logoUrl }, linkWithSchool(path, entry.school_id) ?? path, locale)
       );
     }
   } catch (err) {
