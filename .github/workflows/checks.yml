@@ -50,6 +50,8 @@ jobs:
           (cd artifacts/solomonquest && node scripts/i18n-check.mjs && node scripts/help-i18n-check.mjs && node scripts/video-url-check.mjs && node scripts/phone-password-check.mjs)
       - name: Every migration object is checked by verify-migrations.sql
         run: node scripts/verify-coverage-check.mjs
+      - name: The deepsweep's memory is sound and no lesson was lost
+        run: node scripts/sweep-map.mjs --check
       - name: Tenant check (a person's school comes from memberships, not the profile row)
         run: node artifacts/api-server/scripts/tenant-check.mjs
       - name: No unused API routes

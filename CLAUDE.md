@@ -13,6 +13,7 @@ SolomonQuest is a multi-school LMS: pnpm monorepo, `artifacts/api-server` (Expre
 - **Deep sweeps run on Fable (owner's choice).** Every helper agent started for a deepsweep uses the `fable` model (Agent tool `model: "fable"`), and the sweep holds nothing back: these are real schools and real people.
 - **"run deepsweep" (rule 1).** When the owner asks for a deep sweep in any wording or spelling ("run deepsweep", "deepsweep", "deep sweep", "do a deepsweep", "di a deepsweep", `/deepsweep`), optionally followed by an area, follow `.claude/skills/deepsweep/SKILL.md` completely. Save the report in `docs/sweeps/<date>.md`.
 - **The sweep checklist grows itself (rule 2).** Whenever you find a bug the deepsweep checklist doesn't already cover, whether during a sweep or while doing something unrelated (a feature, a fix, a deploy), add the kind of bug to the "Lessons learned" list in `.claude/skills/deepsweep/SKILL.md`, in the same commit as the fix. You don't need to ask.
+- **Every deepsweep improves deepsweep (rule 4).** Each sweep also looks outside its checklist (never-swept files, untried angles, blind reviewers), hunts the relatives of every new kind of bug, and updates its own method, lessons and `docs/sweeps/ledger.json` (`node scripts/sweep-map.mjs`). It may add and sharpen, never weaken: see section 8 of the skill. After adding a lesson, run `node scripts/sweep-map.mjs sync`.
 - **Suggest a deepsweep when one is due (rule 3).** After finishing a complex feature, several features in one go, or anything that touches who can see or change what (roles, memberships, payments, deletion, admissions, new routes or tables), offer the owner a deepsweep of the affected areas if they haven't asked for one. Say "Want me to run deepsweep on <areas>?" in the final message and name the areas. Don't start it without their yes.
 
 ## Security rules (learned from the release-candidate audit)
@@ -37,6 +38,6 @@ SolomonQuest is a multi-school LMS: pnpm monorepo, `artifacts/api-server` (Expre
 - `npx tsc -b lib/api-client-react lib/api-zod`, then `node scripts/typecheck-baseline.mjs` (no new errors vs. the baseline: api-server 11, solomonquest 25; lower it when a count drops).
 - `pnpm run build`.
 - `node scripts/i18n-check.mjs` in both artifacts, `scripts/help-i18n-check.mjs`, `scripts/video-url-check.mjs` and `scripts/phone-password-check.mjs` (solomonquest), `scripts/sop-check.mjs` (api-server).
-- `node scripts/verify-coverage-check.mjs`, `node artifacts/api-server/scripts/tenant-check.mjs`, `node artifacts/api-server/scripts/unused-routes-check.mjs`.
+- `node scripts/verify-coverage-check.mjs`, `node scripts/sweep-map.mjs --check`, `node artifacts/api-server/scripts/tenant-check.mjs`, `node artifacts/api-server/scripts/unused-routes-check.mjs`.
 - `pnpm test:security` (real Postgres + PostgREST; see `tests/README.md`).
 - All user-facing strings in en, pt, fr, es and sw.
