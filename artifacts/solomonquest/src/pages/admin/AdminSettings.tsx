@@ -31,6 +31,7 @@ import {
   ChevronDown,
   Save,
   Info,
+  Paintbrush,
   BookCheck,
   User,
   ArrowLeft,
@@ -43,7 +44,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Link, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { TransferCodeCard } from "@/components/ownership/TransferCodeCard";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -752,6 +753,10 @@ function SchoolSettingsTab() {
               onChange={(e) => set("logoUrl", e.target.value)}
               placeholder="https://example.com/logo.png"
             />
+            <Link href="/dashboard/admin/branding" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-gold-ink underline-offset-4 hover:underline" data-testid="settings-branding-link">
+              <Paintbrush className="h-4 w-4" aria-hidden="true" />
+              {t("admin.settings.brandingLink")}
+            </Link>
             {form.logoUrl && (
               <div className="mt-2 flex items-center gap-3">
                 <img
@@ -1082,9 +1087,11 @@ const SETTINGS_TABS = ["permissions", "form", "school", "reminders", "agent"];
 export default function AdminSettings() {
   const { data: school } = useGetMySchool();
   const schoolId = school?.id;
-  // ?tab=school opens a tab directly (links from the transfer notices and SOPs).
+  const [, setLocation] = useLocation();
+  // ?tab=school opens a tab directly (links from the transfer notices and SOPs),
+  // and the open tab stays in the address: Back from Branding returns to it.
   const wantedTab = new URLSearchParams(useSearch()).get("tab");
-  const initialTab = wantedTab && SETTINGS_TABS.includes(wantedTab) ? wantedTab : "permissions";
+  const tab = wantedTab && SETTINGS_TABS.includes(wantedTab) ? wantedTab : "permissions";
 
   return (
     <AdminLayout>
@@ -1097,12 +1104,18 @@ export default function AdminSettings() {
           </p>
         </div>
 
-        <Tabs defaultValue={initialTab}>
-          <TabsList className="w-full justify-start overflow-x-auto no-scrollbar border-b rounded-none bg-transparent p-0 h-auto gap-0">
+        {/* Manual: Branding is a page of its own, so moving along the tabs with the arrow keys must not open it. */}
+        <Tabs
+          value={tab}
+          activationMode="manual"
+          onValueChange={(v) => (v === "branding" ? setLocation("/dashboard/admin/branding") : setLocation(`/dashboard/admin/settings?tab=${v}`, { replace: true }))}
+        >
+          <TabsList className="w-full justify-start overflow-x-auto md:flex-wrap no-scrollbar border-b rounded-none bg-transparent p-0 h-auto gap-0">
             {[
               { value: "permissions", label: t("admin.settings.tabPermissions"), icon: Shield },
               { value: "form", label: t("admin.settings.tabForm"), icon: FileText },
               { value: "school", label: t("admin.settings.tabSchool"), icon: Building2 },
+              { value: "branding", label: t("nav.branding"), icon: Paintbrush },
               { value: "reminders", label: t("admin.settings.tabReminders"), icon: Bell },
               { value: "agent", label: t("admin.settings.aiAssistant"), icon: Sparkles },
             ].map((tab) => {

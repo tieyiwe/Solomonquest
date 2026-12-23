@@ -125,8 +125,8 @@ async function newContext(dev, { lang = "en", sw = "block", dismissInstall = tru
         if (headers.origin) headers.origin = (process.env.ALLOWED_ORIGINS ?? "http://localhost:3000").split(",")[0].trim();
         const resp = await route.fetch({ url: API + url.pathname + url.search, headers });
         if (resp.status() >= 500) c.__problems.push(`api ${resp.status()} ${req.method()} ${url.pathname}`);
-        return route.fulfill({ response: resp });
-      } catch { return route.abort(); }
+        return await route.fulfill({ response: resp }); // awaited: the page may close meanwhile
+      } catch { return route.abort().catch(() => {}); }
     }
     if (url.host === `127.0.0.1:${port}`) return route.continue();
     if (/\.supabase\.co$/.test(url.hostname)) {

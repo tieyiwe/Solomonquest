@@ -1104,6 +1104,45 @@ export async function journeys(env) {
     }
   });
 
+  await jcheck("Settings: Branding is the menu item right after School settings (and linked beside the logo), opens the Branding page, and Back returns to the same tab; arrow keys don't open it; every tab can be reached", async () => {
+    for (const [dev, lang] of [["iPhone SE", "fr"], ["iPhone 13", "en"], ["Desktop", "fr"], ["Desktop", "sw"]]) {
+      const { c, page } = await open("own", "/dashboard/admin/settings?tab=school", { dev, lang });
+      const tabs = page.getByRole("tab");
+      await tabs.nth(5).waitFor({ timeout: 15000 });
+      const names = await tabs.allInnerTexts();
+      expect(names.length === 6 && (await tabs.nth(2).getAttribute("aria-selected")) === "true", `${dev}: tabs ${names.join(" | ")}`);
+      if (lang === "en") expect(names[3].trim() === "Branding", `after School settings comes "${names[3]}"`);
+      await tabs.nth(2).focus();
+      await page.keyboard.press("ArrowRight");
+      await settle(page, 400);
+      expect(new URL(page.url()).pathname === "/dashboard/admin/settings", `${dev}: the arrow key opened Branding`);
+// Every tab is really there to click: on a wide screen a wrapped second row was cut off (the row's fixed height).
+      const cut = () => page.evaluate((phone) => [...document.querySelectorAll("[role=tab]")].filter((el) => {
+        if (phone) el.scrollIntoView({ block: "center", inline: "center" });
+        const r = el.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2), l = el.closest("[role=tablist]").getBoundingClientRect();
+        return !el.contains(at) || r.bottom > l.bottom + 1 || r.top < l.top - 1;
+      }).map((el) => el.innerText), isPhone(dev));
+      expect(!(await cut()).length, `${dev} ${lang}: tabs cut off on Settings: ${await cut()}`);
+      await auditPage(page, c, `settings tabs (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await page.screenshot({ path: path.join(SHOTS, `settings-branding-${dev.replace(/\W+/g, "")}-${lang}.png`) });
+      for (const open of [() => tabs.nth(3).click(), () => page.getByTestId("settings-branding-link").click()]) {
+        await open();
+        await page.waitForFunction(() => location.pathname === "/dashboard/admin/branding", null, { timeout: 10000 });
+        await tabs.nth(5).waitFor({ timeout: 15000 });
+        await settle(page, 600);
+        expect(!(await cut()).length, `${dev} ${lang}: tabs cut off on Branding: ${await cut()}`);
+        if (!isPhone(dev)) await page.screenshot({ path: path.join(SHOTS, `branding-tabs-${lang}.png`) });
+        await page.goBack();
+        await page.getByTestId("settings-branding-link").waitFor({ timeout: 10000 }).catch(() => { throw new Error(`${dev}: Back from Branding isn't the School settings tab (${page.url()})`); });
+      }
+      for (const i of [0, 1, 4, 5]) {
+        await tabs.nth(i).click();
+        await page.waitForFunction((i) => document.querySelectorAll("[role=tab]")[i]?.getAttribute("aria-selected") === "true", i, { timeout: 5000 });
+      }
+      await c.close();
+    }
+  });
+
   await jcheck("no school yet: instead of an empty dashboard, Join a school and Create a school lead somewhere; a request being reviewed and applications are shown; someone removed from their school gets the same page; members and parents keep their dashboards", async () => {
     const at = (page) => new URL(page.url()).pathname;
     for (const [dev, lang] of [["iPhone SE", "fr"], ["iPhone 13", "en"], ["iPhone SE", "sw"], ["iPhone SE", "pt"], ["Desktop", "es"]]) {
