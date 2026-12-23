@@ -16,9 +16,34 @@ function toDate(d: DateIn): Date | null {
 
 const DF_LOCALES: Record<string, DfLocale> = { en: enUS, pt: ptBR, fr, es };
 
-/** date-fns locale for the current language (Swahili falls back to English month names). */
+/**
+ * date-fns ships no Swahili, and falling back to English put "23 Dec 2026"
+ * beside "23 Des 2026" on the same page. For a language without a date-fns
+ * locale, month and weekday names come from Intl, the rest from English.
+ */
+const intlLocales = new Map<string, DfLocale>();
+function intlBackedLocale(tag: string): DfLocale {
+  const cached = intlLocales.get(tag);
+  if (cached) return cached;
+  const width = (w: unknown): "long" | "short" | "narrow" => (w === "wide" ? "long" : w === "narrow" ? "narrow" : "short");
+  const name = (opts: Intl.DateTimeFormatOptions, date: Date) => new Intl.DateTimeFormat(tag, { ...opts, timeZone: "UTC" }).format(date);
+  const made: DfLocale = {
+    ...enUS,
+    code: tag,
+    localize: {
+      ...enUS.localize,
+      month: ((n: number, o?: { width?: string }) => name({ month: width(o?.width) }, new Date(Date.UTC(2024, n, 15)))) as DfLocale["localize"]["month"],
+      // 2024-09-01 was a Sunday (date-fns counts days from Sunday = 0).
+      day: ((n: number, o?: { width?: string }) => name({ weekday: width(o?.width) }, new Date(Date.UTC(2024, 8, 1 + n)))) as DfLocale["localize"]["day"],
+    },
+  };
+  intlLocales.set(tag, made);
+  return made;
+}
+
+/** date-fns locale for the current language. */
 export function dateFnsLocale(): DfLocale {
-  return DF_LOCALES[getLocale()] ?? enUS;
+  return DF_LOCALES[getLocale()] ?? intlBackedLocale(bcp47());
 }
 
 /** date-fns `format` with the current language. Prefer the named helpers below where they fit. */

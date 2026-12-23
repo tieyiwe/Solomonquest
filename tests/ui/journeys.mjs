@@ -13,6 +13,7 @@
 // checked for anything of a school other than the one its header names.
 import path from "node:path";
 import crypto from "node:crypto";
+import { stripe, stripeOn, stripeOff, paid } from "./stripe-standin.mjs";
 
 const PASSWORD = "Str0ng!Passw0rd#1";
 const NAMES = { sA: "Alpha", sB: "Beta", sC: "Gamma" };
@@ -782,5 +783,151 @@ export async function journeys(env) {
     await settle(lp, 1200);
     await onlyThisSchool(lp, "sA", "after signing in with the new password");
     await lc.close();
+  });
+
+  // ── 7. Creating a school: the form with its email code, approval, the first dashboard; the "Confirm your email" banner ──
+  await jcheck("creating a school: an account with no school sends the request with the emailed code on a phone, a super admin approves, the new owner's dashboard is the new school's and asks for no second code; an existing owner's \"Confirm your email\" banner goes away for good once confirmed", async () => {
+    const orla = u("orphan");
+    {
+      const { c, page } = await open("orphan", "/onboarding/setup", { dev: "iPhone SE", lang: "sw" });
+      await page.locator("form input").first().waitFor({ timeout: 15000 });
+      await auditPage(page, c, "create your school (sw, 320px)", { phone: true });
+      await c.close();
+    }
+    const { c, page, failed } = await open("orphan", "/onboarding/setup", { dev: "iPhone 13" });
+    await page.locator('input[placeholder="Jane Doe"]').fill("Orla Noschool");
+    await page.locator('input[placeholder="e.g. Solomon Academy"]').fill("QX_N_Newschool Academy");
+    await page.getByText(/qx-n-newschool-academy is available/).first().waitFor({ timeout: 10000 });
+    await tap(page.getByRole("button", { name: /send request/i }), "Send request");
+    await page.getByTestId("setup-code-step").waitFor({ timeout: 10000 });
+    await settle(page, 400);
+    await auditPage(page, c, "create your school, code step", { phone: true });
+    const code = (ctx.emails.filter((e) => e.to === "orphan@x.test").at(-1)?.subject.match(/\b\d{6}\b/) ?? [])[0];
+    expect(!!code, "no code was emailed for the school request");
+    expect(sql("select count(*) from school_creation_requests").trim() === "0", "a request was filed before the email was confirmed");
+    await page.locator("#setup-code").fill(code === "000000" ? "111111" : "000000");
+    await tap(page.getByTestId("setup-code-confirm"), "Confirm (wrong code)");
+    await page.getByTestId("setup-code-error").waitFor({ timeout: 10000 });
+    expect(sql("select count(*) from school_creation_requests").trim() === "0", "a wrong code filed the request");
+    failed.length = 0; c.__problems.length = 0;
+    await page.locator("#setup-code").fill(code);
+    await tap(page.getByTestId("setup-code-confirm"), "Confirm and send request");
+    await page.getByText(/reviewing your school/i).first().waitFor({ timeout: 15000 });
+    await auditPage(page, c, "request received", { phone: true });
+    expect(sql(`select status || '|' || requested_slug || '|' || (email_verified_at is not null)::text from school_creation_requests where requester_id = '${orla}'`).trim() === "pending|qx-n-newschool-academy|true", "the request isn't pending with a confirmed email");
+    expect(ctx.emails.some((e) => e.to === "super@x.test"), "the platform team wasn't told about the request");
+    // The super admin approves from the console.
+    {
+      const s2 = await open("superP", "/super_admin?section=school-requests", { dev: "Desktop" });
+      await tap(s2.page.getByRole("button", { name: /^approve$/i }).first(), "Approve");
+      await tap(s2.page.locator("[role=dialog] button, [role=alertdialog] button").filter({ hasText: /approve/i }).last(), "Approve & Create School");
+      for (let i = 0; i < 60 && sql(`select count(*) from schools where slug = 'qx-n-newschool-academy'`).trim() !== "1"; i++) await s2.page.waitForTimeout(200);
+      await settle(s2.page, 800);
+      await auditPage(s2.page, s2.c, "console after approving", { phone: false });
+      expect(s2.failed.length === 0, `approving the school: ${s2.failed.join(", ")}`);
+      await s2.c.close();
+    }
+    const school = sql(`select id from schools where slug = 'qx-n-newschool-academy'`).trim();
+    expect(sql(`select string_agg(school_id::text || ':' || role, ',') from school_memberships where user_id = '${orla}'`).trim() === `${school}:admin` && sql(`select owner_id from schools where id = '${school}'`).trim() === orla, "the requester isn't the new school's owner and admin (only)");
+    expect(ctx.emails.some((e) => e.to === "orphan@x.test" && /approved/i.test(e.subject)), "the requester wasn't told the school was approved");
+    // The page they were left on says so, and the dashboard is the new school's.
+    await page.reload({ waitUntil: "load" });
+    await page.getByText(/your school is ready/i).first().waitFor({ timeout: 15000 });
+    await tap(page.getByRole("link", { name: /set up your school/i }).or(page.getByRole("button", { name: /set up your school/i })).first(), "Set up your school");
+    await page.waitForFunction(() => location.pathname.startsWith("/dashboard/admin"), null, { timeout: 20000 });
+    await settle(page, 1500);
+    expect((await headerSchool(page)) === "QX_N_Newschool Academy" && (await marksOnScreen(page)) === "", `the new owner's dashboard: header "${await headerSchool(page)}", other schools' content "${await marksOnScreen(page)}"`);
+    expect((await page.locator("#email-verify-input").count()) === 0, "the new owner, who confirmed their email to send the request, is asked to confirm it again");
+    await auditPage(page, c, "the new owner's dashboard", { phone: true });
+    await shot(page, "new-school-dashboard");
+    expect(failed.filter((f) => !/schools\/locate/.test(f)).length === 0, `creating a school: ${failed.join(", ")}`);
+    await c.close();
+    // An owner who never confirmed: the banner, the code, gone for good.
+    await activate("own", "sB");
+    {
+      const o = await open("own", "/dashboard/admin", { dev: "iPhone 13", lang: "fr" });
+      await o.page.locator("#email-verify-input").waitFor({ timeout: 15000 });
+      await auditPage(o.page, o.c, "Confirm your email banner (fr)", { phone: true });
+      const mine = (ctx.emails.filter((e) => e.to === "own@x.test").at(-1)?.subject.match(/\b\d{6}\b/) ?? [])[0];
+      expect(!!mine, "the banner says a code was sent, but none was emailed");
+      await o.page.locator("#email-verify-input").fill(mine);
+      await tap(o.page.getByTestId("email-verify-banner").locator('[data-testid$="-confirm"]').first(), "Confirm");
+      for (let i = 0; i < 60 && sql(`select (email_verified_at is not null)::text from profiles where id = '${u("own")}'`).trim() !== "true"; i++) await o.page.waitForTimeout(200);
+      expect(sql(`select (email_verified_at is not null)::text from profiles where id = '${u("own")}'`).trim() === "true", `the code from the email didn't confirm the address ("${await toasts(o.page)}")`);
+      await o.page.locator("#email-verify-input").waitFor({ state: "detached", timeout: 10000 }).catch(() => { throw new Error("the banner stays after the email was confirmed"); });
+      await switchFromMore(o.page, "sA");
+      await o.page.reload({ waitUntil: "load" });
+      await settle(o.page, 1500);
+      expect((await o.page.locator("#email-verify-input").count()) === 0, "the banner is back in the owner's other school");
+      await o.c.close();
+    }
+  });
+
+  // ── 9. Tuition: the pay screens, with a stand-in for Stripe ──
+  await jcheck("tuition pay screens: card payment only where the school has it (Alpha yes, Beta no); the student pays on a phone through Stripe's page for Alpha's account and comes back to a paid balance; a cancelled payment says so and changes nothing; the parent sees the same balance", async () => {
+    const owed = (student) => sql(`select coalesce(sum(amount_cents), 0) from tuition_ledger_entries where student_id = '${u(student)}' and kind = 'payment'`).trim();
+    const text = (page) => page.evaluate(() => document.body.innerText.replace(/\s+/g, " "));
+    await stripeOn();
+    try {
+      // Each student's plan has its one instalment, as a plan made in the app does.
+      sql(`update schools set stripe_connect_account_id = 'acct_alpha', stripe_connect_charges_enabled = true where id = '${u("sA")}';
+           insert into tuition_installments (payment_id, installment_number, amount_cents, due_date) values ('${u("tp_sA")}', 1, 5000, '2031-12-05'), ('${u("tp_sB")}', 1, 5000, '2031-12-05')`);
+      // Beta has no card payments: its student is told to pay the school, and has no Pay button.
+      {
+        const { c, page } = await open("sB1", "/dashboard/student/tuition", { dev: "iPhone 13", lang: "fr" });
+        await settle(page, 800);
+        expect((await page.getByRole("button", { name: /\$|€|£|payer|pay/i }).count()) === 0, `Beta's student is offered a card payment: ${(await text(page)).slice(0, 300)}`);
+        await onlyThisSchool(page, "sB", "Beta's tuition page");
+        await auditPage(page, c, "tuition without card payments (fr)", { phone: true });
+        await c.close();
+      }
+      const before = owed("sA1");
+      const { c, page, failed } = await open("sA1", "/dashboard/student/tuition", { dev: "iPhone SE" });
+      const pay = page.getByRole("button", { name: /^pay /i }).first();
+      await pay.waitFor({ timeout: 15000 }).catch(async () => { throw new Error(`Alpha's student has no Pay button: ${(await text(page)).slice(0, 300)}`); });
+      await auditPage(page, c, "tuition with card payments (320px)", { phone: true });
+      await shot(page, "tuition-pay-320");
+      const label = (await pay.innerText()).trim();
+      // Stripe's page: wherever the app sends the browser, record it instead of leaving the test.
+      let sentTo = "";
+      await c.route(/checkout\.stripe\.test/, (route) => { sentTo = route.request().url(); return route.fulfill({ status: 200, contentType: "text/html", body: "<title>Stripe</title><h1>Stripe test page</h1>" }); });
+      await tap(pay, "Pay");
+      await page.waitForURL(/checkout\.stripe\.test/, { timeout: 15000 }).catch(async () => { throw new Error(`Pay didn't open Stripe ("${await toasts(page)}", now on ${page.url()}, sent to "${sentTo}", ${failed.join(", ")}, Stripe calls ${stripe.calls.map((x) => x.path).join(",")}, ${c.__problems.join(" ; ")})`); });
+      const session = [...stripe.sessions.values()].at(-1);
+      const made = stripe.calls.filter((x) => x.path === "/v1/checkout/sessions" && x.method === "POST");
+      expect(made.length === 1 && made[0].account === "acct_alpha", `checkout sessions made: ${made.length}, on account ${made[0]?.account}`);
+      expect(label.includes((session.amount_total / 100).toFixed(2)), `the button said "${label}" and Stripe was asked for ${session.amount_total} ${session.currency}`);
+      expect(session.metadata.tuition_payment_id === u("tp_sA"), `the session is for payment ${session.metadata.tuition_payment_id}`);
+      // Cancel first: back on the tuition page, told so, nothing paid.
+      await page.goto(session.cancel_url.replace("https://app.test", BASE), { waitUntil: "load" });
+      await page.locator("[data-sonner-toast]").first().waitFor({ timeout: 10000 });
+      expect(/cancel/i.test(await toasts(page)) && owed("sA1") === before, `after cancelling: "${await toasts(page)}", paid ${owed("sA1")} (was ${before})`);
+      await page.getByRole("button", { name: /^pay /i }).first().waitFor({ timeout: 10000 });
+      // Then pay: Stripe's signed message arrives, the browser returns.
+      expect((await paid(ctx.base, session)) === 200, "the webhook refused Stripe's signed message");
+      await page.goto(session.success_url.replace("https://app.test", BASE), { waitUntil: "load" });
+      await settle(page, 1500);
+      const after = await text(page);
+      expect(Number(owed("sA1")) === Number(before) + session.amount_total, `the ledger after paying: ${owed("sA1")} (was ${before}, paid ${session.amount_total})`);
+      expect(/Outstanding \$0\.00/.test(after) && (await page.getByRole("button", { name: /^pay /i }).count()) === 0, `after paying the page still asks for money: ${after.slice(0, 400)}`);
+      await onlyThisSchool(page, "sA", "the tuition page after paying");
+      await auditPage(page, c, "tuition after paying", { phone: true });
+      expect(failed.length === 0, `paying: ${failed.join(", ")}`);
+      await c.close();
+      // Nothing moved in Beta, and Sam's parent (staff at Beta) sees Alpha's paid balance.
+      expect(sql(`select count(*) from tuition_ledger_entries where school_id <> '${u("sA")}' and method <> 'cash'`).trim() === "0", "the card payment was written to another school's ledger");
+      await activate("ps", "sA");
+      {
+        const { c: pc, page: pp } = await open("ps", `/dashboard/parent/tuition?student=${u("sA1")}`, { dev: "iPhone 13", lang: "sw" });
+        await settle(pp, 1000);
+        const seen = await text(pp);
+        expect(/Kinachodaiwa US\$\s?0[.,]00/.test(seen) && /Imelipwa yote/.test(seen), `the parent still sees money owed: ${seen.slice(0, 400)}`);
+        // The due date is in December: "Des" in Swahili, like every other date on the page.
+        expect(/5 Des 2031/.test(seen) && !/Dec 2031/.test(seen), `a date on the Swahili page is in English: ${(seen.match(/.{30}2031.{10}/) ?? [seen.slice(0, 300)])[0]}`);
+        await onlyThisSchool(pp, "sA", "the parent's tuition page");
+        await auditPage(pp, pc, "parent tuition (sw)", { phone: true });
+        await pc.close();
+      }
+    } finally { stripeOff(); }
   });
 }
