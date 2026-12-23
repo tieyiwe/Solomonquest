@@ -85,7 +85,7 @@ await check("PostgREST writes: no table takes an insert, update or delete from a
 await check("functions: only the RLS helpers can be called, they answer no for another school's ids, and every SECURITY DEFINER function is pinned to public, pg_temp", async () => {
   const unpinned = one(`select coalesce(string_agg(p.oid::regprocedure::text, ', '), '') from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef and not coalesce(p.proconfig::text, '') like '%search_path=public, pg_temp%'`);
   expect(!unpinned, "SECURITY DEFINER without a pinned search_path: " + unpinned);
-  const ALLOWED = ["can_view_chat_message", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member", "sq_member_prefix", "sq_storage_can_manage_school", "sq_storage_can_manage_course"];
+  const ALLOWED = ["can_view_chat_message", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member", "role_feature_on", "sq_storage_can_manage_school", "sq_storage_can_manage_course"];
   const open = one(`select coalesce(string_agg(distinct p.proname, ','), '') from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prorettype <> 'trigger'::regtype
                     and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))`).split(",").filter(Boolean);
   const extra = open.filter((f) => !ALLOWED.includes(f));

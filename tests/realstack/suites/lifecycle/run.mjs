@@ -490,7 +490,9 @@ await check("ownership transfer: only the owner, to a staff member of that schoo
   // Not the owner: the second admin, a multi-school admin, a teacher, another school's owner, the supervisor, the orphan, a suspended account.
   for (const who of ["adminA", "mx", "tA", "adminB", "sup", "orphan", "susp"]) {
     const r = await xfer(who, "sA", who === "adminB" ? "adminB" : "adminA", "Alpha");
-    expect(r.status === 403, `${who} transferred Alpha: ${show(r)}`);
+    // Someone not working in Alpha isn't told it exists (404); its own people get 403.
+    expect(["adminA", "tA", "susp"].includes(who) ? r.status === 403 : [403, 404].includes(r.status), `${who} transferred Alpha: ${show(r)}`);
+    expect(owner("sA") === "own", `${who}'s refused transfer changed Alpha's owner to ${owner("sA")}`);
   }
   // Not to: a student, a parent, someone of another school, platform staff, an account with no school, a made-up id.
   for (const to of ["s1", "p1", "tB", "adminB", "super", "sup", "orphan", "not-a-user"]) {
@@ -775,11 +777,13 @@ await check("the switch, 'Your schools', the overview and locate: only the perso
 });
 
 await check("the database functions behind memberships are closed to the browser (no rpc for signed-in users or visitors)", async () => {
-  // What the browser roles may execute in the public schema: the six read helpers the row rules use, nothing else.
+  // What the browser roles may execute in the public schema: the read helpers the row rules use, nothing else.
   const open = sql(`select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.prorettype <> 'trigger'::regtype
       and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute')) order by 1`).trim().split("\n").filter(Boolean);
-  const allowed = ["can_view_chat_message", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member"];
+  const allowed = ["can_view_chat_message", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member",
+    // Yes/no about the caller themselves: the role switches (role-permission-rls.sql) and what they may upload (storage-buckets.sql).
+    "role_feature_on", "sq_storage_can_manage_course", "sq_storage_can_manage_school"];
   const extra = open.filter((f) => !allowed.includes(f));
   expect(extra.length === 0, "functions the browser can call: " + extra.join(", "));
   // And really called, with the right arguments, as a student and as a visitor: refused, nothing changed.
