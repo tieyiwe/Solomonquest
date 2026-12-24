@@ -7,6 +7,16 @@ import { countMembersWithRole, memberProfiles } from "../lib/memberships";
 
 const router: IRouter = Router();
 
+/**
+ * A mark as a percentage of what the work was worth. The pages show these
+ * figures with a "%" and grade letters: the raw points were averaged, so
+ * 18 out of 20 counted as 18%. Null when the work is worth no points.
+ */
+function percentOf(grade: unknown, pointsPossible: unknown): number | null {
+  const possible = Number(pointsPossible ?? 0);
+  return grade === null || grade === undefined || !(possible > 0) ? null : (Number(grade) / possible) * 100;
+}
+
 // ─── GET /analytics/admin ────────────────────────────────────────────────────
 
 router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -93,11 +103,13 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
       // Avg grades per course via submissions -> assignments
       const { data: assignRows } = await supabaseAdmin
         .from("assignments")
-        .select("id, course_id")
+        .select("id, course_id, points_possible")
         .in("course_id", courseIds);
 
       const assignToCourse: Record<string, string> = {};
+      const pointsOf = new Map<string, unknown>();
       for (const a of assignRows ?? []) {
+        pointsOf.set(a.id as string, a.points_possible);
         assignToCourse[(a as any).id] = (a as any).course_id;
       }
 
@@ -113,8 +125,10 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
 
         for (const s of subRows ?? []) {
           const cid = assignToCourse[(s as any).assignment_id];
+          const percent = percentOf(s.grade, pointsOf.get(s.assignment_id as string));
+          if (percent === null) continue;
           if (!gradesByCourse[cid]) gradesByCourse[cid] = [];
-          gradesByCourse[cid].push((s as any).grade as number);
+          gradesByCourse[cid].push(percent);
         }
       }
 
@@ -211,11 +225,13 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
       if (allTeacherCourseIds.length > 0) {
         const { data: tAssigns } = await supabaseAdmin
           .from("assignments")
-          .select("id, course_id")
+          .select("id, course_id, points_possible")
           .in("course_id", allTeacherCourseIds);
 
         const tAssignToCourse: Record<string, string> = {};
+        const tPointsOf = new Map<string, unknown>();
         for (const a of tAssigns ?? []) {
+          tPointsOf.set(a.id as string, a.points_possible);
           tAssignToCourse[(a as any).id] = (a as any).course_id;
         }
 
@@ -236,9 +252,10 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
           for (const s of tSubs ?? []) {
             const cid = tAssignToCourse[(s as any).assignment_id];
             const tid = courseToTeacher[cid];
-            if (tid) {
+            const percent = percentOf(s.grade, tPointsOf.get(s.assignment_id as string));
+            if (tid && percent !== null) {
               if (!gradesByTeacher[tid]) gradesByTeacher[tid] = [];
-              gradesByTeacher[tid].push((s as any).grade as number);
+              gradesByTeacher[tid].push(percent);
             }
           }
         }
@@ -322,12 +339,14 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
       // Assignments
       const { data: assignData } = await supabaseAdmin
         .from("assignments")
-        .select("id, course_id")
+        .select("id, course_id, points_possible")
         .in("course_id", myCourseIds);
 
       const assignByCourse: Record<string, string[]> = {};
       const assignToCourse: Record<string, string> = {};
+      const pointsOf = new Map<string, unknown>();
       for (const a of assignData ?? []) {
+        pointsOf.set(a.id as string, a.points_possible);
         if (!assignByCourse[(a as any).course_id]) assignByCourse[(a as any).course_id] = [];
         assignByCourse[(a as any).course_id].push((a as any).id as string);
         assignToCourse[(a as any).id] = (a as any).course_id;
@@ -387,7 +406,7 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
         const courseSubs = subsByCourse[c.id] ?? [];
 
         // Avg grade
-        const grades = courseSubs.filter((s) => s.grade !== null).map((s) => s.grade as number);
+        const grades = courseSubs.map((s) => percentOf(s.grade, pointsOf.get(s.assignment_id))).filter((p): p is number => p !== null);
         const avg_grade = grades.length > 0 ? Math.round((grades.reduce((a, b) => a + b, 0) / grades.length) * 10) / 10 : null;
 
         // Assignment completion rate: % of enrolled students who submitted each assignment on avg
@@ -438,18 +457,19 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
     if (myCourseIds.length > 0) {
       const { data: dAssigns } = await supabaseAdmin
         .from("assignments")
-        .select("id")
+        .select("id, points_possible")
         .in("course_id", myCourseIds);
       const dAssignIds = (dAssigns ?? []).map((a: any) => a.id as string);
+      const dPointsOf = new Map((dAssigns ?? []).map((a) => [a.id as string, a.points_possible as unknown]));
 
       if (dAssignIds.length > 0) {
         const { data: dSubs } = await supabaseAdmin
           .from("submissions")
-          .select("grade")
+          .select("assignment_id, grade")
           .in("assignment_id", dAssignIds)
           .not("grade", "is", null);
 
-        allGrades = (dSubs ?? []).map((s: any) => s.grade as number);
+        allGrades = (dSubs ?? []).map((s) => percentOf(s.grade, dPointsOf.get(s.assignment_id as string))).filter((p): p is number => p !== null);
       }
     }
 
@@ -468,12 +488,14 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
     if (myCourseIds.length > 0) {
       const { data: rAssigns } = await supabaseAdmin
         .from("assignments")
-        .select("id, title")
+        .select("id, title, points_possible")
         .in("course_id", myCourseIds);
 
       const assignIdToTitle: Record<string, string> = {};
+      const rPointsOf = new Map<string, unknown>();
       for (const a of rAssigns ?? []) {
         assignIdToTitle[(a as any).id] = (a as any).title as string;
+        rPointsOf.set(a.id as string, a.points_possible);
       }
 
       const rAssignIds = Object.keys(assignIdToTitle);
@@ -490,11 +512,12 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
         recent_submissions = (rSubs ?? []).map((s: any) => {
           const profile = Array.isArray(s.profiles) ? s.profiles[0] : s.profiles;
           const name = `${profile?.first_name ?? ""} ${profile?.last_name ?? ""}`.trim() || "Unknown";
+          const percent = percentOf(s.grade, rPointsOf.get(s.assignment_id));
           return {
             student_name: name,
             assignment_title: assignIdToTitle[s.assignment_id] ?? "Unknown",
             submitted_at: s.submitted_at as string,
-            grade: s.grade as number | null,
+            grade: percent === null ? null : Math.round(percent * 10) / 10,
           };
         });
       }

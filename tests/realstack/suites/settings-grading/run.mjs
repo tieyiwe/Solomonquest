@@ -380,5 +380,23 @@ await check("school request: approve and reject at once (or reject twice) decide
   expect(notes === "1", `requester notifications: ${notes}`);
 });
 
+await check("analytics: marks are averaged as percentages of what the work is worth, for the admin and the teacher", async () => {
+  sql(`delete from assignments where course_id = '${u("cA")}'`);
+  const work = (title, points, grades) => {
+    const id = one(`insert into assignments (course_id, title, is_published, points_possible) values ('${u("cA")}', '${title}', true, ${points}) returning id`).split("\n")[0];
+    for (const [who, g] of Object.entries(grades)) sql(`insert into submissions (assignment_id, student_id, grade, status, submitted_at) values ('${id}', '${u(who)}', ${g}, 'graded', now())`);
+  };
+  // 90%, 100%, 80%; a piece worth no points says nothing.
+  work("Quiz sheet", 20, { s1: 18, s2: 20 }); work("Lab", 50, { s1: 40 }); work("Practice", 0, { s1: 0 });
+  const t = ok(await call("GET", "/analytics/teacher", "tA"), "teacher analytics");
+  expect(t.courses.find((c) => c.name === "Biology").avg_grade === 90, `course average: ${t.courses.map((c) => c.avg_grade)}`);
+  const shown = t.recent_submissions.map((s) => s.grade).sort().join();
+  expect(shown === [90, 100, 80, null].sort().join(), `recent work, shown with a "%": ${shown}`);
+  expect(t.grade_distribution.A === 2 && t.grade_distribution.B === 1 && t.grade_distribution.F === 0, `distribution: ${JSON.stringify(t.grade_distribution)}`);
+  const a = ok(await call("GET", "/analytics/admin", "adminA"), "admin analytics");
+  expect(a.top_courses.find((c) => c.name === "Biology").avg_grade === 90, `top courses: ${JSON.stringify(a.top_courses)}`);
+  expect(a.teacher_performance.find((x) => x.name === "Tom Teach").avg_student_grade === 90, `teachers: ${JSON.stringify(a.teacher_performance)}`);
+});
+
 modelStub.close();
 process.exit(ctx.finish() ? 1 : 0);
