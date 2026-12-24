@@ -439,4 +439,34 @@ await check("while the list of deleted programs can't be read, their content is 
   expect(back.status === 200 && !back.shown, "afterwards: " + back.status);
 });
 
+await check("a program in Deleted programs: its course and work are on no transcript, shared transcript, progress report, calendar, gradebook, certificate list or digest preview", async () => {
+  sql(`insert into course_enrollments (course_id, student_id, status) values ('${u("cP1")}', '${u("stuSp")}', 'active'), ('${u("cSolo")}', '${u("stuSp")}', 'active');
+       insert into parent_student_links (parent_id, student_id) values ('${u("sponsor")}', '${u("stuSp")}');
+       insert into assignments (id, course_id, title, is_published, points_possible, due_date) values ('00000000-0000-4000-a000-0000000000c1', '${u("cP1")}', 'Quadratics', true, 10, now() + interval '3 days');
+       insert into submissions (id, assignment_id, student_id, status, grade, graded_at, submitted_at) values ('00000000-0000-4000-a000-0000000000c2', '00000000-0000-4000-a000-0000000000c1', '${u("stuSp")}', 'graded', 9, now(), now());
+       insert into transcripts (student_id, school_id, course_id, assignment_id, submission_id, grade, graded_at) values ('${u("stuSp")}', '${u("sA")}', '${u("cP1")}', '00000000-0000-4000-a000-0000000000c1', '00000000-0000-4000-a000-0000000000c2', 9, now())`);
+  const share = ok(await call("POST", "/transcripts/shares", "stuSp", { expiresInDays: 7 }), "share", 201);
+  const pages = [
+    ["GET", `/transcript/${u("stuSp")}`, "stuSp"], ["GET", `/transcript/${u("stuSp")}`, "adminA"], ["GET", `/transcript/${u("stuSp")}`, "sponsor"],
+    ["POST", "/transcripts/verify", null, { code: share.code }],
+    ["GET", `/students/${u("stuSp")}/progress-report`, "adminA"], ["GET", `/students/${u("stuSp")}/progress-report`, "sponsor"],
+    ["GET", "/calendar", "stuSp"], ["GET", "/calendar", "tA"], ["GET", "/gradebook", "tA"], ["GET", "/gradebook", "adminA"], ["GET", "/grades/recent", "stuSp"],
+    ["GET", "/certificates/pending", "adminA"], ["GET", "/at-risk", "adminA"], ["GET", "/submissions", "tA"], ["GET", "/dashboard/student/stats", "stuSp"],
+    ["GET", "/dashboard/teacher/stats", "tA"], ["GET", "/analytics/admin", "adminA"], ["GET", "/analytics/teacher", "tA"], ["POST", "/parent-digest/preview", "adminA", {}],
+    ["GET", "/search?q=Quadratics", "stuSp"], ["GET", "/search?q=Algebra", "adminA"],
+  ];
+  const shown = async () => { const out = []; for (const [m, p, who, b] of pages) { const r = await call(m, p, who, b); if (r.status < 300 && /Algebra|Quadratics/.test(r.text)) out.push(`${who ?? "public"} ${p.split("?")[0].replace(u("stuSp"), "stuSp")}`); } return out; };
+  const before = await shown();
+  expect(before.length >= 8, "seed: only on " + before.join(", "));
+  ok(await call("DELETE", "/programs/prog1", "adminA", { password: "admin-pw" }), "to the bin");
+  const after = await shown();
+  expect(after.length === 0, "still shown to: " + after.join("; "));
+  const issue = await call("POST", "/certificates/issue", "adminA", { studentId: u("stuSp"), courseId: u("cP1"), approved: true });
+  expect(issue.status >= 400 && n(`select count(*) from certificates`) === 0, "a certificate was issued for a deleted program's course: " + show(issue));
+  // Restored: everything is back.
+  ok(await call("POST", "/programs/prog1/restore", "adminA", {}), "restore");
+  const back = await shown();
+  expect(back.length === before.length, "after restoring, missing from: " + before.filter((x) => !back.includes(x)).join("; "));
+});
+
 process.exit(ctx.finish() ? 1 : 0);

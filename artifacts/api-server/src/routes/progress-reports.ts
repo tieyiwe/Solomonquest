@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { withoutHiddenCourses } from "../lib/deletedPrograms";
 import { TtlCache } from "../lib/ttlCache";
 import { supabaseAdmin } from "../lib/supabase";
 import { seesStudentContact } from "../lib/studentContact";
@@ -242,7 +243,8 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
     .select("course_id")
     .eq("student_id", studentId)
     .eq("status", "active");
-  let courseIds = (enrollments ?? []).map((e) => e.course_id as string);
+  // Never the courses of a program in Deleted programs (hidden from everyone).
+  let courseIds = (await withoutHiddenCourses((enrollments ?? []) as { course_id: string }[])).map((e) => e.course_id as string);
 
   // Access: who may see this student's report, and which courses they see.
   let allowed = false;

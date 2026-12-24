@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { withoutHiddenCourses } from "../lib/deletedPrograms";
 import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -289,7 +290,8 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
       .eq("school_id", schoolId)
       .eq("teacher_id", userId);
 
-    const myCourses = myCourseRows ?? [];
+    // Not the courses of a program in Deleted programs.
+    const myCourses = await withoutHiddenCourses((myCourseRows ?? []) as Record<string, unknown>[], "id");
     const myCourseIds = myCourses.map((c: any) => c.id as string);
 
     // ── Per-course stats ────────────────────────────────────────────────────
