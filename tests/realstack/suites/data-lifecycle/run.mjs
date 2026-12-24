@@ -247,4 +247,17 @@ await check("an export asked for 'up to 10,000 rows' gives them all, not the fir
   expect(r.text.indexOf("MEMO00001") < r.text.indexOf("MEMO01240"), "newest first");
 });
 
+await check("closing a program records when (the next-season reminders count from it), whatever the form sends; a program needs a name", async () => {
+  const bad = await call("PATCH", "/programs/prog1", "adminA", { isActive: "false" });
+  expect(bad.status === 400 && one(`select is_active::text || coalesce(closed_at::text, '') from programs where id='${u("prog1")}'`) === "true", "text 'false': " + show(bad));
+  for (const name of [null, "", "   ", 7]) {
+    const r = await call("PATCH", "/programs/prog1", "adminA", { name });
+    expect(r.status === 400, `name ${JSON.stringify(name)}: ` + show(r));
+  }
+  ok(await call("PATCH", "/programs/prog1", "adminA", { isActive: false }), "close");
+  expect(one(`select (closed_at is not null)::text from programs where id='${u("prog1")}'`) === "true", "closed_at not set");
+  ok(await call("PATCH", "/programs/prog1", "adminA", { isActive: true }), "reopen");
+  expect(one(`select (closed_at is null)::text from programs where id='${u("prog1")}'`) === "true", "closed_at kept after reopening");
+});
+
 process.exit(ctx.finish() ? 1 : 0);

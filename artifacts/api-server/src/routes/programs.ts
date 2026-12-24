@@ -233,6 +233,18 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const { name, code, description, level, isActive } = req.body;
 
+  // "false" (text) closed the program without recording when: the reminders
+  // to set next season's dates count from that moment and never came. A
+  // missing name answered "Program not found".
+  if (isActive !== undefined && typeof isActive !== "boolean") {
+    res.status(400).json({ error: "isActive must be true or false" });
+    return;
+  }
+  if (name !== undefined && (typeof name !== "string" || !name.trim())) {
+    res.status(400).json({ error: "A program needs a name" });
+    return;
+  }
+
   const updates: Record<string, unknown> = {};
   if (name !== undefined) updates.name = name;
   if (code !== undefined) updates.code = code;
@@ -258,7 +270,9 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
     updates.closed_at = isActive === false ? new Date().toISOString() : null;
   }
 
+  // Still not deleted when the edit lands (a delete may have just moved it to the bin).
   let query = supabaseAdmin.from("programs").update(updates).eq("id", id);
+  if ("deleted_at" in current) query = query.is("deleted_at", null);
   if (req.userRole !== "super_admin") {
     query = query.eq("school_id", req.schoolId ?? "");
   }
@@ -623,7 +637,13 @@ router.post("/programs/:id/restore", requireAuth, async (req: AuthenticatedReque
       .select("*");
     if (error) throw error;
     invalidateHiddenIndex();
-    const row = ((updated ?? [])[0] as ProgramRow | undefined) ?? program;
+    const row = (updated ?? [])[0] as ProgramRow | undefined;
+    if (!row) {
+      // Its ten days ended between the look and the restore: it is gone, and
+      // saying "restored" would show a program that no longer exists.
+      res.status(404).json({ code: "program_gone", error: "This program was already deleted for good." });
+      return;
+    }
     void logPlatformAction({
       action: "program_restored",
       performedBy: req.userId,
