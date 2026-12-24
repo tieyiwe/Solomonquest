@@ -167,11 +167,34 @@ export async function setMemberRole(userId: string, schoolId: string, role: Memb
     const { error: updateError } = await supabaseAdmin.from("profiles").update({ role }).eq("id", userId).eq("school_id", schoolId);
     invalidateCachedProfile(userId);
     if (updateError) throw new Error(updateError.message);
+    await closeOpenInvitationsOf(userId, schoolId);
     return before?.role ?? String(p.role ?? "");
   }
   invalidateCachedProfile(userId);
   if (error) throw new Error(error.message);
+  if (typeof data === "string" && data !== role) await closeOpenInvitationsOf(userId, schoolId);
   return typeof data === "string" ? data : null;
+}
+
+/**
+ * Closes the school's open invitations to someone it has just removed,
+ * deleted or given another role: a second link still in their mail (sent
+ * twice, one per child, an older role) let them back in, or undid the
+ * change, for as long as it was valid. They read as expired, and an admin can
+ * send one again. `schoolId` null: every school's. Logged, not thrown.
+ */
+export async function closeOpenInvitations(email: string | null | undefined, schoolId: string | null): Promise<void> {
+  const to = (email ?? "").trim().toLowerCase();
+  if (!to) return;
+  let q = supabaseAdmin.from("invitations").update({ expires_at: new Date().toISOString() }).eq("email", to).eq("status", "pending");
+  if (schoolId) q = q.eq("school_id", schoolId);
+  const { error } = await q;
+  if (error) logger.error({ err: error.message, schoolId }, "[memberships] closing open invitations failed");
+}
+
+async function closeOpenInvitationsOf(userId: string, schoolId: string): Promise<void> {
+  const { data } = await supabaseAdmin.from("profiles").select("email").eq("id", userId).maybeSingle();
+  await closeOpenInvitations(data?.email as string | null | undefined, schoolId);
 }
 
 /**
@@ -200,6 +223,7 @@ export async function removeMembership(userId: string, schoolId: string): Promis
   await unassignFromSchoolCourses(userId, schoolId);
   await endSchoolEnrollments(userId, schoolId);
   await endSchoolParentLinks(userId, schoolId);
+  await closeOpenInvitationsOf(userId, schoolId);
   await clearTestMode(userId);
   const { data: p } = await supabaseAdmin.from("profiles").select("school_id, role").eq("id", userId).maybeSingle();
   if (p?.school_id && p.school_id !== schoolId) return p.school_id as string;

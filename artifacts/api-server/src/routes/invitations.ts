@@ -10,7 +10,7 @@ import { logPlatformAction } from "../lib/auditLog";
 import { ensureMembership, getMembership, isMembershipRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { schoolRoleOf } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
-import { isHiddenProgram, PROGRAM_DELETED } from "../lib/deletedPrograms";
+import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { claimPendingPriorGrades } from "../lib/priorGrades";
 
 const router: IRouter = Router();
@@ -784,7 +784,9 @@ router.post(
       // A transferring student invited straight into a program gets enrolled
       // in every course of that program, same as the normal cascade-enroll
       // path (non-blocking; the account is still created either way).
-      if (invitation.role === "student" && invitation.program_id) {
+      // Not one deleted since the invitation was sent (Deleted programs): it
+      // enrolled them in courses nobody can open, and billed its tuition.
+      if (invitation.role === "student" && invitation.program_id && !(await isHiddenProgram(invitation.program_id))) {
         supabaseAdmin
           .from("courses")
           .select("id")
@@ -829,7 +831,7 @@ router.post(
           .eq("school_id", invitation.school_id)
           .in("id", (inviteCourseIds as unknown[]).map(String))
           .then(async ({ data: inviteCourses }) => {
-            for (const course of inviteCourses ?? []) {
+            for (const course of await withoutHiddenCourses((inviteCourses ?? []) as Record<string, unknown>[], "id")) {
               await enrollStudentInCourse(course.id as string, userId!).catch((e) =>
                 console.warn("[invitations] course enroll error:", e)
               );

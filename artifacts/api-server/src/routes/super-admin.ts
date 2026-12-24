@@ -10,7 +10,7 @@ import { logger } from "../lib/logger";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
 import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion } from "../lib/ownerRole";
-import { isMembershipRole, memberIdsWithRole, schoolHeadcount, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
+import { closeOpenInvitations, isMembershipRole, memberIdsWithRole, schoolHeadcount, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { estimateCostCents } from "../lib/usageTracking";
@@ -908,7 +908,7 @@ router.delete(
 
       const { data: profile } = await supabaseAdmin
         .from("profiles")
-        .select("id, first_name, last_name")
+        .select("id, first_name, last_name, email")
         .eq("id", id)
         .single();
 
@@ -1015,6 +1015,8 @@ router.delete(
         res.status(answer.status).json({ error: answer.error, code: answer.code });
         return;
       }
+      // An older invitation still in their mail would let them sign up and in again.
+      await closeOpenInvitations(profile?.email as string | null | undefined, null);
       // The SQL removed the auth row; this only cleans up if it didn't.
       await Promise.resolve()
     .then(() => supabaseAdmin.auth.admin.deleteUser(id))

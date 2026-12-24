@@ -13,7 +13,7 @@ import { logger } from "../lib/logger";
 import { has, msg, recipientLocale, t, type Locale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion } from "../lib/ownerRole";
-import { isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
+import { closeOpenInvitations, isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { otherSchoolsOf, refuseIfOwnerAccount, schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { memberNumberOf, memberNumbersIn, usersWithMemberNumberLike } from "../lib/memberNumbers";
@@ -404,6 +404,8 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
     res.status(answer.status).json({ error: answer.error, code: answer.code });
     return;
   }
+  // An older invitation still in their mail would let them sign up and in again.
+  await closeOpenInvitations(target.email as string | null, role === "super_admin" ? null : req.schoolId ?? null);
   // The SQL removed the auth row; this only cleans up if it didn't.
   await Promise.resolve()
     .then(() => supabaseAdmin.auth.admin.deleteUser(id))
