@@ -109,6 +109,19 @@ router.get(
   }
 );
 
+/**
+ * Text of a sensible size, for a new resource and an edited one: an object or
+ * a megabyte of title was stored as sent (an edit wasn't checked at all, so a
+ * title could also be emptied). Only the fields that are there are looked at.
+ */
+function resourceProblem(b: Record<string, unknown>): string | null {
+  const text = (v: unknown, max: number) => v === undefined || v === null || (typeof v === "string" && v.length <= max);
+  const needed = (v: unknown, max: number) => v === undefined || (typeof v === "string" && !!v.trim() && v.length <= max);
+  return needed(b.title, 300) && needed(b.resourceType, 40) && text(b.description, 5000) && text(b.section, 200) && text(b.fileUrl, 2000) && text(b.externalUrl, 2000)
+    ? null
+    : "The title can have at most 300 characters, the description 5000 and the section 200.";
+}
+
 // POST /courses/:courseId/resources
 router.post(
   "/courses/:courseId/resources",
@@ -135,10 +148,9 @@ router.post(
       res.status(400).json({ error: "title and resourceType are required" });
       return;
     }
-    // Text of a sensible size: an object or a megabyte of title was stored as sent.
-    const text = (v: unknown, max: number) => v === undefined || v === null || (typeof v === "string" && v.length <= max);
-    if (typeof title !== "string" || !title.trim() || title.length > 300 || typeof resourceType !== "string" || resourceType.length > 40 || !text(description, 5000) || !text(section, 200) || !text(fileUrl, 2000) || !text(externalUrl, 2000)) {
-      res.status(400).json({ error: "The title can have at most 300 characters, the description 5000 and the section 200." });
+    const problem = resourceProblem(req.body);
+    if (problem) {
+      res.status(400).json({ error: problem });
       return;
     }
     // Students open these links (window.open runs a javascript: URL in the app's origin).
@@ -210,7 +222,12 @@ router.patch(
       return;
     }
 
-    const { title, description, resourceType, fileUrl, externalUrl, section, isPublished } = req.body;
+    const { title, description, resourceType, fileUrl, externalUrl, section, isPublished } = req.body ?? {};
+    const problem = resourceProblem(req.body ?? {});
+    if (problem || (isPublished !== undefined && typeof isPublished !== "boolean")) {
+      res.status(400).json({ error: problem ?? "isPublished must be true or false" });
+      return;
+    }
     if (!optionalLink(fileUrl).ok || !optionalLink(externalUrl).ok) {
       res.status(400).json({ error: "Links must be web addresses starting with https://" });
       return;
