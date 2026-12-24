@@ -114,12 +114,12 @@ function Editor({ saved }: { saved: PaymentSettings }) {
 
 function When({ id, value, onChange, disabled }: { id: string; value: PayWhen; onChange: (v: PayWhen) => void; disabled: boolean }) {
   return (
-    <RadioGroup value={value} onValueChange={(v) => onChange(v as PayWhen)} disabled={disabled} className="gap-2" aria-labelledby={`${id}-label`}>
+    <RadioGroup value={value} onValueChange={(v) => onChange(v as PayWhen)} disabled={disabled} className="grid-cols-1 gap-2" aria-labelledby={`${id}-label`}>
       {WHENS.map((w) => (
-        <label key={w} htmlFor={`${id}-${w}`} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${value === w ? "border-primary/50 bg-primary/5" : "border-border"}`}>
+        <label key={w} htmlFor={`${id}-${w}`} className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border p-3 ${value === w ? "border-primary/50 bg-primary/5" : "border-border"}`}>
           <RadioGroupItem id={`${id}-${w}`} value={w} className="h-6 w-6 shrink-0" data-testid={`${id}-${w}`} />
-          <span className="min-w-0">
-            <span className="block text-sm font-medium text-foreground">{t(`admissionPayments.settings.when.${w}.label`)}{w === "approval" && <span className="ml-1.5 font-normal text-muted-foreground">{t("admissionPayments.settings.recommended")}</span>}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            <span className="block text-sm font-medium text-foreground">{t(`admissionPayments.settings.when.${w}.label`)}{w === "approval" && <> <span className="font-normal text-muted-foreground">{t("admissionPayments.settings.recommended")}</span></>}</span>
             <span className="block text-xs text-muted-foreground">{t(`admissionPayments.settings.when.${w}.desc`)}</span>
           </span>
         </label>
@@ -154,8 +154,8 @@ function Rules({ id, title, rules, amounts, sponsorship, disabled, onChange, onR
           {reg ? t("admissionPayments.settings.feeIs", { amount: formatMoneyCents(reg.amountCents, reg.currency) }) : t("admissionPayments.settings.noFee")}{" "}
           <a href="#fees-heading" className="font-medium text-foreground underline underline-offset-4">{t("admissionPayments.settings.changeFee")}</a>
         </p>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="space-y-3">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="min-w-0 space-y-3">
             <p id={`applicant-${id}-label`} className="text-sm font-semibold">{t("admissionPayments.settings.applicantWhen")}</p>
             <When id={`applicant-${id}`} value={rules.applicantWhen} disabled={disabled} onChange={(applicantWhen) => set({ applicantWhen })} />
           </div>

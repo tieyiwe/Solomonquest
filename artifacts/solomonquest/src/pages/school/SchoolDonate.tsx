@@ -218,7 +218,7 @@ export default function SchoolDonate() {
                 {offer.amounts.length > 0 && (
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {offer.amounts.map((a) => (
-                      <button key={a} type="button" aria-pressed={cents === a} onClick={() => setAmount((a / 100).toFixed(a % 100 ? 2 : 0))} className={cn("min-h-11 rounded-xl border-2 px-2 py-2 text-sm font-semibold transition-colors", cents === a ? "border-primary bg-primary/5" : "border-border hover:border-primary/50")}>
+                      <button key={a} type="button" aria-pressed={cents === a} onClick={() => setAmount((a / 100).toFixed(a % 100 ? 2 : 0))} className={cn("min-h-11 min-w-0 rounded-xl border-2 px-2 py-2 text-sm font-semibold transition-colors [overflow-wrap:anywhere]", cents === a ? "border-primary bg-primary/5" : "border-border hover:border-primary/50")}>
                         {moneyText(a, offer.currency)}
                       </button>
                     ))}

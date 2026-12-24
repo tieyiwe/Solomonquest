@@ -1588,7 +1588,7 @@ export default function AdminSchoolBranding() {
             <div className="w-3 h-3 rounded-full bg-yellow-400" />
             <div className="w-3 h-3 rounded-full bg-green-400" />
           </div>
-          <div className="flex-1 bg-gray-100 rounded px-3 py-1 text-xs text-gray-500 font-mono ml-2">
+          <div className="min-w-0 flex-1 truncate bg-gray-100 rounded px-3 py-1 text-xs text-gray-500 font-mono ml-2">
             solomonquest.app/schools/{branding.slug || t("admin.branding.yourSchoolSlug")}
           </div>
         </div>
@@ -1610,8 +1610,8 @@ export default function AdminSchoolBranding() {
           )}
 
           {/* Mini nav */}
-          <div className="px-4 py-3 flex items-center justify-between" style={{ backgroundColor: branding.primary_color }}>
-            <div className="flex items-center gap-2">
+          <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1" style={{ backgroundColor: branding.primary_color }}>
+            <div className="flex min-w-0 items-center gap-2">
               <SafeImage
                 src={branding.logo_url || undefined}
                 alt={t("admin.branding.logo")}
@@ -1622,7 +1622,7 @@ export default function AdminSchoolBranding() {
                 {branding.school_name || t("admin.branding.schoolNamePreview")}
               </span>
             </div>
-            <div className="flex gap-3 text-white text-xs opacity-80">
+            <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-white text-xs opacity-80">
               <span>{t("admin.branding.navAbout")}</span>
               <span>{t("admin.branding.navCourses")}</span>
               <span>{t("admin.branding.navContact")}</span>

@@ -73,13 +73,13 @@ const withSponsor = (steps: StepKey[]): StepKey[] => steps.flatMap((s): StepKey[
 function StepIndicator({ steps, current, hasPrograms }: { steps: StepKey[]; current: number; hasPrograms: boolean }) {
   const STEPS = steps.map((key, i) => ({ id: i + 1, key }));
   return (
-    <div className="flex items-center justify-center mb-8" data-testid="apply-steps">
+    <div className="flex max-w-full items-center justify-center mb-8" data-testid="apply-steps">
       {STEPS.map((step, idx) => (
         <div key={step.id} className="flex items-center">
           <div className="flex flex-col items-center">
             <div
               className={cn(
-                "h-9 w-9 rounded-full border-2 flex items-center justify-center text-sm font-semibold transition-colors",
+                "h-9 w-9 shrink-0 rounded-full border-2 flex items-center justify-center text-sm font-semibold transition-colors",
                 step.id < current
                   ? "bg-primary border-primary text-primary-foreground"
                   : step.id === current
@@ -104,7 +104,7 @@ function StepIndicator({ steps, current, hasPrograms }: { steps: StepKey[]; curr
               className={cn(
                 "h-0.5 mb-4 sm:mb-5 transition-colors",
                 // Five steps still fit a 320px phone and a small tablet.
-                STEPS.length > 4 ? "mx-1 w-4 lg:mx-2 lg:w-12" : "mx-2",
+                STEPS.length > 4 ? "mx-0.5 w-[min(1rem,2vw)] sm:mx-1 sm:w-4 lg:mx-2 lg:w-12" : "mx-2",
                 STEPS.length > 4 ? "" : STEPS.length > 3 ? "w-8 sm:w-16" : "w-12 sm:w-20",
                 step.id < current ? "bg-primary" : "bg-muted",
               )}

@@ -338,15 +338,15 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
             {rows.map((r) => (
               <Card key={r.studentId} data-testid="balance-card" data-student={r.studentId}>
                 <CardContent className="p-4 space-y-3">
-                  <div className="flex items-start gap-3">
+                  <div className="flex flex-wrap items-start gap-3">
                     <Checkbox className="mt-1" aria-label={t("accounting.balances.selectName", { name: r.studentName })} checked={selected.has(r.studentId)} onCheckedChange={() => toggle(r.studentId)} />
-                    <button className="min-w-0 flex-1 text-left" onClick={() => setOpenStudent(r.studentId)}>
+                    <button className="min-w-[min(100%,8rem)] flex-1 text-left" onClick={() => setOpenStudent(r.studentId)}>
                       <p className="font-medium truncate">{r.studentName}</p>
                       <p className="text-xs text-muted-foreground truncate">{r.studentEmail}</p>
                     </button>
                     <Badge variant="outline" className={`${STATUS_STYLE[r.status]} shrink-0`}>{statusLabel(r.status)}</Badge>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 text-sm">
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-2 text-sm">
                     <div><p className="text-xs text-muted-foreground">{t("accounting.balances.billed")}</p><p className="tabular-nums">{money(r.totalBilledCents, r.currency)}</p></div>
                     <div><p className="text-xs text-muted-foreground">{t("accounting.balances.paid")}</p><p className="tabular-nums text-success">{money(r.totalPaidCents, r.currency)}</p></div>
                     <div><p className="text-xs text-muted-foreground">{t("accounting.balances.owes")}</p><p className={`tabular-nums font-semibold ${r.balanceCents > 0 ? "text-destructive" : ""}`}>{money(r.balanceCents, r.currency)}</p></div>

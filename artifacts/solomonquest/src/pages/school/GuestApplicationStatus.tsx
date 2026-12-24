@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { dropReturnParam } from "@/lib/returnParam";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { Link, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -114,6 +115,7 @@ export default function GuestApplicationStatus() {
     handledReturn.current = true;
     if (checkout === "cancelled") {
       toast.info(t("schoolSite.status.cancelledToast"));
+      dropReturnParam("checkout");
       return;
     }
     if (checkout !== "success") return;
@@ -127,7 +129,7 @@ export default function GuestApplicationStatus() {
         await queryClient.invalidateQueries({ queryKey: ["guest-application-status", token] });
         if (r.body.feeStatus === "paid" || tries >= 5) {
           setConfirming(false);
-          if (r.body.feeStatus === "paid") toast.success(t("schoolSite.status.paidToast"));
+          if (r.body.feeStatus === "paid") { toast.success(t("schoolSite.status.paidToast")); dropReturnParam("checkout"); }
           return;
         }
       } catch {
@@ -375,9 +377,9 @@ export default function GuestApplicationStatus() {
             </CardHeader>
             <CardContent className="pt-0 space-y-2">
               {app.programName && (
-                <div className="flex items-start justify-between gap-3">
-                  <p className="font-medium break-words">{app.programName}</p>
-                  <div className="text-right">
+                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                  <p className="min-w-0 font-medium [overflow-wrap:anywhere]">{app.programName}</p>
+                  <div className="ml-auto min-w-0 text-right">
                     <p className="font-semibold">{t("schoolSite.apply.tuitionLine", { price: priceText(app.price) })}</p>
                     {installmentText(app.price) && <p className="text-xs text-muted-foreground">{installmentText(app.price)}</p>}
                   </div>

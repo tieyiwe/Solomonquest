@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { dropReturnParam } from "@/lib/returnParam";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -111,6 +112,8 @@ export default function StudentTuition() {
     } else if (checkout === "cancelled") {
       toast.info(t("student.tuition.paymentCancelled"));
     }
+    // Said once: a reload or a bookmark of this address isn't another payment.
+    if (checkout) dropReturnParam("checkout");
   }, [search, queryClient]);
 
   const payNext = async (paymentId: string, amountCents?: number) => {

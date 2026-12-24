@@ -2767,13 +2767,30 @@ export async function journeys(env) {
         const vw = window.innerWidth;
         const visible = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && !el.closest("[aria-hidden=true]"); };
         const scrolled = (el) => { for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === "auto" || o === "scroll") return true; } return false; };
+        const narrowScroller = (el) => { for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if ((o === "auto" || o === "scroll") && (p.getBoundingClientRect().width < vw - 4 || (p.tagName !== "MAIN" && p.scrollWidth > p.clientWidth + 2))) return true; } return false; };
         const off = [];
         for (const el of document.querySelectorAll("a[href],button,input,select,textarea,h1,h2,h3,[role=switch],[role=radio],[role=checkbox]")) {
-          if (!visible(el) || scrolled(el)) continue;
+          if (!visible(el) || narrowScroller(el)) continue;
           const r = el.getBoundingClientRect();
           if ((r.right > vw + 2 && r.left < vw - 2) || (r.left < -2 && r.right > 2)) off.push(`${el.tagName.toLowerCase()}[${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 24)}] ${Math.round(r.left)}..${Math.round(r.right)}`);
         }
-        return { overflow: document.documentElement.scrollWidth - vw, off: [...new Set(off)].slice(0, 5) };
+        // Words cut by a box that hides what doesn't fit (a price running out of its card), or by the screen.
+        for (const el of document.querySelectorAll("body *")) {
+          if (el.children.length || !(el.textContent || "").trim() || !visible(el) || el.closest("[class*=sr-only]")) continue;
+          const r = el.getBoundingClientRect();
+          let why = r.right > vw + 2 && r.left < vw - 2 && !narrowScroller(el) ? "the screen" : null;
+          for (let p = el.parentElement; p && !why; p = p.parentElement) {
+            const o = getComputedStyle(p).overflowX; if (o === "visible") continue;
+            const pr = p.getBoundingClientRect();
+            if ((o === "auto" || o === "scroll") && (pr.width < vw - 4 || (p.tagName !== "MAIN" && p.scrollWidth > p.clientWidth + 2))) break;
+            if ((o === "hidden" || o === "clip") && r.right > pr.right + 2 && r.left < pr.right && getComputedStyle(p).textOverflow !== "ellipsis") why = "its box";
+          }
+          // A name squeezed into a column one letter wide.
+          const fs = parseFloat(getComputedStyle(el).fontSize) || 16, words = el.textContent.trim();
+          if (!why && words.length >= 4 && r.width < fs * 1.7 && r.height > fs * 4) off.push(`text "${words.slice(0, 24)}" is one letter per line (${Math.round(r.width)}px wide)`);
+          if (why) off.push(`text "${el.textContent.trim().slice(0, 24)}" cut by ${why} ${Math.round(r.left)}..${Math.round(r.right)}`);
+        }
+        return { overflow: document.documentElement.scrollWidth - vw, off: [...new Set(off)].slice(0, 8) };
       });
       const issues = [];
       const look = async (page, label, pct) => {
@@ -2799,7 +2816,7 @@ export async function journeys(env) {
         pub.__problems.length = 0;
         await pub.close();
         const { c, page: adm } = await open("own", "/dashboard/admin/giving", { dev: "iPhone SE", lang });
-        for (const p of ["/dashboard/admin/giving", "/dashboard/admin/giving?tab=donations", "/dashboard/admin/giving?tab=settings", "/dashboard/admin/tuition", "/dashboard/admin/admissions", `/dashboard/admin/admissions?review=${a.id}`, "/dashboard/admin/branding", "/dashboard/admin/programs", "/dashboard/admin"]) {
+        for (const p of ["/dashboard/admin/giving", "/dashboard/admin/giving?tab=donations", "/dashboard/admin/giving?tab=settings", "/dashboard/admin/tuition", "/dashboard/admin/admissions", `/dashboard/admin/admissions?review=${a.id}`, "/dashboard/admin/branding", "/dashboard/admin/programs", "/dashboard/admin", "/dashboard/admin/courses", "/dashboard/admin/terms", "/dashboard/admin/admissions/settings", "/dashboard/admin/settings"]) {
           await adm.goto(BASE + p, { waitUntil: "load" });
           await settle(adm, 1200);
           await look(adm, `${lang} ${pct}% ${p.replace(a.id, "ID")}`, pct);
@@ -2809,5 +2826,27 @@ export async function journeys(env) {
       }
       expect(issues.length === 0, issues.join("\n     "));
     } finally { stripeOff(); }
+  });
+
+
+  await jcheck("sweep: back from the payment page is announced once: reloading the tuition page doesn't say Payment received again; the home page isn't blank while a custom domain lookup hangs", async () => {
+    await activate("sA1", "sA");
+    const { c, page } = await open("sA1", "/dashboard/student/tuition?checkout=success", { dev: "iPhone 13" });
+    await page.waitForFunction(() => !location.search.includes("checkout"), null, { timeout: 5000 }).catch(() => {});
+    expect(!(await page.evaluate(() => location.search)).includes("checkout"), `the address still says ${await page.evaluate(() => location.search)} after the page announced it`);
+    await page.reload({ waitUntil: "load" });
+    await settle(page, 2500);
+    expect(!/payment received/i.test(await toasts(page)), "reloading the tuition page announces a payment again");
+    c.__problems.length = 0;
+    await c.close();
+    // A visitor on an address the app doesn't know as its own: the lookup never answers.
+    const v = await newContext("iPhone 13");
+    const home = await newPage(v);
+    await home.route("**/api/schools/by-domain/**", () => { /* never answered */ });
+    await home.goto(BASE + "/", { waitUntil: "load" });
+    await home.waitForFunction(() => (document.body.innerText || "").trim().length > 40, null, { timeout: 12000 }).catch(() => {});
+    expect(((await bodyText(home)) || "").trim().length > 40, "12 seconds on, the home page is still blank while the custom domain lookup hangs");
+    v.__problems.length = 0;
+    await v.close();
   });
 }

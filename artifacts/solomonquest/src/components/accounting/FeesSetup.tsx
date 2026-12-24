@@ -214,7 +214,7 @@ export function FeesSetup({ schoolId }: { schoolId: string }) {
                   const fee = feeText(r.item.registrationFee, data.registrationDefault, r.item.plan);
                   return (
                     <li key={`${r.kind}-${r.item.id}`} className="p-4 space-y-2" data-testid="price-card">
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                         <NameCell row={r} />
                         <Button size="sm" variant="outline" className="shrink-0" onClick={() => setEditing(r)}>
                           <Pencil className="h-3.5 w-3.5 mr-1" />
@@ -274,7 +274,7 @@ function NameCell({ row }: { row: Row }) {
   const name = isProgram ? (row.item as PricedProgram).name : (row.item as PricedCourse).title;
   const inactive = isProgram ? !(row.item as PricedProgram).isActive : !(row.item as PricedCourse).isPublished;
   return (
-    <div className="min-w-0">
+    <div className="min-w-[min(100%,8rem)] flex-1">
       <p className="font-medium break-words flex items-center gap-1.5">
         {isProgram ? <GraduationCap className="h-4 w-4 text-primary shrink-0" aria-hidden="true" /> : <BookOpen className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />}
         <span className="min-w-0">{name}</span>

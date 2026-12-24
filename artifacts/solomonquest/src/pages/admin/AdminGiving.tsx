@@ -271,7 +271,7 @@ const SCHOOL_DEFAULT = "school";
 
 function PercentSelect({ id, label, value, onChange, schoolDefault }: { id: string; label: string; value: string; onChange: (v: string) => void; schoolDefault?: number }) {
   return (
-    <div className="space-y-1.5">
+    <div className="min-w-0 space-y-1.5">
       <Label htmlFor={id} className="break-words">{label}</Label>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger id={id}><SelectValue /></SelectTrigger>
@@ -359,9 +359,9 @@ function SettingsTab({ saved }: { saved: GivingSettings }) {
             </div>
             <p className="text-xs text-muted-foreground">{t("giving.admin.minHint")}</p>
             {programs.length > 0 && (
-              <fieldset>
+              <fieldset className="min-w-0">
                 <legend className="mb-3 text-sm font-semibold">{t("giving.admin.minPrograms")}</legend>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {programs.map((p) => (
                     <PercentSelect key={p.id} id={`min-${p.id}`} label={p.name} schoolDefault={d.minPercent} value={p.minPercent === null ? SCHOOL_DEFAULT : String(p.minPercent)} onChange={(v) => set({ programs: d.programs.map((x) => (x.id === p.id ? { ...x, minPercent: v === SCHOOL_DEFAULT ? null : Number(v) } : x)) })} />
                   ))}

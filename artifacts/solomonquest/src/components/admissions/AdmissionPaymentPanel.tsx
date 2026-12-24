@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { dropReturnParam } from "@/lib/returnParam";
 import { useSearch } from "wouter";
 import { AlertTriangle, CheckCircle2, CreditCard, Landmark, Loader2, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -99,6 +100,7 @@ export function AdmissionPaymentPanel({ payment, applicationStatus, school, stud
     handledReturn.current = true;
     if (paid === "cancelled") {
       toast.info(t("admissionPayments.cancelled"));
+      dropReturnParam("paid");
       return;
     }
     if (paid !== "success") return;
@@ -113,6 +115,7 @@ export function AdmissionPaymentPanel({ payment, applicationStatus, school, stud
       if (now && now.status !== "due" && (!now.accepted || r?.body.applicationStatus === "approved" || tries >= 5)) {
         setChecking(false);
         toast.success(t("admissionPayments.paidToast"));
+        dropReturnParam("paid");
         return;
       }
       if (tries >= 5) return setChecking(false);

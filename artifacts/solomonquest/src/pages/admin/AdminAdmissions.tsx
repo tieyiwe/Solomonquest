@@ -589,11 +589,11 @@ function ApplicationDetailPanel({
                 );
               })}
             </div>
-            <div className="flex justify-between mt-1">
-              {STATUS_PIPELINE.map((s) => {
+            <div className="flex justify-between gap-1 mt-1">
+              {STATUS_PIPELINE.map((s, i) => {
                 const cfg = STATUS_CONFIG[s];
                 return (
-                  <span key={s} className="text-xs text-muted-foreground">
+                  <span key={s} className={`min-w-0 flex-1 text-xs text-muted-foreground [overflow-wrap:anywhere] ${i === 0 ? "text-left" : i === STATUS_PIPELINE.length - 1 ? "text-right" : "text-center"}`}>
                     {t(cfg.label)}
                   </span>
                 );
@@ -978,7 +978,7 @@ export default function AdminAdmissions() {
           </div>
           <div className="flex flex-col items-start gap-1.5 lg:items-end">
             <div className="flex flex-wrap gap-2 lg:justify-end">
-            <Button asChild variant="outline" className="rounded-full">
+            <Button asChild variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal rounded-full py-1.5 text-left">
               <Link href="/dashboard/admin/admissions/settings">
                 <Settings2 className="h-4 w-4 mr-2" />
                 {t("admin.admissions.settings")}
@@ -988,7 +988,7 @@ export default function AdminAdmissions() {
               onClick={togglePublish}
               disabled={publishing}
               variant={isOpen ? "outline" : "default"}
-              className={isOpen ? "rounded-full" : "rounded-full"}
+              className="h-auto min-h-9 max-w-full whitespace-normal rounded-full py-1.5 text-left"
             >
               {publishing ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />

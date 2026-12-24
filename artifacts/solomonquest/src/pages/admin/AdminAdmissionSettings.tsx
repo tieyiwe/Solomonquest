@@ -484,23 +484,23 @@ function DetailsSettings({ data, onSaved }: { data: SettingsResponse; onSaved: (
         </Card>
 
         <div className="flex flex-wrap gap-2 sticky bottom-0 bg-background/95 py-3 border-t">
-          <Button onClick={save} disabled={saving}>
+          <Button onClick={save} disabled={saving} className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-left">
             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             {t("admin.admissionSettings.saveDetails")}
           </Button>
-          <Button variant="outline" onClick={sendTest} disabled={testing}>
+          <Button variant="outline" onClick={sendTest} disabled={testing} className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-left">
             {testing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
             {t("admin.admissionSettings.sendTest")}
           </Button>
-          <Button variant="ghost" onClick={() => setD(data.defaults)}>{t("admin.admissionSettings.resetDefault")}</Button>
+          <Button variant="ghost" onClick={() => setD(data.defaults)} className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-left">{t("admin.admissionSettings.resetDefault")}</Button>
         </div>
       </div>
 
       <div className="space-y-2 min-w-0 xl:sticky xl:top-4 self-start">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold">{t("admin.admissionSettings.livePreview")}</p>
           {data.programs.length > 0 && (
-            <select aria-label={t("admin.admissionSettings.previewAsProgram")} className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={previewProgram} onChange={(e) => setPreviewProgram(e.target.value)}>
+            <select aria-label={t("admin.admissionSettings.previewAsProgram")} className="h-8 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-xs" value={previewProgram} onChange={(e) => setPreviewProgram(e.target.value)}>
               <option value="">{t("admin.admissionSettings.sampleProgram")}</option>
               {data.programs.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
