@@ -175,6 +175,36 @@ export async function findAccountByEmail(email: string): Promise<AccountMatch | 
 }
 
 /**
+ * An account found by its address is about to receive what the person who
+ * PROVED that address was given (an admission, an enrolment, a sponsor's
+ * access to a student). Anyone can sign up with someone else's address: the
+ * account then waits unconfirmed, with a password only the stranger knows,
+ * and would work for them the moment the real owner opens the set-up link.
+ * So an account whose address was never confirmed loses its password here;
+ * its owner chooses one through the set-up link (lib/admissionApproval.ts
+ * accountLinkFor sends that link to every unconfirmed account). A confirmed
+ * account is left alone. Throws when the account can't be checked or locked:
+ * nothing is handed over then.
+ */
+export async function lockUnprovenAccount(accountId: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.auth.admin.getUserById(accountId);
+  if (error) throw new Error(error.message || "The account could not be checked");
+  const user = data?.user as { email_confirmed_at?: string | null } | null;
+  if (!user || user.email_confirmed_at) return false;
+  const { error: lockError } = await supabaseAdmin.auth.admin.updateUserById(accountId, { password: randomBytes(48).toString("base64url") });
+  if (lockError) throw new Error(lockError.message || "The account could not be secured");
+  logger.info({ accountId }, "[guest-applications] an unconfirmed account's password was reset before it was given an admission");
+  return true;
+}
+
+/** The account with this proved address, made safe to hand something to (see lockUnprovenAccount). */
+export async function accountForProvedEmail(email: string): Promise<AccountMatch | null> {
+  const match = await findAccountByEmail(email);
+  if (match) await lockUnprovenAccount(match.id);
+  return match;
+}
+
+/**
  * The applicant's account: creates the Supabase auth user (unconfirmed, no
  * password: the congratulations email's set-up link confirms the email and
  * sets the password) with its profile, or returns the existing account when
@@ -187,7 +217,10 @@ export async function ensureApplicantAccount(input: {
   locale: string | null;
 }): Promise<{ id: string; created: boolean }> {
   const existing = await findAccountByEmail(input.email);
-  if (existing) return { id: existing.id, created: false };
+  if (existing) {
+    await lockUnprovenAccount(existing.id);
+    return { id: existing.id, created: false };
+  }
 
   const firstName = input.firstName ?? "";
   const lastName = input.lastName ?? "";

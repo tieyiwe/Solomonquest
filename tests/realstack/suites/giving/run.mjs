@@ -495,5 +495,20 @@ await check("the browser can't read or write any of the four tables; before the 
   }
 });
 
+await check("sponsor's address taken by an unconfirmed sign-up: the stranger's password stops working before the account follows a student", async () => {
+  const squat = "11111111-2222-4333-8444-777777777777";
+  const pw = () => one(`select encrypted_password from auth.users where id='${squat}'`);
+  sql(`insert into auth.users (id, email, encrypted_password, email_confirmed_at) values ('${squat}', 'grace@x.test', encode(sha256('strangers-password'::bytea), 'hex'), null);
+       insert into profiles (id, email, first_name) values ('${squat}', 'grace@x.test', 'Not Grace') on conflict (id) do update set email = excluded.email`);
+  const before = pw();
+  const app = await sponsored();
+  ok(await call("PATCH", `/giving/sponsorships/${app.id}`, "adminA", { contacted: true }), "contacted");
+  ok(await approve(app.id), "approve");
+  await settle(400);
+  expect(one(`select sponsor_id from application_sponsors where application_id='${app.id}'`) === squat, "the account with the sponsor's address");
+  expect(pw() !== before && pw().length > 0, "the stranger's password was replaced");
+});
+
+
 fakeStripe.close();
 process.exit(ctx.finish() ? 1 : 0);

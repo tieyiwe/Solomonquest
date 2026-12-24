@@ -12,7 +12,7 @@ import { ensureRegistrationCharge, loadRegistrationFees, resolveRegistrationFee 
 import { accountLinkFor, APP_URL, closeApplicationCheckout, loadCoursePlan, markApplicationFeePaid, supabaseTuitionRepo } from "./admissionApproval";
 import { recordLedgerEntry, syncStudentStatuses, type LedgerRow } from "./tuitionLedger";
 import { sendPaymentConfirmation } from "./paymentConfirmation";
-import { ensureApplicantAccount, findAccountByEmail, sha256Hex, statusTokenFor, statusUrlFor } from "./guestApplications";
+import { accountForProvedEmail, ensureApplicantAccount, sha256Hex, statusTokenFor, statusUrlFor } from "./guestApplications";
 import { sendCourseEnrolledEmail, sendEnrollmentDeclinedEmail, sendEnrollmentPendingEmail } from "./email";
 import { moneyFor } from "./zellePayments";
 import { alertAdmissions } from "./admissionsAlerts";
@@ -460,7 +460,7 @@ async function completeEnrollmentNow(applicationId: string, opts: { payment?: En
   let accountId = (app.applicant_id as string | null) ?? null;
   if (!accountId && app.applicant_email) {
     try {
-      accountId = (await findAccountByEmail(app.applicant_email as string))?.id ?? null;
+      accountId = (await accountForProvedEmail(app.applicant_email as string))?.id ?? null;
     } catch {
       return { outcome: "error", status: 503, code: "lookup_failed", error: "Couldn't check the student's account right now. Try again in a moment." };
     }

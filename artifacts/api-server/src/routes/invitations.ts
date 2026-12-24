@@ -859,16 +859,27 @@ router.post(
       // A parent invitation links the new account to the student it was
       // sent for. Non-blocking, same pattern as the program-enroll cascade
       // above — the parent account is still created either way.
+      //
+      // Only while the child is still a student of the inviting school: the
+      // invitation may be weeks old, and a student who has left since (removed,
+      // or made a teacher) is no longer this school's to share. Leaving a
+      // school ends its parent links (lib/memberships.ts endSchoolParentLinks);
+      // an old invitation must not make one afterwards.
       if (invitation.role === "parent" && invitation.student_id) {
-        supabaseAdmin
-          .from("parent_student_links")
-          .upsert(
-            { parent_id: userId, student_id: invitation.student_id },
-            { onConflict: "parent_id,student_id" }
-          )
-          .then(({ error: linkError }) => {
-            if (linkError) console.warn("[invitations] parent link error:", linkError);
-          });
+        schoolRoleOf(invitation.student_id as string, invitation.school_id as string)
+          .then((childRole) => {
+            if (childRole !== "student") return;
+            return supabaseAdmin
+              .from("parent_student_links")
+              .upsert(
+                { parent_id: userId, student_id: invitation.student_id },
+                { onConflict: "parent_id,student_id" }
+              )
+              .then(({ error: linkError }) => {
+                if (linkError) console.warn("[invitations] parent link error:", linkError);
+              });
+          })
+          .catch((e) => console.warn("[invitations] parent link error:", e));
       }
 
       // Mark invitation as accepted. Only the request that moves it from
