@@ -3,7 +3,7 @@ import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { useGetMe, setAuthTokenGetter, getGetMeQueryKey } from "@workspace/api-client-react";
 import { logActivity } from "@/lib/activityLogger";
-import { clearImpersonationState, getOriginSession } from "@/lib/impersonation";
+import { clearImpersonationState, getOriginSession, viewStartedElsewhere } from "@/lib/impersonation";
 import { exitViewOnlyQuietly } from "@/lib/viewOnly";
 import { clearLinkedSchools } from "@/lib/schoolSwitch";
 import { removeAllDrafts } from "@/lib/deviceDrafts";
@@ -240,6 +240,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         /* the saved session had already expired */
       }
+    } else if (viewStartedElsewhere(session?.user?.id)) {
+      // A view of someone else's account started in another tab (or in one
+      // closed since): this is that person's session. Signing out here ends
+      // this browser's copy only: the default sign-out ended their sessions
+      // on all their own devices.
+      await supabase.auth.signOut({ scope: "local" }).catch(() => {});
     } else {
       // With no signal the server can't be told, and the auth client then
       // keeps the session: the person saw the sign-in page while the device

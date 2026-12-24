@@ -48,6 +48,8 @@
   },
   "impersonation": {
     "viewingAs": "Unaona kama {{name}} ({{role}})",
+    "returnFailed": "Imeshindikana kurudi kwenye akaunti yako. Angalia mtandao kisha ujaribu tena.",
+    "otherTab": "Ulifungua mwonekano huu kwenye kichupo kingine. Rudi kwenye kichupo hicho ili urejee kwenye akaunti yako.",
     "returning": "Inarudi…",
     "return": "Rudi kwenye akaunti yangu"
   },

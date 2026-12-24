@@ -13,7 +13,7 @@ import { seedObject as coreSeed } from "../realstack/suites/seed-core.mjs";
 import { tokenFor, sql } from "../realstack/harness.mjs";
 import { seedObject as multiSeed } from "../realstack/suites/multi-owner/world.mjs";
 import { journeys } from "./journeys.mjs";
-import { quizJourneys, quizSeed } from "./quiz.mjs";
+import { quizJourneys, attendanceJourneys, viewAsJourneys, quizSeed } from "./nothing-lost.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const REPO = path.resolve(HERE, "../..");
@@ -802,6 +802,8 @@ await check("a closed school among someone's schools: a teacher of Alpha (suspen
 // ── Real journeys of people in several schools (journeys.mjs) ───────────────
 const env = { ctx, check, expect, u, sql, BASE, API, GW, SB_KEY, SHOTS, browser, DEVICES, PHONES, newContext, newPage, sessionFor, signInScript, settle, audit, nothingUnderFixedBars, openAs, RAW_KEY, WEB, setWorld: (w) => { WORLD = w; } };
 await quizJourneys(env);
+await attendanceJourneys(env);
+await viewAsJourneys(env);
 await journeys(env);
 
 await browser.close();

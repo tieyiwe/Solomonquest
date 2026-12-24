@@ -1,4 +1,6 @@
-// Taking a quiz in a real browser, against the real API and database
+// Work that must never be lost, in a real browser against the real API and
+// database: taking a quiz, the attendance roll, and an admin's way back from
+// "View as"
 // (tests/ui/run.mjs runs these; `UI_FILTER="quiz:" pnpm test:ui`).
 //
 // What a student loses if this page is wrong is their work, so each journey
@@ -188,4 +190,139 @@ export async function quizJourneys(env) {
       } catch (e) { await shot(page, "skew"); throw e; } finally { await c.close(); }
     });
   }
+}
+
+// ── Attendance: marks must never be left behind on the device ───────────────
+export async function attendanceJourneys(env) {
+  const { check, expect, u, sql, BASE, SHOTS, newContext, newPage, signInScript, settle } = env;
+  const marks = () => Object.fromEntries(sql(`select student_id || '=' || status from attendance where course_id = '${u("cA")}'`).trim().split("\n").filter(Boolean).map((l) => l.split("=")));
+  const openRoll = async (query = "") => {
+    const c = await newContext("Desktop");
+    await signInScript(c, "tA");
+    const page = await newPage(c);
+    page.on("dialog", (d) => d.accept().catch(() => {}));
+    await page.goto(`${BASE}/dashboard/teacher/attendance?course=${u("cA")}${query}`, { waitUntil: "load" });
+    await page.getByTestId("roll-row").first().waitFor({ timeout: 20000 });
+    await settle(page, 600);
+    return { c, page };
+  };
+  const tap = (page, student, status) => page.locator(`[data-testid="roll-row"][data-student="${u(student)}"]`).getByTestId(`mark-${status}`).click();
+  const rollPut = /\/api\/courses\/[^/]+\/attendance\/roll$/;
+
+  await check("attendance: a mark tapped while a save is on its way still reaches the school when the teacher moves to another day at once", async () => {
+    const { c, page } = await openRoll();
+    try {
+      // A slow connection: every save takes three seconds to come back.
+      await page.route(rollPut, async (route) => { if (route.request().method() === "PUT") await new Promise((r) => setTimeout(r, 3000)); await route.fallback(); });
+      await tap(page, "s1", "present");
+      await page.waitForTimeout(900); // the save of Sam's mark is on its way
+      await tap(page, "s2", "absent");
+      await page.getByRole("button", { name: /previous day/i }).click();
+      await page.waitForTimeout(9000);
+      const m = marks();
+      expect(m[u("s1")] === "present", `Sam's mark: ${m[u("s1")]}`);
+      expect(m[u("s2")] === "absent", `Sue was tapped absent while Sam's mark was being saved, then the teacher moved to yesterday: her mark is ${m[u("s2")] ?? "not on the server"}, and the page no longer shows it waiting`);
+      const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("sq_att_pending:")));
+      expect(left.length === 0, `marks still waiting on the device: ${left}`);
+    } catch (e) { await page.screenshot({ path: `${SHOTS}/att-inflight.png` }).catch(() => {}); throw e; } finally { await c.close(); }
+  });
+
+  await check("attendance: marks made with no connection are sent from whichever roll the teacher opens next, and the page says so until they are", async () => {
+    const { c, page } = await openRoll();
+    try {
+      let down = true;
+      await page.route(rollPut, async (route) => { if (down && route.request().method() === "PUT") return route.abort("internetdisconnected"); await route.fallback(); });
+      await tap(page, "s1", "late");
+      await tap(page, "s2", "absent");
+      await page.waitForTimeout(1500);
+      expect(Object.keys(marks()).length === 0, "saved without a connection?");
+      // The teacher closes the page and next opens another day's roll (the saves still fail).
+      const y = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10);
+      await page.goto(`${BASE}/dashboard/teacher/attendance?course=${u("cA")}&date=${y}`, { waitUntil: "load" });
+      await page.getByTestId("roll-row").first().waitFor({ timeout: 20000 });
+      await settle(page, 1200);
+      const banner = page.getByTestId("att-waiting-elsewhere");
+      expect(await banner.isVisible().catch(() => false), "two marks of another day are waiting on this device and nothing on the page says so");
+      expect(/\b2\b/.test(await banner.innerText()), `the notice doesn't count them: ${await banner.innerText()}`);
+      // The connection is back.
+      down = false;
+      await banner.getByRole("button").click();
+      await page.waitForTimeout(2500);
+      const m = marks();
+      expect(m[u("s1")] === "late" && m[u("s2")] === "absent", `after the connection came back the marks made earlier are ${JSON.stringify(m)}`);
+      expect(!(await banner.isVisible().catch(() => false)), "the notice stays after the marks were sent");
+      const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("sq_att_pending:")));
+      expect(left.length === 0, `still on the device: ${left}`);
+    } catch (e) { await page.screenshot({ path: `${SHOTS}/att-waiting.png` }).catch(() => {}); throw e; } finally { await c.close(); }
+  });
+}
+
+// ── View as: the admin's way back, and the tabs that didn't start the view ──
+export async function viewAsJourneys(env) {
+  const { check, expect, u, BASE, SHOTS, newContext, newPage, signInScript, settle, SB_KEY } = env;
+  const { gw } = await import("../realstack/gateway.mjs");
+  const who = (page) => page.evaluate((key) => { try { return JSON.parse(localStorage.getItem(key))?.user?.id ?? null; } catch { return null; } }, SB_KEY);
+  /** Ada (admin of Alpha) starts "View As" for Sam from the Users page. */
+  const startView = async () => {
+    const c = await newContext("Desktop");
+    await signInScript(c, "adminA");
+    await c.addInitScript((id) => localStorage.setItem("sq_lang_chosen_" + id, "1"), u("s1"));
+    const page = await newPage(c);
+    await page.goto(`${BASE}/dashboard/admin/users`, { waitUntil: "load" });
+    const row = page.locator("tr", { hasText: "Sam One" }).first();
+    await row.waitFor({ timeout: 20000 });
+    await row.getByRole("button").last().click();
+    await page.getByRole("menuitem", { name: /^view as$/i }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: /view as sam one/i }).click();
+    await page.waitForURL(/\/dashboard\/student/, { timeout: 20000 });
+    await page.getByTestId("view-as-banner").waitFor({ timeout: 15000 });
+    await settle(page, 600);
+    expect((await who(page)) === u("s1"), "the view didn't start");
+    return { c, page };
+  };
+
+  await check("view as: a return that fails (bad connection) keeps the banner and the way back; trying again returns the admin to their own account", async () => {
+    const { c, page } = await startView();
+    try {
+      let down = true;
+      await page.route(/\/auth\/v1\/(user|token)/, async (route) => { if (down) return route.abort("internetdisconnected"); await route.fallback(); });
+      await page.getByRole("button", { name: /return to my account/i }).click();
+      await page.waitForTimeout(2500);
+      const state = await page.evaluate(() => ({ saved: !!sessionStorage.getItem("sq_impersonation_admin_session"), path: location.pathname }));
+      expect(await page.getByTestId("view-as-banner").isVisible().catch(() => false), `after a failed return the "Viewing as" banner is gone: the admin is signed in as the student (${await who(page) === u("s1")}) with no way back`);
+      expect(state.saved, "the admin's saved session was thrown away though it was never restored");
+      expect((await who(page)) === u("s1"), "half returned");
+      const said = await page.evaluate(() => [...document.querySelectorAll("[data-sonner-toast]")].map((e) => e.textContent).join(" | "));
+      expect(/return to your account/i.test(said), `nothing told the admin the return failed: "${said}"`);
+      down = false;
+      await page.getByRole("button", { name: /return to my account/i }).click();
+      await page.waitForURL(/\/dashboard\/admin/, { timeout: 20000 });
+      await settle(page, 800);
+      expect((await who(page)) === u("adminA"), "not back in the admin's account");
+      const left = await page.evaluate(() => [sessionStorage.getItem("sq_impersonation_admin_session"), sessionStorage.getItem("sq_impersonation_target"), localStorage.getItem("sq_impersonation_marker")]);
+      expect(left.every((v) => v === null) && !(await page.getByTestId("view-as-banner").count()), `view-as state left behind: ${JSON.stringify(left)}`);
+      c.__problems.length = 0; // the cut connection is the point
+    } catch (e) { await page.screenshot({ path: `${SHOTS}/viewas-return.png` }).catch(() => {}); throw e; } finally { await c.close(); }
+  });
+
+  await check("view as: the admin's other tab says whose account it now shows, and signing out there doesn't sign the student out of their own devices", async () => {
+    const { c, page } = await startView();
+    try {
+      const other = await newPage(c);
+      await other.goto(`${BASE}/dashboard/student`, { waitUntil: "load" });
+      await settle(other, 1200);
+      expect((await who(other)) === u("s1"), "the other tab shares the session");
+      const banner = other.getByTestId("view-as-banner");
+      expect(await banner.isVisible().catch(() => false), "the admin's other tab is now Sam's account and nothing on it says so");
+      expect(/Sam One/.test(await banner.innerText()) && (await other.getByTestId("view-as-other-tab").count()) === 1 && (await other.getByTestId("view-as-return").count()) === 0, `the other tab's banner: ${await banner.innerText().catch(() => "")}`);
+      gw.logouts.length = 0;
+      await other.getByRole("button", { name: /^sign out$/i }).last().click();
+      await other.waitForFunction(() => location.pathname.startsWith("/auth/login"), null, { timeout: 15000 });
+      await other.waitForTimeout(800);
+      const global = gw.logouts.filter((l) => l.userId === u("s1") && l.scope === "global");
+      expect(global.length === 0, `signing out of the other tab ended Sam's sessions everywhere (${JSON.stringify(gw.logouts)})`);
+      expect((await other.evaluate(() => localStorage.getItem("sq_impersonation_marker"))) === null, "the marker stays after signing out");
+      c.__problems.length = 0;
+    } catch (e) { await page.screenshot({ path: `${SHOTS}/viewas-tabs.png` }).catch(() => {}); throw e; } finally { await c.close(); }
+  });
 }
