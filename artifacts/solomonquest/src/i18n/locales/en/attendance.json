@@ -46,6 +46,12 @@
     "error_one": "Couldn't save {{count}} change yet. It is kept on this device and will retry.",
     "error_other": "Couldn't save {{count}} changes yet. They are kept on this device and will retry.",
     "retry": "Retry now",
+    "waitingElsewhere_one": "{{count}} mark you made for another class or day hasn't reached the school yet. It is kept on this device and will be sent when the connection is back.",
+    "waitingElsewhere_other": "{{count}} marks you made for another class or day haven't reached the school yet. They are kept on this device and will be sent when the connection is back.",
+    "waitingSent_one": "{{count}} mark you made earlier for another class or day has now been saved.",
+    "waitingSent_other": "{{count}} marks you made earlier for another class or day have now been saved.",
+    "superseded_one": "{{count}} mark was changed by someone after you made it, so the newer one was kept.",
+    "superseded_other": "{{count}} marks were changed by someone after you made them, so the newer ones were kept.",
     "pendingRow": "(saving)"
   },
   "session": {

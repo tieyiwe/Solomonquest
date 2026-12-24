@@ -46,6 +46,12 @@
     "error_one": "Aún no se pudo guardar {{count}} cambio. Se conserva en este dispositivo y se volverá a intentar.",
     "error_other": "Aún no se pudieron guardar {{count}} cambios. Se conservan en este dispositivo y se volverá a intentar.",
     "retry": "Reintentar ahora",
+    "waitingElsewhere_one": "{{count}} marca que hiciste para otra clase u otro día aún no ha llegado a la escuela. Se conserva en este dispositivo y se enviará cuando vuelva la conexión.",
+    "waitingElsewhere_other": "{{count}} marcas que hiciste para otra clase u otro día aún no han llegado a la escuela. Se conservan en este dispositivo y se enviarán cuando vuelva la conexión.",
+    "waitingSent_one": "{{count}} marca que hiciste antes para otra clase u otro día ya se ha guardado.",
+    "waitingSent_other": "{{count}} marcas que hiciste antes para otra clase u otro día ya se han guardado.",
+    "superseded_one": "Alguien cambió {{count}} marca después de que la hicieras, así que se conservó la más reciente.",
+    "superseded_other": "Alguien cambió {{count}} marcas después de que las hicieras, así que se conservaron las más recientes.",
     "pendingRow": "(guardando)"
   },
   "session": {

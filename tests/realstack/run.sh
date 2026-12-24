@@ -17,7 +17,7 @@ export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postg
 export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-54721}
 export API_ROOT="$REPO/artifacts/api-server"
 POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
-ALL="rc join giving admission-payments delete-users delete-errors schools courses quizzes course-delete rls attacks tenant tuition-flex student-isolation viewonly assist multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle isolation isolation-writes isolation-db ownership-transfer"
+ALL="rc join giving admission-payments delete-users delete-errors schools courses quizzes attendance-roll course-delete rls attacks tenant tuition-flex student-isolation viewonly assist multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle isolation isolation-writes isolation-db ownership-transfer"
 SUITES=${*:-$ALL}
 mkdir -p logs out
 
@@ -66,6 +66,7 @@ for s in $SUITES; do
     schools)       cmd=(bash -c "timeout 600 node suites/schools/run.mjs && timeout 600 node suites/schools/lifecycle.mjs && timeout 600 node suites/schools/no-school.mjs && timeout 600 node suites/schools/owner-delete.mjs") ;;
     courses)       cmd=(timeout 600 node suites/courses/run.mjs) ;;
     quizzes)       cmd=(timeout 900 node suites/quizzes/run.mjs) ;;
+    attendance-roll) cmd=(timeout 600 node suites/attendance-roll/run.mjs) ;;
     course-delete) cmd=(timeout 600 node suites/course-delete/run.mjs) ;;
     rls)           cmd=(timeout 600 node suites/rls/run.mjs) ;;
     attacks)       cmd=(timeout 1200 node suites/attacks/run.mjs) ;;

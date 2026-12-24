@@ -58,12 +58,49 @@ import {
  * closing the tab or losing the network never loses a mark.
  */
 
-type Pending = { status: AttendanceStatus | null; note?: string | null };
+/** `at`: when the mark was made (this device's clock), so the server can tell how long it waited. */
+type Pending = { status: AttendanceStatus | null; note?: string | null; at?: number };
 type SaveState = "idle" | "saving" | "saved" | "error";
 
 // Kept under the person who made the marks: on a shared computer the next
 // account to open the same roll used to pick them up and send them as its own.
-const pendingKey = (courseId: string, date: string) => `sq_att_pending:${getExpectedSchool()?.userId ?? "-"}:${courseId}:${date}`;
+const pendingPrefix = () => `sq_att_pending:${getExpectedSchool()?.userId ?? "-"}:`;
+const pendingKey = (courseId: string, date: string) => `${pendingPrefix()}${courseId}:${date}`;
+
+/** What is sent for one mark: how long ago it was made, never a time of this device's clock. */
+function entryOf(studentId: string, p: Pending) {
+  return {
+    studentId,
+    status: p.status,
+    ...(p.note !== undefined ? { note: p.note } : {}),
+    ...(typeof p.at === "number" ? { ageMs: Math.max(0, Date.now() - p.at) } : {}),
+  };
+}
+
+/** Rolls of this person with marks still waiting on this device, other than the one given. */
+function waitingRolls(exceptKey: string | null): { key: string; courseId: string; date: string; marks: Record<string, Pending> }[] {
+  const out: { key: string; courseId: string; date: string; marks: Record<string, Pending> }[] = [];
+  try {
+    const prefix = pendingPrefix();
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(prefix) || key === exceptKey) continue;
+      const [courseId, date] = key.slice(prefix.length).split(":");
+      if (!courseId || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) continue;
+      let marks: Record<string, Pending> = {};
+      try {
+        const v = JSON.parse(localStorage.getItem(key) ?? "{}");
+        if (v && typeof v === "object" && !Array.isArray(v)) marks = v as Record<string, Pending>;
+      } catch {
+        /* unreadable: dropped below */
+      }
+      out.push({ key, courseId, date, marks });
+    }
+  } catch {
+    /* storage unavailable */
+  }
+  return out;
+}
 
 function readPending(courseId: string, date: string): Record<string, Pending> {
   try {
@@ -511,6 +548,9 @@ export default function TeacherAttendance() {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
+  // Marks made for another class or day that never reached the server.
+  const [waitingElsewhere, setWaitingElsewhere] = useState(0);
+  const strandedBusy = useRef(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [tab, setTab] = useState("roll");
@@ -563,13 +603,56 @@ export default function TeacherAttendance() {
     });
   }, []);
 
+  // Marks made for another class or day that are still on this device (the
+  // connection dropped, the teacher moved on): sent from here, whichever roll
+  // is open. They used to wait until that very roll was opened again on this
+  // device, which for yesterday's class may be never.
+  const sendWaiting = useCallback(async () => {
+    if (strandedBusy.current) return;
+    strandedBusy.current = true;
+    let sent = 0;
+    try {
+      const current = ctx.current.courseId && ctx.current.date ? pendingKey(ctx.current.courseId, ctx.current.date) : null;
+      for (const w of waitingRolls(current)) {
+        const entries = Object.entries(w.marks).map(([id, p]) => entryOf(id, p));
+        if (entries.length === 0) {
+          localStorage.removeItem(w.key);
+          continue;
+        }
+        if (navigator.onLine === false) break;
+        try {
+          await authedApi(`/courses/${w.courseId}/attendance/roll`, { method: "PUT", body: JSON.stringify({ date: w.date, entries }) });
+          // Unless more was queued for that roll meanwhile.
+          if (localStorage.getItem(w.key) === JSON.stringify(w.marks)) localStorage.removeItem(w.key);
+          sent += entries.length;
+        } catch (err) {
+          const status = (err as { status?: number }).status;
+          // Refused for good (the course is no longer theirs to mark): nothing will ever take these.
+          if (status && status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 409 && status !== 429) localStorage.removeItem(w.key);
+          else break; // no connection, or the server is struggling: try again later
+        }
+      }
+    } catch {
+      /* storage unavailable */
+    } finally {
+      strandedBusy.current = false;
+    }
+    const current = ctx.current.courseId && ctx.current.date ? pendingKey(ctx.current.courseId, ctx.current.date) : null;
+    setWaitingElsewhere(waitingRolls(current).reduce((n, w) => n + Object.keys(w.marks).length, 0));
+    if (sent > 0) toast.success(t("attendance.save.waitingSent", { count: sent }));
+  }, []);
+
   const flush = useCallback(async () => {
     if (timer.current) {
       window.clearTimeout(timer.current);
       timer.current = null;
     }
     const { courseId: cId, date: d } = ctx.current;
-    const entries = Object.entries(pending.current);
+    // The marks of the roll this save started on. The teacher may move to
+    // another class or day before the server answers: everything below works
+    // on THIS roll's marks, not on whatever is open by then.
+    const bucket = pending.current;
+    const entries = Object.entries(bucket);
     if (!cId || !d || entries.length === 0) return;
     if (inflight.current) {
       timer.current = window.setTimeout(() => void flush(), 300);
@@ -579,50 +662,57 @@ export default function TeacherAttendance() {
     let failed = false;
     const sentVersion = version.current;
     const sent = Object.fromEntries(entries);
+    const stillOpen = () => pending.current === bucket && ctx.current.courseId === cId && ctx.current.date === d;
     setSaveState("saving");
     try {
-      const r = await authedApi<RollResponse>(`/courses/${cId}/attendance/roll`, {
+      const r = await authedApi<RollResponse & { superseded?: number }>(`/courses/${cId}/attendance/roll`, {
         method: "PUT",
-        body: JSON.stringify({ date: d, entries: entries.map(([studentId, p]) => ({ studentId, status: p.status, ...(p.note !== undefined ? { note: p.note } : {}) })) }),
+        body: JSON.stringify({ date: d, entries: entries.map(([studentId, p]) => entryOf(studentId, p)) }),
       });
       // Drop what was confirmed (unless it changed again meanwhile).
       for (const [id, p] of Object.entries(sent)) {
-        const now = pending.current[id];
-        if (now && now.status === p.status && now.note === p.note) delete pending.current[id];
+        const now = bucket[id];
+        if (now && now.status === p.status && now.note === p.note) delete bucket[id];
       }
-      if (ctx.current.courseId === cId && ctx.current.date === d) {
-        writePending(cId, d, pending.current);
-        setPendingCount(Object.keys(pending.current).length);
+      writePending(cId, d, bucket);
+      if (stillOpen()) {
+        setPendingCount(Object.keys(bucket).length);
         applyServer(r);
         setAuditKey((k) => k + 1);
+        retryDelay.current = 2000;
+        setSavedAt(r.savedAt ?? new Date().toISOString());
+        setSaveState(Object.keys(bucket).length || version.current !== sentVersion ? "saving" : "saved");
       }
-      retryDelay.current = 2000;
-      setSavedAt(r.savedAt ?? new Date().toISOString());
-      setSaveState(Object.keys(pending.current).length || version.current !== sentVersion ? "saving" : "saved");
+      if (r.superseded) toast.info(t("attendance.save.superseded", { count: r.superseded }));
     } catch (err) {
       failed = true;
       const status = (err as { status?: number }).status;
-      setSaveState("error");
-      if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) {
-        // The server refused (e.g. a student left the course): don't retry forever.
+      if (stillOpen()) setSaveState("error");
+      if (status && status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 409 && status !== 429) {
+        // The server refused (the course is no longer theirs to mark): don't retry forever.
         toast.error((err as Error).message);
-        pending.current = {};
+        for (const id of Object.keys(bucket)) delete bucket[id];
         writePending(cId, d, {});
-        setPendingCount(0);
-        void load(cId, d);
-      } else {
+        if (stillOpen()) {
+          setPendingCount(0);
+          void load(cId, d);
+        }
+      } else if (stillOpen()) {
         if (retryTimer.current) window.clearTimeout(retryTimer.current);
         retryTimer.current = window.setTimeout(() => void flush(), retryDelay.current);
         retryDelay.current = Math.min(retryDelay.current * 2, 30000);
       }
     } finally {
       inflight.current = false;
-      if (!failed && Object.keys(pending.current).length) {
-        timer.current = window.setTimeout(() => void flush(), 150);
+      if (stillOpen()) {
+        if (!failed && Object.keys(bucket).length) timer.current = window.setTimeout(() => void flush(), 150);
+      } else {
+        // The teacher has moved on: what is left of this roll goes from the waiting list.
+        void sendWaiting();
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [applyServer]);
+  }, [applyServer, sendWaiting]);
 
   const load = useCallback(
     async (cId: string, d: string) => {
@@ -645,6 +735,8 @@ export default function TeacherAttendance() {
         });
         setSaveState(Object.keys(pending.current).length ? "saving" : "idle");
         if (Object.keys(pending.current).length) void flush();
+        // And anything still waiting from another class or day.
+        void sendWaiting();
       } catch (e) {
         setRoll(null);
         setLoadError((e as Error).message);
@@ -652,7 +744,7 @@ export default function TeacherAttendance() {
         setLoading(false);
       }
     },
-    [flush]
+    [flush, sendWaiting]
   );
 
   useEffect(() => {
@@ -671,20 +763,24 @@ export default function TeacherAttendance() {
         e.returnValue = "";
       }
     };
-    const onOnline = () => void flush();
+    const onOnline = () => {
+      void flush();
+      void sendWaiting();
+    };
     window.addEventListener("beforeunload", onUnload);
     window.addEventListener("online", onOnline);
     return () => {
       window.removeEventListener("beforeunload", onUnload);
       window.removeEventListener("online", onOnline);
     };
-  }, [flush]);
+  }, [flush, sendWaiting]);
 
   const queue = (changes: Record<string, Pending>) => {
     const { courseId: cId, date: d } = ctx.current;
     if (!cId || !d) return;
     version.current++;
-    for (const [id, p] of Object.entries(changes)) pending.current[id] = { ...pending.current[id], ...p };
+    const at = Date.now();
+    for (const [id, p] of Object.entries(changes)) pending.current[id] = { ...pending.current[id], ...p, at };
     writePending(cId, d, pending.current);
     setPendingCount(Object.keys(pending.current).length);
     setRoll((prev) =>
@@ -709,7 +805,15 @@ export default function TeacherAttendance() {
   };
 
   const switchTo = async (next: { courseId?: string; date?: string }) => {
+    // Send what was tapped on this roll before leaving it. A save already on
+    // its way used to make this a no-op, and the marks tapped during it were
+    // left behind on the device.
+    for (let i = 0; i < 80 && inflight.current; i++) await new Promise((r) => window.setTimeout(r, 100));
     await flush();
+    if (retryTimer.current) {
+      window.clearTimeout(retryTimer.current);
+      retryTimer.current = null;
+    }
     if (next.courseId !== undefined) {
       setCourseId(next.courseId);
       setDate("");
@@ -848,6 +952,16 @@ export default function TeacherAttendance() {
                 </div>
               </CardContent>
             </Card>
+
+            {waitingElsewhere > 0 && (
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="status" data-testid="att-waiting-elsewhere">
+                <CloudOff className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1">{t("attendance.save.waitingElsewhere", { count: waitingElsewhere })}</span>
+                <Button variant="link" size="sm" className="h-auto min-h-6 p-0" onClick={() => void sendWaiting()}>
+                  {t("attendance.save.retry")}
+                </Button>
+              </p>
+            )}
 
             <Tabs value={tab} onValueChange={setTab}>
               <TabsList className="grid w-full grid-cols-3 sm:inline-flex sm:w-auto">

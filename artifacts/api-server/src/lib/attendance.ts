@@ -196,10 +196,20 @@ export interface MarkEntry {
   status: AttendanceStatus | null;
   /** undefined keeps the existing note; "" or null clears it. */
   note?: string | null;
+  /**
+   * How long ago the teacher made this mark, in milliseconds (marks made with
+   * no connection are sent later, sometimes days later). A mark that someone
+   * made after that moment is not replaced by it. An age, not a time: the
+   * device's clock may be wrong, the time it measures between two moments isn't.
+   */
+  ageMs?: number;
 }
 
+/** Marks kept on a device are sent at most this long after they were made. */
+const MAX_MARK_AGE_MS = 60 * 86400000;
+
 export type SaveResult =
-  | { ok: true; saved: number; unchanged: number; records: Row[] }
+  | { ok: true; saved: number; unchanged: number; superseded: number; notEnrolled: number; records: Row[] }
   | { ok: false; status: number; error: string };
 
 /**
@@ -211,7 +221,7 @@ export type SaveResult =
  * audit trail, and at-risk alerts are re-evaluated for the students touched.
  */
 export async function saveMarks(course: CourseScheduleRow, date: string, entries: MarkEntry[], actorId: string): Promise<SaveResult> {
-  if (entries.length === 0) return { ok: true, saved: 0, unchanged: 0, records: [] };
+  if (entries.length === 0) return { ok: true, saved: 0, unchanged: 0, superseded: 0, notEnrolled: 0, records: [] };
   // "Mark all present" sends every enrolled student, so the cap must be above
   // the largest course: at 1,000 a 1,500-student course could not be saved.
   if (entries.length > MAX_ROLL_ENTRIES) return { ok: false, status: 400, error: "Too many entries" };
@@ -222,12 +232,21 @@ export async function saveMarks(course: CourseScheduleRow, date: string, entries
     if (e.note !== undefined && e.note !== null && (typeof e.note !== "string" || e.note.length > 500)) {
       return { ok: false, status: 400, error: "note must be text of at most 500 characters" };
     }
+    if (e.ageMs !== undefined && (typeof e.ageMs !== "number" || !Number.isFinite(e.ageMs) || e.ageMs < 0)) {
+      return { ok: false, status: 400, error: "ageMs must be a number of milliseconds" };
+    }
     byStudent.set(e.studentId, e); // last entry for a student wins
   }
+  const allIds = Array.from(byStudent.keys());
+  const enrolled = await activeEnrolled(course.id, allIds);
+  const notEnrolled = allIds.filter((id) => !enrolled.has(id));
+  // Nobody in the batch is in the course: refused. One student of a whole
+  // roll who has since left the course: their mark is dropped and the rest
+  // saved (the whole roll used to be refused, and the page then threw away
+  // every unsent mark of the class).
+  if (notEnrolled.length === allIds.length) return { ok: false, status: 400, error: "That student is not enrolled in this course" };
+  for (const id of notEnrolled) byStudent.delete(id);
   const ids = Array.from(byStudent.keys());
-  const enrolled = await activeEnrolled(course.id, ids);
-  const notEnrolled = ids.filter((id) => !enrolled.has(id));
-  if (notEnrolled.length) return { ok: false, status: 400, error: "That student is not enrolled in this course" };
 
   const { data: existingRows, error: exErr } = await supabaseAdmin
     .from("attendance")
@@ -244,9 +263,21 @@ export async function saveMarks(course: CourseScheduleRow, date: string, entries
   const clears: string[] = [];
   const audit: Row[] = [];
   let unchanged = 0;
+  let superseded = 0;
+  const nowMs = Date.now();
 
   for (const [studentId, e] of byStudent) {
     const prev = existing.get(studentId);
+    // When the mark was made (now, unless it waited on the device).
+    const madeMs = nowMs - Math.min(e.ageMs ?? 0, MAX_MARK_AGE_MS);
+    // A mark that waited on a device never replaces one a person made after
+    // it: a roll marked offline on Monday and sent on Thursday used to undo
+    // Tuesday's corrections. (An automatic mark, marked_by null, always
+    // gives way to a teacher's.)
+    if (e.ageMs !== undefined && prev?.marked_by && Date.parse(String(prev.marked_at ?? "")) > madeMs) {
+      superseded++;
+      continue;
+    }
     const note = e.note === undefined ? ((prev?.note as string | null) ?? null) : e.note ? e.note.trim() || null : null;
     if (e.status === null) {
       if (!prev) {
@@ -272,7 +303,7 @@ export async function saveMarks(course: CourseScheduleRow, date: string, entries
       status: e.status,
       note,
       marked_by: actorId,
-      marked_at: now,
+      marked_at: new Date(madeMs).toISOString(),
       updated_at: now,
       session_id: (prev?.session_id as string | null) ?? session?.id ?? null,
     });
@@ -306,7 +337,7 @@ export async function saveMarks(course: CourseScheduleRow, date: string, entries
     invalidateSchoolCaches(course.school_id);
     await evaluateAttendanceAlerts(course, ids);
   }
-  return { ok: true, saved: upserts.length + clears.length, unchanged, records: after ?? [] };
+  return { ok: true, saved: upserts.length + clears.length, unchanged, superseded, notEnrolled: notEnrolled.length, records: after ?? [] };
 }
 
 export type ArrivalMethod = "self" | "call" | "video";

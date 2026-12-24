@@ -67,7 +67,7 @@ jobs:
       matrix:
         part:
           - name: core
-            suites: rc join delete-users delete-errors schools courses quizzes course-delete rls attacks tenant tuition-flex student-isolation public
+            suites: rc join delete-users delete-errors schools courses quizzes attendance-roll course-delete rls attacks tenant tuition-flex student-isolation public
           - name: multi-owner
             suites: multi-owner viewonly assist notifications
           - name: enrollment

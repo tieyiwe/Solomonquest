@@ -46,6 +46,12 @@
     "error_one": "{{count}} modification n'a pas encore pu être enregistrée. Elle est conservée sur cet appareil et sera renvoyée.",
     "error_other": "{{count}} modifications n'ont pas encore pu être enregistrées. Elles sont conservées sur cet appareil et seront renvoyées.",
     "retry": "Réessayer",
+    "waitingElsewhere_one": "{{count}} pointage fait pour un autre cours ou un autre jour n'est pas encore arrivé à l'école. Il est conservé sur cet appareil et sera envoyé dès le retour de la connexion.",
+    "waitingElsewhere_other": "{{count}} pointages faits pour un autre cours ou un autre jour ne sont pas encore arrivés à l'école. Ils sont conservés sur cet appareil et seront envoyés dès le retour de la connexion.",
+    "waitingSent_one": "{{count}} pointage fait plus tôt pour un autre cours ou un autre jour vient d'être enregistré.",
+    "waitingSent_other": "{{count}} pointages faits plus tôt pour un autre cours ou un autre jour viennent d'être enregistrés.",
+    "superseded_one": "{{count}} pointage a été modifié par quelqu'un après le vôtre : le plus récent a été conservé.",
+    "superseded_other": "{{count}} pointages ont été modifiés par quelqu'un après les vôtres : les plus récents ont été conservés.",
     "pendingRow": "(enregistrement)"
   },
   "session": {

@@ -46,6 +46,12 @@
     "error_one": "Ainda não foi possível salvar {{count}} alteração. Ela fica guardada neste dispositivo e será reenviada.",
     "error_other": "Ainda não foi possível salvar {{count}} alterações. Elas ficam guardadas neste dispositivo e serão reenviadas.",
     "retry": "Tentar agora",
+    "waitingElsewhere_one": "{{count}} marcação que fez para outra turma ou outro dia ainda não chegou à escola. Fica guardada neste dispositivo e será enviada quando a ligação voltar.",
+    "waitingElsewhere_other": "{{count}} marcações que fez para outra turma ou outro dia ainda não chegaram à escola. Ficam guardadas neste dispositivo e serão enviadas quando a ligação voltar.",
+    "waitingSent_one": "{{count}} marcação que fez antes para outra turma ou outro dia foi agora guardada.",
+    "waitingSent_other": "{{count}} marcações que fez antes para outra turma ou outro dia foram agora guardadas.",
+    "superseded_one": "{{count}} marcação foi alterada por alguém depois de a ter feito, por isso ficou a mais recente.",
+    "superseded_other": "{{count}} marcações foram alteradas por alguém depois de as ter feito, por isso ficaram as mais recentes.",
     "pendingRow": "(salvando)"
   },
   "session": {
