@@ -293,6 +293,25 @@ await check("approve guest whose email already has an account: attached to it, n
   expect(one(`select role from profiles where id='${u("loner")}'`) === "student", "now a student");
 });
 
+await check("approve guest whose address was taken by an unconfirmed sign-up: the stranger's password stops working, the applicant gets the set-up link", async () => {
+  // Anyone can sign up with someone else's address; the account waits unconfirmed with THEIR password.
+  const squat = "11111111-2222-4333-8444-555555555555";
+  const pw = (id) => one(`select encrypted_password from auth.users where id='${id}'`);
+  sql(`insert into auth.users (id, email, encrypted_password, email_confirmed_at) values ('${squat}', 'vera@x.test', encode(sha256('strangers-password'::bytea), 'hex'), null);
+       insert into profiles (id, email, first_name) values ('${squat}', 'vera@x.test', 'Not Vera') on conflict (id) do update set email = excluded.email`);
+  const before = pw(squat);
+  const app = await guestApply("vera@x.test");
+  const r = ok(await approve("adminA", app.id), "approve");
+  expect(authUsers("vera@x.test") === 1 && one(`select applicant_id from student_applications where id='${app.id}'`) === squat, "the one account with that address");
+  expect(pw(squat) !== before && pw(squat).length > 0, "the stranger's password was replaced");
+  expect(r.congratsEmail?.accountKind === "set_up" && r.congratsEmail.to === "vera@x.test", "set-up link to the applicant " + JSON.stringify(r.congratsEmail));
+  // A confirmed account keeps its password (the sign-in e-mail above: "loner").
+  const lonerBefore = pw(u("loner"));
+  const app2 = await guestApply("loner@x.test");
+  ok(await approve("adminA", app2.id), "approve the confirmed one");
+  expect(pw(u("loner")) === lonerBefore, "a confirmed account's password is untouched");
+});
+
 await check("approve guest whose email is a student of another school: confirm transfer, then both memberships (multi-school)", async () => {
   const app = await guestApply("sb1@x.test");
   const first = await approve("adminA", app.id);

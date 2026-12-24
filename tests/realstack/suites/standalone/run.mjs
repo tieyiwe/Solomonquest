@@ -1170,6 +1170,18 @@ await check("decision: an enrollment (registration) fee is 0 or at least 0.50", 
   }
 });
 
+await check("guest enrolment into an address taken by an unconfirmed sign-up: the stranger's password stops working", async () => {
+  const squat = "11111111-2222-4333-8444-666666666666";
+  const pw = () => sql(`select encrypted_password from auth.users where id='${squat}'`).trim();
+  sql(`insert into auth.users (id, email, encrypted_password, email_confirmed_at) values ('${squat}', 'vera@x.test', encode(sha256('strangers-password'::bytea), 'hex'), null);
+       insert into profiles (id, email, first_name) values ('${squat}', 'vera@x.test', 'Not Vera') on conflict (id) do update set email = excluded.email`);
+  const before = pw();
+  const r = await guestEnroll("vera@x.test", "cFree");
+  expect(r.status < 300, "enrolled " + show(r));
+  expect(pw() !== before && pw().length > 0, "the stranger's password was replaced");
+});
+
+
 const failed = ctx.finish();
 https.request = realHttpsRequest;
 fakeStripe.close();

@@ -135,6 +135,12 @@ router.post(
       res.status(400).json({ error: "title and resourceType are required" });
       return;
     }
+    // Text of a sensible size: an object or a megabyte of title was stored as sent.
+    const text = (v: unknown, max: number) => v === undefined || v === null || (typeof v === "string" && v.length <= max);
+    if (typeof title !== "string" || !title.trim() || title.length > 300 || typeof resourceType !== "string" || resourceType.length > 40 || !text(description, 5000) || !text(section, 200) || !text(fileUrl, 2000) || !text(externalUrl, 2000)) {
+      res.status(400).json({ error: "The title can have at most 300 characters, the description 5000 and the section 200." });
+      return;
+    }
     // Students open these links (window.open runs a javascript: URL in the app's origin).
     if (!optionalLink(fileUrl).ok || !optionalLink(externalUrl).ok) {
       res.status(400).json({ error: "Links must be web addresses starting with https://" });

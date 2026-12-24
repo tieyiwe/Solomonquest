@@ -28,7 +28,7 @@ const ctx = await makeCtx({ name: "course-delete", seedObject: () => ({
   assignments: [{ id: "aReal", course_id: "cReal", title: "Essay", is_published: true, points_possible: 100 }],
   submissions: [{ id: "subReal", assignment_id: "aReal", student_id: "stuKeep", status: "graded", grade: 88 }],
 }), afterSeed: () => hsql(`update auth.users set encrypted_password = encode(sha256('admin-pw'::bytea), 'hex')`) });
-const { call, check, sql, A } = ctx;
+const { call, check, allow500, sql, A } = ctx;
 const u = (a) => A.toU.get(a) ?? a;
 const expect = (c, m) => { if (!c) throw new Error(m); };
 const one = (q) => sql(q).trim();
@@ -76,6 +76,7 @@ await check("a course with real records says exactly what's in it (and who)", as
   expect(exists("cReal"), "deleted without confirmation");
 });
 await check("when what's in a course can't be counted, it is not taken for empty: nothing is deleted", async () => {
+  allow500();
   const broken = "00000000-0000-4000-b000-000000000200";
   const there = () => one(`select count(*) from public.courses where id='${broken}'`) === "1";
   for (const table of ["attendance", "course_enrollments", "assignments", "school_memberships"]) {

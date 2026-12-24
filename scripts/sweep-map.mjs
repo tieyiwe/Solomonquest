@@ -27,6 +27,8 @@ const KINDS = ["focused", "full"];
 const MIN_FOCUSED = 3, MAX_FOCUSED = 5;
 // A full sweep is also due once this many changes to the app, or days, have passed since the last one.
 const MAX_CHANGES = 10, MAX_DAYS = 3;
+// The owner's limit on usage: one full sweep a day, unless the owner asks for another.
+const HOURS_BETWEEN_FULL = 24;
 const RUN_FIELDS = ["kind", "date", "report", "findings", "newKinds", "outsideChecklist", "escaped", "planted", "plantedCaught"];
 const SKIP = new Set(["node_modules", "dist", ".git", ".claude", "out", "logs"]);
 const CODE = /\.(tsx?|mjs|cjs|js|sh|sql|ya?ml|css|html)$/;
@@ -65,6 +67,14 @@ function lessonsInSkill() {
 
 /** Focused rounds since the last full sweep decide what comes next (SKILL.md, rule 5). */
 function due() {
+  const what = dueByCount();
+  const at = Date.parse(ledger.lastFull?.at ?? "");
+  const hours = (Date.now() - at) / 3_600_000;
+  if (!what.startsWith("full") || !(hours < HOURS_BETWEEN_FULL)) return what;
+  const from = new Date(at + HOURS_BETWEEN_FULL * 3_600_000).toISOString().slice(0, 16).replace("T", " ");
+  return `focused round: a ${what} is due, but the last one ended ${Math.max(0, Math.floor(hours))} hour(s) ago. The next may start from ${from} UTC, or now if the owner says so`;
+}
+function dueByCount() {
   const last = ledger.lastFull;
   if (last) {
     const days = Math.floor((Date.parse(today()) - Date.parse(last.date)) / 86_400_000);
@@ -128,7 +138,7 @@ if (cmd === "mark") {
   if (!/^\d{4}-\d\d-\d\d$/.test(r.date)) die("run: date must be YYYY-MM-DD");
   if (r.plantedCaught > r.planted) die("run: more planted bugs caught than planted");
   ledger.runs.push(r);
-  if (r.kind === "full") ledger.lastFull = { date: r.date, commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim() };
+  if (r.kind === "full") ledger.lastFull = { date: r.date, at: new Date().toISOString(), commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim() };
   save();
   console.log("run saved");
 } else if (cmd === "next") {

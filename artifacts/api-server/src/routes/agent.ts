@@ -6,6 +6,7 @@ import { sendBroadcastEmail } from "../lib/email";
 import { recipientLocales } from "../i18n";
 import { schoolMemberIds } from "../lib/notifications";
 import { isFeatureEnabled } from "../lib/featureFlags";
+import { isHiddenCourse } from "../lib/deletedPrograms";
 import { featureOffBody, roleFeatureAllowed, type RoleFeature } from "../lib/roleFeatures";
 import { logUsageEvent } from "../lib/usageTracking";
 import type Anthropic from "@anthropic-ai/sdk";
@@ -17,6 +18,9 @@ const TOOL_FEATURES: Record<string, RoleFeature> = {
   post_forum_note: "forum",
   send_broadcast: "messages",
 };
+
+const BROADCAST_SUBJECT_MAX = 200;
+const BROADCAST_MESSAGE_MAX = 5000;
 
 const router: IRouter = Router();
 
@@ -658,6 +662,12 @@ router.post(
             res.status(403).json({ error: "You do not teach this course" });
             return;
           }
+          // In "Deleted programs": closed to everyone, the assistant included
+          // (the gate in app.ts only reads ids at the top of a body; these sit in `input`).
+          if (await isHiddenCourse(course_id)) {
+            res.status(404).json({ error: "Not found", code: "program_deleted" });
+            return;
+          }
 
           const { data, error } = await supabaseAdmin
             .from("reminders")
@@ -719,6 +729,10 @@ router.post(
           const ownsCourse = userRole === "teacher" ? announceCourse.teacher_id === userId : true;
           if (!sameSchool || !ownsCourse) {
             res.status(403).json({ error: "You do not have access to this course" });
+            return;
+          }
+          if (await isHiddenCourse(course_id)) {
+            res.status(404).json({ error: "Not found", code: "program_deleted" });
             return;
           }
         }
@@ -792,6 +806,11 @@ router.post(
           res.status(400).json({ error: "Invalid method" });
           return;
         }
+        // One request reaches up to 2000 people: the same sizes as a message written by hand.
+        if (typeof subject !== "string" || typeof message !== "string" || subject.length > BROADCAST_SUBJECT_MAX || message.length > BROADCAST_MESSAGE_MAX) {
+          res.status(400).json({ error: `The subject can have at most ${BROADCAST_SUBJECT_MAX} characters and the message ${BROADCAST_MESSAGE_MAX}.` });
+          return;
+        }
 
         // The school's people with that role by membership: someone working in
         // another of their schools right now is still a member here
@@ -800,7 +819,8 @@ router.post(
         const [{ data: recipients, error: recipientsError }, { data: school }, { data: senderProfile }] =
           await Promise.all([
             memberIds.length
-              ? supabaseAdmin.from("profiles").select("id, first_name, last_name, email").in("id", memberIds.slice(0, 2000))
+              ? // A suspended account is locked out of the school: it gets none of its post either (as lib/notifications.ts deliver()).
+                supabaseAdmin.from("profiles").select("id, first_name, last_name, email").in("id", memberIds.slice(0, 2000)).not("is_suspended", "is", true)
               : Promise.resolve({ data: [] as { id: string; first_name: string | null; last_name: string | null; email: string | null }[], error: null }),
             supabaseAdmin.from("schools").select("name").eq("id", schoolId).single(),
             supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", userId).single(),

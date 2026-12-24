@@ -21,6 +21,7 @@ import {
   deleteNewAccount,
   ensureApplicantAccount,
   findAccountByEmail,
+  lockUnprovenAccount,
   guestSetupMissing,
   hashCode,
   isTokenShaped,
@@ -1305,7 +1306,18 @@ router.patch(
       updatePayload.reviewed_by = req.userId;
       updatePayload.reviewed_at = new Date().toISOString();
       // A guest whose email already has an account: attached with the claim.
-      if (guestAccountId) updatePayload.applicant_id = guestAccountId;
+      // An account nobody ever confirmed may be a stranger's sign-up with this
+      // address: its password goes before it is given the admission.
+      if (guestAccountId) {
+        try {
+          await lockUnprovenAccount(guestAccountId);
+        } catch (err) {
+          console.error("[applications] could not secure the applicant's account:", (err as Error)?.message);
+          res.status(503).json({ error: "Couldn't check the applicant's account right now. Try again in a moment." });
+          return;
+        }
+        updatePayload.applicant_id = guestAccountId;
+      }
     }
 
     // Approving claims the transition: only the request that actually moves
