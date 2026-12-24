@@ -8,16 +8,37 @@ import { logger } from "../lib/logger";
 import { handleApplicationFeeSession } from "../lib/admissionApproval";
 import { recordInstallmentPayment } from "../lib/tuitionLedgerHooks";
 import { applicationKind, onEnrollmentFeeSession } from "../lib/standaloneEnrollment";
-import { loadStudentLedger } from "../lib/tuitionLedger";
+import { isMissingRelation, loadStudentLedger } from "../lib/tuitionLedger";
+import { must } from "../lib/must";
 import { moneyFor } from "../lib/zellePayments";
 import { alertAdmissions } from "../lib/admissionsAlerts";
 import { onAdmissionPaymentSession } from "../lib/admissionPayments";
 import { handleDonationSession } from "../lib/donations";
 import { inTurn } from "../lib/checkoutGuard";
 import { applyStripeDispute } from "../lib/stripeDisputes";
-import { applyStripeRefund, refundsOfCharge, type RefundLike } from "../lib/stripeRefunds";
+import { applyStripeRefund, catchUpLatePayment, refundsOfCharge, type RefundLike } from "../lib/stripeRefunds";
 
 const router: IRouter = Router();
+
+/** Whether a Stripe payment is in the ledger. Throws when that can't be read (no ledger yet: it isn't). */
+async function recordedInLedger(reference: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", reference).maybeSingle();
+  if (error && !isMissingRelation(error)) throw new Error(error.message);
+  return !!data;
+}
+
+/**
+ * An event Stripe sends again long after it happened (we answered 500, or
+ * were down): a refund or dispute of that payment may have come in between,
+ * when it was in no book yet, and been ignored. They are looked up again.
+ */
+const LATE_SECONDS = 300;
+async function catchUpIfLate(event: Stripe.Event): Promise<void> {
+  if (!event.account || !event.created || Date.now() / 1000 - event.created < LATE_SECONDS) return;
+  const session = event.data.object as Stripe.Checkout.Session;
+  const pi = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+  if (pi && session.payment_status === "paid") await catchUpLatePayment(event.account, pi);
+}
 
 // Mounted in app.ts BEFORE express.json() — Stripe's signature verification
 // needs the exact raw request bytes, and a JSON-parsed-then-restringified
@@ -110,6 +131,7 @@ router.post(
         } else {
           await handleApplicationFeeSession(event.account, feeSession);
         }
+        await catchUpIfLate(event);
         res.json({ received: true });
         return;
       }
@@ -120,6 +142,7 @@ router.post(
         (event.data.object as Stripe.Checkout.Session).metadata?.type === "admission_payment"
       ) {
         await onAdmissionPaymentSession(event.account, event.data.object as Stripe.Checkout.Session);
+        await catchUpIfLate(event);
         res.json({ received: true });
         return;
       }
@@ -130,6 +153,7 @@ router.post(
         (event.data.object as Stripe.Checkout.Session).metadata?.type === "donation"
       ) {
         await handleDonationSession(event.account, event.data.object as Stripe.Checkout.Session);
+        await catchUpIfLate(event);
         res.json({ received: true });
         return;
       }
@@ -155,12 +179,15 @@ router.post(
           // The installment must really belong to the payment named in the
           // metadata — metadata is attacker-influenceable on any connected
           // account, so never trust the pairing.
-          const { data: installment } = await supabaseAdmin
+          // Every read and write here throws when the database can't answer:
+          // the webhook then answers 500 and Stripe sends the event again.
+          // Safe to repeat: the ledger takes a PaymentIntent once.
+          const installment = must(await supabaseAdmin
             .from("tuition_installments")
             .select("id, status, payment_id, amount_cents, tuition_payments!inner(id, school_id)")
             .eq("id", installmentId)
             .eq("payment_id", paymentId)
-            .maybeSingle();
+            .maybeSingle());
 
           if (!installment) {
             logger.warn({ paymentId, installmentId }, "Stripe webhook referenced an unknown tuition installment");
@@ -175,9 +202,9 @@ router.post(
           // school's installment id in the metadata and have the platform mark
           // that student's tuition paid.
           const schoolId = (installment as Record<string, any>).tuition_payments?.school_id as string | undefined;
-          const { data: school } = schoolId
-            ? await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", schoolId).maybeSingle()
-            : { data: null };
+          const school = schoolId
+            ? must(await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", schoolId).maybeSingle())
+            : null;
           const expectedAccount = school?.stripe_connect_account_id as string | null | undefined;
 
           if (!expectedAccount || event.account !== expectedAccount) {
@@ -198,22 +225,17 @@ router.post(
           // the rest as credit, and the school is told so it can refund it.
           const reference =
             (typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id) ?? session.id;
-          const { data: seen } = await supabaseAdmin
-            .from("tuition_ledger_entries")
-            .select("id")
-            .eq("source", "stripe")
-            .eq("reference", reference)
-            .maybeSingle();
-          if (seen) {
+          if (await recordedInLedger(reference)) {
+            await catchUpIfLate(event);
             logger.info({ paymentId, installmentId }, "Stripe webhook replay for a tuition payment already recorded — ignoring");
             res.json({ received: true });
             return;
           }
-          const { data: chargeRow } = await supabaseAdmin
+          const chargeRow = must(await supabaseAdmin
             .from("tuition_payments")
             .select("student_id, currency, payment_method")
             .eq("id", paymentId)
-            .maybeSingle();
+            .maybeSingle());
           if (!chargeRow || !schoolId) {
             res.json({ received: true });
             return;
@@ -225,33 +247,30 @@ router.post(
           // "what was owed before this one" is right when two arrive at once.
           await inTurn(`stripe-tuition:${studentId}`, async () => {
           // The same event delivered twice at once: the second waits, then finds the first.
-          const { data: seenNow } = await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", reference).maybeSingle();
-          if (seenNow) return;
+          if (await recordedInLedger(reference)) return;
           // What the student owed in this currency before this payment.
-          let owedBefore: number | null = null;
-          try {
-            const before = await loadStudentLedger(schoolId, studentId);
-            if (!before.legacy) owedBefore = before.statement.totals.find((x) => x.currency === currency)?.outstandingCents ?? 0;
-          } catch {
-            owedBefore = null;
-          }
+          const before = await loadStudentLedger(schoolId, studentId);
+          const owedBefore = before.legacy ? null : before.statement.totals.find((x) => x.currency === currency)?.outstandingCents ?? 0;
 
           // A fixed installment's own status (the ledger then keeps every
           // status in step; a flexible charge's statuses come from the ledger alone).
           if (chargeRow.payment_method !== "flexible" && installment.status !== "paid") {
-            await supabaseAdmin
+            must(await supabaseAdmin
               .from("tuition_installments")
               .update({ status: "paid", paid_at: new Date().toISOString(), stripe_payment_intent_id: reference })
               .eq("id", installmentId)
-              .neq("status", "paid");
-            const { data: installments } = await supabaseAdmin.from("tuition_installments").select("status").eq("payment_id", paymentId);
+              .neq("status", "paid"));
+          }
+          if (chargeRow.payment_method !== "flexible") {
+            // Also when the installment was marked by an earlier try that failed after it.
+            const installments = must(await supabaseAdmin.from("tuition_installments").select("status").eq("payment_id", paymentId));
             const allPaid = (installments ?? []).every((i) => i.status === "paid");
-            await supabaseAdmin
+            must(await supabaseAdmin
               .from("tuition_payments")
               .update({ status: allPaid ? "paid" : "partial", provider: "stripe", updated_at: new Date().toISOString() })
-              .eq("id", paymentId);
+              .eq("id", paymentId));
           } else {
-            await supabaseAdmin.from("tuition_payments").update({ provider: "stripe", updated_at: new Date().toISOString() }).eq("id", paymentId);
+            must(await supabaseAdmin.from("tuition_payments").update({ provider: "stripe", updated_at: new Date().toISOString() }).eq("id", paymentId));
           }
 
           const entry = await recordInstallmentPayment({
@@ -290,6 +309,7 @@ router.post(
             logger.warn({ paymentId, installmentId, extra }, "Stripe tuition payment beyond the balance: kept as credit");
           }
           });
+          await catchUpIfLate(event);
 
           logger.info({ paymentId, installmentId }, "Stripe tuition payment recorded");
         } else {

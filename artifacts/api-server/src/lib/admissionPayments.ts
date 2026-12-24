@@ -1,6 +1,7 @@
 import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
+import { must } from "./must";
 import { getStripe, isStripeConfigured } from "./stripe";
 import { closeOpenCheckout, inTurn } from "./checkoutGuard";
 import { isFeatureEnabled } from "./featureFlags";
@@ -461,8 +462,7 @@ export type AfterPaid = "enrolled" | "waiting_review" | "declined" | "blocked" |
  */
 export function afterPaymentReceived(paymentId: string, opts: { first?: boolean; byAdmin?: boolean } = {}): Promise<AfterPaid> {
   return inTurn(`admission-paid:${paymentId}`, async () => {
-    const { data } = await supabaseAdmin.from("admission_payments").select("*").eq("id", paymentId).maybeSingle();
-    const p = data as AdmissionPaymentRow | null;
+    const p = must(await supabaseAdmin.from("admission_payments").select("*").eq("id", paymentId).maybeSingle()) as AdmissionPaymentRow | null;
     if (!p || p.status !== "paid" || !p.application_id) return "nothing";
     const { data: app, error } = await supabaseAdmin.from("student_applications").select("*").eq("id", p.application_id).maybeSingle();
     if (error) throw new Error(error.message);
@@ -474,7 +474,9 @@ export function afterPaymentReceived(paymentId: string, opts: { first?: boolean;
       return "declined";
     }
     if (app.status === "approved") {
-      await creditAdmissionPayment(app as Record<string, unknown>);
+      const credited = await creditAdmissionPayment(app as Record<string, unknown>);
+      // Stripe is told "not yet" and sends the event again.
+      if (!credited && !opts.byAdmin) throw new Error("the deposit is not on the tuition account yet");
       return "credited";
     }
     if (p.accepted_at) {
@@ -546,7 +548,7 @@ export async function onAdmissionPaymentSession(eventAccount: string | null | un
     await afterPaymentReceived(p.id, { first: true });
     return "paid";
   }
-  const { data: now } = await supabaseAdmin.from("admission_payments").select("stripe_payment_intent_id").eq("id", p.id).maybeSingle();
+  const now = must(await supabaseAdmin.from("admission_payments").select("stripe_payment_intent_id").eq("id", p.id).maybeSingle());
   if (now?.stripe_payment_intent_id === pi) return "ignored: replay";
   // Real money for something already paid another way: the school gives it back.
   await alertAdmissions({
@@ -581,22 +583,30 @@ export async function confirmAdmissionCheckout(p: AdmissionPaymentRow): Promise<
 /**
  * Moves a deposit to the student's tuition account when they are enrolled:
  * one payment, dated the day the money came, against the registration fee
- * first and then the tuition. Never throws; safe to run again.
+ * first and then the tuition. Never throws; safe to run again. False when it
+ * is paid and is not (or not known to be) on the account yet.
  */
-export async function creditAdmissionPayment(app: Record<string, unknown>): Promise<void> {
+export async function creditAdmissionPayment(app: Record<string, unknown>): Promise<boolean> {
   const studentId = app.applicant_id as string | null;
   let claimed: AdmissionPaymentRow | null = null;
   try {
     const p = await loadAdmissionPayment(app.id as string);
-    if (!p || !studentId || p.applied_at || (p.status !== "paid" && p.status !== "kept")) return;
+    if (!p || !studentId || (p.status !== "paid" && p.status !== "kept")) return true;
     // By card, refunds made since are recorded as refunds of this payment (below).
     const byCard = p.method === "stripe" && !!p.stripe_payment_intent_id;
     const amount = byCard ? totalOf(p) : totalOf(p) - p.refunded_cents;
-    claimed = await move(p.id, ["paid", "kept"], { applied_at: stamp(), status: "paid" }, { unapplied: true });
-    if (!claimed || amount <= 0) return;
+    if (p.applied_at) {
+      // Marked as moved: by card, is it really there? (The database stopped
+      // answering between the mark and the entry, and the undo failed too.)
+      if (!byCard || must(await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", p.stripe_payment_intent_id as string).limit(1))?.length) return true;
+      claimed = p;
+    } else {
+      claimed = await move(p.id, ["paid", "kept"], { applied_at: stamp(), status: "paid" }, { unapplied: true });
+    }
+    if (!claimed || amount <= 0) return true;
     let target: string | null = (app.tuition_payment_id as string | null) ?? null;
     if (p.registration_cents > 0) {
-      const { data: reg } = await supabaseAdmin.from("tuition_payments").select("id").eq("school_id", p.school_id).eq("student_id", studentId).eq("charge_kind", "registration").limit(1);
+      const reg = must(await supabaseAdmin.from("tuition_payments").select("id").eq("school_id", p.school_id).eq("student_id", studentId).eq("charge_kind", "registration").limit(1));
       if (reg?.[0]) target = reg[0].id as string;
     }
     const entry = await recordLedgerEntry({
@@ -625,13 +635,15 @@ export async function creditAdmissionPayment(app: Record<string, unknown>): Prom
       const { carryDisputesToLedger } = await import("./stripeDisputes");
       await carryDisputesToLedger(entry);
     }
+    return true;
   } catch (err) {
     logger.error({ err: String((err as Error)?.message ?? err), applicationId: app.id }, "[admission-payments] the deposit could not be moved to the tuition account");
-    if (!claimed) return;
-    // Recorded after all? Then it stays claimed; else it can be tried again.
+    if (!claimed) return false;
+    // Recorded after all? Then it stays claimed; else (or not known: a card
+    // payment is only ever recorded once) it can be tried again.
     if (claimed.method === "stripe") {
-      const { data: seen, error } = await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", claimed.stripe_payment_intent_id as string).maybeSingle();
-      if (seen || error) return;
+      const { data: seen } = await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", claimed.stripe_payment_intent_id as string).maybeSingle();
+      if (seen) return false;
     }
     await supabaseAdmin.from("admission_payments").update({ applied_at: null, updated_at: stamp() }).eq("id", claimed.id);
     await alertAdmissions({
@@ -643,7 +655,10 @@ export async function creditAdmissionPayment(app: Record<string, unknown>): Prom
       params: (l) => ({ name: claimed!.student_name, amount: formatMoneyL(totalOf(claimed!), claimed!.currency, l) }),
       category: "tuition",
       transactional: true,
+      // Once, however often Stripe tries again.
+      dedupeKey: `admissions:admission_payment_not_credited:${claimed.id}`,
     });
+    return false;
   }
 }
 
@@ -788,7 +803,7 @@ export async function onDepositDispute(account: string, paymentIntentId: string,
   if (p.status === "waived" && !taken) p = (await move(p.id, ["waived"], { status: "paid", waived_at: null, waived_by: null, waiver_reason: null }, { unapplied: true })) ?? p;
   const after = await syncCardRefund(p, account);
   if (after.status !== "paid" || !after.application_id) return;
-  const { data: app } = await supabaseAdmin.from("student_applications").select("*").eq("id", after.application_id).maybeSingle();
+  const app = must(await supabaseAdmin.from("student_applications").select("*").eq("id", after.application_id).maybeSingle());
   if (app?.status === "approved") await creditAdmissionPayment(app as Record<string, unknown>);
 }
 
