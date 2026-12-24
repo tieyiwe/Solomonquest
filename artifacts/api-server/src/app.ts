@@ -14,6 +14,7 @@ import { deletedProgramGate } from "./lib/deletedPrograms";
 import { verifyAccessToken } from "./lib/verifyToken";
 import { assistGuard, viewOnlyGuard } from "./lib/viewSession";
 import { isVerifiedSchoolOrigin } from "./lib/customDomainOrigin";
+import { canonicalIds } from "./lib/canonicalIds";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -139,7 +140,10 @@ const transcriptVerifyLimiter = rateLimit({
 function limitWrites(limiter: ReturnType<typeof rateLimit>, paths: RegExp[]) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return next();
-    if (!paths.some((rx) => rx.test(req.path))) return next();
+    // Express matches a route in any letter case: so must this list
+    // (/Guest-Applications/Send-Code is the same route, and was not limited).
+    const path = req.path.toLowerCase();
+    if (!paths.some((rx) => rx.test(path))) return next();
     return limiter(req, res, next);
   };
 }
@@ -291,6 +295,11 @@ app.use(
   })
 );
 app.use(express.urlencoded({ extended: true }));
+
+// One spelling for every id (lib/canonicalIds.ts): an id in capitals or
+// without hyphens is the same row to the database, and must be the same id
+// to every check the routes and gates make on its text.
+app.use("/api", canonicalIds);
 
 // API responses carry personal data and must never be kept by the browser's
 // HTTP cache or a shared proxy (a shared school computer after sign-out).
