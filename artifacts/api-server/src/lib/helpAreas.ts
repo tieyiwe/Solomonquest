@@ -84,7 +84,7 @@ const NEVER: Never[] = [
   { path: /^\/agent(\/|$)/ },
   // Their school work.
   { path: /^\/quizzes\/[^/]+\/attempts(\/[^/]+(\/answers)?)?$/, methods: W },
-  { path: /^\/assignments\/[^/]+\/(submissions|watch-progress)$/, methods: ["POST"] },
+  { path: /^\/assignments\/[^/]+\/(submissions(\/upload)?|watch-progress)$/, methods: ["POST"] },
   { path: /^\/lessons\/[^/]+\/complete$/ },
   { path: /^\/attendance\/checkin$/ },
   // Taking data out.
@@ -110,10 +110,10 @@ const AREA_OF: [RegExp, HelpArea][] = [
   [/^\/(chat|messages|notes|forum|notifications)(\/|$)/, "messages"],
   [/^\/users\/me(\/|$)/, "account"],
   [/^\/(submissions|bulk\/submissions|gradebook|grades|transcripts?|certificates|progress|prior-grades|at-risk|analytics|students|parents|attendance|reports?)(\/|$)/, "records"],
-  [/^\/courses\/[^/]+\/(attendance|progress|students)(\/|$)|^\/assignments\/[^/]+\/(submissions|extensions|watch-progress)(\/|$)/, "records"],
+  [/^\/courses\/[^/]+\/(attendance|progress|students)(\/|$)|^\/assignments\/[^/]+\/(submissions|extensions|watch-progress)(\/|$)|^\/bulk\/assignments\/[^/]+\/extensions(\/|$)/, "records"],
   [/^\/quizzes\/[^/]+\/(attempts|analytics)(\/|$)/, "records"],
   [/^\/(users|bulk\/users|invitations|bulk\/invitations|applications|bulk\/applications|admissions|search|activity-log|admin)(\/|$)/, "people"],
-  [/^\/courses\/[^/]+\/enroll/, "people"],
+  [/^\/courses\/[^/]+\/enroll|^\/programs\/[^/]+\/(students|enroll-student)(\/|$)/, "people"],
   [/^\/(schools|permissions|reminders|parent-digest|convert)(\/|$)/, "settings"],
   [/^\/(courses|bulk\/courses|programs|modules|module-items|lessons|assignments|bulk\/assignments|quizzes|question-banks|terms|calendar|announcements|school-resources|resources|video|video-links|dashboard)(\/|$)/, "learning"],
 ];
