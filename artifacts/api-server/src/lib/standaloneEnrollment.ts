@@ -1,3 +1,4 @@
+import { getStripe } from "./stripe";
 import { linkWithSchool } from "./notificationSchool";
 import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
@@ -584,9 +585,26 @@ async function completeEnrollmentNow(applicationId: string, opts: { payment?: En
 
     // 5. The money, in the ledger, against what it paid for.
     let ledgerEntryId: string | null = null;
-    const pay = opts.payment;
+    // Money taken earlier, when the enrolment couldn't go through (the course
+    // was closed, an account rule), and enrolled now by an admin: it used to
+    // be recorded nowhere, and the student was billed as if nothing was paid.
+    const pay = opts.payment ?? heldPayment(app as Record<string, unknown>);
     if (pay && pay.amountCents > 0) {
       ledgerEntryId = await recordEnrollmentPayment(course.schoolId, studentId, pay, feePaymentId ?? tuitionPaymentId, "Enrollment payment");
+      // Part of it given back in Stripe while it waited: recorded as refunds of this payment.
+      if (!opts.payment && pay.method === "stripe" && pay.reference && Number(app.fee_refunded_cents) > 0) {
+        try {
+          const { applyStripeRefund } = await import("./stripeRefunds");
+          const { data: sc } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", course.schoolId).maybeSingle();
+          const account = (sc?.stripe_connect_account_id as string | null) ?? null;
+          if (account) {
+            const list = await getStripe().refunds.list({ payment_intent: pay.reference, limit: 100 }, { stripeAccount: account });
+            for (const r of list.data ?? []) await applyStripeRefund(account, r as unknown as Parameters<typeof applyStripeRefund>[1]);
+          }
+        } catch (err) {
+          logger.error({ err: String((err as Error)?.message ?? err), applicationId }, "[enroll] refunds of a held payment could not be recorded");
+        }
+      }
     }
 
     // 6. Tell them (and the school).
@@ -689,6 +707,21 @@ async function paidForEnrolled(applicationId: string, payment: EnrollmentPayment
 }
 
 /** One payment toward the student's charges (a Stripe PaymentIntent is recorded once, whoever records it). */
+/** What was paid for a request that is not enrolled yet (nothing of it is in the ledger). */
+function heldPayment(app: Record<string, unknown>): EnrollmentPayment | null {
+  const amount = Number(app.fee_amount_cents) || 0;
+  if (app.fee_status !== "paid" || amount <= 0) return null;
+  const byCard = !!app.fee_stripe_payment_intent_id;
+  // A card payment is recorded whole (its refunds beside it); money in hand, less what went back.
+  return {
+    amountCents: amount,
+    currency: String(app.fee_currency ?? "usd").toLowerCase(),
+    method: byCard ? "stripe" : "zelle",
+    reference: byCard ? (app.fee_stripe_payment_intent_id as string) : ((app.fee_payment_reference as string | null) ?? null),
+    paidOn: typeof app.fee_paid_at === "string" ? app.fee_paid_at.slice(0, 10) : null,
+  };
+}
+
 async function recordEnrollmentPayment(schoolId: string, studentId: string, pay: EnrollmentPayment, paymentId: string | null, note: string): Promise<string | null> {
   try {
     if (pay.method === "stripe" && pay.reference) {

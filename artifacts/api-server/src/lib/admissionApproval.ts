@@ -898,8 +898,9 @@ export async function applyApplicationFeeRefund(
     if (["42703", "PGRST204"].includes(error.code ?? "") || /fee_refunded_cents/.test(error.message ?? "")) return false;
     throw new Error(error.message);
   }
-  // A stand-alone enrollment's payment is tuition: its refunds are in the ledger.
-  if (!data || data.kind === "enrollment") return false;
+  // (An enrolled stand-alone enrollment's payment is in the ledger and never
+  // gets here; one paid and not enrolled yet is held like a fee.)
+  if (!data) return false;
   const { data: school } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", data.school_id as string).maybeSingle();
   if (!school?.stripe_connect_account_id || school.stripe_connect_account_id !== account) return true;
   const list = await getStripe().refunds.list({ payment_intent: pi, limit: 100 }, { stripeAccount: account });

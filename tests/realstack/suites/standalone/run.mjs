@@ -153,6 +153,7 @@ const fakeStripe = http.createServer((req, res) => {
       const s = sessions.get(m[1]);
       return s ? reply(200, s) : reply(404, { error: { type: "invalid_request_error", message: "No such checkout.session" } });
     }
+    if ((m = req.url.match(/^\/v1\/refunds\?(.*)/)) && req.method === "GET") return reply(200, { object: "list", data: stripeRefunds.get(new URLSearchParams(m[1]).get("payment_intent")) ?? [], has_more: false, url: "/v1/refunds" });
     return reply(200, { id: `obj_${++seq}`, object: "unknown" });
   });
 });
@@ -167,6 +168,7 @@ https.request = function (opts, ...rest) {
   }
   return realHttpsRequest.call(this, opts, ...rest);
 };
+const stripeRefunds = new Map();
 const WHSEC = "whsec_realstack_standalone";
 function stripeOn() {
   process.env.STRIPE_SECRET_KEY = "sk_test_realstack";
@@ -506,6 +508,53 @@ await check("enroll without payment (admin waives) and enrollment by an admin of
   const m = await call("PATCH", `/applications/${r2.json.id}/status`, "adminA", { status: "approved", waiveFee: true });
   expect(m.status === 409 && m.json.code === "course_unavailable", "moved course " + show(m));
   expect(authUser("moved@x.test") === "", "account made for it");
+});
+
+await check("paid, but the course closed meanwhile: the admins are told, the money is in the books while it is held, and enrolling them later records it once (it was recorded nowhere and billed again)", async () => {
+  await price("cPrice", { mode: "price", priceCents: 50000 });
+  stripeOn();
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const pl = async () => ok(await call("GET", `/accounting/summary?from=${today}&to=${today}`, "adminA"), "P&L");
+    const online = (x) => x.revenueByMethod.find((m) => m.method === "online")?.amountCents ?? 0;
+    const r = await guestEnroll("held@x.test", "cPrice");
+    ok(await call("POST", "/guest-applications/fee-checkout", null, { token: r.json.statusToken }), "checkout"); const s = lastSession();
+    // The course is moved into a program while the payer is on Stripe's page.
+    sql(`update courses set program_id='${u("pA")}' where id='${u("cPrice")}'`);
+    const p = await pay(s.id);
+    expect(p.webhook.status === 200 && authUser("held@x.test") === "" && one(`select fee_status || '/' || status from student_applications where id='${u(r.json.id)}'`).startsWith("paid/") , "paid, not enrolled");
+    expect(n(`select count(*) from notifications where type='enrollment_needs_review' and user_id='${u("adminA")}'`) === 1, "the admins are told");
+    let b = await pl();
+    expect(b.revenueCents === 50000 && b.admissionDepositsCents === 50000 && online(b) === 50000 && b.applicationFeesCents === 0, "money the school holds isn't in the books: " + JSON.stringify(b).slice(0, 300));
+    // The school puts the course back and enrols them: the payment goes on their account, once.
+    sql(`update courses set program_id=null where id='${u("cPrice")}'`);
+    ok(await call("PATCH", `/applications/${r.json.id}/status`, "adminA", { status: "approved" }), "enrol");
+    const id = authUser("held@x.test");
+    expect(id && enrolments(id) === "Priced Course:active", "enrolled");
+    expect(ledger(id).length === 1 && ledger(id)[0].amount === 50000 && ledger(id)[0].ref === p.pi && ledger(id)[0].source === "stripe", "the payment on their account: " + JSON.stringify(ledger(id)));
+    const st = ok(await call("GET", `/accounting/students/${id}/statement`, "adminA"), "statement").statement.totals[0];
+    expect(st.outstandingCents === 0, "billed again: " + JSON.stringify(st));
+    await sendEvent({ ...sessions.get(s.id) });
+    b = await pl();
+    expect(ledger(id).length === 1 && b.revenueCents === 50000 && b.admissionDepositsCents === 0 && b.tuitionRevenueCents === 50000 && online(b) === 50000, "counted once: " + JSON.stringify(b).slice(0, 300));
+
+    // Another one, declined instead and refunded in Stripe: out of the books when Stripe says so.
+    const r2 = await guestEnroll("heldback@x.test", "cPrice");
+    ok(await call("POST", "/guest-applications/fee-checkout", null, { token: r2.json.statusToken }), "checkout"); const s2 = lastSession();
+    sql(`update courses set program_id='${u("pA")}' where id='${u("cPrice")}'`);
+    const p2 = await pay(s2.id);
+    expect(online(await pl()) === 100000, "held: " + online(await pl()));
+    ok(await call("PATCH", `/applications/${r2.json.id}/status`, "adminA", { status: "rejected", rejectionReason: "The course closed" }), "decline");
+    expect(online(await pl()) === 100000, "declined, not refunded yet: still at Stripe");
+    const refund = { id: "re_held1", object: "refund", amount: 50000, currency: "usd", status: "succeeded", payment_intent: p2.pi };
+    stripeRefunds.set(p2.pi, [refund]);
+    const ev = { id: `evt_${++seq}`, object: "event", type: "refund.created", account: "acct_alpha", data: { object: refund } };
+    const payload = JSON.stringify(ev); const ts = Math.floor(Date.now() / 1000);
+    await fetch(`${ctx.base}/stripe/webhook`, { method: "POST", headers: { "Content-Type": "application/json", "Stripe-Signature": `t=${ts},v1=${crypto.createHmac("sha256", WHSEC).update(`${ts}.${payload}`).digest("hex")}` }, body: payload });
+    await settle(200);
+    b = await pl();
+    expect(online(b) === 50000 && b.revenueCents === 50000, "after the refund: " + JSON.stringify(b).slice(0, 300));
+  } finally { stripeOff(); sql(`update courses set program_id=null where id='${u("cPrice")}'`); }
 });
 
 // ── 5. Paid: card ────────────────────────────────────────────────────────────
