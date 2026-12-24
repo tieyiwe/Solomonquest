@@ -5,7 +5,7 @@ import { publicSchoolVisible } from "../lib/publicSchool";
 import { isStripeConfigured } from "../lib/stripe";
 import { loadZelleSettings } from "../lib/zellePayments";
 import { tenantLookupFailed } from "../lib/tenant";
-import { applicationReference, cleanName, findAccountByEmail, guestSetupMissing, GUEST_SETUP_ERROR, isTokenShaped, sha256Hex } from "../lib/guestApplications";
+import { applicationReference, cleanName, accountForProvedEmail, guestSetupMissing, GUEST_SETUP_ERROR, isTokenShaped, sha256Hex } from "../lib/guestApplications";
 import {
   ENROLL_SETUP_ERROR,
   checkEnrollingAccount,
@@ -226,7 +226,7 @@ router.post("/guest-enrollments", async (req, res): Promise<void> => {
   // Someone who already has an account enrols into it (they proved the email is theirs).
   let accountId: string | null = null;
   try {
-    accountId = (await findAccountByEmail(email))?.id ?? null;
+    accountId = (await accountForProvedEmail(email))?.id ?? null;
     if (accountId) {
       const check = await checkEnrollingAccount(accountId, course.schoolId, course.id);
       if (!check.ok) {
