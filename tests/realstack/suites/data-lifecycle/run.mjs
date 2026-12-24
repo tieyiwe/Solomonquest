@@ -404,4 +404,39 @@ for (const [what, [who, seedSql, where]] of Object.entries(HELD_AT_BETA)) {
   });
 }
 
+// ── Round 2: teaching and learning ──────────────────────────────────────────
+await check("a forum topic's cover is an https image address: not plain http, a script, data: text or megabytes", async () => {
+  for (const coverImage of ["javascript:alert(1)", "http://tracker.example/p.gif", "data:image/png;base64," + "A".repeat(50000), "not an address", "https://x.example/" + "a".repeat(3000)]) {
+    const r = await call("POST", "/forum/topics", "tA", { title: "Hello", content: "Welcome", coverImage });
+    expect(r.status === 400, coverImage.slice(0, 30) + ": " + show(r));
+  }
+  expect(n(`select count(*) from forum_topics`) === 0, "stored");
+  ok(await call("POST", "/forum/topics", "tA", { title: "Hello", content: "Welcome", coverImage: "https://images.example/cover.jpg" }), "https", 201);
+  ok(await call("POST", "/forum/topics", "tA", { title: "No cover", content: "Welcome" }), "none", 201);
+});
+
+await check("while the list of deleted programs can't be read, their content is not shown: the last known list is used, and with none the page waits", async () => {
+  sql(`insert into course_enrollments (course_id, student_id, status) values ('${u("cP1")}', '${u("stuSp")}', 'active'), ('${u("cSolo")}', '${u("stuSp")}', 'active')`);
+  const sees = async () => { const r = await call("GET", "/courses", "stuSp"); return { status: r.status, shown: r.status === 200 && r.text.includes("Algebra") }; };
+  expect((await sees()).shown, "seed: the student sees Algebra");
+  ok(await call("DELETE", "/programs/prog1", "adminA", { password: "admin-pw" }), "to the bin");
+  expect(!(await sees()).shown, "hidden after the delete");
+  sql(`revoke select on public.programs from service_role`);
+  try {
+    // The 15-second list is still remembered: used although it can't be refreshed.
+    await ctx.settle(16000);
+    const stale = await sees();
+    expect(!stale.shown, "shown again once the list could not be refreshed: " + stale.status);
+    // A server that has no list yet (just started): nothing may be shown.
+    globalThis.__resetDeletedPrograms();
+    const cold = await sees();
+    expect(!cold.shown, "a server with no list showed the deleted program's course");
+    expect(cold.status === 503, "it should say 'try again', got " + cold.status);
+    ctx.allow500?.();
+  } finally { sql(`grant select on public.programs to service_role`); }
+  globalThis.__resetDeletedPrograms();
+  const back = await sees();
+  expect(back.status === 200 && !back.shown, "afterwards: " + back.status);
+});
+
 process.exit(ctx.finish() ? 1 : 0);
