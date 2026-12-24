@@ -75,6 +75,10 @@ await check("self: an admin can't change their own role or delete themselves by 
     expect(b.status < 500, "bulk " + show(b));
   }
   expect(one(`select role from school_memberships where user_id = '${u("adminA2")}'`) === "admin", "still an admin");
+  // What a person typed stays as typed: a password that looks like an id still works.
+  sql(`update auth.users set encrypted_password = encode(sha256('ABCDEF0123456789ABCDEF0123456789'::bytea), 'hex') where id = '${u("adminA")}'`);
+  const del = await raw("DELETE", `/programs/${u("pGone")}`, "adminA", { password: "ABCDEF0123456789ABCDEF0123456789" });
+  expect(del.status === 200, "a password of 32 hex digits is not rewritten " + show(del));
   // An id in the body is read the same way: the bulk route finds the student whichever way it is written.
   const b = await raw("POST", "/bulk/users/role", "adminA", { ids: [up("s3")], role: "teacher" });
   expect(b.status === 200 && b.json.results?.[0]?.id === u("s3") && b.json.results[0].outcome === "done", "bulk by an id in capitals " + show(b));

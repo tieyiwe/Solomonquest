@@ -27,6 +27,10 @@ export function canonicalId<T>(value: T): T | string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+// What a person typed and must arrive as typed, even when it happens to look
+// like an id (a password of 32 hex digits, an answer to a quiz question).
+const AS_TYPED = /pass|secret|token|code|answer|response|value|content|text|body|message|title|name|subject|description|note/i;
+
 function canonicalPart(raw: string): string {
   if (raw.length < 32) return raw;
   let decoded = raw;
@@ -67,7 +71,7 @@ function canonicalBody(value: unknown, depth = 0): unknown {
     return value;
   }
   const o = value as Record<string, unknown>;
-  for (const k of Object.keys(o)) o[k] = canonicalBody(o[k], depth + 1);
+  for (const k of Object.keys(o)) if (!AS_TYPED.test(k)) o[k] = canonicalBody(o[k], depth + 1);
   return o;
 }
 
