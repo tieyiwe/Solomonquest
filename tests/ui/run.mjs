@@ -745,6 +745,37 @@ await check("submission copy for an admin opens the course's Assignments tab wit
   await c.close();
 });
 
+await check("shared computer: when a session ends without Sign Out (expired, or ended in another tab), nothing the person loaded shows to the next one who signs in on the same page", async () => {
+  const c = await newContext("Desktop");
+  try {
+    await c.addInitScript((ids) => { for (const id of ids) localStorage.setItem("sq_lang_chosen_" + id, "1"); }, [u("s1"), u("s2")]);
+    const sam = await sessionFor("s1"), sue = await sessionFor("s2");
+    await c.addInitScript(([key, s]) => { if (!sessionStorage.getItem("__seeded")) { sessionStorage.setItem("__seeded", "1"); localStorage.setItem(key, JSON.stringify(s)); } }, [SB_KEY, sam]);
+    const page = await newPage(c);
+    await page.goto(BASE + "/dashboard/student", { waitUntil: "load" });
+    await settle(page, 1200);
+    // Only Sam takes History; Sue doesn't.
+    expect(/History/.test(await page.locator("body").innerText()), "Sam's page shows his History course");
+    // As another tab tells this one: the session ended, then Sue signed in. No page load in between.
+    const tell = (event, session) => page.evaluate(([key, event, session]) => {
+      if (session) localStorage.setItem(key, JSON.stringify(session)); else localStorage.removeItem(key);
+      const ch = new BroadcastChannel(key); ch.postMessage({ event, session }); setTimeout(() => ch.close(), 200);
+    }, [SB_KEY, event, session]);
+    await tell("SIGNED_OUT", null);
+    await page.waitForFunction(() => location.pathname.startsWith("/auth/login"), null, { timeout: 15000 });
+    // The connection is slow from here: only who she is arrives, so what is on screen comes from memory.
+    await page.route(/\/api\/(?!auth\/|me\b|users\/me|schools\/)/, () => new Promise(() => {}));
+    await tell("SIGNED_IN", sue);
+    await page.waitForTimeout(800);
+    await page.evaluate(() => { if (location.pathname !== "/dashboard/student") { history.pushState(null, "", "/dashboard/student"); dispatchEvent(new PopStateEvent("popstate")); } });
+    await page.waitForTimeout(2500);
+    const text = await page.locator("body").innerText();
+    expect(/Sue/.test(text), `Sue's page didn't open: ${page.url()} ${text.slice(0, 200)}`);
+    expect(!/History/.test(text), "Sue sees Sam's course (History) that was loaded for him");
+    c.__problems.length = 0;
+  } finally { await c.close(); }
+});
+
 // ── One person, several schools: the device and a closed school ─────────────
 await check("shared computer: the saved logins of a person's other accounts leave when their session ends without Sign Out (expired, or ended on another device)", async () => {
   const c = await newContext("Desktop");
