@@ -165,4 +165,15 @@ await check("someone who became the school's owner a moment ago: a clean refusal
   expect(r.status === 409 && r.json.code === "owns_school" && !gone("stuReq"), show(r));
 });
 
+await check("only a student can be put on a course's roster: not a parent, a teacher or an admin of the school", async () => {
+  for (const who of ["sponsor", "staffA", "adminA"]) {
+    const r = await call("POST", "/courses/cP1/enroll", "adminA", { studentId: u(who) });
+    expect(r.status === 400 && r.json.code === "not_student", `${who}: ` + show(r));
+  }
+  const r = await call("POST", "/courses/cP1/enroll", "tA", { studentId: u("sponsor") });
+  expect(r.status >= 400, "by the teacher: " + show(r));
+  expect(n(`select count(*) from course_enrollments where course_id='${u("cP1")}'`) === 0 && n(`select count(*) from tuition_payments where student_id in ('${u("sponsor")}','${u("staffA")}','${u("adminA")}')`) === 0, "enrolled or billed");
+  ok(await call("POST", "/courses/cP1/enroll", "adminA", { studentId: u("stuReq") }), "a student");
+});
+
 process.exit(ctx.finish() ? 1 : 0);

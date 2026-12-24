@@ -802,6 +802,13 @@ router.post("/courses/:id/enroll", requireAuth, async (req: AuthenticatedRequest
     res.status(403).json({ error: "That student is not in this course's school" });
     return;
   }
+  // Students only, as the bulk action and the program route already say: a
+  // parent, teacher or admin of the school could be put on the roster (and
+  // billed the course's tuition) by anyone who manages the course.
+  if (roleHere !== "student") {
+    res.status(400).json({ code: "not_student", error: "Only students can be enrolled in a course" });
+    return;
+  }
 
   try {
     await enrollStudentInCourse(id, studentId);
