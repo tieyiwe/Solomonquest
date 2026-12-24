@@ -11,6 +11,7 @@ import {
   getStudentCourseState,
   getCourseProgressForStudents,
   getItemLockForStudent,
+  cyclicModules,
   type PrerequisiteMode,
 } from "../lib/courseProgress";
 
@@ -171,8 +172,15 @@ async function validatePrerequisite(
   prereqId: unknown
 ): Promise<{ ok: true; mode: PrerequisiteMode; prereqId: string | null } | { ok: false; error: string }> {
   const m = (mode ?? "none") as PrerequisiteMode;
+  // Would this module end up waiting for itself, through the others?
+  const waitsForItself = async (prereq: string | null): Promise<boolean> => {
+    if (!moduleId || m === "none") return false;
+    const all = await loadCourseStructure(courseId, { visibleOnly: false });
+    return cyclicModules(all.map((x) => (x.id === moduleId ? { ...x, prerequisiteMode: m, prerequisiteModuleId: prereq } : x))).has(moduleId);
+  };
+  const CYCLE = { ok: false as const, error: "These modules would wait for each other, so students could never open them. Choose another prerequisite." };
   if (!["none", "previous", "module"].includes(m)) return { ok: false, error: "prerequisiteMode must be none, previous or module" };
-  if (m !== "module") return { ok: true, mode: m, prereqId: null };
+  if (m !== "module") return (await waitsForItself(null)) ? CYCLE : { ok: true, mode: m, prereqId: null };
   if (typeof prereqId !== "string" || !prereqId) return { ok: false, error: "prerequisiteModuleId is required" };
   if (moduleId && prereqId === moduleId) return { ok: false, error: "A module cannot require itself" };
   const { data } = await supabaseAdmin
@@ -182,6 +190,7 @@ async function validatePrerequisite(
     .eq("course_id", courseId)
     .maybeSingle();
   if (!data) return { ok: false, error: "Prerequisite module not found in this course" };
+  if (await waitsForItself(prereqId)) return CYCLE;
   return { ok: true, mode: m, prereqId };
 }
 
@@ -288,7 +297,7 @@ router.put("/courses/:courseId/modules/order", requireAuth, async (req: Authenti
   }
   const { data: rows } = await supabaseAdmin.from("course_modules").select("id").eq("course_id", courseId);
   const own = new Set((rows ?? []).map((r) => r.id as string));
-  if (moduleIds.length !== own.size || moduleIds.some((id: string) => !own.has(id))) {
+  if (moduleIds.length !== own.size || new Set(moduleIds).size !== own.size || moduleIds.some((id: string) => !own.has(id))) {
     res.status(400).json({ error: "moduleIds must list every module of this course exactly once" });
     return;
   }
@@ -536,7 +545,7 @@ router.put("/modules/:id/items/order", requireAuth, async (req: AuthenticatedReq
   }
   const { data: rows } = await supabaseAdmin.from("course_module_items").select("id").eq("module_id", moduleId);
   const own = new Set((rows ?? []).map((r) => r.id as string));
-  if (itemIds.length !== own.size || itemIds.some((id: string) => !own.has(id))) {
+  if (itemIds.length !== own.size || new Set(itemIds).size !== own.size || itemIds.some((id: string) => !own.has(id))) {
     res.status(400).json({ error: "itemIds must list every item of this module exactly once" });
     return;
   }
