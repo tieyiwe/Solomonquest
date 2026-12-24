@@ -50,7 +50,7 @@ const ctx = await makeCtx({ name: "delete-errors", seedObject: () => ({
     course_enrollments: [{ course_id: "cA", student_id: "stuA", status: "active" }],
     internal_messages: [],
   }) });
-const { call, check, db, results, storageLog } = ctx;
+const { call, check, allow500, db, results, storageLog } = ctx;
 const createdBuckets = [];
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 
@@ -84,6 +84,7 @@ await check("missing purge_user: says to run purge-tools.sql (503, setup_missing
   } finally { restore(); sql("notify pgrst, 'reload schema';"); await new Promise((r) => setTimeout(r, 1500)); }
 });
 await check("any other database error: shows the database's reason, doesn't blame purge-tools.sql, doesn't leak the DB text (500)", async () => {
+  allow500();
   addPeople();
   sql(`create or replace function public.zz_broken() returns trigger language plpgsql as $f$ begin perform 1 from public.table_that_is_missing; return old; end $f$;
        drop trigger if exists zz_broken on public.course_enrollments;

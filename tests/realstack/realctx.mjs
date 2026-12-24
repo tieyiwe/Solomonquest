@@ -52,6 +52,9 @@ export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name
   let fromThisIp = 0;
   const refused = new Map();
   const serverErrors = [];
+  /** Called inside a check that breaks something on purpose, where 500 is the right answer. */
+  let crashAllowed = false;
+  const allow500 = () => { crashAllowed = true; };
   async function call(method, p, user, body, extraHeaders = {}) {
     if (++fromThisIp > 1000) { fromThisIp = 1; ipSeq++; }
     const isForm = typeof FormData !== "undefined" && body instanceof FormData;
@@ -88,9 +91,13 @@ export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name
     ipSeq++; fromThisIp = 0;
     refused.clear();
     serverErrors.length = 0;
+    crashAllowed = false;
     try {
       await fn();
       await settle();
+      // A 500 is a crash the person sees, however well the rest of the check went.
+      const crashed = serverErrors.filter((e) => e.includes(" -> 500 "));
+      if (crashed.length && !crashAllowed) throw new Error("the server answered 500 (use allow500() only where the check breaks something on purpose)");
       results.push(["ok  ", nm + (serverErrors.length ? `  [5xx seen: ${serverErrors.join(" | ")}]` : "") + tooMany()]);
     } catch (e) {
       results.push(["FAIL", `${nm}: ${e.message}${serverErrors.length ? `  [5xx: ${serverErrors.join(" | ")}]` : ""}`]);
@@ -110,5 +117,5 @@ export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name
     console.log(`\n${results.length - failed}/${results.length} passed`);
     return failed;
   }
-  return { callText, call, sweepGet, check, expect, ok, show, seed, db, iso, DAY, settle, emails, storageLog: gw.storageLog, schemaErrors, results, G, F: G, finish, base, sql, A, createAssignment: (u, c, b) => call("POST", `/courses/${c}/assignments`, u, b) };
+  return { callText, call, sweepGet, check, allow500, expect, ok, show, seed, db, iso, DAY, settle, emails, storageLog: gw.storageLog, schemaErrors, results, G, F: G, finish, base, sql, A, createAssignment: (u, c, b) => call("POST", `/courses/${c}/assignments`, u, b) };
 }

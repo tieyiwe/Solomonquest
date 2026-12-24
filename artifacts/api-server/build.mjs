@@ -1,9 +1,10 @@
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isBuiltin } from "node:module";
 import { build as esbuild } from "esbuild";
 import esbuildPluginPino from "esbuild-plugin-pino";
-import { rm } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { execSync } from "node:child_process";
 
 // Which code a deployment is running: shown by GET /api/healthz so a stale
@@ -25,7 +26,8 @@ async function buildAll() {
   const distDir = path.resolve(artifactDir, "dist");
   await rm(distDir, { recursive: true, force: true });
 
-  await esbuild({
+  const { metafile } = await esbuild({
+    metafile: true,
     entryPoints: [path.resolve(artifactDir, "src/index.ts")],
     platform: "node",
     bundle: true,
@@ -138,6 +140,11 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     `,
     },
   });
+
+  // The packages the server can't start without: scripts/deploy-runtime-check.mjs
+  // loads each one before the full node_modules is thrown away.
+  const externals = new Set(Object.values(metafile.outputs).flatMap((o) => o.imports).filter((i) => i.external && i.kind === "import-statement" && !isBuiltin(i.path)).map((i) => i.path));
+  await writeFile(path.join(distDir, "externals.json"), JSON.stringify([...externals].sort()));
 }
 
 buildAll().catch((err) => {
