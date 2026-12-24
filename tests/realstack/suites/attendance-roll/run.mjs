@@ -69,4 +69,22 @@ await check("one student who left the course doesn't cost the class its marks; a
   expect(status("s1") === "present", "someone else changed the roll");
 });
 
+await check("a live class nobody ended is over after a few hours: not listed, can't be joined, no check-in on a day without class; one started just now works", async () => {
+  sql(`update courses set meeting_days = '{}', is_live = false where id = '${u("cA")}'`);
+  const start = (ago) => one(`insert into video_sessions (course_id, title, room_name, started_at, is_active, created_by) values ('${u("cA")}', 'Class', 'room-${ago.replace(/\W/g, "")}', now() - interval '${ago}', true, '${u("tA")}') returning id`).split("\n")[0];
+  const listed = async () => JSON.stringify(ok(await call("GET", `/video/sessions?course_id=${u("cA")}`, "s1"), "sessions")).includes("room-");
+  for (const ago of ["9 days", "7 hours"]) {
+    const id = start(ago);
+    expect(!(await listed()), `a class started ${ago} ago is still offered to join`);
+    const j = await call("POST", `/video/sessions/${id}/join`, "s1", {});
+    expect(j.status === 409, `joined a class started ${ago} ago: ${j.status}`);
+    const c = await call("POST", "/attendance/checkin", "s1", { course_id: u("cA") });
+    expect(c.status === 400, `checked in to a class started ${ago} ago: ${c.status} ${c.text.slice(0, 200)}`);
+  }
+  expect(one(`select count(*) from attendance where course_id = '${u("cA")}'`) === "0", "a presence was recorded for a class that was over");
+  start("5 minutes");
+  expect(await listed(), "a class started 5 minutes ago isn't offered");
+  ok(await call("POST", "/attendance/checkin", "s1", { course_id: u("cA") }), "check-in to a class running now");
+});
+
 process.exit(ctx.finish() ? 1 : 0);

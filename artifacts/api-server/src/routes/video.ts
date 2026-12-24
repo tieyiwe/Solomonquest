@@ -13,8 +13,10 @@ import {
   courseTimezone,
   ensureSession,
   isEnrolledStudent,
+  liveSince,
   localDate,
   recordArrival,
+  startedRecently,
   type ArrivalMethod,
   type CourseScheduleRow,
 } from "../lib/attendance";
@@ -182,6 +184,7 @@ router.get("/video/sessions", requireAuth, requireSchoolFeature("video_calls"), 
         .select("id, room_name, course_id, is_active, started_at")
         .in("course_id", allowed)
         .eq("is_active", true)
+        .gte("started_at", liveSince())
         .order("started_at", { ascending: false });
       if (sErr) return res.status(500).json({ error: sErr.message });
       // Newest active session per course, same as the single-course form.
@@ -229,6 +232,7 @@ router.get("/video/sessions", requireAuth, requireSchoolFeature("video_calls"), 
       .select("id, room_name, course_id, is_active, started_at")
       .eq("course_id", course_id as string)
       .eq("is_active", true)
+      .gte("started_at", liveSince())
       .order("started_at", { ascending: false })
       .limit(1)
       .single();
@@ -269,7 +273,7 @@ router.post("/video/sessions/:id/join", requireAuth, requireSchoolFeature("video
         .maybeSingle();
       if (!enrollment) return res.status(403).json({ error: "Access denied: not enrolled in this course" });
     }
-    if (!session.is_active) return res.status(409).json({ error: "This live class has ended" });
+    if (!session.is_active || !startedRecently(session.started_at)) return res.status(409).json({ error: "This live class has ended" });
     const attendance = await captureCallAttendance(req, course.id as string, "video", session.started_at as string | null);
     return res.status(200).json({ ...session, attendance });
   } catch (error: any) {
@@ -314,7 +318,9 @@ router.post("/video/chat-calls", requireAuth, requireSchoolFeature("video_calls"
     const channelCourseId = (channel?.course_id as string | null) ?? null;
 
     if (existingCall) {
-      const attendance = await captureCallAttendance(req, channelCourseId, "call", existingCall.started_at as string | null);
+      // A call nobody ever ended is reused weeks later: "late" isn't measured from back then.
+      const startedAt = existingCall.started_at as string | null;
+      const attendance = await captureCallAttendance(req, channelCourseId, "call", startedRecently(startedAt) ? startedAt : null);
       return res.status(200).json({ ...existingCall, attendance });
     }
 

@@ -31,6 +31,20 @@ export interface CourseScheduleRow {
   meeting_timezone?: string | null;
 }
 
+/**
+ * How long a live class counts as live. The teacher starts one with a button
+ * and nothing tells us when it is over (people just close the call), so a
+ * class started weeks ago still showed "Join" to its students and let them
+ * check in on days the course doesn't meet. Six hours covers the longest
+ * class started in one go; a longer day is started again.
+ */
+export const LIVE_CLASS_HOURS = 6;
+/** Live classes started before this moment are over. */
+export function liveSince(now: number = Date.now()): string {
+  return new Date(now - LIVE_CLASS_HOURS * 3600_000).toISOString();
+}
+export const startedRecently = (startedAt: unknown): boolean => typeof startedAt === "string" && Date.parse(startedAt) >= Date.parse(liveSince());
+
 export const COURSE_SCHEDULE_COLUMNS =
   "id, school_id, teacher_id, title, is_live, class_date, meeting_days, meeting_time, meeting_timezone";
 
