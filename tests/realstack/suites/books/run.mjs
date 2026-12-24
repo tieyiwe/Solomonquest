@@ -31,7 +31,8 @@ const seedObject = () => {
     { user_id: "sB1", school_id: "sB", role: "student" },
   ];
   s.programs = [{ id: "prog1", school_id: "sA", name: "Diploma", is_active: true }, { id: "prog2", school_id: "sA", name: "Certificate", is_active: true }, { id: "progB", school_id: "sB", name: "Beta Diploma", is_active: true }];
-  s.courses.push({ id: "cP1", school_id: "sA", teacher_id: "tA", title: "Algebra", is_published: true, program_id: "prog1" }, { id: "cP2", school_id: "sA", teacher_id: "tA", title: "Bookkeeping", is_published: true, program_id: "prog2" });
+  s.courses.push({ id: "cP1", school_id: "sA", teacher_id: "tA", title: "Algebra", is_published: true, program_id: "prog1" }, { id: "cP2", school_id: "sA", teacher_id: "tA", title: "Bookkeeping", is_published: true, program_id: "prog2" },
+    { id: "cS1", school_id: "sA", teacher_id: "tA", title: "Evening Course", is_published: true });
   s.tuition_plans = [
     { id: "tp1", school_id: "sA", program_id: "prog1", course_id: null, amount_cents: 120000, currency: "usd", allow_full_payment: true, allow_installments: false, installment_count: 1 },
     { id: "tp2", school_id: "sA", program_id: "prog2", course_id: null, amount_cents: 33333, currency: "usd", allow_full_payment: true, allow_installments: false, installment_count: 1 },
@@ -446,6 +447,14 @@ for (const seed of SEEDS) await check(`random sequence ${seed}: Stripe, cash, de
   sql(`insert into school_admission_settings (school_id, application_fee_enabled, application_fee_cents, application_fee_currency) values ('${u("sA")}', true, 2500, 'usd')
        on conflict (school_id) do update set application_fee_enabled = true, application_fee_cents = 2500, application_fee_currency = 'usd'`);
   const apps = []; const log = []; let cash = 0; const held = [];
+  // A stand-alone course people enrol in and pay for on the spot; gifts promised by Zelle or another way.
+  ok(await call("POST", "/tuition-plans", "adminA", { courseId: "cS1", amountCents: 45000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "course price", 201);
+  ok(await call("PUT", "/tuition/registration-fee", "adminA", { scope: "course", id: "cS1", amountCents: 0, currency: "usd" }), "no fee on the course");
+  ok(await call("PUT", "/accounting/zelle/settings", "adminA", { enabled: true, recipientName: "Alpha School", handle: "pay@alpha.test", instructions: "" }), "zelle on");
+  sql(`update school_giving_settings set donation_instructions = 'Bring it to the office' where school_id='${u("sA")}'`);
+  const enrols = []; const gifts = []; let enrolN = 0;
+  const enrolRow = (id) => JSON.parse(one(`select json_build_object('s', status, 'f', fee_status, 'm', fee_payment_method, 'pi', fee_stripe_payment_intent_id, 'who', applicant_id) from student_applications where id='${id}'`));
+  const courseOpen = (yes) => sql(`update courses set program_id=${yes ? "null" : `'${u("prog1")}'`} where id='${u("cS1")}'`);
   const heldCents = () => held.reduce((t, x) => t + x.amount_total, 0);
   /** An application this action can do something with (now and then any, to try things in the wrong order). */
   const suited = (name) => {
@@ -517,7 +526,59 @@ for (const seed of SEEDS) await check(`random sequence ${seed}: Stripe, cash, de
       const sess = pays(lastSession()); await event("checkout.session.completed", sess); return `gift ${sess.amount_total}`;
     },
   };
-  const weights = [["apply", 5], ["fee", 3], ["feeZelle", 1], ["terms", 3], ["card", 6], ["cash", 3], ["approve", 6], ["reject", 3], ["reopen", 2], ["waive", 1], ["refundInStripe", 4], ["refundSent", 3], ["tuition", 3], ["gift", 1], ["stripeSpeaks", 4], ["refundSettles", 3]];
+  Object.assign(actions, {
+    // Someone enrols in the stand-alone course and pays; now and then the course closes while they are paying.
+    async enrol() {
+      const email = `eve${seed}n${++enrolN}@x.test`; const ip = nextIp();
+      ok(await call("POST", "/guest-applications/send-code", null, { email, purpose: "enroll", courseId: "cS1" }, ip), "send code");
+      const code = mailTo(email).map((m) => /\b(\d{6})\b/.exec(m.subject)?.[1]).filter(Boolean).at(-1);
+      const tk = ok(await call("POST", "/guest-applications/verify-code", null, { email, code }, ip), "verify").verificationToken;
+      const r = await call("POST", "/guest-enrollments", null, { verificationToken: tk, firstName: "Eve", lastName: `Ning${enrolN}`, courseId: "cS1", locale: "en" }, nextIp());
+      if (r.status !== 201) return `enrol ${r.status} ${r.json?.code}`;
+      const e = { id: u(r.json.id), token: r.json.statusToken }; enrols.push(e);
+      const closes = chance(0.3); const how = pick(["card", "card", "zelle", "later"]);
+      if (how === "later") return "asked to enrol, not paid";
+      if (how === "card") {
+        const c = await call("POST", "/guest-applications/fee-checkout", null, { token: e.token }, nextIp()); if (c.status !== 200) return `enrol checkout ${c.status}`;
+        const sess = pays(lastSession()); if (closes) courseOpen(false);
+        try { await event("checkout.session.completed", sess); if (chance(0.3)) await event("checkout.session.completed", sess); await settle(250); } finally { courseOpen(true); }
+        return `enrolment paid by card${closes ? " while the course was closed" : ""}: ${enrolRow(e.id).s}`;
+      }
+      if (closes) courseOpen(false);
+      try { const z = await call("POST", `/applications/${e.id}/fee-received`, "adminA", { method: "zelle", reference: "ZE" }); if (enrolRow(e.id).f === "paid" && enrolRow(e.id).m === "zelle") cash += 45000; await settle(250); return `enrolment paid by Zelle ${z.status}${closes ? " while the course was closed" : ""}: ${enrolRow(e.id).s}`; } finally { courseOpen(true); }
+    },
+    // A request that is still open (paid and stuck, or never paid): the admin enrols them, or declines and gives the money back.
+    async enrolDecide() {
+      const open = enrols.filter((e) => !["approved", "rejected"].includes(enrolRow(e.id).s)); const e = pick(open); if (!e) return "no open enrolment";
+      const before = enrolRow(e.id);
+      if (chance(0.6)) { const r = await status(e.id, "approved", chance(0.5) ? { waiveFee: true } : {}); await settle(250); return `enrol ${e.id.slice(0, 4)} (${before.f}): ${r.status} ${r.json?.code ?? r.json?.status}`; }
+      const r = await status(e.id, "rejected", { rejectionReason: "Full" }); await settle(150);
+      // Declined: money that came by Zelle goes back outside the app; a card payment when it is refunded in Stripe.
+      if (r.status === 200 && before.f === "paid" && before.m === "zelle") cash -= 45000;
+      if (r.status === 200 && before.pi && chance(0.7)) { await dashboardRefund(before.pi, 45000); await settle(150); }
+      return `decline ${e.id.slice(0, 4)} (${before.f}): ${r.status}`;
+    },
+    async sponsorEdit() {
+      const list = JSON.parse(one(`select coalesce(json_agg(application_id), '[]') from application_sponsors where school_id='${u("sA")}'`)); const id = pick(list); if (!id) return "no sponsorship";
+      const r = chance(0.3) ? await call("POST", `/giving/sponsorships/${id}/end`, "adminA", {}) : await call("PATCH", `/giving/sponsorships/${id}`, "adminA", { percent: pick([35, 50, 65, 80, 100]) });
+      await settle(150); return `sponsorship ${id.slice(0, 4)}: ${r.status} ${r.json?.code ?? r.json?.percent ?? ""}`;
+    },
+    async giftPromised() {
+      const method = pick(["zelle", "other"]); const amountCents = pick([1000, 3333, 25000]);
+      const r = await call("POST", "/schools/sA/donations", null, { name: "Paula Promise", email: "paula@x.test", amountCents, method, locale: "en" }, nextIp()); if (r.status !== 201) return `promised gift ${r.status} ${r.json?.code}`;
+      gifts.push(one(`select id from donations where reference='${r.json.reference}'`)); return `gift of ${amountCents} promised by ${method}`;
+    },
+    async giftDecide() {
+      const id = pick(gifts); if (!id) return "no promised gift";
+      const was = JSON.parse(one(`select json_build_object('s', status, 'a', amount_cents) from donations where id='${id}'`));
+      const to = pick(["received", "received", "cancelled", "pending"]); const other = to === "received" && chance(0.3) ? { amountCents: pick([500, 4000]) } : {};
+      const r = await call("PATCH", `/giving/donations/${id}`, pick(["adminA", "adminA2"]), { status: to, ...other });
+      const now = JSON.parse(one(`select json_build_object('s', status, 'a', amount_cents) from donations where id='${id}'`));
+      cash += (now.s === "received" ? now.a : 0) - (was.s === "received" ? was.a : 0);
+      return `gift ${was.s} -> ${to}: ${r.status}`;
+    },
+  });
+  const weights = [["enrol", 3], ["enrolDecide", 3], ["sponsorEdit", 2], ["giftPromised", 2], ["giftDecide", 3], ["apply", 5], ["fee", 3], ["feeZelle", 1], ["terms", 3], ["card", 6], ["cash", 3], ["approve", 6], ["reject", 3], ["reopen", 2], ["waive", 1], ["refundInStripe", 4], ["refundSent", 3], ["tuition", 3], ["gift", 1], ["stripeSpeaks", 4], ["refundSettles", 3]];
   const bag = weights.flatMap(([k, w]) => Array(w).fill(k));
 
   async function agree(step) {
