@@ -215,12 +215,15 @@ claim to have "tested" a route you couldn't actually execute.
 
 ## 10. Known gaps / follow-ups for the next team
 
-- **No `account.updated` Stripe webhook handler.** A school's Connect
-  status (`stripe_connect_status`) only refreshes when someone loads the
-  Tuition page (`GET /schools/:id/stripe/status` calls Stripe live).
-  `checkout.session.completed` works fine regardless. Adding a dedicated
-  webhook handler for `account.updated` would give near-real-time status
-  without polling.
+- **Stripe webhook events to enable** (Developers > Webhooks, on the
+  endpoint that listens to connected accounts): `checkout.session.completed`,
+  `checkout.session.async_payment_succeeded`, `charge.refunded`,
+  `refund.created`, `refund.updated`, `refund.failed`, `account.updated` and
+  `account.application.deauthorized`. The last two keep a school's Connect
+  status current (`routes/stripe-webhook.ts`, `lib/stripeAccountState.ts`):
+  when Stripe switches card payments off, or the school disconnects the
+  platform, the pay pages stop offering cards and the school's admins are
+  told. Card disputes (`charge.dispute.*`) are not handled.
 - **No automated test suite.** All verification is currently manual
   (typecheck/build + manual QA against the feature list in this repo's
   docs). Worth prioritizing at least integration tests for the payment

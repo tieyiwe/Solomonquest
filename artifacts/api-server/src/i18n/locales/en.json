@@ -908,6 +908,10 @@
     "payment_dispute_lost": {
       "title": "Dispute lost: {{amount}}",
       "body": "The bank decided the dispute about {{name}}'s payment of {{amount}} in favor of the cardholder. The money stays off your books. If it was tuition, the student owes it again."
+    },
+    "stripe_account_off": {
+      "title": "Card payments are off",
+      "body": "Stripe says your school's account can't take card payments right now (it needs attention in Stripe, or it was disconnected from this platform). Pay pages no longer offer the card option. Open Accounting, Settings to see what Stripe needs."
     }
   },
   "zelle": {
@@ -929,6 +933,10 @@
     "payer_reopened": {
       "title": "Zelle payment back under review: {{amount}}",
       "body": "{{school}} moved your Zelle payment of {{amount}} (memo {{memo}}) back to \"waiting for the school to confirm\". Reason: {{reason}} You don't need to send it again."
+    },
+    "confirm_again": {
+      "title": "Confirm this Zelle payment again: {{amount}}",
+      "body": "A Zelle payment of {{amount}} (memo {{memo}}) was marked as received, but it was never written to the student's account (the server stopped at that moment). It is back under \"waiting\": please confirm it again."
     }
   },
   "errors": {

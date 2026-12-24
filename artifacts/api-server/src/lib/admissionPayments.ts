@@ -610,7 +610,10 @@ export async function creditAdmissionPayment(app: Record<string, unknown>): Prom
     });
     // A sponsor gets their own receipt; the student hears of it in their letter.
     if (p.payer_kind === "applicant") void sendPaymentConfirmation(entry);
-    if (byCard && p.refunded_cents > 0) {
+    // Always asked, not only when a refund was already known: one Stripe
+    // reported between the claim above and the entry just written found
+    // neither a deposit to take it off nor a payment to refund, and was lost.
+    if (byCard) {
       const { applyStripeRefund } = await import("./stripeRefunds");
       const account = await schoolAccount(p.school_id);
       const list = await getStripe().refunds.list({ payment_intent: p.stripe_payment_intent_id as string, limit: 100 }, { stripeAccount: account as string });

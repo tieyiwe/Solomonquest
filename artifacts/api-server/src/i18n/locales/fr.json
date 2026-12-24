@@ -910,6 +910,10 @@
     "payment_dispute_lost": {
       "title": "Litige perdu : {{amount}}",
       "body": "La banque a tranché le litige sur le paiement de {{amount}} de {{name}} en faveur du titulaire de la carte. L'argent reste hors de vos comptes. S'il s'agissait de frais de scolarité, l'élève les doit de nouveau."
+    },
+    "stripe_account_off": {
+      "title": "Les paiements par carte sont désactivés",
+      "body": "Stripe indique que le compte de votre école ne peut pas accepter de paiements par carte pour le moment (il demande une action dans Stripe, ou il a été déconnecté de cette plateforme). Les pages de paiement ne proposent plus la carte. Ouvrez Comptabilité, Paramètres pour voir ce que Stripe demande."
     }
   },
   "zelle": {
@@ -931,6 +935,10 @@
     "payer_reopened": {
       "title": "Paiement Zelle de nouveau en vérification : {{amount}}",
       "body": "{{school}} a remis votre paiement Zelle de {{amount}} (code {{memo}}) en « en attente de confirmation par l'école ». Motif : {{reason}} Vous n'avez pas besoin de l'envoyer à nouveau."
+    },
+    "confirm_again": {
+      "title": "Confirmez à nouveau ce paiement Zelle : {{amount}}",
+      "body": "Un paiement Zelle de {{amount}} (mémo {{memo}}) a été marqué comme reçu, mais n'a jamais été inscrit sur le compte de l'élève (le serveur s'est arrêté à ce moment-là). Il est de nouveau « en attente » : veuillez le confirmer à nouveau."
     }
   },
   "errors": {

@@ -31,7 +31,8 @@ const seedObject = () => {
     { user_id: "sB1", school_id: "sB", role: "student" },
   ];
   s.programs = [{ id: "prog1", school_id: "sA", name: "Diploma", is_active: true }, { id: "prog2", school_id: "sA", name: "Certificate", is_active: true }, { id: "progB", school_id: "sB", name: "Beta Diploma", is_active: true }];
-  s.courses.push({ id: "cP1", school_id: "sA", teacher_id: "tA", title: "Algebra", is_published: true, program_id: "prog1" }, { id: "cP2", school_id: "sA", teacher_id: "tA", title: "Bookkeeping", is_published: true, program_id: "prog2" });
+  s.courses.push({ id: "cP1", school_id: "sA", teacher_id: "tA", title: "Algebra", is_published: true, program_id: "prog1" }, { id: "cP2", school_id: "sA", teacher_id: "tA", title: "Bookkeeping", is_published: true, program_id: "prog2" },
+    { id: "cS1", school_id: "sA", teacher_id: "tA", title: "Evening Course", is_published: true });
   s.tuition_plans = [
     { id: "tp1", school_id: "sA", program_id: "prog1", course_id: null, amount_cents: 120000, currency: "usd", allow_full_payment: true, allow_installments: false, installment_count: 1 },
     { id: "tp2", school_id: "sA", program_id: "prog2", course_id: null, amount_cents: 33333, currency: "usd", allow_full_payment: true, allow_installments: false, installment_count: 1 },
@@ -59,7 +60,7 @@ const nextIp = () => ({ "X-Forwarded-For": `10.77.${Math.floor(ipN / 200) % 200}
 const mailTo = (to) => emails.filter((m) => m.to.toLowerCase() === to.toLowerCase());
 
 // ── Stripe, in-process ──────────────────────────────────────────────────────
-const sessions = new Map(); const refunds = new Map(); const disputes = new Map(); const idem = new Map(); let seq = 0; let refundMode = "succeeded";
+const sessions = new Map(); const refunds = new Map(); const disputes = new Map(); const idem = new Map(); let seq = 0; let refundMode = "succeeded"; let stripeDown = false; let accountGone = false;
 const fakeStripe = http.createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
@@ -75,7 +76,9 @@ const fakeStripe = http.createServer((req, res) => {
       sessions.set(s.id, s); return send(200, s);
     }
     if (url.pathname.startsWith("/v1/checkout/sessions/")) {
-      const s = sessions.get(parts[4]); if (!s) return no("no such session");
+      if (stripeDown) return send(500, { error: { type: "api_error", message: "Something went wrong on Stripe's end" } });
+      // As Stripe does: a session is only there for the account it was made on.
+      const s = sessions.get(parts[4]); if (!s || s.account !== req.headers["stripe-account"]) return send(404, { error: { type: "invalid_request_error", code: "resource_missing", message: "No such checkout.session" } });
       if (parts[5] === "expire") { if (s.status !== "open") return no("not open"); s.status = "expired"; }
       return send(200, s);
     }
@@ -89,6 +92,7 @@ const fakeStripe = http.createServer((req, res) => {
     if (url.pathname === "/v1/refunds") return send(200, { object: "list", data: refunds.get(url.searchParams.get("payment_intent")) ?? [], has_more: false, url: "/v1/refunds" });
     if (url.pathname.startsWith("/v1/disputes/")) return disputes.has(parts[3]) ? send(200, disputes.get(parts[3])) : no("no such dispute");
     if (url.pathname.startsWith("/v1/payment_intents/")) return send(200, { id: parts[3], object: "payment_intent", status: "succeeded" });
+    if (url.pathname.startsWith("/v1/accounts/")) return accountGone ? send(403, { error: { type: "invalid_request_error", code: "account_invalid", message: "The provided key does not have access to this account (or it does not exist)." } }) : send(200, { id: parts[3], object: "account", charges_enabled: true, details_submitted: true, requirements: { currently_due: [] } });
     send(200, { id: `obj_${seq}` });
   });
 });
@@ -323,6 +327,11 @@ await check("a card payment (or a refund Stripe made) can't be voided in the led
   const online = async () => byMethod(await summary()).online ?? 0;
   expect(entry() && (await online()) === 20000, "paid by card");
   const v = await call("POST", `/accounting/ledger/${entry()}/void`, "adminA", { reason: "refunding it" });
+  // Giving card money back is done in Stripe (it records itself): by hand as well would count it twice.
+  const byHand = (extra) => call("POST", `/accounting/students/${student}/ledger`, "adminA", { kind: "refund", amountCents: 5000, currency: "usd", ...extra });
+  const r1 = await byHand({ method: "online" }); const r2 = await byHand({ method: "cash" });
+  expect(r1.status === 409 && r1.json.code === "card_refund_in_stripe" && r2.status === 409 && r2.json.code === "card_payment_refund" && (await online()) === 20000, `a refund by hand of a card payment: ${r1.status} ${r1.json?.code}, ${r2.status} ${r2.json?.code}`);
+  ok(await byHand({ method: "cash", outsideStripe: true }), "given back in cash, after the question", 201);
   await dashboardRefund(sess.payment_intent, 20000);
   expect(v.status === 409 && v.json.code === "card_entry" && (await online()) === 0 && stripeHolds() === 0, `void answered ${v.status}; after the refund in Stripe the P&L says ${await online()} came in by card, Stripe holds ${stripeHolds()}`);
   // The refund Stripe made is as real as the payment.
@@ -331,6 +340,101 @@ await check("a card payment (or a refund Stripe made) can't be voided in the led
   // What a person recorded by hand can still be voided.
   const manual = ok(await call("POST", `/accounting/students/${student}/ledger`, "adminA", { kind: "payment", amountCents: 5000, currency: "usd", method: "cash", keepCredit: true }), "manual payment", 201);
   ok(await call("POST", `/accounting/ledger/${manual.entry.id}/void`, "adminA", { reason: "typed wrong" }), "void a manual entry");
+  // Money given back another way is still recorded, after the question (and without it once nothing is left at Stripe).
+  const cash = ok(await call("POST", `/accounting/students/${student}/ledger`, "adminA", { kind: "payment", amountCents: 10000, currency: "usd", method: "cash", allowCredit: true }), "cash payment", 201);
+  // Only a currency the school can bill in: any other text used to open a P&L of its own.
+  const odd = await call("POST", `/accounting/students/${student}/ledger`, "adminA", { kind: "payment", amountCents: 5000, currency: "xof", method: "cash", allowCredit: true });
+  expect(odd.status === 400 && (await summary()).currencies.every((c) => c.currency === "usd"), "a payment in a currency the school can't bill in: " + show(odd).slice(0, 200));
+  const last = await byHand({ method: "cash" });
+  expect(last.status === 201, "a cash refund when nothing is at Stripe any more: " + show(last).slice(0, 300));
+}));
+
+await check("a refund Stripe reports at the very moment a deposit moves to the tuition account is not lost", () => withStripe(async () => {
+  ok(await setRules({ applicantWhen: "application", registrationRefundable: true }), "rules");
+  const a = await applies({ programId: "prog1" }); ok(await pay(a, "checkout"), "checkout"); const sess = pays(lastSession()); await event("checkout.session.completed", sess);
+  const r = { id: `re_win${++seq}`, object: "refund", amount: 7000, currency: "usd", status: "succeeded", payment_intent: sess.payment_intent };
+  // The approval has claimed the deposit and not yet written it to the ledger: Stripe's word arrives exactly then.
+  await during(/admission_payments\?(?=.*kept)(?!.*refunding)(?=.*applied_at=is\.null)/, () => status(a.id, "approved"), async () => { refunds.set(sess.payment_intent, [r]); await event("refund.created", r); await event("charge.refunded", { id: `ch_${seq}`, object: "charge", payment_intent: sess.payment_intent, refunds: { object: "list", data: [r] } }); });
+  await settle(400);
+  const online = byMethod(await summary()).online ?? 0;
+  expect(appRow(a.id).status === "approved" && online === 13000 && stripeHolds() === 13000, `Stripe holds ${stripeHolds()}, the P&L says ${online} came in by card`);
+}));
+
+await check("a second checkout is not opened beside one Stripe can't be asked about; a session on an account the school no longer has doesn't block", () => withStripe(async () => {
+  ok(await setRules({ applicantWhen: "application" }), "rules");
+  const a = await applies(); ok(await pay(a, "checkout"), "checkout"); const first = lastSession();
+  stripeDown = true; let again; try { again = await pay(a, "checkout"); } finally { stripeDown = false; }
+  const mine = Array.from(sessions.values()).indexOf(first);
+  const open = () => Array.from(sessions.values()).slice(mine).filter((x) => x.status === "open");
+  expect(again.status === 409 && again.json.code === "payment_processing" && open().length === 1 && row(a.id).stripe_session_id === first.id, `with Stripe not answering: ${show(again).slice(0, 200)}, ${open().length} open checkouts`);
+  // Stripe answers again: the old one is closed and a new one opened, as always.
+  ok(await pay(a, "checkout"), "checkout again"); expect(open().length === 1 && first.status === "expired", "one open checkout");
+  // The school's account was replaced (support did it): the old session isn't there to ask about, and that is an answer.
+  sql(`update schools set stripe_connect_account_id='acct_alpha2' where id='${u("sA")}'`);
+  const moved = await pay(a, "checkout");
+  expect(moved.status === 200 && lastSession().account === "acct_alpha2", "after a new account: " + show(moved).slice(0, 200));
+}));
+
+await check("a Zelle payment marked confirmed whose ledger entry was never written goes back to waiting (and one whose link was lost is linked again), by the scheduled jobs", () => withStripe(async () => {
+  process.env.CRON_SECRET = "books-cron";
+  const cron = () => call("POST", "/internal/run-scheduled", null, {}, { "X-Cron-Secret": "books-cron" });
+  ok(await setRules({ applicantWhen: "billed" }), "rules");
+  const a = ok(await call("POST", "/applications", "appl", { schoolId: "sA", programId: "prog2" }), "apply", 201); ok(await status(a.id, "approved"), "approve"); await settle(300);
+  ok(await call("PUT", "/accounting/zelle/settings", "adminA", { enabled: true, recipientName: "Alpha School", handle: "pay@alpha.test", instructions: "" }), "zelle on");
+  const info = ok(await call("GET", "/zelle/pay-info", "appl"), "pay-info");
+  const rep = ok(await call("POST", "/zelle/reports", "appl", { purpose: "tuition", memoCode: info.memoCode, memoToken: info.memoToken, option: "custom", amountCents: 10000 }), "report", 201).report;
+  const state = () => JSON.parse(one(`select json_build_object('s', status, 'l', ledger_entry_id) from manual_payment_reports where id='${rep.id}'`));
+  const inBooks = () => n(`select coalesce(sum(amount_cents),0) from tuition_ledger_entries where student_id='${u("appl")}' and method='zelle' and kind='payment' and voided_at is null`);
+  // What a server that stopped between the claim and the ledger entry leaves behind.
+  sql(`update manual_payment_reports set status='confirmed', reviewed_by='${u("adminA")}', reviewed_at=now() - interval '1 minute', received_amount_cents=10000, received_on=current_date where id='${rep.id}'`);
+  ok(await cron(), "cron"); expect(state().s === "confirmed", "a confirmation still running is left alone");
+  sql(`update manual_payment_reports set reviewed_at=now() - interval '20 minutes' where id='${rep.id}'`);
+  emails.length = 0; ok(await cron(), "cron"); ok(await cron(), "cron again"); await settle(200);
+  expect(state().s === "pending" && inBooks() === 0, "still says confirmed with nothing in the books: " + JSON.stringify(state()));
+  expect(n(`select count(*) from notifications where user_id='${u("adminA")}' and metadata->>'reportId'='${rep.id}' and title like 'Confirm this Zelle payment again%'`) === 1, "the admins are told once");
+  ok(await call("POST", `/accounting/zelle/reports/${rep.id}/confirm`, "adminA", {}), "confirm"); expect(inBooks() === 10000 && state().l, "confirmed for real");
+  // The entry was written but its link wasn't: linked again, never counted twice or sent back.
+  const entry = state().l; sql(`update manual_payment_reports set ledger_entry_id=null, reviewed_at=now() - interval '20 minutes' where id='${rep.id}'`);
+  ok(await cron(), "cron"); expect(state().s === "confirmed" && state().l === entry && inBooks() === 10000, "the link: " + JSON.stringify(state()));
+}));
+
+await check("Stripe switches a school's card payments off, or the school disconnects the platform: the pay pages stop offering cards and the admins are told once", () => withStripe(async () => {
+  ok(await setRules({ applicantWhen: "application" }), "rules");
+  const a = await applies(); const told = () => n(`select count(*) from notifications where user_id='${u("adminA")}' and type='stripe_account_off'`);
+  const acct = (over) => ({ id: "acct_alpha", object: "account", charges_enabled: true, details_submitted: true, requirements: { currently_due: [] }, ...over });
+  const on = () => one(`select stripe_connect_charges_enabled || '/' || stripe_connect_status from schools where id='${u("sA")}'`);
+  sql(`update schools set stripe_connect_status='connected', stripe_connect_details_submitted=true where id in ('${u("sA")}', '${u("sB")}')`);
+  await event("account.updated", acct({ charges_enabled: false, requirements: { currently_due: ["external_account"] } })); await event("account.updated", acct({ charges_enabled: false, requirements: { currently_due: ["external_account"] } }));
+  await settle(200);
+  expect(on() === "false/restricted" && told() === 1 && one(`select stripe_connect_charges_enabled from schools where id='${u("sB")}'`) === "t", `after Stripe switched it off: ${on()}, told ${told()} time(s)`);
+  const off = await pay(a, "checkout"); expect(off.status >= 400 && off.json.code === "card_unavailable", "a card checkout was still offered: " + show(off).slice(0, 200));
+  await event("account.updated", acct({})); expect(on() === "true/connected", "back on: " + on());
+  ok(await pay(a, "checkout"), "checkout works again");
+  // The school removed this platform from its Stripe account.
+  await event("account.application.deauthorized", { id: "ca_platform", object: "application" }); await settle(200);
+  expect(on() === "false/restricted" && told() === 2, `after a disconnect: ${on()}, told ${told()}`);
+  // Opening the payment settings when Stripe no longer lets us see the account: restricted, not the "connected" it remembered.
+  sql(`update schools set stripe_connect_charges_enabled=true, stripe_connect_status='connected' where id='${u("sA")}'`);
+  accountGone = true; let st; try { st = await call("GET", "/schools/sA/stripe/status", "adminA"); } finally { accountGone = false; }
+  expect(st.status === 200 && st.json.chargesEnabled === false && on() === "false/restricted", "the settings page: " + show(st));
+  // Another school's admin can't see or flip it; an event from another account changes only that account's school.
+  expect((await call("GET", "/schools/sA/stripe/status", "adminB")).status === 403, "another school's admin");
+}));
+
+await check("across a year end: a deposit paid on 31 December and approved in January stays in December's books; each year's P&L adds up to what Stripe holds", () => withStripe(async () => {
+  ok(await setRules({ applicantWhen: "application", registrationRefundable: true }), "rules");
+  const a = await applies({ programId: "prog1" }); ok(await pay(a, "checkout"), "checkout"); const sess = pays(lastSession()); await event("checkout.session.completed", sess);
+  const y = new Date().getUTCFullYear(); const last = `${y - 1}-12-31`;
+  sql(`update admission_payments set paid_at='${last}T23:30:00Z' where application_id='${a.id}'`);
+  const year = async (from, to) => { const r = ok(await call("GET", `/accounting/summary?from=${from}&to=${to}`, "adminA"), "P&L"); return r.currencies.find((c) => c.currency === "usd")?.revenueCents ?? 0; };
+  expect((await year(`${y - 1}-01-01`, last)) === 20000 && (await year(`${y}-01-01`, today)) === 0, "held: last year's");
+  ok(await status(a.id, "approved"), "approve"); await settle(300);
+  expect((await year(`${y - 1}-01-01`, last)) === 20000 && (await year(`${y}-01-01`, today)) === 0, `approved in the new year: last year ${await year(`${y - 1}-01-01`, last)}, this year ${await year(`${y}-01-01`, today)}`);
+  expect((await year(last, last)) === 20000 && (await year(`${y}-01-01`, `${y}-01-01`)) === 0, "the last day of the year is in it, the first day of the next isn't");
+  // A refund this year of last year's payment is this year's: last year's closed figure doesn't move.
+  await dashboardRefund(sess.payment_intent, 5000); await settle(200);
+  const both = (await year(`${y - 1}-01-01`, last)) + (await year(`${y}-01-01`, today));
+  expect(both === stripeHolds() && (await year(`${y - 1}-01-01`, last)) === 20000, `the two years add up to ${both}, Stripe holds ${stripeHolds()}; last year ${await year(`${y - 1}-01-01`, last)}`);
 }));
 
 // The app runs as several instances; the turn-taking locks are per instance. Instance 2 is a second copy in this process.
@@ -471,6 +575,14 @@ for (const seed of SEEDS) await check(`random sequence ${seed}: Stripe, cash, de
   sql(`insert into school_admission_settings (school_id, application_fee_enabled, application_fee_cents, application_fee_currency) values ('${u("sA")}', true, 2500, 'usd')
        on conflict (school_id) do update set application_fee_enabled = true, application_fee_cents = 2500, application_fee_currency = 'usd'`);
   const apps = []; const log = []; let cash = 0; const held = [];
+  // A stand-alone course people enrol in and pay for on the spot; gifts promised by Zelle or another way.
+  ok(await call("POST", "/tuition-plans", "adminA", { courseId: "cS1", amountCents: 45000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "course price", 201);
+  ok(await call("PUT", "/tuition/registration-fee", "adminA", { scope: "course", id: "cS1", amountCents: 0, currency: "usd" }), "no fee on the course");
+  ok(await call("PUT", "/accounting/zelle/settings", "adminA", { enabled: true, recipientName: "Alpha School", handle: "pay@alpha.test", instructions: "" }), "zelle on");
+  sql(`update school_giving_settings set donation_instructions = 'Bring it to the office' where school_id='${u("sA")}'`);
+  const enrols = []; const gifts = []; let enrolN = 0;
+  const enrolRow = (id) => JSON.parse(one(`select json_build_object('s', status, 'f', fee_status, 'm', fee_payment_method, 'pi', fee_stripe_payment_intent_id, 'who', applicant_id) from student_applications where id='${id}'`));
+  const courseOpen = (yes) => sql(`update courses set program_id=${yes ? "null" : `'${u("prog1")}'`} where id='${u("cS1")}'`);
   const heldCents = () => held.reduce((t, x) => t + x.amount_total, 0);
   /** An application this action can do something with (now and then any, to try things in the wrong order). */
   const suited = (name) => {
@@ -542,7 +654,59 @@ for (const seed of SEEDS) await check(`random sequence ${seed}: Stripe, cash, de
       const sess = pays(lastSession()); await event("checkout.session.completed", sess); return `gift ${sess.amount_total}`;
     },
   };
-  const weights = [["apply", 5], ["fee", 3], ["feeZelle", 1], ["terms", 3], ["card", 6], ["cash", 3], ["approve", 6], ["reject", 3], ["reopen", 2], ["waive", 1], ["refundInStripe", 4], ["refundSent", 3], ["tuition", 3], ["gift", 1], ["stripeSpeaks", 4], ["refundSettles", 3]];
+  Object.assign(actions, {
+    // Someone enrols in the stand-alone course and pays; now and then the course closes while they are paying.
+    async enrol() {
+      const email = `eve${seed}n${++enrolN}@x.test`; const ip = nextIp();
+      ok(await call("POST", "/guest-applications/send-code", null, { email, purpose: "enroll", courseId: "cS1" }, ip), "send code");
+      const code = mailTo(email).map((m) => /\b(\d{6})\b/.exec(m.subject)?.[1]).filter(Boolean).at(-1);
+      const tk = ok(await call("POST", "/guest-applications/verify-code", null, { email, code }, ip), "verify").verificationToken;
+      const r = await call("POST", "/guest-enrollments", null, { verificationToken: tk, firstName: "Eve", lastName: `Ning${enrolN}`, courseId: "cS1", locale: "en" }, nextIp());
+      if (r.status !== 201) return `enrol ${r.status} ${r.json?.code}`;
+      const e = { id: u(r.json.id), token: r.json.statusToken }; enrols.push(e);
+      const closes = chance(0.3); const how = pick(["card", "card", "zelle", "later"]);
+      if (how === "later") return "asked to enrol, not paid";
+      if (how === "card") {
+        const c = await call("POST", "/guest-applications/fee-checkout", null, { token: e.token }, nextIp()); if (c.status !== 200) return `enrol checkout ${c.status}`;
+        const sess = pays(lastSession()); if (closes) courseOpen(false);
+        try { await event("checkout.session.completed", sess); if (chance(0.3)) await event("checkout.session.completed", sess); await settle(250); } finally { courseOpen(true); }
+        return `enrolment paid by card${closes ? " while the course was closed" : ""}: ${enrolRow(e.id).s}`;
+      }
+      if (closes) courseOpen(false);
+      try { const z = await call("POST", `/applications/${e.id}/fee-received`, "adminA", { method: "zelle", reference: "ZE" }); if (enrolRow(e.id).f === "paid" && enrolRow(e.id).m === "zelle") cash += 45000; await settle(250); return `enrolment paid by Zelle ${z.status}${closes ? " while the course was closed" : ""}: ${enrolRow(e.id).s}`; } finally { courseOpen(true); }
+    },
+    // A request that is still open (paid and stuck, or never paid): the admin enrols them, or declines and gives the money back.
+    async enrolDecide() {
+      const open = enrols.filter((e) => !["approved", "rejected"].includes(enrolRow(e.id).s)); const e = pick(open); if (!e) return "no open enrolment";
+      const before = enrolRow(e.id);
+      if (chance(0.6)) { const r = await status(e.id, "approved", chance(0.5) ? { waiveFee: true } : {}); await settle(250); return `enrol ${e.id.slice(0, 4)} (${before.f}): ${r.status} ${r.json?.code ?? r.json?.status}`; }
+      const r = await status(e.id, "rejected", { rejectionReason: "Full" }); await settle(150);
+      // Declined: money that came by Zelle goes back outside the app; a card payment when it is refunded in Stripe.
+      if (r.status === 200 && before.f === "paid" && before.m === "zelle") cash -= 45000;
+      if (r.status === 200 && before.pi && chance(0.7)) { await dashboardRefund(before.pi, 45000); await settle(150); }
+      return `decline ${e.id.slice(0, 4)} (${before.f}): ${r.status}`;
+    },
+    async sponsorEdit() {
+      const list = JSON.parse(one(`select coalesce(json_agg(application_id), '[]') from application_sponsors where school_id='${u("sA")}'`)); const id = pick(list); if (!id) return "no sponsorship";
+      const r = chance(0.3) ? await call("POST", `/giving/sponsorships/${id}/end`, "adminA", {}) : await call("PATCH", `/giving/sponsorships/${id}`, "adminA", { percent: pick([35, 50, 65, 80, 100]) });
+      await settle(150); return `sponsorship ${id.slice(0, 4)}: ${r.status} ${r.json?.code ?? r.json?.percent ?? ""}`;
+    },
+    async giftPromised() {
+      const method = pick(["zelle", "other"]); const amountCents = pick([1000, 3333, 25000]);
+      const r = await call("POST", "/schools/sA/donations", null, { name: "Paula Promise", email: "paula@x.test", amountCents, method, locale: "en" }, nextIp()); if (r.status !== 201) return `promised gift ${r.status} ${r.json?.code}`;
+      gifts.push(one(`select id from donations where reference='${r.json.reference}'`)); return `gift of ${amountCents} promised by ${method}`;
+    },
+    async giftDecide() {
+      const id = pick(gifts); if (!id) return "no promised gift";
+      const was = JSON.parse(one(`select json_build_object('s', status, 'a', amount_cents) from donations where id='${id}'`));
+      const to = pick(["received", "received", "cancelled", "pending"]); const other = to === "received" && chance(0.3) ? { amountCents: pick([500, 4000]) } : {};
+      const r = await call("PATCH", `/giving/donations/${id}`, pick(["adminA", "adminA2"]), { status: to, ...other });
+      const now = JSON.parse(one(`select json_build_object('s', status, 'a', amount_cents) from donations where id='${id}'`));
+      cash += (now.s === "received" ? now.a : 0) - (was.s === "received" ? was.a : 0);
+      return `gift ${was.s} -> ${to}: ${r.status}`;
+    },
+  });
+  const weights = [["enrol", 3], ["enrolDecide", 3], ["sponsorEdit", 2], ["giftPromised", 2], ["giftDecide", 3], ["apply", 5], ["fee", 3], ["feeZelle", 1], ["terms", 3], ["card", 6], ["cash", 3], ["approve", 6], ["reject", 3], ["reopen", 2], ["waive", 1], ["refundInStripe", 4], ["refundSent", 3], ["tuition", 3], ["gift", 1], ["stripeSpeaks", 4], ["refundSettles", 3]];
   const bag = weights.flatMap(([k, w]) => Array(w).fill(k));
 
   async function agree(step) {

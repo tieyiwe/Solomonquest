@@ -272,9 +272,15 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
   const feeRows = async (): Promise<Record<string, unknown>[]> => {
     const q = (c: string) =>
       supabaseAdmin.from("student_applications").select(c).eq("school_id", schoolId).eq("fee_status", "paid").gte("fee_paid_at", `${from}T00:00:00.000Z`).lt("fee_paid_at", toExcl);
-    for (const cols of ["fee_amount_cents, fee_refunded_cents, fee_currency, fee_paid_at, fee_payment_method, kind", "fee_amount_cents, fee_currency, fee_paid_at, fee_payment_method, kind", "fee_amount_cents, fee_currency, fee_paid_at, kind", "fee_amount_cents, fee_currency, fee_paid_at"]) {
+    for (const cols of ["fee_amount_cents, fee_refunded_cents, fee_currency, fee_paid_at, fee_payment_method, kind, status, fee_stripe_payment_intent_id", "fee_amount_cents, fee_currency, fee_paid_at, fee_payment_method, kind, status, fee_stripe_payment_intent_id", "fee_amount_cents, fee_currency, fee_paid_at, kind", "fee_amount_cents, fee_currency, fee_paid_at"]) {
       const r = await q(cols);
-      if (!r.error) return ((r.data ?? []) as unknown as Record<string, unknown>[]).filter((x) => x.kind !== "enrollment");
+      // An enrollment that was paid and couldn't be completed (the course
+      // closed meanwhile, an account rule) is in no ledger yet: the school
+      // holds that money, so it is counted here until the student is
+      // enrolled (then it is tuition) or it is given back. Declined: a card
+      // payment stays until its refund in Stripe is seen; money that came
+      // another way is given back outside the app and no longer counted.
+      if (!r.error) return ((r.data ?? []) as unknown as Record<string, unknown>[]).filter((x) => x.kind !== "enrollment" || (x.status !== undefined && x.status !== "approved" && (x.status !== "rejected" || !!x.fee_stripe_payment_intent_id)));
     }
     return [];
   };
@@ -343,7 +349,8 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
     // Less what was refunded in Stripe (application-fee-refunds.sql).
     const cents = Math.max(0, ((f.fee_amount_cents as number | null) ?? 0) - (Number(f.fee_refunded_cents) || 0));
     if (!cents) continue;
-    p.applicationFeesCents += cents;
+    if (f.kind === "enrollment") p.admissionDepositsCents += cents;
+    else p.applicationFeesCents += cents;
     bump(methods, p.currency, f.fee_payment_method === "zelle" ? "zelle" : "online", cents);
     month(p.currency, f.fee_paid_at as string, cents, 0);
   }

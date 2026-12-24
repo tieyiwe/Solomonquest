@@ -910,6 +910,10 @@
     "payment_dispute_lost": {
       "title": "Disputa perdida: {{amount}}",
       "body": "El banco resolvió la disputa sobre el pago de {{amount}} de {{name}} a favor del titular de la tarjeta. El dinero sigue fuera de sus cuentas. Si era colegiatura, el estudiante vuelve a deberla."
+    },
+    "stripe_account_off": {
+      "title": "Los pagos con tarjeta están desactivados",
+      "body": "Stripe indica que la cuenta de su escuela no puede aceptar pagos con tarjeta ahora (necesita atención en Stripe, o se desconectó de esta plataforma). Las páginas de pago ya no ofrecen la tarjeta. Abra Contabilidad, Configuración para ver qué necesita Stripe."
     }
   },
   "zelle": {
@@ -931,6 +935,10 @@
     "payer_reopened": {
       "title": "Pago Zelle de nuevo en revisión: {{amount}}",
       "body": "{{school}} volvió a poner tu pago Zelle de {{amount}} (código {{memo}}) en \"esperando la confirmación de la escuela\". Motivo: {{reason}} No necesitas enviarlo de nuevo."
+    },
+    "confirm_again": {
+      "title": "Confirme de nuevo este pago por Zelle: {{amount}}",
+      "body": "Un pago por Zelle de {{amount}} (nota {{memo}}) se marcó como recibido, pero nunca se anotó en la cuenta del estudiante (el servidor se detuvo en ese momento). Vuelve a estar en \"en espera\": confírmelo de nuevo."
     }
   },
   "errors": {
