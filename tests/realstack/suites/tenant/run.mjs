@@ -272,6 +272,9 @@ await check("write sweep 2: programs (edit, delete, restore), a forum topic in A
   const prog = one(`select id from programs where school_id = '${u("sA")}' limit 1`);
   sql(`insert into manual_payment_reports (school_id, payer_id, student_id, purpose, amount_cents, memo_code, status) values ('${u("sA")}', '${u("s1")}', '${u("s1")}', 'tuition', 5000, 'SWEEP2', 'pending')`);
   const rep = one(`select id from manual_payment_reports where memo_code = 'SWEEP2'`);
+  // A payment typed into Alpha's books: nobody outside may void it.
+  sql(`insert into tuition_ledger_entries (school_id, student_id, kind, amount_cents, method, paid_on) values ('${u("sA")}', '${u("s1")}', 'payment', 4000, 'cash', current_date)`);
+  const entry = one(`select id from tuition_ledger_entries where school_id = '${u("sA")}' and amount_cents = 4000`);
   const snapshot = () => sql(`select string_agg(x, '|' order by x) from (
       select 'g:' || id || name || is_active || coalesce(deleted_at::text, '') || coalesce(end_date::text, '') x from programs
       union all select 'f:' || id from forum_topics
@@ -283,6 +286,7 @@ await check("write sweep 2: programs (edit, delete, restore), a forum topic in A
     ["POST", `/programs/${prog}/restore`, {}], ["POST", "/forum/topics", { title: "Hi", content: "x", courseId: "cA" }], ["POST", "/forum/topics", { title: "Hi", content: "x", programId: prog }],
     ["POST", `/accounting/zelle/reports/${rep}/confirm`, {}], ["POST", `/accounting/zelle/reports/${rep}/reopen`, { reason: "by mistake" }], ["POST", `/accounting/zelle/reports/${rep}/reject`, { reason: "not received" }],
     ["POST", "/internal/run-scheduled", {}],
+    ["POST", `/accounting/ledger/${entry}/void`, { reason: "not ours" }],
   ];
   const hits = [];
   for (const who of [...AWKWARD, "adminB", "tB", "sB1", "p1", "s2", null]) {
