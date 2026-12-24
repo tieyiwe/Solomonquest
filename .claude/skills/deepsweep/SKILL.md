@@ -286,7 +286,7 @@ Never write that the platform is free of bugs. Write what was checked, how, and 
 
 Do this before the report, in the same pull request as the fixes. Only the lead session edits this file and the ledger; helpers send their findings and suggestions.
 
-1. **Test the sweep.** In a throwaway copy, plant at least ten realistic bugs, some of them in places swept for the first time: remove a school check, swap a role, drop a refund, break a phone layout. Have a helper who doesn't know them write the list. Run the suites and count how many are caught. Every one missed is a gap in the tests: close it. Never commit a planted bug.
+1. **Test the sweep.** In a throwaway copy, plant at least ten realistic bugs, some of them in places swept for the first time: remove a school check, swap a role, drop a refund, break a phone layout. Have a helper who doesn't know them write the list. Run the suites and count how many are caught. Every one missed is a gap in the tests: close it. First prove that each planted bug does harm: a check removed where a second one still refuses, or a line another line repeats, is not a bug, and missing it says nothing. Never commit a planted bug.
 2. **Count what escaped.** List the bugs found since the last sweep by the owner, by users or by chance (`git log`, the lessons added in between). For each one, say which part of the sweep should have found it, and change that part.
 3. **Update the method.** Add what was missing to sections 1 to 6. Sharpen checks that were too vague to act on. Merge lessons that say the same thing.
 4. **Update the memory:**
