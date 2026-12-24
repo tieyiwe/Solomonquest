@@ -145,7 +145,8 @@
     "done": {
       "sent": "Marqué comme envoyé.",
       "retry": "Le remboursement par carte est lancé."
-    }
+    },
+    "loadFailed": "Impossible de vérifier si des paiements sont à rembourser. Réessayez avant de continuer."
   },
   "settings": {
     "title": "Paiements pour finaliser une admission",

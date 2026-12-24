@@ -960,10 +960,10 @@ export default function SchoolPublicPage() {
                         )}
                         {course.isLive && course.classDate && (
                           <p className="mt-2 text-sm font-medium text-primary">
-                            {t("schoolSite.page.nextClass", {
-                              date: formatDayShort(course.classDate),
-                              time: formatTime(course.classDate),
-                            })}
+                            {/* A class saved as a day only has no time to show (midnight UTC read as "5:00 PM"). */}
+                            {String(course.classDate).includes("T")
+                              ? t("schoolSite.page.nextClass", { date: formatDayShort(course.classDate), time: formatTime(course.classDate) })
+                              : t("schoolSite.page.nextClassDay", { date: formatDayShort(course.classDate) })}
                           </p>
                         )}
                       </div>

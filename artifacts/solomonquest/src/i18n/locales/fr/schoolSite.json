@@ -161,7 +161,8 @@
     "communityTitle": "Ils en parlent",
     "readyTitle": "Prêt à rejoindre {{school}} ?",
     "readyBody": "Postulez en ligne en quelques étapes. Vous pouvez suivre le statut de votre candidature à tout moment.",
-    "opensNewTab": "{{name}} (s'ouvre dans un nouvel onglet)"
+    "opensNewTab": "{{name}} (s'ouvre dans un nouvel onglet)",
+    "nextClassDay": "Prochain cours : {{date}}"
   },
   "guest": {
     "title": "Vos coordonnées",
@@ -223,7 +224,9 @@
     "howToPay": "Comment payer {{school}}",
     "quoteReference": "Indiquez cette référence avec votre paiement : {{reference}}",
     "contactToPay": "Contactez {{school}} pour payer les frais de candidature.",
-    "privateLink": "Le lien de cette page est personnel : toute personne qui l'a peut voir l'état de votre candidature. Gardez-le pour vous."
+    "privateLink": "Le lien de cette page est personnel : toute personne qui l'a peut voir l'état de votre candidature. Gardez-le pour vous.",
+    "unreachableTitle": "Impossible de charger votre candidature",
+    "unreachableBody": "La page n'a pas pu être chargée pour l'instant. Vérifiez votre connexion et réessayez dans un instant. Votre lien n'a pas changé."
   },
   "standalone": {
     "eyebrow": "Suivre un cours",

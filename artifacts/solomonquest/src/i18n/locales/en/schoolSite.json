@@ -161,7 +161,8 @@
     "communityTitle": "In their words",
     "readyTitle": "Ready to join {{school}}?",
     "readyBody": "Apply online in a few steps. You can check your application's status at any time.",
-    "opensNewTab": "{{name}} (opens in a new tab)"
+    "opensNewTab": "{{name}} (opens in a new tab)",
+    "nextClassDay": "Next class: {{date}}"
   },
   "guest": {
     "title": "Your details",
@@ -223,7 +224,9 @@
     "howToPay": "How to pay {{school}}",
     "quoteReference": "Quote this reference with your payment: {{reference}}",
     "contactToPay": "Contact {{school}} to pay the application fee.",
-    "privateLink": "This page's link is private: anyone who has it can see your application's status. Keep it to yourself."
+    "privateLink": "This page's link is private: anyone who has it can see your application's status. Keep it to yourself.",
+    "unreachableTitle": "We couldn't load your application",
+    "unreachableBody": "The page couldn't be reached just now. Check your connection and try again in a moment. Your link hasn't changed."
   },
   "standalone": {
     "eyebrow": "Join a course",
