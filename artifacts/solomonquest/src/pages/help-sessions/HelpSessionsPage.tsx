@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiJson, ApiError } from "@/lib/apiClient";
 import { backToMyself, helpError, isHelping, setHelpedSession, startHelping } from "@/lib/helpSession";
+import { isInsideSchool } from "@/lib/viewOnly";
 import { roleLabel } from "@/lib/roleHome";
 import { t } from "@/i18n";
 import { formatDateTime, formatTime } from "@/i18n/format";
@@ -429,10 +430,12 @@ function Past({ s, reload, again }: { s: HelpSession; reload: () => void; again:
 export default function HelpSessionsPage() {
   const { user } = useAuth();
   const qc = useQueryClient();
+  // A super admin inside the school reads its log and rules; asking is for the school's own people.
+  const visiting = isInsideSchool() && !isHelping();
   const { data, error, refetch } = useQuery({
     queryKey: KEY,
     queryFn: () => apiJson<List>("/api/help/sessions"),
-    enabled: !isHelping(),
+    enabled: !isHelping() && !visiting,
     // Quick while someone waits for an answer or a code, slow otherwise; never in the background.
     refetchInterval: (q) => {
       const l = (q.state.data as List | undefined)?.sessions ?? [];
@@ -466,7 +469,7 @@ export default function HelpSessionsPage() {
       <div className="mx-auto w-full max-w-3xl space-y-6">
         <PageHeader title={t("helpSessions.title")} description={t("helpSessions.about")} className="mb-0 pb-6" />
         {error ? <Card><CardContent className="space-y-3 pt-6"><p role="alert" className="text-sm">{helpError(((error as ApiError).body as { code?: string } | null)?.code) ?? t("helpSessions.loadFailed")}</p><Button variant="outline" onClick={() => void refetch()}>{t("helpSessions.tryAgain")}</Button></CardContent></Card> : null}
-        {!data && !error ? <Skeleton className="h-64 w-full" /> : null}
+        {!data && !error && !visiting ? <Skeleton className="h-64 w-full" /> : null}
         {open.map((s) =>
           s.status === "pending" ? <Pending key={s.id} s={s} reload={reload} />
           : s.iAmHelped ? <BeingHelped key={s.id} s={s} reload={reload} />
@@ -486,7 +489,7 @@ export default function HelpSessionsPage() {
         ) : null}
         {data && !data.enabled ? <Card><CardContent className="flex items-start gap-3 pt-6 text-sm"><LifeBuoy size={18} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" /><p>{t("helpSessions.error.off")}</p></CardContent></Card> : null}
         {data?.enabled && !open.some((s) => s.status !== "pending") ? <div id="help-start" className="scroll-mt-20"><Start key={draft?.n ?? 0} canOffer={data.canOffer} staff={user?.role === "admin" || user?.role === "staff"} draft={draft?.v ?? null} reload={reload} /></div> : null}
-        {user?.role === "admin" && data ? <><HelpLog /><HelpRules /></> : null}
+        {visiting || (user?.role === "admin" && data) ? <><HelpLog /><HelpRules /></> : null}
         {past.length ? <Card><CardHeader><CardTitle className="text-lg">{t("helpSessions.past.title")}</CardTitle></CardHeader><CardContent><ul className="divide-y divide-border">{past.map((s) => <Past key={s.id} s={s} reload={reload} again={() => again(s)} />)}</ul></CardContent></Card> : null}
       </div>
     </RoleLayout>

@@ -1780,6 +1780,11 @@ export async function journeys(env) {
       await page.waitForFunction((n) => !document.querySelector('[data-testid="assist-panel"]').innerText.includes(n), name, { timeout: 10000 });
       await page.keyboard.press("Escape");
       await panel.waitFor({ state: "hidden", timeout: 5000 });
+      // The school's help log and rules are there for a visitor; asking for help isn't.
+      await page.goto(BASE + "/help-sessions");
+      await page.getByTestId("help-log").waitFor({ timeout: 15000 });
+      await page.getByTestId("help-enabled").waitFor({ timeout: 15000 });
+      expect(!(await page.locator("#help-start").count()) && !(await page.locator("main [role=alert]").count()), `${dev}: the help page of a visited school`);
       await tap(page.getByTestId("view-only-exit"), "Exit");
       await page.waitForFunction(() => location.pathname === "/super_admin", null, { timeout: 15000 });
       const refused = failed.filter((f) => !/403 GET .*\/ownership-transfer$/.test(f));

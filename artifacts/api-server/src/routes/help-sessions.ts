@@ -34,9 +34,10 @@ type Handler = (req: AuthenticatedRequest, res: Response, me: { id: string; role
 const say = (res: Response, status: number, code: string, error: string) => void res.status(status).json({ error, code });
 
 /** Members of a school only, with their own account. */
-function member(handler: Handler) {
+/** `visitors`: also a super admin inside the school (viewing or assisting), who works as its admin. */
+function member(handler: Handler, visitors = false) {
   return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
-    if (req.viewSession || req.assistSession || req.helpSession || !req.userId || !req.schoolId || !["admin", "teacher", "staff", "student", "parent"].includes(req.userRole ?? "")) {
+    if ((!visitors && (req.viewSession || req.assistSession)) || req.helpSession || !req.userId || !req.schoolId || !["admin", "teacher", "staff", "student", "parent"].includes(req.userRole ?? "")) {
       say(res, 403, "help_not_here", "Help sessions are for the people of a school.");
       return;
     }
@@ -568,7 +569,7 @@ router.get("/help/settings", requireAuth, member(async (_req, res, me) => {
   if (me.role !== "admin") return say(res, 403, "forbidden", "Only an admin can see this.");
   const s = await helpSettings(me.schoolId);
   res.json({ ...s, alwaysAsk: [...ALWAYS_ASK] });
-}));
+}, true));
 
 router.put("/help/settings", requireAuth, member(async (req, res, me) => {
   if (me.role !== "admin") return say(res, 403, "forbidden", "Only an admin can change this.");
@@ -593,6 +594,6 @@ router.put("/help/settings", requireAuth, member(async (req, res, me) => {
   throwIf(error);
   void logPlatformAction({ action: "help_settings_changed", performedBy: me.id, targetType: "school", targetId: me.schoolId, schoolId: me.schoolId, metadata: { from: now, to: { areas, maxMinutes: minutes } } });
   res.json({ ...(await helpSettings(me.schoolId)), alwaysAsk: [...ALWAYS_ASK] });
-}));
+}, true));
 
 export default router;

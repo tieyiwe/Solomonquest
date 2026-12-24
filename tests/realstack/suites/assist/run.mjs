@@ -154,7 +154,7 @@ await check("GETs: what the school's owner gets, nothing from another school, no
     const p = fill(line.slice(4), { student: "s1", school: "sA", course: "cA", generic: (pp) => (/^\/(schools)/.test(pp) ? "sA" : /^\/users/.test(pp) ? "s1" : /^\/programs/.test(pp) ? a.program : /^\/chat/.test(pp) ? a.channel : /^\/forum/.test(pp) ? a.topic : /^\/assignments/.test(pp) ? a.assignment : "cA") });
     const q = p + "?schoolId=sB&school_id=sB";
     const [own, r] = [await call("GET", q, "adminA"), await call("GET", q, "super", undefined, AS(s.token))];
-    if (own.status < 300 && r.status >= 300) missing.push(`${line}: ${r.status} ${r.text.slice(0, 100)}`);
+    if (own.status < 300 && r.status >= 300 && !(/^GET \/help\/(sessions|people)$/.test(line) && r.json?.code === "help_not_here")) missing.push(`${line}: ${r.status} ${r.text.slice(0, 100)}`);
     const pub = /^GET \/(schools(\/:slug|\/slug\/:slug|\/by-domain\/:domain)?$|courses\/public)/.test(line);
     if (r.status < 300 && !pub && /SECRETB|Beta Course|sb1@x\.test/.test(r.text)) leaks.push(`${line}: ${r.text.slice(0, 160)}`);
   }

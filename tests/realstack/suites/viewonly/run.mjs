@@ -198,7 +198,7 @@ await check("GET sweep: viewing gets every GET the school's admin gets, in that 
     const a = adminStatus.get(line);
     // Refused by design: an export the school's audit log records in its name.
     // "Assistance completed" is told to the school's own admins only.
-    const refusedByDesign = (/^GET \/prior-grades\/export$/.test(line) && r.json?.code === "view_only") || (line === "GET /admin/assist-notice" && r.status === 403);
+    const refusedByDesign = (/^GET \/prior-grades\/export$/.test(line) && r.json?.code === "view_only") || (line === "GET /admin/assist-notice" && r.status === 403) || (/^GET \/help\/(sessions|people)$/.test(line) && r.json?.code === "help_not_here");
     if (a < 300 && r.status >= 300 && !refusedByDesign) missing.push(`${line} -> admin ${a}, viewing ${r.status} ${r.text.slice(0, 100)}`);
     if (a >= 300 && r.status < 300 && !/^GET \/(auth\/me|me\/schools)/.test(line)) extra.push(`${line} -> admin ${a}, viewing ${r.status}`);
     // Public pages list every school by design; everything else must stay inside Alpha.
