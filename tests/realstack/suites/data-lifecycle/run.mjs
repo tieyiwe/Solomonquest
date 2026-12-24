@@ -311,4 +311,18 @@ await check("the change log keeps 90 days, also on a day the hourly database job
   expect(n(`select count(*) from school_change_log where path = '/recent/one'`) === 1, "an 80-day-old entry was removed");
 });
 
+await check("on the 31st, the admin's twelve-month enrolment chart still has all twelve months (February is not folded into March)", async () => {
+  sql(`insert into course_enrollments (course_id, student_id, status, enrolled_at) values ('${u("cP1")}', '${u("stuReq")}', 'active', '2027-02-10T12:00:00Z'), ('${u("cP1")}', '${u("stuSp")}', 'active', '2026-04-15T12:00:00Z')`);
+  const RealDate = Date;
+  const at = RealDate.parse("2027-03-31T12:00:00Z");
+  class FixedDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(at); } static now() { return at; } }
+  let r;
+  globalThis.Date = FixedDate;
+  try { r = await call("GET", "/analytics/admin", "adminA"); } finally { globalThis.Date = RealDate; }
+  const months = (ok(r, "analytics").enrollments_over_time ?? []).map((m) => m.month);
+  expect(months.length === 12 && months[0] === "2026-04" && months.includes("2027-02") && months[11] === "2027-03", "months: " + months.join(" "));
+  const count = (m) => r.json.enrollments_over_time.find((x) => x.month === m)?.count;
+  expect(count("2027-02") === 1 && count("2026-04") === 1, `February ${count("2027-02")}, April ${count("2026-04")}`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);

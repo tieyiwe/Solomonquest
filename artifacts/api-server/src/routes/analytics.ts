@@ -19,10 +19,13 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
 
   try {
     // ── Enrollments over time (last 12 months) ──────────────────────────────
-    const twelveMonthsAgo = new Date();
-    twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 11);
-    twelveMonthsAgo.setDate(1);
-    twelveMonthsAgo.setHours(0, 0, 0, 0);
+    // Counted from the 1st of this month: "today minus N months" on the
+    // 29th-31st lands in the wrong month (31 March minus one month is "31
+    // February" = 3 March), so months went missing from the chart.
+    const today = new Date();
+    const monthStart = (back: number) => new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - back, 1));
+    const monthKey = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    const twelveMonthsAgo = monthStart(11);
 
     const { data: enrollmentRows } = await supabaseAdmin
       .from("course_enrollments")
@@ -34,15 +37,9 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
     // Bucket by YYYY-MM
     const buckets: Record<string, number> = {};
     // Pre-fill all 12 months with 0
-    for (let i = 11; i >= 0; i--) {
-      const d = new Date();
-      d.setMonth(d.getMonth() - i);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      buckets[key] = 0;
-    }
+    for (let i = 11; i >= 0; i--) buckets[monthKey(monthStart(i))] = 0;
     for (const row of enrollmentRows ?? []) {
-      const d = new Date((row as any).enrolled_at);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const key = monthKey(new Date((row as any).enrolled_at));
       if (key in buckets) buckets[key]++;
     }
     const enrollments_over_time = Object.entries(buckets)

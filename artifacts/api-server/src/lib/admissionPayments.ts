@@ -213,6 +213,10 @@ export async function loadQuoteBasis(schoolId: string) {
 
 async function registeredHere(schoolId: string, studentId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin.from("tuition_payments").select("id").eq("school_id", schoolId).eq("student_id", studentId).eq("charge_kind", "registration").limit(1);
+  // A lookup that failed is not "never registered": the quote would add the
+  // registration fee a second time. Only a database without the column
+  // (registration-fees.sql not run) has no registrations to find.
+  if (error && error.code !== "42703" && error.code !== "PGRST204") throw new Error(error.message);
   return !error && !!data?.length;
 }
 
