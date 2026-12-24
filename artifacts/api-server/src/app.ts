@@ -15,6 +15,8 @@ import { verifyAccessToken } from "./lib/verifyToken";
 import { assistGuard, viewOnlyGuard } from "./lib/viewSession";
 import { isVerifiedSchoolOrigin } from "./lib/customDomainOrigin";
 import { canonicalIds } from "./lib/canonicalIds";
+import { onAnswered } from "./lib/onAnswered";
+import { plainUrl } from "./lib/plainUrl";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -30,6 +32,7 @@ app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
 app.use(helmet());
+app.use(plainUrl);
 
 const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? "http://localhost:3000").split(",");
 const corsRefused = () => Object.assign(new Error("CORS not allowed"), { status: 403 });
@@ -251,7 +254,7 @@ app.use((req, _res, next) => {
 // so nobody sees their own change hidden behind a cached aggregate.
 app.use((req, res, next) => {
   if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
-    res.on("finish", () => {
+    onAnswered(res, () => {
       if (res.statusCode >= 400) return;
       // The presence heartbeat changes no school data.
       if (req.originalUrl.startsWith("/api/users/me/online")) return;

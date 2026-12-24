@@ -80,6 +80,8 @@ router.get("/activity-log", requireAuth, async (req: AuthenticatedRequest, res):
     .order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);
 
+  // Who helped whom is the school's and the super admin's to read (as GET /help/log).
+  if (req.viewSession && req.viewSession.realRole !== "super_admin") query = query.not("action", "like", "help\\_%");
   if (actionFilter) query = query.eq("action", actionFilter);
   if (performedByFilter) query = query.eq("performed_by", performedByFilter);
   if (fromDate) query = query.gte("created_at", fromDate);

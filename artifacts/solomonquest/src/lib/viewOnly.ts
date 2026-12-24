@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { t } from "@/i18n";
-import { getHelpState, helpFetch, isHelping } from "@/lib/helpSession";
+import { getHelpState, HELP_HEADER, helpFetch, isHelping } from "@/lib/helpSession";
 
 /**
  * "View school (read only)" and "School assist" in this tab (API: lib/viewSession.ts).
@@ -246,6 +246,19 @@ export function installViewOnlyFetch(): void {
     }
     return nativeFetch(input, init);
   };
+  // Uploads with a progress bar use XMLHttpRequest, which fetch() above never
+  // sees: from such a tab they went out as this account's own (a helper's
+  // file in the helper's name, a viewer's change past the read-only guard).
+  const open = XMLHttpRequest.prototype.open as (this: XMLHttpRequest, ...args: unknown[]) => void;
+  XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, ...args: unknown[]) {
+    open.apply(this, args);
+    const url = urlOf(String(args[1]));
+    if (!url || url.origin !== window.location.origin || !/^\/api\//.test(url.pathname)) return;
+    const help = getHelpState();
+    const v = getViewState();
+    if (help) this.setRequestHeader(HELP_HEADER, help.token);
+    else if (v) this.setRequestHeader(headerOf(v), v.token);
+  } as typeof XMLHttpRequest.prototype.open;
 }
 
 installViewOnlyFetch();

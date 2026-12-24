@@ -1,4 +1,4 @@
-import { SHOT_TTL_MS } from "./helpSessions";
+import { endExpired, SHOT_TTL_MS } from "./helpSessions";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { dispatchDueReminders } from "./reminderDispatcher";
@@ -121,15 +121,32 @@ async function pruneChangeLog(): Promise<void> {
 }
 
 /**
- * Help sessions (help-sessions.sql). A picture of a helper's screen left
- * behind goes at once, a screenshot after 7 days, what was written after 90
- * days. The log (who asked, who helped, what was changed, solved or not)
+ * Every run, not once a day: a picture of a helper's screen left behind
+ * (both closed their browsers) is somebody's grades or payments, and a
+ * session whose time is up blocks both people until it is closed.
+ */
+async function sweepHelp(): Promise<void> {
+  const cutoff = new Date(Date.now() - 2 * 60_000).toISOString();
+  const { data, error } = await supabaseAdmin.from("help_frames").select("session_id").lt("created_at", cutoff).limit(1000);
+  if (error) return; // help-sessions.sql not run yet
+  await endExpired();
+  const ids = [...new Set((data ?? []).map((r) => r.session_id as string))];
+  if (!ids.length) return;
+  // A helper who is there but hasn't moved for a while still has their last picture on show.
+  const { data: live, error: e2 } = await supabaseAdmin.from("help_sessions").select("id").in("id", ids).eq("status", "active").gt("helper_seen_at", cutoff);
+  if (e2) throw new Error(e2.message);
+  const showing = new Set((live ?? []).map((r) => r.id as string));
+  const left = ids.filter((id) => !showing.has(id));
+  if (left.length) await supabaseAdmin.from("help_frames").delete().in("session_id", left).lt("created_at", cutoff);
+}
+
+/**
+ * Help sessions (help-sessions.sql). A screenshot goes after 7 days, what
+ * was written after 90 days. The log (who asked, who helped, what was changed, solved or not)
  * stays 13 months.
  */
 async function pruneHelp(): Promise<void> {
   const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
-  const { error } = await supabaseAdmin.from("help_frames").delete().lt("created_at", ago(2 * 60_000));
-  if (error) return;
   const old = ago(90 * 86_400_000);
   const steps = [
     await supabaseAdmin.from("help_shots").delete().lt("created_at", ago(SHOT_TTL_MS)),
@@ -203,6 +220,7 @@ async function runOnce(): Promise<ScheduledRunResult> {
     logger.error({ err }, "[retention] failed");
     return "unavailable" as const;
   });
+  await sweepHelp().catch((err) => logger.error({ err }, "[help] sweep failed"));
   await runApiCleanupIfDue().catch((err) => logger.error({ err }, "[retention] api cleanup failed"));
   return { reminders, digests, openings, dueSoon, programReminders, retention, ms: Date.now() - t0 };
 }

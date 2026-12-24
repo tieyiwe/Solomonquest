@@ -14,6 +14,8 @@
 import path from "node:path";
 import fs from "node:fs";
 import crypto from "node:crypto";
+import { gzipSync } from "node:zlib";
+import { tokenFor } from "../realstack/harness.mjs";
 import { stripe, stripeOn, stripeOff, paid } from "./stripe-standin.mjs";
 
 const PASSWORD = "Str0ng!Passw0rd#1";
@@ -2495,9 +2497,11 @@ export async function journeys(env) {
       const where = "/profile"; await b.page.goto(BASE + where, { waitUntil: "load" }); await b.page.getByTestId("helper-bar").waitFor(); await settle(b.page, 1200);
       expect(!(await b.page.getByRole("dialog").count()), "a question for the other person opened in the helper's tab");
       const typed = b.page.locator("main textarea:visible").first(); await typed.fill("Typed by the helper");
-      const frame = a.page.frameLocator('[data-testid="live-screen"] iframe');
       await wait(a.page, () => { const d = document.querySelector('[data-testid="live-screen"] iframe')?.contentDocument; return [...(d?.querySelectorAll("textarea") ?? [])].some((t) => t.value === "Typed by the helper"); }, "what the helper typed isn't on the picture");
-      expect((await frame.locator("script").evaluateAll((l) => l.filter((x) => x.textContent.trim()).length)) === 0, "a script is in the picture");
+      // Read through the page, never frameLocator(): that puts Playwright's own script in the sandboxed frame, and at the next
+      // whole picture Chromium logs "Blocked script execution" for it (12 of 12 replays with one such call, 0 of 12 without).
+      const inside = await a.page.evaluate(() => { const l = [...document.querySelector('[data-testid="live-screen"] iframe').contentDocument.querySelectorAll("*")]; return { all: l.length, bad: l.filter((x) => /^(script|object|embed)$/i.test(x.localName) || [...x.attributes].some((y) => /^on/i.test(y.name) || /^\s*javascript:/i.test(y.value))).map((x) => x.outerHTML.slice(0, 120)) }; });
+      expect(inside.all > 20 && !inside.bad.length, `something that runs is in the picture (${inside.all} elements): ${inside.bad.join(" | ")}`);
       expect(/allow-same-origin/.test(await a.page.locator('[data-testid="live-screen"] iframe').getAttribute("sandbox")) && !/allow-scripts/.test(await a.page.locator('[data-testid="live-screen"] iframe').getAttribute("sandbox")), "the picture isn't sandboxed");
       if (!isPhone(dev2)) {
         await b.page.mouse.move(200, 200); for (let i = 1; i <= 6; i++) { await b.page.mouse.move(200 + i * 36, 200 + i * 20); await b.page.waitForTimeout(120); } await b.page.mouse.move(420, 330); await b.page.mouse.move(421, 330); await b.page.waitForTimeout(150); await b.page.mouse.move(420, 330);
@@ -2510,6 +2514,14 @@ export async function journeys(env) {
       // A picture or a password sent straight to storage would go out in the helper's own name: refused in this tab.
       const own = await b.page.evaluate(async ([h]) => { const r = await fetch(h + "/auth/v1/user", { method: "PUT", body: "{}" }); return [r.status, (await r.json()).code]; }, [fs.readFileSync(path.join(WEB, ".env.local"), "utf8").match(/VITE_SUPABASE_URL=(.*)/)[1].trim()]).catch((e) => String(e));
       expect(String(own).startsWith("403,help_never"), `password change from a helper's tab: ${own}`);
+      // An upload with a progress bar (XMLHttpRequest) goes out as the person being helped too, never as the helper.
+      const viaXhr = await b.page.evaluate((auth) => new Promise((done) => { const x = new XMLHttpRequest(); x.open("GET", "/api/auth/me"); x.setRequestHeader("Authorization", auth); x.onload = () => done(JSON.parse(x.responseText).id); x.onerror = () => done("error"); x.send(); }), `Bearer ${tokenFor(helper)}`);
+      expect(viaXhr === u(helped), `an XMLHttpRequest from the helper's tab was answered as ${viaXhr}`);
+      // A hostile helper's parcels: a page nine million pixels high, then a small parcel that unpacks to 64 MB. The screen with the Stop button stays usable.
+      const boxOf = () => a.page.getByTestId("live-screen").evaluate((e) => ({ w: e.clientWidth, h: e.clientHeight }));
+      const parcel = async (width, height, pad) => { sql(`insert into help_frames (session_id, body) select id, '${gzipSync(`[{"type":4,"timestamp":${Date.now()},"data":{"href":"x","width":${width},"height":${height}}}${" ".repeat(pad)}]`).toString("base64")}' from help_sessions where status='active'`); await a.page.waitForTimeout(3000); };
+      await parcel(100, 9_000_000, 0); const tall = await boxOf(); expect(tall.h <= tall.w * 4 + 4 && tall.h > tall.w * 3, `the picture is ${tall.w}x${tall.h}`);
+      await parcel(100, 50, 64_000_000); const still = await boxOf(); expect(still.h === tall.h, `a parcel of 64 MB was drawn: ${still.w}x${still.h}`);
 
       // Payments need a yes.
       const money = helped === "adminA" ? "/dashboard/admin/tuition" : "/dashboard/student/tuition";

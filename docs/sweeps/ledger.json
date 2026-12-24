@@ -321,7 +321,12 @@
   "A failed lookup shown as an empty record": null,
   "A new rule that emails and public pages never learned": null,
   "Prerequisites that form a loop": null,
-  "A limit applied before the filter": null
+  "A limit applied before the filter": null,
+  "A rule checked against a different path than the router uses": null,
+  "A change that leaves no trace when the caller hangs up": null,
+  "A log with a silent row limit": null,
+  "Requests that go around the wrapper": null,
+  "Something from another person unpacked without a limit": null
  },
  "runs": [],
  "lastFull": {
