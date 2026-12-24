@@ -222,14 +222,14 @@ export function PublicLayout({
                   <Link
                     href="/auth/login"
                     data-testid="btn-login"
-                    className="inline-flex h-11 items-center rounded-full px-3 text-sm font-medium text-ink transition-colors hover:text-gold-ink sm:px-4"
+                    className="inline-flex h-11 items-center rounded-full px-3 text-sm font-medium text-ink transition-colors hover:text-gold-ink sm:px-4 lg:px-3"
                   >
                     {t("public.cta.signIn")}
                   </Link>
                   <Link
                     href={START_SCHOOL_PATH}
                     data-testid="btn-register"
-                    className="hidden h-10 items-center whitespace-nowrap rounded-full border border-ink/25 px-5 text-sm font-semibold text-ink transition-colors hover:border-ink/60 hover:bg-ink/[0.03] sm:inline-flex"
+                    className="hidden h-10 items-center whitespace-nowrap rounded-full border border-ink/25 px-5 lg:px-4 text-sm font-semibold text-ink transition-colors hover:border-ink/60 hover:bg-ink/[0.03] sm:inline-flex"
                   >
                     {t("public.cta.createSchool")}
                   </Link>

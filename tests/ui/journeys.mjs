@@ -1375,6 +1375,7 @@ export async function journeys(env) {
       const top = await page.evaluate(() => document.querySelector("#schools-heading").getBoundingClientRect().top / innerHeight);
       expect(top > 0 && top < 0.6, `${what}: the schools' title is ${top.toFixed(2)} screens from the top`);
     };
+    const spares = [];
     for (const lang of ["en", "pt", "fr", "es", "sw"]) {
       const { c, page } = await open(null, "/", { dev: "Desktop", lang });
       for (const width of [1024, 1280, 1440]) {
@@ -1390,10 +1391,12 @@ export async function journeys(env) {
           const spare = Math.round(bar.slice(1).reduce((n, r, k) => n + r.left - bar[k].right, 0));
           return { spare, hits, uneven: Math.abs(left - right) > 3 ? [left, right] : [], cut: [...h.querySelectorAll("a, button")].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => (e.textContent || "").trim().slice(0, 20)), off: els.filter((e) => e.r.right > innerWidth + 1 || e.r.left < -1).map((e) => e.t) };
         });
+        spares.push(`${lang}@${width}:${m.spare}`);
         expect(m.spare >= 60 && !m.hits.length && !m.uneven.length && !m.off.length && !m.cut.length, `${lang} ${width}px: ${JSON.stringify(m)}`);
       }
       await c.close();
     }
+    console.log(`menu bar room to spare (px): ${spares.join(" ")}`);
     // The smallest phone: "Sign in" never prints over the name.
     for (const lang of ["en", "pt", "fr", "es", "sw"]) {
       const { c, page } = await open(null, "/", { dev: "iPhone SE", lang });
