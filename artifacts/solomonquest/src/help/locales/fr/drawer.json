@@ -303,8 +303,6 @@
 "PNG, JPG, WebP or GIF, up to 2 MB.": "PNG, JPG, WebP ou GIF, 2 Mo maximum.",
 "On Colors & Fonts, pick your primary color.": "Dans Couleurs et polices, choisissez votre couleur principale.",
 "It colors your public page and your school's slide on the home page. Until you choose one, the slide is dark purple.": "Elle colore votre page publique et la diapositive de votre école sur la page d'accueil. Tant que vous n'en avez pas choisi, la diapositive est violet foncé.",
-"On Hero Banner, add slides with a picture.": "Dans Bannière, ajoutez des diapositives avec une image.",
-"The first picture is also the cover of your school's slide on the home page.": "La première image sert aussi de couverture à la diapositive de votre école sur la page d'accueil.",
 "Tap Save Branding. Your public page updates right away.": "Touchez Enregistrer. Votre page publique est mise à jour aussitôt.",
 "Your school isn't on the home page": "Votre école n'est pas sur la page d'accueil",
 "Every active school gets its own slide automatically. If yours is missing, it may be suspended or archived: contact platform support.": "Chaque école active a automatiquement sa diapositive. Si la vôtre manque, elle est peut-être suspendue ou archivée : contactez l'assistance de la plateforme.",
@@ -324,6 +322,8 @@
 "Give it a name, a start date and a finish date. Code, level, tuition and registration fee go in the same form. Then save.": "Donnez-lui un nom, une date de début et une date de fin. Le code, le niveau, les frais de scolarité et d'inscription sont dans le même formulaire. Puis enregistrez.",
 "When it finishes, you are reminded to close it or change its finish date, and then to set the next dates.": "Quand il se termine, un rappel vous invite à le fermer ou à modifier sa date de fin, puis à fixer les prochaines dates.",
 "To delete a program, confirm and then enter your login password.": "Pour supprimer un programme, confirmez, puis saisissez votre mot de passe de connexion.",
-"School assist lets you go into a school and work in it as its admin, to help from a distance. View school (read only) lets you look without changing anything.": "Assistance école vous permet d'entrer dans une école et d'y travailler comme son administrateur, pour aider à distance. Voir l'école (lecture seule) permet de regarder sans rien modifier.",
-"Toggle any module off. It stops working for everyone in that school within seconds.": "Désactivez n'importe quel module. Il cesse de fonctionner pour toute l'école en quelques secondes."
+"Toggle any module off. It stops working for everyone in that school within seconds.": "Désactivez n'importe quel module. Il cesse de fonctionner pour toute l'école en quelques secondes.",
+"On Identity, tap Choose a cover and pick a ready-made design, or upload your own picture.": "Dans Identité, touchez Choisir une couverture et prenez un modèle prêt à l'emploi, ou importez votre image.",
+"The cover is at the top of your public page and on your school's slide on the home page. Add more slides on Hero Banner.": "La couverture est en haut de votre page publique et sur la diapositive de votre école en page d'accueil. Ajoutez d'autres diapositives dans Bannière.",
+"School assist lets you go into a school and work in it as its admin, to help from a distance. The bar at the top shows who else is online there and the recent changes. View school (read only) lets you look without changing anything.": "Assistance école vous permet d'entrer dans une école et d'y travailler comme son administrateur, pour aider à distance. La barre du haut montre qui d'autre y est en ligne et les modifications récentes. Voir l'école (lecture seule) permet de regarder sans rien modifier."
 }

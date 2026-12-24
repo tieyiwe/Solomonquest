@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Eye, LifeBuoy, LogOut } from "lucide-react";
 import { exitViewOnly, getViewState, type ViewState } from "@/lib/viewOnly";
 import { useAuth } from "@/contexts/AuthContext";
+import { AssistLive } from "@/components/assist/AssistLive";
 import { t } from "@/i18n";
 import { tRich } from "@/components/common/RichText";
 import { formatTime } from "@/i18n/format";
@@ -67,6 +68,7 @@ export function ViewOnlyBanner() {
           {archived ? <span className="ml-1 opacity-90">· {t("superAdmin.viewOnly.archived")}</span> : suspended ? <span className="ml-1 opacity-90">· {t("superAdmin.viewOnly.suspended")}</span> : null}
           {until ? <span className="hidden sm:inline ml-1 opacity-90">· {t("superAdmin.viewOnly.until", { time: until })}</span> : null}
         </span>
+        {assisting ? <AssistLive /> : null}
         <button
           type="button"
           data-testid="view-only-exit"

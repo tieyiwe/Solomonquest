@@ -743,6 +743,10 @@
       "body_custom_domain": "{{name}} ameomba kuunganisha kikoa {{detail}} na {{school}}. Kama hukutarajia hili, fungua Utambulisho na ukague mara moja.",
       "body_custom_domain_removed": "{{name}} ametenganisha kikoa cha {{school}}. Kama hukutarajia hili, fungua Utambulisho na ukague.",
       "body_deletion": "{{name}} ameomba jukwaa lifute {{school}}. Kama hukutarajia hili, wasiliana na timu ya jukwaa mara moja."
+    },
+    "assist_completed": {
+      "title": "Usaidizi umekamilika",
+      "body": "Timu ya msaada ya SolomonQuest imemaliza kusaidia {{school}}."
     }
   },
   "zelle": {

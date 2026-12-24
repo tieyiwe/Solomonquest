@@ -37,7 +37,7 @@
       ],
       "steps": [
         { "action": "Abre Identidad visual. Empieza en la pestaña Identidad.", "where": "Identidad visual > Identidad" },
-        { "action": "Sube el logotipo y agrega un lema corto, como el de la escuela." },
+        { "action": "Sube el logotipo y agrega un lema corto, como el de la escuela. Luego toca Elegir una portada: toma un diseño listo o sube tu imagen.", "tip": "La portada está en la parte superior de tu página pública y en la diapositiva de tu escuela en la página de inicio de SolomonQuest. Las imágenes subidas se reducen por ti." },
         { "action": "Define el Identificador de URL (minúsculas, números y guiones) y espera a ver \"¡Identificador disponible!\".", "tip": "Tu página pública está en /tu-identificador dentro de la plataforma. Cambiarlo después rompe los enlaces que ya compartiste." },
         { "action": "Elige los colores principal y de acento, las fuentes y el estilo de los botones.", "where": "Identidad visual > Colores y fuentes" },
         { "action": "Opcional: agrega diapositivas en Banner principal (por ejemplo, con un botón Postúlate) y completa Secciones, Anuncio y Redes y enlaces.", "where": "Identidad visual > Banner principal" },
@@ -534,7 +534,7 @@
         { "action": "En Quién estuvo activo, busca por nombre o filtra por rol para revisar a una persona concreta." },
         { "action": "Abre Estudiantes en riesgo para ver quién está señalado y por qué.", "where": "Estudiantes en riesgo" },
         { "action": "Toca Umbrales para fijar las reglas de calificación, asistencia, trabajos faltantes y días sin entrar, y guarda. Se aplican a toda la escuela, también a los docentes." },
-        { "action": "Consulta el Registro de auditoría cuando necesites saber quién cambió qué y cuándo.", "where": "Registro de auditoría", "tip": "También registra las eliminaciones de personas, programas, cursos, tareas y cuestionarios, con lo que se eliminó con ellos. Las acciones aparecen en tu idioma." }
+        { "action": "Consulta el Registro de auditoría cuando necesites saber quién cambió qué y cuándo.", "where": "Registro de auditoría", "tip": "También registra las eliminaciones de personas, programas, cursos, tareas y cuestionarios, con lo que se eliminó con ellos. Las acciones aparecen en tu idioma. Cuando el soporte de SolomonQuest ayuda a tu escuela a distancia, registra cuándo llegó y se fue, y tu panel muestra después \"Asistencia completada\". Mientras ayuda, ve qué administradores y personal están en línea, en qué página, y los cambios de los últimos 90 días, nunca lo que se escribió." }
       ],
       "done": [
         "Los umbrales reflejan lo que espera la escuela.",

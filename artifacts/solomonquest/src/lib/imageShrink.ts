@@ -20,13 +20,15 @@ export interface ShrinkOptions {
   quality?: number;
   /** Files already within `maxSide` and at most this many bytes are kept as-is. */
   keepUnderBytes?: number;
+  /** Always WebP (photos too: about a third smaller), JPEG where the browser can't. */
+  webp?: boolean;
 }
 
 function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
-export async function shrinkImage(file: Blob, { maxSide, quality = 0.85, keepUnderBytes = 1024 * 1024 }: ShrinkOptions): Promise<Blob> {
+export async function shrinkImage(file: Blob, { maxSide, quality = 0.85, keepUnderBytes = 1024 * 1024, webp = false }: ShrinkOptions): Promise<Blob> {
   if (!file.type.startsWith("image/") || file.type === "image/gif" || file.type === "image/svg+xml") return file;
   if (typeof createImageBitmap !== "function") return file;
   let bitmap: ImageBitmap | null = null;
@@ -47,7 +49,8 @@ export async function shrinkImage(file: Blob, { maxSide, quality = 0.85, keepUnd
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     const wanted = file.type === "image/jpeg" ? "image/jpeg" : "image/webp";
-    let out = await canvasToBlob(canvas, wanted, quality);
+    let out = await canvasToBlob(canvas, webp ? "image/webp" : wanted, quality);
+    if (webp && out?.type !== "image/webp") out = await canvasToBlob(canvas, "image/jpeg", quality);
     // Browsers without a WebP encoder hand back PNG; that still keeps alpha.
     if (out && !SHRINKABLE_IMAGE_TYPES.includes(out.type)) out = null;
     if (!out) return file;
@@ -69,3 +72,5 @@ export const EXT_FOR_IMAGE_TYPE: Record<string, string> = {
 export const shrinkAvatar = (file: Blob) => shrinkImage(file, { maxSide: 512, quality: 0.85, keepUnderBytes: 200 * 1024 });
 /** School logo / certificate artwork: 1024px long side. */
 export const shrinkLogo = (file: Blob) => shrinkImage(file, { maxSide: 1024, quality: 0.85, keepUnderBytes: 300 * 1024 });
+/** School cover: 1600px long side, a phone photo of several MB becomes about 100 to 250 KB. */
+export const shrinkCover = (file: Blob) => shrinkImage(file, { maxSide: 1600, quality: 0.76, keepUnderBytes: 60 * 1024, webp: true });

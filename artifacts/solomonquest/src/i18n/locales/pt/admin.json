@@ -678,7 +678,35 @@
     "slideImageHint": "Tamanho ideal: uma imagem larga na horizontal, com pelo menos 1920 × 1080 px (16:9), JPG ou WebP com menos de 1 MB. Mantenha rostos e textos na faixa do meio: a página da escola corta as laterais no celular, e o seu cartão na página inicial do SolomonQuest mostra só uma faixa fina do meio, com o seu logo sobre o canto inferior esquerdo.",
     "homeCardTitle": "O seu cartão na página inicial do SolomonQuest",
     "homeCardHint": "Ele usa a imagem do seu primeiro slide: uma faixa larga do meio, com o seu logo sobre o canto inferior esquerdo.",
-    "homeCardEmpty": "Adicione um slide com uma imagem (https) para preencher o topo do seu cartão. Até lá, ele mostra a sua cor principal."
+    "homeCardEmpty": "Escolha uma capa para preencher o topo do seu cartão. Até lá, ele mostra sua cor principal.",
+    "coverTitle": "Imagem de capa",
+    "coverHint": "Aparece no topo da página da sua escola e no seu cartão na página inicial da SolomonQuest. Escolha um modelo pronto ou envie o seu.",
+    "coverChoose": "Escolher uma capa",
+    "coverChangeSlide": "Trocar a imagem do slide {{n}}",
+    "coverDialogTitle": "Escolher uma capa",
+    "coverDialogBody": "Modelos prontos, de uso gratuito. O escolhido aparece depois que você salvar a identidade visual.",
+    "coverUpload": "Enviar a sua",
+    "coverUploadHint": "Uma imagem larga (16:9) fica melhor: JPG, PNG ou WebP. Nós a reduzimos para você, para carregar rápido.",
+    "coverChosen": "Capa escolhida. Salve a identidade visual para publicá-la.",
+    "coverType": "Escolha uma imagem JPG, PNG ou WebP.",
+    "coverTooBig": "Esta imagem é grande demais. Escolha uma com menos de 20 MB.",
+    "coverFailed": "Não foi possível enviar esta imagem. Tente outra.",
+    "coverNone": "Sem capa",
+    "coverInUse": "Em uso",
+    "covers": {
+      "dawnMountains": "Amanhecer nas montanhas",
+      "goldenHarvest": "Colheita dourada",
+      "grandLibrary": "Grande biblioteca",
+      "campusColumns": "Campus ao entardecer",
+      "bookOfLight": "Livro de luz",
+      "nationsGlobe": "Todas as nações",
+      "stainedGlass": "Vitral",
+      "graduationSky": "Dia da formatura",
+      "paperWaves": "Ondas de papel",
+      "emeraldDeco": "Esmeralda e ouro",
+      "starAtlas": "Atlas das estrelas",
+      "quietGradient": "Cores suaves"
+    }
   },
   "bulk": {
     "allRows": "Todas as linhas",
@@ -2064,5 +2092,13 @@
       "label": "Exclusão da escola",
       "desc": "Pedir à plataforma que exclua a escola."
     }
+  },
+  "assistDone": {
+    "title": "Assistência concluída",
+    "body": "O suporte da SolomonQuest terminou de ajudar sua escola {{when}}.",
+    "changes_one": "{{count}} alteração foi feita.",
+    "changes_other": "{{count}} alterações foram feitas.",
+    "see": "Ver o registro de auditoria",
+    "dismiss": "Dispensar"
   }
 }

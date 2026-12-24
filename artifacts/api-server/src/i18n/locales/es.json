@@ -745,6 +745,10 @@
       "body_custom_domain": "{{name}} pidió conectar el dominio {{detail}} a {{school}}. Si no lo esperaba, abra Identidad visual y revíselo de inmediato.",
       "body_custom_domain_removed": "{{name}} desconectó el dominio propio de {{school}}. Si no lo esperaba, abra Identidad visual y revíselo.",
       "body_deletion": "{{name}} pidió a la plataforma que elimine {{school}}. Si no lo esperaba, contacte de inmediato al equipo de la plataforma."
+    },
+    "assist_completed": {
+      "title": "Asistencia completada",
+      "body": "El soporte de SolomonQuest terminó de ayudar a {{school}}."
     }
   },
   "zelle": {

@@ -3,6 +3,8 @@ import type { Request, Response, NextFunction } from "express";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { insertAuditRow, logPlatformAction } from "./auditLog";
+import { notifyUsers, schoolMemberIds } from "./notifications";
+import { msg } from "../i18n";
 
 /**
  * "VIEW SCHOOL (READ ONLY)" (platform-view-sessions.sql)
@@ -324,6 +326,28 @@ async function endRow(row: SessionRow, reason: "exit" | "expired" | "revoked", a
       details: { session_id: row.id, reason, started_at: row.created_at, ended_at: endedAt, duration_seconds: seconds },
       ip,
     });
+    // The school's admins hear that the help is over (their dashboard says it
+    // too: routes/assist-live.ts). Never holds up the exit.
+    if (row.mode === "assist" && reason !== "revoked") {
+      const name = (school as { name?: string | null } | null)?.name ?? "";
+      schoolMemberIds(row.school_id, ["admin"])
+        .then((userIds) =>
+          notifyUsers({
+            userIds,
+            type: "assist_completed",
+            category: "platform",
+            transactional: true,
+            email: false,
+            title: msg("notifications.assist_completed.title"),
+            body: msg("notifications.assist_completed.body", { school: name }),
+            link: "/dashboard/admin",
+            schoolId: row.school_id,
+            membersOnly: ["admin"],
+            dedupeKey: `assist-completed:${row.id}`,
+          }),
+        )
+        .catch((err) => logger.warn({ err: (err as Error)?.message ?? String(err) }, "[assist] could not tell the school"));
+    }
     return true;
   } catch (err) {
     logger.warn({ err: (err as Error)?.message ?? String(err) }, "[view] could not end a view session");

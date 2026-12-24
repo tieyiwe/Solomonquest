@@ -86,3 +86,4 @@ member-numbers.sql
 program-dates.sql
 registration-in-tuition.sql
 school-assist.sql
+school-live-view.sql

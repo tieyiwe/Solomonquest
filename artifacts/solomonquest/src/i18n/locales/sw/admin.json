@@ -678,7 +678,35 @@
     "slideImageHint": "Ukubwa bora: picha pana ya mlalo, angalau 1920 × 1080 px (16:9), JPG au WebP chini ya MB 1. Weka nyuso na maandishi kwenye ukanda wa katikati: ukurasa wa shule unakata pembeni kwenye simu, na kadi yako kwenye ukurasa wa mwanzo wa SolomonQuest inaonyesha ukanda mwembamba wa katikati tu, na nembo yako juu ya kona ya chini kushoto.",
     "homeCardTitle": "Kadi yako kwenye ukurasa wa mwanzo wa SolomonQuest",
     "homeCardHint": "Inatumia picha ya slaidi yako ya kwanza: ukanda mpana wa katikati yake, na nembo yako juu ya kona ya chini kushoto.",
-    "homeCardEmpty": "Ongeza slaidi yenye picha (https) ili kujaza sehemu ya juu ya kadi yako. Hadi hapo, inaonyesha rangi yako kuu."
+    "homeCardEmpty": "Chagua jalada ili kujaza sehemu ya juu ya kadi yako. Hadi hapo itaonyesha rangi yako kuu.",
+    "coverTitle": "Picha ya jalada",
+    "coverHint": "Huonekana juu ya ukurasa wa shule yako na kwenye kadi yako katika ukurasa wa mwanzo wa SolomonQuest. Chagua muundo ulio tayari au pakia wako.",
+    "coverChoose": "Chagua jalada",
+    "coverChangeSlide": "Badilisha picha ya slaidi {{n}}",
+    "coverDialogTitle": "Chagua jalada",
+    "coverDialogBody": "Miundo iliyo tayari, ya bure kutumia. Utakaochagua utaonekana ukishahifadhi utambulisho wa shule.",
+    "coverUpload": "Pakia yako",
+    "coverUploadHint": "Picha pana (16:9) inafaa zaidi: JPG, PNG au WebP. Tunaipunguza kwa ajili yako ili ifunguke haraka.",
+    "coverChosen": "Jalada limechaguliwa. Hifadhi utambulisho wa shule ili kulichapisha.",
+    "coverType": "Tafadhali chagua picha ya JPG, PNG au WebP.",
+    "coverTooBig": "Picha hii ni kubwa mno. Chagua iliyo chini ya MB 20.",
+    "coverFailed": "Imeshindwa kupakia picha hii. Jaribu nyingine.",
+    "coverNone": "Bila jalada",
+    "coverInUse": "Inatumika",
+    "covers": {
+      "dawnMountains": "Alfajiri milimani",
+      "goldenHarvest": "Mavuno ya dhahabu",
+      "grandLibrary": "Maktaba kuu",
+      "campusColumns": "Chuo wakati wa machweo",
+      "bookOfLight": "Kitabu cha nuru",
+      "nationsGlobe": "Mataifa yote",
+      "stainedGlass": "Kioo cha rangi",
+      "graduationSky": "Siku ya mahafali",
+      "paperWaves": "Mawimbi ya karatasi",
+      "emeraldDeco": "Zumaridi na dhahabu",
+      "starAtlas": "Ramani ya nyota",
+      "quietGradient": "Rangi tulivu"
+    }
   },
   "bulk": {
     "allRows": "Safu zote",
@@ -2064,5 +2092,13 @@
       "label": "Kufuta shule",
       "desc": "Kuomba jukwaa lifute shule."
     }
+  },
+  "assistDone": {
+    "title": "Usaidizi umekamilika",
+    "body": "Timu ya msaada ya SolomonQuest imemaliza kusaidia shule yako {{when}}.",
+    "changes_one": "Badiliko {{count}} limefanywa.",
+    "changes_other": "Mabadiliko {{count}} yamefanywa.",
+    "see": "Tazama kumbukumbu za ukaguzi",
+    "dismiss": "Ondoa"
   }
 }

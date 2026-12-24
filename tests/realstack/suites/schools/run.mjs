@@ -33,6 +33,25 @@ await check("before: list and stats both show 3 schools, 2 active", async () => 
   expect(s.activeSchools === 2, `activeSchools ${s.activeSchools}`);
   expect(s.archivedSchools === 0, `archivedSchools ${s.archivedSchools}`);
 });
+await check("cover: a built-in design or a web address saves and shows on the home page list; taking it off clears it; other paths refused", async () => {
+  const slide = (image_url) => ({ banner_slides: [{ id: "a", image_url, title: "T", subtitle: "", cta_text: "", cta_url: "", overlay_color: "#000000", overlay_opacity: 40 }] });
+  const save = (u) => call("PUT", "/schools/sKeep/branding", "adminK", slide(u));
+  const shown = async () => (await call("GET", "/schools", null)).json.find((x) => x.name === "Keep School").bannerUrl;
+  sql(`update schools set banner_url = 'https://old.example/x.jpg' where name = 'Keep School'`);
+  expect((await shown()) === "https://old.example/x.jpg", "from before Branding");
+  for (const u of ["/covers/dawn-mountains.webp", "https://pics.example/c.jpg"]) {
+    const r = await save(u);
+    expect(r.status === 200, `${u}: ${r.status} ${JSON.stringify(r.json)}`);
+    expect((await shown()) === u, `home page shows ${await shown()} for ${u}`);
+  }
+  for (const u of ["/covers/../secret.webp", "/covers/a.svg", "/etc/passwd", "//evil.example/x.webp", "javascript:alert(1)", "/covers/x.webp?y=1", "covers/x.webp"]) {
+    expect((await save(u)).status === 400, `${u} accepted`);
+  }
+  expect((await shown()) === "https://pics.example/c.jpg", "a refused one changed nothing");
+  expect((await save("")).status === 200, "taking it off");
+  expect((await shown()) === null, "still shown after taking it off");
+  sql(`update schools set banner_url = null, branding = '{}'::jsonb where name = 'Keep School'`);
+});
 await check("quick delete of an EMPTY school: gone for good, from the list and from the stats", async () => {
   const r = await call("DELETE", "/super-admin/schools/sEmpty/quick-delete", "super");
   expect(r.status === 200, `quick-delete ${r.status} ${JSON.stringify(r.json)}`);

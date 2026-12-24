@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { OwnerOnlyNote, OwnerPowerGate, useOwnerPowers } from "@/components/ownerPowers/ownerPowers";
 import { shrinkLogo, EXT_FOR_IMAGE_TYPE } from "@/lib/imageShrink";
+import { CoverPicker, removeUnusedCovers } from "@/components/schools/CoverPicker";
+import { isLibraryCover } from "@/lib/coverLibrary";
 import { SafeImage, sizedImageUrl } from "@/components/common/SafeImage";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -32,6 +34,7 @@ import {
   Clock,
   Loader2,
   ArrowLeft,
+  ImagePlus,
 } from "lucide-react";
 import { SchoolTopBar } from "@/components/schools/SchoolTopBar";
 import { Link } from "wouter";
@@ -164,7 +167,7 @@ function brandingProblem(b: Branding, schoolId?: string): string | null {
   for (const [label, v] of colours) if (!HEX_RE.test(v)) return t("admin.branding.mustBeHex", { label });
   const urls: [string, string][] = [
     [t("admin.branding.logo"), b.logo_url],
-    ...b.banner_slides.map((s, i) => [t("admin.branding.slideImageUrl", { n: i + 1 }), s.image_url] as [string, string]),
+    ...b.banner_slides.map((s, i) => [t("admin.branding.slideImageUrl", { n: i + 1 }), isLibraryCover(s.image_url) ? "" : s.image_url] as [string, string]),
     ...b.testimonials.map((tm, i) => [t("admin.branding.testimonialAvatar", { n: i + 1 }), tm.avatar_url] as [string, string]),
     [t("admin.branding.website"), b.social_website], ["Facebook", b.social_facebook], ["Twitter / X", b.social_twitter],
     ["Instagram", b.social_instagram], ["LinkedIn", b.social_linkedin], ["YouTube", b.social_youtube],
@@ -699,6 +702,10 @@ export default function AdminSchoolBranding() {
   const [loadError, setLoadError] = useState(false);
   const queryClient = useQueryClient();
   const [addingSlide, setAddingSlide] = useState(false);
+  // The slide whose picture is being chosen ("new": the one being added).
+  const [picking, setPicking] = useState<number | "new" | null>(null);
+  // Covers this school uploaded that this page knows of: saved, or uploaded just now.
+  const uploads = useRef(new Set<string>());
   const [newSlide, setNewSlide] = useState<Omit<HeroSlide, "id">>({
     image_url: "",
     title: "",
@@ -723,6 +730,7 @@ export default function AdminSchoolBranding() {
           const b = (data.branding && typeof data.branding === "object" && Object.keys(data.branding as object).length > 0)
             ? data.branding as Record<string, unknown>
             : null;
+          for (const sl of ((data.branding as { banner_slides?: HeroSlide[] } | null)?.banner_slides ?? [])) uploads.current.add(sl.image_url);
           setBranding((prev) => ({
             ...prev,
             ...(b ?? {}),
@@ -778,6 +786,8 @@ export default function AdminSchoolBranding() {
       toast.error(problem);
       return;
     }
+    // Not the ones uploaded while this save is on its way.
+    const known = [...uploads.current];
     setSaving(true);
     try {
       const res = await apiFetch(`/api/schools/${schoolId}/branding`, {
@@ -787,6 +797,10 @@ export default function AdminSchoolBranding() {
       const json = await res.json().catch(() => ({}));
       if (res.ok) {
         toast.success(t("admin.branding.saved"));
+        // Uploaded covers nobody uses any more don't stay in storage.
+        const used = branding.banner_slides.map((s) => s.image_url);
+        void removeUnusedCovers(schoolId, known, [...used, newSlide.image_url]).then((gone) => gone.forEach((u) => uploads.current.delete(u)));
+        used.forEach((u) => uploads.current.add(u));
         // Sidebars and the in-app theme read the school from this query.
         queryClient.invalidateQueries({ queryKey: getGetMySchoolQueryKey() });
       } else {
@@ -797,6 +811,19 @@ export default function AdminSchoolBranding() {
     } finally {
       setSaving(false);
     }
+  };
+
+  // ── Cover picture ──
+  const pickCover = (url: string) => {
+    if (picking === "new") setNewSlide((p) => ({ ...p, image_url: url }));
+    else if (picking !== null) {
+      const slides = branding.banner_slides.length ? [...branding.banner_slides] : defaultBranding().banner_slides;
+      slides[picking] = { ...slides[picking], image_url: url };
+      update("banner_slides", slides);
+    }
+    if (/\/cover-\d+\.\w+$/.test(url)) uploads.current.add(url);
+    setPicking(null);
+    toast.success(t("admin.branding.coverChosen"));
   };
 
   // ── Slide helpers ──
@@ -878,6 +905,13 @@ export default function AdminSchoolBranding() {
 
   return (
     <div className="flex flex-col md:h-screen">
+    <CoverPicker
+      open={picking !== null}
+      onOpenChange={(v) => !v && setPicking(null)}
+      value={picking === "new" ? newSlide.image_url : picking !== null ? branding.banner_slides[picking]?.image_url ?? "" : ""}
+      onPick={pickCover}
+      schoolId={schoolId}
+    />
     {/* The school (and the account), as at the top of every page. */}
     <SchoolTopBar title={t("admin.branding.title")} />
     <div className="flex flex-col md:flex-row md:flex-1 md:min-h-0 md:overflow-hidden bg-muted/50">
@@ -969,6 +1003,21 @@ export default function AdminSchoolBranding() {
                   </div>
                 </div>
 
+                <div data-testid="cover-block">
+                  <p className="text-sm font-medium text-foreground/80 mb-2">{t("admin.branding.coverTitle")}</p>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <div className="flex aspect-[16/7] w-full shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-border bg-muted/50 sm:w-64">
+                      <SafeImage src={sizedImageUrl(firstSlide?.image_url, 512)} alt={t("admin.branding.coverTitle")} className="h-full w-full object-cover" fallback={<ImagePlus className="h-8 w-8 text-muted-foreground/60" aria-hidden="true" />} />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <Button type="button" size="sm" variant="outline" className="max-sm:min-h-10" onClick={() => setPicking(0)} data-testid="cover-choose">
+                        <ImagePlus className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("admin.branding.coverChoose")}
+                      </Button>
+                      <p className="text-xs text-muted-foreground">{t("admin.branding.coverHint")}</p>
+                    </div>
+                  </div>
+                </div>
+
                 <div>
                   <Label className="text-sm font-medium text-foreground/80 mb-1 block">{t("admin.branding.schoolName")}</Label>
                   <div className="px-3 py-2 bg-muted/50 border border-border rounded-md text-foreground/80 text-sm">
@@ -1008,15 +1057,22 @@ export default function AdminSchoolBranding() {
                   <div className="space-y-2">
                     {branding.banner_slides.map((slide, idx) => (
                       <div key={slide.id} className="flex items-center gap-3 p-3 border border-border rounded-lg bg-muted/50">
-                        <div className="w-10 h-10 rounded overflow-hidden bg-muted shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setPicking(idx)}
+                          aria-label={t("admin.branding.coverChangeSlide", { n: idx + 1 })}
+                          title={t("admin.branding.coverChangeSlide", { n: idx + 1 })}
+                          data-testid={`slide-picture-${idx}`}
+                          className="h-12 w-16 rounded overflow-hidden bg-muted shrink-0 ring-offset-2 hover:ring-2 hover:ring-primary focus-visible:ring-2 focus-visible:ring-primary"
+                        >
                           <SafeImage
                             src={slide.image_url || undefined}
                             alt=""
                             loading="lazy"
                             className="w-full h-full object-cover"
-                            fallback={<div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">IMG</div>}
+                            fallback={<div className="w-full h-full flex items-center justify-center text-muted-foreground"><ImagePlus className="h-4 w-4" aria-hidden="true" /></div>}
                           />
-                        </div>
+                        </button>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-foreground truncate">{slide.title || t("admin.branding.untitledSlide")}</p>
                           <p className="text-xs text-muted-foreground truncate">{slide.subtitle}</p>
@@ -1040,8 +1096,9 @@ export default function AdminSchoolBranding() {
                       first slide's picture as a wide strip (about 560 × 128 on a computer, 350 × 112 on a
                       phone), cropped to the middle, with the logo over its bottom-left corner. */}
                   {(() => {
-                    const img = branding.banner_slides.find((sl) => /^https:\/\//i.test(sl.image_url ?? ""))?.image_url
-                      || (addingSlide && /^https:\/\//i.test(newSlide.image_url) ? newSlide.image_url : "");
+                    const shown = (u?: string) => isLibraryCover(u) || /^https:\/\//i.test(u ?? "");
+                    const img = branding.banner_slides.find((sl) => shown(sl.image_url))?.image_url
+                      || (addingSlide && shown(newSlide.image_url) ? newSlide.image_url : "");
                     const color = /^#[0-9a-f]{6}$/i.test(branding.primary_color ?? "") ? branding.primary_color : "#141d33";
                     return (
                       <div className="mt-4 rounded-lg border border-border p-3" data-testid="home-card-preview">
@@ -1081,6 +1138,9 @@ export default function AdminSchoolBranding() {
                         <p id="adminschoolbranding-image-hint" className="mt-1 text-xs text-muted-foreground" data-testid="cover-size-hint">
                           {t("admin.branding.slideImageHint")}
                         </p>
+                        <Button type="button" size="sm" variant="outline" className="mt-2 max-sm:min-h-10" onClick={() => setPicking("new")} data-testid="new-slide-picture">
+                          <ImagePlus className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("admin.branding.coverChoose")}
+                        </Button>
                         {newSlide.image_url && (
                           <SafeImage src={newSlide.image_url} alt="" className="mt-2 h-20 rounded object-cover w-full" />
                         )}
@@ -1589,7 +1649,7 @@ export default function AdminSchoolBranding() {
             <div className="relative z-10 text-center px-4">
               <h1
                 className="text-lg font-bold mb-1 drop-shadow"
-                style={{ fontFamily: branding.heading_font, color: branding.heading_text_color === "#1f2937" ? "white" : branding.heading_text_color }}
+                style={{ fontFamily: branding.heading_font, color: "white" }}
               >
                 {firstSlide?.title || t("admin.branding.defaultSlideTitle")}
               </h1>

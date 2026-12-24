@@ -11,6 +11,8 @@
  * Returns the cleaned values, or the first problem found.
  */
 
+import { isLibraryCover } from "./coverLibrary";
+
 export const HEADING_FONTS = ["Inter", "Poppins", "Montserrat", "Playfair Display", "Merriweather", "Lora", "Raleway"];
 export const BODY_FONTS = ["Inter", "Open Sans", "Roboto", "Lato", "Source Sans Pro"];
 const ANIMATIONS = ["fade", "slide", "zoom", "none"];
@@ -189,7 +191,8 @@ export function validateBranding(body: Record<string, unknown>, schoolId?: strin
         if (!Number.isFinite(opacity) || opacity < 0 || opacity > 100) fail(`${n} overlay opacity must be 0–100`);
         return {
           id: id(s.id),
-          image_url: url(s.image_url, `${n} image`),
+          // One of the built-in covers, or a web address (an upload, a link).
+          image_url: isLibraryCover(s.image_url) ? s.image_url : url(s.image_url, `${n} image`),
           title: text(s.title, `${n} title`, 120),
           subtitle: text(s.subtitle, `${n} subtitle`, 240),
           cta_text: text(s.cta_text ?? s.cta_label, `${n} button text`, 40),

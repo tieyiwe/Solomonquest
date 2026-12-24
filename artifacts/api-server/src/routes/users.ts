@@ -1,3 +1,4 @@
+import { RECORDED_ROLES, recordPresence } from "../lib/schoolChangeLog";
 import { describePurgeError } from "../lib/purgeErrors";
 import { Router, type IRouter } from "express";
 import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
@@ -219,6 +220,12 @@ router.put("/users/me/online", requireAuth, async (req: AuthenticatedRequest, re
   if (!req.userId) {
     res.status(401).json({ error: "Unauthorized" });
     return;
+  }
+  // An admin's or staff member's page, for a super admin assisting their
+  // school (routes/assist-live.ts). Nobody else's is kept.
+  const page = (req.body as { page?: unknown } | undefined)?.page;
+  if (typeof page === "string" && req.schoolId && RECORDED_ROLES.has(req.userRole ?? "") && !req.assistSession) {
+    await recordPresence(req.userId, req.schoolId, "school", page);
   }
   res.json({ success: true });
 });

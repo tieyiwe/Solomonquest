@@ -14,6 +14,7 @@ import { requireSchoolFeature } from "../lib/featureFlags";
 import { notifyUsers } from "../lib/notifications";
 import { submissionCopiesProblem } from "../lib/submissionCopies";
 import { msg } from "../i18n";
+import { isLibraryCover } from "../lib/coverLibrary";
 import { requireOwnerPower, tellOwnerPowerUsed } from "../lib/ownerPowers";
 import { publicCustomCss, validateBranding } from "../lib/brandingValidation";
 import { publicSchoolVisible } from "../lib/publicSchool";
@@ -26,20 +27,25 @@ const router: IRouter = Router();
 // assignment routing, branding JSON) for every school to anyone.
 function publicBannerUrl(s: Record<string, unknown>): string | null {
   const isHttps = (u: unknown): u is string => typeof u === "string" && /^https:\/\//i.test(u) && u.length <= 2048;
-  if (isHttps(s.banner_url)) return s.banner_url;
-  const slides = Array.isArray(s.banner_slides) ? s.banner_slides : [];
-  for (const slide of slides) {
-    const url = (slide as { image_url?: unknown } | null)?.image_url;
-    if (isHttps(url)) return url;
-  }
-  return null;
+  const firstOf = (slides: unknown): string | null => {
+    for (const slide of Array.isArray(slides) ? slides : []) {
+      const url = (slide as { image_url?: unknown } | null)?.image_url;
+      if (isHttps(url) || isLibraryCover(url)) return url;
+    }
+    return null;
+  };
+  // Branding saves the slides in the branding JSON; the banner_url and
+  // banner_slides columns are only what a school had before that. Reading the
+  // columns alone, a cover chosen in Branding never reached the home page.
+  if (Array.isArray(s.saved_slides)) return firstOf(s.saved_slides);
+  return isHttps(s.banner_url) ? s.banner_url : firstOf(s.banner_slides);
 }
 
 router.get("/schools", async (_req, res): Promise<void> => {
   try {
     const { data, error } = await supabaseAdmin
       .from("schools")
-      .select("id, name, slug, logo_url, primary_color, tagline, is_active, applications_open, default_locale, created_at, banner_url, banner_slides")
+      .select("id, name, slug, logo_url, primary_color, tagline, is_active, applications_open, default_locale, created_at, banner_url, banner_slides, saved_slides:branding->banner_slides")
       .eq("is_active", true)
       .is("deleted_at", null)
       .order("created_at", { ascending: false });

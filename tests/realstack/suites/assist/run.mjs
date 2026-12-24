@@ -56,7 +56,7 @@ async function assist(who, school = "sA") {
 }
 const hash = (t) => createHash("sha256").update(t).digest("hex");
 
-const SKIP = new Set(["scheduled_job_runs", "platform_audit_log", "platform_view_sessions"]);
+const SKIP = new Set(["scheduled_job_runs", "platform_audit_log", "platform_view_sessions", "school_change_log", "school_presence"]);
 const tables = one(`select string_agg(table_name, ',' order by table_name) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'`).split(",").filter((t) => t && !SKIP.has(t));
 /** Every row anywhere that mentions one of `ids`, hashed per table. */
 function rowsAbout(ids) {
@@ -159,7 +159,7 @@ await check("GETs: what the school's owner gets, nothing from another school, no
     if (r.status < 300 && !pub && /SECRETB|Beta Course|sb1@x\.test/.test(r.text)) leaks.push(`${line}: ${r.text.slice(0, 160)}`);
   }
   // Transfer code and ownership are the console's, not the tab's.
-  const real = missing.filter((m) => !/transfer-code|ownership-transfer|me\/schools\/overview/.test(m) && !/^GET \/chat\/channels\/:channelId.*Not a member of this channel/.test(m));
+  const real = missing.filter((m) => !/transfer-code|ownership-transfer|me\/schools\/overview|admin\/assist-notice/.test(m) && !/^GET \/chat\/channels\/:channelId.*Not a member of this channel/.test(m));
   expect(missing.some((m) => /Not a member of this channel/.test(m)), "people's private channels stay private: only members read them");
   expect(!real.length, "the owner gets these, School assist doesn't:\n   " + real.join("\n   "));
   expect(!leaks.length, "another school's data:\n   " + leaks.join("\n   "));
@@ -277,6 +277,139 @@ await check("stops at once: demoted, suspended account, archived school; a suspe
   const b = await assist("super", "sB");
   expect(b.school.suspended === true, "flag");
   ok(await call("POST", "/announcements", "super", { title: "N", content: "c" }, AS(b.token)), "help a suspended school", 201);
+});
+
+const REF = (page) => ({ Referer: `http://localhost:3000${page}` });
+const live = async (tok, q = "", who = "super") => ok(await call("GET", `/assist/live${q}`, who, undefined, AS(tok)), "live");
+const changes = async (tok, q = "", who = "super") => ok(await call("GET", `/assist/changes${q}`, who, undefined, AS(tok)), "changes");
+
+await check("who is here: the school's online admins and staff with their page, other helpers; nobody from elsewhere, no teacher, nobody who left", async () => {
+  sql(`update profiles set online_at = null; delete from school_presence; update profiles set role = 'staff' where id = '${u("tA")}'; update school_memberships set role = 'staff' where user_id = '${u("tA")}' and school_id = '${u("sA")}'`);
+  const s = await assist("super");
+  expect((await live(s.token, "?page=/dashboard/admin")).online.length === 0, "nobody yet");
+  ok(await call("PUT", "/users/me/online", "adminA", { page: "/dashboard/admin/programs?secret=1" }), "ping");
+  ok(await call("PUT", "/users/me/online", "tA", { page: "/dashboard/admin/users" }), "ping");
+  ok(await call("PUT", "/users/me/online", "s1", { page: "/dashboard/student" }), "a student's ping");
+  ok(await call("PUT", "/users/me/online", "adminB", { page: "/dashboard/admin/courses" }), "Beta's ping");
+  await settle(400);
+  // The sign of life may be throttled by an earlier check: set it.
+  sql(`update profiles set online_at = now() where id in ('${u("adminA")}','${u("tA")}','${u("s1")}','${u("adminB")}','${u("mm")}')`);
+  expect(one(`select count(*) from school_presence where user_id = '${u("s1")}'`) === "0", "a student's page is never kept");
+  const l = await live(s.token, "?page=/dashboard/admin/programs");
+  const by = Object.fromEntries(l.online.map((p) => [p.id, p]));
+  expect(Object.keys(by).sort().join() === "adminA,tA", "online: " + JSON.stringify(l.online));
+  expect(by.adminA.role === "owner" && by.adminA.page === "/dashboard/admin/programs" && by.adminA.away === false, "the owner " + JSON.stringify(by.adminA));
+  expect(by.tA.role === "staff" && by.tA.page === "/dashboard/admin/users", "staff " + JSON.stringify(by.tA));
+  const s2 = await assist("super2");
+  const l2 = await live(s2.token, "?page=/dashboard/admin/users", "super2");
+  expect(l2.online.some((p) => p.id === "super" && p.role === "super_admin" && p.page === "/dashboard/admin/programs"), "the other helper " + JSON.stringify(l2.online));
+  sql(`update profiles set online_at = now() - interval '4 minutes' where id = '${u("adminA")}'; update school_presence set seen_at = now() - interval '4 minutes' where user_id = '${u("adminA")}'`);
+  expect((await live(s.token)).online.find((p) => p.id === "adminA")?.away === true, "away after a while");
+  sql(`update profiles set online_at = now() - interval '6 minutes' where id = '${u("adminA")}'`);
+  expect(!(await live(s.token)).online.some((p) => p.id === "adminA"), "gone after five minutes");
+  // Works in another school now: not here any more, whatever the old row says.
+  sql(`update profiles set online_at = now(), school_id = '${u("sB")}' where id = '${u("adminA")}'`);
+  expect(!(await live(s.token)).online.some((p) => p.id === "adminA"), "switched to another school");
+  sql(`update profiles set school_id = '${u("sA")}' where id = '${u("adminA")}'`);
+  sql(`update profiles set role = 'teacher' where id = '${u("super2")}'`);
+  expect(!(await live(s.token)).online.some((p) => p.id === "super2"), "a helper who is no super admin any more");
+});
+
+await check("recent changes: what admins and staff did AND what failed, with the reason; names of this school only; never values, chats or other schools", async () => {
+  sql(`delete from school_change_log`);
+  const p = ok(await call("POST", "/programs", "adminA", { name: "Theology", code: "TH", description: "PRIVATEVALUE", startDate: "2026-09-01", endDate: "2027-06-30" }, REF("/dashboard/admin/programs?x=1")), "program", 201);
+  const bad = await call("PATCH", `/programs/${p.id}`, "adminA", { startDate: "2027-09-01", endDate: "2026-01-01" });
+  expect(bad.status >= 400, "dates the wrong way round: " + show(bad));
+  ok(await call("PATCH", "/users/s1", "adminA", { firstName: "Ann" }), "a student");
+  expect((await call("PATCH", "/users/sB1", "adminA", { firstName: "X" })).status >= 400, "Beta's student");
+  ok(await call("POST", "/announcements", "adminB", { title: "BETANEWS", content: "x" }), "Beta's", 201);
+  ok(await call("POST", "/courses/cA/assignments", "tA", { title: "TEACHERTASK", points: 10, isPublished: true }), "a teacher's", 201);
+  ok(await call("POST", "/chat/channels", "adminA", { name: "CHATNAME", type: "private", memberIds: ["s1", "tA"] }), "a chat", 201);
+  await call("POST", "/invitations/accept/abcdefabcdef", "adminA", {});
+  await settle(500);
+  const s = await assist("super");
+  const r = await changes(s.token);
+  const t = JSON.stringify(r);
+  const add = r.changes.find((c) => c.area === "programs" && c.verb === "added");
+  expect(add && add.by.id === "adminA" && add.item === "Theology" && add.ok && add.page === "/dashboard/admin/programs" && add.fields.includes("description"), "added " + JSON.stringify(add));
+  const fail = r.changes.find((c) => c.area === "programs" && c.verb === "changed");
+  expect(fail && !fail.ok && fail.error && fail.on === "Theology" && fail.fields.join() === "startDate,endDate", "the failed one, with why " + JSON.stringify(fail));
+  const people = r.changes.filter((c) => c.area === "people");
+  expect(people.length === 2 && people.some((c) => c.ok && /Ann/.test(c.on)) && people.some((c) => !c.ok && c.on === null), "another school's person stays unnamed " + JSON.stringify(people));
+  expect(!/PRIVATEVALUE|BETANEWS|TEACHERTASK|CHATNAME|accept/.test(t), "too much: " + t.slice(0, 600));
+  expect(!/PRIVATEVALUE|abcdefabcdef/.test(one(`select string_agg(x::text, ' ') from school_change_log x`)), "nor in the table");
+  expect((await changes(s.token, "?failed=1")).changes.every((c) => !c.ok), "failed only");
+  expect((await changes(s.token, `?userId=${u("adminB")}`)).changes.length === 0, "Beta's admin has nothing here");
+  // The helper's own work: marked, and not counted as news.
+  const n0 = (await live(s.token)).newestId;
+  ok(await call("POST", "/announcements", "super", { title: "Helping", content: "x" }, AS(s.token)), "help", 201);
+  ok(await call("PATCH", `/programs/${p.id}`, "adminA", { name: "Theology II" }), "admin meanwhile");
+  await settle(400);
+  const l = await live(s.token, `?since=${n0}`);
+  expect(l.newChanges === 1 && l.newestId > n0, "one new change by others " + JSON.stringify(l));
+  const mine = (await changes(s.token)).changes.find((c) => c.item === "Helping");
+  expect(mine?.you === true && mine.role === "super_admin", "mine " + JSON.stringify(mine));
+  ok(await call("DELETE", `/programs/${p.id}`, "super", { password: "x" }, AS(s.token)).then((x) => ({ ...x, status: 200 })), "whatever delete says");
+  sql(`insert into school_change_log (school_id, user_id, role, method, path, status) select '${u("sA")}', '${u("adminA")}', 'admin', 'PATCH', '/terms/' || gen_random_uuid(), 200 from generate_series(1, 60)`);
+  const first = await changes(s.token);
+  const second = await changes(s.token, `?before=${first.changes.at(-1).id}`);
+  expect(first.changes.length === 50 && first.more && second.changes.length > 0 && second.changes[0].id < first.changes.at(-1).id, "pages");
+  expect((await call("GET", "/assist/changes?userId=x'", "super", undefined, AS(s.token))).status === 400, "a bad id");
+});
+
+await check("the live panel is only for someone assisting: no school admin, supervisor, read-only view or plain super admin", async () => {
+  const v = ok(await call("POST", "/super-admin/schools/sA/view", "super", {}), "a view", 201);
+  const vs = ok(await call("POST", "/super-admin/schools/sA/view", "supV", {}), "a supervisor's view", 201);
+  for (const p of ["/assist/live", "/assist/changes"]) {
+    for (const who of ["adminA", "adminB", "tA", "s1", "p1", "orph", "mm", "supV", "super"]) expect((await call("GET", p, who)).status === 403, `${who} ${p}`);
+    expect((await call("GET", p, null)).status === 401, `signed out ${p}`);
+    expect((await call("GET", p, "super", undefined, V(v.token))).status === 403, `a view ${p}`);
+    expect((await call("GET", p, "supV", undefined, V(vs.token))).status === 403, `a supervisor's view ${p}`);
+  }
+  const roles = one(`select string_agg(grantee || privilege_type, ',') from information_schema.role_table_grants where table_name in ('school_presence','school_change_log') and grantee in ('anon','authenticated')`);
+  expect(roles === "", "browsers may touch the tables: " + roles);
+});
+
+await check("before school-live-view.sql: assisting, changes and pings all work; the panel says what is missing", async () => {
+  sql(`alter table school_change_log rename to x_scl; alter table school_presence rename to x_sp; notify pgrst, 'reload schema'`);
+  try {
+    await settle(1500);
+    const s = await assist("super");
+    ok(await call("POST", "/announcements", "adminA", { title: "Still", content: "x" }), "an admin's change", 201);
+    ok(await call("PUT", "/users/me/online", "adminA", { page: "/dashboard/admin" }), "ping");
+    sql(`update profiles set online_at = now() where id = '${u("adminA")}'`);
+    const l = await live(s.token, "?page=/dashboard/admin&since=0");
+    expect(l.ready === false && l.online.some((p) => p.id === "adminA"), "who is online still shows " + JSON.stringify(l));
+    const c = await call("GET", "/assist/changes", "super", undefined, AS(s.token));
+    expect(c.status === 503 && c.json?.code === "setup_missing", show(c));
+    ok(await call("POST", "/super-admin/view/end", "super", {}, AS(s.token)), "exit");
+    ok(await call("GET", "/admin/assist-notice", "adminA"), "notice");
+  } finally {
+    sql(`alter table x_scl rename to school_change_log; alter table x_sp rename to school_presence; notify pgrst, 'reload schema'`);
+    await settle(1500);
+  }
+});
+
+await check("assistance completed: every admin of that school is told once, in the app, with how much changed; nobody else; not while it goes on", async () => {
+  sql(`delete from platform_view_sessions`);
+  const notice = async (who) => ok(await call("GET", "/admin/assist-notice", who), who).notice;
+  const s = await assist("super");
+  ok(await call("POST", "/announcements", "super", { title: "One", content: "x" }, AS(s.token)), "help", 201);
+  ok(await call("POST", "/announcements", "super", { title: "Two", content: "x" }, AS(s.token)), "help", 201);
+  await settle(400);
+  expect((await notice("adminA")) === null, "still assisting");
+  ok(await call("POST", "/super-admin/view/end", "super", {}, AS(s.token)), "exit");
+  await settle(700);
+  const n = await notice("adminA");
+  expect(n && n.changes === 2, "notice " + JSON.stringify(n));
+  expect((await notice("adminB")) === null, "Beta hears nothing");
+  const rows = one(`select string_agg(user_id::text || ':' || title, ',') from notifications where type = 'assist_completed'`);
+  expect(rows === `${u("adminA")}:Assistance completed`, "notifications " + rows);
+  for (const who of ["tA", "s1", "p1", "supV", "super", "orph"]) expect((await call("GET", "/admin/assist-notice", who)).status === 403, who);
+  const s2 = await assist("super");
+  expect((await call("GET", "/admin/assist-notice", "super", undefined, AS(s2.token))).status === 403, "the helper doesn't see it");
+  sql(`update platform_view_sessions set ended_at = now() - interval '4 days', created_at = now() - interval '98 hours', expires_at = now() - interval '4 days' where ended_at is not null`);
+  expect((await notice("adminA")) === null, "gone after three days");
 });
 
 process.exit(ctx.finish() ? 1 : 0);

@@ -74,6 +74,7 @@ async function runRetentionIfDue(): Promise<ScheduledRunResult["retention"]> {
   logger.info(out, "[retention] cleanup done");
   await pruneUserActivity();
   await pruneNotificationEvents();
+  await pruneChangeLog();
   return out;
 }
 
@@ -90,6 +91,15 @@ async function pruneUserActivity(): Promise<void> {
   } catch (err) {
     logger.warn({ err }, "[retention] user_activity_days cleanup failed");
   }
+}
+
+/** school_change_log keeps 90 days (school-live-view.sql); a missing table is fine. */
+async function pruneChangeLog(): Promise<void> {
+  const { error } = await supabaseAdmin
+    .from("school_change_log")
+    .delete()
+    .lt("created_at", new Date(Date.now() - 90 * 86_400_000).toISOString());
+  if (error) logger.warn({ err: error.message }, "[retention] school_change_log cleanup skipped");
 }
 
 /** Exactly-once claims for notifications (notifications-delivery.sql); a missing function is fine. */

@@ -64,6 +64,7 @@ import meSchoolsRouter from "./me-schools";
 import sopsRouter from "./sops";
 import bulkActionsRouter from "./bulk-actions";
 import platformViewRouter from "./platform-view";
+import assistLiveRouter from "./assist-live";
 import platformAnalyticsRouter from "./platform-analytics";
 import standaloneEnrollmentRouter from "./standalone-enrollment";
 import ownershipTransferRouter from "./ownership-transfer";
@@ -136,6 +137,7 @@ router.use(meSchoolsRouter);
 router.use(sopsRouter);
 router.use(bulkActionsRouter);
 router.use(platformViewRouter);
+router.use(assistLiveRouter);
 router.use(ownerPowersRouter);
 router.use(platformAnalyticsRouter);
 

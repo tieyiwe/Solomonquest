@@ -1,3 +1,4 @@
+import { isLibraryCover } from "@/lib/coverLibrary";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { SafeImage, sizedImageUrl } from "@/components/common/SafeImage";
 import { Link, useLocation, useParams } from "wouter";
@@ -294,7 +295,7 @@ function HeroCarousel({
         const rawOpacity = slide.overlay_opacity ?? 0.5;
         const overlayOpacity = rawOpacity > 1 ? rawOpacity / 100 : rawOpacity;
         const ctaLabel = slide.cta_label ?? slide.cta_text;
-        const imageUrl = webUrl(slide.image_url);
+        const imageUrl = isLibraryCover(slide.image_url) ? slide.image_url : webUrl(slide.image_url);
         const ctaHref =
           slide.cta_url && (webUrl(slide.cta_url) || (/^\/(?!\/)/.test(slide.cta_url) ? slide.cta_url : undefined));
         const active = i === current;

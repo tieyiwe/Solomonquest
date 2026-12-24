@@ -2781,7 +2781,6 @@
   "What it can't do": "Ce qu'elle ne permet pas",
   "Your own account stays out of it: no View as, no joining or applying, and no ownership transfer, which has its own page in the console. An archived school must be restored first. Private chats stay private.": "Votre propre compte reste en dehors : pas de Voir en tant que, pas d'adhésion ni de candidature, et pas de transfert de propriété, qui a sa place dans la console. Une école archivée doit d'abord être restaurée. Les discussions privées restent privées.",
   "Exit": "Quitter",
-  "Tap Exit when you are done. It also ends by itself after 2 hours. Only this browser tab is in the school.": "Touchez Quitter quand vous avez terminé. L'assistance s'arrête aussi d'elle-même après 2 heures. Seul cet onglet du navigateur est dans l'école.",
   "Only want to look? Use View school (read only) in the school's Actions.": "Vous voulez seulement regarder ? Utilisez Voir l'école (lecture seule) dans les Actions de l'école.",
   "Search schools...": "Rechercher des écoles...",
   "Owner": "Propriétaire",
@@ -2789,5 +2788,14 @@
   "Assist Westbrook Academy?": "Assister Westbrook Academy ?",
   "Every change is real and happens straight away.": "Chaque modification est réelle et immédiate.",
   "Start assisting": "Commencer l'assistance",
-  "Assisting Westbrook Academy: your changes are real": "Vous assistez Westbrook Academy : vos modifications sont réelles"
+  "Assisting Westbrook Academy: your changes are real": "Vous assistez Westbrook Academy : vos modifications sont réelles",
+  "On Identity, tap Choose a cover. Pick one of the ready-made designs, or upload your own wide picture: it is made smaller for you.": "Dans Identité, touchez Choisir une couverture. Prenez un modèle prêt à l'emploi, ou importez votre propre image large : elle est réduite pour vous.",
+  "To change the picture of any other slide, tap it on Hero Banner.": "Pour changer l'image d'une autre diapositive, touchez-la dans Bannière.",
+  "The round pictures in the bar show which of the school's admins and staff are online, and other super admins helping it. Tap them to see the page each one is on and the recent changes: who did what, and what didn't go through and why.": "Les photos rondes dans la barre montrent quels administrateurs et membres du personnel de l'école sont en ligne, et les autres super administrateurs qui l'aident. Touchez-les pour voir la page où se trouve chacun et les modifications récentes : qui a fait quoi, ce qui n'a pas abouti et pourquoi.",
+  "If someone is on the same page as you, a message tells you, so you don't both change the same thing. What people typed, chats and notes are never shown.": "Si quelqu'un est sur la même page que vous, un message vous prévient, pour ne pas modifier la même chose à deux. Ce que les gens ont saisi, les discussions et les notes personnelles ne sont jamais montrés.",
+  "Tap Exit when you are done. The school's admins then see \"Assistance completed\" on their dashboard. It also ends by itself after 2 hours. Only this browser tab is in the school.": "Touchez Quitter quand vous avez terminé. Les administrateurs de l'école voient alors « Assistance terminée » sur leur tableau de bord. L'assistance s'arrête aussi d'elle-même après 2 heures. Seul cet onglet du navigateur est dans l'école.",
+  "See who is there and what changed": "Voyez qui est là et ce qui a changé",
+  "Choose a cover": "Choisir une couverture",
+  "Cover picture": "Image de couverture",
+  "Grace, Ruth +1": "Grace, Ruth +1"
 }

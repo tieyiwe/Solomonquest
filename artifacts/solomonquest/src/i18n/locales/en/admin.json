@@ -678,7 +678,35 @@
     "slideImageHint": "Best fit: a wide landscape picture, at least 1920 × 1080 px (16:9), JPG or WebP under 1 MB. Keep faces and text in the middle band: your school page crops the sides on phones, and your card on the SolomonQuest home page shows only a thin strip across the middle, with your logo over the bottom-left corner.",
     "homeCardTitle": "Your card on the SolomonQuest home page",
     "homeCardHint": "It uses your first slide's picture: a wide strip from the middle of it, with your logo over the bottom-left corner.",
-    "homeCardEmpty": "Add a slide with a picture (https) to fill the top of your card. Until then it shows your main colour."
+    "homeCardEmpty": "Choose a cover to fill the top of your card. Until then it shows your main colour.",
+    "coverTitle": "Cover picture",
+    "coverHint": "Shown at the top of your school's page and on your card on the SolomonQuest home page. Pick a ready-made design or upload your own.",
+    "coverChoose": "Choose a cover",
+    "coverChangeSlide": "Change the picture of slide {{n}}",
+    "coverDialogTitle": "Choose a cover",
+    "coverDialogBody": "Ready-made designs, free to use. The one you pick shows once you save your branding.",
+    "coverUpload": "Upload your own",
+    "coverUploadHint": "A wide picture (16:9) works best: JPG, PNG or WebP. We make it smaller for you, so it loads fast.",
+    "coverChosen": "Cover chosen. Save your branding to publish it.",
+    "coverType": "Please choose a JPG, PNG or WebP picture.",
+    "coverTooBig": "This picture is too big. Choose one under 20 MB.",
+    "coverFailed": "Couldn't upload this picture. Try another one.",
+    "coverNone": "No cover",
+    "coverInUse": "In use",
+    "covers": {
+      "dawnMountains": "Dawn over the mountains",
+      "goldenHarvest": "Golden harvest",
+      "grandLibrary": "Grand library",
+      "campusColumns": "Campus at dusk",
+      "bookOfLight": "Book of light",
+      "nationsGlobe": "All nations",
+      "stainedGlass": "Stained glass",
+      "graduationSky": "Graduation day",
+      "paperWaves": "Paper waves",
+      "emeraldDeco": "Emerald and gold",
+      "starAtlas": "Star atlas",
+      "quietGradient": "Quiet colours"
+    }
   },
   "bulk": {
     "allRows": "All rows",
@@ -2064,5 +2092,13 @@
       "label": "School deletion",
       "desc": "Ask the platform to delete the school."
     }
+  },
+  "assistDone": {
+    "title": "Assistance completed",
+    "body": "SolomonQuest support finished helping your school {{when}}.",
+    "changes_one": "{{count}} change was made.",
+    "changes_other": "{{count}} changes were made.",
+    "see": "See the audit log",
+    "dismiss": "Dismiss"
   }
 }

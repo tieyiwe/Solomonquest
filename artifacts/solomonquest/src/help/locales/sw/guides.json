@@ -2781,7 +2781,6 @@
   "What it can't do": "Isichoweza kufanya",
   "Your own account stays out of it: no View as, no joining or applying, and no ownership transfer, which has its own page in the console. An archived school must be restored first. Private chats stay private.": "Akaunti yako mwenyewe haihusiki: hakuna Tazama kama, hakuna kujiunga wala kuomba, wala kuhamisha umiliki, ambako kuna sehemu yake kwenye dashibodi. Shule iliyo kwenye kumbukumbu lazima irejeshwe kwanza. Mazungumzo ya faragha hubaki ya faragha.",
   "Exit": "Toka",
-  "Tap Exit when you are done. It also ends by itself after 2 hours. Only this browser tab is in the school.": "Gusa Toka ukimaliza. Pia huisha yenyewe baada ya saa 2. Kichupo hiki cha kivinjari pekee ndicho kiko ndani ya shule.",
   "Only want to look? Use View school (read only) in the school's Actions.": "Unataka kutazama tu? Tumia Tazama shule (kusoma tu) kwenye Vitendo vya shule.",
   "Search schools...": "Tafuta shule...",
   "Owner": "Mmiliki",
@@ -2789,5 +2788,14 @@
   "Assist Westbrook Academy?": "Usaidie Westbrook Academy?",
   "Every change is real and happens straight away.": "Kila badiliko ni la kweli na hufanyika mara moja.",
   "Start assisting": "Anza kusaidia",
-  "Assisting Westbrook Academy: your changes are real": "Unasaidia Westbrook Academy: mabadiliko yako ni ya kweli"
+  "Assisting Westbrook Academy: your changes are real": "Unasaidia Westbrook Academy: mabadiliko yako ni ya kweli",
+  "On Identity, tap Choose a cover. Pick one of the ready-made designs, or upload your own wide picture: it is made smaller for you.": "Kwenye Utambulisho, gusa Chagua jalada. Chukua mojawapo ya miundo iliyo tayari, au pakia picha yako pana: tunaipunguza kwa ajili yako.",
+  "To change the picture of any other slide, tap it on Hero Banner.": "Kubadilisha picha ya slaidi nyingine, iguse kwenye Bango kuu.",
+  "The round pictures in the bar show which of the school's admins and staff are online, and other super admins helping it. Tap them to see the page each one is on and the recent changes: who did what, and what didn't go through and why.": "Picha za duara kwenye upau huonyesha wasimamizi na wafanyakazi wa shule walio mtandaoni, na wasimamizi wakuu wengine wanaoisaidia. Ziguse uone ukurasa ambao kila mmoja yupo na mabadiliko ya hivi karibuni: nani alifanya nini, kipi hakikufaulu na kwa nini.",
+  "If someone is on the same page as you, a message tells you, so you don't both change the same thing. What people typed, chats and notes are never shown.": "Mtu akiwa kwenye ukurasa ule ule na wewe, ujumbe hukujulisha, ili msibadilishe kitu kimoja nyote wawili. Walichoandika watu, gumzo na maelezo binafsi havionyeshwi kamwe.",
+  "Tap Exit when you are done. The school's admins then see \"Assistance completed\" on their dashboard. It also ends by itself after 2 hours. Only this browser tab is in the school.": "Gusa Toka ukimaliza. Wasimamizi wa shule kisha huona \"Usaidizi umekamilika\" kwenye dashibodi yao. Pia huisha yenyewe baada ya saa 2. Kichupo hiki cha kivinjari pekee ndicho kiko ndani ya shule.",
+  "See who is there and what changed": "Ona nani yupo na nini kimebadilika",
+  "Choose a cover": "Chagua jalada",
+  "Cover picture": "Picha ya jalada",
+  "Grace, Ruth +1": "Grace, Ruth +1"
 }

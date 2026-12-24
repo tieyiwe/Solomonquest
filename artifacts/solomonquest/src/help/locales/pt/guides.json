@@ -2781,7 +2781,6 @@
   "What it can't do": "O que não faz",
   "Your own account stays out of it: no View as, no joining or applying, and no ownership transfer, which has its own page in the console. An archived school must be restored first. Private chats stay private.": "Sua própria conta fica de fora: sem Ver como, sem entrar em escolas nem se inscrever, e sem transferência de propriedade, que tem lugar próprio no console. Uma escola arquivada precisa ser restaurada antes. Conversas privadas continuam privadas.",
   "Exit": "Sair",
-  "Tap Exit when you are done. It also ends by itself after 2 hours. Only this browser tab is in the school.": "Toque em Sair quando terminar. Também termina sozinho após 2 horas. Só esta aba do navegador está na escola.",
   "Only want to look? Use View school (read only) in the school's Actions.": "Quer só olhar? Use Ver escola (somente leitura) nas Ações da escola.",
   "Search schools...": "Buscar escolas...",
   "Owner": "Proprietário",
@@ -2789,5 +2788,14 @@
   "Assist Westbrook Academy?": "Ajudar Westbrook Academy?",
   "Every change is real and happens straight away.": "Toda alteração é real e vale na hora.",
   "Start assisting": "Começar a ajudar",
-  "Assisting Westbrook Academy: your changes are real": "Ajudando Westbrook Academy: suas alterações são reais"
+  "Assisting Westbrook Academy: your changes are real": "Ajudando Westbrook Academy: suas alterações são reais",
+  "On Identity, tap Choose a cover. Pick one of the ready-made designs, or upload your own wide picture: it is made smaller for you.": "Em Identidade, toque em Escolher uma capa. Pegue um dos modelos prontos ou envie sua própria imagem larga: nós a reduzimos para você.",
+  "To change the picture of any other slide, tap it on Hero Banner.": "Para trocar a imagem de outro slide, toque nela em Banner principal.",
+  "The round pictures in the bar show which of the school's admins and staff are online, and other super admins helping it. Tap them to see the page each one is on and the recent changes: who did what, and what didn't go through and why.": "As fotos redondas na barra mostram quais administradores e funcionários da escola estão online, e outros super administradores que a ajudam. Toque nelas para ver a página em que cada um está e as alterações recentes: quem fez o quê, o que não foi concluído e por quê.",
+  "If someone is on the same page as you, a message tells you, so you don't both change the same thing. What people typed, chats and notes are never shown.": "Se alguém estiver na mesma página que você, uma mensagem avisa, para que os dois não alterem a mesma coisa. O que as pessoas digitaram, conversas e anotações nunca aparecem.",
+  "Tap Exit when you are done. The school's admins then see \"Assistance completed\" on their dashboard. It also ends by itself after 2 hours. Only this browser tab is in the school.": "Toque em Sair quando terminar. Os administradores da escola veem então \"Assistência concluída\" no painel deles. Também termina sozinho após 2 horas. Só esta aba do navegador está na escola.",
+  "See who is there and what changed": "Veja quem está lá e o que mudou",
+  "Choose a cover": "Escolher uma capa",
+  "Cover picture": "Imagem de capa",
+  "Grace, Ruth +1": "Grace, Ruth +1"
 }

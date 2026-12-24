@@ -37,7 +37,7 @@
       ],
       "steps": [
         { "action": "Ouvrez Image de marque. La page s'ouvre sur l'onglet Identité.", "where": "Image de marque > Identité" },
-        { "action": "Importez votre logo et ajoutez un slogan court, comme votre devise." },
+        { "action": "Importez votre logo et ajoutez un slogan court, comme votre devise. Touchez ensuite Choisir une couverture : prenez un modèle prêt à l'emploi ou importez votre image.", "tip": "La couverture est en haut de votre page publique et sur la diapositive de votre école en page d'accueil de SolomonQuest. Les images importées sont réduites pour vous." },
         { "action": "Définissez l'Identifiant d'URL (minuscules, chiffres et tirets) et attendez « Identifiant disponible ! ».", "tip": "Votre page publique se trouve à /votre-identifiant sur la plateforme. Le changer plus tard casse les liens déjà partagés." },
         { "action": "Choisissez vos couleurs principale et d'accent, vos polices et le style des boutons.", "where": "Image de marque > Couleurs et polices" },
         { "action": "Facultatif : ajoutez des diapositives dans Bannière (par exemple avec un bouton Postuler) et remplissez Sections, Annonce et Réseaux et liens.", "where": "Image de marque > Bannière" },
@@ -534,7 +534,7 @@
         { "action": "Dans Qui était actif, cherchez un nom ou filtrez par rôle pour vérifier une personne précise." },
         { "action": "Ouvrez Élèves en difficulté pour voir qui est signalé et pourquoi.", "where": "Élèves en difficulté" },
         { "action": "Touchez Seuils pour régler les règles de note, d'assiduité, de travaux manquants et d'absence de connexion, puis enregistrez. Elles s'appliquent à toute l'école, enseignants compris." },
-        { "action": "Consultez le Journal d'audit pour savoir qui a changé quoi, et quand.", "where": "Journal d'audit", "tip": "Il consigne aussi les suppressions de personnes, programmes, cours, devoirs et quiz, avec ce qui a été supprimé avec eux. Les actions sont nommées dans votre langue." }
+        { "action": "Consultez le Journal d'audit pour savoir qui a changé quoi, et quand.", "where": "Journal d'audit", "tip": "Il consigne aussi les suppressions de personnes, programmes, cours, devoirs et quiz, avec ce qui a été supprimé avec eux. Les actions sont nommées dans votre langue. Quand l'assistance SolomonQuest aide votre école à distance, il note son arrivée et son départ, et votre tableau de bord affiche ensuite « Assistance terminée ». Pendant l'aide, elle voit quels administrateurs et membres du personnel sont en ligne, sur quelle page, et les modifications des 90 derniers jours, jamais ce qui a été saisi." }
       ],
       "done": [
         "Les seuils correspondent aux attentes de l'école.",

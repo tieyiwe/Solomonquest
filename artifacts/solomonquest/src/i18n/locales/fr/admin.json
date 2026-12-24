@@ -678,7 +678,35 @@
     "slideImageHint": "Format idéal : une image large en paysage, d'au moins 1920 × 1080 px (16:9), JPG ou WebP de moins de 1 Mo. Gardez les visages et le texte dans la bande du milieu : la page de l'école coupe les côtés sur téléphone, et votre carte sur la page d'accueil de SolomonQuest ne montre qu'une fine bande au milieu, avec votre logo sur le coin inférieur gauche.",
     "homeCardTitle": "Votre carte sur la page d'accueil de SolomonQuest",
     "homeCardHint": "Elle utilise l'image de votre première diapositive : une large bande prise au milieu, avec votre logo sur le coin inférieur gauche.",
-    "homeCardEmpty": "Ajoutez une diapositive avec une image (https) pour remplir le haut de votre carte. En attendant, elle affiche votre couleur principale."
+    "homeCardEmpty": "Choisissez une couverture pour remplir le haut de votre carte. En attendant, elle affiche votre couleur principale.",
+    "coverTitle": "Image de couverture",
+    "coverHint": "Affichée en haut de la page de votre école et sur votre carte de la page d'accueil SolomonQuest. Choisissez un modèle prêt à l'emploi ou importez votre image.",
+    "coverChoose": "Choisir une couverture",
+    "coverChangeSlide": "Changer l'image de la diapositive {{n}}",
+    "coverDialogTitle": "Choisir une couverture",
+    "coverDialogBody": "Des modèles prêts à l'emploi, gratuits. Celui que vous choisissez s'affiche une fois l'image de marque enregistrée.",
+    "coverUpload": "Importer votre image",
+    "coverUploadHint": "Une image large (16:9) convient le mieux : JPG, PNG ou WebP. Nous la réduisons pour vous, pour un chargement rapide.",
+    "coverChosen": "Couverture choisie. Enregistrez l'image de marque pour la publier.",
+    "coverType": "Choisissez une image JPG, PNG ou WebP.",
+    "coverTooBig": "Cette image est trop lourde. Choisissez-en une de moins de 20 Mo.",
+    "coverFailed": "Impossible d'importer cette image. Essayez-en une autre.",
+    "coverNone": "Sans couverture",
+    "coverInUse": "Utilisée",
+    "covers": {
+      "dawnMountains": "Aube sur les montagnes",
+      "goldenHarvest": "Moisson dorée",
+      "grandLibrary": "Grande bibliothèque",
+      "campusColumns": "Campus au crépuscule",
+      "bookOfLight": "Livre de lumière",
+      "nationsGlobe": "Toutes les nations",
+      "stainedGlass": "Vitrail",
+      "graduationSky": "Remise des diplômes",
+      "paperWaves": "Vagues de papier",
+      "emeraldDeco": "Émeraude et or",
+      "starAtlas": "Atlas des étoiles",
+      "quietGradient": "Couleurs paisibles"
+    }
   },
   "bulk": {
     "allRows": "Toutes les lignes",
@@ -2064,5 +2092,13 @@
       "label": "Suppression de l'école",
       "desc": "Demander à la plateforme de supprimer l'école."
     }
+  },
+  "assistDone": {
+    "title": "Assistance terminée",
+    "body": "L'assistance SolomonQuest a fini d'aider votre école {{when}}.",
+    "changes_one": "{{count}} modification a été faite.",
+    "changes_other": "{{count}} modifications ont été faites.",
+    "see": "Voir le journal d'audit",
+    "dismiss": "Fermer"
   }
 }

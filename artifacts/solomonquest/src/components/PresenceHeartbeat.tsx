@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { PRESENCE_PING_MS } from "@/components/chat/format";
@@ -14,10 +15,17 @@ import { isInsideSchool } from "@/lib/viewOnly";
  * unless one went out less than a minute ago. It also pauses after 15
  * minutes without any input (a visible tab nobody is using), so an idle
  * screen lets the server sleep, and pings again on the next input.
+ *
+ * An admin's or staff member's ping also says which page they are on, and
+ * goes out when they open another one: a super admin assisting the school
+ * sees who is working where (components/assist/AssistLive.tsx).
  */
 export function PresenceHeartbeat(): null {
   const { user } = useAuth();
   const userId = user?.id ?? null;
+  const sharesPage = user?.role === "admin" || user?.role === "staff";
+  const [path] = useLocation();
+  const pingNow = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     // A "View school" or School assist tab isn't anyone being present in that school.
@@ -30,11 +38,12 @@ export function PresenceHeartbeat(): null {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.access_token) return;
-        await fetch("/api/users/me/online", { method: "PUT", headers: { Authorization: `Bearer ${session.access_token}` } });
+        await fetch("/api/users/me/online", { method: "PUT", headers: { Authorization: `Bearer ${session.access_token}`, ...(sharesPage ? { "Content-Type": "application/json" } : {}) }, ...(sharesPage ? { body: JSON.stringify({ page: window.location.pathname }) } : {}) });
       } catch {
         /* offline: try again next beat */
       }
     };
+    pingNow.current = () => { if (document.visibilityState !== "hidden") void ping(); };
     const start = () => {
       if (iv) return;
       if (Date.now() - last > 60_000) void ping();
@@ -52,11 +61,23 @@ export function PresenceHeartbeat(): null {
     if (document.visibilityState !== "hidden") start();
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      pingNow.current = null;
       stop();
       offActivity();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [userId]);
+  }, [userId, sharesPage]);
+
+  // A new page, once they stay on it for a moment.
+  const shown = useRef(path);
+  useEffect(() => {
+    if (!sharesPage || shown.current === path) return;
+    const timer = setTimeout(() => {
+      shown.current = path;
+      pingNow.current?.();
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [path, sharesPage]);
 
   return null;
 }

@@ -303,8 +303,6 @@
 "PNG, JPG, WebP or GIF, up to 2 MB.": "PNG, JPG, WebP au GIF, hadi MB 2.",
 "On Colors & Fonts, pick your primary color.": "Kwenye Rangi na fonti, chagua rangi yako kuu.",
 "It colors your public page and your school's slide on the home page. Until you choose one, the slide is dark purple.": "Hupaka rangi ukurasa wako wa umma na slaidi ya shule yako kwenye ukurasa wa mwanzo. Hadi uchague, slaidi huwa ya zambarau iliyokolea.",
-"On Hero Banner, add slides with a picture.": "Kwenye Bango kuu, ongeza slaidi zenye picha.",
-"The first picture is also the cover of your school's slide on the home page.": "Picha ya kwanza pia ni jalada la slaidi ya shule yako kwenye ukurasa wa mwanzo.",
 "Tap Save Branding. Your public page updates right away.": "Gusa Hifadhi utambulisho. Ukurasa wako wa umma husasishwa mara moja.",
 "Your school isn't on the home page": "Shule yako haipo kwenye ukurasa wa mwanzo",
 "Every active school gets its own slide automatically. If yours is missing, it may be suspended or archived: contact platform support.": "Kila shule inayotumika hupata slaidi yake moja kwa moja. Ikiwa yako haipo, huenda imesimamishwa au iko kwenye kumbukumbu: wasiliana na msaada wa jukwaa.",
@@ -324,6 +322,8 @@
 "Give it a name, a start date and a finish date. Code, level, tuition and registration fee go in the same form. Then save.": "Ipe jina, tarehe ya kuanza na tarehe ya kumaliza. Msimbo, kiwango, ada ya masomo na ada ya usajili viko kwenye fomu hiyo hiyo. Kisha hifadhi.",
 "When it finishes, you are reminded to close it or change its finish date, and then to set the next dates.": "Inapomalizika, unakumbushwa kuifunga au kubadilisha tarehe yake ya kumaliza, kisha kuweka tarehe zijazo.",
 "To delete a program, confirm and then enter your login password.": "Ili kufuta programu, thibitisha kisha uweke nenosiri lako la kuingia.",
-"School assist lets you go into a school and work in it as its admin, to help from a distance. View school (read only) lets you look without changing anything.": "Msaada kwa shule hukuwezesha kuingia katika shule na kufanya kazi kama msimamizi wake, ili kusaidia ukiwa mbali. Tazama shule (kusoma tu) hukuwezesha kutazama bila kubadilisha chochote.",
-"Toggle any module off. It stops working for everyone in that school within seconds.": "Zima moduli yoyote. Huacha kufanya kazi kwa kila mtu katika shule hiyo ndani ya sekunde chache."
+"Toggle any module off. It stops working for everyone in that school within seconds.": "Zima moduli yoyote. Huacha kufanya kazi kwa kila mtu katika shule hiyo ndani ya sekunde chache.",
+"On Identity, tap Choose a cover and pick a ready-made design, or upload your own picture.": "Kwenye Utambulisho, gusa Chagua jalada na uchukue muundo ulio tayari, au pakia picha yako.",
+"The cover is at the top of your public page and on your school's slide on the home page. Add more slides on Hero Banner.": "Jalada liko juu ya ukurasa wako wa umma na kwenye slaidi ya shule yako katika ukurasa wa mwanzo. Ongeza slaidi zaidi kwenye Bango kuu.",
+"School assist lets you go into a school and work in it as its admin, to help from a distance. The bar at the top shows who else is online there and the recent changes. View school (read only) lets you look without changing anything.": "Msaada kwa shule hukuwezesha kuingia katika shule na kufanya kazi kama msimamizi wake, ili kusaidia ukiwa mbali. Upau wa juu huonyesha nani mwingine yuko mtandaoni humo na mabadiliko ya hivi karibuni. Tazama shule (kusoma tu) hukuwezesha kutazama bila kubadilisha chochote."
 }

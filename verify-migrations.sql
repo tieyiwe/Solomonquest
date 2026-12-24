@@ -749,7 +749,13 @@ select * from (values
       where conrelid=to_regclass('public.platform_view_sessions') and conname='platform_view_sessions_mode_check')
     and exists (select 1 from pg_trigger
       where tgrelid=to_regclass('public.platform_view_sessions') and tgname='platform_view_sessions_mode_fixed')
-    and to_regprocedure('public.sq_view_session_mode_fixed()') is not null)
+    and to_regprocedure('public.sq_view_session_mode_fixed()') is not null),
+
+  ('school-live-view.sql: school_presence and school_change_log (who is online and recent changes in School assist)',
+    to_regclass('public.school_presence') is not null
+    and to_regclass('public.school_change_log') is not null
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='school_change_log' and column_name='item_count'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

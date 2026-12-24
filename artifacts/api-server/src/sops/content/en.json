@@ -48,7 +48,7 @@
       ],
       "steps": [
         { "action": "Open Branding. It starts on the Identity tab.", "where": "Branding > Identity", "link": "/dashboard/admin/branding" },
-        { "action": "Upload your logo and add a short tagline, such as your motto." },
+        { "action": "Upload your logo and add a short tagline, such as your motto. Then tap Choose a cover: pick a ready-made design or upload your own picture.", "tip": "The cover is at the top of your public page and on your school's slide on the SolomonQuest home page. Uploaded pictures are made smaller for you." },
         { "action": "Set the URL Slug (lowercase letters, numbers and hyphens) and wait for \"Slug is available!\".", "tip": "Your public page lives at /your-slug on the platform. Changing the slug later breaks links you have already shared." },
         { "action": "Choose your primary and accent colours, fonts and button style.", "where": "Branding > Colors & Fonts" },
         { "action": "Optional: add slides on Hero Banner (for example with an Apply Now button) and fill in Sections, Announcement and Social & Links.", "where": "Branding > Hero Banner" },
@@ -665,7 +665,7 @@
         { "action": "Search Who was active by name or filter by role to check a specific person." },
         { "action": "Open At-risk students to see who is flagged and why.", "where": "At-risk students", "link": "/dashboard/admin/at-risk" },
         { "action": "Tap Thresholds to set the grade, attendance, missing-work and no-login rules, then save. They apply school-wide, for teachers too." },
-        { "action": "Check the Audit Log when you need to know who changed what and when.", "where": "Audit Log", "link": "/dashboard/admin/audit-log", "tip": "It also records deletions of people, programs, courses, assignments and quizzes, with what went with them. Actions are named in your language." }
+        { "action": "Check the Audit Log when you need to know who changed what and when.", "where": "Audit Log", "link": "/dashboard/admin/audit-log", "tip": "It also records deletions of people, programs, courses, assignments and quizzes, with what went with them. Actions are named in your language. When SolomonQuest support helps your school from a distance, it records when they came and left, and your dashboard then says \"Assistance completed\". While helping, they can see which of your admins and staff are online, on which page, and the changes made in the last 90 days, never what was typed." }
       ],
       "done": [
         "Thresholds match your school's expectations.",

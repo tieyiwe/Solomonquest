@@ -799,7 +799,7 @@ await check("a closed school among someone's schools: a teacher of Alpha (suspen
   } finally { await c.close(); }
 });
 // ── Real journeys of people in several schools (journeys.mjs) ───────────────
-const env = { ctx, check, expect, u, sql, BASE, API, GW, SB_KEY, SHOTS, browser, DEVICES, PHONES, newContext, newPage, sessionFor, signInScript, settle, audit, nothingUnderFixedBars, openAs, RAW_KEY, setWorld: (w) => { WORLD = w; } };
+const env = { ctx, check, expect, u, sql, BASE, API, GW, SB_KEY, SHOTS, browser, DEVICES, PHONES, newContext, newPage, sessionFor, signInScript, settle, audit, nothingUnderFixedBars, openAs, RAW_KEY, WEB, setWorld: (w) => { WORLD = w; } };
 await journeys(env);
 
 await browser.close();

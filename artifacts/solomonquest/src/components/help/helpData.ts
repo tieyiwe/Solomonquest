@@ -39,7 +39,7 @@ export const adminHelp: HelpCategory[] = [
           { text: "Open Branding in the sidebar, right after Settings." },
           { text: "On Identity, upload your logo and write a tagline.", detail: "PNG, JPG, WebP or GIF, up to 2 MB." },
           { text: "On Colors & Fonts, pick your primary color.", detail: "It colors your public page and your school's slide on the home page. Until you choose one, the slide is dark purple." },
-          { text: "On Hero Banner, add slides with a picture.", detail: "The first picture is also the cover of your school's slide on the home page." },
+          { text: "On Identity, tap Choose a cover and pick a ready-made design, or upload your own picture.", detail: "The cover is at the top of your public page and on your school's slide on the home page. Add more slides on Hero Banner." },
           { text: "Tap Save Branding. Your public page updates right away." },
         ],
         troubleshoot: [
@@ -633,7 +633,7 @@ export const superAdminHelp: HelpCategory[] = [
           { text: "Go to /super_admin (or Profile menu -> Platform Admin)." },
           { text: "Dashboard and Analytics give a cross-school overview: schools, users, courses, enrollments, growth this month." },
           { text: "Schools lists every school with owner, plan, and status — click Features to manage what's turned on for that school, or Deactivate/Delete as needed." },
-          { text: "School assist lets you go into a school and work in it as its admin, to help from a distance. View school (read only) lets you look without changing anything." },
+          { text: "School assist lets you go into a school and work in it as its admin, to help from a distance. The bar at the top shows who else is online there and the recent changes. View school (read only) lets you look without changing anything." },
           { text: "All Users lets you search and manage any user platform-wide, including role changes and suspensions." },
         ],
       },

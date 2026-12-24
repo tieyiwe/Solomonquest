@@ -1,3 +1,4 @@
+import { ASSIST_NOTICE_KEY } from "@/components/admin/AssistDoneNotice";
 import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { SafeImage } from "@/components/common/SafeImage";
 import { useAuth } from "@/contexts/AuthContext";
@@ -185,6 +186,8 @@ export function NotificationBell() {
           // Counted (and announced) once, by the Messages channel below.
           if (row.type === MESSAGE_TYPE) return;
           setNotifCount((c) => c + 1);
+          // The dashboard's "Assistance completed" shows at once.
+          if (row.type === "assist_completed") void queryClient.invalidateQueries({ queryKey: ASSIST_NOTICE_KEY });
           triggerFlash();
           if (openRef.current) fetchNotificationsRef.current?.();
           toast(row.title || row.message || t("layout.bell.newNotification"), {

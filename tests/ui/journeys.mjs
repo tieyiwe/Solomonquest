@@ -22,7 +22,7 @@ const SLUGS = { sA: "alpha", sB: "beta", sC: "gamma" };
 const LETTER = { sA: "A", sB: "B", sC: "C" };
 
 export async function journeys(env) {
-  const { ctx, check, expect, u, sql, BASE, SHOTS, newContext, newPage, signInScript, settle, audit, setWorld } = env;
+  const { ctx, check, expect, u, sql, BASE, SHOTS, newContext, newPage, signInScript, settle, audit, setWorld, WEB } = env;
   const jcheck = async (name, fn) => {
     setWorld("multi");
     await check(`journey: ${name}`, fn);
@@ -1656,6 +1656,147 @@ export async function journeys(env) {
       await settle(page, 1000);
       expect((await page.getByTestId("no-school-home").count()) === 0 && at(page) === home, `${who}, a member, is on ${at(page)}`);
       await c.close();
+    }
+  });
+
+  await jcheck("cover library: an admin picks a ready-made cover and it shows on the school's page and the home page after saving; their own picture is made small before it is stored, and the one it replaces is deleted; phone and desktop, French and English", async () => {
+    const saved = (s) => sql(`select coalesce(branding->'banner_slides'->0->>'image_url', '') from schools where id = '${u(s)}'`).trim();
+    const until = async (page, want) => { for (let i = 0; i < 60 && !want(saved("sB")); i++) await page.waitForTimeout(150); return saved("sB"); };
+    const before = sql(`select coalesce(branding::text, '') from schools where id = '${u("sB")}'`).trim();
+    await activate("own", "sB");
+    for (const [dev, lang, id] of [["iPhone SE", "fr", "grand-library"], ["Desktop", "en", "stained-glass"]]) {
+      const { c, page, failed } = await open("own", "/dashboard/admin/branding", { dev, lang });
+      // Storage stands in here (the gateway only takes the server's key): what would be stored, and what is deleted.
+      const stored = [], removed = [];
+      await c.route(/\/storage\/v1\/object\/school-assets/, async (route) => {
+        const r = route.request();
+        const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+        if (r.method() === "OPTIONS") return route.fulfill({ status: 200, headers: cors, body: "" });
+        if (r.method() === "DELETE") { removed.push(...r.postDataJSON().prefixes); return route.fulfill({ status: 200, headers: cors, json: [] }); }
+        const body = r.postDataBuffer();
+        const at = new URL(r.url()).pathname.split("/school-assets/")[1];
+        stored.push({ path: at, size: body?.length ?? 0, webp: !!body && body.includes("WEBP") });
+        return route.fulfill({ status: 200, headers: cors, json: { Key: `school-assets/${at}`, Id: "1" } });
+      });
+      await c.route(/\/storage\/v1\/object\/public\/school-assets/, (route) => route.fulfill({ status: 200, contentType: "image/webp", path: path.join(WEB, "public/covers/paper-waves-s.webp") }));
+      const save = async () => { await tap(page.getByRole("button", { name: /^(save|enregistrer)/i }).first(), "Save branding"); };
+      await tap(page.getByTestId("cover-choose"), "Choose a cover");
+      const picker = page.getByTestId("cover-picker");
+      await picker.waitFor({ timeout: 8000 });
+      const tiles = picker.locator('button[data-testid^="cover-"][aria-pressed]');
+      expect((await tiles.count()) === 12, `${dev}: ${await tiles.count()} covers`);
+      await picker.getByTestId("cover-upload").scrollIntoViewIfNeeded();
+      await settle(page, 500);
+      const drawn = await tiles.locator("img").evaluateAll((a) => a.filter((i) => i.complete && i.naturalWidth === 400).length);
+      expect(drawn === 12, `${dev}: only ${drawn} of 12 pictures load`);
+      await page.screenshot({ path: path.join(SHOTS, `cover-picker-end-${lang}.png`) });
+      await auditPage(page, c, `cover picker (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await picker.evaluate((e) => { e.scrollTop = 0; });
+      await page.screenshot({ path: path.join(SHOTS, `cover-picker-${lang}.png`) });
+      await tap(picker.getByTestId(`cover-${id}`), `the ${id} cover`);
+      await picker.waitFor({ state: "hidden", timeout: 5000 });
+      await save();
+      expect((await until(page, (v) => v === `/covers/${id}.webp`)) === `/covers/${id}.webp`, `${dev}: saved ${saved("sB")} (${await toasts(page)})`);
+      await settle(page, 600);
+      await page.screenshot({ path: path.join(SHOTS, `cover-chosen-${lang}.png`) });
+      await auditPage(page, c, `branding with a cover (${dev}, ${lang})`, { phone: isPhone(dev) });
+      // A visitor sees it on the school's page and on the home page.
+      const v = await open(null, "/beta", { dev, lang });
+      expect(await v.page.evaluate((w) => [...document.querySelectorAll("*")].some((e) => getComputedStyle(e).backgroundImage.includes(w) || (e.currentSrc ?? "").includes(w)), `/covers/${id}.webp`), `${dev}: the school's page doesn't show the cover`);
+      await v.page.screenshot({ path: path.join(SHOTS, `cover-school-${lang}.png`) });
+      const list = await v.page.evaluate(async () => (await (await fetch("/api/schools")).json()).find((x) => x.name === "Beta")?.bannerUrl);
+      expect(list === `/covers/${id}.webp`, `${dev}: the home page's list says ${list}`);
+      await v.c.close();
+      // Their own picture: 3000px and heavy in, small WebP out. Then another one: the first is deleted.
+      const photo = async (seed) => Buffer.from(await page.evaluate(async (n) => {
+        const k = document.createElement("canvas"); k.width = 3000; k.height = 1700;
+        const g = k.getContext("2d");
+        for (let i = 0; i < 900; i++) { g.fillStyle = `hsl(${(i * 47 + n) % 360} 60% ${30 + (i % 40)}%)`; g.beginPath(); g.arc((i * 137) % 3000, (i * 211) % 1700, 60 + (i % 90), 0, 7); g.fill(); }
+        return (await new Promise((r) => k.toBlob(r, "image/jpeg", 0.95))).arrayBuffer().then((b) => { let s = ""; const a = new Uint8Array(b); for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(s); });
+      }, seed), "base64");
+      for (const n of [1, 2]) {
+        const buffer = await photo(n * 90);
+        const sent = buffer.length;
+        await tap(page.getByTestId("cover-choose"), "Choose a cover");
+        await picker.waitFor({ timeout: 8000 });
+        await page.getByTestId("cover-file").setInputFiles({ name: "campus.jpg", mimeType: "image/jpeg", buffer });
+        await picker.waitFor({ state: "hidden", timeout: 20000 });
+        const s = stored.at(-1);
+        expect(stored.length === n && s.webp && s.size < sent / 2 && s.size < 400 * 1024 && s.path.startsWith(`school-logos/${u("sB")}/cover-`), `${dev}: stored ${JSON.stringify(stored)} for a picture of ${sent}`);
+        await save();
+        const now = await until(page, (x) => x.endsWith(s.path));
+        expect(now.endsWith(s.path), `${dev}: saved ${now}, uploaded ${s.path} (${await toasts(page)})`);
+        await settle(page, 500);
+      }
+      // Desktop comes second: the picture left from the phone's round went too, when the ready-made one replaced it.
+      expect(removed.length === (dev === "Desktop" ? 2 : 1) && removed.at(-1) === stored[0].path && !removed.includes(stored[1].path), `${dev}: deleted ${JSON.stringify(removed)}, uploaded ${JSON.stringify(stored)}`);
+      // Not a picture: refused with a reason, nothing stored.
+      await tap(page.getByTestId("cover-choose"), "Choose a cover");
+      await page.getByTestId("cover-file").setInputFiles({ name: "x.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
+      await page.locator("[data-sonner-toast]", { hasText: "WebP" }).waitFor({ timeout: 5000 }).catch(() => { throw new Error(`${dev}: a PDF: no word why it's refused`); });
+      expect(stored.length === 2, `${dev}: a PDF was stored`);
+      expect(!failed.filter((f) => !/schools\/locate/.test(f)).length, `${dev}: ${failed.join(", ")}`);
+      await c.close();
+    }
+    sql(`update schools set branding = nullif('${before.replace(/'/g, "''")}', '')::jsonb where id = '${u("sB")}'`);
+  });
+
+  await jcheck("School assist, live: who else is online in the school and on which page, a message on the same page, what they changed and what didn't go through; after Exit the school's admin reads \"Assistance completed\" and can dismiss it; 320px in French and desktop", async () => {
+    for (const [dev, lang] of [["iPhone SE", "fr"], ["Desktop", "en"]]) {
+      await activate("own", "sB");
+      const name = `QX_B_live_${lang}`;
+      const ping = async (page) => { const r = await ctx.call("PUT", "/users/me/online", "own", { page }); expect(r.status < 300, `the admin's ping: ${r.status}`); };
+      await ping("/dashboard/admin/programs");
+      const s = await open("superP", "/super_admin?section=school-assist", { dev, lang });
+      const { c, page, failed } = s;
+      await tap(page.getByTestId(`assist-${u("sB")}`), "Assist Beta");
+      await tap(page.getByTestId("assist-confirm"), "Start assisting");
+      await page.waitForFunction(() => location.pathname === "/dashboard/admin", null, { timeout: 15000 });
+      await page.getByTestId("assist-face").first().waitFor({ timeout: 15000 });
+      // While support is in there the admin does one thing that works and one that doesn't.
+      const made = await ctx.call("POST", "/programs", "own", { name, startDate: "2027-01-10", endDate: "2027-06-30" });
+      expect(made.status < 300, `the admin's program: ${made.status} ${JSON.stringify(made.json)}`);
+      const bad = await ctx.call("PUT", `/schools/${u("sB")}/branding`, "own", { banner_slides: [{ image_url: "ftp://nope" }] });
+      expect(bad.status === 400, `the admin's bad save: ${bad.status}`);
+      await page.goto(BASE + "/dashboard/admin/programs", { waitUntil: "load" });
+      await page.getByTestId("assist-face").first().waitFor({ timeout: 15000 });
+      await page.locator("[data-sonner-toast]").first().waitFor({ timeout: 10000 });
+      await page.screenshot({ path: path.join(SHOTS, `assist-live-bar-${lang}.png`) });
+      const own = sql(`select first_name from profiles where id = '${u("own")}'`).trim();
+      expect((await toasts(page)).includes(own), `${dev}: no word that ${own} is on this page: ${await toasts(page)}`);
+      await auditPage(page, c, `assisting with someone online (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await tap(page.getByTestId("assist-live"), "who is here");
+      const panel = page.getByTestId("assist-panel");
+      await panel.waitFor({ timeout: 8000 });
+      await panel.getByTestId("assist-change").first().waitFor({ timeout: 10000 });
+      await settle(page, 400);
+      await page.screenshot({ path: path.join(SHOTS, `assist-live-panel-${lang}.png`) });
+      expect((await panel.getByTestId("assist-person").allInnerTexts()).some((x) => x.includes(own)), `${dev}: ${own} isn't in the panel`);
+      const text = await panel.innerText();
+      expect(text.includes(name) && (await panel.getByTestId("assist-change-failed").count()) >= 1, `${dev}: the panel says ${text.slice(0, 600)}`);
+      expect(!/ftp:\/\/nope|QX_[AC]_/.test(text), `${dev}: the panel shows typed values or another school`);
+      await auditPage(page, c, `the live panel (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await panel.getByTestId("assist-failed-only").click();
+      await page.waitForFunction((n) => !document.querySelector('[data-testid="assist-panel"]').innerText.includes(n), name, { timeout: 10000 });
+      await page.keyboard.press("Escape");
+      await panel.waitFor({ state: "hidden", timeout: 5000 });
+      await tap(page.getByTestId("view-only-exit"), "Exit");
+      await page.waitForFunction(() => location.pathname === "/super_admin", null, { timeout: 15000 });
+      const refused = failed.filter((f) => !/403 GET .*\/ownership-transfer$/.test(f));
+      expect(!refused.length, `${dev}: refused calls: ${refused.join(" | ")}`);
+      await c.close();
+      // The school's admin.
+      const o = await open("own", "/dashboard/admin", { dev, lang });
+      const done = o.page.getByTestId("assist-done");
+      await done.waitFor({ timeout: 10000 });
+      expect((lang === "en" ? /Assistance completed/ : /Assistance terminée/).test(await done.innerText()), `${dev}: ${await done.innerText()}`);
+      await o.page.screenshot({ path: path.join(SHOTS, `assist-done-${lang}.png`) });
+      await auditPage(o.page, o.c, `Assistance completed (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await tap(o.page.getByTestId("assist-done-dismiss"), "Dismiss");
+      await o.page.reload({ waitUntil: "load" });
+      await settle(o.page, 1200);
+      expect((await done.count()) === 0, `${dev}: it comes back after Dismiss`);
+      await o.c.close();
     }
   });
 

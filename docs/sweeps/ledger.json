@@ -293,7 +293,9 @@
   "A header that fits in English only": null,
   "A layout that fits by a few pixels": null,
   "A fixed bar with a guessed height": null,
-  "Guides that describe an older app": null
+  "Guides that describe an older app": null,
+  "Saved in one place, read from another": null,
+  "A log that only has what somebody chose to log": null
  },
  "runs": []
 }

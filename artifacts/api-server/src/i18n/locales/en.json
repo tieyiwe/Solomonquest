@@ -743,6 +743,10 @@
       "body_custom_domain": "{{name}} asked to connect the domain {{detail}} to {{school}}. If you did not expect this, open School Branding and check it right away.",
       "body_custom_domain_removed": "{{name}} disconnected the school's own domain from {{school}}. If you did not expect this, open School Branding and check it.",
       "body_deletion": "{{name}} asked the platform to delete {{school}}. If you did not expect this, contact the platform team right away."
+    },
+    "assist_completed": {
+      "title": "Assistance completed",
+      "body": "SolomonQuest support has finished helping {{school}}."
     }
   },
   "zelle": {

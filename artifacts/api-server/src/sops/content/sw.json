@@ -37,7 +37,7 @@
       ],
       "steps": [
         { "action": "Fungua Utambulisho. Unaanza kwenye kichupo cha Utambulisho.", "where": "Utambulisho > Utambulisho" },
-        { "action": "Pakia nembo yako na uongeze kauli mbiu fupi, kama wito wa shule." },
+        { "action": "Pakia nembo yako na uongeze kauli mbiu fupi, kama wito wa shule. Kisha gusa Chagua jalada: chukua muundo ulio tayari au pakia picha yako.", "tip": "Jalada liko juu ya ukurasa wako wa umma na kwenye slaidi ya shule yako katika ukurasa wa mwanzo wa SolomonQuest. Picha unazopakia hupunguzwa kwa ajili yako." },
         { "action": "Weka Kitambulisho cha URL (herufi ndogo, namba na vistari) na usubiri \"Kitambulisho kinapatikana!\".", "tip": "Ukurasa wako wa umma uko kwenye /kitambulisho-chako ndani ya jukwaa. Kukibadilisha baadaye huvunja viungo ulivyokwisha kushiriki." },
         { "action": "Chagua rangi kuu na ya msisitizo, fonti na mtindo wa vitufe.", "where": "Utambulisho > Rangi na fonti" },
         { "action": "Si lazima: ongeza slaidi kwenye Bango kuu (kwa mfano zenye kitufe cha Omba sasa) na ujaze Sehemu, Tangazo na Mitandao na viungo.", "where": "Utambulisho > Bango kuu" },
@@ -534,7 +534,7 @@
         { "action": "Kwenye Nani alikuwa hai, tafuta kwa jina au chuja kwa jukumu kumkagua mtu fulani." },
         { "action": "Fungua Wanafunzi hatarini kuona nani amewekwa alama na kwa nini.", "where": "Wanafunzi hatarini" },
         { "action": "Gusa Viwango kuweka kanuni za alama, mahudhurio, kazi zinazokosekana na kutoingia, kisha uhifadhi. Zinatumika shule nzima, kwa walimu pia." },
-        { "action": "Angalia Kumbukumbu za ukaguzi unapohitaji kujua nani alibadilisha nini na lini.", "where": "Kumbukumbu za ukaguzi", "tip": "Pia huandika ufutaji wa watu, programu, kozi, kazi na majaribio, pamoja na vilivyofutwa navyo. Vitendo vimeandikwa kwa lugha yako." }
+        { "action": "Angalia Kumbukumbu za ukaguzi unapohitaji kujua nani alibadilisha nini na lini.", "where": "Kumbukumbu za ukaguzi", "tip": "Pia huandika ufutaji wa watu, programu, kozi, kazi na majaribio, pamoja na vilivyofutwa navyo. Vitendo vimeandikwa kwa lugha yako. Timu ya msaada ya SolomonQuest inaposaidia shule yako ikiwa mbali, huandika walipoingia na kutoka, kisha dashibodi yako huonyesha \"Usaidizi umekamilika\". Wakati wa kusaidia, huona wasimamizi na wafanyakazi gani wako mtandaoni, kwenye ukurasa gani, na mabadiliko ya siku 90 zilizopita, kamwe si kilichoandikwa." }
       ],
       "done": [
         "Viwango vinaendana na matarajio ya shule.",

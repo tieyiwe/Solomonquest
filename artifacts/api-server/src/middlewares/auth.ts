@@ -6,6 +6,7 @@ import { getCachedProfile, invalidateCachedProfile, setCachedProfile } from "../
 import { verifyAccessToken } from "../lib/verifyToken";
 import { recordUserActivity } from "../lib/userActivity";
 import { ASSIST_REFUSED, assistOnOwnAccount, recordAssistChange, resolveViewSession, tabSessionOf, VIEW_PERMISSION, type SessionMode, type ViewSession } from "../lib/viewSession";
+import { RECORDED_ROLES, watchSchoolChange } from "../lib/schoolChangeLog";
 import { runInAssist } from "../lib/assistContext";
 import { effectivePermissions, getGrantedPermissions, isMissingSupervisorTable, normalizePermissions } from "../lib/platformPermissions";
 import { staleSchoolRefusal } from "../lib/activeSchoolGuard";
@@ -79,7 +80,10 @@ async function applyViewSession(
   if (mode === "assist") {
     const session = r.session;
     req.assistSession = session;
-    if (isWrite && res) res.on("finish", () => recordAssistChange(session, req, res.statusCode));
+    if (isWrite && res) {
+      res.on("finish", () => recordAssistChange(session, req, res.statusCode));
+      watchSchoolChange(req, res, { userId, schoolId, role: "super_admin", via: "assist" });
+    }
   } else req.viewSession = r.session;
   return true;
 }
@@ -264,6 +268,11 @@ async function authenticate(
     req.userId = verified.id;
     req.userRole = cached?.role ?? undefined;
     req.schoolId = cached?.schoolId ?? undefined;
+
+    // What the school's admins and staff change (or try to), for School assist.
+    if (isWrite && cached?.schoolId && cached.role && RECORDED_ROLES.has(cached.role)) {
+      watchSchoolChange(req, res, { userId: verified.id, schoolId: cached.schoolId, role: cached.role, via: "school" });
+    }
 
     // Settings → Role Permissions: a feature the school switched off for this
     // role (in the active school) is refused on every route under it.

@@ -37,7 +37,7 @@
       ],
       "steps": [
         { "action": "Abra Identidade visual. Ela começa na aba Identidade.", "where": "Identidade visual > Identidade" },
-        { "action": "Envie o logotipo e adicione um slogan curto, como o lema da escola." },
+        { "action": "Envie o logotipo e adicione um slogan curto, como o lema da escola. Depois toque em Escolher uma capa: pegue um modelo pronto ou envie sua imagem.", "tip": "A capa fica no topo da sua página pública e no slide da sua escola na página inicial da SolomonQuest. As imagens enviadas são reduzidas para você." },
         { "action": "Defina o Endereço (slug) (letras minúsculas, números e hífens) e espere aparecer \"Endereço disponível!\".", "tip": "Sua página pública fica em /seu-slug na plataforma. Mudar o slug depois quebra os links que você já divulgou." },
         { "action": "Escolha as cores principal e de destaque, as fontes e o estilo dos botões.", "where": "Identidade visual > Cores e fontes" },
         { "action": "Opcional: adicione slides no Banner principal (por exemplo, com um botão Candidate-se) e preencha Seções, Aviso e Redes e links.", "where": "Identidade visual > Banner principal" },
@@ -534,7 +534,7 @@
         { "action": "Em Quem esteve ativo, busque pelo nome ou filtre por função para conferir uma pessoa específica." },
         { "action": "Abra Alunos em risco para ver quem está sinalizado e por quê.", "where": "Alunos em risco" },
         { "action": "Toque em Limites para definir as regras de nota, frequência, tarefas pendentes e falta de acesso, e salve. Elas valem para toda a escola, inclusive para os professores." },
-        { "action": "Consulte o Registro de auditoria quando precisar saber quem mudou o quê e quando.", "where": "Registro de auditoria", "tip": "Ele também registra exclusões de pessoas, programas, cursos, tarefas e questionários, com o que foi junto. As ações aparecem no seu idioma." }
+        { "action": "Consulte o Registro de auditoria quando precisar saber quem mudou o quê e quando.", "where": "Registro de auditoria", "tip": "Ele também registra exclusões de pessoas, programas, cursos, tarefas e questionários, com o que foi junto. As ações aparecem no seu idioma. Quando o suporte da SolomonQuest ajuda sua escola à distância, ele registra a chegada e a saída, e seu painel mostra depois \"Assistência concluída\". Durante a ajuda, o suporte vê quais administradores e funcionários estão online, em que página, e as alterações dos últimos 90 dias, nunca o que foi digitado." }
       ],
       "done": [
         "Os limites refletem o que a escola espera.",

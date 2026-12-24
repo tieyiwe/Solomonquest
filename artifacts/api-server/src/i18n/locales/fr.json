@@ -745,6 +745,10 @@
       "body_custom_domain": "{{name}} a demandé à connecter le domaine {{detail}} à {{school}}. Si vous ne vous y attendiez pas, ouvrez Image de marque et vérifiez tout de suite.",
       "body_custom_domain_removed": "{{name}} a déconnecté le domaine propre de {{school}}. Si vous ne vous y attendiez pas, ouvrez Image de marque et vérifiez.",
       "body_deletion": "{{name}} a demandé à la plateforme de supprimer {{school}}. Si vous ne vous y attendiez pas, contactez tout de suite l'équipe de la plateforme."
+    },
+    "assist_completed": {
+      "title": "Assistance terminée",
+      "body": "L'assistance SolomonQuest a fini d'aider {{school}}."
     }
   },
   "zelle": {
