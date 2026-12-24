@@ -461,5 +461,61 @@
     "paymentPending": "Malipo ya benki kwa hili bado yanashughulikiwa (huenda yakachukua siku chache). Unaweza kulipa tena tu yakishindwa.",
     "paymentProcessing": "Malipo ya kadi kwa hili tayari yanaendelea. Onyesha upya ukurasa huu baada ya dakika moja.",
     "notAStudent": "Ni mwanafunzi tu (au mwombaji) anayeweza kuanza malipo ya ada, kutoka kwenye akaunti yake mwenyewe."
+  },
+  "disputes": {
+    "tab": "Mapingamizi",
+    "title": "Malipo ya kadi yaliyopingwa",
+    "lead": "Mlipaji anapoomba benki yake imrudishie malipo ya kadi, benki huchukua pesa hizo kutoka kwa shule yenu mara moja. Zinatoka kwenye hesabu zenu hadi suala litatuliwe. Mnajibu pingamizi kwenye dashibodi yenu ya Stripe.",
+    "loadFailed": "Imeshindikana kupakia mapingamizi",
+    "none": "Hakuna mapingamizi",
+    "noneDesc": "Mlipaji akipinga malipo ya kadi kwenye benki yake, yataonekana hapa pamoja na sababu.",
+    "someone": "Mtu fulani",
+    "kind": {
+      "tuition": "Ada",
+      "admission_payment": "Malipo ya kukamilisha udahili",
+      "application_fee": "Ada ya maombi",
+      "donation": "Mchango"
+    },
+    "state": {
+      "answer": "Inahitaji jibu lenu",
+      "waiting": "Iko benki",
+      "question": "Benki ina swali",
+      "won": "Mmeshinda",
+      "lost": "Mmeshindwa",
+      "closed": "Imefungwa"
+    },
+    "reasonLabel": "Sababu:",
+    "moneyOut": "Pesa haziko kwenye hesabu zenu.",
+    "moneyIn": "Pesa ziko kwenye hesabu zenu.",
+    "respondBy": "Jibuni kwenye Stripe kabla ya {{date}}.",
+    "reference": "Kumbukumbu kwenye Stripe: {{reference}}",
+    "suspended": "Amesimamishwa",
+    "suspend": "Msimamishe mwanafunzi",
+    "lift": "Ondoa usimamisho",
+    "suspendTitle": "Umsimamishe {{name}}?",
+    "suspendDesc": "Hataweza kufungua shule yenu hadi uondoe usimamisho. Kazi na kumbukumbu zake zinabaki, na shule zake nyingine haziathiriki.",
+    "noteLabel": "Dokezo kwa shule yenu (si lazima)",
+    "noteHint": "Dokezo hili ni la wasimamizi wa shule pekee. Mwanafunzi anaambiwa awasiliane na shule.",
+    "suspendConfirm": "Msimamishe",
+    "done": "{{name}} amesimamishwa",
+    "lifted": "{{name}} anaweza kutumia shule yenu tena",
+    "failed": "Haikufaulu. Jaribu tena baada ya muda mfupi.",
+    "reason": {
+      "bank_cannot_process": "Benki haikuweza kuchakata malipo",
+      "check_returned": "Hundi ilirudishwa",
+      "credit_not_processed": "Mtu huyu anasema aliahidiwa kurejeshewa pesa ambazo hakupata",
+      "customer_initiated": "Mwenye kadi aliomba benki yake imrudishie pesa",
+      "debit_not_authorized": "Mwenye kadi anasema hakuidhinisha malipo",
+      "duplicate": "Mtu huyu anasema alitozwa mara mbili",
+      "fraudulent": "Mwenye kadi anasema malipo yalikuwa ya ulaghai (hakuyafanya yeye)",
+      "general": "Hakuna sababu mahususi iliyotolewa",
+      "incorrect_account_details": "Maelezo ya akaunti hayakuwa sahihi",
+      "insufficient_funds": "Hakukuwa na pesa za kutosha kwenye akaunti",
+      "noncompliant": "Benki inasema malipo yalikiuka kanuni za mtandao wa kadi",
+      "product_not_received": "Mtu huyu anasema hakupokea alicholipia",
+      "product_unacceptable": "Mtu huyu anasema alicholipia hakikuwa kama kilivyoelezwa",
+      "subscription_canceled": "Mtu huyu anasema alikuwa ameshaghairi",
+      "unrecognized": "Mwenye kadi hatambui malipo haya"
+    }
   }
 }

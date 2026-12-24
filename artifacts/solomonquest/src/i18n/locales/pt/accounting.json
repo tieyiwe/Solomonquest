@@ -461,5 +461,61 @@
     "paymentPending": "Um pagamento bancário para isto ainda está sendo processado (pode levar alguns dias). Você só pode pagar de novo se ele falhar.",
     "paymentProcessing": "Um pagamento com cartão para isto já está em andamento. Atualize esta página em um minuto.",
     "notAStudent": "Somente o aluno (ou o candidato) pode iniciar um pagamento de mensalidade, pela própria conta."
+  },
+  "disputes": {
+    "tab": "Contestações",
+    "title": "Pagamentos com cartão contestados",
+    "lead": "Quando alguém pede ao banco a devolução de um pagamento com cartão, o banco retira na hora o dinheiro da sua escola. O valor sai das suas contas até que se resolva. A resposta à contestação é dada no painel do Stripe.",
+    "loadFailed": "Não foi possível carregar as contestações",
+    "none": "Sem contestações",
+    "noneDesc": "Se alguém contestar um pagamento com cartão junto do banco, aparece aqui com o motivo.",
+    "someone": "Alguém",
+    "kind": {
+      "tuition": "Mensalidades",
+      "admission_payment": "Pagamento para concluir uma admissão",
+      "application_fee": "Taxa de inscrição",
+      "donation": "Doação"
+    },
+    "state": {
+      "answer": "Precisa da sua resposta",
+      "waiting": "Com o banco",
+      "question": "O banco tem uma pergunta",
+      "won": "Ganha",
+      "lost": "Perdida",
+      "closed": "Encerrada"
+    },
+    "reasonLabel": "Motivo:",
+    "moneyOut": "O dinheiro está fora das suas contas.",
+    "moneyIn": "O dinheiro está nas suas contas.",
+    "respondBy": "Responda no Stripe até {{date}}.",
+    "reference": "Referência no Stripe: {{reference}}",
+    "suspended": "Suspenso",
+    "suspend": "Suspender o aluno",
+    "lift": "Levantar a suspensão",
+    "suspendTitle": "Suspender {{name}}?",
+    "suspendDesc": "Não poderá abrir a sua escola até você levantar a suspensão. Os trabalhos e registros ficam guardados, e as outras escolas da pessoa não são afetadas.",
+    "noteLabel": "Nota para a sua escola (opcional)",
+    "noteHint": "Esta nota é só para os administradores da escola. O aluno é informado de que deve entrar em contato com a escola.",
+    "suspendConfirm": "Suspender",
+    "done": "{{name}} está suspenso",
+    "lifted": "{{name}} pode voltar a usar a sua escola",
+    "failed": "Não funcionou. Tente de novo daqui a pouco.",
+    "reason": {
+      "bank_cannot_process": "O banco não conseguiu processar o pagamento",
+      "check_returned": "O cheque foi devolvido",
+      "credit_not_processed": "A pessoa diz que lhe prometeram um reembolso que não recebeu",
+      "customer_initiated": "O titular do cartão pediu o dinheiro de volta ao banco",
+      "debit_not_authorized": "O titular do cartão diz que não autorizou o pagamento",
+      "duplicate": "A pessoa diz que foi cobrada duas vezes",
+      "fraudulent": "O titular do cartão diz que o pagamento foi uma fraude (não foi feito por ele)",
+      "general": "Não foi indicado um motivo específico",
+      "incorrect_account_details": "Os dados da conta estavam errados",
+      "insufficient_funds": "Não havia saldo suficiente na conta",
+      "noncompliant": "O banco diz que o pagamento não cumpriu as regras da rede do cartão",
+      "product_not_received": "A pessoa diz que não recebeu aquilo que pagou",
+      "product_unacceptable": "A pessoa diz que aquilo que pagou não era como descrito",
+      "subscription_canceled": "A pessoa diz que já tinha cancelado",
+      "unrecognized": "O titular do cartão não reconhece o pagamento"
+    }
   }
 }

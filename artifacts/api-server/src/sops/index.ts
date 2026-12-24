@@ -20,11 +20,11 @@ import { DEFAULT_LOCALE, LOCALES, isLocale, type Locale } from "../i18n/core";
  * English for that SOP only. scripts/sop-check.mjs checks all of this.
  */
 
-export const SOP_AUDIENCES = ["admin", "teacher", "staff", "all_staff", "owner"] as const;
+export const SOP_AUDIENCES = ["admin", "teacher", "staff", "all_staff", "owner", "super_admin"] as const;
 export type SopAudience = (typeof SOP_AUDIENCES)[number];
 
 export const SOP_CATEGORIES = [
-  "setup", "people", "admissions", "finance", "academics", "teaching", "grading", "communication", "insights", "account", "security",
+  "setup", "people", "admissions", "finance", "academics", "teaching", "grading", "communication", "insights", "account", "security", "platform",
 ] as const;
 export type SopCategory = (typeof SOP_CATEGORIES)[number];
 
@@ -82,7 +82,8 @@ export interface SopReader {
  * Which audiences a role may read. Super admins read every SOP; admins read
  * every school SOP; teachers read teacher + all-staff ones; staff read staff
  * + all-staff ones. "owner" SOPs (handing the school over) are for the
- * school's owner and super admins only: another admin of the school doesn't
+ * school's owner and super admins only ("super_admin" SOPs, running the
+ * platform: super admins only): another admin of the school doesn't
  * see them. Anyone else (students, parents, accounts without a role) reads
  * none: null.
  */

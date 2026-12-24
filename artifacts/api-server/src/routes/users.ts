@@ -464,6 +464,9 @@ router.get("/users/search", requireAuth, async (req: AuthenticatedRequest, res):
   };
 
   let byName = base(cols);
+  // The platform opening its people picker: the schools' admins (owners among
+  // them) are whom it writes to, not the first 50 people of the alphabet.
+  if (isSuper && !schoolId && !q) byName = byName.eq("role", "admin");
   if (q) byName = byName.or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,internal_email.ilike.%${q}%`);
   const { data, error } = await byName.order("first_name", { ascending: true }).order("last_name", { ascending: true }).limit(limit);
   if (error) {
@@ -493,7 +496,24 @@ router.get("/users/search", requireAuth, async (req: AuthenticatedRequest, res):
     for (const r of shown) if (r.school_id) bySchool.set(r.school_id, [...(bySchool.get(r.school_id) ?? []), r.id]);
     for (const [sid, ids] of bySchool) for (const [k, v] of await memberNumbersIn(sid, ids)) numbers.set(k, v);
   }
-  res.json(shown.map(({ school_id: _s, ...r }) => ({ ...r, unique_student_id: numbers.get(r.id) ?? null })));
+  // The platform searches every school at once: which one, and whether they own it.
+  const places = new Map<string, { school_name: string; is_owner: boolean }>();
+  if (isSuper && shown.length > 0) {
+    const schoolIds = [...new Set(shown.map((r) => r.school_id).filter((x): x is string => !!x))];
+    const ownersOf = shown.map((r) => r.id);
+    const [{ data: active }, { data: owned }] = await Promise.all([
+      schoolIds.length ? supabaseAdmin.from("schools").select("id, name").in("id", schoolIds) : Promise.resolve({ data: [] }),
+      supabaseAdmin.from("schools").select("id, name, owner_id").in("owner_id", ownersOf).is("deleted_at", null),
+    ]);
+    const nameOfSchool = new Map(((active ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]));
+    for (const r of shown) {
+      const own = ((owned ?? []) as { id: string; name: string; owner_id: string }[]).filter((x) => x.owner_id === r.id);
+      const at = own.find((x) => x.id === r.school_id) ?? own[0];
+      const school_name = at?.name ?? (r.school_id ? nameOfSchool.get(r.school_id) : undefined);
+      if (school_name) places.set(r.id, { school_name, is_owner: !!at });
+    }
+  }
+  res.json(shown.map(({ school_id: _s, ...r }) => ({ ...r, unique_student_id: numbers.get(r.id) ?? null, ...(places.get(r.id) ?? {}) })));
 });
 
 // POST /users/me/avatar - update current user's avatar

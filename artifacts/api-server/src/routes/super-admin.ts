@@ -266,6 +266,7 @@ router.get(
           slug: school.slug,
           // Field names the frontend table actually reads
           owner: ownerName || ownerEmail || "—",
+          ownerId: owner ? (school.owner_id as string) : null,
           status: school.is_active ? "active" : "inactive",
           created: school.created_at,
           // Kept for any other consumer relying on the older shape

@@ -48,6 +48,7 @@ import { StudentBalancesTab } from "@/components/accounting/StudentBalancesTab";
 import { PaymentInstructionsCard } from "@/components/accounting/PaymentInstructionsCard";
 import { ZelleSetupCard } from "@/components/payments/zelle/ZelleSetupCard";
 import { ZelleQueue, useZellePending } from "@/components/payments/zelle/ZelleQueue";
+import { DisputesTab, useDisputes } from "@/components/accounting/DisputesTab";
 import { methodLabel } from "@/components/accounting/shared";
 import { CardPaymentsCard } from "@/components/accounting/PaymentOptions";
 import { useAuth } from "@/contexts/AuthContext";
@@ -160,12 +161,13 @@ function revenueCategoryLabel(c: string): string {
 export default function AdminAccounting() {
   const { user } = useAuth();
   const schoolId = (user?.schoolId ?? (user as any)?.school_id) || "";
-  // ?tab=students|expenses|zelle|settings opens that tab (links from the dashboard).
+  // ?tab=students|expenses|zelle|disputes|settings opens that tab (links from the dashboard).
   const [tab, setTab] = useState(() => {
     const q = new URLSearchParams(window.location.search).get("tab");
-    return q && ["overview", "students", "expenses", "zelle", "settings"].includes(q) ? q : "overview";
+    return q && ["overview", "students", "expenses", "zelle", "disputes", "settings"].includes(q) ? q : "overview";
   });
   const zellePending = useZellePending();
+  const openDisputes = useDisputes().data?.openCount ?? 0;
   const zelleCount = zellePending.data?.pendingCount ?? 0;
   const [range, setRange] = useState(defaultRange());
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -293,6 +295,14 @@ export default function AdminAccounting() {
                 {zelleCount > 0 && (
                   <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-gold px-1.5 text-[11px] font-semibold text-gold-foreground" data-testid="tab-zelle-count">
                     {zelleCount}
+                  </span>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="disputes" data-testid="tab-disputes">
+                {t("accounting.disputes.tab")}
+                {openDisputes > 0 && (
+                  <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-gold px-1.5 text-[11px] font-semibold text-gold-foreground">
+                    {openDisputes}
                   </span>
                 )}
               </TabsTrigger>
@@ -507,6 +517,10 @@ export default function AdminAccounting() {
 
           <TabsContent value="zelle" className="mt-4">
             {tab === "zelle" && <ZelleQueue onChanged={() => { zellePending.refetch(); fetchSummary(); }} />}
+          </TabsContent>
+
+          <TabsContent value="disputes" className="mt-4">
+            {tab === "disputes" && <DisputesTab />}
           </TabsContent>
 
           <TabsContent value="settings" className="mt-4 space-y-6">

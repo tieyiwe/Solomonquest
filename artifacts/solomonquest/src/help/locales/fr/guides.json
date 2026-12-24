@@ -2869,5 +2869,21 @@
   "refundable": "remboursable",
   "pay with application": "payer avec la candidature",
   "approve and pay": "accepter et payer",
-  "admission payment": "paiement d'admission"
+  "admission payment": "paiement d'admission",
+  "Handle a disputed card payment": "Traiter un paiement par carte contesté",
+  "See why a payer's bank took a card payment back, answer it in Stripe, and suspend the student if you need to.": "Voyez pourquoi la banque d'un payeur a repris un paiement par carte, répondez dans Stripe et suspendez l'élève si nécessaire.",
+  "See the reason": "Voyez le motif",
+  "Answer in Stripe": "Répondez dans Stripe",
+  "Suspend if you need to": "Suspendez si nécessaire",
+  "Sidebar → Accounting → Disputes": "Barre latérale → Comptabilité → Litiges",
+  "dispute": "litige",
+  "chargeback": "rétrofacturation",
+  "suspend a student": "suspendre un élève",
+  "Open the Disputes tab. Each dispute shows who paid, the amount, the reason and the date to answer by.": "Ouvrez l'onglet Litiges. Chaque litige indique qui a payé, le montant, le motif et la date limite de réponse.",
+  "In your Stripe dashboard, find the dispute by its reference and send your proof, or accept it.": "Dans votre tableau de bord Stripe, trouvez le litige grâce à sa référence et envoyez vos preuves, ou acceptez-le.",
+  "If you need to, tap Suspend the student, add a note and confirm. Tap Lift the suspension when it's settled.": "Si nécessaire, touchez Suspendre l'élève, ajoutez une note et confirmez. Touchez Lever la suspension quand c'est réglé.",
+  "We won. Do I have to record the payment again?": "Nous avons gagné. Dois-je enregistrer de nouveau le paiement ?",
+  "No. The money goes back on your books by itself. Lift the suspension if you made one.": "Non. L'argent revient tout seul dans vos comptes. Levez la suspension si vous en avez fait une.",
+  "The bank only has a question.": "La banque pose seulement une question.",
+  "No money was taken. Answer in Stripe so it doesn't become a dispute.": "Aucun argent n'a été repris. Répondez dans Stripe pour que cela ne devienne pas un litige."
 }

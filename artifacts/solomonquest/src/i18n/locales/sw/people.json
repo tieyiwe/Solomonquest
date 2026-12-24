@@ -43,5 +43,6 @@
   "studentsTotal_other": "Wanafunzi {{count}} kwa jumla",
   "teacherDetails": "Maelezo ya mwalimu",
   "teacherLoadFailed": "Imeshindwa kupakia maelezo ya mwalimu",
-  "viewTranscript": "Tazama nakala kamili ya matokeo"
+  "viewTranscript": "Tazama nakala kamili ya matokeo",
+  "messageNoChat": "Mtu huyu hawezi kufungua gumzo: shule yake imelizima, au hana shule. Mwandikie kwenye Ujumbe."
 }

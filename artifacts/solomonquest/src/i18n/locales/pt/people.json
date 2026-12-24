@@ -43,5 +43,6 @@
   "studentsTotal_other": "{{count}} alunos no total",
   "teacherDetails": "Dados do professor",
   "teacherLoadFailed": "Não foi possível carregar os dados do professor",
-  "viewTranscript": "Ver histórico escolar completo"
+  "viewTranscript": "Ver histórico escolar completo",
+  "messageNoChat": "Esta pessoa não consegue abrir o chat: a escola dela o desativou, ou ela não tem escola. Escreva para ela em Mensagens."
 }

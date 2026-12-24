@@ -292,4 +292,39 @@ await check("a message in the conversation notifies the other person with a link
   expect(link === `/chat?channel=${u(r.id)}&school=${u("sA")}`, "link: " + link);
 });
 
+await check("a super admin writes to owners and admins of any school, by chat and by message, and each can open it and answer; nobody else sees it", async () => {
+  for (const home of [null, "sA"]) { // an account with no school, and one that also has a home school (it stamped that school on everything)
+    sql(`delete from chat_channels where type='direct'; delete from internal_messages; update profiles set school_id=${home ? `'${u(home)}'` : "null"} where id='${u("super")}'; update schools set owner_id='${u("adminB")}' where id='${u("sB")}'`);
+    const list = (await call("GET", "/users/search?query=", "super")).json;
+    expect(list.length && list.every((x) => x.role === "admin") && list.some((x) => x.id === "adminB" && x.school_name && x.is_owner === true) && list.some((x) => x.id === "adminA" && x.school_name), `${home}: the picker opens on the schools' admins: ${JSON.stringify(list).slice(0, 400)}`);
+    const found = (await call("GET", "/users/search?query=" + encodeURIComponent("Sam"), "super")).json; expect(found.length && found.every((x) => x.school_name), "search names the school " + JSON.stringify(found).slice(0, 200));
+    expect(!("school_name" in ((await call("GET", "/users/search?query=", "adminA")).json[0] ?? {})), "only for the platform");
+    // Chat.
+    const ch = await call("POST", "/chat/channels", "super", { type: "direct", memberIds: [u("adminB")] });
+    expect(ch.status === 201, "start: " + JSON.stringify(ch.json));
+    const said = await call("POST", `/chat/channels/${ch.json.id}/messages`, "super", { content: "Hello from the platform" }); expect(said.status === 201, "send " + said.status);
+    const theirs = (await call("GET", "/chat/channels", "adminB")).json.find((c) => c.id === ch.json.id);
+    expect(theirs && theirs.unreadCount === 1 && /Sue/.test(theirs.name), `${home}: the owner of Beta can't see it: ${JSON.stringify(theirs)}`);
+    const read = await call("GET", `/chat/channels/${ch.json.id}/messages`, "adminB"); expect(read.status === 200, `${home}: can't open it: ${read.status}`);
+    expect((await call("POST", `/chat/channels/${ch.json.id}/messages`, "adminB", { content: "Thanks" })).status === 201, `${home}: can't answer`);
+    expect((await call("GET", "/chat/channels", "super")).json.find((c) => c.id === ch.json.id)?.unreadCount === 1, "the answer arrives");
+    expect((await call("POST", "/chat/channels", "super", { type: "direct", memberIds: [u("adminB")] })).json.id === ch.json.id, "again: the same one");
+    for (const who of ["adminA", "tB", "mmB", "orph", "sup"]) expect((await call("GET", `/chat/channels/${ch.json.id}/messages`, who)).status >= 403, `${who} reads it`);
+    // Messages.
+    const m = await call("POST", "/messages", "super", { to_user_id: u("adminB"), subject: "Welcome", body: "Hello" }); expect(m.status === 201, "message " + JSON.stringify(m.json));
+    const got = await call("GET", `/messages/${m.json.id}`, "adminB"); expect(got.status === 200 && got.json.body === "Hello", `${home}: the owner of Beta can't open the message: ${got.status}`);
+    const back = await call("POST", "/messages", "adminB", { to_user_id: u("super"), subject: "Re: Welcome", body: "Hi", parent_id: m.json.id }); expect(back.status === 201, "answer " + JSON.stringify(back.json));
+    expect((await call("GET", "/messages/unread-count", "super")).json.count === 1 && (await call("GET", `/messages/${m.json.id}`, "super")).json.thread.length === 1, "the answer arrives");
+    expect((await call("GET", `/messages/${m.json.id}`, "adminA")).status >= 403, "another admin reads it");
+    // A group of admins of two schools.
+    const g = await call("POST", "/chat/channels", "super", { type: "private", name: "Owners", memberIds: [u("adminA"), u("adminB")] }); expect(g.status === 201, "group");
+    for (const who of ["adminA", "adminB"]) expect((await call("GET", `/chat/channels/${g.json.id}/messages`, who)).status === 200, `${home}: ${who} can't open the group`);
+  }
+  // Someone who could never open the chat: said at once, not sent into the void. A message reaches them.
+  const orphan = await call("POST", "/chat/channels", "super", { type: "direct", memberIds: [u("orph")] }); expect(orphan.status === 403 && orphan.json.code === "chat_unavailable", "no school: " + JSON.stringify(orphan.json));
+  // The first word is the platform's: an admin still can't start one with the platform, or write to another school.
+  expect((await call("POST", "/chat/channels", "adminB", { type: "direct", memberIds: [u("super")] })).status === 400 && (await call("POST", "/messages", "adminB", { to_user_id: u("adminA"), subject: "x", body: "y" })).status === 400, "an admin reached outside the school");
+  expect((await call("POST", "/chat/channels", "sup", { type: "direct", memberIds: [u("adminB")] })).status === 403, "a platform supervisor started a chat");
+});
+
 process.exit(ctx.finish() ? 1 : 0);

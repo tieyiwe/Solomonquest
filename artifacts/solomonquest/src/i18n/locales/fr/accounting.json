@@ -461,5 +461,61 @@
     "paymentPending": "Un paiement bancaire pour ceci est encore en cours de traitement (cela peut prendre quelques jours). Vous ne pourrez payer à nouveau que s'il échoue.",
     "paymentProcessing": "Un paiement par carte pour ceci est déjà en cours. Actualisez cette page dans une minute.",
     "notAStudent": "Seul l'étudiant (ou le candidat) peut commencer un paiement des frais de scolarité, depuis son propre compte."
+  },
+  "disputes": {
+    "tab": "Litiges",
+    "title": "Paiements par carte contestés",
+    "lead": "Quand un payeur demande à sa banque de récupérer un paiement par carte, la banque reprend aussitôt l'argent à votre école. Il est retiré de vos comptes jusqu'à ce que ce soit réglé. Vous répondez au litige dans votre tableau de bord Stripe.",
+    "loadFailed": "Impossible de charger les litiges",
+    "none": "Aucun litige",
+    "noneDesc": "Si un payeur conteste un paiement par carte auprès de sa banque, il apparaît ici avec le motif.",
+    "someone": "Quelqu'un",
+    "kind": {
+      "tuition": "Frais de scolarité",
+      "admission_payment": "Paiement pour terminer une admission",
+      "application_fee": "Frais de candidature",
+      "donation": "Don"
+    },
+    "state": {
+      "answer": "Attend votre réponse",
+      "waiting": "À la banque",
+      "question": "La banque a une question",
+      "won": "Gagné",
+      "lost": "Perdu",
+      "closed": "Clos"
+    },
+    "reasonLabel": "Motif :",
+    "moneyOut": "L'argent est retiré de vos comptes.",
+    "moneyIn": "L'argent est dans vos comptes.",
+    "respondBy": "Répondez dans Stripe avant le {{date}}.",
+    "reference": "Référence dans Stripe : {{reference}}",
+    "suspended": "Suspendu",
+    "suspend": "Suspendre l'élève",
+    "lift": "Lever la suspension",
+    "suspendTitle": "Suspendre {{name}} ?",
+    "suspendDesc": "Cette personne ne pourra plus ouvrir votre école jusqu'à ce que vous leviez la suspension. Son travail et ses dossiers sont conservés, et ses autres écoles ne sont pas concernées.",
+    "noteLabel": "Note pour votre école (facultatif)",
+    "noteHint": "Cette note est réservée aux administrateurs de l'école. L'élève est invité à contacter l'école.",
+    "suspendConfirm": "Suspendre",
+    "done": "{{name}} est suspendu",
+    "lifted": "{{name}} peut de nouveau utiliser votre école",
+    "failed": "Cela n'a pas marché. Réessayez dans un instant.",
+    "reason": {
+      "bank_cannot_process": "La banque n'a pas pu traiter le paiement",
+      "check_returned": "Le chèque a été retourné",
+      "credit_not_processed": "La personne dit qu'un remboursement promis n'est jamais arrivé",
+      "customer_initiated": "Le titulaire de la carte a demandé à sa banque de récupérer l'argent",
+      "debit_not_authorized": "Le titulaire de la carte dit ne pas avoir autorisé le paiement",
+      "duplicate": "La personne dit avoir été débitée deux fois",
+      "fraudulent": "Le titulaire de la carte dit que le paiement est une fraude (il ne l'a pas fait)",
+      "general": "Aucun motif précis n'a été donné",
+      "incorrect_account_details": "Les coordonnées du compte étaient fausses",
+      "insufficient_funds": "Il n'y avait pas assez d'argent sur le compte",
+      "noncompliant": "La banque dit que le paiement n'a pas respecté les règles du réseau de la carte",
+      "product_not_received": "La personne dit ne pas avoir reçu ce qu'elle a payé",
+      "product_unacceptable": "La personne dit que ce qu'elle a payé ne correspondait pas à la description",
+      "subscription_canceled": "La personne dit avoir déjà annulé",
+      "unrecognized": "Le titulaire de la carte ne reconnaît pas le paiement"
+    }
   }
 }

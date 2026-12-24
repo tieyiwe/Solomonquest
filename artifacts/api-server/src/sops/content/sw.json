@@ -1119,6 +1119,30 @@
         { "q": "Mfadhili ameacha kusaidia.", "a": "Gusa Maliza ufadhili. Atapoteza ruhusa aliyopewa, malipo yaliyofanywa yatabaki, na hakuna anayetumiwa barua pepe: mjulishe mwanafunzi mwenyewe na mkubaliane jinsi ya kulipa kilichobaki." }
       ]
     },
+    "admin-payment-disputes": {
+      "title": "Shughulikia malipo ya kadi yaliyopingwa",
+      "summary": "Ona kwa nini benki ya mlipaji ilichukua tena malipo ya kadi, jibu kwenye Stripe, na umsimamishe mwanafunzi ikihitajika.",
+      "before": [
+        "Unaweza kuingia kwenye dashibodi ya Stripe ya shule yako.",
+        "Una ushahidi tayari: maombi, mahudhurio, ujumbe au risiti."
+      ],
+      "steps": [
+        { "action": "Fungua kichupo cha Mapingamizi. Kila pingamizi linaonyesha aliyelipa, kiasi, sababu na tarehe ya mwisho ya kujibu.", "where": "Uhasibu > Mapingamizi" },
+        { "action": "Hakikisha malipo yametoka kwenye salio la mwanafunzi. Pesa hutoka kwenye hesabu zenu zenyewe, na ada inadaiwa tena." },
+        { "action": "Zungumza na mtu huyo. Mapingamizi mengi hutoka kwa mwenye kadi asiyetambua jina kwenye taarifa yake ya benki." },
+        { "action": "Kwenye dashibodi yenu ya Stripe, tafuta pingamizi kwa kumbukumbu yake na utume ushahidi, au ulikubali.", "warning": "Msipojibu kabla ya tarehe iliyoonyeshwa, shule inashindwa pingamizi." },
+        { "action": "Ikihitajika, gusa Msimamishe mwanafunzi, andika dokezo na uthibitishe. Gusa Ondoa usimamisho suala likitatuliwa.", "tip": "Ni shule yenu tu inayofungwa kwake. Kazi zake, kumbukumbu zake na shule zake nyingine haziguswi." }
+      ],
+      "done": [
+        "Pingamizi linaonyesha Mmeshinda au Mmeshindwa.",
+        "Hakuna anayebaki amesimamishwa kwa pingamizi lililokwisha."
+      ],
+      "problems": [
+        { "q": "Tumeshinda. Je, nirekodi malipo tena?", "a": "Hapana. Pesa zinarudi kwenye hesabu zenu zenyewe. Ondoa usimamisho kama uliuweka." },
+        { "q": "Benki ina swali tu.", "a": "Hakuna pesa zilizochukuliwa. Jibu kwenye Stripe ili lisiwe pingamizi." },
+        { "q": "Mapingamizi hayaonekani hapa, lakini Stripe ina moja.", "a": "Wasiliana na msaada wa SolomonQuest: huenda matukio ya mapingamizi hayajawashwa kwa malipo." }
+      ]
+    },
     "admin-donations": {
       "title": "Pokea michango na uwashukuru wachangiaji",
       "summary": "Onyesha fomu ya mchango kwenye ukurasa wa shule yako, thibitisha michango inayofika na uache barua pepe za shukrani zitumwe.",
@@ -1138,6 +1162,135 @@
       "problems": [
         { "q": "Niliweka mchango usio sahihi kuwa umepokelewa.", "a": "Gusa Tendua. Unaondoka kwenye mapato na kusubiri tena. Mchangiaji tayari ameshukuriwa, kwa hiyo mwandikie ikihitajika." },
         { "q": "Mchangiaji aliyelipa kwa kadi anataka pesa zake.", "a": "Rudisha malipo ndani ya Stripe. Mchango utaonyeshwa umerudishwa na kuondoka kwenye mapato yako." }
+      ]
+    },
+    "super-approve-school": {
+      "title": "Idhinisha shule mpya",
+      "summary": "Hakiki anayeomba, thibitisha barua pepe yake, kisha unda shule.",
+      "before": [
+        "Unaweza kumfikia mwombaji kwa barua pepe au simu."
+      ],
+      "steps": [
+        { "action": "Fungua ombi. Soma anayeomba, mawasiliano yake, sababu na lengo lake.", "where": "Msimamizi wa jukwaa > Maombi ya shule" },
+        { "action": "Hakikisha barua pepe inaonyeshwa kuwa imethibitishwa. Kama sivyo, gusa Tuma msimbo na usubiri aiingize.", "warning": "Usiidhinishe kwa jina pekee. Wasiliana na mtu huyo kama kuna jambo lisilo la kawaida." },
+        { "action": "Gusa Idhinisha, hakiki jina la shule na uguse Idhinisha na uunde shule. Mwombaji anakuwa mmiliki wake." },
+        { "action": "Mwandikie mmiliki mpya: hatua zake za kwanza ziko kwenye Taratibu (SOP), katika orodha ya kuanza.", "tip": "Shule hupata slaidi yake kwenye ukurasa wa mwanzo mara tu inapoundwa." }
+      ],
+      "done": [
+        "Shule iko kwenye orodha ya Shule.",
+        "Mmiliki ameingia kwenye akaunti."
+      ],
+      "problems": [
+        { "q": "Ombi si la kweli, au limerudiwa.", "a": "Gusa Kataa na utoe sababu." },
+        { "q": "Mmiliki wa zamani hajawahi kuthibitisha barua pepe yake.", "a": "Chini ya Shule, gusa Tuma msimbo kwa kila mmiliki ambaye hajathibitisha." }
+      ]
+    },
+    "super-assist-school": {
+      "title": "Saidia shule ukiwa mbali",
+      "summary": "Ingia kwenye shule, tatua tatizo na uache kumbukumbu iliyo wazi.",
+      "before": [
+        "Shule inajua kuwa utaingia."
+      ],
+      "steps": [
+        { "action": "Tafuta shule kwa jina lake au la mmiliki wake na uguse Saidia shule hii.", "where": "Msimamizi wa jukwaa > Msaada kwa shule" },
+        { "action": "Soma ujumbe, kisha uguse Anza kusaidia. Una menyu ya msimamizi wake na uwezo wa mmiliki.", "warning": "Kila badiliko ni la kweli na linatokea mara moja." },
+        { "action": "Kabla ya kubadilisha chochote, gusa picha za duara kwenye upau uone nani yuko mtandaoni na kilichobadilika au kushindikana hivi karibuni." },
+        { "action": "Fanya badiliko, lihakiki kwenye ukurasa, kisha utoke kupitia upau.", "tip": "Wasimamizi wa shule huona kuwa msaada umekamilika. Pia huisha wenyewe baada ya saa 2." }
+      ],
+      "done": [
+        "Shule inathibitisha kuwa tatizo limetatuliwa.",
+        "Upau umeondoka kwenye skrini yako."
+      ],
+      "problems": [
+        { "q": "Nataka kutazama tu.", "a": "Kwenye Vitendo za shule hiyo, ifungue kwa kusoma tu." },
+        { "q": "Siwezi kuingia kwenye shule iliyohifadhiwa.", "a": "Irejeshe kwanza, chini ya Hifadhi." }
+      ]
+    },
+    "super-giving": {
+      "title": "Weka ufadhili na michango kwa shule",
+      "summary": "Tafuta Ufadhili ndani ya shule, washa vipengele na uone wageni wanachoona.",
+      "before": [
+        "Shule inakubali kupokea wafadhili au michango.",
+        "Programu zake zina bei."
+      ],
+      "steps": [
+        { "action": "Ufadhili ni wa kila shule, kwa hiyo hauko kwenye dashibodi yako. Ingia kwanza kwenye shule kwa Saidia shule hii.", "where": "Msimamizi wa jukwaa > Msaada kwa shule" },
+        { "action": "Fungua Ufadhili, kisha Mipangilio. Washa Ruhusu ufadhili, Ruhusu michango au vyote viwili, na uhifadhi.", "where": "Ufadhili > Mipangilio", "tip": "Vyote viwili vimezimwa kwa kila shule hadi mtu avifungue." },
+        { "action": "Fungua ukurasa wa umma wa shule kwenye dirisha la faragha. Hakikisha wageni wanaweza kumwombea mtu mwingine au kuchangia." },
+        { "action": "Mwonyeshe msimamizi orodha mbili ambako wanafunzi wanaofadhiliwa na michango hufika.", "where": "Ufadhili > Ufadhili wa wanafunzi, Ufadhili > Michango" },
+        { "action": "Mwelekeze msimamizi kwenye taratibu mbili hapa chini, kisha utoke kupitia upau." }
+      ],
+      "done": [
+        "Ukurasa wa umma unaonyesha ulivyowasha.",
+        "Msimamizi anajua ufadhili na michango hufika wapi."
+      ],
+      "problems": [
+        { "q": "Hakuna Ufadhili kwenye menyu.", "a": "Tovuti bado iko kwenye toleo la zamani. Tazama jinsi ya kuweka sasisho hewani." },
+        { "q": "Wachangiaji hawawezi kulipa kwa kadi.", "a": "Shule bado haijaunganisha Stripe. Kwa sasa Zelle, au njia nyingine iliyoelezwa kwenye mipangilio, inafanya kazi." }
+      ]
+    },
+    "super-deletion-requests": {
+      "title": "Amua ombi la kufuta shule",
+      "summary": "Hakiki ombi, hifadhi shule, na uirejeshe kama lilikuwa kosa.",
+      "before": [
+        "Umezungumza na mmiliki wa shule."
+      ],
+      "steps": [
+        { "action": "Soma aliyeomba, lini na kwa nini.", "where": "Msimamizi wa jukwaa > Maombi ya kufuta" },
+        { "action": "Gusa Kataa ili kubaki na shule, au Idhinisha kukubali ombi. Hakuna kinachofutwa bado." },
+        { "action": "Kwenye ombi lililoidhinishwa, gusa Tekeleza ufutaji na uthibitishe. Shule inafungwa na kuhamia Hifadhi.", "warning": "Wanafunzi, walimu na wazazi hupoteza ufikiaji mara moja. Hakikisha wamearifiwa na kumbukumbu zimehamishwa." },
+        { "action": "Hifadhi inaonyesha Siku zilizobaki. Gusa Rejesha ndani ya siku 30 kurudisha shule.", "where": "Msimamizi wa jukwaa > Hifadhi", "warning": "Baada ya siku 30 shule hufutwa kabisa." }
+      ],
+      "done": [
+        "Ombi halisubiri tena jibu.",
+        "Mmiliki anajua tarehe ya mwisho ya kuirejesha."
+      ],
+      "problems": [
+        { "q": "Mmiliki amebadilisha mawazo.", "a": "Kabla ya kufuta, gusa Kataa. Baada yake, gusa Rejesha kwenye Hifadhi." },
+        { "q": "Shule bado inadaiwa marejesho ya pesa.", "a": "Yamalize kwanza: kufuta shule kabisa hufuta pia hesabu zake." }
+      ]
+    },
+    "super-platform-team": {
+      "title": "Mpe mtu jukumu la msimamizi wa jukwaa",
+      "summary": "Alika msaidizi anayeona sehemu za dashibodi unazoruhusu tu.",
+      "before": [
+        "Unajua hasa mtu huyu anahitaji kufanya nini."
+      ],
+      "steps": [
+        { "action": "Gusa Alika msimamizi na uingize barua pepe na jina lake.", "where": "Msimamizi wa jukwaa > Timu ya jukwaa" },
+        { "action": "Chagua ruhusa anazohitaji tu, kisha uguse Tuma mwaliko.", "warning": "Wasimamizi hawa hufanya kazi kwenye shule zote. Anza na ruhusa chache zaidi." },
+        { "action": "Akishaingia, hakikisha naye kuwa anaona sehemu sahihi." },
+        { "action": "Gusa Ruhusa kubadilisha anachoweza kufanya, Simamisha kumsimamisha kwa muda, au Ondoa akiondoka.", "tip": "Kila anachofanya kiko kwenye Kumbukumbu za ukaguzi." }
+      ],
+      "done": [
+        "Mtu huyo anaona ulichoruhusu tu."
+      ],
+      "problems": [
+        { "q": "Barua pepe ya mwaliko haikufika.", "a": "Nakili kiungo kwenye ukurasa huohuo na umtumie wewe mwenyewe." }
+      ]
+    },
+    "super-release-update": {
+      "title": "Weka sasisho la jukwaa hewani",
+      "summary": "Endesha faili za hifadhidata, jenga, chapisha upya na uhakiki toleo.",
+      "before": [
+        "Una orodha ya faili za SQL za sasisho hili, kwa mpangilio.",
+        "Ni wakati tulivu: hakuna darasa la moja kwa moja wala jaribio la muda."
+      ],
+      "steps": [
+        { "action": "Fungua kila faili ya SQL kwa mpangilio uliotolewa, ibandike na uiendeshe. Dirisha likionya kuhusu Row Level Security, chagua kuendesha na kuiwasha.", "where": "Supabase > SQL Editor", "warning": "Usiendeshe tena faili za zamani isipokuwa orodha ya sasisho inasema hivyo." },
+        { "action": "Endesha verify-migrations.sql. Kila mstari lazima useme true.", "where": "Supabase > SQL Editor" },
+        { "action": "Endesha amri ulizopewa za sasisho hili, moja baada ya nyingine, na usubiri ujenzi umalizike bila makosa.", "where": "Replit > Shell" },
+        { "action": "Chagua Redeploy na usubiri hadi iseme kuwa iko hewani.", "where": "Replit > Deploy" },
+        { "action": "Fungua tovuti kwenye simu na kompyuta. Ingia, fungua shule na kozi moja." },
+        { "action": "Kwenye dashibodi, ukiwa kwenye kompyuta, hakiki toleo na tarehe ya ujenzi chini ya jina la dashibodi.", "where": "Msimamizi wa jukwaa", "tip": "Waambie shule zako kilichobadilika." }
+      ],
+      "done": [
+        "Kila mstari wa uhakiki unasema true.",
+        "Toleo kwenye dashibodi ni jipya."
+      ],
+      "problems": [
+        { "q": "Mstari wa uhakiki unasema false.", "a": "Endesha faili iliyotajwa kwenye mstari huo, kisha uhakiki tena. Usichapishe kabla haujasema true." },
+        { "q": "Ujenzi unasimama kwa kosa.", "a": "Usichapishe. Tovuti iliyopo inaendelea kufanya kazi: tuma kosa hilo kwa msaada." }
       ]
     }
   }

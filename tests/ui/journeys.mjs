@@ -2423,6 +2423,60 @@ export async function journeys(env) {
     } finally { stripeOff(); }
   });
 
+  await jcheck("disputed card payments: the reason, suspending the student, what they see, and letting them back in (phone, every language)", async () => {
+    const dispute = (ref, extra = {}) => { const d = { kind: "tuition", student: u("sA1"), name: "Sam QX_A_One", reason: "fraudulent", status: "needs_response", taken: true, closed: false, ...extra };
+      sql(`insert into payment_disputes (school_id, stripe_dispute_id, stripe_payment_intent_id, kind, student_id, person_name, amount_cents, currency, reason, status, money_taken, respond_by, opened_at, closed_at) values ('${u("sA")}', '${ref}', 'pi_${ref}', '${d.kind}', ${d.student ? `'${d.student}'` : "null"}, '${d.name}', 1234500, 'usd', '${d.reason}', '${d.status}', ${d.taken}, now() + interval '7 days', now(), ${d.closed ? "now()" : "null"})`); };
+    try {
+      await activate("adminA", "sA");
+      dispute("dp_1QxLongStripeReference0001AbCdEfGh"); dispute("dp_2", { reason: "credit_not_processed", status: "won", taken: false, closed: true });
+      dispute("dp_3", { kind: "donation", student: null, name: "A Donor With A Remarkably Long Family Name-Hyphenated", reason: "general", status: "warning_needs_response", taken: false });
+      for (const [dev, lang] of [["iPhone SE", "en"], ["iPhone SE", "fr"], ["iPhone SE", "sw"], ["iPhone SE", "pt"], ["iPhone SE", "es"], ["Desktop", "en"]]) {
+        const { c, page, failed } = await open("adminA", "/dashboard/admin/accounting?tab=disputes", { dev, lang });
+        await page.getByTestId("dispute").first().waitFor({ timeout: 15000 }).catch(async () => { await shot(page, "disputes-none"); throw new Error(`${lang}: no disputes: ${failed.join(", ")}`); }); await settle(page, 500);
+        expect((await page.getByTestId("dispute").count()) === 3 && (await page.getByTestId("dispute-suspend").count()) === 1, `${lang}: three disputes, one to suspend`);
+        const text = await page.getByTestId("disputes").innerText();
+        expect(!/\{\{|disputes\.|fraudulent|needs_response|credit_not/.test(text), `${lang}: raw text: ${text.slice(0, 400)}`);
+        await auditPage(page, c, `disputes (${dev}, ${lang})`, { phone: isPhone(dev) });
+        const out = await outOfBox(page); expect(!out.length, `${lang}: out of its box: ${out.join(" | ")}`);
+        await page.screenshot({ path: path.join(SHOTS, `disputes-${dev === "Desktop" ? "desktop" : lang}.png`), fullPage: true });
+        await tap(page.getByTestId("dispute-suspend"), "Suspend"); await page.getByTestId("dispute-suspend-confirm").waitFor(); await settle(page, 400);
+        await auditPage(page, c, `suspend dialog (${dev}, ${lang})`, { phone: isPhone(dev) });
+        expect(!failed.length, `${lang}: ${failed.join(", ")}`);
+        await c.close();
+      }
+      const a = await open("adminA", "/dashboard/admin/accounting?tab=disputes");
+      await tap(a.page.getByTestId("dispute-suspend"), "Suspend");
+      await a.page.locator("#suspend-note").fill("QX_A_ private note");
+      await tap(a.page.getByTestId("dispute-suspend-confirm"), "Confirm");
+      await a.page.getByTestId("dispute-lift").first().waitFor({ timeout: 10000 });
+      expect(sql(`select note from school_member_suspensions where user_id='${u("sA1")}' and school_id='${u("sA")}'`).trim() === "QX_A_ private note", "the note is kept");
+      // The student, whose only school this is: out, told why in their language, not the school's private note.
+      for (const [lang, says] of [["en", /Your access to this school has been suspended/], ["fr", /Votre accès à cette école a été suspendu/]]) {
+        const s = await open(null, null, { lang }); await signInScript(s.c, "sA1"); const page = await newPage(s.c);
+        await page.goto(BASE + "/dashboard/student", { waitUntil: "load" });
+        await page.waitForFunction(() => location.pathname.startsWith("/auth/login"), null, { timeout: 20000 }).catch(() => {}); await settle(page, 800);
+        const text = await page.locator("body").innerText();
+        expect(says.test(text) && !/private note/.test(text), `${lang}: ${await page.evaluate(() => location.pathname)}: ${text.slice(0, 300)}`);
+        s.c.__problems.length = 0; await s.c.close();
+      }
+      // With a second school: moved there and told, not signed out.
+      sql(`insert into school_memberships (user_id, school_id, role) values ('${u("sA1")}', '${u("sB")}', 'student') on conflict do nothing`);
+      const m = await open("sA1", "/dashboard/student"); await settle(m.page, 2500);
+      expect((await m.page.evaluate(() => location.pathname)).startsWith("/dashboard/student") && sql(`select school_id from profiles where id='${u("sA1")}'`).trim() === u("sB"), "not moved to the other school: " + (await m.page.evaluate(() => location.pathname)));
+      m.c.__problems.length = 0; await m.c.close();
+      // Users shows it, and lets them back in.
+      await a.page.goto(BASE + "/dashboard/admin/users?role=student", { waitUntil: "load" });
+      const badge = a.page.locator('[data-testid="suspended-here"]:visible'); await badge.first().waitFor({ timeout: 15000 });
+      expect((await badge.count()) === 1, "one person is marked"); await auditPage(a.page, a.c, "users with a suspended student", { phone: true });
+      await tap(a.page.locator("li", { has: badge }).locator('button[aria-haspopup="menu"]').last(), "row menu"); await tap(a.page.getByTestId("row-lift-suspension"), "Lift");
+      await badge.first().waitFor({ state: "detached", timeout: 10000 });
+      expect(sql(`select count(*) from school_member_suspensions`).trim() === "0", "lifted");
+      await a.c.close();
+    } finally {
+      sql(`delete from school_member_suspensions; delete from payment_disputes; delete from school_memberships where user_id='${u("sA1")}' and school_id='${u("sB")}'; update profiles set school_id='${u("sA")}', role='student' where id='${u("sA1")}'`);
+    }
+  });
+
   await jcheck("admission payments: refunds to send, the pages in every language, and who may not", async () => {
     await stripeOn();
     try {

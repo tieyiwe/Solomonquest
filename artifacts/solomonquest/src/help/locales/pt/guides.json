@@ -2869,5 +2869,21 @@
   "refundable": "reembolsável",
   "pay with application": "pagar com a inscrição",
   "approve and pay": "aprovar e pagar",
-  "admission payment": "pagamento de admissão"
+  "admission payment": "pagamento de admissão",
+  "Handle a disputed card payment": "Tratar um pagamento com cartão contestado",
+  "See why a payer's bank took a card payment back, answer it in Stripe, and suspend the student if you need to.": "Veja por que o banco de um pagador tomou de volta um pagamento com cartão, responda no Stripe e suspenda o aluno se for preciso.",
+  "See the reason": "Veja o motivo",
+  "Answer in Stripe": "Responda no Stripe",
+  "Suspend if you need to": "Suspenda se for preciso",
+  "Sidebar → Accounting → Disputes": "Barra lateral → Contabilidade → Contestações",
+  "dispute": "contestação",
+  "chargeback": "estorno",
+  "suspend a student": "suspender um aluno",
+  "Open the Disputes tab. Each dispute shows who paid, the amount, the reason and the date to answer by.": "Abra a aba Contestações. Cada contestação mostra quem pagou, o valor, o motivo e a data-limite para responder.",
+  "In your Stripe dashboard, find the dispute by its reference and send your proof, or accept it.": "No painel do Stripe, encontre a contestação pela referência e envie as suas provas, ou aceite-a.",
+  "If you need to, tap Suspend the student, add a note and confirm. Tap Lift the suspension when it's settled.": "Se for preciso, toque em Suspender o aluno, escreva uma nota e confirme. Toque em Levantar a suspensão quando estiver resolvido.",
+  "We won. Do I have to record the payment again?": "Ganhámos. Preciso registrar o pagamento outra vez?",
+  "No. The money goes back on your books by itself. Lift the suspension if you made one.": "Não. O dinheiro volta às suas contas sozinho. Levante a suspensão, se tiver feito uma.",
+  "The bank only has a question.": "O banco só tem uma pergunta.",
+  "No money was taken. Answer in Stripe so it doesn't become a dispute.": "Nenhum dinheiro foi retirado. Responda no Stripe para que não se torne uma contestação."
 }

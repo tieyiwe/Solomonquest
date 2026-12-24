@@ -2869,5 +2869,21 @@
   "refundable": "reembolsable",
   "pay with application": "pagar con la solicitud",
   "approve and pay": "aprobar y pagar",
-  "admission payment": "pago de admisión"
+  "admission payment": "pago de admisión",
+  "Handle a disputed card payment": "Gestionar un pago con tarjeta disputado",
+  "See why a payer's bank took a card payment back, answer it in Stripe, and suspend the student if you need to.": "Ve por qué el banco de un pagador retiró un pago con tarjeta, responde en Stripe y suspende al estudiante si hace falta.",
+  "See the reason": "Ve el motivo",
+  "Answer in Stripe": "Responde en Stripe",
+  "Suspend if you need to": "Suspende si hace falta",
+  "Sidebar → Accounting → Disputes": "Barra lateral → Contabilidad → Disputas",
+  "dispute": "disputa",
+  "chargeback": "contracargo",
+  "suspend a student": "suspender a un estudiante",
+  "Open the Disputes tab. Each dispute shows who paid, the amount, the reason and the date to answer by.": "Abre la pestaña Disputas. Cada disputa muestra quién pagó, el importe, el motivo y la fecha límite para responder.",
+  "In your Stripe dashboard, find the dispute by its reference and send your proof, or accept it.": "En tu panel de Stripe, busca la disputa por su referencia y envía tus pruebas, o acéptala.",
+  "If you need to, tap Suspend the student, add a note and confirm. Tap Lift the suspension when it's settled.": "Si hace falta, toca Suspender al estudiante, añade una nota y confirma. Toca Levantar la suspensión cuando se resuelva.",
+  "We won. Do I have to record the payment again?": "Ganamos. ¿Tengo que registrar el pago otra vez?",
+  "No. The money goes back on your books by itself. Lift the suspension if you made one.": "No. El dinero vuelve solo a tus cuentas. Levanta la suspensión si hiciste una.",
+  "The bank only has a question.": "El banco solo tiene una pregunta.",
+  "No money was taken. Answer in Stripe so it doesn't become a dispute.": "No se retiró dinero. Responde en Stripe para que no se convierta en una disputa."
 }

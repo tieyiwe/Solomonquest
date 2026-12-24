@@ -179,10 +179,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // signed in, so a teacher or owner of two schools was locked out of the
   // open one as well, with no way to reach the school switcher.
   const profileErrorCode = (profileError as { data?: { code?: string } } | null | undefined)?.data?.code;
+  // member_suspended: this school has closed THIS person out (a disputed
+  // payment, say). The same way on: another school of theirs, if there is one.
+  const closedOut = profileErrorCode === "member_suspended";
   const profileErrorMessage = (profileError as { message?: string } | null | undefined)?.message;
   const schoolClosed =
     !!session && !profile &&
-    (profileErrorCode === "school_suspended" || (!profileErrorCode && !!profileErrorMessage && /school has been suspended/i.test(profileErrorMessage)));
+    (closedOut || profileErrorCode === "school_suspended" || (!profileErrorCode && !!profileErrorMessage && /school has been suspended/i.test(profileErrorMessage)));
   const [rescue, setRescue] = useState<"idle" | "trying" | "none">("idle");
   const sessionUserId = session?.user?.id ?? null;
   useEffect(() => {
@@ -221,6 +224,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!message || !/suspended/i.test(message)) return null;
     // Their school is closed: only once we know they have no open school to work in.
     if (schoolClosed && rescue !== "none") return null;
+    if (closedOut) return t("schools.switcher.memberSuspended");
     return message;
   })();
 

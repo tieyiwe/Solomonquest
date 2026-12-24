@@ -20,6 +20,7 @@
     "followedNoName": "Shule ilibadilishwa kwenye kichupo kingine au kifaa kingine. Ukurasa huu sasa unaonyesha shule unayofanyia kazi.",
     "belongsTo": "Ukurasa huu ni wa {{school}}. Unafanya kazi katika {{current}}.",
     "switchHere": "Hamia {{school}}",
+    "memberSuspended": "Ufikiaji wako wa shule hii umesimamishwa. Wasiliana na shule ili kulitatua.",
     "movedFromClosed": "{{closed}} haipatikani kwa sasa, kwa hiyo unafanya kazi katika {{school}}.",
     "movedFromClosedNoName": "Shule uliyokuwa ukifanyia kazi haipatikani kwa sasa, kwa hiyo unafanya kazi katika {{school}}."
   },

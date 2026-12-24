@@ -15,14 +15,14 @@ import { t } from "@/i18n";
  * rosters and the gradebook): opens the 1:1 conversation with them, or
  * starts it, and lands in it (/chat?channel=<id>).
  *
- * Shown to admins and teachers only, never on their own row, never for a
+ * Shown to admins, teachers and super admins (who can write to anyone) only, never on their own row, never for a
  * suspended account, never in a read-only "View school" tab. The API decides
  * (POST /chat/channels, type "direct"): the person must be a current member
  * of the school the caller is working in, and the school's chat switch must
  * be on; a refusal says why.
  */
 
-const MESSAGING_ROLES = new Set(["admin", "teacher"]);
+const MESSAGING_ROLES = new Set(["admin", "teacher", "super_admin"]);
 
 export interface MessageTarget {
   id: string;
@@ -47,6 +47,7 @@ function refusalText(err: unknown): string {
     const code = (err.body as { code?: string } | undefined)?.code;
     if (code === "suspended") return t("people.messageSuspended");
     if (code === "not_in_school" || code === "no_school") return t("people.messageNotInSchool");
+    if (code === "chat_unavailable") return t("people.messageNoChat");
     if (code === "self") return t("people.messageSelf");
     if (code === "view_only") return err.message;
     if (err.status === 403) return t("people.messageChatOff");
@@ -130,13 +131,14 @@ export function MessagePersonButton({
 }
 
 /** The same action as an item of a row's "⋯" menu. */
-export function MessagePersonMenuItem({ target }: { target: MessageTarget }) {
+export function MessagePersonMenuItem({ target, label }: { target: MessageTarget; label?: string }) {
   const allowed = useCanMessage(target);
   const { open } = useMessagePerson();
   if (!allowed) return null;
+  const text = label ?? t("people.message");
   return (
     <DropdownMenuItem onSelect={() => void open(target)} className="gap-2" data-testid="row-message-person">
-      <MessageCircle className="h-4 w-4 text-muted-foreground" /> {t("people.message")}
+      <MessageCircle className="h-4 w-4 text-muted-foreground" /> {text}
     </DropdownMenuItem>
   );
 }

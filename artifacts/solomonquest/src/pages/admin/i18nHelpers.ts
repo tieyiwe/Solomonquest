@@ -37,6 +37,8 @@ const AUDIT_ACTIONS = new Set([
   "logout",
   "user_deleted",
   "user_removed_from_school",
+  "user_suspended_in_school",
+  "user_suspension_lifted",
   "user_school_switched",
   "program_deleted",
   "program_restored",

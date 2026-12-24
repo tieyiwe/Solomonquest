@@ -43,5 +43,6 @@
   "studentsTotal_other": "{{count}} students total",
   "teacherDetails": "Teacher Details",
   "teacherLoadFailed": "Failed to load teacher details",
-  "viewTranscript": "View Full Transcript"
+  "viewTranscript": "View Full Transcript",
+  "messageNoChat": "This person can't open chat: their school has it switched off, or they have no school. Write to them under Messages."
 }

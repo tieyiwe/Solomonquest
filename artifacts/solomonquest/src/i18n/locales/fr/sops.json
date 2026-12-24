@@ -34,9 +34,11 @@
     "teacher": "Enseignants",
     "staff": "Personnel",
     "all_staff": "Toute l'équipe",
-    "owner": "Propriétaire de l'école uniquement"
+    "owner": "Propriétaire de l'école uniquement",
+    "super_admin": "Super admin uniquement"
   },
   "categories": {
+    "platform": "Gestion de la plateforme",
     "setup": "Bien démarrer",
     "people": "Personnes et rôles",
     "admissions": "Admissions",

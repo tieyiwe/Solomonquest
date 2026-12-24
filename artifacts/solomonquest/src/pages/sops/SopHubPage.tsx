@@ -31,10 +31,10 @@ import { formatDate } from "@/i18n/format";
 
 // ─── Types (mirror api-server/src/sops/index.ts) ─────────────────────────────
 
-type Audience = "admin" | "teacher" | "staff" | "all_staff" | "owner";
-const AUDIENCES: Audience[] = ["admin", "teacher", "staff", "all_staff", "owner"];
+type Audience = "admin" | "teacher" | "staff" | "all_staff" | "owner" | "super_admin";
+const AUDIENCES: Audience[] = ["admin", "teacher", "staff", "all_staff", "owner", "super_admin"];
 const CATEGORY_ORDER = [
-  "setup", "people", "admissions", "finance", "academics", "teaching", "grading", "communication", "insights", "account", "security",
+  "platform", "setup", "people", "admissions", "finance", "academics", "teaching", "grading", "communication", "insights", "account", "security",
 ];
 
 interface SopSummary {
@@ -100,6 +100,7 @@ function AudienceBadge({ audience, className }: { audience: Audience; className?
     teacher: "border-primary/25 bg-primary/5 text-primary",
     staff: "border-border bg-muted/60 text-foreground/80",
     all_staff: "border-border bg-background text-muted-foreground",
+    super_admin: "border-primary/40 bg-primary/10 text-primary",
     owner: "border-gold/60 bg-gold/15 text-gold-ink",
   };
   return (
@@ -270,7 +271,7 @@ function Hub() {
         {isAdmin && (
           <div role="group" aria-label={t("sops.hub.audienceLabel")} className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-4" data-testid="sop-audience-filter">
             <span className="sq-label mr-1 text-muted-foreground">{t("sops.hub.audienceLabel")}</span>
-            {(["all", ...AUDIENCES.filter((a) => a !== "owner" || sops.some((x) => x.audience === "owner"))] as const).map((a) => {
+            {(["all", ...AUDIENCES.filter((a) => (a !== "owner" && a !== "super_admin") || sops.some((x) => x.audience === a))] as const).map((a) => {
               const active = aud === a;
               return (
                 <button

@@ -304,7 +304,8 @@
     "OVERVIEW": "RESUMEN",
     "MANAGEMENT": "GESTIÓN",
     "SYSTEM": "SISTEMA",
-    "ACCOUNT": "CUENTA"
+    "ACCOUNT": "CUENTA",
+    "COMMUNICATION": "Comunicación"
   },
   "featureNames": {
     "chat": "Chat",
@@ -742,5 +743,6 @@
       "reordered": "cambio de orden",
       "released": "publicación de notas"
     }
-  }
+  },
+  "messageOwner": "Escribir al propietario"
 }

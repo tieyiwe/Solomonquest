@@ -895,17 +895,17 @@
     },
     "payment_dispute_opened": {
       "title": "Pagamento contestado: {{amount}}",
-      "body": "{{name}} contestou junto do banco um pagamento com cartão de {{amount}}. Motivo: {{reason}}. O Stripe retirou o dinheiro, por isso está fora das suas contas por agora. Pode responder no Stripe. Em Contabilidade, em Contestações, também pode suspender o aluno até que se resolva.",
-      "body_by": "{{name}} contestou junto do banco um pagamento com cartão de {{amount}}. Motivo: {{reason}}. O Stripe retirou o dinheiro, por isso está fora das suas contas por agora. Responda no Stripe até {{date}}, ou a escola perde-o. Em Contabilidade, em Contestações, também pode suspender o aluno até que se resolva."
+      "body": "{{name}} contestou no banco um pagamento com cartão de {{amount}}. Motivo: {{reason}}. O Stripe retirou o dinheiro, por isso está fora das suas contas por agora. Você pode responder no Stripe. Em Contabilidade, em Contestações, você também pode suspender o aluno até que se resolva.",
+      "body_by": "{{name}} contestou no banco um pagamento com cartão de {{amount}}. Motivo: {{reason}}. O Stripe retirou o dinheiro, por isso está fora das suas contas por agora. Responda no Stripe até {{date}}, ou a escola perde-o. Em Contabilidade, em Contestações, você também pode suspender o aluno até que se resolva."
     },
     "payment_dispute_question": {
-      "title": "O banco pergunta por um pagamento: {{amount}}",
-      "body": "O banco de {{name}} está a perguntar por um pagamento com cartão de {{amount}}. Motivo: {{reason}}. Nenhum dinheiro foi retirado, mas pode tornar-se uma contestação.",
-      "body_by": "O banco de {{name}} está a perguntar por um pagamento com cartão de {{amount}}. Motivo: {{reason}}. Nenhum dinheiro foi retirado, mas pode tornar-se uma contestação. Responda no Stripe até {{date}}."
+      "title": "O banco pergunta sobre um pagamento: {{amount}}",
+      "body": "O banco de {{name}} está perguntando sobre um pagamento com cartão de {{amount}}. Motivo: {{reason}}. Nenhum dinheiro foi retirado, mas pode tornar-se uma contestação.",
+      "body_by": "O banco de {{name}} está perguntando sobre um pagamento com cartão de {{amount}}. Motivo: {{reason}}. Nenhum dinheiro foi retirado, mas pode tornar-se uma contestação. Responda no Stripe até {{date}}."
     },
     "payment_dispute_won": {
       "title": "Contestação ganha: {{amount}}",
-      "body": "A escola ganhou a contestação sobre o pagamento de {{amount}} de {{name}}. O dinheiro voltou às suas contas. Se suspendeu a pessoa por esse motivo, levante a suspensão em Contabilidade, em Contestações."
+      "body": "A escola ganhou a contestação sobre o pagamento de {{amount}} de {{name}}. O dinheiro voltou às suas contas. Se você suspendeu a pessoa por esse motivo, levante a suspensão em Contabilidade, em Contestações."
     },
     "payment_dispute_lost": {
       "title": "Contestação perdida: {{amount}}",

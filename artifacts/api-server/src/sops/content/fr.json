@@ -1119,6 +1119,30 @@
         { "q": "Le parrain cesse d'aider.", "a": "Touchez Mettre fin au parrainage. Le parrain perd l'accès donné, les paiements faits restent et personne ne reçoit d'e-mail : prévenez l'étudiant et convenez du paiement du reste." }
       ]
     },
+    "admin-payment-disputes": {
+      "title": "Traiter un paiement par carte contesté",
+      "summary": "Voyez pourquoi la banque d'un payeur a repris un paiement par carte, répondez dans Stripe et suspendez l'élève si nécessaire.",
+      "before": [
+        "Vous pouvez vous connecter au tableau de bord Stripe de votre école.",
+        "Vous avez vos preuves : la candidature, les présences, les messages ou les reçus."
+      ],
+      "steps": [
+        { "action": "Ouvrez l'onglet Litiges. Chaque litige indique qui a payé, le montant, le motif et la date limite de réponse.", "where": "Comptabilité > Litiges" },
+        { "action": "Vérifiez que le paiement est retiré du solde de l'élève. L'argent sort de vos comptes tout seul et les frais de scolarité sont de nouveau dus." },
+        { "action": "Parlez à la personne. Beaucoup de litiges viennent d'un titulaire qui ne reconnaît pas le nom sur son relevé." },
+        { "action": "Dans votre tableau de bord Stripe, trouvez le litige grâce à sa référence et envoyez vos preuves, ou acceptez-le.", "warning": "Sans réponse avant la date indiquée, l'école perd le litige." },
+        { "action": "Si nécessaire, touchez Suspendre l'élève, ajoutez une note et confirmez. Touchez Lever la suspension quand c'est réglé.", "tip": "Seule votre école lui est fermée. Son travail, ses dossiers et ses autres écoles ne sont pas touchés." }
+      ],
+      "done": [
+        "Le litige affiche Gagné ou Perdu.",
+        "Personne n'est encore suspendu pour un litige déjà réglé."
+      ],
+      "problems": [
+        { "q": "Nous avons gagné. Dois-je enregistrer de nouveau le paiement ?", "a": "Non. L'argent revient tout seul dans vos comptes. Levez la suspension si vous en avez fait une." },
+        { "q": "La banque pose seulement une question.", "a": "Aucun argent n'a été repris. Répondez dans Stripe pour que cela ne devienne pas un litige." },
+        { "q": "Les litiges n'apparaissent pas ici, mais Stripe en a un.", "a": "Contactez l'assistance SolomonQuest : les événements de litige ne sont peut-être pas encore activés pour les paiements." }
+      ]
+    },
     "admin-donations": {
       "title": "Recevoir des dons et remercier les donateurs",
       "summary": "Affichez un formulaire de don sur la page de votre école, confirmez les dons reçus et laissez partir les e-mails de remerciement.",
@@ -1138,6 +1162,135 @@
       "problems": [
         { "q": "J'ai marqué le mauvais don comme reçu.", "a": "Touchez Annuler. Il sort des revenus et repasse en attente. Le donateur a déjà été remercié : écrivez-lui si nécessaire." },
         { "q": "Un donateur qui a payé par carte veut être remboursé.", "a": "Remboursez le paiement dans Stripe. Le don apparaît alors comme remboursé et sort des revenus." }
+      ]
+    },
+    "super-approve-school": {
+      "title": "Approuver une nouvelle école",
+      "summary": "Vérifiez qui fait la demande, confirmez son e-mail, puis créez l'école.",
+      "before": [
+        "Vous pouvez joindre le demandeur par e-mail ou par téléphone."
+      ],
+      "steps": [
+        { "action": "Ouvrez la demande. Lisez qui la fait, ses coordonnées, sa raison et son objectif.", "where": "Admin plateforme > Demandes d'école" },
+        { "action": "Vérifiez que l'e-mail est indiqué comme vérifié. Sinon, touchez Envoyer le code et attendez que la personne le saisisse.", "warning": "N'approuvez jamais sur un simple nom. Contactez la personne si quelque chose vous semble étrange." },
+        { "action": "Touchez Approuver, vérifiez le nom de l'école et touchez Approuver et créer l'école. Le demandeur en devient propriétaire." },
+        { "action": "Écrivez au nouveau propriétaire : ses premières étapes sont dans les procédures (SOP), dans la liste de mise en route.", "tip": "L'école a sa propre diapositive sur la page d'accueil dès sa création." }
+      ],
+      "done": [
+        "L'école figure sous Écoles.",
+        "Le propriétaire s'est connecté."
+      ],
+      "problems": [
+        { "q": "La demande n'est pas sérieuse, ou fait doublon.", "a": "Touchez Refuser et indiquez la raison." },
+        { "q": "Un ancien propriétaire n'a jamais confirmé son e-mail.", "a": "Sous Écoles, touchez Envoyer un code à chaque propriétaire non vérifié." }
+      ]
+    },
+    "super-assist-school": {
+      "title": "Aider une école à distance",
+      "summary": "Entrez dans l'école, réglez le problème et laissez une trace claire.",
+      "before": [
+        "L'école sait que vous allez entrer."
+      ],
+      "steps": [
+        { "action": "Trouvez l'école par son nom ou celui de son propriétaire et touchez Assister cette école.", "where": "Admin plateforme > Assistance école" },
+        { "action": "Lisez le message, puis touchez Commencer l'assistance. Vous avez son menu d'administration et les pouvoirs du propriétaire.", "warning": "Chaque modification est réelle et immédiate." },
+        { "action": "Avant de modifier quoi que ce soit, touchez les photos rondes de la barre pour voir qui est en ligne et ce qui a changé ou échoué récemment." },
+        { "action": "Faites la modification, vérifiez-la sur la page, puis quittez avec la barre.", "tip": "Les admins de l'école voient alors que l'assistance est terminée. Elle s'arrête aussi toute seule après 2 heures." }
+      ],
+      "done": [
+        "L'école confirme que le problème est réglé.",
+        "La barre a disparu de votre écran."
+      ],
+      "problems": [
+        { "q": "Je veux seulement regarder.", "a": "Dans Actions, sur la ligne de l'école, ouvrez-la en lecture seule." },
+        { "q": "Je ne peux pas entrer dans une école archivée.", "a": "Restaurez-la d'abord, sous Archives." }
+      ]
+    },
+    "super-giving": {
+      "title": "Mettre en place parrainages et dons pour une école",
+      "summary": "Trouvez Soutien dans l'école, activez les fonctions et vérifiez ce que voient les visiteurs.",
+      "before": [
+        "L'école accepte de recevoir des parrains ou des dons.",
+        "Ses programmes ont un prix."
+      ],
+      "steps": [
+        { "action": "Le soutien appartient à chaque école : il n'est donc pas dans votre console. Entrez d'abord dans l'école avec Assister cette école.", "where": "Admin plateforme > Assistance école" },
+        { "action": "Ouvrez Soutien, puis Paramètres. Activez Autoriser les parrainages, Autoriser les dons ou les deux, et enregistrez.", "where": "Soutien > Paramètres", "tip": "Les deux sont désactivés dans chaque école jusqu'à ce que quelqu'un les active." },
+        { "action": "Ouvrez la page publique de l'école dans une fenêtre privée. Vérifiez que les visiteurs peuvent postuler pour quelqu'un d'autre ou faire un don." },
+        { "action": "Montrez à l'admin les deux listes où arrivent les élèves parrainés et les dons.", "where": "Soutien > Parrainages, Soutien > Dons" },
+        { "action": "Indiquez à l'admin les deux procédures ci-dessous, puis quittez avec la barre." }
+      ],
+      "done": [
+        "La page publique montre les options que vous avez activées.",
+        "L'admin sait où arrivent les parrainages et les dons."
+      ],
+      "problems": [
+        { "q": "Il n'y a pas de Soutien dans le menu.", "a": "Le site est encore sur une ancienne version. Voyez comment mettre une mise à jour en ligne." },
+        { "q": "Les donateurs ne peuvent pas payer par carte.", "a": "L'école n'a pas encore connecté Stripe. En attendant, Zelle ou un autre moyen décrit dans les paramètres fonctionne." }
+      ]
+    },
+    "super-deletion-requests": {
+      "title": "Décider d'une demande de suppression d'école",
+      "summary": "Examinez la demande, archivez l'école et restaurez-la si c'était une erreur.",
+      "before": [
+        "Vous avez parlé avec le propriétaire de l'école."
+      ],
+      "steps": [
+        { "action": "Lisez qui a demandé, quand et pourquoi.", "where": "Admin plateforme > Demandes de suppression" },
+        { "action": "Touchez Refuser pour garder l'école, ou Approuver pour accepter la demande. Rien n'est encore supprimé." },
+        { "action": "Sur une demande approuvée, touchez Exécuter la suppression et confirmez. L'école ferme et passe dans Archives.", "warning": "Élèves, enseignants et parents perdent aussitôt l'accès. Assurez-vous qu'ils sont prévenus et que les dossiers ont été exportés." },
+        { "action": "Dans Archives, vous voyez les Jours restants. Touchez Restaurer dans les 30 jours pour faire revenir l'école.", "where": "Admin plateforme > Archives", "warning": "Après 30 jours, l'école est supprimée définitivement." }
+      ],
+      "done": [
+        "La demande n'attend plus de réponse.",
+        "Le propriétaire connaît la date limite de restauration."
+      ],
+      "problems": [
+        { "q": "Le propriétaire a changé d'avis.", "a": "Avant la suppression, touchez Refuser. Après, touchez Restaurer dans Archives." },
+        { "q": "L'école doit encore des remboursements.", "a": "Réglez-les d'abord : supprimer définitivement une école supprime aussi ses comptes." }
+      ]
+    },
+    "super-platform-team": {
+      "title": "Donner à quelqu'un le rôle de superviseur de la plateforme",
+      "summary": "Invitez une aide qui ne voit que les parties de la console que vous autorisez.",
+      "before": [
+        "Vous savez exactement ce que cette personne doit faire."
+      ],
+      "steps": [
+        { "action": "Touchez Inviter un superviseur et saisissez son e-mail et son nom.", "where": "Admin plateforme > Équipe de la plateforme" },
+        { "action": "Cochez seulement les autorisations nécessaires, puis touchez Envoyer l'invitation.", "warning": "Les superviseurs agissent sur toutes les écoles. Commencez avec le moins d'autorisations possible." },
+        { "action": "Quand la personne s'est connectée, vérifiez avec elle qu'elle voit les bonnes sections." },
+        { "action": "Touchez Autorisations pour changer ce qu'elle peut faire, Suspendre pour une pause, ou Retirer quand elle part.", "tip": "Tout ce qu'elle fait figure dans : Journal d'audit." }
+      ],
+      "done": [
+        "La personne ne voit que ce que vous avez autorisé."
+      ],
+      "problems": [
+        { "q": "L'e-mail d'invitation n'est pas arrivé.", "a": "Copiez le lien sur la même page et envoyez-le vous-même." }
+      ]
+    },
+    "super-release-update": {
+      "title": "Mettre une mise à jour de la plateforme en ligne",
+      "summary": "Exécutez les fichiers de base de données, compilez, redéployez et vérifiez la version.",
+      "before": [
+        "Vous avez la liste des fichiers SQL de cette mise à jour, dans l'ordre.",
+        "Le moment est calme : ni cours en direct ni quiz chronométré."
+      ],
+      "steps": [
+        { "action": "Ouvrez chaque fichier SQL dans l'ordre donné, collez-le et exécutez-le. Si une fenêtre parle de Row Level Security, choisissez d'exécuter et d'activer.", "where": "Supabase > SQL Editor", "warning": "Ne relancez pas d'anciens fichiers, sauf si la liste de la mise à jour le demande." },
+        { "action": "Exécutez verify-migrations.sql. Chaque ligne doit indiquer true.", "where": "Supabase > SQL Editor" },
+        { "action": "Lancez les commandes fournies pour cette mise à jour, l'une après l'autre, et attendez que la compilation se termine sans erreur.", "where": "Replit > Shell" },
+        { "action": "Choisissez Redeploy et attendez que le déploiement soit annoncé en ligne.", "where": "Replit > Deploy" },
+        { "action": "Ouvrez le site sur votre téléphone et sur un ordinateur. Connectez-vous, ouvrez une école et un cours." },
+        { "action": "Dans la console, sur un ordinateur, vérifiez la version et la date de compilation sous le nom de la console.", "where": "Admin plateforme", "tip": "Dites à vos écoles ce qui a changé." }
+      ],
+      "done": [
+        "Chaque ligne de vérification indique true.",
+        "La version dans la console est la nouvelle."
+      ],
+      "problems": [
+        { "q": "Une ligne de vérification indique false.", "a": "Exécutez le fichier nommé sur cette ligne, puis vérifiez de nouveau. Ne redéployez pas avant d'avoir true." },
+        { "q": "La compilation s'arrête sur une erreur.", "a": "Ne redéployez pas. Le site en ligne continue de fonctionner : envoyez l'erreur à l'assistance." }
       ]
     }
   }

@@ -41,6 +41,8 @@ import {
   LayoutDashboard,
   LogOut,
   ArrowLeftRight,
+  BookOpenCheck,
+  MessageSquare,
   RefreshCw,
   CheckCircle,
   XCircle,
@@ -67,6 +69,8 @@ import {
 import { getLocale, hasKey, t } from "@/i18n";
 import { formatDate, formatDateTime, formatMoneyCents, formatNumber, formatTime } from "@/i18n/format";
 import { tRich } from "@/components/common/RichText";
+import { MessagePersonButton, MessagePersonMenuItem } from "@/components/chat/MessagePerson";
+import { NotificationBell } from "@/components/NotificationBell";
 import { SupportOwnershipDialog } from "@/components/ownership/SupportOwnershipDialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { getGetMeQueryKey } from "@workspace/api-client-react";
@@ -173,6 +177,7 @@ interface School {
   id: string;
   name: string;
   owner: string;
+  ownerId?: string | null;
   ownerEmail: string | null;
   /** The owner confirmed their sign-in email with a code (null: no owner). */
   ownerEmailVerified?: boolean | null;
@@ -1314,6 +1319,20 @@ export default function SuperAdminDashboard() {
               </div>
             );
           })}
+          {/* Writing to owners, admins and anyone else, and the procedures (super admins only). */}
+          {isSuper && (
+            <div className="flex md:block gap-1 md:mb-4">
+              <p className="hidden md:block text-[11px] text-sidebar-foreground/50 font-semibold uppercase tracking-wider px-4 py-2">{t("superAdmin.groups.COMMUNICATION")}</p>
+              {([["/chat", "chat", MessageSquare], ["/messages", "messages", Mail], ["/sops", "sops", BookOpenCheck]] as const).map(([href, key, Icon]) => (
+                <Link key={href} href={href}>
+                  <a data-testid={`console-${key}`} className="md:w-full shrink-0 whitespace-nowrap flex items-center gap-3 px-3 md:px-4 py-2 md:py-2.5 text-sm rounded-md md:rounded-none text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground transition-colors">
+                    <Icon size={16} />
+                    <span>{t(`nav.${key}`)}</span>
+                  </a>
+                </Link>
+              ))}
+            </div>
+          )}
         </nav>
         <div className="hidden md:block p-4 border-t border-sidebar-border space-y-1">
           {isSuper && !!user?.schoolId && (
@@ -1370,6 +1389,7 @@ export default function SuperAdminDashboard() {
           >
             <RefreshCw size={16} />
           </button>
+          {isSuper && <NotificationBell />}
           <ProfileMenu />
         </header>
 
@@ -1617,6 +1637,9 @@ export default function SuperAdminDashboard() {
                                     <LifeBuoy size={14} className="mr-2" />
                                     {t("superAdmin.assist.action")}
                                   </DropdownMenuItem>
+                                  )}
+                                  {isSuper && school.ownerId && (
+                                    <MessagePersonMenuItem target={{ id: school.ownerId, name: school.owner, role: "admin" }} label={t("superAdmin.messageOwner")} />
                                   )}
                                   {can("schools.view_inside") && (
                                   <DropdownMenuItem
@@ -1968,6 +1991,7 @@ export default function SuperAdminDashboard() {
                         <td className="px-4 py-3 text-muted-foreground">{formatDate(user.joined)}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2 flex-wrap">
+                            {isSuper && <MessagePersonButton target={{ id: user.id, name: user.name, role: user.role, isSuspended: user.suspended }} iconOnly />}
                             {/* Platform staff (super admins, supervisors) are managed by super admins only;
                                 supervisors are managed from Platform team. */}
                             {can("users.change_role") && user.role !== "platform_supervisor" && (isSuper || user.role !== "super_admin") && (

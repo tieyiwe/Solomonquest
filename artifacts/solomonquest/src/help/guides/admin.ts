@@ -356,6 +356,27 @@ export const adminGuides: Guide[] = [
     related: ["admin-admissions", "admin-giving", "admin-tuition-plans"],
   },
   {
+    slug: "admin-payment-disputes",
+    title: "Handle a disputed card payment",
+    summary: "See why a payer's bank took a card payment back, answer it in Stripe, and suspend the student if you need to.",
+    roles: AS,
+    category: "finance",
+    format: "steps",
+    path: "/dashboard/admin/accounting",
+    where: "Sidebar → Accounting → Disputes",
+    keywords: ["dispute", "chargeback", "suspend a student"],
+    steps: [
+      { title: "See the reason", text: "Open the Disputes tab. Each dispute shows who paid, the amount, the reason and the date to answer by." },
+      { title: "Answer in Stripe", text: "In your Stripe dashboard, find the dispute by its reference and send your proof, or accept it." },
+      { title: "Suspend if you need to", text: "If you need to, tap Suspend the student, add a note and confirm. Tap Lift the suspension when it's settled." },
+    ],
+    troubleshoot: [
+      { problem: "We won. Do I have to record the payment again?", fix: "No. The money goes back on your books by itself. Lift the suspension if you made one." },
+      { problem: "The bank only has a question.", fix: "No money was taken. Answer in Stripe so it doesn't become a dispute." },
+    ],
+    related: ["admin-accounting", "admin-admission-payments"],
+  },
+  {
     slug: "admin-application-form",
     title: "Customise your application form",
     summary: "Choose the questions applicants answer.",

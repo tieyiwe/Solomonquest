@@ -20,12 +20,12 @@ import path from "node:path";
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const DIR = path.join(root, "src/sops/content");
 const LANGS = ["pt", "fr", "es", "sw"];
-const AUDIENCES = new Set(["admin", "teacher", "staff", "all_staff", "owner"]);
-const CATEGORIES = new Set(["setup", "people", "admissions", "finance", "academics", "teaching", "grading", "communication", "insights", "account", "security"]);
+const AUDIENCES = new Set(["admin", "teacher", "staff", "all_staff", "owner", "super_admin"]);
+const CATEGORIES = new Set(["setup", "people", "admissions", "finance", "academics", "teaching", "grading", "communication", "insights", "account", "security", "platform"]);
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 // Who can read each audience (admins read every school SOP; "owner" SOPs are
 // the school owner's and super admins' only; an owner reads everything an admin does).
-const READERS = { admin: ["admin", "owner"], teacher: ["admin", "owner", "teacher"], staff: ["admin", "owner", "staff"], all_staff: ["admin", "owner", "teacher", "staff"], owner: ["owner"] };
+const READERS = { admin: ["admin", "owner"], teacher: ["admin", "owner", "teacher"], staff: ["admin", "owner", "staff"], all_staff: ["admin", "owner", "teacher", "staff"], owner: ["owner"], super_admin: [] };
 
 let failures = 0;
 let warnings = 0;

@@ -43,5 +43,6 @@
   "studentsTotal_other": "{{count}} élèves au total",
   "teacherDetails": "Informations de l'enseignant",
   "teacherLoadFailed": "Impossible de charger les informations de l'enseignant",
-  "viewTranscript": "Voir le relevé de notes complet"
+  "viewTranscript": "Voir le relevé de notes complet",
+  "messageNoChat": "Cette personne ne peut pas ouvrir le chat : son école l'a désactivé, ou elle n'a pas d'école. Écrivez-lui dans Messages."
 }

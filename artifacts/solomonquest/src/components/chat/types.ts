@@ -86,6 +86,9 @@ export interface IncomingCall {
 export type ActiveCall = IncomingCall;
 
 export interface PersonResult {
+  /** Only for a super admin, who searches every school at once. */
+  school_name?: string;
+  is_owner?: boolean;
   id: string;
   first_name?: string | null;
   last_name?: string | null;

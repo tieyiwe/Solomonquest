@@ -1119,6 +1119,30 @@
         { "q": "El patrocinador deja de ayudar.", "a": "Toca Terminar patrocinio. Pierde el acceso que tenía, los pagos hechos se mantienen y nadie recibe correo: avisa al estudiante y acuerda cómo se paga el resto." }
       ]
     },
+    "admin-payment-disputes": {
+      "title": "Gestionar un pago con tarjeta disputado",
+      "summary": "Ve por qué el banco de un pagador retiró un pago con tarjeta, responde en Stripe y suspende al estudiante si hace falta.",
+      "before": [
+        "Puedes entrar en el panel de Stripe de tu escuela.",
+        "Tienes a mano las pruebas: la solicitud, la asistencia, los mensajes o los recibos."
+      ],
+      "steps": [
+        { "action": "Abre la pestaña Disputas. Cada disputa muestra quién pagó, el importe, el motivo y la fecha límite para responder.", "where": "Contabilidad > Disputas" },
+        { "action": "Comprueba que el pago salió del saldo del estudiante. El dinero sale de tus cuentas solo y la colegiatura se debe de nuevo." },
+        { "action": "Habla con la persona. Muchas disputas son de un titular que no reconoce el nombre en su estado de cuenta." },
+        { "action": "En tu panel de Stripe, busca la disputa por su referencia y envía tus pruebas, o acéptala.", "warning": "Si no respondes antes de la fecha indicada, la escuela pierde la disputa." },
+        { "action": "Si hace falta, toca Suspender al estudiante, añade una nota y confirma. Toca Levantar la suspensión cuando se resuelva.", "tip": "Solo se le cierra tu escuela. Su trabajo, sus registros y sus otras escuelas no se tocan." }
+      ],
+      "done": [
+        "La disputa muestra Ganada o Perdida.",
+        "Nadie sigue suspendido por una disputa ya resuelta."
+      ],
+      "problems": [
+        { "q": "Ganamos. ¿Tengo que registrar el pago otra vez?", "a": "No. El dinero vuelve solo a tus cuentas. Levanta la suspensión si hiciste una." },
+        { "q": "El banco solo tiene una pregunta.", "a": "No se retiró dinero. Responde en Stripe para que no se convierta en una disputa." },
+        { "q": "Las disputas no aparecen aquí, pero Stripe tiene una.", "a": "Escribe al soporte de SolomonQuest: puede que los eventos de disputa aún no estén activados para los pagos." }
+      ]
+    },
     "admin-donations": {
       "title": "Recibir donaciones y dar las gracias",
       "summary": "Muestra un formulario de donación en la página de tu escuela, confirma las donaciones que lleguen y deja salir los correos de agradecimiento.",
@@ -1138,6 +1162,135 @@
       "problems": [
         { "q": "Marqué como recibida la donación equivocada.", "a": "Toca Deshacer. Sale de tus ingresos y vuelve a esperar. El donante ya recibió el agradecimiento; escríbele si hace falta." },
         { "q": "Un donante que pagó con tarjeta quiere su dinero.", "a": "Reembolsa el pago en Stripe. La donación aparece como reembolsada y sale de tus ingresos." }
+      ]
+    },
+    "super-approve-school": {
+      "title": "Aprobar una escuela nueva",
+      "summary": "Comprueba quién lo pide, confirma su correo y crea la escuela.",
+      "before": [
+        "Puedes contactar con el solicitante por correo o teléfono."
+      ],
+      "steps": [
+        { "action": "Abre la solicitud. Lee quién la hace, sus datos de contacto, su motivo y su objetivo.", "where": "Admin de plataforma > Solicitudes de escuela" },
+        { "action": "Comprueba que el correo figure como verificado. Si no, toca Enviar código y espera a que la persona lo escriba.", "warning": "Nunca apruebes solo por un nombre. Contacta con la persona si algo te parece raro." },
+        { "action": "Toca Aprobar, revisa el nombre de la escuela y toca Aprobar y crear escuela. El solicitante pasa a ser su propietario." },
+        { "action": "Escribe al nuevo propietario: sus primeros pasos están en los procedimientos (SOP), en la lista de configuración inicial.", "tip": "La escuela tiene su propia diapositiva en la página de inicio en cuanto se crea." }
+      ],
+      "done": [
+        "La escuela aparece en Escuelas.",
+        "El propietario ya inició sesión."
+      ],
+      "problems": [
+        { "q": "La solicitud no es seria o está repetida.", "a": "Toca Rechazar e indica el motivo." },
+        { "q": "Un propietario antiguo nunca confirmó su correo.", "a": "En Escuelas, toca Enviar un código a cada propietario sin verificar." }
+      ]
+    },
+    "super-assist-school": {
+      "title": "Ayudar a una escuela a distancia",
+      "summary": "Entra en la escuela, resuelve el problema y deja un rastro claro.",
+      "before": [
+        "La escuela sabe que vas a entrar."
+      ],
+      "steps": [
+        { "action": "Busca la escuela por su nombre o el de su propietario y toca Asistir a esta escuela.", "where": "Admin de plataforma > Asistencia a escuelas" },
+        { "action": "Lee el mensaje y toca Empezar a asistir. Tienes su menú de administración y los poderes del propietario.", "warning": "Cada cambio es real y se aplica al momento." },
+        { "action": "Antes de cambiar nada, toca las fotos redondas de la barra para ver quién está en línea y qué cambió o falló hace poco." },
+        { "action": "Haz el cambio, compruébalo en la página y sal desde la barra.", "tip": "Los administradores de la escuela ven entonces que la asistencia terminó. También acaba sola a las 2 horas." }
+      ],
+      "done": [
+        "La escuela confirma que el problema está resuelto.",
+        "La barra ya no está en tu pantalla."
+      ],
+      "problems": [
+        { "q": "Solo quiero mirar.", "a": "En Acciones, en la fila de la escuela, ábrela en modo de solo lectura." },
+        { "q": "No puedo entrar en una escuela archivada.", "a": "Restáurala primero, en Archivo." }
+      ]
+    },
+    "super-giving": {
+      "title": "Configurar patrocinios y donaciones para una escuela",
+      "summary": "Encuentra Apoyo dentro de la escuela, activa las funciones y comprueba qué ven los visitantes.",
+      "before": [
+        "La escuela acepta recibir patrocinadores o donaciones.",
+        "Sus programas tienen precio."
+      ],
+      "steps": [
+        { "action": "El apoyo pertenece a cada escuela, por eso no está en tu consola. Entra primero en la escuela con Asistir a esta escuela.", "where": "Admin de plataforma > Asistencia a escuelas" },
+        { "action": "Abre Apoyo y luego Configuración. Activa Permitir patrocinios, Permitir donaciones o los dos, y guarda.", "where": "Apoyo > Configuración", "tip": "Los dos están desactivados en cada escuela hasta que alguien los activa." },
+        { "action": "Abre la página pública de la escuela en una ventana privada. Comprueba que los visitantes ya pueden solicitar plaza para otra persona o donar." },
+        { "action": "Enseña al administrador las dos listas donde llegan los estudiantes patrocinados y las donaciones.", "where": "Apoyo > Patrocinios, Apoyo > Donaciones" },
+        { "action": "Indica al administrador los dos procedimientos de abajo y sal desde la barra." }
+      ],
+      "done": [
+        "La página pública muestra las opciones que activaste.",
+        "El administrador sabe dónde llegan los patrocinios y las donaciones."
+      ],
+      "problems": [
+        { "q": "No hay Apoyo en el menú.", "a": "El sitio sigue en una versión anterior. Mira cómo publicar una actualización." },
+        { "q": "Los donantes no pueden pagar con tarjeta.", "a": "La escuela aún no conectó Stripe. Mientras tanto funciona Zelle u otra forma descrita en la configuración." }
+      ]
+    },
+    "super-deletion-requests": {
+      "title": "Decidir sobre la solicitud de eliminación de una escuela",
+      "summary": "Revisa la solicitud, archiva la escuela y restáurala si fue un error.",
+      "before": [
+        "Ya hablaste con el propietario de la escuela."
+      ],
+      "steps": [
+        { "action": "Lee quién lo pidió, cuándo y por qué.", "where": "Admin de plataforma > Solicitudes de eliminación" },
+        { "action": "Toca Rechazar para conservar la escuela o Aprobar para aceptar la solicitud. Todavía no se elimina nada." },
+        { "action": "En una solicitud aprobada, toca Ejecutar eliminación y confirma. La escuela se cierra y pasa al Archivo.", "warning": "Estudiantes, docentes y padres pierden el acceso al momento. Asegúrate de que estén avisados y de que se exportaron los registros." },
+        { "action": "En el Archivo aparecen los Días restantes. Toca Restaurar dentro de los 30 días para recuperar la escuela.", "where": "Admin de plataforma > Archivo", "warning": "Pasados 30 días, la escuela se elimina para siempre." }
+      ],
+      "done": [
+        "La solicitud ya no espera respuesta.",
+        "El propietario sabe hasta qué fecha se puede restaurar."
+      ],
+      "problems": [
+        { "q": "El propietario cambió de idea.", "a": "Antes de la eliminación, toca Rechazar. Después, toca Restaurar en el Archivo." },
+        { "q": "La escuela aún debe reembolsos.", "a": "Resuélvelos antes: eliminar una escuela para siempre también elimina sus cuentas." }
+      ]
+    },
+    "super-platform-team": {
+      "title": "Dar a alguien el rol de supervisor de la plataforma",
+      "summary": "Invita a un ayudante que solo ve las partes de la consola que permitas.",
+      "before": [
+        "Sabes exactamente qué necesita hacer esta persona."
+      ],
+      "steps": [
+        { "action": "Toca Invitar supervisor y escribe su correo y su nombre.", "where": "Admin de plataforma > Equipo de la plataforma" },
+        { "action": "Marca solo los permisos que necesita y toca Enviar invitación.", "warning": "Los supervisores trabajan en todas las escuelas. Empieza con los mínimos permisos." },
+        { "action": "Cuando haya iniciado sesión, comprueba con la persona que ve las secciones correctas." },
+        { "action": "Toca Permisos para cambiar lo que puede hacer, Suspender para una pausa o Quitar cuando se vaya.", "tip": "Todo lo que hace queda en el Registro de auditoría." }
+      ],
+      "done": [
+        "La persona ve solo lo que permitiste."
+      ],
+      "problems": [
+        { "q": "El correo de invitación no llegó.", "a": "Copia el enlace en la misma página y envíalo tú." }
+      ]
+    },
+    "super-release-update": {
+      "title": "Publicar una actualización de la plataforma",
+      "summary": "Ejecuta los archivos de la base de datos, compila, publica y comprueba la versión.",
+      "before": [
+        "Tienes la lista de archivos SQL de esta actualización, en orden.",
+        "Es un momento tranquilo: sin clases en vivo ni pruebas con tiempo."
+      ],
+      "steps": [
+        { "action": "Abre cada archivo SQL en el orden indicado, pégalo y ejecútalo. Si una ventana avisa sobre Row Level Security, elige ejecutar y activar.", "where": "Supabase > SQL Editor", "warning": "No vuelvas a ejecutar archivos antiguos, salvo que la lista de la actualización lo pida." },
+        { "action": "Ejecuta verify-migrations.sql. Todas las filas deben decir true.", "where": "Supabase > SQL Editor" },
+        { "action": "Ejecuta los comandos de esta actualización, uno tras otro, y espera a que la compilación termine sin errores.", "where": "Replit > Shell" },
+        { "action": "Elige Redeploy y espera a que diga que la publicación está activa.", "where": "Replit > Deploy" },
+        { "action": "Abre el sitio en tu teléfono y en una computadora. Inicia sesión, abre una escuela y un curso." },
+        { "action": "En la consola, en una computadora, comprueba la versión y la fecha de compilación bajo el nombre de la consola.", "where": "Admin de plataforma", "tip": "Cuenta a tus escuelas qué cambió." }
+      ],
+      "done": [
+        "Todas las filas de la verificación dicen true.",
+        "La versión en la consola es la nueva."
+      ],
+      "problems": [
+        { "q": "Una fila de la verificación dice false.", "a": "Ejecuta el archivo que nombra esa fila y verifica de nuevo. No publiques antes de que diga true." },
+        { "q": "La compilación se detiene con un error.", "a": "No publiques. El sitio activo sigue funcionando: envía el error a soporte." }
       ]
     }
   }

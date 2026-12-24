@@ -1,3 +1,4 @@
+import { liftSuspension } from "@/components/accounting/DisputesTab";
 import { useState, useEffect } from "react";
 import { OwnerPowersCard } from "@/components/ownerPowers/ownerPowers";
 import { Link } from "wouter";
@@ -74,6 +75,7 @@ import {
   Archive,
   ArchiveRestore,
   MoreHorizontal,
+  LockOpen,
   UserRound,
   FileText,
   BookOpen,
@@ -385,7 +387,12 @@ function AddToProgramButton({
   );
 }
 
-type UserLike = { id: string; role?: string | null; firstName?: string | null; lastName?: string | null; email?: string | null; isSuspended?: boolean | null };
+type UserLike = { id: string; role?: string | null; firstName?: string | null; lastName?: string | null; email?: string | null; isSuspended?: boolean | null; suspendedHere?: boolean | null };
+
+/** "Suspended" beside someone this school has closed out (Accounting, Disputes). */
+function SuspendedBadge({ user }: { user: UserLike }) {
+  return user.suspendedHere ? <Badge variant="destructive" className="ml-2 align-middle" data-testid="suspended-here">{t("accounting.disputes.suspended")}</Badge> : null;
+}
 
 /** Who "Message" on a row writes to (GET /users says when an account is suspended). */
 function messageTarget(user: UserLike): MessageTarget {
@@ -460,6 +467,17 @@ function DeleteUserDialog({ userId, userName, open, onOpenChange }: { userId: st
 function RowActions({ user, onViewDetails }: { user: UserLike; onViewDetails?: () => void }) {
   const [dialog, setDialog] = useState<null | "reset" | "viewAs" | "program" | "delete">(null);
   const name = `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || t("admin.users.user");
+  const queryClient = useQueryClient();
+  const lift = async () => {
+    try {
+      await liftSuspension(user.id);
+      toast.success(t("accounting.disputes.lifted", { name }));
+      queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
+      queryClient.invalidateQueries({ queryKey: ["payment-disputes"] });
+    } catch {
+      toast.error(t("accounting.disputes.failed"));
+    }
+  };
   const canViewAs = user.role === "student" || user.role === "teacher" || user.role === "staff";
   const canDelete = ["student", "teacher", "parent", "staff"].includes(String(user.role ?? ""));
   const close = (o: boolean) => { if (!o) setDialog(null); };
@@ -494,6 +512,11 @@ function RowActions({ user, onViewDetails }: { user: UserLike; onViewDetails?: (
           <DropdownMenuItem onSelect={() => setDialog("reset")} className="gap-2">
             <KeyRound className="h-4 w-4 text-muted-foreground" /> {t("admin.users.resetPassword")}
           </DropdownMenuItem>
+          {user.suspendedHere && (
+            <DropdownMenuItem onSelect={() => void lift()} className="gap-2" data-testid="row-lift-suspension">
+              <LockOpen className="h-4 w-4 text-muted-foreground" /> {t("accounting.disputes.lift")}
+            </DropdownMenuItem>
+          )}
           {canViewAs && (
             <DropdownMenuItem onSelect={() => setDialog("viewAs")} className="gap-2">
               <Eye className="h-4 w-4 text-muted-foreground" /> {t("admin.users.viewAs")}
@@ -822,6 +845,7 @@ function UserTable({
                   <p className="truncate text-sm font-medium text-foreground">{name}</p>
                 )}
                 <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                <SuspendedBadge user={user as UserLike} />
               </div>
               <RowActions user={user} onViewDetails={open} />
             </div>
@@ -894,7 +918,7 @@ function UserTable({
                 </div>
               )}
             </TableCell>
-            <TableCell className="text-muted-foreground text-sm">{user.email}</TableCell>
+            <TableCell className="text-muted-foreground text-sm">{user.email}<SuspendedBadge user={user as UserLike} /></TableCell>
             <TableCell>{roleBadge(user.role)}</TableCell>
             <TableCell>{roleSelect(user)}</TableCell>
             <TableCell>

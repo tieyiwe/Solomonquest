@@ -304,7 +304,8 @@
     "OVERVIEW": "VISÃO GERAL",
     "MANAGEMENT": "GESTÃO",
     "SYSTEM": "SISTEMA",
-    "ACCOUNT": "CONTA"
+    "ACCOUNT": "CONTA",
+    "COMMUNICATION": "Comunicação"
   },
   "featureNames": {
     "chat": "Chat",
@@ -742,5 +743,6 @@
       "reordered": "mudança de ordem",
       "released": "liberação"
     }
-  }
+  },
+  "messageOwner": "Falar com o proprietário"
 }

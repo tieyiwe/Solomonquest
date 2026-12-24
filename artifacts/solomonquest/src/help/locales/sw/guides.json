@@ -2869,5 +2869,21 @@
   "refundable": "inarudishwa",
   "pay with application": "kulipa pamoja na ombi",
   "approve and pay": "kukubali na kulipa",
-  "admission payment": "malipo ya udahili"
+  "admission payment": "malipo ya udahili",
+  "Handle a disputed card payment": "Shughulikia malipo ya kadi yaliyopingwa",
+  "See why a payer's bank took a card payment back, answer it in Stripe, and suspend the student if you need to.": "Ona kwa nini benki ya mlipaji ilichukua tena malipo ya kadi, jibu kwenye Stripe, na umsimamishe mwanafunzi ikihitajika.",
+  "See the reason": "Ona sababu",
+  "Answer in Stripe": "Jibu kwenye Stripe",
+  "Suspend if you need to": "Msimamishe ikihitajika",
+  "Sidebar → Accounting → Disputes": "Upau wa pembeni → Uhasibu → Mapingamizi",
+  "dispute": "pingamizi",
+  "chargeback": "kurudishwa kwa malipo",
+  "suspend a student": "msimamishe mwanafunzi",
+  "Open the Disputes tab. Each dispute shows who paid, the amount, the reason and the date to answer by.": "Fungua kichupo cha Mapingamizi. Kila pingamizi linaonyesha aliyelipa, kiasi, sababu na tarehe ya mwisho ya kujibu.",
+  "In your Stripe dashboard, find the dispute by its reference and send your proof, or accept it.": "Kwenye dashibodi yenu ya Stripe, tafuta pingamizi kwa kumbukumbu yake na utume ushahidi, au ulikubali.",
+  "If you need to, tap Suspend the student, add a note and confirm. Tap Lift the suspension when it's settled.": "Ikihitajika, gusa Msimamishe mwanafunzi, andika dokezo na uthibitishe. Gusa Ondoa usimamisho suala likitatuliwa.",
+  "We won. Do I have to record the payment again?": "Tumeshinda. Je, nirekodi malipo tena?",
+  "No. The money goes back on your books by itself. Lift the suspension if you made one.": "Hapana. Pesa zinarudi kwenye hesabu zenu zenyewe. Ondoa usimamisho kama uliuweka.",
+  "The bank only has a question.": "Benki ina swali tu.",
+  "No money was taken. Answer in Stripe so it doesn't become a dispute.": "Hakuna pesa zilizochukuliwa. Jibu kwenye Stripe ili lisiwe pingamizi."
 }

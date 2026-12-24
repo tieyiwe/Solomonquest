@@ -688,6 +688,36 @@
       "related": ["admin-zelle-setup", "admin-record-payment"]
     },
     {
+      "id": "admin-payment-disputes",
+      "category": "finance",
+      "audience": "admin",
+      "minutes": 5,
+      "updated": "2026-12-24",
+      "title": "Handle a disputed card payment",
+      "summary": "See why a payer's bank took a card payment back, answer it in Stripe, and suspend the student if you need to.",
+      "before": [
+        "You can sign in to your school's Stripe dashboard.",
+        "You have proof ready: the application, attendance, messages or receipts."
+      ],
+      "steps": [
+        { "action": "Open the Disputes tab. Each dispute shows who paid, the amount, the reason and the date to answer by.", "where": "Accounting > Disputes", "link": "/dashboard/admin/accounting?tab=disputes" },
+        { "action": "Check that the payment is off the student's balance. The money comes off your books by itself, and tuition is owed again." },
+        { "action": "Talk to the person. Many disputes are a card holder who doesn't recognize the name on their statement." },
+        { "action": "In your Stripe dashboard, find the dispute by its reference and send your proof, or accept it.", "warning": "If you don't answer by the date shown, the school loses the dispute." },
+        { "action": "If you need to, tap Suspend the student, add a note and confirm. Tap Lift the suspension when it's settled.", "tip": "Only your school is closed to them. Their work, their records and their other schools aren't touched." }
+      ],
+      "done": [
+        "The dispute shows Won or Lost.",
+        "Nobody is still suspended for a dispute that is settled."
+      ],
+      "problems": [
+        { "q": "We won. Do I have to record the payment again?", "a": "No. The money goes back on your books by itself. Lift the suspension if you made one." },
+        { "q": "The bank only has a question.", "a": "No money was taken. Answer in Stripe so it doesn't become a dispute." },
+        { "q": "Disputes don't show here, but Stripe has one.", "a": "Contact SolomonQuest support: the dispute events may not be switched on for payments yet." }
+      ],
+      "related": ["admin-record-payment", "admin-accounting-reports"]
+    },
+    {
       "id": "admin-donations",
       "category": "finance",
       "audience": "admin",
@@ -1433,6 +1463,171 @@
         { "q": "A parent asks about a child they aren't linked to.", "a": "Don't share anything. Ask them to contact the school office, which links parents to children." }
       ],
       "related": ["all-account-profile", "all-help-support"]
+    },
+    {
+      "id": "super-approve-school",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Approve a new school",
+      "summary": "Check who is asking, confirm their email, then create the school.",
+      "before": [
+        "You can reach the requester by email or phone."
+      ],
+      "steps": [
+        { "action": "Open the request. Read who is asking, their contact details, and their reason and goal.", "where": "Platform Admin > School Requests", "link": "/super_admin?section=school-requests" },
+        { "action": "Check that it says the email is verified. If it doesn't, tap Send code and wait until they have entered it.", "warning": "Never approve on a name alone. Contact the person if anything looks unusual." },
+        { "action": "Tap Approve, check the school's name and tap Approve & Create School. The requester becomes its owner." },
+        { "action": "Write to the new owner: their first steps are in the SOP hub, in the first-time setup checklist.", "tip": "The school gets its own slide on the home page as soon as it is created." }
+      ],
+      "done": [
+        "The school is listed under Schools.",
+        "The owner has signed in."
+      ],
+      "problems": [
+        { "q": "The request isn't serious, or is a duplicate.", "a": "Tap Reject and give the reason." },
+        { "q": "An older owner never confirmed their email.", "a": "Under Schools, tap Email a code to every unverified owner." }
+      ],
+      "related": ["super-assist-school", "super-giving"]
+    },
+    {
+      "id": "super-assist-school",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Help a school from a distance",
+      "summary": "Enter a school, fix the problem for them, and leave a clear trace.",
+      "before": [
+        "The school knows you are coming in."
+      ],
+      "steps": [
+        { "action": "Find the school by its name or its owner's name and tap Assist this school.", "where": "Platform Admin > School assist", "link": "/super_admin?section=school-assist" },
+        { "action": "Read the message, then tap Start assisting. You have its admin menu and the owner's powers.", "warning": "Every change is real and happens straight away." },
+        { "action": "Tap the round pictures in the bar to see who else is online and what was changed or failed recently, before you change anything." },
+        { "action": "Make the change, check it on the page, then tap Exit in the bar.", "tip": "The school's admins then see \"Assistance completed\". It also ends by itself after 2 hours." }
+      ],
+      "done": [
+        "The school confirms that the problem is solved.",
+        "The bar is gone from your screen."
+      ],
+      "problems": [
+        { "q": "I only want to look.", "a": "In the school's Actions, open it read only." },
+        { "q": "I can't enter an archived school.", "a": "Restore it first, under Archive." }
+      ],
+      "related": ["super-approve-school", "super-giving"]
+    },
+    {
+      "id": "super-giving",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Set up sponsorships and donations for a school",
+      "summary": "Find Giving inside a school, switch the features on and check what visitors see.",
+      "before": [
+        "The school agrees to receive sponsors or donations.",
+        "Its programs have prices."
+      ],
+      "steps": [
+        { "action": "Giving belongs to each school, so it isn't in your console. Enter the school first with Assist this school.", "where": "Platform Admin > School assist", "link": "/super_admin?section=school-assist" },
+        { "action": "Open Giving, then Settings. Switch on Allow sponsorships, Allow donations, or both, and save.", "where": "Giving > Settings", "tip": "Both are off for every school until someone switches them on." },
+        { "action": "Open the school's public page in a private window. Check that visitors can now apply for someone else or donate." },
+        { "action": "Show the admin the two lists where sponsored students and gifts arrive.", "where": "Giving > Sponsorships, Giving > Donations" },
+        { "action": "Send the admin to the two SOPs below, then tap Exit in the bar." }
+      ],
+      "done": [
+        "The public page shows the options you switched on.",
+        "The admin knows where sponsors and gifts arrive."
+      ],
+      "problems": [
+        { "q": "There is no Giving in the menu.", "a": "The site is still on an older version. See how to put an update live." },
+        { "q": "Donors can't pay by card.", "a": "The school hasn't connected Stripe yet. Zelle, or another way described in the settings, works meanwhile." }
+      ],
+      "related": ["super-assist-school", "admin-sponsorships", "admin-donations", "admin-admission-payments"]
+    },
+    {
+      "id": "super-deletion-requests",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Decide on a school's deletion request",
+      "summary": "Check the request, archive the school, and restore it if it was a mistake.",
+      "before": [
+        "You have spoken with the school's owner."
+      ],
+      "steps": [
+        { "action": "Read who asked, when and why.", "where": "Platform Admin > Deletion Requests", "link": "/super_admin?section=deletion-requests" },
+        { "action": "Tap Reject to keep the school, or Approve to accept the request. Nothing is deleted yet." },
+        { "action": "On an approved request, tap Execute Deletion and confirm. The school closes and moves to the Archive.", "warning": "Students, teachers and parents lose access at once. Make sure they have been told and that records were exported." },
+        { "action": "The Archive shows Days Remaining. Tap Restore within 30 days to bring the school back.", "where": "Platform Admin > Archive", "link": "/super_admin?section=archive", "warning": "After 30 days the school is deleted for good." }
+      ],
+      "done": [
+        "The request no longer waits for an answer.",
+        "The owner knows the date until which it can be restored."
+      ],
+      "problems": [
+        { "q": "The owner changed their mind.", "a": "Before the deletion, tap Reject. After it, tap Restore in the Archive." },
+        { "q": "The school still owes refunds.", "a": "Settle them first: deleting a school for good also deletes its accounts." }
+      ],
+      "related": ["super-assist-school", "admin-school-deletion"]
+    },
+    {
+      "id": "super-platform-team",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 5,
+      "updated": "2026-12-24",
+      "title": "Give someone a platform supervisor role",
+      "summary": "Invite a helper who sees only the parts of the console you allow.",
+      "before": [
+        "You know exactly what this person needs to do."
+      ],
+      "steps": [
+        { "action": "Tap Invite supervisor and enter their email and name.", "where": "Platform Admin > Platform team", "link": "/super_admin?section=platform-team" },
+        { "action": "Tick only the permissions they need, then tap Send invitation.", "warning": "Supervisors work across every school. Start with the fewest permissions." },
+        { "action": "When they have signed in, check with them that they see the right sections." },
+        { "action": "Tap Permissions to change what they can do, Suspend to pause them, or Remove when they leave.", "tip": "Everything they do is in the Audit Log." }
+      ],
+      "done": [
+        "The person sees only what you allowed."
+      ],
+      "problems": [
+        { "q": "The invitation email didn't arrive.", "a": "Copy the link from the same page and send it yourself." }
+      ],
+      "related": ["super-assist-school"]
+    },
+    {
+      "id": "super-release-update",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 20,
+      "updated": "2026-12-24",
+      "title": "Put a platform update live",
+      "summary": "Run the database files, build, redeploy and check the version.",
+      "before": [
+        "You have the list of SQL files for this update, in order.",
+        "It's a quiet time: no live class or timed quiz is running."
+      ],
+      "steps": [
+        { "action": "Open each SQL file in the order given, paste it and run it. If a window warns about Row Level Security, choose to run and enable it.", "where": "Supabase > SQL Editor", "warning": "Don't run old files again unless the update's list says so." },
+        { "action": "Run verify-migrations.sql. Every row must say true.", "where": "Supabase > SQL Editor" },
+        { "action": "Run the commands you were given for this update, one after the other, and wait for the build to finish without errors.", "where": "Replit > Shell" },
+        { "action": "Choose Redeploy and wait until it says the deployment is live.", "where": "Replit > Deploy" },
+        { "action": "Open the site on your phone and on a computer. Sign in, open a school and one course." },
+        { "action": "In the console on a computer, check the version and build date under the console's name.", "where": "Platform Admin", "link": "/super_admin", "tip": "Tell your schools what changed." }
+      ],
+      "done": [
+        "Every verify row is true.",
+        "The version in the console is the new one."
+      ],
+      "problems": [
+        { "q": "A verify row says false.", "a": "Run the file named on that row, then verify again. Don't redeploy before it is true." },
+        { "q": "The build stops with an error.", "a": "Don't redeploy. The live site keeps working: send the error to support." }
+      ],
+      "related": ["super-assist-school"]
     }
   ]
 }

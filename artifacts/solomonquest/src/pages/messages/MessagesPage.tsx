@@ -45,6 +45,8 @@ interface UserResult {
   id: string;
   name: string;
   internal_email: string;
+  /** For a super admin, who searches every school at once. */
+  place?: string;
 }
 
 type ApiPerson = { id?: string; name?: string; internal_email?: string | null } | null | undefined;
@@ -82,6 +84,7 @@ function normalizeUser(raw: Record<string, any>): UserResult {
     id: raw.id,
     name: name || raw.internal_email || t("common.unknown"),
     internal_email: raw.internal_email ?? "",
+    place: raw.school_name ? (raw.is_owner ? `${t("superAdmin.assist.live.owner")} · ${raw.school_name}` : raw.school_name) : undefined,
   };
 }
 
@@ -1145,7 +1148,7 @@ export default function MessagesPage() {
                         <div>
                           <div style={{ fontWeight: 500 }}>{u.name}</div>
                           <div style={{ fontSize: 12, color: "hsl(var(--muted-foreground))" }}>
-                            {u.internal_email}
+                            {u.place ?? u.internal_email}
                           </div>
                         </div>
                       </button>

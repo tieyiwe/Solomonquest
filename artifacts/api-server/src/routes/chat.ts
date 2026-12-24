@@ -3,7 +3,7 @@ import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { isViewOnly } from "../lib/viewSession";
-import { requireSchoolFeature } from "../lib/featureFlags";
+import { isFeatureEnabled, requireSchoolFeature } from "../lib/featureFlags";
 import { getCachedProfile } from "../lib/profileCache";
 import { logUsageEvent } from "../lib/usageTracking";
 import { scanFile } from "../lib/fileScan";
@@ -656,6 +656,10 @@ router.post(
     // A direct message is named after the other person (each member sees the
     // other's name), so its name is optional.
     let name = (req.body as { name?: unknown }).name;
+    // The school the conversation belongs to. A super admin's with people of
+    // other schools belongs to none: stamped with the super admin's own school,
+    // the others were in a conversation they could never open.
+    let channelSchoolId = req.schoolId ?? null;
     if (type === "direct" && (name === undefined || name === null || name === "")) name = "Direct message";
 
     if (!name || typeof name !== "string" || !name.trim()) {
@@ -712,6 +716,10 @@ router.post(
           const { data: existingProfiles, error: profilesError } = await supabaseAdmin.from("profiles").select("id").in("id", others);
           if (profilesError) throw new Error(profilesError.message);
           found = new Set((existingProfiles ?? []).map((p: { id: string }) => p.id));
+          if (channelSchoolId) {
+            const here = await schoolRolesOf(others, channelSchoolId);
+            if (others.some((mid) => !here.has(mid))) channelSchoolId = null;
+          }
         } else {
           found = new Set((await schoolRolesOf(others, req.schoolId)).keys());
         }
@@ -742,9 +750,18 @@ router.post(
         res.status(403).json({ error: "This person's account is suspended, so they can't be messaged.", code: "suspended" });
         return;
       }
+      // The platform writing to someone whose school has chat switched off (or
+      // who has no school): they would be told of a message they can't open.
+      if (isSuper && !channelSchoolId) {
+        const other = await currentSchoolOf(otherId);
+        if (other.role !== "super_admin" && (!other.schoolId || !(await isFeatureEnabled(other.schoolId, "chat")))) {
+          res.status(403).json({ error: "This person can't open chat (their school has it switched off, or they have no school). Write to them under Messages instead.", code: "chat_unavailable" });
+          return;
+        }
+      }
       let opened: Awaited<ReturnType<typeof openDirectChannel>>;
       try {
-        opened = await openDirectChannel(req.userId!, otherId, req.schoolId ?? null, name.trim());
+        opened = await openDirectChannel(req.userId!, otherId, channelSchoolId, name.trim());
       } catch (err) {
         logger.error({ err: (err as Error).message }, "[chat] Could not open a direct conversation");
         res.status(500).json({ error: "Could not open the conversation. Please try again." });
@@ -783,7 +800,7 @@ router.post(
       .insert({
         name,
         type,
-        school_id: req.schoolId ?? null,
+        school_id: channelSchoolId,
         created_by: req.userId,
       })
       .select()

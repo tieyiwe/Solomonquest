@@ -34,9 +34,11 @@
     "teacher": "Walimu",
     "staff": "Wafanyakazi",
     "all_staff": "Wafanyakazi wote",
-    "owner": "Mmiliki wa shule tu"
+    "owner": "Mmiliki wa shule tu",
+    "super_admin": "Msimamizi mkuu tu"
   },
   "categories": {
+    "platform": "Uendeshaji wa jukwaa",
     "setup": "Kuanza",
     "people": "Watu na majukumu",
     "admissions": "Udahili",

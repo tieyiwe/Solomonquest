@@ -462,6 +462,19 @@ router.post(
       threadId = (parentMsg as Record<string, unknown>).thread_id as string | null ?? parent_id;
     }
 
+    // A message from the platform team belongs to no school, unless the person
+    // is a member of the super admin's own: stamped with that school, someone
+    // of another one was notified of a message they could never open.
+    let messageSchoolId = senderSchoolId;
+    if (crossSchoolOk && senderSchoolId) {
+      try {
+        if ((await schoolRoleOf(recipient.id as string, senderSchoolId)) === null) messageSchoolId = null;
+      } catch {
+        tenantLookupFailed(res);
+        return;
+      }
+    }
+
     // Get sender name for notification
     const { data: senderProfile } = await supabaseAdmin
       .from("profiles")
@@ -483,7 +496,7 @@ router.post(
         body: body.trim(),
         parent_id: parent_id ?? null,
         thread_id: threadId,
-        school_id: senderSchoolId ?? null,
+        school_id: messageSchoolId,
       })
       .select()
       .single();
@@ -507,7 +520,7 @@ router.post(
       title: localized("notifications.chat_message.title", { name: senderName }),
       body: subject.trim(),
       link: `/messages?id=${(newMessage as Record<string, unknown>).id as string}`,
-      schoolId: senderSchoolId,
+      schoolId: messageSchoolId,
       metadata: { message_id: (newMessage as Record<string, unknown>).id, thread_id: conversation },
       collapseKey: `messages_from:${userId}`,
     });

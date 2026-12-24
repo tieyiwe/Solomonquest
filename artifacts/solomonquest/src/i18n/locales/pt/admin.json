@@ -423,6 +423,8 @@
       "logout": "Saiu",
       "user_deleted": "Usuário excluído",
       "user_removed_from_school": "Removido da escola",
+      "user_suspended_in_school": "Suspenso pela escola",
+      "user_suspension_lifted": "Suspensão levantada",
       "user_school_switched": "Trocou de escola",
       "program_deleted": "Programa excluído",
       "program_restored": "Programa restaurado",

@@ -34,9 +34,11 @@
     "teacher": "Teachers",
     "staff": "Staff",
     "all_staff": "All staff",
-    "owner": "School owner only"
+    "owner": "School owner only",
+    "super_admin": "Super admin only"
   },
   "categories": {
+    "platform": "Running the platform",
     "setup": "Getting set up",
     "people": "People and roles",
     "admissions": "Admissions",

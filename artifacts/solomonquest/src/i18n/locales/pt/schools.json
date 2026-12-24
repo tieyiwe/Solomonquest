@@ -20,6 +20,7 @@
     "followedNoName": "A escola foi trocada em outra aba ou em outro dispositivo. Esta página agora mostra a escola em que você está trabalhando.",
     "belongsTo": "Esta página pertence a {{school}}. Você está trabalhando em {{current}}.",
     "switchHere": "Mudar para {{school}}",
+    "memberSuspended": "O seu acesso a esta escola foi suspenso. Entre em contato com a escola para resolver.",
     "movedFromClosed": "{{closed}} não está disponível no momento, então você está trabalhando em {{school}}.",
     "movedFromClosedNoName": "A escola em que você estava trabalhando não está disponível no momento, então você está trabalhando em {{school}}."
   },

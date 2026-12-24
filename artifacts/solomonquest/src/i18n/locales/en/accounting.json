@@ -461,5 +461,61 @@
     "paymentPending": "A bank payment for this is still being processed (this can take a few days). You can pay again only if it fails.",
     "paymentProcessing": "A card payment for this is already going through. Refresh this page in a minute.",
     "notAStudent": "Only the student (or the applicant) can start a tuition payment, from their own account."
+  },
+  "disputes": {
+    "tab": "Disputes",
+    "title": "Disputed card payments",
+    "lead": "When a payer asks their bank for a card payment back, the bank takes the money from your school at once. It comes off your books until it's settled. You answer the dispute in your Stripe dashboard.",
+    "loadFailed": "Couldn't load the disputes",
+    "none": "No disputes",
+    "noneDesc": "If a payer contests a card payment with their bank, it shows here with the reason.",
+    "someone": "Someone",
+    "kind": {
+      "tuition": "Tuition",
+      "admission_payment": "Payment to complete an admission",
+      "application_fee": "Application fee",
+      "donation": "Gift"
+    },
+    "state": {
+      "answer": "Needs your answer",
+      "waiting": "With the bank",
+      "question": "The bank has a question",
+      "won": "Won",
+      "lost": "Lost",
+      "closed": "Closed"
+    },
+    "reasonLabel": "Reason:",
+    "moneyOut": "The money is off your books.",
+    "moneyIn": "The money is on your books.",
+    "respondBy": "Answer in Stripe by {{date}}.",
+    "reference": "Reference in Stripe: {{reference}}",
+    "suspended": "Suspended",
+    "suspend": "Suspend the student",
+    "lift": "Lift the suspension",
+    "suspendTitle": "Suspend {{name}}?",
+    "suspendDesc": "They can't open your school until you lift the suspension. Their work and records stay, and their other schools aren't affected.",
+    "noteLabel": "Note for your school (optional)",
+    "noteHint": "Only your school's admins can have this note. The student is told to contact the school.",
+    "suspendConfirm": "Suspend",
+    "done": "{{name}} is suspended",
+    "lifted": "{{name}} can use your school again",
+    "failed": "That didn't work. Try again in a moment.",
+    "reason": {
+      "bank_cannot_process": "The bank couldn't process the payment",
+      "check_returned": "The check was returned",
+      "credit_not_processed": "They say they were promised a refund they didn't get",
+      "customer_initiated": "The cardholder asked their bank for the money back",
+      "debit_not_authorized": "The cardholder says they didn't authorize the payment",
+      "duplicate": "They say they were charged twice",
+      "fraudulent": "The cardholder says the payment was fraud (they didn't make it)",
+      "general": "No specific reason was given",
+      "incorrect_account_details": "The account details were wrong",
+      "insufficient_funds": "There wasn't enough money in the account",
+      "noncompliant": "The bank says the payment broke the card network's rules",
+      "product_not_received": "They say they didn't receive what they paid for",
+      "product_unacceptable": "They say what they paid for wasn't as described",
+      "subscription_canceled": "They say they had already cancelled",
+      "unrecognized": "The cardholder doesn't recognize the payment"
+    }
   }
 }
