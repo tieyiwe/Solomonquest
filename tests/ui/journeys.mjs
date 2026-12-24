@@ -2751,4 +2751,63 @@ export async function journeys(env) {
       await c.close();
     }
   });
+
+  await jcheck("sweep: large text on the new pages (150% and 125% on a 320px phone, French and Swahili): donating, sponsoring, the status page with a payment, Giving, Tuition, Admissions with refunds, Branding, Programs: nothing runs off the screen", async () => {
+    await stripeOn();
+    try {
+      await activate("own", "sA");
+      admissionWorld();
+      sql(`update school_giving_settings set donations_enabled = true, donation_instructions = 'QX_A_give at the office', donation_amounts = '{2500,5000,10000,25000}' where school_id = '${u("sA")}'`);
+      await setRules({ applicantWhen: "application", registrationRefundable: false, sponsorWhen: "approval", sponsorTuition: true });
+      const a = await guestApplies(), z = await guestApplies(), sp = await guestApplies(true);
+      await ctx.call("POST", `/applications/${z.id}/admission-payment/received`, "own", { method: "zelle", reference: "QX_A_Z1" });
+      await ctx.call("PATCH", `/applications/${z.id}/status`, "own", { status: "rejected" });
+      await ctx.call("POST", `/schools/${u("sA")}/donations`, null, { name: "Dora Donor-Withaverylongsurname", email: "dora@x.test", amountCents: 123456, method: "other", locale: "fr" }, { "X-Forwarded-For": "10.98.0.1" });
+      const measure = (page) => page.evaluate(() => {
+        const vw = window.innerWidth;
+        const visible = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && !el.closest("[aria-hidden=true]"); };
+        const scrolled = (el) => { for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === "auto" || o === "scroll") return true; } return false; };
+        const off = [];
+        for (const el of document.querySelectorAll("a[href],button,input,select,textarea,h1,h2,h3,[role=switch],[role=radio],[role=checkbox]")) {
+          if (!visible(el) || scrolled(el)) continue;
+          const r = el.getBoundingClientRect();
+          if ((r.right > vw + 2 && r.left < vw - 2) || (r.left < -2 && r.right > 2)) off.push(`${el.tagName.toLowerCase()}[${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 24)}] ${Math.round(r.left)}..${Math.round(r.right)}`);
+        }
+        return { overflow: document.documentElement.scrollWidth - vw, off: [...new Set(off)].slice(0, 5) };
+      });
+      const issues = [];
+      const look = async (page, label, pct) => {
+        await page.addStyleTag({ content: `html { font-size: ${pct}% !important; }` });
+        await settle(page, 500);
+        const m = await measure(page);
+        const bad = [...(m.overflow > 2 ? [`sideways scroll ${m.overflow}px`] : []), ...m.off.map((x) => "off the screen: " + x)];
+        const text = await bodyText(page);
+        const junk = [...new Set(text.match(/\b(undefined|NaN|Invalid Date|\[object Object\])\b/g) ?? []), ...new Set(text.match(env.RAW_KEY) ?? [])];
+        if (junk.length) bad.push("on screen: " + junk.join(", "));
+        await page.screenshot({ path: path.join(SHOTS, `big-${label.replace(/\W+/g, "-").slice(0, 60)}.png`), fullPage: true }).catch(() => {});
+        if (bad.length) issues.push(`${label}: ${bad.join(" | ")}`);
+      };
+      for (const [lang, pct] of [["fr", 150], ["sw", 150], ["fr", 125]]) {
+        const pub = await newContext("iPhone SE", { lang });
+        const page = await newPage(pub);
+        for (const p of ["/alpha/donate", "/alpha/apply?sponsor=1", `/applications/status#${a.statusToken}`, `/applications/status#${sp.statusToken}`, `/applications/status#${z.statusToken}`]) {
+          await page.goto("about:blank");
+          await page.goto(BASE + p, { waitUntil: "load" });
+          await settle(page, 900);
+          await look(page, `${lang} ${pct}% ${p.split("#")[0]}${p.includes(sp.statusToken) ? " (sponsor)" : p.includes(z.statusToken) ? " (declined)" : ""}`, pct);
+        }
+        pub.__problems.length = 0;
+        await pub.close();
+        const { c, page: adm } = await open("own", "/dashboard/admin/giving", { dev: "iPhone SE", lang });
+        for (const p of ["/dashboard/admin/giving", "/dashboard/admin/giving?tab=donations", "/dashboard/admin/giving?tab=settings", "/dashboard/admin/tuition", "/dashboard/admin/admissions", `/dashboard/admin/admissions?review=${a.id}`, "/dashboard/admin/branding", "/dashboard/admin/programs", "/dashboard/admin"]) {
+          await adm.goto(BASE + p, { waitUntil: "load" });
+          await settle(adm, 1200);
+          await look(adm, `${lang} ${pct}% ${p.replace(a.id, "ID")}`, pct);
+        }
+        c.__problems.length = 0;
+        await c.close();
+      }
+      expect(issues.length === 0, issues.join("\n     "));
+    } finally { stripeOff(); }
+  });
 }
