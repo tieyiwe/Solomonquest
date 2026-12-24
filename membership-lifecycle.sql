@@ -189,6 +189,8 @@ set search_path = public, pg_temp
 as $$
 declare
   v_school uuid;
+  v_tie text[];
+  v_found boolean;
 begin
   if p_user is null or p_school is null then
     raise exception 'sq_purge_member: a user and a school are required';
@@ -201,6 +203,31 @@ begin
      or exists (select 1 from public.school_memberships where user_id = p_user and school_id <> p_school) then
     return jsonb_build_object('elsewhere', true);
   end if;
+  -- Not a member anywhere else, but ANOTHER school still holds records of
+  -- theirs (sq_purge_member_other_schools): an application or a request
+  -- waiting there, a sponsorship, or the books, grades and certificates of a
+  -- former student. purge_user would take those out of that school too, so
+  -- this school only lets them go (as for a member of two schools).
+  foreach v_tie slice 1 in array array[
+    ['student_applications', 'applicant_id'],
+    ['application_sponsors', 'sponsor_id'],
+    ['tuition_payments', 'student_id'],
+    ['tuition_ledger_entries', 'student_id'],
+    ['manual_payment_reports', 'student_id'],
+    ['manual_payment_reports', 'payer_id'],
+    ['certificates', 'student_id'],
+    ['archived_course_grades', 'student_id'],
+    ['prior_course_grades', 'student_id'],
+    ['transcripts', 'student_id']
+  ] loop
+    if to_regclass('public.' || v_tie[1]) is not null then
+      execute format('select exists (select 1 from public.%I where %I = $1 and school_id is not null and school_id <> $2)', v_tie[1], v_tie[2])
+        into v_found using p_user, p_school;
+      if v_found then
+        return jsonb_build_object('elsewhere', true, 'records', v_tie[1]);
+      end if;
+    end if;
+  end loop;
   if exists (select 1 from public.schools where id = p_school and owner_id = p_user and deleted_at is null) then
     raise exception 'owns_school';
   end if;

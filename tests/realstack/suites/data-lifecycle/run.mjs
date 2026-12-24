@@ -1,0 +1,151 @@
+// What must SURVIVE a delete (deepsweep 2026-12-24). The purge walker (sq_purge_rows,
+// purge-tools.sql) follows every foreign key from the row being deleted and removes what
+// "belongs to" it, whatever the key's own ON DELETE rule says. These checks go through the
+// real routes (DELETE /users/:id, DELETE /courses/:id, the console's delete), never a
+// hand-written `delete from`, which follows the key's rule and proves nothing.
+//   node suites/data-lifecycle/run.mjs [filter]
+import { makeCtx } from "../../realctx.mjs";
+import { sql as hsql } from "../../harness.mjs";
+
+const seedObject = () => ({
+  schools: [{ id: "sA", name: "Alpha", slug: "alpha", is_active: true }, { id: "sB", name: "Beta", slug: "beta", is_active: true }],
+  profiles: [
+    { id: "adminA", role: "admin", school_id: "sA", first_name: "Ada", last_name: "Admin", email: "adminA@x.test" },
+    { id: "adminB", role: "admin", school_id: "sB", first_name: "Bea", last_name: "Admin", email: "adminB@x.test" },
+    { id: "boss", role: "super_admin", school_id: null, first_name: "Bo", last_name: "Boss", email: "boss@x.test" },
+    { id: "tA", role: "teacher", school_id: "sA", first_name: "Tom", last_name: "Teach", email: "tA@x.test" },
+    { id: "staffA", role: "staff", school_id: "sA", first_name: "Stan", last_name: "Staff", email: "staffA@x.test" },
+    { id: "stuDep", role: "student", school_id: "sA", first_name: "Dina", last_name: "Deposit", email: "dina@x.test" },
+    { id: "stuReq", role: "student", school_id: "sA", first_name: "Rita", last_name: "Request", email: "rita@x.test" },
+    { id: "sponsor", role: "parent", school_id: "sA", first_name: "Grace", last_name: "Giver", email: "grace@x.test" },
+    { id: "stuSp", role: "student", school_id: "sA", first_name: "Stella", last_name: "Star", email: "stella@x.test" },
+    // Belong to Alpha only, but Beta holds something of theirs: an application waiting there / the books of a former student.
+    { id: "stuApplies", role: "student", school_id: "sA", first_name: "Amy", last_name: "Applies", email: "amy@x.test" },
+    { id: "stuFormer", role: "student", school_id: "sA", first_name: "Fred", last_name: "Former", email: "fred@x.test" },
+  ],
+  school_memberships: [
+    { user_id: "adminA", school_id: "sA", role: "admin" }, { user_id: "adminB", school_id: "sB", role: "admin" },
+    { user_id: "tA", school_id: "sA", role: "teacher" }, { user_id: "staffA", school_id: "sA", role: "staff" },
+    { user_id: "stuDep", school_id: "sA", role: "student" }, { user_id: "stuReq", school_id: "sA", role: "student" },
+    { user_id: "sponsor", school_id: "sA", role: "parent" }, { user_id: "stuSp", school_id: "sA", role: "student" },
+    { user_id: "stuApplies", school_id: "sA", role: "student" }, { user_id: "stuFormer", school_id: "sA", role: "student" },
+  ],
+  programs: [{ id: "prog1", school_id: "sA", name: "Diploma", is_active: true }, { id: "progB", school_id: "sB", name: "Beta Diploma", is_active: true }],
+  courses: [
+    { id: "cSolo", school_id: "sA", teacher_id: "tA", title: "Evening Pottery", is_published: true },
+    { id: "cP1", school_id: "sA", teacher_id: "tA", title: "Algebra", is_published: true, program_id: "prog1" },
+  ],
+  course_enrollments: [],
+  assignments: [{ id: "aSolo", course_id: "cSolo", title: "Glazing", is_published: true, points_possible: 10 }],
+  student_applications: [
+    // Declined, with a deposit the school still owes back.
+    { id: "appDep", school_id: "sA", program_id: "prog1", applicant_id: "stuDep", status: "rejected", kind: "application" },
+    // A request to join the standalone course, still waiting.
+    { id: "appReq", school_id: "sA", applicant_id: "stuReq", status: "submitted", kind: "enrollment", enroll_course_id: "cSolo", fee_status: "paid", fee_amount_cents: 5000, fee_currency: "usd", fee_paid_at: "2026-12-02T10:00:00Z", fee_payment_method: "zelle" },
+    { id: "appAtB", school_id: "sB", program_id: "progB", applicant_id: "stuApplies", status: "submitted", kind: "application", fee_status: "paid", fee_amount_cents: 7500, fee_currency: "usd", fee_paid_at: "2026-12-03T10:00:00Z", fee_payment_method: "zelle" },
+    // Approved, sponsored.
+    { id: "appSp", school_id: "sA", program_id: "prog1", applicant_id: "stuSp", status: "approved", kind: "application", sponsored: true },
+  ],
+  admission_payments: [
+    { id: "depOwed", school_id: "sA", application_id: "appDep", payer_kind: "applicant", payer_name: "Dina Deposit", payer_email: "dina@x.test", student_name: "Dina Deposit", due_when: "application", registration_cents: 20000, tuition_cents: 0, currency: "usd", status: "refund_owed", method: "zelle", paid_at: "2026-12-01T10:00:00Z", refund_cents: 20000 },
+  ],
+  application_sponsors: [
+    { id: "spRow", application_id: "appSp", school_id: "sA", first_name: "Grace", last_name: "Giver", email: "grace@x.test", phone: "+1 555 010 2030", relationship: "friend", percent: 80, sponsor_id: "sponsor", linked_student_id: "stuSp" },
+  ],
+  school_change_log: [
+    { school_id: "sA", user_id: "staffA", role: "staff", via: "school", method: "PATCH", path: "/courses/:id", status: 200, item_name: "Algebra", fields: ["title"] },
+    { school_id: "sA", user_id: "staffA", role: "staff", via: "school", method: "DELETE", path: "/announcements/:id", status: 403, item_name: "Welcome" },
+  ],
+  // The program's price contains the registration fee (registration-in-tuition.sql): Dina paid it.
+  tuition_plans: [{ id: "tp1", school_id: "sA", program_id: "prog1", course_id: null, amount_cents: 100000, currency: "usd", allow_full_payment: true, allow_installments: false, installment_count: 1, registration_included: true }],
+  tuition_payments: [{ id: "payB", school_id: "sB", student_id: "stuFormer", tuition_plan_id: null, course_id: null, program_id: "progB", amount_cents: 30000, currency: "usd", payment_method: "full", installment_count: 1, status: "paid", provider: "manual" }, { id: "regPay", school_id: "sA", student_id: "stuSp", tuition_plan_id: null, course_id: null, program_id: null, amount_cents: 10000, currency: "usd", payment_method: "full", installment_count: 1, status: "paid", provider: "manual", charge_kind: "registration", part_of_program_id: "prog1" }],
+  tuition_installments: [{ id: "instB", payment_id: "payB", installment_number: 1, status: "paid", amount_cents: 30000, due_date: "2026-06-01" }, { id: "regInst", payment_id: "regPay", installment_number: 1, status: "paid", amount_cents: 10000, due_date: "2026-12-01" }],
+  tuition_ledger_entries: [{ id: "ledgerB", school_id: "sB", student_id: "stuFormer", payment_id: "payB", installment_id: "instB", amount_cents: 30000, currency: "usd", kind: "payment", method: "cash", paid_on: "2026-06-01", source: "manual", recorded_by: "adminB" }, { id: "regLedger", school_id: "sA", student_id: "stuSp", payment_id: "regPay", installment_id: "regInst", amount_cents: 10000, currency: "usd", kind: "payment", method: "cash", paid_on: "2026-12-01", source: "manual", recorded_by: "adminA" }],
+  school_giving_settings: [{ school_id: "sA", sponsorship_enabled: true, sponsor_min_percent: 50 }],
+});
+
+const ctx = await makeCtx({ name: "data-lifecycle", seedObject, afterSeed: () => hsql(`update auth.users set encrypted_password = encode(sha256('admin-pw'::bytea), 'hex')`) });
+const { call, check, expect, ok, show, sql, A } = ctx;
+const u = (a) => A.toU.get(a) ?? a;
+const one = (q) => sql(q).trim();
+const n = (q) => Number(one(q));
+const gone = (who) => n(`select count(*) from profiles where id='${u(who)}'`) === 0;
+
+await check("a student deleted while the school owes their deposit back: the money still shows as owed", async () => {
+  const before = ok(await call("GET", "/admissions/refunds", "adminA"), "list").refunds;
+  expect(before.some((r) => r.id === "depOwed" && r.owedCents === 20000), "seed: " + JSON.stringify(before.map((r) => [r.id, r.owedCents])));
+  const d = await call("DELETE", `/users/${u("stuDep")}`, "adminA", { confirmPayments: true });
+  expect(d.status === 200 && gone("stuDep"), "delete " + show(d));
+  expect(n(`select count(*) from admission_payments where id='${u("depOwed")}'`) === 1, "the deposit row went with the account");
+  const after = ok(await call("GET", "/admissions/refunds", "adminA"), "list").refunds.find((r) => r.id === "depOwed");
+  expect(after?.owedCents === 20000 && after.payerName === "Dina Deposit", "owed: " + JSON.stringify(after));
+});
+
+await check("the same through the platform console's delete", async () => {
+  const d = await call("DELETE", `/super-admin/users/${u("stuDep")}`, "boss");
+  expect(d.status < 300 && gone("stuDep"), "delete " + show(d));
+  expect(n(`select count(*) from admission_payments where id='${u("depOwed")}' and status='refund_owed'`) === 1, "the deposit row went with the account");
+});
+
+await check("deleting a standalone course that has records keeps the requests to join it, with the fee paid for them", async () => {
+  const r = await call("DELETE", "/courses/cSolo", "adminA", { password: "admin-pw" });
+  expect(r.status === 204, "delete " + show(r));
+  expect(n(`select count(*) from courses where id='${u("cSolo")}'`) === 0, "course still there");
+  expect(n(`select count(*) from student_applications where id='${u("appReq")}' and fee_status='paid' and fee_amount_cents=5000 and enroll_course_id is null`) === 1, "the request (and the fee paid with it) went with the course");
+});
+
+await check("deleting a sponsor's account keeps the sponsorship on the student's application", async () => {
+  const d = await call("DELETE", `/users/${u("sponsor")}`, "adminA", {});
+  expect(d.status === 200 && gone("sponsor"), "delete " + show(d));
+  expect(one(`select coalesce(sponsor_id::text,'none') || ':' || percent from application_sponsors where id='${u("spRow")}'`) === "none:80", "sponsorship row: " + one(`select count(*) from application_sponsors`));
+});
+
+await check("deleting a person doesn't erase what the change log says they did", async () => {
+  const d = await call("DELETE", `/users/${u("staffA")}`, "adminA", {});
+  expect(d.status === 200 && gone("staffA"), "delete " + show(d));
+  expect(n(`select count(*) from school_change_log where school_id='${u("sA")}' and path in ('/courses/:id','/announcements/:id') and user_id is null`) === 2, "change log rows left: " + n(`select count(*) from school_change_log where path in ('/courses/:id','/announcements/:id')`));
+});
+
+await check("a request whose course was deleted (either way) is still listed, can't be approved, and can be declined", async () => {
+  for (const withRecords of [true, false]) {
+    ctx.seed(); hsql(`update auth.users set encrypted_password = encode(sha256('admin-pw'::bytea), 'hex')`);
+    if (!withRecords) sql(`delete from assignments where course_id='${u("cSolo")}'`);
+    const r = await call("DELETE", "/courses/cSolo", "adminA", { password: "admin-pw" });
+    expect(r.status === 204, `delete (records: ${withRecords}) ` + show(r));
+    const row = ok(await call("GET", "/applications", "adminA"), "list").find((a) => a.id === "appReq");
+    expect(row && row.fee_status === "paid" && row.fee_amount_cents === 5000, `listed with its fee (records: ${withRecords}): ` + JSON.stringify(row)?.slice(0, 200));
+    const ap = await call("PATCH", `/applications/${u("appReq")}/status`, "adminA", { status: "approved" });
+    expect(ap.status === 409 && ap.json?.code === "course_unavailable", "approve " + show(ap));
+    ok(await call("PATCH", `/applications/${u("appReq")}/status`, "adminA", { status: "rejected", rejectionReason: "course closed" }), "decline");
+  }
+});
+
+await check("a deleted program purged after its 10 days: the registration fee that was part of its price stays in the books", async () => {
+  const d = await call("DELETE", "/programs/prog1", "adminA", { password: "admin-pw" });
+  expect(d.status === 200 && d.json.status === "scheduled", "delete " + show(d));
+  sql(`update programs set purge_after = now() - interval '1 minute' where id='${u("prog1")}'`);
+  const out = JSON.parse(one(`select public.purge_deleted_programs()`));
+  expect(out.purged === 1 && out.failed.length === 0, "purge " + JSON.stringify(out).slice(0, 400));
+  expect(n(`select count(*) from programs where id='${u("prog1")}'`) === 0, "program still there");
+  expect(n(`select count(*) from tuition_payments where id='${u("regPay")}' and part_of_program_id is null`) === 1, "the registration charge went with the program");
+  expect(n(`select count(*) from tuition_ledger_entries where id='${u("regLedger")}' and amount_cents=10000`) === 1, "the payment went with the program");
+  const books = ok(await call("GET", "/accounting/summary", "adminA"), "summary");
+  expect(JSON.stringify(books).includes("10000") , "books: " + JSON.stringify(books).slice(0, 300));
+  // The deposit owed on a declined application of that program is still owed.
+  expect(n(`select count(*) from admission_payments where id='${u("depOwed")}' and status='refund_owed'`) === 1, "deposit owed went with the program");
+});
+
+await check("a school can't delete for good an account another school holds records of: an application waiting there, or its books", async () => {
+  const a = await call("DELETE", `/users/${u("stuApplies")}`, "adminA", { confirmPayments: true });
+  expect(a.status === 200 && a.json.removedFromSchoolOnly === true && !gone("stuApplies"), "applicant elsewhere: " + show(a));
+  expect(n(`select count(*) from student_applications where id='${u("appAtB")}' and fee_status='paid'`) === 1, "Beta's application went");
+  expect(n(`select count(*) from school_memberships where user_id='${u("stuApplies")}'`) === 0, "still a member of Alpha");
+  const f = await call("DELETE", `/users/${u("stuFormer")}`, "adminA", { confirmPayments: true });
+  expect(f.status === 200 && f.json.removedFromSchoolOnly === true && !gone("stuFormer"), "former student of Beta: " + show(f));
+  expect(n(`select count(*) from tuition_ledger_entries where id='${u("ledgerB")}'`) === 1 && n(`select count(*) from tuition_payments where id='${u("payB")}'`) === 1, "Beta's books lost a payment");
+  // Someone with nothing anywhere else is still deleted for good.
+  const d = await call("DELETE", `/users/${u("stuReq")}`, "adminA", { confirmPayments: true });
+  expect(d.status === 200 && !d.json.removedFromSchoolOnly && gone("stuReq"), "plain delete: " + show(d));
+});
+
+process.exit(ctx.finish() ? 1 : 0);

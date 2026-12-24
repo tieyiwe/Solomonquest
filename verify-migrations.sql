@@ -347,6 +347,10 @@ select * from (values
     and to_regprocedure('public.purge_user(uuid)') is not null
     and to_regprocedure('public.sq_purge_rows(regclass, text, integer, text)') is not null),
 
+  ('purge-tools.sql (run again after 2026-12-24): deleting a person or a course keeps deposits owed back, charges and their payments, the change log, sponsorships and requests to join (sq_purge_keeps_records)',
+    exists (select 1 from pg_proc where proname='sq_purge_rows' and pronamespace='public'::regnamespace
+            and prosrc like '%sq_purge_keeps_records%' and prosrc like '%admission_payments.application_id%' and prosrc like '%tuition_payments.part_of_program_id%')),
+
   ('user-activity.sql: user_activity_days (RLS on, one row per person, school and day) + touch_user_activity()/activity_*() (people by membership) + profiles online_at index',
     exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname='public' and c.relname='user_activity_days' and c.relrowsecurity)
@@ -658,6 +662,8 @@ select * from (values
     and coalesce(not has_table_privilege('authenticated', to_regclass('public.school_owner_power_grants'), 'select, insert, update, delete'), false)
     and to_regprocedure('public.sq_owner_power_grant_check()') is not null
     and (select count(*) from pg_trigger where not tgisinternal and tgname in ('sq_owner_power_grant_check', 'sq_owner_power_grants_end_member', 'sq_owner_power_grants_end_account', 'sq_owner_power_grants_end_owner')) = 4),
+  ('membership-lifecycle.sql (run again after 2026-12-24): a school can''t delete for good an account another school holds records of (sq_purge_member_other_schools)',
+    exists (select 1 from pg_proc where proname='sq_purge_member' and pronamespace='public'::regnamespace and prosrc like '%sq_purge_member_other_schools%')),
   ('membership-lifecycle.sql: switching school and changing a role are one step each (sq_set_active_school, sq_set_member_role, closed to the browser); losing a membership moves to an open school and takes Test Mode off; one General chat channel per school (chat_channels.school_default, unique)',
     to_regprocedure('public.sq_set_active_school(uuid, uuid)') is not null
     and to_regprocedure('public.sq_set_member_role(uuid, uuid, text, boolean)') is not null
