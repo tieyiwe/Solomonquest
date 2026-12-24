@@ -1,3 +1,5 @@
+import { isHelping } from "@/lib/helpSession";
+import { HelpBar } from "@/components/help/HelpBar";
 import { useEffect, useState } from "react";
 import { Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -118,6 +120,8 @@ function App() {
   }, []);
 
   if (!ready) return null;
+  // In a helper's tab nothing asks the other person's questions for them.
+  const helping = isHelping();
 
   return (
     <ErrorBoundary>
@@ -134,15 +138,16 @@ function App() {
                 <NotesProvider>
                   <ImpersonationBanner />
                   <ViewOnlyBanner />
+                  <HelpBar />
                   <SchoolScopedRouter />
                   <DeepLinks />
-                  <LanguageWelcome />
-                  <TestModeSwitcher />
+                  {!helping && <LanguageWelcome />}
+                  {!helping && <TestModeSwitcher />}
                   <SchoolChangeWatcher />
-                  <SchoolFromLink />
-                  <OtherSchoolNotice />
+                  {!helping && <SchoolFromLink />}
+                  {!helping && <OtherSchoolNotice />}
                   <SchoolSwitchCover />
-                  <InstallPrompt />
+                  {!helping && <InstallPrompt />}
                   <Toaster />
                 </NotesProvider>
               </I18nProvider>

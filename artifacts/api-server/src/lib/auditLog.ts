@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "./supabase";
 import { getCachedProfile } from "./profileCache";
-import { assistOf } from "./assistContext";
+import { assistOf, helpOf } from "./assistContext";
 
 interface LogPlatformActionParams {
   action: string;
@@ -33,7 +33,7 @@ export function missingAuditSchoolColumn(err: { code?: string; message?: string 
  */
 export async function auditSchoolOf(userId: string | undefined | null): Promise<string | null> {
   if (!userId) return null;
-  const assist = assistOf(userId);
+  const assist = assistOf(userId) ?? helpOf(userId);
   if (assist) return assist.schoolId;
   const cached = getCachedProfile(userId);
   if (cached) return cached.role === "super_admin" || cached.role === "platform_supervisor" ? null : cached.schoolId;
@@ -47,9 +47,12 @@ export async function insertAuditRow(input: Record<string, unknown> & { school_i
   // Done through School assist: say so on the row, so the school (and the
   // console) can tell platform help from its own admins' changes.
   const assist = assistOf(input.performed_by as string | null | undefined);
+  // Done by a helper in a help session: with the helper's id.
+  const help = helpOf((input.performed_by ?? input.actor_id) as string | null | undefined);
+  const mark = assist ? { school_assist: assist.sessionId } : help ? { help_session: help.sessionId, helped_by: help.helperId } : null;
   const meta = input.metadata;
-  const row = assist && (meta === null || meta === undefined || (typeof meta === "object" && !Array.isArray(meta)))
-    ? { ...input, metadata: { ...((meta as Record<string, unknown> | null | undefined) ?? {}), school_assist: assist.sessionId } }
+  const row = mark && (meta === null || meta === undefined || (typeof meta === "object" && !Array.isArray(meta)))
+    ? { ...input, metadata: { ...((meta as Record<string, unknown> | null | undefined) ?? {}), ...mark } }
     : input;
   const { error } = await supabaseAdmin.from("platform_audit_log").insert(row);
   if (!error) return null;

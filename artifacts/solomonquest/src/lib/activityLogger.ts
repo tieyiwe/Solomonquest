@@ -1,3 +1,4 @@
+import { isHelping } from "@/lib/helpSession";
 import { supabase } from "./supabase";
 import { isViewOnly } from "./viewOnly";
 
@@ -11,7 +12,7 @@ interface LogPayload {
 
 export async function logActivity(payload: LogPayload): Promise<void> {
   // A read-only "View school" tab records nothing (the API would refuse it).
-  if (isViewOnly()) return;
+  if (isViewOnly() || isHelping()) return;
   try {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;

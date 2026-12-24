@@ -1032,6 +1032,35 @@
       "related": ["admin-roles-and-removal", "all-student-privacy", "all-account-profile"]
     },
     {
+      "id": "admin-help-sessions",
+      "category": "communication",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Help each other with a help session",
+      "summary": "Let one admin or teacher work in another person's account for a few minutes, while that person watches and can stop it.",
+      "before": [
+        "You know which areas of the school a helper may open."
+      ],
+      "steps": [
+        { "action": "Open the page. Under Ask for help or Offer help, choose the person, say what it is about and tap Send request. A request can carry up to 3 screenshots; they are deleted after 7 days.", "where": "Help sessions", "link": "/help-sessions" },
+        { "action": "Set the rules: who may help, how long a session lasts, and what a helper may open without asking, only with permission, or never.", "where": "Help sessions > Rules for this school", "tip": "Payments, messages and deleting always ask, whatever you choose." },
+        { "action": "The other person taps Accept. The one being helped taps Show the code and reads the six digits out.", "warning": "Give the code only to the person you chose, in person or on a call you made yourself." },
+        { "action": "The helper types the code and works in the account. The one being helped sees the page, the mouse and every change, answers requests for permission and can tap Stop at any moment." },
+        { "action": "Afterwards mark it Solved or Still open. If it is still open, Ask again fills in the same request." },
+        { "action": "Check what was done: who started each session, who helped whom, when, and every change.", "where": "Help sessions > Help log", "tip": "The school's audit log names the helper too, never only the owner of the account." }
+      ],
+      "done": [
+        "The session is marked, and nobody is still in someone's account."
+      ],
+      "problems": [
+        { "q": "The helper sees that something needs permission.", "a": "They tap Ask permission. The other person allows or refuses it on their own screen." },
+        { "q": "The helper can't change a password, a role, the owner's settings or make a payment.", "a": "That is never possible in a help session. The person does it themselves, with the helper telling them where." },
+        { "q": "I want to switch this off.", "a": "In Rules for this school, switch off Allow help sessions. Running sessions end at once." }
+      ],
+      "related": ["admin-security-basics", "teacher-help-sessions"]
+    },
+    {
       "id": "teacher-course-setup",
       "category": "teaching",
       "audience": "teacher",
@@ -1289,6 +1318,35 @@
         { "q": "Translation isn't available.", "a": "Short messages and messages already in your language aren't translated. If it says unavailable, try again later." }
       ],
       "related": ["teacher-announcements-reminders", "all-student-privacy"]
+    },
+    {
+      "id": "teacher-help-sessions",
+      "category": "communication",
+      "audience": "teacher",
+      "minutes": 5,
+      "updated": "2026-12-24",
+      "title": "Help a student in a help session",
+      "summary": "A student or parent asks, you accept, they give you a code, and they watch while you help.",
+      "before": [
+        "The student is in one of your courses.",
+        "You can talk to them, in class or by phone."
+      ],
+      "steps": [
+        { "action": "Open the request from the notification. Read the category, the description and the screenshots.", "where": "Help sessions", "link": "/help-sessions" },
+        { "action": "Tap Accept if you can help now. The request waits 30 minutes." },
+        { "action": "Ask them to read out the code from their screen, type it and tap Start helping.", "warning": "Never send the code by chat or keep it. It works once, for this session." },
+        { "action": "You are now in their account. Show them where things are. For grades, their profile or payments, tap Ask permission and wait for their answer.", "tip": "They see your mouse and everything you type. Close anything of yours that you don't want to mix in." },
+        { "action": "Tap Leave when you are done, and mark it Solved or Still open." }
+      ],
+      "done": [
+        "The yellow bar is gone.",
+        "The student can do it alone next time."
+      ],
+      "problems": [
+        { "q": "It says paused.", "a": "The student left the page or lost their connection. It goes on when they are back." },
+        { "q": "I can't hand in work or take the quiz for them.", "a": "That is on purpose. Show them the page and let them do it." }
+      ],
+      "related": ["all-student-privacy", "all-help-support"]
     },
     {
       "id": "staff-getting-started",
@@ -1628,6 +1686,54 @@
         { "q": "The build stops with an error.", "a": "Don't redeploy. The live site keeps working: send the error to support." }
       ],
       "related": ["super-assist-school"]
+    },
+    {
+      "id": "super-messages",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 3,
+      "updated": "2026-12-24",
+      "title": "Reach owners, admins and staff",
+      "summary": "Write to anyone who runs a school, by chat or by message, from your console.",
+      "before": [],
+      "steps": [
+        { "action": "Under the school's actions, tap the message button to write to its owner, or do it next to a person in the user list.", "where": "Platform Admin", "link": "/super_admin?section=schools" },
+        { "action": "Open Chat for a quick conversation. Search a name: owners and admins of every school are listed with their school.", "where": "Chat", "link": "/chat" },
+        { "action": "Open Messages for something longer, like an e-mail with a subject.", "where": "Messages", "link": "/messages", "tip": "They get a notification in the app and, depending on their settings, an e-mail." }
+      ],
+      "done": [
+        "The person has answered, or you have noted when to follow up."
+      ],
+      "problems": [
+        { "q": "Someone can't be found.", "a": "They may not have an account yet. Look in the user list, or write to the e-mail in their school request." }
+      ],
+      "related": ["super-assist-school", "super-analytics"]
+    },
+    {
+      "id": "super-analytics",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 5,
+      "updated": "2026-12-24",
+      "title": "Read the platform's figures",
+      "summary": "See how one school or all schools are doing, including help sessions, sponsorships, donations and disputes.",
+      "before": [
+        "The analytics SQL files have been run."
+      ],
+      "steps": [
+        { "action": "Choose one school or all of them, and the dates.", "where": "Platform Admin > Analytics", "link": "/super_admin?section=analytics" },
+        { "action": "The first cards show people, courses, enrolments, applications, attendance and tuition." },
+        { "action": "Under \"Help, giving and payments\" you see help sessions (held, solved, still open and what people ask about), your own support visits, sponsorships, donations, admission payments, refunds owed and card disputes.", "tip": "Many requests in one category show what a school needs training in." },
+        { "action": "To see who helped whom and what was changed, enter the school and open Help sessions, then Help log.", "where": "Platform Admin > School assist" }
+      ],
+      "done": [
+        "You know which schools need a call."
+      ],
+      "problems": [
+        { "q": "A card asks for an SQL file.", "a": "Run the file it names in the Supabase SQL editor, then reload." },
+        { "q": "The figures don't match a school's own page.", "a": "Check that the dates are the same, and that the school isn't archived." }
+      ],
+      "related": ["super-assist-school", "super-messages"]
     }
   ]
 }

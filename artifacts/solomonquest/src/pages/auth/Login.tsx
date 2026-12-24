@@ -13,6 +13,7 @@ import { inlineLink } from "@/components/public/Primitives";
 import { useAuth } from "@/contexts/AuthContext";
 import { clearImpersonationState } from "@/lib/impersonation";
 import { clearViewState } from "@/lib/viewOnly";
+import { forgetHelping } from "@/lib/helpSession";
 import { rich } from "@/components/public/RichText";
 import { t } from "@/i18n";
 import { authErrorMessage } from "./authErrors";
@@ -122,6 +123,7 @@ export default function Login() {
       // instead of clicking "Return to My Account").
       clearImpersonationState();
       clearViewState();
+      forgetHelping();
 
       try {
         const token = authData.session?.access_token;

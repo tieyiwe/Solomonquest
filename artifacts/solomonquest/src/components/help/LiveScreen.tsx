@@ -1,0 +1,93 @@
+import { useEffect, useRef, useState } from "react";
+import { Replayer } from "@rrweb/replay";
+import "@rrweb/replay/dist/style.css";
+import { MonitorPlay } from "lucide-react";
+import { t } from "@/i18n";
+
+async function unpack(body: string): Promise<unknown[]> {
+  const bytes = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
+  const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  const v = JSON.parse(text) as unknown;
+  return Array.isArray(v) ? v : [];
+}
+
+/**
+ * The helper's screen as it happens, mouse included. A picture only: it is
+ * drawn in a sandboxed frame where no script runs, and nothing in it can be
+ * clicked. `frames` are the parcels that came with the last answer; each is drawn once.
+ */
+export function LiveScreen({ frames }: { frames: { id: number; body: string }[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const player = useRef<Replayer | null>(null);
+  const size = useRef<{ width: number; height: number } | null>(null);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const seen = useRef(0);
+  const [started, setStarted] = useState(false);
+
+  const fit = () => {
+    const el = box.current;
+    const wrap = player.current?.wrapper;
+    if (!el || !wrap || !size.current) return;
+    const scale = el.clientWidth / size.current.width;
+    wrap.style.transformOrigin = "0 0";
+    wrap.style.transform = `scale(${scale})`;
+    // A desktop shown on a phone is tiny: the pointer keeps its size.
+    const mouse = wrap.querySelector<HTMLElement>(".replayer-mouse");
+    if (mouse) {
+      mouse.style.transformOrigin = "0 0";
+      mouse.style.transform = `scale(${Math.min(3.5, Math.max(1, 1 / scale))})`;
+    }
+    el.style.height = `${Math.round(size.current.height * scale)}px`;
+  };
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      player.current?.destroy();
+      player.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    for (const f of frames) {
+      if (f.id <= seen.current) continue;
+      seen.current = f.id;
+      queue.current = queue.current.then(async () => {
+        try {
+          const events = (await unpack(f.body)) as { type: number; timestamp: number; data: { width?: number; height?: number } }[];
+          for (const e of events) {
+            // Page size (rrweb Meta event): redrawn to fit.
+            if (e.type === 4 && e.data.width && e.data.height) size.current = { width: e.data.width, height: e.data.height };
+            if (!player.current) {
+              if (!box.current) return;
+              if (e.type !== 4) continue; // start with a whole page
+              player.current = new Replayer([], { root: box.current, liveMode: true, mouseTail: true, triggerFocus: false, pauseAnimation: true, showWarning: false, showDebug: false });
+              player.current.on("resize", fit);
+              player.current.startLive(e.timestamp - 300);
+              setStarted(true);
+            }
+            player.current.addEvent(e as never);
+          }
+          fit();
+        } catch {
+          /* one parcel that can't be read: the next whole page puts it right */
+        }
+      });
+    }
+  }, [frames]);
+
+  return (
+    <div className="relative overflow-hidden rounded-lg border border-border bg-muted" data-testid="live-screen" data-started={started || undefined}>
+      <div ref={box} className="pointer-events-none min-h-40 w-full overflow-hidden" aria-hidden="true" />
+      {!started && (
+        <p className="absolute inset-0 flex items-center justify-center gap-2 p-4 text-center text-sm text-muted-foreground">
+          <MonitorPlay size={16} aria-hidden="true" /> {t("helpSessions.live.waiting")}
+        </p>
+      )}
+    </div>
+  );
+}

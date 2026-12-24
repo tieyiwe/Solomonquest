@@ -174,7 +174,8 @@ for (const { src } of webFiles) {
     if (last) helpers.add(last[1] ?? last[2]);
   }
 }
-const ALWAYS_POST = new Set(["postBulk", "post", "postToken"]);
+// ownCall (lib/helpSession.ts) takes the whole path and always posts.
+const ALWAYS_POST = new Set(["ownCall", "postBulk", "post", "postToken"]);
 for (const { f, src } of webFiles) {
   const where = path.relative(REPO, f);
   const lits = literals(src);
@@ -192,7 +193,7 @@ for (const { f, src } of webFiles) {
     const caller = calledBy(src, l.start);
     const isApi = /^\/api(\/|$)/.test(text) || (text.startsWith("/") && caller && helpers.has(caller));
     if (!isApi) continue;
-    const method = caller && ALWAYS_POST.has(caller) && helpers.has(caller) ? "POST" : caller ? methodAfter(src, l.end) : null;
+    const method = caller && ALWAYS_POST.has(caller) && (caller === "ownCall" || helpers.has(caller)) ? "POST" : caller ? methodAfter(src, l.end) : null;
     calls.push({ method, path: normalise(text), where: `${where}${caller ? ` (${caller})` : ""}` });
   }
 }

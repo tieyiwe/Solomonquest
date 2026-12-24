@@ -1,0 +1,222 @@
+{
+  "title": "Sessions d'aide",
+  "about": "Laissez une personne de confiance entrer dans votre compte quelques minutes pour régler quelque chose avec vous. Vous voyez chaque geste et pouvez arrêter à tout moment.",
+  "online": "En ligne",
+  "until": "jusqu'à {{time}}",
+  "stop": "Arrêter",
+  "stopFailed": "Impossible d'arrêter. Vérifiez votre connexion et réessayez.",
+  "cancel": "Annuler",
+  "loadFailed": "Impossible de charger vos sessions d'aide.",
+  "tryAgain": "Réessayer",
+  "elsewhere": "Vous aidez {{name}}, mais pas dans cet onglet. Utilisez l'onglet où vous avez saisi le code, ou arrêtez ici et recommencez.",
+  "areas": {
+    "learning": {
+      "name": "Apprentissage",
+      "about": "Cours, leçons, devoirs, quiz, calendrier et ressources."
+    },
+    "records": {
+      "name": "Notes et dossiers",
+      "about": "Notes, relevés, présences, certificats et rapports."
+    },
+    "people": {
+      "name": "Personnes",
+      "about": "Utilisateurs, admissions, candidatures et inscriptions."
+    },
+    "settings": {
+      "name": "Paramètres de l'école",
+      "about": "Informations de l'école, image de marque, pages de dons et importations."
+    },
+    "account": {
+      "name": "Votre profil",
+      "about": "Nom, photo, téléphone et préférences. Jamais votre mot de passe."
+    },
+    "money": {
+      "name": "Paiements",
+      "about": "Scolarité, frais, comptabilité et relevés de paiement."
+    },
+    "messages": {
+      "name": "Messages",
+      "about": "Lire les discussions et messages. L'aidant ne peut jamais en écrire."
+    },
+    "delete": {
+      "name": "Suppression",
+      "about": "Supprimer une chose, une fois. Chaque suppression redemande."
+    }
+  },
+  "error": {
+    "never": "Un aidant ne peut pas faire cela, même avec une permission. Seul le titulaire du compte le fait.",
+    "closed": "Cette école garde cette zone fermée aux aidants.",
+    "paused": "En pause : la personne que vous aidez ne regarde pas en ce moment.",
+    "permission": "Cela demande la permission de la personne que vous aidez.",
+    "over": "Cette session d'aide est terminée.",
+    "busy": "L'un de vous est déjà dans une session d'aide. Terminez-la d'abord.",
+    "codeWrong": "Ce n'est pas le code. Demandez qu'on vous le relise.",
+    "codeOld": "Ce code n'est plus valable. Demandez-en un nouveau.",
+    "locked": "Trop de codes erronés. Cette session d'aide est fermée. Envoyez une nouvelle demande.",
+    "refused": "La personne a refusé.",
+    "off": "Les sessions d'aide sont désactivées dans cette école.",
+    "notAllowed": "Vous ne pouvez pas avoir de session d'aide avec cette personne.",
+    "alreadyOpen": "Vous avez déjà une demande ouverte avec cette personne.",
+    "tooMany": "Cela fait beaucoup de demandes. Réessayez dans une heure.",
+    "setup": "Les sessions d'aide ne sont pas encore configurées sur cette plateforme.",
+    "describe": "Choisissez le sujet et décrivez-le en quelques mots.",
+    "shots": "Joignez 3 images au maximum (JPEG, PNG ou WebP).",
+    "answered": "La personne que vous avez aidée a déjà répondu.",
+    "notDone": "Vous pourrez le marquer une fois la session terminée."
+  },
+  "helper": {
+    "bar": "Vous êtes dans le compte de {{name}}, qui voit tout ce que vous faites.",
+    "paused": "En pause jusqu'au retour de {{name}} devant son écran.",
+    "lost": "Connexion perdue. Nouvel essai…",
+    "leave": "Quitter",
+    "needs": "{{area}} : {{name}} doit d'abord l'autoriser.",
+    "asking": "En attente de l'accord de {{name}} pour {{area}}…",
+    "ask": "Demander la permission",
+    "allowed": "Vous pouvez maintenant ouvrir {{area}}.",
+    "allowedOnce": "Vous pouvez supprimer une chose.",
+    "refused": "{{area}} : la réponse est non."
+  },
+  "helped": {
+    "bar": "{{name}} vous aide dans votre compte",
+    "watch": "Regarder"
+  },
+  "asked": {
+    "title": "{{name}} demande votre permission",
+    "open": "Autoriser {{name}} à ouvrir {{area}} ?",
+    "delete": "Autoriser {{name}} à supprimer quelque chose dans votre compte ?",
+    "yes": "Autoriser",
+    "once": "Autoriser une fois",
+    "no": "Refuser"
+  },
+  "code": {
+    "title": "Donnez le code à {{name}}",
+    "about": "{{name}} attend pour vous aider. Affichez le code et lisez-le de vive voix, en personne ou par téléphone. L'accès s'ouvre dès que le code est saisi.",
+    "show": "Afficher le code",
+    "again": "Nouveau code",
+    "until": "Valable jusqu'à {{time}}, pour cette session seulement",
+    "warning": "Donnez-le uniquement à {{name}}. Personne de SolomonQuest ne vous le demandera jamais."
+  },
+  "enter": {
+    "title": "Aider {{name}}",
+    "label": "Code de {{name}}",
+    "about": "{{name}} a le code sur sa page Sessions d'aide. Demandez qu'on vous le lise. Une fois dans le compte, votre souris et tout ce que vous faites sont visibles.",
+    "go": "Commencer à aider"
+  },
+  "live": {
+    "about": "Vous voyez ici l'écran de la personne qui vous aide. La session se termine au plus tard à {{time}}.",
+    "waiting": "L'image arrive dans un instant…",
+    "away": "{{name}} a quitté l'écran un moment.",
+    "offline": "Votre connexion est coupée. Votre aidant est en pause jusqu'à votre retour.",
+    "changes": "Ce qui a été modifié",
+    "changesAbout": "Enregistré par SolomonQuest, pas par l'aidant.",
+    "noChanges": "Rien n'a été modifié.",
+    "allowed": "Ce que vous avez autorisé",
+    "takeBack": "Retirer"
+  },
+  "pending": {
+    "youAsked": "Vous avez demandé de l'aide à {{name}}.",
+    "youOffered": "Vous avez proposé votre aide à {{name}}.",
+    "theyAsk": "{{name}} demande votre aide.",
+    "theyOffer": "{{name}} propose de vous aider dans votre compte.",
+    "waiting": "En attente d'une réponse jusqu'à {{time}}",
+    "accept": "Accepter",
+    "decline": "Refuser"
+  },
+  "start": {
+    "ask": "Demander de l'aide",
+    "askAbout": "Choisissez qui peut vous aider. L'accès n'est possible qu'avec votre code.",
+    "offer": "Proposer de l'aide",
+    "offerAbout": "Choisissez l'administrateur que vous voulez aider. Il accepte et vous donne un code.",
+    "who": "Qui ?",
+    "nobody": "Il n'y a personne à qui demander pour le moment.",
+    "topic": "De quoi s'agit-il ? (facultatif)",
+    "topicHint": "Par exemple : je ne trouve pas où rendre mon devoir.",
+    "sendAsk": "Envoyer la demande",
+    "sendOffer": "Envoyer la proposition",
+    "sent": "Envoyé. Vous serez prévenu dès la réponse.",
+    "category": "De quoi s'agit-il ?",
+    "choose": "Choisissez une catégorie",
+    "describe": "Décrivez ce pour quoi vous avez besoin d'aide"
+  },
+  "ended": {
+    "stopped": "Arrêtée",
+    "left": "L'aidant est parti",
+    "expired": "Temps écoulé",
+    "declined": "Refusée",
+    "cancelled": "Annulée",
+    "access": "Plus possible",
+    "disabled": "Désactivée",
+    "wrong_code": "Codes erronés"
+  },
+  "past": {
+    "title": "Sessions précédentes",
+    "helped": "On vous a aidé",
+    "helping": "Vous avez aidé"
+  },
+  "rules": {
+    "title": "Règles de cette école",
+    "about": "Ce qu'un aidant peut ouvrir, pour chaque session d'aide de cette école.",
+    "enabled": "Autoriser les sessions d'aide",
+    "enabledAbout": "La désactivation met fin à celles qui sont en cours.",
+    "teachersHelp": "Les enseignants peuvent aider",
+    "teachersHelpAbout": "Les étudiants et les parents peuvent demander à leurs propres enseignants. Sinon, seulement aux administrateurs.",
+    "adminsOffer": "Les administrateurs peuvent proposer leur aide",
+    "adminsOfferAbout": "Un administrateur peut proposer son aide à un autre sans qu'on la demande.",
+    "length": "Durée maximale",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "areasTitle": "Ce qu'un aidant peut ouvrir",
+    "areasAbout": "Chacun peut toujours refuser, et revenir sur un oui.",
+    "open": "Sans demander",
+    "ask": "Avec permission seulement",
+    "closed": "Jamais",
+    "never": "Jamais possible pour un aidant : mots de passe et connexion, rôles et permissions d'administrateur, propriété de l'école, réglages Stripe et Zelle, payer, écrire au nom de quelqu'un, passer un quiz ou rendre un devoir, et les téléchargements. Les paiements, les messages et les suppressions demandent toujours.",
+    "saved": "Enregistré",
+    "failed": "Impossible d'enregistrer. Rien n'a été modifié."
+  },
+  "categories": {
+    "courses": "Cours et leçons",
+    "assignments": "Devoirs et quiz",
+    "grades": "Notes et relevés",
+    "schedule": "Emploi du temps et présences",
+    "payments": "Paiements",
+    "messages": "Discussions et messages",
+    "account": "Mon compte et mon profil",
+    "people": "Personnes et admissions",
+    "school_setup": "Paramètres de l'école",
+    "technical": "Quelque chose ne fonctionne pas",
+    "other": "Autre chose"
+  },
+  "shots": {
+    "add": "Ajouter une capture d'écran",
+    "about": "3 images au maximum. Seule la personne à qui vous demandez les voit, et elles sont supprimées après 7 jours.",
+    "open": "Capture d'écran {{number}}",
+    "remove": "Retirer la capture d'écran {{number}}",
+    "bad": "{{name}} ne peut pas être utilisé. Choisissez une image JPEG, PNG ou WebP."
+  },
+  "outcome": {
+    "question": "Cette session d'aide a-t-elle réglé le problème ?",
+    "solved": "Résolu",
+    "pending": "Encore à régler",
+    "unmarked": "Sans réponse pour l'instant",
+    "markSolved": "Résolu",
+    "markPending": "Encore à régler",
+    "again": "Redemander",
+    "thanks": "Parfait. Marqué comme résolu."
+  },
+  "log": {
+    "title": "Journal d'aide",
+    "about": "Chaque session d'aide de cette école : qui l'a lancée, qui a aidé qui et ce qui a été modifié. Conservé 13 mois. Les notes et captures d'écran restent entre les deux personnes.",
+    "empty": "Aucune session d'aide pour l'instant.",
+    "who": "Aidant : {{helper}}. Personne aidée : {{helped}}",
+    "asked": "Demande de {{name}}",
+    "offered": "Proposition de {{name}}",
+    "youAsked": "Vous avez demandé",
+    "youOffered": "Vous avez proposé",
+    "running": "En cours",
+    "waiting": "En attente",
+    "changes_one": "{{count}} modification",
+    "changes_other": "{{count}} modifications",
+    "older": "Afficher les plus anciennes"
+  }
+}

@@ -914,6 +914,38 @@
     "stripe_account_off": {
       "title": "Los pagos con tarjeta están desactivados",
       "body": "Stripe indica que la cuenta de su escuela no puede aceptar pagos con tarjeta ahora (necesita atención en Stripe, o se desconectó de esta plataforma). Las páginas de pago ya no ofrecen la tarjeta. Abra Contabilidad, Configuración para ver qué necesita Stripe."
+    },
+    "help_requested": {
+      "title": "{{name}} le pide ayuda",
+      "body": "Abra Sesiones de ayuda para aceptar o rechazar."
+    },
+    "help_offered": {
+      "title": "{{name}} le ofrece ayuda",
+      "body": "Abra Sesiones de ayuda para aceptar o rechazar. No se comparte nada hasta que usted dé su código."
+    },
+    "help_accepted": {
+      "title": "{{name}} aceptó",
+      "body": "Abra Sesiones de ayuda para continuar con el código."
+    },
+    "help_declined": {
+      "title": "{{name}} no puede ayudar ahora",
+      "body": "Puede pedírselo a otra persona en Sesiones de ayuda."
+    },
+    "help_started": {
+      "title": "{{name}} le está ayudando en su cuenta",
+      "body": "Vea lo que hace, o deténgalo en cualquier momento, en Sesiones de ayuda."
+    },
+    "help_ended": {
+      "title": "Su sesión de ayuda terminó",
+      "body": "{{name}} la finalizó."
+    },
+    "help_solved": {
+      "title": "Marcada como resuelta",
+      "body": "{{name}} indica que la ayuda lo resolvió."
+    },
+    "help_still_open": {
+      "title": "Aún por resolver",
+      "body": "{{name}} indica que esto aún no está resuelto."
     }
   },
   "zelle": {

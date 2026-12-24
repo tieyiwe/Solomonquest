@@ -1292,6 +1292,88 @@
         { "q": "Mstari wa uhakiki unasema false.", "a": "Endesha faili iliyotajwa kwenye mstari huo, kisha uhakiki tena. Usichapishe kabla haujasema true." },
         { "q": "Ujenzi unasimama kwa kosa.", "a": "Usichapishe. Tovuti iliyopo inaendelea kufanya kazi: tuma kosa hilo kwa msaada." }
       ]
+    },
+    "admin-help-sessions": {
+      "title": "Saidianeni kwa kikao cha msaada",
+      "summary": "Mruhusu msimamizi au mwalimu afanye kazi kwenye akaunti ya mtu mwingine kwa dakika chache, huku mwenye akaunti akitazama na akiweza kusimamisha.",
+      "before": [
+        "Unajua sehemu za shule ambazo msaidizi anaweza kufungua."
+      ],
+      "steps": [
+        { "action": "Fungua ukurasa. Chini ya Omba msaada au Jitolee kusaidia, chagua mtu, eleza linahusu nini na uguse Tuma ombi. Ombi linaweza kuwa na picha 3 za skrini, zinazofutwa baada ya siku 7.", "where": "Vikao vya msaada" },
+        { "action": "Weka kanuni: nani anaweza kusaidia, kikao kinadumu kwa muda gani, na msaidizi anafungua nini bila kuuliza, kwa ruhusa tu, au kamwe.", "where": "Vikao vya msaada > Kanuni za shule hii", "tip": "Malipo, ujumbe na ufutaji huuliza kila mara, bila kujali ulichochagua." },
+        { "action": "Mtu mwingine anagusa Kubali. Anayesaidiwa anagusa Onyesha msimbo na kusoma tarakimu sita kwa sauti.", "warning": "Mpe msimbo mtu uliyemchagua peke yake, ana kwa ana au kwa simu uliyopiga wewe." },
+        { "action": "Msaidizi anaandika msimbo na kufanya kazi kwenye akaunti. Anayesaidiwa anaona ukurasa, kipanya na kila badiliko, anajibu maombi ya ruhusa na anaweza kugusa Simamisha wakati wowote." },
+        { "action": "Baadaye weka alama Limetatuliwa au Bado halijatatuliwa. Kama bado, Omba tena hujaza ombi lile lile." },
+        { "action": "Angalia kilichofanywa: nani alianzisha kila kikao, nani alimsaidia nani, lini, na kila badiliko.", "where": "Vikao vya msaada > Kumbukumbu za msaada", "tip": "Kumbukumbu za ukaguzi za shule pia hutaja jina la msaidizi, si la mwenye akaunti tu." }
+      ],
+      "done": [
+        "Kikao kimewekewa alama, na hakuna aliye bado kwenye akaunti ya mwingine."
+      ],
+      "problems": [
+        { "q": "Msaidizi anaona kwamba ruhusa inahitajika.", "a": "Anagusa Omba ruhusa. Mtu mwingine anaruhusu au kukataa kwenye skrini yake mwenyewe." },
+        { "q": "Msaidizi hawezi kubadilisha nenosiri, jukumu, mipangilio ya mmiliki wala kulipa.", "a": "Hilo haliwezekani kamwe kwenye kikao cha msaada. Mwenyewe hulifanya, akielekezwa." },
+        { "q": "Nataka kuzima hili.", "a": "Kwenye Kanuni za shule hii, zima Ruhusu vikao vya msaada. Vikao vinavyoendelea huisha mara moja." }
+      ]
+    },
+    "teacher-help-sessions": {
+      "title": "Msaidie mwanafunzi kwa kikao cha msaada",
+      "summary": "Mwanafunzi au mzazi anaomba, unakubali, anakupa msimbo, na anatazama unapomsaidia.",
+      "before": [
+        "Mwanafunzi yuko kwenye mojawapo ya kozi zako.",
+        "Unaweza kuzungumza naye, darasani au kwa simu."
+      ],
+      "steps": [
+        { "action": "Fungua ombi kutoka kwenye arifa. Soma aina, maelezo na picha za skrini.", "where": "Vikao vya msaada" },
+        { "action": "Gusa Kubali kama unaweza kusaidia sasa. Ombi husubiri dakika 30." },
+        { "action": "Mwombe asome msimbo kwenye skrini yake, uandike kisha uguse Anza kusaidia.", "warning": "Usitume msimbo kwa soga wala kuuhifadhi. Unatumika mara moja, kwa kikao hiki." },
+        { "action": "Sasa uko kwenye akaunti yake. Mwonyeshe vitu vilipo. Kwa alama, wasifu au malipo, gusa Omba ruhusa na usubiri jibu lake.", "tip": "Anaona kipanya chako na kila unachoandika." },
+        { "action": "Gusa Ondoka ukimaliza, kisha weka alama Limetatuliwa au Bado halijatatuliwa." }
+      ],
+      "done": [
+        "Upau wa njano umeondoka.",
+        "Mwanafunzi ataweza kufanya mwenyewe wakati ujao."
+      ],
+      "problems": [
+        { "q": "Inasema imesitishwa.", "a": "Mwanafunzi ameondoka kwenye ukurasa au amepoteza muunganisho. Huendelea akirudi." },
+        { "q": "Siwezi kuwasilisha kazi wala kufanya jaribio kwa niaba yake.", "a": "Ni kwa makusudi. Mwonyeshe ukurasa na umwache afanye mwenyewe." }
+      ]
+    },
+    "super-messages": {
+      "title": "Wasiliana na wamiliki, wasimamizi na wafanyakazi",
+      "summary": "Mwandikie yeyote anayeendesha shule, kwa soga au ujumbe, kutoka kwenye dashibodi yako.",
+      "before": [],
+      "steps": [
+        { "action": "Kwenye vitendo vya shule, gusa kitufe cha ujumbe kumwandikia mmiliki wake, au fanya hivyo kando ya mtu kwenye orodha ya watumiaji.", "where": "Msimamizi wa jukwaa" },
+        { "action": "Fungua soga kwa mazungumzo ya haraka. Tafuta jina: wamiliki na wasimamizi wa shule zote wanaonyeshwa na shule yao.", "where": "Gumzo" },
+        { "action": "Fungua ujumbe kwa jambo refu zaidi, kama barua pepe yenye mada.", "where": "Jumbe", "tip": "Mtu huyo hupata arifa kwenye programu na, kulingana na mapendeleo yake, barua pepe." }
+      ],
+      "done": [
+        "Mtu huyo amejibu, au umeandika lini utamfuatilia."
+      ],
+      "problems": [
+        { "q": "Simpati mtu fulani.", "a": "Huenda bado hana akaunti. Angalia orodha ya watumiaji, au mwandikie kwa barua pepe ya ombi lake la shule." }
+      ]
+    },
+    "super-analytics": {
+      "title": "Soma takwimu za jukwaa",
+      "summary": "Ona hali ya shule moja au zote, pamoja na vikao vya msaada, ufadhili, michango na malipo yanayopingwa.",
+      "before": [
+        "Faili za SQL za takwimu zimeendeshwa."
+      ],
+      "steps": [
+        { "action": "Chagua shule moja au zote, na tarehe.", "where": "Msimamizi wa jukwaa > Takwimu" },
+        { "action": "Kadi za kwanza zinaonyesha watu, kozi, uandikishaji, maombi, mahudhurio na ada." },
+        { "action": "Chini ya \"Msaada, utoaji na malipo\" unaona vikao vya msaada (vilivyofanyika, vilivyotatuliwa, vilivyo wazi na mada zake), ziara zako za msaada, ufadhili, michango, malipo ya udahili, marejesho yanayodaiwa na malipo ya kadi yanayopingwa.", "tip": "Maombi mengi ya aina moja yanaonyesha shule inahitaji mafunzo gani." },
+        { "action": "Kuona nani alimsaidia nani na nini kilibadilishwa, ingia kwenye shule na ufungue Vikao vya msaada, kisha Kumbukumbu za msaada.", "where": "Msimamizi wa jukwaa > Msaada kwa shule" }
+      ],
+      "done": [
+        "Unajua shule zipi zinahitaji kupigiwa simu."
+      ],
+      "problems": [
+        { "q": "Kadi inaomba faili ya SQL.", "a": "Endesha faili iliyotajwa kwenye kihariri cha SQL cha Supabase, kisha pakia upya." },
+        { "q": "Takwimu hazilingani na ukurasa wa shule.", "a": "Hakikisha tarehe ni zilezile na kwamba shule haijahifadhiwa kwenye kumbukumbu." }
+      ]
     }
   }
 }

@@ -644,7 +644,32 @@
     "colOutstanding": "Haijalipwa",
     "suspended": "imesimamishwa",
     "noSchools": "Bado hakuna shule.",
-    "growthHeading": "Ukuaji wa jukwaa"
+    "growthHeading": "Ukuaji wa jukwaa",
+    "features": {
+      "title": "Msaada, utoaji na malipo",
+      "setupMissing": "Takwimu za vikao vya msaada, ufadhili, michango na malipo yanayopingwa zinahitaji platform-feature-analytics.sql iendeshwe kwenye kihariri cha SQL cha Supabase.",
+      "help": "Vikao vya msaada",
+      "helpHeld": "{{held}} vilifanyika, jumla ya dakika {{minutes}}",
+      "helpOutcome": "{{solved}} vimetatuliwa, {{pending}} bado",
+      "support": "Ziara za msaada wa jukwaa",
+      "supportViews_one": "Ziara {{count}} ya kusoma tu",
+      "supportViews_other": "Ziara {{count}} za kusoma tu",
+      "sponsorships": "Ufadhili unaoendelea",
+      "sponsorshipsNew_one": "{{count}} mpya katika kipindi hiki",
+      "sponsorshipsNew_other": "{{count}} mpya katika kipindi hiki",
+      "donations": "Michango",
+      "received_one": "{{count}} umepokelewa katika kipindi hiki",
+      "received_other": "{{count}} imepokelewa katika kipindi hiki",
+      "admissionPayments": "Malipo ya udahili",
+      "refundsOwed_one": "Rejesho {{count}} bado linadaiwa",
+      "refundsOwed_other": "Marejesho {{count}} bado yanadaiwa",
+      "disputes": "Malipo ya kadi yanayopingwa",
+      "disputesOpen_one": "{{count}} bado liko wazi sasa",
+      "disputesOpen_other": "{{count}} bado yako wazi sasa",
+      "suspended_one": "Mtu {{count}} amesimamishwa na shule yake sasa",
+      "suspended_other": "Watu {{count}} wamesimamishwa na shule zao sasa",
+      "categories": "Watu huomba msaada wa nini"
+    }
   },
   "ownerRoleKept": "{{name}} anamiliki shule, kwa hiyo jukumu lake haliwezi kubadilishwa hapa. Hamisha umiliki kwanza (Shule, kisha Umiliki na msimbo wa uhamisho).",
   "assist": {

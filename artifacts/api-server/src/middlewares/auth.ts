@@ -7,10 +7,11 @@ import { verifyAccessToken } from "../lib/verifyToken";
 import { recordUserActivity } from "../lib/userActivity";
 import { ASSIST_REFUSED, assistOnOwnAccount, recordAssistChange, resolveViewSession, tabSessionOf, VIEW_PERMISSION, type SessionMode, type ViewSession } from "../lib/viewSession";
 import { RECORDED_ROLES, watchSchoolChange } from "../lib/schoolChangeLog";
-import { runInAssist } from "../lib/assistContext";
+import { runInAssist, runInHelp } from "../lib/assistContext";
 import { effectivePermissions, getGrantedPermissions, isMissingSupervisorTable, normalizePermissions } from "../lib/platformPermissions";
 import { isSuspendedIn } from "../lib/memberSuspensions";
 import { staleSchoolRefusal } from "../lib/activeSchoolGuard";
+import { helpTokenOf, recordHelpAction, resolveHelp, type HelpContext } from "../lib/helpSessions";
 
 export interface AuthenticatedRequest extends Request {
   userId?: string;
@@ -21,6 +22,8 @@ export interface AuthenticatedRequest extends Request {
   viewSession?: ViewSession;
   /** Set while a super admin works in a school through School assist (lib/viewSession.ts); changes are allowed. */
   assistSession?: ViewSession;
+  /** Set while a helper works in this account through a help session (lib/helpSessions.ts): userId, userRole and schoolId are the person being helped. */
+  helpSession?: HelpContext;
 }
 
 type CachedProfile = NonNullable<ReturnType<typeof getCachedProfile>>;
@@ -86,6 +89,41 @@ async function applyViewSession(
       watchSchoolChange(req, res, { userId, schoolId, role: "super_admin", via: "assist" });
     }
   } else req.viewSession = r.session;
+  return true;
+}
+
+/**
+ * A request from a helper's tab (X-Help-Session): answered as the person
+ * being helped, in the session's school, once every rule of
+ * lib/helpSessions.ts holds. Refused otherwise, never answered as the helper.
+ */
+async function applyHelp(req: AuthenticatedRequest, res: Response | null, helperId: string, token: string): Promise<boolean> {
+  const path = apiPathOf(req);
+  if (tabSessionOf(req)) {
+    res?.status(403).json({ error: "This help session is over.", code: "help_over" });
+    return false;
+  }
+  const r = await resolveHelp(req, token, helperId, path);
+  if (!r.ok) {
+    res?.status(r.refusal.status).json(r.refusal.body);
+    return false;
+  }
+  const { ctx } = r;
+  // What the school switched off for this person's role is off for their helper too.
+  const off = await roleFeatureRefusal(req.method, path, ctx.schoolId, ctx.helpedRole);
+  if (off) {
+    res?.status(off.status).json(off.body);
+    return false;
+  }
+  req.user = { id: ctx.helpedId, role: ctx.helpedRole, school_id: ctx.schoolId };
+  req.userId = ctx.helpedId;
+  req.userRole = ctx.helpedRole;
+  req.schoolId = ctx.schoolId;
+  req.helpSession = ctx;
+  if (res) {
+    recordHelpAction(ctx, req, res, path);
+    if (RECORDED_ROLES.has(ctx.helpedRole)) watchSchoolChange(req, res, { userId: ctx.helpedId, schoolId: ctx.schoolId, role: ctx.helpedRole, via: "school" });
+  }
   return true;
 }
 
@@ -195,6 +233,7 @@ async function authenticate(
     // removed or suspended can't change anything), and so does a request
     // whose tab names another school than the cached one (below). Plain
     // reads keep the cache.
+    const help = helpTokenOf(req);
     const tab = tabSessionOf(req);
     const isWrite = req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
     // So does "which schools am I in, and which one is active?"
@@ -208,7 +247,7 @@ async function authenticate(
       // The tab says it shows another school than the one cached here: it may
       // be right (the switch went through another instance). Ask the database
       // before refusing, or before answering with the previous school's data.
-      if (fromCache && !allowSuspendedSchool && !tab && staleSchoolRefusal(req, cached?.schoolId ?? null)) {
+      if (fromCache && !allowSuspendedSchool && !tab && help === null && staleSchoolRefusal(req, cached?.schoolId ?? null)) {
         cached = await loadAuthProfile(verified.id, true);
         fromCache = false;
       }
@@ -226,7 +265,7 @@ async function authenticate(
     // instance (the app runs on several), the tab that just switched was
     // refused here as "school changed", told to go back to the school it had
     // just left. Ask the database once before deciding who is out of date.
-    if (!allowSuspendedSchool && !tab && staleSchoolRefusal(req, cached?.schoolId ?? null)) {
+    if (!allowSuspendedSchool && !tab && help === null && staleSchoolRefusal(req, cached?.schoolId ?? null)) {
       invalidateCachedProfile(verified.id);
       try {
         cached = await loadAuthProfile(verified.id);
@@ -241,6 +280,12 @@ async function authenticate(
     // every API route. This flag used to be written but never checked.
     if (cached?.suspended) {
       res.status(403).json({ error: "This account has been suspended. Contact the platform administrator.", code: "account_suspended" });
+      return;
+    }
+
+    // Helping someone (lib/helpSessions.ts): as that person, or not at all.
+    if (help !== null) {
+      if (await applyHelp(req, res, verified.id, help)) continueIn(req, next);
       return;
     }
 
@@ -317,6 +362,7 @@ export async function optionalAuth(
   next: NextFunction
 ): Promise<void> {
   const tab = tabSessionOf(req);
+  const help = helpTokenOf(req);
   try {
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith("Bearer ")) {
@@ -327,7 +373,15 @@ export async function optionalAuth(
         const cached = await loadAuthProfile(verified.id, tab?.mode === "assist");
         // A suspended account or school is treated as anonymous here.
         const locked = cached?.suspended || cached?.suspendedHere || (!isPlatformStaff(cached?.role) && cached?.schoolActive === false);
-        if (tab) {
+        if (help !== null) {
+          if (cached?.suspended || !(await applyHelp(req, null, verified.id, help))) {
+            req.userId = undefined;
+            req.userRole = undefined;
+            req.schoolId = undefined;
+            req.user = undefined;
+            req.helpSession = undefined;
+          }
+        } else if (tab) {
           // A viewing (or School assist) tab: that school, or nobody at all.
           if (cached?.suspended || !(await applyViewSession(req, null, verified.id, cached, tab))) {
             req.userId = undefined;
@@ -359,7 +413,9 @@ export async function optionalAuth(
 /** next(), with the rest of the request marked as School assist when it is (lib/assistContext.ts). */
 function continueIn(req: AuthenticatedRequest, next: NextFunction): void {
   const s = req.assistSession;
-  if (s) runInAssist({ sessionId: s.id, userId: s.userId, schoolId: s.schoolId }, () => next());
+  const h = req.helpSession;
+  if (h) runInHelp({ sessionId: h.id, helpedId: h.helpedId, helperId: h.helperId, schoolId: h.schoolId }, () => next());
+  else if (s) runInAssist({ sessionId: s.id, userId: s.userId, schoolId: s.schoolId }, () => next());
   else next();
 }
 

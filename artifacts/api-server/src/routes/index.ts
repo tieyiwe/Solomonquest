@@ -1,3 +1,4 @@
+import helpSessionsRouter from "./help-sessions";
 import givingRouter from "./giving";
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
@@ -145,6 +146,7 @@ router.use(platformViewRouter);
 router.use(assistLiveRouter);
 router.use(ownerPowersRouter);
 router.use(paymentDisputesRouter);
+router.use(helpSessionsRouter);
 router.use(platformAnalyticsRouter);
 
 export default router;

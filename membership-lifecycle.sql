@@ -250,7 +250,7 @@ as $$
              'platform_supervisor_permissions', 'platform_view_sessions', 'platform_audit_log', 'platform_settings',
              'school_creation_requests', 'chat_message_reactions', 'chat_message_edits', 'chat_channel_members',
              'forum_reactions', 'forum_mentions', 'school_change_log', 'course_audit_log', 'school_archive',
-             'school_deletion_requests', 'school_ownership_transfers', 'question_bank_questions']) then 'ignored'
+             'school_deletion_requests', 'school_ownership_transfers', 'question_bank_questions', 'help_sessions']) then 'ignored'
            when x.tbl = 'parent_student_links' then 'family'
            when not x.not_null and x.col <> 'teacher_id'
                 and (x.col ~ '_by$' or x.col in ('owner_id', 'actor_id', 'admin_id', 'reviewer_id', 'approver_id')) then 'cleared'

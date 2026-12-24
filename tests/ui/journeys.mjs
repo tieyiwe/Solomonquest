@@ -2452,6 +2452,114 @@ export async function journeys(env) {
     const o = await open("own", "/chat", { dev: "iPhone 13" }); expect(/Hello from the platform team/.test(await o.page.locator("body").innerText()), "the owner doesn't see it"); await o.c.close();
   });
 
+  await jcheck("help sessions: a student asks, the teacher types the code, the student watches the screen and the mouse, allows and refuses, and stops (phone and desktop)", async () => {
+    // [the one helped, the helper, their devices, language of the one helped]
+    for (const [helped, helper, dev, dev2, lang] of [["sA1", "tA", "iPhone SE", "Desktop", "fr"], ["adminA", "own", "Desktop", "iPhone 13", "en"], ["sA1", "tA", "iPhone 13", "Desktop", "sw"]]) {
+      sql("delete from help_sessions; delete from help_settings");
+      for (const w of [helped, helper]) await activate(w, "sA");
+      const tag = `${helped} by ${helper}`;
+      const a = await open(helped, "/help-sessions", { dev, lang });
+      await a.page.getByTestId(`help-person-${u(helper)}`).waitFor({ timeout: 15000 });
+      await auditPage(a.page, a.c, `help sessions (${dev}, ${lang})`, { phone: isPhone(dev) });
+      let out = await outOfBox(a.page); expect(!out.length, `${tag}: out of its box: ${out.join(" | ")}`);
+      await a.page.screenshot({ path: path.join(SHOTS, `help-ask-${helped}-${lang}.png`), fullPage: true });
+      await tap(a.page.getByTestId(`help-person-${u(helper)}`), "the helper"); await a.page.getByTestId("help-topic").fill("Where is my homework?");
+      expect(await a.page.getByTestId("help-send").isDisabled(), "sent without a category"); await tap(a.page.getByTestId("help-category"), "Category"); await tap(a.page.getByRole("option").nth(1), "Assignments");
+      await a.page.getByTestId("help-file").setInputFiles({ name: "screen.png", mimeType: "image/png", buffer: await a.page.screenshot() }); await a.page.locator('[data-testid="help-start"] img[src^="data:"]').waitFor();
+      await auditPage(a.page, a.c, `a request with a screenshot (${dev}, ${lang})`, { phone: isPhone(dev) }); await a.page.screenshot({ path: path.join(SHOTS, `help-request-${helped}-${lang}.png`), fullPage: true });
+      await tap(a.page.getByTestId("help-send"), "Send"); await a.page.getByTestId("help-pending").waitFor();
+
+      const b = await open(helper, "/help-sessions", { dev: dev2, lang: "en" });
+      await b.page.getByTestId("help-accept").waitFor(); expect(/Where is my homework/.test(await b.page.locator("main").last().innerText()), "the topic isn't shown"); await b.page.getByTestId("help-shot").first().waitFor();
+      expect(Number(sql("select max(char_length(body)) from help_shots")) < 600000, "the screenshot wasn't made small");
+      await auditPage(b.page, b.c, `help request (${dev2})`, { phone: isPhone(dev2) });
+      await tap(b.page.getByTestId("help-accept"), "Accept"); await b.page.getByTestId("help-code-input").waitFor();
+      expect(!/\b\d{6}\b/.test(await b.page.locator("main").last().innerText()), "the helper can read a code on their own screen");
+      await a.page.getByTestId("help-show-code").waitFor({ timeout: 15000 }); await tap(a.page.getByTestId("help-show-code"), "Show the code");
+      const code = (await a.page.getByTestId("help-code").innerText()).trim(); expect(/^\d{6}$/.test(code), `code: ${code}`);
+      await auditPage(a.page, a.c, `help code (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await a.page.screenshot({ path: path.join(SHOTS, `help-code-${lang}.png`) });
+      await b.page.getByTestId("help-code-input").fill(code === "111111" ? "222222" : "111111"); await tap(b.page.getByTestId("help-enter"), "Start"); await b.page.locator("#help-code-error").waitFor();
+      await b.page.getByTestId("help-code-input").fill(code); await tap(b.page.getByTestId("help-enter"), "Start");
+      await b.page.getByTestId("helper-bar").waitFor({ timeout: 20000 });
+      expect(/\/dashboard\//.test(b.page.url()), `the helper is at ${b.page.url()}`); await settle(b.page, 1500);
+
+      const wait = (page, fn, what) => page.waitForFunction(fn, null, { timeout: 15000 }).catch(async () => { await shot(a.page, "help-stuck-helped"); await shot(b.page, "help-stuck-helper"); throw new Error(`${tag} (${lang}): ${what}; helper at ${b.page.url()} ${b.failed.slice(-6)} | ${a.failed.slice(-6)}`); });
+      // What the helper sees and does is on the other screen: the page, the mouse, what they type.
+      await a.page.locator('[data-testid="live-screen"][data-started]').waitFor({ timeout: 20000 });
+      const where = "/profile"; await b.page.goto(BASE + where, { waitUntil: "load" }); await b.page.getByTestId("helper-bar").waitFor(); await settle(b.page, 1200);
+      expect(!(await b.page.getByRole("dialog").count()), "a question for the other person opened in the helper's tab");
+      const typed = b.page.locator("main textarea:visible").first(); await typed.fill("Typed by the helper");
+      const frame = a.page.frameLocator('[data-testid="live-screen"] iframe');
+      await wait(a.page, () => { const d = document.querySelector('[data-testid="live-screen"] iframe')?.contentDocument; return [...(d?.querySelectorAll("textarea") ?? [])].some((t) => t.value === "Typed by the helper"); }, "what the helper typed isn't on the picture");
+      expect((await frame.locator("script").evaluateAll((l) => l.filter((x) => x.textContent.trim()).length)) === 0, "a script is in the picture");
+      expect(/allow-same-origin/.test(await a.page.locator('[data-testid="live-screen"] iframe').getAttribute("sandbox")) && !/allow-scripts/.test(await a.page.locator('[data-testid="live-screen"] iframe').getAttribute("sandbox")), "the picture isn't sandboxed");
+      if (!isPhone(dev2)) {
+        await b.page.mouse.move(200, 200); for (let i = 1; i <= 6; i++) { await b.page.mouse.move(200 + i * 36, 200 + i * 20); await b.page.waitForTimeout(120); } await b.page.mouse.move(420, 330); await b.page.mouse.move(421, 330); await b.page.waitForTimeout(150); await b.page.mouse.move(420, 330);
+        await wait(a.page, () => { const m = document.querySelector(".replayer-mouse"); return !!m && Math.abs(parseFloat(m.style.left) - 420) < 30 && Math.abs(parseFloat(m.style.top) - 330) < 30; }, "the mouse isn't on the picture");
+      }
+      await settle(a.page, 600); await auditPage(a.page, a.c, `the helper's screen (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await a.page.screenshot({ path: path.join(SHOTS, `help-live-${helped}-${lang}.png`), fullPage: true });
+      await auditPage(b.page, b.c, `in someone's account (${dev2})`, { phone: isPhone(dev2) });
+      await b.page.screenshot({ path: path.join(SHOTS, `help-helper-${helper}.png`) });
+      // A picture or a password sent straight to storage would go out in the helper's own name: refused in this tab.
+      const own = await b.page.evaluate(async ([h]) => { const r = await fetch(h + "/auth/v1/user", { method: "PUT", body: "{}" }); return [r.status, (await r.json()).code]; }, [fs.readFileSync(path.join(WEB, ".env.local"), "utf8").match(/VITE_SUPABASE_URL=(.*)/)[1].trim()]).catch((e) => String(e));
+      expect(String(own).startsWith("403,help_never"), `password change from a helper's tab: ${own}`);
+
+      // Payments need a yes.
+      const money = helped === "adminA" ? "/dashboard/admin/tuition" : "/dashboard/student/tuition";
+      await b.page.goto(BASE + money, { waitUntil: "load" }); await b.page.getByTestId("helper-ask").waitFor({ timeout: 15000 });
+      expect(sql(`select count(*) from help_grants`).trim() === "0", "asked without the helper pressing anything");
+      await tap(b.page.getByTestId("helper-ask"), "Ask permission"); await a.page.getByTestId("help-asked-money").waitFor({ timeout: 15000 });
+      await auditPage(a.page, a.c, `asked for permission (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await a.page.screenshot({ path: path.join(SHOTS, `help-asked-${lang}.png`) });
+      await tap(a.page.getByTestId("help-allow-money"), "Allow");
+      await until(b.page, `select status from help_grants where area='money'`, "allowed", "allowed");
+      await wait(b.page, () => !document.querySelector('[data-testid="helper-needs"]'), "the page isn't opened after the yes");
+
+      // On any other page the person sees the bar and can stop there. The helper is out at once.
+      await a.page.goto(BASE + "/calendar", { waitUntil: "load" }); await a.page.getByTestId("helped-bar").waitFor({ timeout: 15000 });
+      await auditPage(a.page, a.c, `the bar on another page (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await a.page.screenshot({ path: path.join(SHOTS, `help-bar-${helped}-${lang}.png`) });
+      await tap(a.page.getByTestId("helped-stop"), "Stop"); await until(a.page, "select status || ' ' || ended_reason from help_sessions", "ended stopped", "stopped");
+      await wait(b.page, () => location.pathname === "/help-sessions" && !sessionStorage.getItem("sq_help_session"), "the helper isn't put out");
+      await settle(b.page, 1500); expect(!(await b.page.getByTestId("helper-bar").count()), "the helper's bar is still there");
+      await wait(a.page, () => !document.querySelector('[data-testid="helped-bar"]'), "the bar stays after stopping");
+      // Did it help? The helper sees the question too; the student's answer is the one that counts.
+      await b.page.getByTestId("help-finished").waitFor({ timeout: 15000 }); await auditPage(b.page, b.c, `was it solved (${dev2})`, { phone: isPhone(dev2) });
+      await a.page.goto(BASE + "/help-sessions", { waitUntil: "load" }); await a.page.getByTestId("help-finished").waitFor({ timeout: 15000 }); await a.page.screenshot({ path: path.join(SHOTS, `help-finished-${helped}-${lang}.png`), fullPage: true });
+      await tap(a.page.getByTestId("help-finished").getByTestId("help-still-open"), "Still open"); await a.page.getByTestId("help-outcome-pending").waitFor();
+      await tap(a.page.getByTestId("help-again"), "Ask again"); await settle(a.page, 400); expect((await a.page.getByTestId("help-topic").inputValue()) === "Where is my homework?", "asking again starts from nothing");
+      await tap(a.page.getByTestId("help-solved"), "Solved"); await a.page.getByTestId("help-outcome-solved").waitFor(); expect(sql("select outcome from help_sessions").trim() === "solved", "not solved");
+      if (helped === "adminA") { await a.page.getByTestId("help-log-row").first().waitFor(); expect(/asked/.test(await a.page.getByTestId("help-log-row").first().innerText()), "the log doesn't say who started it"); await a.page.getByTestId("help-log").screenshot({ path: path.join(SHOTS, "help-log.png") }); }
+      await auditPage(a.page, a.c, `solved (${dev}, ${lang})`, { phone: isPhone(dev) });
+      const raw = [...(await a.page.locator("body").innerText()).matchAll(/helpSessions\.[a-z.]+/gi)]; expect(!raw.length, `raw keys: ${raw}`);
+      await a.c.close(); await b.c.close();
+    }
+  });
+
+  await jcheck("help sessions: the school's rules, an offer from one admin to another, and declining (phone, every language)", async () => {
+    sql("delete from help_sessions; delete from help_settings"); await activate("adminA", "sA"); await activate("own", "sA");
+    for (const [dev, lang] of [["iPhone SE", "en"], ["iPhone SE", "fr"], ["iPhone SE", "sw"], ["iPhone SE", "pt"], ["iPhone SE", "es"]]) {
+      const { c, page, failed } = await open("adminA", "/help-sessions", { dev, lang });
+      await page.getByTestId("help-rules").waitFor({ timeout: 15000 }); await settle(page, 500);
+      await auditPage(page, c, `help rules (${dev}, ${lang})`, { phone: true });
+      const out = await outOfBox(page); expect(!out.length, `${lang}: out of its box: ${out.join(" | ")}`);
+      const text = await page.locator("main").last().innerText(); expect(!/\{\{|helpSessions\./.test(text), `${lang}: raw text`);
+      await page.screenshot({ path: path.join(SHOTS, `help-rules-${lang}.png`), fullPage: true });
+      expect(!failed.length, `${lang}: ${failed.join(", ")}`); await c.close();
+    }
+    const { c, page } = await open("adminA", "/help-sessions", { dev: "iPhone 13" });
+    await page.getByTestId("help-area-records").scrollIntoViewIfNeeded(); await tap(page.getByTestId("help-area-records"), "Grades"); await tap(page.getByRole("option", { name: "Never" }), "Never");
+    await until(page, "select areas->>'records' from help_settings", "closed", "records closed");
+    await tap(page.getByTestId("help-area-money"), "Payments"); expect((await page.getByRole("option").count()) === 2, "payments can be opened without asking"); await page.keyboard.press("Escape");
+    await tap(page.getByTestId("help-kind-offer"), "Offer"); await tap(page.getByTestId(`help-person-${u("own")}`), "Second admin"); await tap(page.getByTestId("help-send"), "Send offer");
+    await until(page, "select kind || ' ' || status from help_sessions", "offer pending", "offered");
+    const b = await open("own", "/help-sessions", { dev: "iPhone SE", lang: "pt" }); await tap(b.page.getByTestId("help-decline"), "Decline");
+    await until(b.page, "select status || ' ' || ended_reason from help_sessions", "ended declined", "declined"); await b.c.close();
+    await c.close(); sql("delete from help_sessions; delete from help_settings");
+  });
+
   await jcheck("disputed card payments: the reason, suspending the student, what they see, and letting them back in (phone, every language)", async () => {
     const dispute = (ref, extra = {}) => { const d = { kind: "tuition", student: u("sA1"), name: "Sam QX_A_One", reason: "fraudulent", status: "needs_response", taken: true, closed: false, ...extra };
       sql(`insert into payment_disputes (school_id, stripe_dispute_id, stripe_payment_intent_id, kind, student_id, person_name, amount_cents, currency, reason, status, money_taken, respond_by, opened_at, closed_at) values ('${u("sA")}', '${ref}', 'pi_${ref}', '${d.kind}', ${d.student ? `'${d.student}'` : "null"}, '${d.name}', 1234500, 'usd', '${d.reason}', '${d.status}', ${d.taken}, now() + interval '7 days', now(), ${d.closed ? "now()" : "null"})`); };

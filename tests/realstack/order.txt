@@ -92,3 +92,5 @@ admission-payments.sql
 application-fee-refunds.sql
 payment-disputes.sql
 quiz-attempt-start.sql
+help-sessions.sql
+platform-feature-analytics.sql

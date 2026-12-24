@@ -644,7 +644,32 @@
     "colOutstanding": "Em aberto",
     "suspended": "suspensa",
     "noSchools": "Ainda não há escolas.",
-    "growthHeading": "Crescimento da plataforma"
+    "growthHeading": "Crescimento da plataforma",
+    "features": {
+      "title": "Ajuda, doações e pagamentos",
+      "setupMissing": "Os números de sessões de ajuda, patrocínios, doações e contestações precisam que platform-feature-analytics.sql seja executado no editor SQL do Supabase.",
+      "help": "Sessões de ajuda",
+      "helpHeld": "{{held}} realizadas, {{minutes}} minutos no total",
+      "helpOutcome": "{{solved}} resolvidas, {{pending}} ainda em aberto",
+      "support": "Visitas do suporte da plataforma",
+      "supportViews_one": "{{count}} visita somente leitura",
+      "supportViews_other": "{{count}} visitas somente leitura",
+      "sponsorships": "Patrocínios ativos",
+      "sponsorshipsNew_one": "{{count}} novo neste período",
+      "sponsorshipsNew_other": "{{count}} novos neste período",
+      "donations": "Doações",
+      "received_one": "{{count}} recebida neste período",
+      "received_other": "{{count}} recebidas neste período",
+      "admissionPayments": "Pagamentos de admissão",
+      "refundsOwed_one": "{{count}} reembolso ainda devido",
+      "refundsOwed_other": "{{count}} reembolsos ainda devidos",
+      "disputes": "Pagamentos com cartão contestados",
+      "disputesOpen_one": "{{count}} ainda em aberto agora",
+      "disputesOpen_other": "{{count}} ainda em aberto agora",
+      "suspended_one": "{{count}} pessoa suspensa pela escola agora",
+      "suspended_other": "{{count}} pessoas suspensas pela escola agora",
+      "categories": "Com o que as pessoas pedem ajuda"
+    }
   },
   "ownerRoleKept": "{{name}} é proprietário(a) da escola, então a função não pode ser alterada aqui. Transfira a propriedade primeiro (Escolas, depois Propriedade e código de transferência).",
   "assist": {

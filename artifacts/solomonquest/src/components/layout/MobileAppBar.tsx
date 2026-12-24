@@ -13,6 +13,7 @@ function sharedPages(): TitledLink[] {
     { href: "/messages", label: t("nav.messages") },
     { href: "/forum", label: t("nav.forum") },
     { href: "/help", label: t("nav.helpCenter") },
+    { href: "/help-sessions", label: t("nav.helpSessions") },
     { href: "/sops", label: t("nav.sops") },
     { href: "/profile", label: t("nav.profile") },
     { href: "/notifications", label: t("layout.notifications") },

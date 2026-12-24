@@ -87,6 +87,7 @@ const QuestionBanksPage = lazy(() => import("@/pages/question-banks/QuestionBank
 const StudentCertificates = lazy(() => import("@/pages/student/StudentCertificates"));
 const CertificatePage = lazy(() => import("@/pages/certificates/CertificatePage"));
 const VerifyCertificatePage = lazy(() => import("@/pages/certificates/VerifyCertificatePage"));
+const HelpSessionsPage = lazy(() => import("@/pages/help-sessions/HelpSessionsPage"));
 const SopHubPage = lazy(() => import("@/pages/sops/SopHubPage"));
 
 
@@ -152,7 +153,7 @@ const RESERVED_ROOT_SEGMENTS = new Set([
   "schools", "dashboard", "admin", "super_admin", "teacher", "student", "parent",
   "chat", "forum", "invite", "messages", "calendar", "settings", "notifications",
   "profile", "transcript", "transcripts", "help", "assets", "static", "reports",
-  "verify", "certificates", "applications", "sops", "receipts", "verify-email", "ownership-transfer",
+  "verify", "certificates", "applications", "sops", "receipts", "help-sessions", "verify-email", "ownership-transfer",
 ]);
 
 function RootSchoolRoute({ apply = false, enroll = false, donate = false }: { apply?: boolean; enroll?: boolean; donate?: boolean }) {
@@ -357,6 +358,10 @@ export function Router() {
         {/* Messages Route */}
         <Route path="/messages">
           <ProtectedRoute><FeatureGate feature="messages"><MessagesPage /></FeatureGate></ProtectedRoute>
+        </Route>
+
+        <Route path="/help-sessions">
+          <ProtectedRoute allowedRoles={["admin", "teacher", "staff", "student", "parent"]}><HelpSessionsPage /></ProtectedRoute>
         </Route>
 
         {/* Calendar Route — assignment due dates, live sessions, reminders in one feed */}

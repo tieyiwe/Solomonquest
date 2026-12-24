@@ -1292,6 +1292,88 @@
         { "q": "Una fila de la verificación dice false.", "a": "Ejecuta el archivo que nombra esa fila y verifica de nuevo. No publiques antes de que diga true." },
         { "q": "La compilación se detiene con un error.", "a": "No publiques. El sitio activo sigue funcionando: envía el error a soporte." }
       ]
+    },
+    "admin-help-sessions": {
+      "title": "Ayudarse con una sesión de ayuda",
+      "summary": "Deja que un administrador o profesor trabaje unos minutos en la cuenta de otra persona, que mira y puede parar.",
+      "before": [
+        "Sabes qué áreas de la escuela puede abrir quien ayuda."
+      ],
+      "steps": [
+        { "action": "Abre la página. En Pedir ayuda o Ofrecer ayuda, elige a la persona, di de qué se trata y toca Enviar solicitud. Una solicitud puede llevar hasta 3 capturas, que se eliminan después de 7 días.", "where": "Sesiones de ayuda" },
+        { "action": "Define las reglas: quién puede ayudar, cuánto dura una sesión y qué puede abrir quien ayuda sin preguntar, solo con permiso o nunca.", "where": "Sesiones de ayuda > Reglas de esta escuela", "tip": "Los pagos, los mensajes y las eliminaciones siempre preguntan, elijas lo que elijas." },
+        { "action": "La otra persona toca Aceptar. Quien recibe ayuda toca Mostrar el código y lee los seis dígitos en voz alta.", "warning": "Da el código solo a la persona que elegiste, en persona o en una llamada que hiciste tú." },
+        { "action": "Quien ayuda escribe el código y trabaja en la cuenta. Quien recibe ayuda ve la página, el ratón y cada cambio, responde a los permisos y puede tocar Parar en cualquier momento." },
+        { "action": "Después márcala como Resuelto o Aún pendiente. Si sigue pendiente, Pedir otra vez rellena la misma solicitud." },
+        { "action": "Comprueba qué se hizo: quién inició cada sesión, quién ayudó a quién, cuándo y cada cambio.", "where": "Sesiones de ayuda > Registro de ayuda", "tip": "El registro de auditoría de la escuela también nombra a quien ayudó, no solo al titular de la cuenta." }
+      ],
+      "done": [
+        "La sesión está marcada y nadie sigue en la cuenta de otra persona."
+      ],
+      "problems": [
+        { "q": "Quien ayuda ve que algo necesita permiso.", "a": "Toca Pedir permiso. La otra persona lo permite o lo rechaza en su propia pantalla." },
+        { "q": "Quien ayuda no puede cambiar una contraseña, un rol, los ajustes del propietario ni pagar.", "a": "Eso nunca es posible en una sesión de ayuda. Lo hace la propia persona, con indicaciones." },
+        { "q": "Quiero desactivarlo.", "a": "En Reglas de esta escuela, desactiva Permitir sesiones de ayuda. Las sesiones en curso terminan al instante." }
+      ]
+    },
+    "teacher-help-sessions": {
+      "title": "Ayudar a un estudiante en una sesión de ayuda",
+      "summary": "Un estudiante o padre pide ayuda, tú aceptas, te da un código y mira mientras le ayudas.",
+      "before": [
+        "El estudiante está en uno de tus cursos.",
+        "Puedes hablar con la persona, en clase o por teléfono."
+      ],
+      "steps": [
+        { "action": "Abre la solicitud desde la notificación. Lee la categoría, la descripción y las capturas.", "where": "Sesiones de ayuda" },
+        { "action": "Toca Aceptar si puedes ayudar ahora. La solicitud espera 30 minutos." },
+        { "action": "Pide que te lean el código de su pantalla, escríbelo y toca Empezar a ayudar.", "warning": "Nunca envíes el código por chat ni lo guardes. Sirve una vez, para esta sesión." },
+        { "action": "Ya estás en su cuenta. Muestra dónde está cada cosa. Para notas, perfil o pagos, toca Pedir permiso y espera la respuesta.", "tip": "La persona ve tu ratón y todo lo que escribes." },
+        { "action": "Toca Salir al terminar y márcala como Resuelto o Aún pendiente." }
+      ],
+      "done": [
+        "La barra amarilla ya no está.",
+        "El estudiante podrá hacerlo solo la próxima vez."
+      ],
+      "problems": [
+        { "q": "Dice que está en pausa.", "a": "El estudiante salió de la página o perdió la conexión. Sigue cuando vuelva." },
+        { "q": "No puedo entregar la tarea ni hacer el cuestionario por él.", "a": "Es a propósito. Muestra la página y deja que lo haga el estudiante." }
+      ]
+    },
+    "super-messages": {
+      "title": "Contactar con propietarios, administradores y personal",
+      "summary": "Escribe a quien dirige una escuela, por chat o mensaje, desde tu consola.",
+      "before": [],
+      "steps": [
+        { "action": "En las acciones de la escuela, toca el botón de mensaje para escribir a su propietario, o hazlo junto a una persona en la lista de usuarios.", "where": "Admin de plataforma" },
+        { "action": "Abre el chat para una conversación rápida. Busca un nombre: aparecen los propietarios y administradores de todas las escuelas con su escuela.", "where": "Chat" },
+        { "action": "Abre los mensajes para algo más largo, como un correo con asunto.", "where": "Mensajes", "tip": "La persona recibe una notificación en la aplicación y, según sus preferencias, un correo." }
+      ],
+      "done": [
+        "La persona respondió, o anotaste cuándo volver a escribir."
+      ],
+      "problems": [
+        { "q": "No encuentro a alguien.", "a": "Quizá aún no tenga cuenta. Mira la lista de usuarios o escribe al correo de su solicitud de escuela." }
+      ]
+    },
+    "super-analytics": {
+      "title": "Leer las cifras de la plataforma",
+      "summary": "Mira cómo va una escuela o todas, con sesiones de ayuda, patrocinios, donaciones y disputas.",
+      "before": [
+        "Se ejecutaron los archivos SQL de las analíticas."
+      ],
+      "steps": [
+        { "action": "Elige una escuela o todas, y las fechas.", "where": "Admin de plataforma > Analíticas" },
+        { "action": "Las primeras tarjetas muestran personas, cursos, inscripciones, solicitudes, asistencia y matrícula." },
+        { "action": "En «Ayuda, donaciones y pagos» ves las sesiones de ayuda (realizadas, resueltas, pendientes y sus temas), tus visitas de soporte, patrocinios, donaciones, pagos de admisión, reembolsos pendientes y disputas de tarjeta.", "tip": "Muchas solicitudes en una categoría muestran en qué necesita formación una escuela." },
+        { "action": "Para ver quién ayudó a quién y qué se cambió, entra en la escuela y abre Sesiones de ayuda, luego Registro de ayuda.", "where": "Admin de plataforma > Asistencia a escuelas" }
+      ],
+      "done": [
+        "Sabes a qué escuelas conviene llamar."
+      ],
+      "problems": [
+        { "q": "Una tarjeta pide un archivo SQL.", "a": "Ejecuta el archivo indicado en el editor SQL de Supabase y recarga." },
+        { "q": "Las cifras no coinciden con la página de la escuela.", "a": "Comprueba que las fechas sean las mismas y que la escuela no esté archivada." }
+      ]
     }
   }
 }

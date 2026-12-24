@@ -2,6 +2,7 @@ import type { Audience, Guide, MockEl } from "../types";
 import { area, btn, card, chat, dialog, field, list, menu, row, screen, select, small, tabs, text, toast, toggle } from "../mock";
 
 const ALL: Audience[] = ["student", "teacher", "admin", "staff", "parent", "super_admin"];
+const NO_SUPER: Audience[] = ["student", "teacher", "admin", "staff", "parent"];
 const NO_PARENT: Audience[] = ["student", "teacher", "admin", "staff", "super_admin"];
 
 const accountMenu: MockEl = menu("acct", [
@@ -219,6 +220,44 @@ export const everyoneGuides: Guide[] = [
       { title: "Who you can message", text: "Anyone who is a member of the school you're working in right now: students, parents, teachers, staff and admins. Not yourself, not someone whose account is suspended, and not people of another school.", tip: "No Message button? Your school may have chat turned off, or you're viewing the school read-only." },
     ],
     related: ["chat"],
+  },
+  {
+    slug: "get-help-session",
+    title: "Ask someone to help you in your account",
+    summary: "An admin or your teacher works in your account for a few minutes while you watch their screen and can stop them.",
+    roles: NO_SUPER,
+    category: "communication",
+    format: "steps",
+    path: "/help-sessions",
+    where: "Help sessions",
+    keywords: ["help session", "assist", "remote help", "screenshot", "code", "share screen"],
+    steps: [
+      { title: "Send a request", text: "Open Help sessions, choose the person, pick a category and describe what you need help with. You can add up to 3 screenshots.", tip: "Screenshots are deleted after 7 days." },
+      { title: "Read out the code", text: "When they accept, tap Show the code and read it to them, in person or by phone.", tip: "Give the code only to the person you asked. Nobody from SolomonQuest will ever ask you for it." },
+      { title: "Watch", text: "You see their screen and mouse live, and a list of what they change. Grades, payments, messages and your profile need your permission first." },
+      { title: "Stop at any moment", text: "Tap Stop, on this page or in the red bar on any other page. They are out at once." },
+      { title: "Say if it helped", text: "Mark it Solved or Still open. If it is still open, Ask again fills in the same request." },
+    ],
+    troubleshoot: [
+      { problem: "My helper says it is paused.", fix: "Keep SolomonQuest open on your screen. Help pauses whenever you aren't there to watch." },
+    ],
+  },
+  {
+    slug: "give-help-session",
+    title: "Help someone in their account",
+    summary: "Accept a request, type the code they read to you, and work in their account while they watch.",
+    roles: ["teacher", "admin"],
+    category: "communication",
+    format: "steps",
+    path: "/help-sessions",
+    where: "Help sessions",
+    keywords: ["help session", "assist", "help a student", "code", "log"],
+    steps: [
+      { title: "Accept", text: "Open the request from your notification, read what it is about and tap Accept. Admins can also offer help to another admin." },
+      { title: "Type the code", text: "Ask them to read the code from their screen, type it and tap Start helping." },
+      { title: "Work in their account", text: "They see everything you do. For something sensitive, tap Ask permission in the yellow bar and wait for their answer.", tip: "Passwords, roles, payments and handing in work are never possible for a helper." },
+      { title: "Leave", text: "Tap Leave in the yellow bar. Everything you changed stays in the school's help log under your name." },
+    ],
   },
   {
     slug: "messages",

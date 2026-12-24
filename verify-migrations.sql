@@ -349,9 +349,9 @@ select * from (values
     and to_regprocedure('public.purge_user(uuid)') is not null
     and to_regprocedure('public.sq_purge_rows(regclass, text, integer, text)') is not null),
 
-  ('purge-tools.sql (run again after 2026-12-24): deleting a person or a course keeps deposits owed back, charges and their payments, the change log, sponsorships and requests to join (sq_purge_keeps_records)',
+  ('purge-tools.sql (run again after 2026-12-24): deleting a person or a course keeps deposits owed back, charges and their payments, the change log, sponsorships, requests to join and the help log (sq_purge_keeps_records)',
     exists (select 1 from pg_proc where proname='sq_purge_rows' and pronamespace='public'::regnamespace
-            and prosrc like '%sq_purge_keeps_records%' and prosrc like '%admission_payments.application_id%' and prosrc like '%tuition_payments.part_of_program_id%')),
+            and prosrc like '%sq_purge_keeps_records%' and prosrc like '%admission_payments.application_id%' and prosrc like '%tuition_payments.part_of_program_id%' and prosrc like '%help_sessions.helper_id%')),
 
   ('user-activity.sql: user_activity_days (RLS on, one row per person, school and day) + touch_user_activity()/activity_*() (people by membership) + profiles online_at index',
     exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -805,7 +805,22 @@ select * from (values
   ('quiz-attempt-start.sql: sq_start_quiz_attempt (one attempt per start, under a lock), not callable by browsers',
     to_regprocedure('public.sq_start_quiz_attempt(uuid, uuid, integer, jsonb)') is not null
     and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_start_quiz_attempt(uuid, uuid, integer, jsonb)'), 'execute'), true)
-    and not coalesce(has_function_privilege('anon', to_regprocedure('public.sq_start_quiz_attempt(uuid, uuid, integer, jsonb)'), 'execute'), true))
+    and not coalesce(has_function_privilege('anon', to_regprocedure('public.sq_start_quiz_attempt(uuid, uuid, integer, jsonb)'), 'execute'), true)),
+
+  ('help-sessions.sql: help sessions between people of a school (six tables closed to the browser, the code check under a lock)',
+    (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname in ('help_settings', 'help_sessions', 'help_grants', 'help_actions', 'help_shots', 'help_frames') and c.relrowsecurity
+        and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete')
+        and not has_table_privilege('anon', c.oid, 'select, insert, update, delete')) = 6
+    and to_regclass('public.help_sessions_helped_open') is not null
+    and to_regprocedure('public.sq_help_person_gone()') is not null
+    and to_regprocedure('public.sq_help_use_grant(uuid, text)') is not null
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_help_enter(uuid, uuid, text, text, integer)'), 'execute'), true)),
+
+  ('platform-feature-analytics.sql: platform_feature_figures() (server only)',
+    to_regprocedure('public.platform_feature_figures(uuid[], date, date)') is not null
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.platform_feature_figures(uuid[], date, date)'), 'execute'), true)
+    and not coalesce(has_function_privilege('anon', to_regprocedure('public.platform_feature_figures(uuid[], date, date)'), 'execute'), true))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

@@ -644,7 +644,32 @@
     "colOutstanding": "Pendiente",
     "suspended": "suspendida",
     "noSchools": "Todavía no hay escuelas.",
-    "growthHeading": "Crecimiento de la plataforma"
+    "growthHeading": "Crecimiento de la plataforma",
+    "features": {
+      "title": "Ayuda, donaciones y pagos",
+      "setupMissing": "Las cifras de sesiones de ayuda, patrocinios, donaciones y disputas necesitan que se ejecute platform-feature-analytics.sql en el editor SQL de Supabase.",
+      "help": "Sesiones de ayuda",
+      "helpHeld": "{{held}} realizadas, {{minutes}} minutos en total",
+      "helpOutcome": "{{solved}} resueltas, {{pending}} aún pendientes",
+      "support": "Visitas del soporte de la plataforma",
+      "supportViews_one": "{{count}} visita de solo lectura",
+      "supportViews_other": "{{count}} visitas de solo lectura",
+      "sponsorships": "Patrocinios activos",
+      "sponsorshipsNew_one": "{{count}} nuevo en este periodo",
+      "sponsorshipsNew_other": "{{count}} nuevos en este periodo",
+      "donations": "Donaciones",
+      "received_one": "{{count}} recibida en este periodo",
+      "received_other": "{{count}} recibidas en este periodo",
+      "admissionPayments": "Pagos de admisión",
+      "refundsOwed_one": "{{count}} reembolso aún pendiente",
+      "refundsOwed_other": "{{count}} reembolsos aún pendientes",
+      "disputes": "Pagos con tarjeta en disputa",
+      "disputesOpen_one": "{{count}} aún abierta ahora",
+      "disputesOpen_other": "{{count}} aún abiertas ahora",
+      "suspended_one": "{{count}} persona suspendida por su escuela ahora",
+      "suspended_other": "{{count}} personas suspendidas por su escuela ahora",
+      "categories": "Con qué se pide ayuda"
+    }
   },
   "ownerRoleKept": "{{name}} es propietario(a) de la escuela, así que su rol no se puede cambiar aquí. Transfiere primero la propiedad (Escuelas, luego Propiedad y código de transferencia).",
   "assist": {

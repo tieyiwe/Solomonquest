@@ -380,3 +380,54 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) =>
   await Promise.all(workers);
   return out;
 }
+
+/** Help sessions, sponsorships, donations, admission payments, disputes… (platform-feature-analytics.sql). */
+export interface FeatureFigures {
+  help: { requests: number; offers: number; held: number; solved: number; pending: number; minutes: number };
+  helpCategories: Record<string, number>;
+  support: { assists: number; views: number };
+  sponsorships: { new: number; active: number };
+  donations: (Money & { count: number })[];
+  admissionPayments: (Money & { count: number })[];
+  refundsOwed: number;
+  disputes: { opened: number; open: number };
+  suspended: number;
+}
+
+function featuresOf(rows: Record<string, unknown>[]): FeatureFigures {
+  const sum = (k: string, f?: string) => rows.reduce((a, r) => a + n(f ? (r[k] as Record<string, unknown> | undefined)?.[f] : r[k]), 0);
+  const cash = (k: string) => {
+    const by = new Map<string, Money & { count: number }>();
+    for (const r of rows) {
+      for (const m of (r[k] as (Money & { count: number })[] | undefined) ?? []) {
+        const cur = by.get(m.currency) ?? { currency: m.currency, cents: 0, count: 0 };
+        by.set(m.currency, { currency: m.currency, cents: cur.cents + n(m.cents), count: cur.count + n(m.count) });
+      }
+    }
+    return [...by.values()].sort((a, b) => b.cents - a.cents || a.currency.localeCompare(b.currency));
+  };
+  const helpCategories: Record<string, number> = {};
+  for (const r of rows) for (const [c, v] of Object.entries((r.helpCategories as Record<string, number> | undefined) ?? {})) helpCategories[c] = (helpCategories[c] ?? 0) + n(v);
+  return {
+    help: { requests: sum("help", "requests"), offers: sum("help", "offers"), held: sum("help", "held"), solved: sum("help", "solved"), pending: sum("help", "pending"), minutes: sum("help", "minutes") },
+    helpCategories,
+    support: { assists: sum("support", "assists"), views: sum("support", "views") },
+    sponsorships: { new: sum("sponsorships", "new"), active: sum("sponsorships", "active") },
+    donations: cash("donations"),
+    admissionPayments: cash("admissionPayments"),
+    refundsOwed: sum("refundsOwed"),
+    disputes: { opened: sum("disputes", "opened"), open: sum("disputes", "open") },
+    suspended: sum("suspended"),
+  };
+}
+
+/** Per school and added up; null while platform-feature-analytics.sql hasn't been run (the page shows the rest). */
+export async function loadFeatureFigures(schoolIds: string[], from: string, to: string): Promise<{ bySchool: Map<string, FeatureFigures>; total: FeatureFigures } | null> {
+  const { data, error } = await supabaseAdmin.rpc("platform_feature_figures", { p_school_ids: schoolIds, p_from: from, p_to: to });
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883" || error.code === "42P01") return null;
+    throw new Error(error.message);
+  }
+  const rows = (data ?? []) as { school_id: string; figures: Record<string, unknown> }[];
+  return { bySchool: new Map(rows.map((r) => [r.school_id, featuresOf([r.figures])])), total: featuresOf(rows.map((r) => r.figures)) };
+}

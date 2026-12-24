@@ -161,7 +161,7 @@ await check("when a student's payment records can't be counted, they are not tak
 await check("someone who became the school's owner a moment ago: a clean refusal, not a server error", async () => {
   // The state a transfer accepted between the route's checks and the purge leaves behind.
   sql(`alter table schools disable trigger user; update schools set owner_id='${u("stuReq")}' where id='${u("sA")}'; alter table schools enable trigger user`);
-  const r = await call("DELETE", `/users/${u("stuReq")}`, "adminA", {});
+  const r = await call("DELETE", `/users/${u("stuReq")}`, "adminA", { confirmPayments: true });
   expect(r.status === 409 && r.json.code === "owns_school" && !gone("stuReq"), show(r));
 });
 
@@ -354,6 +354,10 @@ await check("the platform deleting a student who has no school: asked about thei
   expect(n(`select count(*) from profiles where id='${u("stuFormer")}'`) === 1, "deleted without asking");
   // And one with no payments anywhere, no school: deleted, not refused.
   sql(`delete from school_memberships where user_id='${u("stuReq")}'; update profiles set school_id = null where id='${u("stuReq")}'; delete from tuition_ledger_entries where student_id='${u("stuReq")}'`);
+  // The application fee they paid counts as well.
+  const fee = await call("DELETE", `/users/${u("stuReq")}`, "boss", {});
+  expect(fee.status === 409 && fee.json.code === "has_payment_records", "a paid application fee: " + show(fee));
+  sql(`update student_applications set fee_status='not_required', fee_amount_cents=0 where applicant_id='${u("stuReq")}'`);
   const d = await call("DELETE", `/users/${u("stuReq")}`, "boss", {});
   expect(d.status === 200 && n(`select count(*) from profiles where id='${u("stuReq")}'`) === 0, "no payments: " + show(d));
 });
@@ -387,6 +391,7 @@ for (const [what, [who, seedSql, where]] of Object.entries(HELD_AT_BETA)) {
   const bulk = turn++ % 2 === 1;
   await check(`a school can't delete for good someone of whom another school holds ${what} (${bulk ? "bulk delete" : "delete"})`, async () => {
     betaCourse();
+    sql(`update student_applications set fee_status='not_required', fee_amount_cents=0 where applicant_id='${u(who)}' and school_id='${u("sA")}'`);
     sql(seedSql(u(who)));
     const left = () => n(`select count(*) from ${where} = '${u(who)}'`);
     expect(left() === 1, "seed");

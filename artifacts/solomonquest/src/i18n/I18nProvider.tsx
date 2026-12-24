@@ -1,3 +1,4 @@
+import { isHelping } from "@/lib/helpSession";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { getLocale, hasExplicitLocale, setLocale, type Locale } from "./index";
 import { useAuth } from "@/contexts/AuthContext";
@@ -26,7 +27,8 @@ export function LocaleFromProfile() {
   const saved = user?.locale ?? null;
   const schoolDefault = user?.schoolDefaultLocale ?? null;
   useEffect(() => {
-    if (hasExplicitLocale()) return;
+    // A helper keeps their own language in the account of the person they help.
+    if (hasExplicitLocale() || isHelping()) return;
     const want = (saved || schoolDefault) as Locale | null;
     if (want && want !== getLocale()) void setLocale(want, { remember: !!saved });
   }, [saved, schoolDefault]);

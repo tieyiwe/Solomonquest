@@ -88,6 +88,18 @@ router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest
       });
       return;
     }
+    // A helper sees the one school of the help session, not the person's others.
+    if (req.helpSession) {
+      const { data: s } = await supabaseAdmin.from("schools").select("name, slug, logo_url, primary_color, owner_id").eq("id", req.helpSession.schoolId).maybeSingle();
+      const isOwner = !!s && s.owner_id === req.userId;
+      res.json({
+        activeSchoolId: req.helpSession.schoolId,
+        schools: s ? [{ schoolId: req.helpSession.schoolId, name: s.name, slug: s.slug, logoUrl: s.logo_url, primaryColor: s.primary_color, role: req.userRole, active: true, suspended: false, isOwner, memberNumber: null }] : [],
+        adminSchoolCount: req.userRole === "admin" ? 1 : 0,
+        canViewOverview: false,
+      });
+      return;
+    }
     if (PLATFORM_STAFF_ROLES.has(req.userRole ?? "")) {
       res.json({ activeSchoolId: null, schools: [], adminSchoolCount: 0, canViewOverview: false });
       return;
@@ -448,7 +460,7 @@ async function computeFigures(ids: string[], monthStart: string, today: string):
 // GET /me/schools/overview
 router.get("/me/schools/overview", requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    if (PLATFORM_STAFF_ROLES.has(req.userRole ?? "") || req.viewSession || req.assistSession) {
+    if (PLATFORM_STAFF_ROLES.has(req.userRole ?? "") || req.viewSession || req.assistSession || req.helpSession) {
       res.status(403).json({ error: "Use the platform console for every school's figures." });
       return;
     }

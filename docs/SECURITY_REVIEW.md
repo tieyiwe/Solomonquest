@@ -89,6 +89,12 @@ both, or a parent linked by one school to a child at another.
       an incidental write (mark read, self-heal, cache refresh) skips it when
       `isViewOnly(req)`. The `viewonly` suite compares the database before
       and after every route.
+- [ ] Help sessions (`lib/helpSessions.ts`): one school, one helper, one
+      single-use code; paused when the helped person isn't watching; a new
+      route is placed in `lib/helpAreas.ts` (unknown writes are refused);
+      passwords, roles, owner powers, payouts, paying and handing in work are
+      never reachable; every change is logged under the helper's name. The
+      `help` suite covers it.
 - [ ] School assist (same file, mode `assist`, X-Assist-Session header) is
       super admin only, in one school: a read-only token is refused in it and
       an assist token in the read-only header; every change re-reads the

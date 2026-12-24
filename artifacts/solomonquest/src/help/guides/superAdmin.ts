@@ -26,6 +26,8 @@ export const superAdminGuides: Guide[] = [
       { title: "Platform health", text: "Dashboard shows new schools and users this month and active schools.", target: "kpis" },
       { title: "Growth", text: "Schools Growth and Users Growth charts show the trend.", target: "growth" },
       { title: "Everything else", text: "Management covers Schools, School assist, School Requests, All Users, Deletion and Domain Requests, Subscriptions, Usage & Costs and Archive. System has Audit Log, Platform team and settings.", target: "nav:Schools" },
+      { title: "Talk to schools", text: "Chat, Messages and SOPs are in the console menu too. Search any owner or admin by name, or tap the message button in a school's actions." },
+      { title: "Analytics", text: "Analytics shows one school or all of them: people, attendance and tuition, and also help sessions, sponsorships, donations, admission payments and card disputes." },
     ],
   },
   {

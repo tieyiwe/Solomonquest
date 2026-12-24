@@ -912,6 +912,38 @@
     "stripe_account_off": {
       "title": "Card payments are off",
       "body": "Stripe says your school's account can't take card payments right now (it needs attention in Stripe, or it was disconnected from this platform). Pay pages no longer offer the card option. Open Accounting, Settings to see what Stripe needs."
+    },
+    "help_requested": {
+      "title": "{{name}} asks for your help",
+      "body": "Open Help sessions to accept or decline."
+    },
+    "help_offered": {
+      "title": "{{name}} offers to help you",
+      "body": "Open Help sessions to accept or decline. Nothing is shared until you give them your code."
+    },
+    "help_accepted": {
+      "title": "{{name}} accepted",
+      "body": "Open Help sessions to continue with the code."
+    },
+    "help_declined": {
+      "title": "{{name}} can't help right now",
+      "body": "You can ask someone else in Help sessions."
+    },
+    "help_started": {
+      "title": "{{name}} is now helping you in your account",
+      "body": "Watch what they do, or stop it at any moment, in Help sessions."
+    },
+    "help_ended": {
+      "title": "Your help session is over",
+      "body": "{{name}} ended it."
+    },
+    "help_solved": {
+      "title": "Marked as solved",
+      "body": "{{name}} says the help solved it."
+    },
+    "help_still_open": {
+      "title": "Still to be sorted out",
+      "body": "{{name}} says this isn't solved yet."
     }
   },
   "zelle": {

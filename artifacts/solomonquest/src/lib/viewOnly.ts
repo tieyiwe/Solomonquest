@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { t } from "@/i18n";
+import { getHelpState, helpFetch, isHelping } from "@/lib/helpSession";
 
 /**
  * "View school (read only)" and "School assist" in this tab (API: lib/viewSession.ts).
@@ -59,9 +60,9 @@ export function isViewOnly(): boolean {
   return v !== null && v.assist !== true;
 }
 
-/** True while this tab is inside a school from the console: read-only, or School assist. */
+/** True while this tab is inside a school from the console (read-only, or School assist), or in the account of someone being helped: nobody's own visit. */
 export function isInsideSchool(): boolean {
-  return getViewState() !== null;
+  return getViewState() !== null || isHelping();
 }
 
 const headerOf = (v: ViewState) => (v.assist === true ? ASSIST_HEADER : VIEW_HEADER);
@@ -209,6 +210,8 @@ export function installViewOnlyFetch(): void {
   if (typeof window === "undefined" || (window as { __sqViewFetch?: boolean }).__sqViewFetch) return;
   (window as { __sqViewFetch?: boolean }).__sqViewFetch = true;
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const help = getHelpState();
+    if (help) return helpFetch(help, input, init, nativeFetch);
     const v = getViewState();
     if (!v) return nativeFetch(input, init);
     const url = urlOf(input);

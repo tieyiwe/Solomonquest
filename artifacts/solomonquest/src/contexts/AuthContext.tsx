@@ -5,6 +5,7 @@ import { useGetMe, setAuthTokenGetter, getGetMeQueryKey } from "@workspace/api-c
 import { logActivity } from "@/lib/activityLogger";
 import { clearImpersonationState, getOriginSession, viewStartedElsewhere } from "@/lib/impersonation";
 import { exitViewOnlyQuietly } from "@/lib/viewOnly";
+import { backToMyself, getHelpState, ownCall, setHelpedSession } from "@/lib/helpSession";
 import { clearLinkedSchools } from "@/lib/schoolSwitch";
 import { removeAllDrafts } from "@/lib/deviceDrafts";
 import { announceSchoolChanged, getExpectedSchool, setExpectedSchool } from "@/lib/activeSchool";
@@ -229,6 +230,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   })();
 
   const signOut = async () => {
+    // In a helper's tab: leaves the other person's account, never signs anyone out.
+    const helping = getHelpState();
+    if (helping) {
+      await ownCall(`/api/help/sessions/${helping.id}/stop`).catch(() => {});
+      backToMyself();
+      return;
+    }
     // Signing out of a read-only "View school" tab ends the view first.
     await exitViewOnlyQuietly();
     try { await logActivity({ action: "logout" }); } catch { /* non-blocking */ }
@@ -259,6 +267,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     forgetStoredSession();
     clearImpersonationState();
+    setHelpedSession(null);
     clearLinkedSchools();
     removeAllDrafts();
     setExpectedSchool(null, null);

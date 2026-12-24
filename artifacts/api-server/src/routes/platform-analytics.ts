@@ -6,6 +6,7 @@ import { logger } from "../lib/logger";
 import { TtlCache } from "../lib/ttlCache";
 import {
   AnalyticsSetupMissing,
+  loadFeatureFigures,
   loadMonthlyCounts,
   loadSchoolCounts,
   loadTuitionFigures,
@@ -97,10 +98,11 @@ router.get(
         if (school !== "all" && selected.length === 0) return null;
         const ids = selected.map((s) => s.id);
 
-        const [counts, monthly, tuition, atRisk] = await Promise.all([
+        const [counts, monthly, tuition, features, atRisk] = await Promise.all([
           loadSchoolCounts(ids, from, to, today),
           loadMonthlyCounts(ids, from, to),
           loadTuitionFigures(ids, from, to, today),
+          loadFeatureFigures(ids, from, to),
           // Each school's at-risk report (its own thresholds, 60s cache there).
           mapLimit(ids, 4, (id) =>
             schoolAtRiskCount(id).catch((err) => {
@@ -114,7 +116,7 @@ router.get(
         const perSchool = selected.map((s) => {
           const c = counts.bySchool.get(s.id) ?? counts.total;
           const f: Figures = { ...c, atRisk: atRiskById.get(s.id) ?? null, tuition: tuition.bySchool.get(s.id) ?? [] };
-          return { schoolId: s.id, name: s.name, suspended: s.suspended, ...f };
+          return { schoolId: s.id, name: s.name, suspended: s.suspended, ...f, features: features?.bySchool.get(s.id) ?? null };
         });
         const atRiskKnown = atRisk.filter((v): v is number => v !== null);
         const totals: Figures = {
@@ -135,7 +137,7 @@ router.get(
           today,
           school,
           schools,
-          totals,
+          totals: { ...totals, features: features?.total ?? null },
           perSchool,
           monthly: months,
           atRiskComplete: atRiskKnown.length === atRisk.length,

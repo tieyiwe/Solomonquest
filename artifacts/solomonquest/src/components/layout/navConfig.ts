@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, Users, BookOpen, Settings, CheckSquare, FolderOpen, HelpCircle, BarChart2, Bell,
+  LayoutDashboard, Users, BookOpen, Settings, CheckSquare, FolderOpen, HelpCircle, Handshake, BarChart2, Bell,
   AlertTriangle, MessageSquare, Paintbrush, Layers, CalendarDays, CalendarRange, History, DollarSign,
   Wallet, Award, Upload, Library, Mail, Activity, CalendarCheck, BookOpenCheck, FileText, ClipboardList,
   AlarmClock, Scroll, FileBarChart, HandHeart, type LucideIcon,
@@ -42,6 +42,7 @@ export function getAdminLinks(): NavLink[] {
   { href: "/dashboard/admin/audit-log", label: t("nav.auditLog"), icon: History },
   { href: "/chat", label: t("nav.chat"), icon: MessageSquare },
   { href: "/dashboard/admin/parent-digest", label: t("nav.parentDigest"), icon: Mail },
+  { href: "/help-sessions", label: t("nav.helpSessions"), icon: Handshake },
   { href: "/sops", label: t("nav.sops"), icon: BookOpenCheck },
   // Settings sub-links kept here so BottomNav includes them
   { href: "/dashboard/admin/reminders", label: t("nav.reminders"), icon: Bell },
@@ -71,7 +72,7 @@ export const NAV_GROUPS: { labelKey: string; hrefs: string[] }[] = [
   },
   { labelKey: "nav.groups.finance", hrefs: ["/dashboard/admin/tuition", "/dashboard/admin/accounting", "/dashboard/admin/giving"] },
   // Help Center lives once, in the sidebar footer (it opens the help drawer).
-  { labelKey: "nav.groups.communication", hrefs: ["/chat", "/dashboard/admin/parent-digest"] },
+  { labelKey: "nav.groups.communication", hrefs: ["/chat", "/help-sessions", "/dashboard/admin/parent-digest"] },
   // Danger Zone lives under Settings (after Branding), not here.
   { labelKey: "nav.groups.administration", hrefs: ["/dashboard/admin/audit-log", "/dashboard/admin/bulk-import", "/sops"] },
 ];
@@ -114,6 +115,7 @@ export function getTeacherLinks(): NavLink[] {
     { href: "/dashboard/teacher/question-banks", label: t("nav.questionBanks"), icon: Library, exact: false },
     { href: "/chat", label: t("nav.chat"), icon: MessageSquare, exact: false },
     { href: "/sops", label: t("nav.sops"), icon: BookOpenCheck, exact: false },
+    { href: "/help-sessions", label: t("nav.helpSessions"), icon: Handshake, exact: false },
     { href: "/help", label: t("nav.helpCenter"), icon: HelpCircle, exact: false },
   ];
 }
@@ -136,6 +138,7 @@ export function getStudentLinks(role?: string | null): NavLink[] {
     { href: "/messages", label: t("nav.messages"), icon: Mail, exact: false },
     { href: "/dashboard/student/tuition", label: t("nav.tuition"), icon: Wallet, exact: false },
     { href: "/dashboard/student/certificates", label: t("nav.certificates"), icon: Award, exact: false },
+    { href: "/help-sessions", label: t("nav.helpSessions"), icon: Handshake, exact: false },
     { href: "/help", label: t("nav.helpCenter"), icon: HelpCircle, exact: false },
     ...(role === "staff"
       ? [
@@ -160,6 +163,7 @@ export function getParentLinks(): NavLink[] {
 export function getParentMoreLinks(): NavLink[] {
   return [
     { href: "/messages", label: t("nav.messages"), icon: Mail },
+    { href: "/help-sessions", label: t("nav.helpSessions"), icon: Handshake },
     { href: "/profile", label: t("nav.profile"), icon: Users },
   ];
 }

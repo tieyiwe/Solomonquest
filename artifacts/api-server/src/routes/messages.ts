@@ -268,7 +268,7 @@ router.get(
     }
 
     // Mark as read if recipient (not from a read-only "View school" tab, which changes nothing).
-    if (msg.to_user_id === userId && !msg.is_read && !isViewOnly(req)) {
+    if (msg.to_user_id === userId && !msg.is_read && !isViewOnly(req) && !req.helpSession) {
       await supabaseAdmin
         .from("internal_messages")
         .update({ is_read: true, read_at: new Date().toISOString() })

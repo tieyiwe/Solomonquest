@@ -24,3 +24,26 @@ export function assistOf(userId: string | null | undefined): AssistContext | nul
   const ctx = storage.getStore();
   return ctx && userId && ctx.userId === userId ? ctx : null;
 }
+
+/**
+ * The help session the current request runs in (lib/helpSessions.ts): the
+ * audit log names the helper on what is written in the other person's name.
+ */
+export interface HelpingContext {
+  sessionId: string;
+  helpedId: string;
+  helperId: string;
+  schoolId: string;
+}
+
+const helping = new AsyncLocalStorage<HelpingContext>();
+
+export function runInHelp(ctx: HelpingContext, fn: () => void): void {
+  helping.run(ctx, fn);
+}
+
+/** The help session in which someone acts as `userId` right now, or null. */
+export function helpOf(userId: string | null | undefined): HelpingContext | null {
+  const ctx = helping.getStore();
+  return ctx && userId && ctx.helpedId === userId ? ctx : null;
+}

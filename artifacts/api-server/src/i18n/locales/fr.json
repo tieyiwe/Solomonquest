@@ -914,6 +914,38 @@
     "stripe_account_off": {
       "title": "Les paiements par carte sont désactivés",
       "body": "Stripe indique que le compte de votre école ne peut pas accepter de paiements par carte pour le moment (il demande une action dans Stripe, ou il a été déconnecté de cette plateforme). Les pages de paiement ne proposent plus la carte. Ouvrez Comptabilité, Paramètres pour voir ce que Stripe demande."
+    },
+    "help_requested": {
+      "title": "{{name}} vous demande de l'aide",
+      "body": "Ouvrez Sessions d'aide pour accepter ou refuser."
+    },
+    "help_offered": {
+      "title": "{{name}} vous propose son aide",
+      "body": "Ouvrez Sessions d'aide pour accepter ou refuser. Rien n'est partagé tant que vous n'avez pas donné votre code."
+    },
+    "help_accepted": {
+      "title": "{{name}} a accepté",
+      "body": "Ouvrez Sessions d'aide pour continuer avec le code."
+    },
+    "help_declined": {
+      "title": "{{name}} ne peut pas aider pour le moment",
+      "body": "Vous pouvez demander à quelqu'un d'autre dans Sessions d'aide."
+    },
+    "help_started": {
+      "title": "{{name}} vous aide maintenant dans votre compte",
+      "body": "Regardez ce que fait cette personne, ou arrêtez à tout moment, dans Sessions d'aide."
+    },
+    "help_ended": {
+      "title": "Votre session d'aide est terminée",
+      "body": "{{name}} y a mis fin."
+    },
+    "help_solved": {
+      "title": "Marquée comme résolue",
+      "body": "{{name}} indique que l'aide a résolu le problème."
+    },
+    "help_still_open": {
+      "title": "Encore à régler",
+      "body": "{{name}} indique que ce n'est pas encore résolu."
     }
   },
   "zelle": {

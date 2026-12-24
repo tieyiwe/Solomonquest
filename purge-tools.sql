@@ -108,7 +108,10 @@ begin
         'course_audit_log.new_teacher_id',
         'school_ownership_transfers.from_user_id',
         'application_sponsors.sponsor_id',
-        'student_applications.enroll_course_id'
+        'student_applications.enroll_course_id',
+        -- The log of who helped whom with what (help-sessions.sql).
+        'help_sessions.helped_id',
+        'help_sessions.helper_id'
       ))
     ) then
       execute format('update %s set %I = null where %s', fk.child, fk.child_col, v_cond);

@@ -1,3 +1,4 @@
+import { isHelping } from "@/lib/helpSession";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMyFeatures } from "@/lib/roleFeatures";
 import { supabase } from "@/lib/supabase";
@@ -44,7 +45,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     if (!user) return;
     // Notes belong to a school: an account without one (super admin,
     // platform supervisor) has none, and asking only got a 400.
-    if (!user.schoolId || !notesOn) {
+    if (!user.schoolId || !notesOn || isHelping()) {
       setNotes([]);
       setLoading(false);
       return;

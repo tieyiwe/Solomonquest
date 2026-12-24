@@ -1292,6 +1292,88 @@
         { "q": "Une ligne de vérification indique false.", "a": "Exécutez le fichier nommé sur cette ligne, puis vérifiez de nouveau. Ne redéployez pas avant d'avoir true." },
         { "q": "La compilation s'arrête sur une erreur.", "a": "Ne redéployez pas. Le site en ligne continue de fonctionner : envoyez l'erreur à l'assistance." }
       ]
+    },
+    "admin-help-sessions": {
+      "title": "S'entraider avec une session d'aide",
+      "summary": "Laissez un administrateur ou un enseignant travailler quelques minutes dans le compte d'une autre personne, qui regarde et peut arrêter.",
+      "before": [
+        "Vous savez quelles zones de l'école un aidant peut ouvrir."
+      ],
+      "steps": [
+        { "action": "Ouvrez la page. Sous Demander de l'aide ou Proposer de l'aide, choisissez la personne, dites de quoi il s'agit et touchez Envoyer la demande. Une demande peut contenir 3 captures d'écran, supprimées après 7 jours.", "where": "Sessions d'aide" },
+        { "action": "Fixez les règles : qui peut aider, la durée d'une session, et ce qu'un aidant peut ouvrir sans demander, avec permission ou jamais.", "where": "Sessions d'aide > Règles de cette école", "tip": "Les paiements, les messages et les suppressions demandent toujours, quel que soit votre choix." },
+        { "action": "L'autre personne touche Accepter. La personne aidée touche Afficher le code et lit les six chiffres à voix haute.", "warning": "Donnez le code uniquement à la personne choisie, en face à face ou lors d'un appel que vous avez passé vous-même." },
+        { "action": "L'aidant saisit le code et travaille dans le compte. La personne aidée voit la page, la souris et chaque modification, répond aux demandes de permission et peut toucher Arrêter à tout moment." },
+        { "action": "Ensuite, marquez Résolu ou Encore à régler. Si ce n'est pas réglé, Redemander remplit la même demande." },
+        { "action": "Vérifiez ce qui a été fait : qui a lancé chaque session, qui a aidé qui, quand, et chaque modification.", "where": "Sessions d'aide > Journal d'aide", "tip": "Le journal d'audit de l'école indique aussi le nom de l'aidant, pas seulement celui du titulaire du compte." }
+      ],
+      "done": [
+        "La session est marquée et plus personne n'est dans le compte d'un autre."
+      ],
+      "problems": [
+        { "q": "L'aidant voit qu'une permission est nécessaire.", "a": "Il touche Demander la permission. L'autre personne accepte ou refuse sur son propre écran." },
+        { "q": "L'aidant ne peut pas changer un mot de passe, un rôle, les réglages du propriétaire ni payer.", "a": "Ce n'est jamais possible dans une session d'aide. La personne le fait elle-même, guidée par l'aidant." },
+        { "q": "Je veux désactiver cette fonction.", "a": "Dans Règles de cette école, désactivez Autoriser les sessions d'aide. Les sessions en cours s'arrêtent aussitôt." }
+      ]
+    },
+    "teacher-help-sessions": {
+      "title": "Aider un étudiant dans une session d'aide",
+      "summary": "Un étudiant ou un parent demande, vous acceptez, il vous donne un code et regarde pendant que vous l'aidez.",
+      "before": [
+        "L'étudiant suit l'un de vos cours.",
+        "Vous pouvez lui parler, en classe ou par téléphone."
+      ],
+      "steps": [
+        { "action": "Ouvrez la demande depuis la notification. Lisez la catégorie, la description et les captures d'écran.", "where": "Sessions d'aide" },
+        { "action": "Touchez Accepter si vous pouvez aider maintenant. La demande attend 30 minutes." },
+        { "action": "Demandez qu'on vous lise le code affiché, saisissez-le et touchez Commencer à aider.", "warning": "N'envoyez jamais le code par discussion et ne le conservez pas. Il sert une fois, pour cette session." },
+        { "action": "Vous êtes maintenant dans son compte. Montrez où se trouvent les choses. Pour les notes, le profil ou les paiements, touchez Demander la permission et attendez la réponse.", "tip": "La personne voit votre souris et tout ce que vous saisissez." },
+        { "action": "Touchez Quitter quand vous avez terminé, puis marquez Résolu ou Encore à régler." }
+      ],
+      "done": [
+        "La barre jaune a disparu.",
+        "L'étudiant saura le faire seul la prochaine fois."
+      ],
+      "problems": [
+        { "q": "La session est en pause.", "a": "L'étudiant a quitté la page ou perdu sa connexion. Elle reprend à son retour." },
+        { "q": "Je ne peux pas rendre le devoir ni passer le quiz à sa place.", "a": "C'est voulu. Montrez la page et laissez l'étudiant le faire." }
+      ]
+    },
+    "super-messages": {
+      "title": "Joindre les propriétaires, administrateurs et équipes",
+      "summary": "Écrivez à toute personne qui dirige une école, par discussion ou message, depuis votre console.",
+      "before": [],
+      "steps": [
+        { "action": "Dans les actions de l'école, touchez le bouton de message pour écrire à son propriétaire, ou faites-le à côté d'une personne dans la liste des utilisateurs.", "where": "Admin plateforme" },
+        { "action": "Ouvrez la discussion pour un échange rapide. Cherchez un nom : les propriétaires et administrateurs de toutes les écoles apparaissent avec leur école.", "where": "Discussion" },
+        { "action": "Ouvrez les messages pour quelque chose de plus long, comme un e-mail avec un objet.", "where": "Messages", "tip": "La personne reçoit une notification dans l'application et, selon ses préférences, un e-mail." }
+      ],
+      "done": [
+        "La personne a répondu, ou vous avez noté quand la relancer."
+      ],
+      "problems": [
+        { "q": "Je ne trouve pas quelqu'un.", "a": "Cette personne n'a peut-être pas encore de compte. Regardez la liste des utilisateurs ou écrivez à l'adresse de la demande d'école." }
+      ]
+    },
+    "super-analytics": {
+      "title": "Lire les chiffres de la plateforme",
+      "summary": "Voyez où en est une école ou toutes, y compris les sessions d'aide, parrainages, dons et contestations.",
+      "before": [
+        "Les fichiers SQL des analyses ont été exécutés."
+      ],
+      "steps": [
+        { "action": "Choisissez une école ou toutes, et les dates.", "where": "Admin plateforme > Statistiques" },
+        { "action": "Les premières cartes montrent les personnes, cours, inscriptions, candidatures, présences et la scolarité." },
+        { "action": "Sous « Aide, dons et paiements », vous voyez les sessions d'aide (tenues, résolues, encore ouvertes et leurs sujets), vos visites de support, les parrainages, dons, paiements d'admission, remboursements dus et contestations de carte.", "tip": "Beaucoup de demandes dans une catégorie montrent sur quoi une école a besoin d'être formée." },
+        { "action": "Pour voir qui a aidé qui et ce qui a été modifié, entrez dans l'école et ouvrez Sessions d'aide, puis Journal d'aide.", "where": "Admin plateforme > Assistance école" }
+      ],
+      "done": [
+        "Vous savez quelles écoles appeler."
+      ],
+      "problems": [
+        { "q": "Une carte demande un fichier SQL.", "a": "Exécutez le fichier indiqué dans l'éditeur SQL de Supabase, puis rechargez." },
+        { "q": "Les chiffres diffèrent de la page de l'école.", "a": "Vérifiez que les dates sont les mêmes et que l'école n'est pas archivée." }
+      ]
     }
   }
 }

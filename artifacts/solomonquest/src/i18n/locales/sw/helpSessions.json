@@ -1,0 +1,222 @@
+{
+  "title": "Vikao vya msaada",
+  "about": "Mruhusu mtu unayemwamini aingie kwenye akaunti yako kwa dakika chache mtatue jambo pamoja. Unaona kila anachofanya na unaweza kusimamisha wakati wowote.",
+  "online": "Yuko mtandaoni",
+  "until": "hadi {{time}}",
+  "stop": "Simamisha",
+  "stopFailed": "Imeshindikana kusimamisha. Angalia muunganisho wako na ujaribu tena.",
+  "cancel": "Ghairi",
+  "loadFailed": "Imeshindikana kupakia vikao vyako vya msaada.",
+  "tryAgain": "Jaribu tena",
+  "elsewhere": "Unamsaidia {{name}}, lakini si kwenye kichupo hiki. Tumia kichupo ulichoingizia msimbo, au simamisha hapa na uanze upya.",
+  "areas": {
+    "learning": {
+      "name": "Masomo",
+      "about": "Kozi, masomo, kazi, majaribio, kalenda na nyenzo."
+    },
+    "records": {
+      "name": "Alama na kumbukumbu",
+      "about": "Alama, nakala za matokeo, mahudhurio, vyeti na ripoti."
+    },
+    "people": {
+      "name": "Watu",
+      "about": "Watumiaji, udahili, maombi na uandikishaji."
+    },
+    "settings": {
+      "name": "Mipangilio ya shule",
+      "about": "Taarifa za shule, chapa, kurasa za michango na uingizaji."
+    },
+    "account": {
+      "name": "Wasifu wako",
+      "about": "Jina, picha, simu na mapendeleo. Kamwe si nenosiri lako."
+    },
+    "money": {
+      "name": "Malipo",
+      "about": "Ada, uhasibu na kumbukumbu za malipo."
+    },
+    "messages": {
+      "name": "Ujumbe",
+      "about": "Kusoma soga na ujumbe. Msaidizi hawezi kamwe kuandika."
+    },
+    "delete": {
+      "name": "Kufuta",
+      "about": "Kufuta kitu kimoja, mara moja. Kila ufutaji unauliza tena."
+    }
+  },
+  "error": {
+    "never": "Msaidizi hawezi kufanya hili, hata akiwa na ruhusa. Mwenye akaunti hulifanya mwenyewe.",
+    "closed": "Shule hii imefunga sehemu hii kwa wasaidizi.",
+    "paused": "Imesitishwa: mtu unayemsaidia haangalii kwa sasa.",
+    "permission": "Hili linahitaji ruhusa ya mtu unayemsaidia.",
+    "over": "Kikao hiki cha msaada kimeisha.",
+    "busy": "Mmoja wenu tayari yuko kwenye kikao cha msaada. Kimalizeni kwanza.",
+    "codeWrong": "Huo si msimbo sahihi. Mwombe ausome tena.",
+    "codeOld": "Msimbo huo hautumiki tena. Mwombe mpya.",
+    "locked": "Misimbo mingi isiyo sahihi. Kikao hiki kimefungwa. Tuma ombi jipya.",
+    "refused": "Amekataa hili.",
+    "off": "Vikao vya msaada vimezimwa katika shule hii.",
+    "notAllowed": "Huwezi kuwa na kikao cha msaada na mtu huyu.",
+    "alreadyOpen": "Tayari una ombi lililo wazi na mtu huyu.",
+    "tooMany": "Maombi ni mengi mno. Jaribu tena baada ya saa moja.",
+    "setup": "Vikao vya msaada bado havijawekwa kwenye jukwaa hili.",
+    "describe": "Chagua linahusu nini na ulieleze kwa maneno machache.",
+    "shots": "Ambatisha hadi picha 3 (JPEG, PNG au WebP).",
+    "answered": "Mtu uliyemsaidia tayari amejibu.",
+    "notDone": "Unaweza kuweka alama kikao kikiisha."
+  },
+  "helper": {
+    "bar": "Uko kwenye akaunti ya {{name}}. Anaona kila unachofanya.",
+    "paused": "Imesitishwa hadi {{name}} arudi kwenye skrini yake.",
+    "lost": "Muunganisho umepotea. Inajaribu tena…",
+    "leave": "Ondoka",
+    "needs": "{{area}}: {{name}} lazima aruhusu kwanza.",
+    "asking": "Inasubiri {{name}} aruhusu {{area}}…",
+    "ask": "Omba ruhusa",
+    "allowed": "Sasa unaweza kufungua {{area}}.",
+    "allowedOnce": "Unaweza kufuta kitu kimoja.",
+    "refused": "{{area}}: amekataa."
+  },
+  "helped": {
+    "bar": "{{name}} anakusaidia kwenye akaunti yako",
+    "watch": "Tazama"
+  },
+  "asked": {
+    "title": "{{name}} anaomba ruhusa",
+    "open": "{{name}} afungue {{area}}?",
+    "delete": "{{name}} afute kitu kwenye akaunti yako?",
+    "yes": "Ruhusu",
+    "once": "Ruhusu mara moja",
+    "no": "Usiruhusu"
+  },
+  "code": {
+    "title": "Mpe {{name}} msimbo",
+    "about": "{{name}} yuko tayari kusaidia. Onyesha msimbo na umsomee, ana kwa ana au kwa simu. Ataingia mara tu atakapouandika.",
+    "show": "Onyesha msimbo",
+    "again": "Msimbo mpya",
+    "until": "Unatumika hadi {{time}}, kwa kikao hiki tu",
+    "warning": "Mpe {{name}} peke yake. Hakuna mtu wa SolomonQuest atakayekuomba msimbo huu."
+  },
+  "enter": {
+    "title": "Msaidie {{name}}",
+    "label": "Msimbo kutoka kwa {{name}}",
+    "about": "{{name}} ana msimbo kwenye ukurasa wake wa Vikao vya msaada. Mwombe akusomee. Ukiingia unafanya kazi kwenye akaunti yake: anaona kipanya chako na kila unachofanya.",
+    "go": "Anza kusaidia"
+  },
+  "live": {
+    "about": "Unaona skrini ya msaidizi hapa. Kikao kitaisha kabla ya {{time}}.",
+    "waiting": "Picha itaonekana baada ya muda mfupi…",
+    "away": "{{name}} ameondoka kwenye skrini kwa muda.",
+    "offline": "Muunganisho wako umekatika. Msaidizi amesitishwa hadi urudi.",
+    "changes": "Kilichobadilishwa",
+    "changesAbout": "Huhifadhiwa na SolomonQuest, si msaidizi.",
+    "noChanges": "Hakuna kilichobadilishwa.",
+    "allowed": "Ulichoruhusu",
+    "takeBack": "Ondoa ruhusa"
+  },
+  "pending": {
+    "youAsked": "Umemwomba {{name}} msaada.",
+    "youOffered": "Umejitolea kumsaidia {{name}}.",
+    "theyAsk": "{{name}} anaomba msaada wako.",
+    "theyOffer": "{{name}} anajitolea kukusaidia kwenye akaunti yako.",
+    "waiting": "Inasubiri jibu hadi {{time}}",
+    "accept": "Kubali",
+    "decline": "Kataa"
+  },
+  "start": {
+    "ask": "Omba msaada",
+    "askAbout": "Chagua anayeweza kukusaidia. Anaingia kwa msimbo wako tu.",
+    "offer": "Jitolee kusaidia",
+    "offerAbout": "Chagua msimamizi unayetaka kumsaidia. Atakubali na kukupa msimbo.",
+    "who": "Nani?",
+    "nobody": "Hakuna mtu unayeweza kumwomba kwa sasa.",
+    "topic": "Inahusu nini? (si lazima)",
+    "topicHint": "Kwa mfano: sioni mahali pa kuwasilisha kazi yangu.",
+    "sendAsk": "Tuma ombi",
+    "sendOffer": "Tuma pendekezo",
+    "sent": "Imetumwa. Utaarifiwa atakapojibu.",
+    "category": "Linahusu nini?",
+    "choose": "Chagua aina",
+    "describe": "Eleza unachohitaji kusaidiwa"
+  },
+  "ended": {
+    "stopped": "Kilisimamishwa",
+    "left": "Msaidizi aliondoka",
+    "expired": "Muda uliisha",
+    "declined": "Kilikataliwa",
+    "cancelled": "Kilighairiwa",
+    "access": "Hakiwezekani tena",
+    "disabled": "Vimezimwa",
+    "wrong_code": "Misimbo isiyo sahihi"
+  },
+  "past": {
+    "title": "Vikao vilivyopita",
+    "helped": "Ulisaidiwa",
+    "helping": "Ulisaidia"
+  },
+  "rules": {
+    "title": "Kanuni za shule hii",
+    "about": "Msaidizi anachoweza kufungua, kwa kila kikao cha msaada katika shule hii.",
+    "enabled": "Ruhusu vikao vya msaada",
+    "enabledAbout": "Kuzima humaliza vikao vinavyoendelea.",
+    "teachersHelp": "Walimu wanaweza kusaidia",
+    "teachersHelpAbout": "Wanafunzi na wazazi wanaweza kuwaomba walimu wao wenyewe. La sivyo, wasimamizi tu.",
+    "adminsOffer": "Wasimamizi wanaweza kujitolea kusaidia",
+    "adminsOfferAbout": "Msimamizi anaweza kujitolea kumsaidia mwingine bila kuombwa.",
+    "length": "Muda mrefu zaidi wa kikao",
+    "minutes_one": "Dakika {{count}}",
+    "minutes_other": "Dakika {{count}}",
+    "areasTitle": "Msaidizi anachoweza kufungua",
+    "areasAbout": "Kila mtu anaweza kukataa wakati wowote, na kuondoa ruhusa aliyotoa.",
+    "open": "Bila kuuliza",
+    "ask": "Kwa ruhusa tu",
+    "closed": "Kamwe",
+    "never": "Kamwe haiwezekani kwa msaidizi: manenosiri na kuingia, majukumu na ruhusa za wasimamizi, umiliki, mipangilio ya Stripe na Zelle, kulipa, kuandika kwa jina la mtu, kufanya jaribio au kuwasilisha kazi, na upakuaji. Malipo, ujumbe na ufutaji huuliza kila mara.",
+    "saved": "Imehifadhiwa",
+    "failed": "Imeshindikana kuhifadhi. Hakuna kilichobadilishwa."
+  },
+  "categories": {
+    "courses": "Kozi na masomo",
+    "assignments": "Kazi na majaribio",
+    "grades": "Alama na nakala za matokeo",
+    "schedule": "Ratiba na mahudhurio",
+    "payments": "Malipo",
+    "messages": "Soga na ujumbe",
+    "account": "Akaunti na wasifu wangu",
+    "people": "Watu na udahili",
+    "school_setup": "Mipangilio ya shule",
+    "technical": "Kuna kitu hakifanyi kazi",
+    "other": "Jambo lingine"
+  },
+  "shots": {
+    "add": "Ongeza picha ya skrini",
+    "about": "Hadi picha 3. Ni mtu unayemwomba tu anayeziona, na hufutwa baada ya siku 7.",
+    "open": "Picha ya skrini {{number}}",
+    "remove": "Ondoa picha ya skrini {{number}}",
+    "bad": "{{name}} haiwezi kutumika. Chagua picha ya JPEG, PNG au WebP."
+  },
+  "outcome": {
+    "question": "Je, kikao hiki cha msaada kimetatua tatizo?",
+    "solved": "Limetatuliwa",
+    "pending": "Bado halijatatuliwa",
+    "unmarked": "Bado halijawekewa alama",
+    "markSolved": "Limetatuliwa",
+    "markPending": "Bado halijatatuliwa",
+    "again": "Omba tena",
+    "thanks": "Vizuri. Limewekwa kuwa limetatuliwa."
+  },
+  "log": {
+    "title": "Kumbukumbu za msaada",
+    "about": "Kila kikao cha msaada katika shule hii: nani alikianzisha, nani alimsaidia nani, na nini kilibadilishwa. Huhifadhiwa miezi 13. Maelezo na picha za skrini hubaki kati ya watu hao wawili.",
+    "empty": "Bado hakuna vikao vya msaada.",
+    "who": "Msaidizi: {{helper}}. Anayesaidiwa: {{helped}}",
+    "asked": "Ombi la {{name}}",
+    "offered": "Pendekezo la {{name}}",
+    "youAsked": "Uliomba wewe",
+    "youOffered": "Ulijitolea wewe",
+    "running": "Kinaendelea sasa",
+    "waiting": "Kinasubiri",
+    "changes_one": "Badiliko {{count}}",
+    "changes_other": "Mabadiliko {{count}}",
+    "older": "Onyesha za zamani"
+  }
+}

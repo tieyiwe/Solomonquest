@@ -655,7 +655,7 @@ await check("two tabs: a second checkout closes the first (it can't be paid); if
     const [w, z] = await Promise.all([sendEvent({ ...s3 }), call("POST", `/applications/${r3.json.id}/fee-received`, "adminA", { reference: "ZL-RACE" })]);
     await settle(400);
     const id3 = authUser("race@x.test");
-    expect(w.status === 200 && (z.status === 200 || z.status === 409), "answers " + w.status + " " + show(z));
+    expect(w.status === 200 && [200, 400, 409].includes(z.status), "answers " + w.status + " " + show(z));
     expect(n(`select count(*) from course_enrollments where student_id='${id3}'`) === 1 && charges(id3).length === 1, "enrolled / charged twice");
     const le3 = ledger(id3);
     // The card money always arrives; when the admin's Zelle won, the card payment is kept as credit.

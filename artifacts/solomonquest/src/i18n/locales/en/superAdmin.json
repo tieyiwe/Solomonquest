@@ -644,7 +644,32 @@
     "colOutstanding": "Outstanding",
     "suspended": "suspended",
     "noSchools": "No schools yet.",
-    "growthHeading": "Platform growth"
+    "growthHeading": "Platform growth",
+    "features": {
+      "title": "Help, giving and payments",
+      "setupMissing": "Figures for help sessions, sponsorships, donations and disputes need platform-feature-analytics.sql to be run in the Supabase SQL editor.",
+      "help": "Help sessions",
+      "helpHeld": "{{held}} took place, {{minutes}} minutes in all",
+      "helpOutcome": "{{solved}} solved, {{pending}} still open",
+      "support": "Platform support visits",
+      "supportViews_one": "{{count}} read-only visit",
+      "supportViews_other": "{{count}} read-only visits",
+      "sponsorships": "Active sponsorships",
+      "sponsorshipsNew_one": "{{count}} new in this period",
+      "sponsorshipsNew_other": "{{count}} new in this period",
+      "donations": "Donations",
+      "received_one": "{{count}} received in this period",
+      "received_other": "{{count}} received in this period",
+      "admissionPayments": "Admission payments",
+      "refundsOwed_one": "{{count}} refund still owed",
+      "refundsOwed_other": "{{count}} refunds still owed",
+      "disputes": "Card payments disputed",
+      "disputesOpen_one": "{{count}} still open now",
+      "disputesOpen_other": "{{count}} still open now",
+      "suspended_one": "{{count}} person suspended by their school now",
+      "suspended_other": "{{count}} people suspended by their school now",
+      "categories": "What people ask help with"
+    }
   },
   "ownerRoleKept": "{{name}} owns the school, so their role can't be changed here. Transfer the ownership first (Schools, then Ownership and transfer code).",
   "assist": {

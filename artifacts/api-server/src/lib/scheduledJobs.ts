@@ -1,3 +1,4 @@
+import { SHOT_TTL_MS } from "./helpSessions";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { dispatchDueReminders } from "./reminderDispatcher";
@@ -92,6 +93,7 @@ async function runApiCleanupIfDue(): Promise<void> {
   if (error || claimed !== true) return;
   await pruneNotificationEvents();
   await pruneChangeLog();
+  await pruneHelp();
 }
 
 /** user_activity_days keeps 13 months (user-activity.sql); a missing table is fine. */
@@ -116,6 +118,25 @@ async function pruneChangeLog(): Promise<void> {
     .delete()
     .lt("created_at", new Date(Date.now() - 90 * 86_400_000).toISOString());
   if (error) logger.warn({ err: error.message }, "[retention] school_change_log cleanup skipped");
+}
+
+/**
+ * Help sessions (help-sessions.sql). A picture of a helper's screen left
+ * behind goes at once, a screenshot after 7 days, what was written after 90
+ * days. The log (who asked, who helped, what was changed, solved or not)
+ * stays 13 months.
+ */
+async function pruneHelp(): Promise<void> {
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+  const { error } = await supabaseAdmin.from("help_frames").delete().lt("created_at", ago(2 * 60_000));
+  if (error) return;
+  const old = ago(90 * 86_400_000);
+  const steps = [
+    await supabaseAdmin.from("help_shots").delete().lt("created_at", ago(SHOT_TTL_MS)),
+    await supabaseAdmin.from("help_sessions").update({ topic: null }).lt("created_at", old).not("topic", "is", null),
+    await supabaseAdmin.from("help_sessions").delete().lt("created_at", ago(400 * 86_400_000)),
+  ];
+  for (const s of steps) if (s.error) logger.warn({ err: s.error.message }, "[retention] help sessions cleanup skipped");
 }
 
 /** Exactly-once claims for notifications (notifications-delivery.sql); a missing function is fine. */

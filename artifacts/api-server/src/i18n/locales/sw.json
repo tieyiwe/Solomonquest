@@ -912,6 +912,38 @@
     "stripe_account_off": {
       "title": "Malipo ya kadi yamezimwa",
       "body": "Stripe inasema akaunti ya shule yako haiwezi kupokea malipo ya kadi kwa sasa (inahitaji kushughulikiwa ndani ya Stripe, au imetenganishwa na jukwaa hili). Kurasa za malipo hazitoi tena chaguo la kadi. Fungua Uhasibu, Mipangilio kuona Stripe inahitaji nini."
+    },
+    "help_requested": {
+      "title": "{{name}} anaomba msaada wako",
+      "body": "Fungua Vikao vya msaada ili kukubali au kukataa."
+    },
+    "help_offered": {
+      "title": "{{name}} anajitolea kukusaidia",
+      "body": "Fungua Vikao vya msaada ili kukubali au kukataa. Hakuna kinachoshirikiwa hadi utoe msimbo wako."
+    },
+    "help_accepted": {
+      "title": "{{name}} amekubali",
+      "body": "Fungua Vikao vya msaada ili kuendelea kwa msimbo."
+    },
+    "help_declined": {
+      "title": "{{name}} hawezi kusaidia sasa hivi",
+      "body": "Unaweza kumwomba mtu mwingine kwenye Vikao vya msaada."
+    },
+    "help_started": {
+      "title": "{{name}} anakusaidia sasa kwenye akaunti yako",
+      "body": "Tazama anachofanya, au sitisha wakati wowote, kwenye Vikao vya msaada."
+    },
+    "help_ended": {
+      "title": "Kikao chako cha msaada kimeisha",
+      "body": "{{name}} amekimaliza."
+    },
+    "help_solved": {
+      "title": "Imewekwa kuwa imetatuliwa",
+      "body": "{{name}} anasema msaada umetatua tatizo."
+    },
+    "help_still_open": {
+      "title": "Bado haijatatuliwa",
+      "body": "{{name}} anasema hili bado halijatatuliwa."
     }
   },
   "zelle": {

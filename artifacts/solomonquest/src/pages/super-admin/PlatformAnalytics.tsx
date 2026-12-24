@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, CartesianGrid } from "recharts";
-import { Users, Activity, BookOpen, GraduationCap, FileText, CalendarCheck, AlertTriangle, DollarSign } from "lucide-react";
+import { Users, Activity, BookOpen, GraduationCap, FileText, CalendarCheck, AlertTriangle, DollarSign, Gift, HandHeart, Headset, LifeBuoy, Receipt, ShieldAlert } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,22 @@ interface Figures {
   attendance: { present: number; late: number; absent: number; excused: number; ratePercent: number | null };
   atRisk: number | null;
   tuition: Tuition[];
+  /** null until platform-feature-analytics.sql has been run. */
+  features: Features | null;
+}
+interface Cash extends Money {
+  count: number;
+}
+interface Features {
+  help: { requests: number; offers: number; held: number; solved: number; pending: number; minutes: number };
+  helpCategories: Record<string, number>;
+  support: { assists: number; views: number };
+  sponsorships: { new: number; active: number };
+  donations: Cash[];
+  admissionPayments: Cash[];
+  refundsOwed: number;
+  disputes: { opened: number; open: number };
+  suspended: number;
 }
 interface Month {
   month: string;
@@ -95,6 +111,42 @@ function Kpi({ icon, label, value, sub, testId }: { icon: React.ReactNode; label
       <p className="text-2xl font-bold text-foreground mt-1 tabular-nums break-words">{value}</p>
       {sub && <div className="text-xs text-muted-foreground mt-1 space-y-0.5">{sub}</div>}
     </div>
+  );
+}
+
+const counted = (list: Cash[]) => list.reduce((a, c) => a + c.count, 0);
+
+/** Help sessions, sponsorships, donations, admission payments, disputes: the same school and dates as the rest. */
+function FeatureFigures({ v }: { v: Features | null }) {
+  if (!v) return <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground" data-testid="pa-features-missing">{t("superAdmin.pa.features.setupMissing")}</p>;
+  const about = Object.entries(v.helpCategories).sort((a, b) => b[1] - a[1]);
+  const top = Math.max(1, ...about.map(([, c]) => c));
+  return (
+    <section className="space-y-3" data-testid="pa-features">
+      <h3 className="text-sm font-semibold text-foreground">{t("superAdmin.pa.features.title")}</h3>
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3">
+        <Kpi testId="pa-help" icon={<LifeBuoy size={16} />} label={t("superAdmin.pa.features.help")} value={formatNumber(v.help.requests + v.help.offers)} sub={<><p>{t("superAdmin.pa.features.helpHeld", { held: formatNumber(v.help.held), minutes: formatNumber(v.help.minutes) })}</p><p>{t("superAdmin.pa.features.helpOutcome", { solved: formatNumber(v.help.solved), pending: formatNumber(v.help.pending) })}</p></>} />
+        <Kpi testId="pa-support" icon={<Headset size={16} />} label={t("superAdmin.pa.features.support")} value={formatNumber(v.support.assists)} sub={<p>{t("superAdmin.pa.features.supportViews", { count: v.support.views })}</p>} />
+        <Kpi testId="pa-sponsorships" icon={<HandHeart size={16} />} label={t("superAdmin.pa.features.sponsorships")} value={formatNumber(v.sponsorships.active)} sub={<p>{t("superAdmin.pa.features.sponsorshipsNew", { count: v.sponsorships.new })}</p>} />
+        <Kpi testId="pa-donations" icon={<Gift size={16} />} label={t("superAdmin.pa.features.donations")} value={moneyLine(v.donations)} sub={<p>{t("superAdmin.pa.features.received", { count: counted(v.donations) })}</p>} />
+        <Kpi testId="pa-admission-payments" icon={<Receipt size={16} />} label={t("superAdmin.pa.features.admissionPayments")} value={moneyLine(v.admissionPayments)} sub={<><p>{t("superAdmin.pa.features.received", { count: counted(v.admissionPayments) })}</p><p>{t("superAdmin.pa.features.refundsOwed", { count: v.refundsOwed })}</p></>} />
+        <Kpi testId="pa-disputes" icon={<ShieldAlert size={16} />} label={t("superAdmin.pa.features.disputes")} value={formatNumber(v.disputes.opened)} sub={<><p>{t("superAdmin.pa.features.disputesOpen", { count: v.disputes.open })}</p><p>{t("superAdmin.pa.features.suspended", { count: v.suspended })}</p></>} />
+      </div>
+      {about.length ? (
+        <div className="rounded-lg border border-border bg-card p-4" data-testid="pa-help-categories">
+          <h4 className="text-sm font-semibold text-foreground">{t("superAdmin.pa.features.categories")}</h4>
+          <ul className="mt-3 space-y-2">
+            {about.map(([c, count]) => (
+              <li key={c} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-center gap-3 text-sm">
+                <span className="break-words">{t(`helpSessions.categories.${c}`)}</span>
+                <span className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true"><span className="block h-full rounded-full bg-chart-1" style={{ width: `${(count / top) * 100}%`, backgroundColor: "hsl(var(--chart-1))" }} /></span>
+                <span className="text-right tabular-nums">{formatNumber(count)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -303,6 +355,8 @@ export default function PlatformAnalytics({ apiFetch, refreshKey = 0 }: { apiFet
             />
           </div>
 
+          <FeatureFigures v={f.features} />
+
           {/* Trends */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="bg-card rounded-lg border border-border p-4 min-w-0">
@@ -381,6 +435,8 @@ export default function PlatformAnalytics({ apiFetch, refreshKey = 0 }: { apiFet
                       <th className="text-right px-3 py-2">{t("superAdmin.pa.colAttendance")}</th>
                       <th className="text-right px-3 py-2">{t("superAdmin.pa.colAtRisk")}</th>
                       <th className="text-right px-3 py-2">{t("superAdmin.pa.colOutstanding")}</th>
+                      <th className="text-right px-3 py-2">{t("superAdmin.pa.features.help")}</th>
+                      <th className="text-right px-3 py-2">{t("superAdmin.pa.features.donations")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -400,6 +456,8 @@ export default function PlatformAnalytics({ apiFetch, refreshKey = 0 }: { apiFet
                         <td className="px-3 py-2 text-right tabular-nums">{s.attendance.ratePercent === null ? "—" : `${formatNumber(s.attendance.ratePercent, { maximumFractionDigits: 1 })}%`}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{s.atRisk === null ? "—" : formatNumber(s.atRisk)}</td>
                         <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{moneyLine(s.tuition.map((x) => ({ currency: x.currency, cents: x.outstandingCents })))}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{s.features ? formatNumber(s.features.help.requests + s.features.help.offers) : "—"}</td>
+                        <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{s.features ? moneyLine(s.features.donations) : "—"}</td>
                       </tr>
                     ))}
                   </tbody>

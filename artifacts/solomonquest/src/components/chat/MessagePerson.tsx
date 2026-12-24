@@ -1,3 +1,4 @@
+import { isHelping } from "@/lib/helpSession";
 import { useState, type MouseEvent } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
@@ -39,7 +40,7 @@ export function useCanMessage(target: MessageTarget | null | undefined): boolean
   if (target.id === user.id) return false;
   if (target.isSuspended) return false;
   if (target.role === "super_admin" || target.role === "platform_supervisor") return false;
-  return !isViewOnly();
+  return !isViewOnly() && !isHelping();
 }
 
 function refusalText(err: unknown): string {

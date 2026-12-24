@@ -300,7 +300,11 @@
   "A style written for the previous version of the CSS tool": null,
   "A new route that answers 500 before its SQL file is run": null,
   "A status change that overwrites a newer one": null,
-  "Money left behind when its record goes": null
+  "Money left behind when its record goes": null,
+  "A record stamped with the sender's own school": null,
+  "A setting that saves but nothing reads": null,
+  "A log that disappears with the account it is about": null,
+  "A log written under the wrong name": null
  },
  "runs": [],
  "lastFull": {
