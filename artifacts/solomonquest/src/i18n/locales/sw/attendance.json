@@ -46,6 +46,12 @@
     "error_one": "Badiliko {{count}} bado halijahifadhiwa. Limewekwa kwenye kifaa hiki na litajaribiwa tena.",
     "error_other": "Mabadiliko {{count}} bado hayajahifadhiwa. Yamewekwa kwenye kifaa hiki na yatajaribiwa tena.",
     "retry": "Jaribu sasa",
+    "waitingElsewhere_one": "Alama {{count}} uliyoweka kwa darasa au siku nyingine bado haijafika shuleni. Imehifadhiwa kwenye kifaa hiki na itatumwa mtandao ukirudi.",
+    "waitingElsewhere_other": "Alama {{count}} ulizoweka kwa darasa au siku nyingine bado hazijafika shuleni. Zimehifadhiwa kwenye kifaa hiki na zitatumwa mtandao ukirudi.",
+    "waitingSent_one": "Alama {{count}} uliyoweka awali kwa darasa au siku nyingine sasa imehifadhiwa.",
+    "waitingSent_other": "Alama {{count}} ulizoweka awali kwa darasa au siku nyingine sasa zimehifadhiwa.",
+    "superseded_one": "Alama {{count}} ilibadilishwa na mtu mwingine baada ya wewe kuiweka, kwa hiyo ile mpya zaidi imebaki.",
+    "superseded_other": "Alama {{count}} zilibadilishwa na mtu mwingine baada ya wewe kuziweka, kwa hiyo zile mpya zaidi zimebaki.",
     "pendingRow": "(inahifadhi)"
   },
   "session": {

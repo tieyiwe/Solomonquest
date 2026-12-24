@@ -764,6 +764,14 @@ router.post("/lessons/:id/complete", requireAuth, async (req: AuthenticatedReque
       return;
     }
     const source = (req.body ?? {}).source === "video" ? "video" : "manual";
+    // "Watch the video to complete": the page hides "Mark as done" for such a
+    // lesson, but the route accepted it all the same. (The video plays from
+    // another site, so the server cannot see it being watched; this only
+    // makes the route agree with the page.)
+    if (source !== "video" && lesson.require_video_watch === true && lesson.video_url) {
+      res.status(403).json({ error: "Watch the video to complete this lesson", code: "video_required" });
+      return;
+    }
     const { error } = await supabaseAdmin
       .from("lesson_completions")
       .upsert(

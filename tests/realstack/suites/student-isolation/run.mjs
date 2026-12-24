@@ -111,7 +111,7 @@ await check("control: the single-course student, the program student and the par
   };
   for (const [p, m] of [
     ["/courses/my", "Course S1"], ["/courses/cS1", "Course S1"], ["/courses/cS1/assignments", "QX_cS1_asg"], ["/assignments/a_cS1", "QX_cS1_asginstr"],
-    ["/quizzes?course_id=cS1", "QX_cS1_quiz"], ["/quizzes/q_cS1", "QX_cS1_qq"], ["/courses/cS1/modules", "QX_cS1_mod"], ["/lessons/l_cS1", "QX_cS1_lesbody"],
+    ["/quizzes?course_id=cS1", "QX_cS1_quiz"], ["/quizzes/q_cS1", "QX_cS1_quizdesc"], ["/courses/cS1/modules", "QX_cS1_mod"], ["/lessons/l_cS1", "QX_cS1_lesbody"],
     ["/courses/cS1/resources", "QX_cS1_res"], ["/announcements", "QX_cS1_ann"], ["/announcements", "QX_schoolA_ann"], ["/forum/topics", "QX_cS1_topic"],
     ["/forum/topics", "QX_schoolA_topic"], ["/forum/topics/ft_cS1", "QX_cS1_fcom"], ["/courses/cS1/students", "Una"],
     ["/transcript/sOne", null], ["/tuition/me/statement", null], ["/students/sOne/attendance", null],
@@ -121,7 +121,7 @@ await check("control: the single-course student, the program student and the par
     ["/messages/sent", "QX_sOne_dm"], ["/zelle/pay-info", null],
   ]) await want("sOne", p, m);
   for (const [p, m] of [
-    ["/courses/cP1/assignments", "QX_cP1_asg"], ["/quizzes/q_cP1", "QX_cP1_qq"], ["/lessons/l_cP1", "QX_cP1_lesbody"], ["/forum/topics/ft_progP", "QX_progP_fcom"],
+    ["/courses/cP1/assignments", "QX_cP1_asg"], ["/quizzes/q_cP1", "QX_cP1_quizdesc"], ["/lessons/l_cP1", "QX_cP1_lesbody"], ["/forum/topics/ft_progP", "QX_progP_fcom"],
     ["/forum/topics", "QX_progP_topic"], ["/chat/channels", "Program P"], ["/chat/channels/chP/messages", "QX_progP_chat"], ["/chat/messages/msg_P/attachment", "QX_progP_file"],
   ]) await want("sProg", p, m);
   for (const [p, m] of [
@@ -135,7 +135,7 @@ await check("enrolled from the public page: the new student gets their course, i
   await enrollFlow();
   for (const [p, m] of [
     ["/courses/my", "Course S1"], ["/courses/cS1", "Course S1"], ["/courses/cS1/assignments", "QX_cS1_asg"], ["/assignments/a_cS1", "QX_cS1_asginstr"],
-    ["/quizzes/q_cS1", "QX_cS1_qq"], ["/courses/cS1/modules", "QX_cS1_mod"], ["/lessons/l_cS1", "QX_cS1_lesbody"], ["/announcements", "QX_cS1_ann"],
+    ["/quizzes/q_cS1", "QX_cS1_quizdesc"], ["/courses/cS1/modules", "QX_cS1_mod"], ["/lessons/l_cS1", "QX_cS1_lesbody"], ["/announcements", "QX_cS1_ann"],
     ["/announcements", "QX_schoolA_ann"], ["/forum/topics", "QX_cS1_topic"], ["/chat/channels", "General"], ["/tuition/me/statement", null], ["/applications", null],
   ]) {
     const r = await call("GET", p, "sFlow");

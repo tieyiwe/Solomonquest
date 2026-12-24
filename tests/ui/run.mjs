@@ -13,6 +13,7 @@ import { seedObject as coreSeed } from "../realstack/suites/seed-core.mjs";
 import { tokenFor, sql } from "../realstack/harness.mjs";
 import { seedObject as multiSeed } from "../realstack/suites/multi-owner/world.mjs";
 import { journeys } from "./journeys.mjs";
+import { quizJourneys, attendanceJourneys, viewAsJourneys, quizSeed } from "./nothing-lost.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const REPO = path.resolve(HERE, "../..");
@@ -58,7 +59,7 @@ const seedObject = () => {
     { id: "adminP2", role: "admin", school_id: "sA", first_name: "Abe", last_name: "Second", email: "adminp2@x.test" },
   );
   S.assignments.push({ id: "essay", course_id: "cA", title: "QX_essay", is_published: true, points_possible: 100, due_date: new Date(Date.now() + 5 * DAY).toISOString() });
-  return S;
+  return quizSeed(S);
 };
 // The web app's own address must be an allowed origin, or the API refuses every
 // write the page makes (browsers send Origin on POST/PUT/PATCH/DELETE): pick the
@@ -800,6 +801,9 @@ await check("a closed school among someone's schools: a teacher of Alpha (suspen
 });
 // ── Real journeys of people in several schools (journeys.mjs) ───────────────
 const env = { ctx, check, expect, u, sql, BASE, API, GW, SB_KEY, SHOTS, browser, DEVICES, PHONES, newContext, newPage, sessionFor, signInScript, settle, audit, nothingUnderFixedBars, openAs, RAW_KEY, WEB, setWorld: (w) => { WORLD = w; } };
+await quizJourneys(env);
+await attendanceJourneys(env);
+await viewAsJourneys(env);
 await journeys(env);
 
 await browser.close();

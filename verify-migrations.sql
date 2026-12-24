@@ -800,7 +800,12 @@ select * from (values
       where n.nspname='public' and c.relname in ('payment_disputes', 'school_member_suspensions') and c.relrowsecurity) = 2
     and coalesce(not has_table_privilege('authenticated', to_regclass('public.payment_disputes'), 'select, insert, update, delete'), false)
     and coalesce(not has_table_privilege('authenticated', to_regclass('public.school_member_suspensions'), 'select, insert, update, delete'), false)
-    and (select count(*) from pg_proc where pronamespace='public'::regnamespace and proname in ('current_user_role', 'current_user_school_id') and prosrc like '%school_member_suspensions%') = 2)
+    and (select count(*) from pg_proc where pronamespace='public'::regnamespace and proname in ('current_user_role', 'current_user_school_id') and prosrc like '%school_member_suspensions%') = 2),
+
+  ('quiz-attempt-start.sql: sq_start_quiz_attempt (one attempt per start, under a lock), not callable by browsers',
+    to_regprocedure('public.sq_start_quiz_attempt(uuid, uuid, integer, jsonb)') is not null
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_start_quiz_attempt(uuid, uuid, integer, jsonb)'), 'execute'), true)
+    and not coalesce(has_function_privilege('anon', to_regprocedure('public.sq_start_quiz_attempt(uuid, uuid, integer, jsonb)'), 'execute'), true))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

@@ -1,0 +1,72 @@
+// Attendance roll saves that arrive late: marks made on a device with no
+// connection are sent when it is back, sometimes days later. They must reach
+// the roll, must not undo what someone marked in between, and one student who
+// has left the course must not cost the rest of the class their marks.
+//
+//   node suites/attendance-roll/run.mjs [filter]
+import { makeCtx } from "../../realctx.mjs";
+import { alias } from "../../harness.mjs";
+import { seedObject } from "../seed-core.mjs";
+
+const ctx = await makeCtx({ name: "attendance-roll", seedObject });
+const { call, check, expect, ok, sql, A } = ctx;
+const u = (a) => A.toU.get(a) ?? alias(a);
+const one = (q) => sql(q).trim();
+const day = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+const status = (student) => one(`select status from attendance where course_id = '${u("cA")}' and student_id = '${u(student)}' and session_date = '${day}'`);
+const put = (who, entries) => call("PUT", "/courses/cA/attendance/roll", who, { date: day, entries });
+const HOUR = 3600000;
+
+await check("a mark that waited on a device doesn't undo a mark someone made after it; a mark made after still wins", async () => {
+  // Monday, offline: Tom marks Sam absent (it stays on his phone).
+  // Tuesday: the admin corrects Sam to excused, with a note.
+  ok(await put("adminA", [{ studentId: "s1", status: "excused", note: "QX doctor's letter" }]), "the admin's correction");
+  // Thursday: Tom's phone is back and sends Monday's mark, 3 days old.
+  const late = ok(await put("tA", [{ studentId: "s1", status: "absent", ageMs: 72 * HOUR }, { studentId: "s2", status: "present", ageMs: 72 * HOUR }]), "the waiting marks arrive");
+  expect(status("s1") === "excused", `Sam is "${status("s1")}": Monday's waiting mark undid Tuesday's correction`);
+  expect(late.superseded === 1 && late.saved === 1 && status("s2") === "present", `the other waiting mark is saved and the answer says one was passed over: ${JSON.stringify({ sup: late.superseded, saved: late.saved })}`);
+  expect(late.students.find((s) => s.studentId === "s1").status === "excused", "the roll sent back shows the mark that stands");
+  expect(one(`select note from attendance where student_id = '${u("s1")}' and session_date = '${day}'`) === "QX doctor's letter", "the note was lost");
+  // The mark is dated when it was made, not when it arrived.
+  const made = Date.parse(one(`select marked_at from attendance where student_id = '${u("s2")}' and session_date = '${day}'`));
+  expect(Math.abs(Date.now() - 72 * HOUR - made) < 60000, `Sue's mark is dated ${new Date(made).toISOString()}, not three days ago`);
+  // A fresh tap on top of the admin's mark replaces it, as always.
+  ok(await put("tA", [{ studentId: "s1", status: "late", ageMs: 0 }]), "a fresh mark");
+  expect(status("s1") === "late", `a mark made now doesn't replace an older one: ${status("s1")}`);
+  // Without an age (older pages) nothing changes: last save wins.
+  ok(await put("adminA", [{ studentId: "s1", status: "present" }]), "no age");
+  expect(status("s1") === "present", "a save without an age was not applied");
+  // A waiting "clear" doesn't remove a newer mark either.
+  const clr = ok(await put("tA", [{ studentId: "s1", status: null, ageMs: 5 * HOUR }]), "a waiting clear");
+  expect(status("s1") === "present" && clr.superseded === 1, "a waiting clear removed a newer mark");
+  // An automatic mark (the student joined the class) still gives way to the teacher's waiting mark.
+  sql(`delete from attendance where student_id = '${u("s2")}' and session_date = '${day}';
+       insert into attendance (course_id, student_id, session_date, status, checkin_method, checked_in_at) values ('${u("cA")}', '${u("s2")}', '${day}', 'present', 'self', now())`);
+  ok(await put("tA", [{ studentId: "s2", status: "late", ageMs: 3 * HOUR }]), "over an automatic mark");
+  expect(status("s2") === "late", "the teacher's mark didn't replace an automatic one");
+  for (const bad of [-5, "soon", null, Infinity]) {
+    const r = await put("tA", [{ studentId: "s1", status: "late", ageMs: bad }]);
+    expect(r.status === 400, `ageMs ${bad}: ${r.status}`);
+  }
+});
+
+await check("one student who left the course doesn't cost the class its marks; a roll of only outsiders is still refused", async () => {
+  // sDrop dropped the course, s3 never joined it, sB1 is of another school.
+  const r = ok(await put("tA", [{ studentId: "s1", status: "present" }, { studentId: "sDrop", status: "absent" }, { studentId: "s2", status: "late" }, { studentId: "sB1", status: "present" }]), "a roll with someone who left");
+  expect(r.saved === 2 && r.notEnrolled === 2, `saved ${r.saved}, passed over ${r.notEnrolled}`);
+  expect(status("s1") === "present" && status("s2") === "late", "the class's marks were not saved");
+  expect(one(`select count(*) from attendance where student_id in ('${u("sDrop")}', '${u("sB1")}', '${u("s3")}')`) === "0", "a mark was written for someone not in the course");
+  for (const entries of [[{ studentId: "sDrop", status: "absent" }], [{ studentId: "sB1", status: "present" }, { studentId: "s3", status: "present" }]]) {
+    const x = await put("tA", entries);
+    expect(x.status === 400, `only outsiders: ${x.status}`);
+  }
+  expect(one(`select count(*) from attendance where student_id in ('${u("sDrop")}', '${u("sB1")}', '${u("s3")}')`) === "0", "a mark was written for someone not in the course");
+  // Who may save a roll is unchanged.
+  for (const who of ["tA2", "tB", "adminB", "s1", "p1"]) {
+    const x = await put(who, [{ studentId: "s1", status: "absent", ageMs: 0 }]);
+    expect(x.status === 403 || x.status === 404, `${who} saved the roll: ${x.status}`);
+  }
+  expect(status("s1") === "present", "someone else changed the roll");
+});
+
+process.exit(ctx.finish() ? 1 : 0);

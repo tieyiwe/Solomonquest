@@ -64,6 +64,9 @@ interface Quiz {
   passing_score?: number | null;
   /** Questions drawn at random from a question bank when an attempt starts. */
   random_question_count?: number;
+  /** How many fixed questions the quiz has (the questions themselves come with the attempt). */
+  question_count?: number;
+  has_essay?: boolean;
   questions: QuizQuestion[];
 }
 
@@ -92,6 +95,8 @@ interface SubmissionResult {
   release_scores_immediately?: boolean;
   show_results_immediately?: boolean;
   question_results?: QuestionResult[];
+  /** Handed in after the time limit: only the answers saved in time counted. */
+  submitted_late?: boolean;
 }
 
 // quiz_questions rows come back as stored by the quiz builder:
@@ -129,6 +134,7 @@ function normalizeResult(raw: Record<string, any>): SubmissionResult {
     release_scores_immediately: raw.release_scores_immediately,
     show_results_immediately: raw.show_results_immediately,
     question_results: raw.question_results ?? [],
+    submitted_late: raw.submitted_late === true,
   };
 }
 
@@ -270,12 +276,12 @@ const LONG_QUIZ_MINUTES = 30;
 const MANY_QUESTIONS = 20;
 
 function laptopReason(quiz: Quiz): string | null {
-  const count = (quiz.questions?.length ?? 0) + (quiz.random_question_count ?? 0);
+  const count = (quiz.question_count ?? quiz.questions?.length ?? 0) + (quiz.random_question_count ?? 0);
   if (quiz.time_limit_minutes && quiz.time_limit_minutes >= LONG_QUIZ_MINUTES) {
     return t("student.quiz.laptopLong", { count: quiz.time_limit_minutes });
   }
   if (count >= MANY_QUESTIONS) return t("student.quiz.laptopMany", { count });
-  if ((quiz.questions ?? []).some((q) => q.question_type === "essay")) return t("student.quiz.laptopEssay");
+  if (quiz.has_essay || (quiz.questions ?? []).some((q) => q.question_type === "essay")) return t("student.quiz.laptopEssay");
   return null;
 }
 
@@ -309,6 +315,14 @@ export default function StudentQuizTake() {
   const params = useParams<{ id: string }>();
   const quizId = params.id;
   const { session } = useAuth();
+  // The session OBJECT is replaced on every token refresh (about hourly) and
+  // when the window comes back into view. Nothing here may depend on it: the
+  // page used to reload the quiz then, replacing the attempt's own questions
+  // (bank draws vanished mid-attempt) and flashing the whole quiz away.
+  const userId = session?.user?.id ?? null;
+  const tokenRef = useRef<string | null>(session?.access_token ?? null);
+  tokenRef.current = session?.access_token ?? null;
+  const authHeader = useCallback((): Record<string, string> => ({ Authorization: `Bearer ${tokenRef.current ?? ""}` }), []);
 
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [attemptInfo, setAttemptInfo] = useState<AttemptInfo | null>(null);
@@ -329,46 +343,68 @@ export default function StudentQuizTake() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const questionTop = useRef<HTMLDivElement>(null);
   const warned = useRef<{ five: boolean; one: boolean }>({ five: false, one: false });
+  // When the time is up, as a moment on THIS device's clock: the server's
+  // deadline moved by the difference between its clock and this one (a phone
+  // set ten minutes wrong would otherwise show ten minutes too many or too few).
+  const [deadlineAt, setDeadlineAt] = useState<number | null>(null);
+  // Time is up and the answers are being handed in (again and again, with a
+  // growing pause, until the server has them).
+  const [timeUp, setTimeUp] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+  const startedRef = useRef(false);
+  startedRef.current = started;
   // Before the quiz's start date the API answers 403 not_open_yet.
   const [notOpen, setNotOpen] = useState<{ title: string; opensAt: string | null } | null>(null);
 
   useEffect(() => {
-    if (!quizId || !session) return;
+    if (!quizId || !userId) return;
+    // Never while an attempt is on screen: its questions and answers live here.
+    if (startedRef.current) return;
+    let stale = false;
     const fetchData = async () => {
       setLoading(true);
       setLoadFailed(false);
+      setLocked(false);
       try {
         const [quizRes, attemptsRes] = await Promise.all([
-          fetch(`/api/quizzes/${quizId}`, {
-            headers: { Authorization: `Bearer ${session.access_token}` },
-          }),
-          fetch(`/api/quizzes/${quizId}/attempts`, {
-            headers: { Authorization: `Bearer ${session.access_token}` },
-          }),
+          fetch(`/api/quizzes/${quizId}`, { headers: authHeader() }),
+          fetch(`/api/quizzes/${quizId}/attempts`, { headers: authHeader() }),
         ]);
+        if (stale || startedRef.current) return;
         if (quizRes.status === 403) {
           const body = await quizRes.json().catch(() => ({}));
           if (body?.code === "not_open_yet") {
             setNotOpen({ title: String(body.title ?? ""), opensAt: body.opensAt ?? null });
             return;
           }
+          if (body?.code === "locked") {
+            setLocked(true);
+            return;
+          }
         }
         if (!quizRes.ok) throw new Error(t("student.quiz.loadFailed"));
         const quizData = await quizRes.json();
+        if (stale || startedRef.current) return;
         setQuiz({ ...quizData, questions: (quizData.questions ?? []).map(normalizeQuestion) });
         if (attemptsRes.ok) {
           const attemptsData = await attemptsRes.json();
           setAttemptInfo(attemptsData);
         }
       } catch {
+        if (stale) return;
         setLoadFailed(true);
         toast.error(t("student.quiz.loadFailed"));
       } finally {
-        setLoading(false);
+        if (!stale) setLoading(false);
       }
     };
     fetchData();
-  }, [quizId, session, reloadKey]);
+    return () => {
+      stale = true;
+    };
+  }, [quizId, userId, reloadKey, authHeader]);
 
   // Connection state: shown while answering, and a dropped connection
   // re-saves as soon as it comes back.
@@ -434,28 +470,33 @@ export default function StudentQuizTake() {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [started, submitted]);
 
+  // Handing in. Answers true when the attempt is handed in (now, or already).
+  const submittingRef = useRef(false);
   const submitQuiz = useCallback(
-    async (currentAnswers: Record<string, string>) => {
-      if (!quizId || !attemptId || !session) return;
+    async (currentAnswers: Record<string, string>, opts: { quiet?: boolean } = {}): Promise<boolean> => {
+      if (!quizId || !attemptId || submittingRef.current) return false;
+      submittingRef.current = true;
       setConfirmOpen(false);
       setSubmitting(true);
       try {
         const res = await fetch(`/api/quizzes/${quizId}/attempts/${attemptId}`, {
           method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${session.access_token}`,
-          },
+          headers: { "Content-Type": "application/json", ...authHeader() },
           body: JSON.stringify({ answers: currentAnswers }),
         });
         if (res.status === 409) {
-          // Already handed in (another tab, or the time ran out and the
-          // server submitted the saved answers).
+          const body = await res.json().catch(() => ({}));
+          // Only "already handed in" ends the attempt here. Any other 409
+          // (the account moved to another school in another tab, for one)
+          // used to be read as that too, and the answers kept on this device
+          // were thrown away though nothing had been handed in.
+          if (body?.code !== "already_submitted") throw new Error(t("student.quiz.submitFailed"));
+          // Another tab, or the time ran out and the server handed in the saved answers.
           setResult({ release_scores_immediately: false, show_results_immediately: false, question_results: [] });
           setSubmitted(true);
           writeLocalAnswers(attemptId, null);
           toast.info(t("student.quiz.alreadySubmitted"));
-          return;
+          return true;
         }
         if (!res.ok) throw new Error(t("student.quiz.submitFailed"));
         const data = await res.json();
@@ -463,48 +504,144 @@ export default function StudentQuizTake() {
         setSubmitted(true);
         writeLocalAnswers(attemptId, null);
         toast.success(t("student.quiz.submittedToast"));
+        return true;
       } catch {
         // Nothing is lost: the answers stay here and on the server.
-        toast.error(navigator.onLine === false ? t("student.quiz.submitOffline") : t("student.quiz.submitFailed"));
+        if (!opts.quiet) toast.error(navigator.onLine === false ? t("student.quiz.submitOffline") : t("student.quiz.submitFailed"));
+        return false;
       } finally {
+        submittingRef.current = false;
         setSubmitting(false);
       }
     },
-    [quizId, attemptId, session]
+    [quizId, attemptId, authHeader]
   );
 
   // Autosave: answers are saved on the server a moment after each change,
   // so a reload, a closed tab or a dropped connection resumes the attempt
   // with them (and a timed attempt is graded from them when time runs out).
   // A copy is also kept on this device in case the connection is down.
+  //
+  // One save at a time, always of the newest answers: two saves in flight
+  // could land in the wrong order and leave an older answer on the server.
+  // A save that fails is tried again by itself (it used to wait for the next
+  // answer, which on the last question never came).
+  const saver = useRef<{ busy: boolean; saved: string; retry: ReturnType<typeof setTimeout> | null; fails: number; stopped: boolean }>({
+    busy: false,
+    saved: "",
+    retry: null,
+    fails: 0,
+    stopped: false,
+  });
+  const pushAnswers = useCallback(
+    async (keepalive = false): Promise<void> => {
+      const st = saver.current;
+      if (!quizId || !attemptId || st.busy || st.stopped) return;
+      if (st.retry) {
+        clearTimeout(st.retry);
+        st.retry = null;
+      }
+      const body = JSON.stringify({ answers: answersRef.current });
+      if (body === st.saved) return;
+      if (navigator.onLine === false) {
+        setSaveState("error");
+        return;
+      }
+      st.busy = true;
+      setSaveState("saving");
+      let okSave = false;
+      try {
+        const res = await fetch(`/api/quizzes/${quizId}/attempts/${attemptId}/answers`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", ...authHeader() },
+          body,
+          keepalive,
+        });
+        okSave = res.ok;
+        if (res.ok) st.saved = body;
+        else if (res.status === 409) {
+          const b = await res.json().catch(() => ({}));
+          // Handed in already, or past the time limit: no save will ever be taken again.
+          if (b?.code === "already_submitted" || b?.code === "time_up") st.stopped = true;
+        }
+      } catch {
+        okSave = false;
+      } finally {
+        st.busy = false;
+      }
+      if (okSave) {
+        st.fails = 0;
+        setSaveState("saved");
+        // Answers changed while that save was on its way.
+        if (JSON.stringify({ answers: answersRef.current }) !== st.saved) void pushAnswers();
+        return;
+      }
+      setSaveState("error");
+      if (st.stopped) return;
+      st.fails += 1;
+      st.retry = setTimeout(() => void pushAnswers(), Math.min(30000, 2000 * 2 ** Math.min(st.fails - 1, 4)));
+    },
+    [quizId, attemptId, authHeader]
+  );
   useEffect(() => {
-    if (!started || submitted || !attemptId || !quizId || !session) return;
+    if (!started || submitted || !attemptId) return;
     writeLocalAnswers(attemptId, answers);
     if (!online) {
       setSaveState("error");
       return;
     }
-    const timer = setTimeout(async () => {
-      setSaveState("saving");
-      try {
-        const res = await fetch(`/api/quizzes/${quizId}/attempts/${attemptId}/answers`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-          body: JSON.stringify({ answers }),
-        });
-        setSaveState(res.ok ? "saved" : "error");
-      } catch {
-        setSaveState("error");
-      }
-    }, 1200);
+    const timer = setTimeout(() => void pushAnswers(), 1200);
     return () => clearTimeout(timer);
-  }, [answers, started, submitted, attemptId, quizId, session, online]);
+  }, [answers, started, submitted, attemptId, online, pushAnswers]);
+  // Leaving the tab or locking the phone: save now, don't wait for the pause.
+  useEffect(() => {
+    if (!started || submitted || !attemptId) return;
+    const flush = () => {
+      if (document.visibilityState === "hidden") void pushAnswers(true);
+    };
+    const onHide = () => void pushAnswers(true);
+    document.addEventListener("visibilitychange", flush);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", flush);
+      window.removeEventListener("pagehide", onHide);
+    };
+  }, [started, submitted, attemptId, pushAnswers]);
+  useEffect(
+    () => () => {
+      if (saver.current.retry) clearTimeout(saver.current.retry);
+    },
+    []
+  );
+
+  // The countdown reads the clock; it does not count its own ticks. Counting
+  // one-second timers lost time whenever a timer was late or dropped: every
+  // keystroke restarted it, and a hidden tab or a locked phone froze it, so
+  // the page showed minutes the server no longer allowed and the answers
+  // typed in them were thrown away.
+  useEffect(() => {
+    if (!started || submitted || deadlineAt === null) return;
+    const tick = () => setTimeLeft(Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000)));
+    tick();
+    const timer = setInterval(tick, 500);
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("focus", tick);
+    window.addEventListener("pageshow", tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("focus", tick);
+      window.removeEventListener("pageshow", tick);
+    };
+  }, [started, submitted, deadlineAt]);
 
   useEffect(() => {
-    if (!started || submitted || submitting || timeLeft === null) return;
+    if (!started || submitted || timeLeft === null) return;
     if (timeLeft <= 0) {
-      toast.warning(t("student.quiz.timeUp"));
-      submitQuiz(answers);
+      if (!timeUp) {
+        toast.warning(t("student.quiz.timeUp"));
+        setTimeUp(true);
+      }
       return;
     }
     if (timeLeft <= 60 && !warned.current.one) {
@@ -514,22 +651,50 @@ export default function StudentQuizTake() {
       warned.current.five = true;
       toast.warning(t("student.quiz.fiveMinutesLeft"));
     }
-    const timer = setTimeout(() => setTimeLeft((t) => (t !== null ? t - 1 : null)), 1000);
-    return () => clearTimeout(timer);
-  }, [started, submitted, submitting, timeLeft, answers, submitQuiz]);
+  }, [started, submitted, timeLeft, timeUp]);
+
+  // Time is up: hand in what is on the page. If that fails (no connection,
+  // a server error) try again after 3, 6, 12 ... up to 30 seconds, and at
+  // once when the connection comes back. It used to try again immediately,
+  // for ever, with two error messages each time.
+  useEffect(() => {
+    if (!timeUp || submitted) return;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let tries = 0;
+    const attempt = async () => {
+      if (stop) return;
+      if (timer) clearTimeout(timer);
+      timer = null;
+      if (navigator.onLine !== false) {
+        const done = await submitQuiz(answersRef.current, { quiet: true });
+        if (done || stop) return;
+        tries += 1;
+      }
+      timer = setTimeout(attempt, Math.min(30000, 3000 * 2 ** Math.min(tries, 4)));
+    };
+    const onOnline = () => void attempt();
+    window.addEventListener("online", onOnline);
+    void attempt();
+    return () => {
+      stop = true;
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [timeUp, submitted, submitQuiz]);
 
   const startQuiz = async () => {
-    if (!quizId || !session) return;
+    if (!quizId || !userId || startingQuiz) return;
     setStartingQuiz(true);
     try {
       const res = await fetch(`/api/quizzes/${quizId}/attempts`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${session.access_token}` },
+        headers: authHeader(),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(
-          res.status === 400 && /limit/i.test(String(body.error ?? ""))
+          body?.code === "attempt_limit" || (res.status === 400 && /limit/i.test(String(body.error ?? "")))
             ? t("student.quiz.noAttemptsLeft")
             : body?.code === "not_open_yet"
             ? t("assignment.schedule.quizLockedUntil", { date: formatScheduleDate(body.opensAt) })
@@ -558,12 +723,19 @@ export default function StudentQuizTake() {
       if (Array.isArray(data.questions)) {
         setQuiz((prev) => (prev ? { ...prev, questions: data.questions.map(normalizeQuestion) } : prev));
       }
+      saver.current = { busy: false, saved: JSON.stringify({ answers: server }), retry: null, fails: 0, stopped: false };
+      startedRef.current = true;
       setStarted(true);
       // The clock runs from when the attempt started on the server, so
-      // reloading doesn't give the student a fresh time limit.
+      // reloading doesn't give the student a fresh time limit; and it is
+      // measured on the server's clock, whatever this device's says.
       if (data.deadline) {
-        setTimeLeft(Math.max(0, Math.floor((Date.parse(data.deadline) - Date.now()) / 1000)));
+        const serverNow = Date.parse(data.server_time ?? "");
+        const left = Date.parse(data.deadline) - (Number.isFinite(serverNow) ? serverNow : Date.now());
+        setDeadlineAt(Date.now() + left);
+        setTimeLeft(Math.max(0, Math.ceil(left / 1000)));
       } else if (quiz?.time_limit_minutes) {
+        setDeadlineAt(Date.now() + quiz.time_limit_minutes * 60000);
         setTimeLeft(quiz.time_limit_minutes * 60);
       }
     } catch (err) {
@@ -574,6 +746,7 @@ export default function StudentQuizTake() {
   };
 
   const handleAnswer = (questionId: string, value: string) => {
+    if (timeUp) return; // the time is over: what is on the page is being handed in
     setAnswers((prev) => ({ ...prev, [questionId]: value }));
   };
 
@@ -611,6 +784,18 @@ export default function StudentQuizTake() {
         <div className="max-w-3xl mx-auto py-6 sm:py-12 space-y-4" data-testid="quiz-not-open">
           {notOpen.title && <h1 className="text-2xl font-bold text-foreground break-words">{notOpen.title}</h1>}
           <NotOpenYetNotice opensAt={notOpen.opensAt} kind="quiz" />
+        </div>
+      </StudentLayout>
+    );
+  }
+
+  if (locked) {
+    return (
+      <StudentLayout>
+        {backLink}
+        <div className="max-w-3xl mx-auto py-6 sm:py-12 space-y-4 text-center" data-testid="quiz-locked">
+          <AlertTriangle className="h-10 w-10 text-muted-foreground mx-auto" aria-hidden="true" />
+          <p className="text-muted-foreground">{t("student.quiz.locked")}</p>
         </div>
       </StudentLayout>
     );
@@ -710,6 +895,11 @@ export default function StudentQuizTake() {
             ) : (
               <p className="text-muted-foreground mt-4">
                 {t("student.quiz.recorded")}
+              </p>
+            )}
+            {result.submitted_late && (
+              <p className="text-sm text-destructive mt-3" role="status" data-testid="quiz-late-note">
+                {t("student.quiz.submittedLate")}
               </p>
             )}
             {result.needs_manual_grading && (
@@ -857,7 +1047,7 @@ export default function StudentQuizTake() {
               <dl className="grid grid-cols-3 gap-2 sm:gap-4">
                 <div className="bg-muted/40 rounded-xl p-3 sm:p-4 text-center">
                   <dd className="text-xl sm:text-2xl font-bold text-foreground tabular-nums">
-                    {(quiz.questions?.length ?? 0) + (quiz.random_question_count ?? 0)}
+                    {(quiz.question_count ?? quiz.questions?.length ?? 0) + (quiz.random_question_count ?? 0)}
                   </dd>
                   <dt className="text-xs text-muted-foreground mt-0.5">{t("student.quiz.questions")}</dt>
                 </div>
@@ -1013,6 +1203,12 @@ export default function StudentQuizTake() {
           </div>
           {/* Phones: save state + jump to any question */}
           <div className="sm:hidden">
+            {timeUp && (
+              <p className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-destructive" role="alert" data-testid="quiz-time-up">
+                <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {t("student.quiz.timeUpSending")}
+              </p>
+            )}
             {(saveState === "error" || !online) && (
               <p className="mt-1.5 flex items-center gap-1.5 text-xs text-destructive" role="status">
                 {online ? <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> : <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />}

@@ -170,6 +170,8 @@
     "noQuestions": "No questions available.",
     "alreadySubmitted": "This attempt has already been handed in.",
     "locked": "This quiz isn't open to you yet. Finish the earlier items in the course first.",
+    "timeUpSending": "Time is up. Your answers are being handed in: keep this page open until it says they were received.",
+    "submittedLate": "Your answers arrived after the time limit, so only the answers saved in time were counted.",
     "manualGradingNote": "Some answers are marked by your teacher, so your final score may change.",
     "lastScore": "Your latest score: {{score}} / {{max}}",
     "resume": "Resume quiz",

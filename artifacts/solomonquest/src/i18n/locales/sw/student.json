@@ -315,6 +315,8 @@
     "noQuestions": "Hakuna maswali.",
     "alreadySubmitted": "Jaribio hili tayari limewasilishwa.",
     "locked": "Jaribio hili bado halijafunguliwa kwako. Maliza kwanza vipengele vilivyotangulia katika kozi.",
+    "timeUpSending": "Muda umekwisha. Majibu yako yanawasilishwa: acha ukurasa huu wazi hadi uthibitisho uonekane.",
+    "submittedLate": "Majibu yako yalifika baada ya muda kwisha, kwa hiyo ni majibu yaliyohifadhiwa kwa wakati tu ndiyo yaliyohesabiwa.",
     "manualGradingNote": "Baadhi ya majibu husahihishwa na mwalimu wako, hivyo alama yako ya mwisho inaweza kubadilika.",
     "lastScore": "Alama yako ya hivi karibuni: {{score}} / {{max}}",
     "resume": "Endelea na jaribio",

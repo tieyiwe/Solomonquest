@@ -48,6 +48,8 @@
   },
   "impersonation": {
     "viewingAs": "Viendo como {{name}} ({{role}})",
+    "returnFailed": "No se pudo volver a tu cuenta. Comprueba la conexión e inténtalo de nuevo.",
+    "otherTab": "Abriste esta vista desde otra pestaña. Vuelve a esa pestaña para regresar a tu cuenta.",
     "returning": "Volviendo…",
     "return": "Volver a mi cuenta"
   },

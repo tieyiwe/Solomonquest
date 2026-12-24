@@ -31,7 +31,7 @@ function verifyJwt(tok) {
 
 const stats = { rest: 0, auth: 0, storage: 0 };
 // Test hooks (used when the gateway runs in-process with a scenario harness).
-export const gw = { generatedLinks: [], generateLinkFails: false, storageLog: [], port: PORT, linkTokens: new Map() };
+export const gw = { generatedLinks: [], generateLinkFails: false, storageLog: [], port: PORT, linkTokens: new Map(), hashedTokens: new Map(), logouts: [] };
 function send(res, status, body, headers = {}) {
   res.writeHead(status, { "content-type": "application/json", ...headers });
   res.end(body === undefined ? "" : JSON.stringify(body));
@@ -91,6 +91,18 @@ async function handleAuth(req, res, path, url) {
       return send(res, 200, { access_token: token, token_type: "bearer", expires_in: 3600, refresh_token: "r", user: userJson(u) });
     } catch (e) { return authErr(res, 422, "User already registered", "user_already_exists"); }
   }
+  // Renewing a session (supabase-js does this about hourly, and when its token
+  // is close to running out). A refresh token "r:<user id>" is honoured; the
+  // plain "r" most tests seed is not (as before: they never renew).
+  if (path === "/token" && req.method === "POST" && url.searchParams.get("grant_type") === "refresh_token") {
+    stats.refreshes = (stats.refreshes ?? 0) + 1;
+    const m = /^r:([0-9a-f-]{36})$/i.exec(String(json.refresh_token ?? ""));
+    const u = m ? await getUser(m[1]) : null;
+    if (!u) return authErr(res, 400, "Invalid Refresh Token: Refresh Token Not Found", "refresh_token_not_found");
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    const token = signJwt({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, exp, iat: Math.floor(Date.now() / 1000), jti: crypto.randomUUID() });
+    return send(res, 200, { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: `r:${u.id}`, user: userJson(u) });
+  }
   if (path === "/token" && req.method === "POST") {
     const { rows } = await pool.query("select * from auth.users where lower(email)=lower($1)", [json.email]);
     const u = rows[0];
@@ -100,7 +112,24 @@ async function handleAuth(req, res, path, url) {
     const token = signJwt({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, exp: Math.floor(Date.now() / 1000) + 3600 });
     return send(res, 200, { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "r", user: userJson(u) });
   }
-  if (path === "/logout") return send(res, 204);
+  // Sign-out: remembered with its scope ("global" ends the person's sessions
+  // on all their devices, "local" only this one), so a test can tell them apart.
+  if (path === "/logout") {
+    const p = verifyJwt((req.headers.authorization || "").replace(/^Bearer /i, ""));
+    gw.logouts.push({ userId: p?.sub ?? null, scope: url.searchParams.get("scope") || "global" });
+    return send(res, 204);
+  }
+  // A one-time token redeemed by the page itself (View as / Test Mode: verifyOtp({ token_hash })).
+  if (path === "/verify" && req.method === "POST") {
+    const rec = gw.hashedTokens.get(String(json.token_hash ?? ""));
+    if (!rec || rec.used) return authErr(res, 403, "Email link is invalid or has expired", "otp_expired");
+    rec.used = true;
+    const u = await getUser(rec.userId);
+    if (!u) return authErr(res, 403, "User not found", "user_not_found");
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    const token = signJwt({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, exp });
+    return send(res, 200, { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: `r:${u.id}`, user: userJson(u) });
+  }
   if (path === "/verify" && req.method === "GET") {
     const tok = url.searchParams.get("token") || "";
     const rec = gw.linkTokens.get(tok);
@@ -170,6 +199,7 @@ async function handleAuth(req, res, path, url) {
     // One-time link token (/verify below signs the user in, like GoTrue's implicit flow).
     const linkTok = "tok" + gw.generatedLinks.length; // same format as the original gateway (suites check tok<n>)
     gw.linkTokens.set(linkTok, { userId: u.id, type: json.type, used: false });
+    gw.hashedTokens.set(hashed, { userId: u.id, type: json.type, used: false });
     for (const [k, v] of gw.linkTokens) if (v.userId === u.id && v.type === json.type && k !== linkTok) v.used = true; // a new link replaces the old one
     return send(res, 200, { ...userJson(u), action_link: `http://127.0.0.1:${gw.port}/auth/v1/verify?token=${linkTok}&type=${json.type}&redirect_to=${encodeURIComponent(json.redirectTo ?? url.searchParams.get("redirect_to") ?? "")}`, email_otp: "123456", hashed_token: hashed, redirect_to: json.redirectTo || url.searchParams.get("redirect_to") || "", verification_type: json.type });
   }

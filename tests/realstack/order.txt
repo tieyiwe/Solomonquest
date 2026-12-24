@@ -91,3 +91,4 @@ sponsorship-donations.sql
 admission-payments.sql
 application-fee-refunds.sql
 payment-disputes.sql
+quiz-attempt-start.sql

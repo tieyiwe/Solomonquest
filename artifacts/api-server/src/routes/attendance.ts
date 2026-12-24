@@ -245,7 +245,7 @@ router.put("/courses/:courseId/attendance/roll", requireAuth, async (req: Authen
       res.status(400).json({ error: "entries must be a list" });
       return;
     }
-    entries = (body.entries as Row[]).map((e) => ({ studentId: e?.studentId, status: e?.status ?? null, note: e?.note }));
+    entries = (body.entries as Row[]).map((e) => ({ studentId: e?.studentId, status: e?.status ?? null, note: e?.note, ...(e?.ageMs !== undefined ? { ageMs: e.ageMs } : {}) }));
   }
   const result = await saveMarks(access.course, d.date, entries, req.userId!);
   if (!result.ok) {
@@ -253,7 +253,7 @@ router.put("/courses/:courseId/attendance/roll", requireAuth, async (req: Authen
     return;
   }
   const roll = await buildRoll(access.course, d.date);
-  res.json({ saved: result.saved, unchanged: result.unchanged, savedAt: new Date().toISOString(), ...roll });
+  res.json({ saved: result.saved, unchanged: result.unchanged, superseded: result.superseded, notEnrolled: result.notEnrolled, savedAt: new Date().toISOString(), ...roll });
 });
 
 router.post("/courses/:courseId/attendance/sessions", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {

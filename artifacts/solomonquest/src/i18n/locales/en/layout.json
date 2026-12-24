@@ -48,6 +48,8 @@
   },
   "impersonation": {
     "viewingAs": "Viewing as {{name}} ({{role}})",
+    "returnFailed": "Couldn't return to your account. Check your connection and try again.",
+    "otherTab": "You opened this view from another tab. Go back to that tab to return to your account.",
     "returning": "Returning…",
     "return": "Return to My Account"
   },
