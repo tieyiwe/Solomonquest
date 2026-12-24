@@ -31,6 +31,9 @@ export function canonicalId<T>(value: T): T | string {
 // like an id (a password of 32 hex digits, an answer to a quiz question).
 const AS_TYPED = /pass|secret|token|code|answer|response|value|content|text|body|message|title|name|subject|description|note/i;
 
+// A key that names an id (message_id, contentIds) is always an id, whatever else is in its name.
+const IS_ID_KEY = /(?:^|_|[a-z])ids?$/i;
+
 function canonicalPart(raw: string): string {
   if (raw.length < 32) return raw;
   let decoded = raw;
@@ -71,7 +74,7 @@ function canonicalBody(value: unknown, depth = 0): unknown {
     return value;
   }
   const o = value as Record<string, unknown>;
-  for (const k of Object.keys(o)) if (!AS_TYPED.test(k)) o[k] = canonicalBody(o[k], depth + 1);
+  for (const k of Object.keys(o)) if (IS_ID_KEY.test(k) || !AS_TYPED.test(k)) o[k] = canonicalBody(o[k], depth + 1);
   return o;
 }
 
