@@ -70,15 +70,23 @@ export async function withSingleCheckout<T extends { id: string }>(opts: {
     const prevId = await opts.currentSessionId();
     if (prevId) {
       const stripe = getStripe();
-      const look = async (): Promise<SessionLike | null> => {
+      // Null: Stripe says there is no such session on this account (the school
+      // connected another account since). "unknown": Stripe couldn't be asked.
+      const look = async (): Promise<SessionLike | null | "unknown"> => {
         try {
           return (await stripe.checkout.sessions.retrieve(prevId, undefined, { stripeAccount: opts.stripeAccount })) as unknown as SessionLike;
         } catch (err) {
           logger.warn({ err: (err as Error)?.message }, "[checkout] could not look up the previous checkout session");
-          return null;
+          const e = err as { statusCode?: number; code?: string };
+          // No such session, or the account is no longer ours to ask: nothing of ours can be open there.
+          return e?.statusCode === 404 || e?.statusCode === 403 || e?.code === "resource_missing" || e?.code === "account_invalid" ? null : "unknown";
         }
       };
       let prev = await look();
+      // Can't tell whether the previous checkout is still open, or paid and
+      // not recorded yet: refuse rather than open a second one beside it
+      // (the payer could pay both), as for a payment that can't be looked up.
+      if (prev === "unknown") return { ok: false as const, code: "payment_processing" as const };
       if (prev?.status === "open") {
         try {
           await stripe.checkout.sessions.expire(prevId, undefined, { stripeAccount: opts.stripeAccount });
@@ -86,7 +94,7 @@ export async function withSingleCheckout<T extends { id: string }>(opts: {
         } catch {
           // Completed a moment ago? Look again. Still open: refuse rather than open a second one.
           prev = await look();
-          if (prev?.status === "open") return { ok: false as const, code: "payment_processing" as const };
+          if (prev === "unknown" || prev?.status === "open") return { ok: false as const, code: "payment_processing" as const };
         }
       }
       if (prev?.status === "complete" && prev.payment_status === "paid") {
