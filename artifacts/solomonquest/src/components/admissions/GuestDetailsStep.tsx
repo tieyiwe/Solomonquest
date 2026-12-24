@@ -74,6 +74,7 @@ export function GuestDetailsStep({
   onContinue,
   signInHref,
   enrollCourseId,
+  sponsoring = false,
 }: {
   schoolId: string;
   schoolName: string;
@@ -83,6 +84,8 @@ export function GuestDetailsStep({
   signInHref: string;
   /** Enrolling in this stand-alone course (no application): the code says so, and the account is made on enrolling. */
   enrollCourseId?: string;
+  /** Applying for someone they sponsor: these are the sponsor's details. */
+  sponsoring?: boolean;
 }) {
   const enrolling = !!enrollCourseId;
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -161,8 +164,8 @@ export function GuestDetailsStep({
   return (
     <div className="space-y-6" data-testid="guest-details">
       <div>
-        <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">{t("schoolSite.guest.title")}</h2>
-        <p className="text-muted-foreground text-sm">{t(enrolling ? "schoolSite.enroll.detailsLead" : "schoolSite.guest.lead", { school: schoolName })}</p>
+        <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">{t(sponsoring ? "giving.sponsor.detailsTitle" : "schoolSite.guest.title")}</h2>
+        <p className="text-muted-foreground text-sm">{t(enrolling ? "schoolSite.enroll.detailsLead" : sponsoring ? "giving.sponsor.detailsLead" : "schoolSite.guest.lead", { school: schoolName })}</p>
       </div>
 
       <Card>
@@ -257,7 +260,7 @@ export function GuestDetailsStep({
               {error}
             </p>
           )}
-          <p className="text-xs text-muted-foreground">{t(enrolling ? "schoolSite.enroll.noAccount" : "schoolSite.guest.noAccount", { school: schoolName })}</p>
+          <p className="text-xs text-muted-foreground">{t(enrolling ? "schoolSite.enroll.noAccount" : sponsoring ? "giving.sponsor.noAccount" : "schoolSite.guest.noAccount", { school: schoolName })}</p>
         </CardContent>
       </Card>
 

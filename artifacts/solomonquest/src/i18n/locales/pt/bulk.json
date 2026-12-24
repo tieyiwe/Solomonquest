@@ -61,7 +61,9 @@
     "stopped": "Interrompido antes deste",
     "program_deleted": "Este programa está em Programas excluídos. Restaure-o primeiro.",
     "has_payment_records": "Tem pagamentos registrados na Contabilidade. Exclua este aluno individualmente para confirmar.",
-    "blocked_by_database": "O banco de dados recusou a exclusão desta pessoa, então nada foi alterado. O administrador da plataforma pode ver o motivo exato nos registros do servidor."
+    "blocked_by_database": "O banco de dados recusou a exclusão desta pessoa, então nada foi alterado. O administrador da plataforma pode ver o motivo exato nos registros do servidor.",
+    "sponsor_unconfirmed": "Fale com o patrocinador primeiro e aprove a partir da inscrição.",
+    "sponsored_account_exists": "O estudante patrocinado já tem uma conta. Aprove a partir da inscrição."
   },
   "users": {
     "barLabel": "Ações em massa para pessoas",

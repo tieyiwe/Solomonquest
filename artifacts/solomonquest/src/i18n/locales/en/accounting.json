@@ -274,7 +274,8 @@
     "tuitionNet": "Tuition: {{collected}} collected − {{refunded}} refunded",
     "tuitionRevenue": "Tuition revenue",
     "inCurrency": "In {{currency}}",
-    "currency": "Currency"
+    "currency": "Currency",
+    "catDonations": "Donations"
   },
   "payOptions": {
     "card": {

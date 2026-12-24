@@ -106,6 +106,7 @@
     "act-parent-pay": "pay, payment, fees, balance, card, zelle",
     "act-change-language": "language, translate, idioma, langue, lugha",
     "act-change-password": "password, security, reset",
-    "course": "course, class, subject"
+    "course": "course, class, subject",
+    "giving": "sponsor, sponsorship, donate, donation, gift, donor, scholarship, benefactor"
   }
 }

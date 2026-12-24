@@ -45,6 +45,9 @@ import {
 } from "../lib/admissionApproval";
 import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { alertAdmissions } from "../lib/admissionsAlerts";
+import { checkSponsorship, loadSponsor, mapSponsor, sponsorLocale, sponsorName, sponsorsBySchool, type CleanSponsorship } from "../lib/sponsorship";
+import { GIVING_SETUP_ERROR, givingTableMissing } from "../lib/givingSettings";
+import { sendSponsorStatus, sendSponsorThankYou } from "../lib/givingEmails";
 import { deliver } from "../lib/notifications";
 import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
 import { completeEnrollment, declineEnrollment, describeEnrollment, hasStandaloneEnrollment, loadEnrollableCourse } from "../lib/standaloneEnrollment";
@@ -139,6 +142,8 @@ interface SubmissionBody {
   formResponses?: { fieldId: string; value: string }[];
   programId?: string | null;
   message?: unknown;
+  /** Someone applying on behalf of a student they sponsor (lib/sponsorship.ts). */
+  sponsorship?: unknown;
 }
 
 interface PreparedSubmission {
@@ -285,7 +290,8 @@ async function prepareSubmission(raw: SubmissionBody): Promise<{ ok: true; prepa
  */
 async function storeApplication(
   p: PreparedSubmission,
-  applicant: { applicantId: string } | { guest: Record<string, unknown> }
+  applicant: { applicantId: string } | { guest: Record<string, unknown> },
+  sponsorship?: CleanSponsorship
 ): Promise<{ ok: true; application: Record<string, unknown> } | ({ ok: false } & Refusal)> {
   // 1. Create the application record. Fee columns are only written when a
   // fee applies, so a database without admissions-pricing.sql keeps
@@ -316,6 +322,7 @@ async function storeApplication(
   }
 
   if (appError || !application) {
+    if (sponsorship && givingTableMissing(appError)) return { ok: false, status: 503, body: GIVING_SETUP_ERROR };
     if ("guest" in applicant && guestSetupMissing(appError)) return { ok: false, status: 503, body: GUEST_SETUP_ERROR };
     return { ok: false, status: 400, body: { error: appError?.message ?? "Failed to create application" } };
   }
@@ -327,6 +334,13 @@ async function storeApplication(
     if ("guest" in applicant) await supabaseAdmin.from("student_applications").delete().eq("id", applicationId);
     return { ok: false as const, status, body };
   };
+
+  // Who sponsors them. Before anything is announced: without this row the
+  // school would not know who applied.
+  if (sponsorship) {
+    const { error: sponsorError } = await supabaseAdmin.from("application_sponsors").insert({ ...sponsorship.row, application_id: applicationId });
+    if (sponsorError) return failed(500, { error: "Your application could not be saved. Try again in a moment." });
+  }
 
   // 2. Insert course selections
   const courseSelections = p.courseIds.map((courseId) => ({
@@ -376,7 +390,7 @@ async function storeApplication(
     studentName = guestName(application) || studentName;
   }
 
-  await notifySchoolOfApplication(p.schoolId, studentName, application as Record<string, unknown>, p);
+  await notifySchoolOfApplication(p.schoolId, studentName, application as Record<string, unknown>, p, sponsorship);
   return { ok: true, application: application as Record<string, unknown> };
 }
 
@@ -387,7 +401,7 @@ async function storeApplication(
  * reach one admin only, in the applicant's wording ("Your application has
  * been updated").
  */
-async function notifySchoolOfApplication(schoolId: string, studentName: string, application: Record<string, unknown>, p: PreparedSubmission): Promise<void> {
+async function notifySchoolOfApplication(schoolId: string, studentName: string, application: Record<string, unknown>, p: PreparedSubmission, sponsorship?: CleanSponsorship): Promise<void> {
   let what: string | null = null;
   if (p.chosenProgramId) {
     const { data: program } = await supabaseAdmin.from("programs").select("name").eq("id", p.chosenProgramId).eq("school_id", schoolId).maybeSingle();
@@ -401,9 +415,9 @@ async function notifySchoolOfApplication(schoolId: string, studentName: string, 
     schoolId,
     applicationId: application.id as string,
     type: "application_received",
-    titleKey: "notifications.admissions_application.title",
-    bodyKey: what ? "notifications.admissions_application.body" : "notifications.admissions_application.body_general",
-    params: () => ({ name: studentName, school: p.schoolName ?? "", what: what ?? "" }),
+    titleKey: sponsorship ? "notifications.admissions_sponsored.title" : "notifications.admissions_application.title",
+    bodyKey: `notifications.${sponsorship ? "admissions_sponsored" : "admissions_application"}.${what ? "body" : "body_general"}`,
+    params: () => ({ name: studentName, school: p.schoolName ?? "", what: what ?? "", sponsor: sponsorship?.sponsorFullName ?? "", percent: sponsorship?.percent ?? "" }),
   });
 }
 
@@ -436,6 +450,26 @@ router.post(
       res.status(409).json(APPLICATIONS_CLOSED);
       return;
     }
+    // Sponsoring someone: the application is the student's, and the signed-in
+    // person is its sponsor.
+    if ((req.body as SubmissionBody).sponsorship !== undefined) {
+      const { data: me } = await supabaseAdmin.from("profiles").select("first_name, last_name, email").eq("id", userId).maybeSingle();
+      const email = normalizeEmail(me?.email);
+      if (!email) {
+        res.status(409).json({ code: "no_email", error: "Your account has no email address, so the school couldn't write to you. Add one in your profile first." });
+        return;
+      }
+      const named = ((req.body as SubmissionBody).sponsorship ?? {}) as { firstName?: unknown; lastName?: unknown };
+      await submitSponsored(res, checked.prepared, {
+        raw: (req.body as SubmissionBody).sponsorship,
+        firstName: cleanName(me?.first_name) ?? cleanName(named.firstName),
+        lastName: cleanName(me?.last_name) ?? cleanName(named.lastName),
+        email,
+        accountId: userId,
+        locale: await recipientLocale(userId),
+      });
+      return;
+    }
     const stored = await storeApplication(checked.prepared, { applicantId: userId });
     if (!stored.ok) {
       res.status(stored.status).json(stored.body);
@@ -444,6 +478,74 @@ router.post(
     res.status(201).json({ ...formatApplication(stored.application), requiresPayment: checked.prepared.fee.required });
   }
 );
+
+/**
+ * Stores an application made by a sponsor (lib/sponsorship.ts) and thanks
+ * them on the school's behalf. The application is for the student they name
+ * and carries the student's address; nothing is sent there before approval.
+ * Answers the request itself. False when nothing was stored.
+ */
+async function submitSponsored(
+  res: Response,
+  prepared: PreparedSubmission,
+  sponsor: { raw: unknown; firstName: string | null; lastName: string | null; email: string; accountId: string | null; locale: Locale }
+): Promise<boolean> {
+  let checked: Awaited<ReturnType<typeof checkSponsorship>>;
+  try {
+    checked = await checkSponsorship(sponsor.raw, sponsor, { schoolId: prepared.schoolId, programId: prepared.chosenProgramId });
+  } catch {
+    res.status(503).json({ error: "Could not check the sponsorship right now. Try again in a moment." });
+    return false;
+  }
+  if (!checked.ok) {
+    res.status(checked.status).json(checked.body);
+    return false;
+  }
+  const { sponsorship } = checked;
+  const applicationId = randomUUID();
+  const stored = await storeApplication(
+    prepared,
+    {
+      guest: {
+        id: applicationId,
+        sponsored: true,
+        applicant_email: sponsorship.student.email,
+        applicant_first_name: sponsorship.student.firstName,
+        applicant_last_name: sponsorship.student.lastName,
+        applicant_locale: sponsor.locale,
+        status_token_hash: sha256Hex(statusTokenFor(applicationId)),
+      },
+    },
+    sponsorship
+  );
+  if (!stored.ok) {
+    res.status(stored.status).json(stored.body);
+    return false;
+  }
+  void (async () => {
+    const { data: program } = prepared.chosenProgramId
+      ? await supabaseAdmin.from("programs").select("name").eq("id", prepared.chosenProgramId).maybeSingle()
+      : { data: null };
+    await sendSponsorThankYou({
+      to: sponsorship.sponsorEmail,
+      sponsorName: sponsorship.sponsorFullName,
+      studentName: `${sponsorship.student.firstName} ${sponsorship.student.lastName}`,
+      schoolName: prepared.schoolName ?? "",
+      programName: (program?.name as string | undefined) ?? null,
+      percent: sponsorship.percent,
+      statusUrl: statusUrlFor(applicationId),
+      feeAmount: feeText(stored.application, sponsor.locale),
+      locale: sponsor.locale,
+    });
+  })().catch((err) => console.error("[applications] Failed to send the sponsor's thank-you email:", (err as Error)?.message));
+  res.status(201).json({
+    ...formatApplication(stored.application),
+    requiresPayment: prepared.fee.required,
+    statusToken: statusTokenFor(applicationId),
+    reference: applicationReference(applicationId),
+  });
+  return true;
+}
 
 // ─── Applying without an account (apply-first-join.sql) ─────────────────────
 //   POST /guest-applications/send-code    { email, schoolId, locale? }  -> emails a 6-digit code
@@ -702,6 +804,12 @@ router.post("/guest-applications", async (req, res): Promise<void> => {
 
   const email = ticket.email as string;
   const locale = isLocale(body.locale) ? body.locale : toLocale(opened.school.default_locale);
+  // Sponsoring someone: the confirmed address and name are the sponsor's.
+  if (body.sponsorship !== undefined) {
+    const done = await submitSponsored(res, checked.prepared, { raw: body.sponsorship, firstName, lastName, email, accountId: null, locale });
+    if (!done) await supabaseAdmin.from("application_email_codes").update({ consumed_at: null }).eq("id", ticket.id as string);
+    return;
+  }
   // The application id is chosen here so its status link can be stored with it.
   const applicationId = randomUUID();
   const stored = await storeApplication(checked.prepared, {
@@ -776,13 +884,14 @@ router.get(
       const rows = (data ?? []) as Record<string, unknown>[];
       const applicantIds = Array.from(new Set(rows.map((r) => r.applicant_id as string).filter(Boolean)));
       const programIds = Array.from(new Set(rows.map((r) => r.program_id as string).filter(Boolean)));
-      const [{ data: applicants }, { data: programs }] = await Promise.all([
+      const [{ data: applicants }, { data: programs }, sponsors] = await Promise.all([
         applicantIds.length
           ? supabaseAdmin.from("profiles").select("id, first_name, last_name, email").in("id", applicantIds)
           : Promise.resolve({ data: [] as Record<string, unknown>[] }),
         programIds.length
           ? supabaseAdmin.from("programs").select("id, name").in("id", programIds).eq("school_id", schoolId)
           : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+        sponsorsBySchool(schoolId),
       ]);
       const applicantById = new Map((applicants ?? []).map((p) => [p.id as string, p as Record<string, unknown>]));
       const programNameById = new Map((programs ?? []).map((p) => [p.id as string, p.name as string]));
@@ -801,6 +910,8 @@ router.get(
             // Applied without an account (apply-first-join.sql): who they said
             // they are, with the email they proved they own.
             guestApplicant: !!r.applicant_email,
+            // Made by a sponsor on their behalf (sponsorship-donations.sql).
+            sponsor: sponsors.has(r.id as string) ? mapSponsor(sponsors.get(r.id as string)!) : null,
             emailVerifiedAt: (r.email_verified_at as string | null | undefined) ?? null,
             // What the applicant wrote: the form's questions and answers and
             // their message. The Admissions page showed none of it.
@@ -868,7 +979,7 @@ router.patch(
       return;
     }
 
-    const { status, notes, rejectionReason, waiveFee, waiverReason, transferStudent } = req.body as {
+    const { status, notes, rejectionReason, waiveFee, waiverReason, transferStudent, sponsorConfirmed, existingAccountConfirmed } = req.body as {
       status?: string;
       notes?: string;
       rejectionReason?: string;
@@ -876,6 +987,10 @@ router.patch(
       waiverReason?: string;
       /** The admin confirmed moving a student of another school to this one. */
       transferStudent?: boolean;
+      /** The school has spoken with the sponsor (a sponsored application). */
+      sponsorConfirmed?: boolean;
+      /** The person whose address the sponsor gave already has an account, and the admin knows. */
+      existingAccountConfirmed?: boolean;
     };
 
     if (!status || !VALID_STATUSES.includes(status as ApplicationStatus)) {
@@ -1006,6 +1121,34 @@ router.patch(
       }
     }
 
+    // A sponsored application: the school confirms with the sponsor first (who
+    // they are, and that they will pay), and is told when the student's
+    // address, which only the sponsor typed, is already someone's account.
+    let confirmSponsorId: string | null = null;
+    if (approving && !alreadyApproved && existing.sponsored === true) {
+      let sponsor: Awaited<ReturnType<typeof loadSponsor>>;
+      try {
+        sponsor = await loadSponsor(id);
+      } catch {
+        res.status(503).json({ error: "Couldn't check the sponsor right now. Try again in a moment." });
+        return;
+      }
+      if (sponsor && !sponsor.contacted_at) {
+        if (sponsorConfirmed !== true) {
+          res.status(409).json({ code: "sponsor_unconfirmed", error: `Contact the sponsor, ${sponsorName(sponsor)}, before approving, then mark them as confirmed.` });
+          return;
+        }
+        confirmSponsorId = sponsor.id;
+      }
+      if (guestAccountId && existingAccountConfirmed !== true) {
+        res.status(409).json({
+          code: "sponsored_account_exists",
+          error: "The student's email address already has an account. Check with the student before approving. The sponsor won't be able to see their progress until you give them access.",
+        });
+        return;
+      }
+    }
+
     // An unpaid application fee blocks approval unless the admin waives it
     // here (recorded with who and when). See POST /applications/:id/waive-fee.
     const updatePayload: Record<string, unknown> = { status };
@@ -1075,6 +1218,8 @@ router.patch(
         });
         return;
       }
+      // Whether this approval made the student's account (a sponsor may then follow it).
+      let newAccount = false;
       if (!updated.applicant_id) {
         // A guest with no account yet: create it now that this request owns
         // the approval. If that fails, the approval is undone.
@@ -1084,8 +1229,12 @@ router.patch(
           return;
         }
         updated = attached.application;
+        newAccount = attached.created;
       }
-      const outcome = await runApprovalSideEffects(updated!, profilePlan!);
+      if (confirmSponsorId) {
+        await supabaseAdmin.from("application_sponsors").update({ contacted_at: new Date().toISOString(), contacted_by: req.userId ?? null }).eq("id", confirmSponsorId).is("contacted_at", null);
+      }
+      const outcome = await runApprovalSideEffects(updated!, profilePlan!, { newAccount });
       const { data: refreshed } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).single();
       res.json({
         ...formatApplication(refreshed ?? updated),
@@ -1103,6 +1252,27 @@ router.patch(
     // A guest applicant (no account yet): the status email goes to the
     // verified address, with their private status link. No in-app notice.
     if (!existing.applicant_id) {
+      // News of a sponsored application goes to the sponsor: the student
+      // hears from the school once, when they are admitted.
+      if (existing.sponsored === true) {
+        void (async () => {
+          const sponsor = await loadSponsor(id);
+          if (!sponsor || status === existing.status) return;
+          const { data: school } = await supabaseAdmin.from("schools").select("name").eq("id", existing.school_id as string).maybeSingle();
+          await sendSponsorStatus({
+            to: sponsor.email,
+            sponsorName: sponsorName(sponsor),
+            studentName: guestName(existing),
+            schoolName: (school?.name as string | undefined) ?? "",
+            status,
+            reason: rejectionReason,
+            statusUrl: statusUrlFor(id),
+            locale: await sponsorLocale(sponsor),
+          });
+        })().catch((err) => console.error("[applications] Failed to send the sponsor's status email:", (err as Error)?.message));
+        res.json(formatApplication(updated!));
+        return;
+      }
       const to = (existing.applicant_email as string | null) ?? null;
       if (to) {
         const guestLocale: Locale = isLocale(existing.applicant_locale) ? existing.applicant_locale : await schoolLocale(existing.school_id as string);
@@ -1263,7 +1433,7 @@ async function attachGuestAccount(
   existing: Record<string, unknown>,
   claimed: Record<string, unknown>,
   payload: Record<string, unknown>
-): Promise<{ ok: true; application: Record<string, unknown> } | ({ ok: false } & Refusal)> {
+): Promise<{ ok: true; application: Record<string, unknown>; created: boolean } | ({ ok: false } & Refusal)> {
   const id = existing.id as string;
   const undo = async () => {
     const back: Record<string, unknown> = {
@@ -1299,9 +1469,9 @@ async function attachGuestAccount(
     .is("applicant_id", null)
     .select()
     .maybeSingle();
-  if (attached) return { ok: true, application: attached as Record<string, unknown> };
+  if (attached) return { ok: true, application: attached as Record<string, unknown>, created: account.created };
   const { data: current } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).maybeSingle();
-  if (current?.applicant_id) return { ok: true, application: current as Record<string, unknown> };
+  if (current?.applicant_id) return { ok: true, application: current as Record<string, unknown>, created: false };
   console.error("[applications] Could not attach the new account to the application:", error?.message);
   await undo();
   if (account.created) await deleteNewAccount(account.id);

@@ -354,7 +354,7 @@
       "category": "admissions",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-19",
+      "updated": "2026-12-24",
       "title": "Review and approve applications",
       "summary": "Read each application, decide, and let approval send the congratulations email that doubles as the student's invitation.",
       "before": [
@@ -380,9 +380,39 @@
         { "q": "An answer is marked Question no longer on the form.", "a": "You removed or changed that question after they applied. Their answer is kept exactly as they gave it." },
         { "q": "An applicant says they didn't get the 6-digit code.", "a": "Ask them to check spam. A code works for 15 minutes. They can ask for a new one after 60 seconds, up to 5 times an hour, and need a new one after 5 wrong tries." },
         { "q": "An applicant without an account lost the link to their application.", "a": "It is in their \"application received\" email, and in every status email you send them. Changing the status (for example to Under Review) sends a new email with the link." },
-        { "q": "Someone needs a place but didn't apply online, or applications are closed.", "a": "Send them a student invitation instead: Admissions links to it under \"Admitting someone who didn't apply online?\"." }
+        { "q": "Someone needs a place but didn't apply online, or applications are closed.", "a": "Send them a student invitation instead: Admissions links to it under \"Admitting someone who didn't apply online?\"." },
+        { "q": "The application has a Sponsored badge.", "a": "Someone applied for this student and promised to pay a share of the tuition. Call that sponsor before you approve: see Welcome a sponsor and approve the student." }
       ],
-      "related": ["admin-admissions-setup", "admin-record-payment", "admin-zelle-confirm", "admin-invite-users"]
+      "related": ["admin-admissions-setup", "admin-record-payment", "admin-zelle-confirm", "admin-invite-users", "admin-sponsorships"]
+    },
+    {
+      "id": "admin-sponsorships",
+      "category": "admissions",
+      "audience": "admin",
+      "minutes": 15,
+      "updated": "2026-12-24",
+      "title": "Welcome a sponsor and approve the student",
+      "summary": "Let people apply for a student and pay part of the tuition, call them to confirm, then approve so both receive their letters.",
+      "before": [
+        "Applications are live and your programs have their prices."
+      ],
+      "steps": [
+        { "action": "Switch on Allow sponsorships and choose the smallest share of the tuition a sponsor must cover, for the whole school or by program. Tap Save.", "where": "Giving > Settings", "link": "/dashboard/admin/giving?tab=settings", "tip": "The share never includes the registration fee. Changing the smallest share later doesn't change promises already made." },
+        { "action": "When a sponsored application arrives, open it. The Sponsored badge shows the share; the card shows the sponsor's phone, email and relationship.", "where": "Admissions", "link": "/dashboard/admin/admissions" },
+        { "action": "Call the sponsor. Thank them, confirm the share and that they know the student, then tap I spoke with the sponsor.", "warning": "Don't contact the student yet: the sponsorship may be a surprise, and you may still decline." },
+        { "action": "Read the answers and approve or reject as for any application.", "tip": "Approving sends the student a congratulations letter that names the sponsor, with their account link, and sends the sponsor a link to an account like a parent's. Rejecting writes to the sponsor only." },
+        { "action": "Check the Sponsorships tab: the sponsorship shows Active and says what the sponsor can see.", "where": "Giving > Sponsorships", "link": "/dashboard/admin/giving" }
+      ],
+      "done": [
+        "The sponsor has been called and thanked.",
+        "The application is approved and the sponsorship shows Active."
+      ],
+      "problems": [
+        { "q": "The student already has an account.", "a": "Check with the student that this person really sponsors them. You can approve without access, then tap Give parent access in Giving once the student agrees." },
+        { "q": "The sponsor can pay less, or more, than promised.", "a": "In Giving, tap Change share on that sponsorship. The sponsor gets an email with the new share." },
+        { "q": "The sponsor stops helping.", "a": "Tap End sponsorship. They lose the access it gave, payments already made stay, and nobody is emailed: tell the student yourself and agree how the rest is paid." }
+      ],
+      "related": ["admin-review-applications", "admin-tuition-fees", "admin-donations"]
     },
     {
       "id": "admin-standalone-enrollment",
@@ -620,6 +650,33 @@
         { "q": "An applicant paid the application fee by Zelle, but nothing is waiting under To confirm.", "a": "Applicants without an account can't report a Zelle payment. Open their application in Admissions, look for the reference it shows in your bank's memo, then tap Mark Zelle payment received and Payment received." }
       ],
       "related": ["admin-zelle-setup", "admin-record-payment"]
+    },
+    {
+      "id": "admin-donations",
+      "category": "finance",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Take donations and thank donors",
+      "summary": "Show a donation form on your school page, confirm the gifts that arrive and let the thank-you emails go out.",
+      "before": [
+        "Donors have a way to give: card or Zelle turned on in Accounting, or another way you can describe."
+      ],
+      "steps": [
+        { "action": "Switch on Allow donations. Add another way to give if you need it, suggested amounts and a short message, then tap Save.", "where": "Giving > Settings", "link": "/dashboard/admin/giving?tab=settings", "warning": "Anyone who fills in the donation form sees these instructions. Never write a password, a PIN or an online banking login there." },
+        { "action": "Tap Copy link and share your donation page with your community." },
+        { "action": "When a gift shows Waiting for the money, find it in your bank by its reference and amount, then tap Mark as received. Correct the amount if it differs.", "where": "Giving > Donations", "link": "/dashboard/admin/giving?tab=donations", "tip": "The donor is thanked by email only now, once the money is there. Card gifts are confirmed automatically." },
+        { "action": "If it never arrives, tap It didn't arrive. Nobody is emailed." }
+      ],
+      "done": [
+        "No donation is left waiting that your bank already shows.",
+        "Accounting shows the total under Donations."
+      ],
+      "problems": [
+        { "q": "I marked the wrong gift as received.", "a": "Tap Undo on it. It leaves your income and waits again. The donor was already thanked, so write to them if needed." },
+        { "q": "A donor who paid by card wants the money back.", "a": "Refund the payment in Stripe. The donation then shows as refunded and leaves your income." }
+      ],
+      "related": ["admin-zelle-setup", "admin-accounting-reports", "admin-sponsorships"]
     },
     {
       "id": "admin-accounting-reports",

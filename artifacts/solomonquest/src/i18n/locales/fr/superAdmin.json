@@ -713,7 +713,8 @@
       "import": "Import groupé",
       "assistant": "Assistant IA",
       "school": "École",
-      "other": "Autre"
+      "other": "Autre",
+      "giving": "Parrainages et dons"
     },
     "verbs": {
       "added": "ajout",

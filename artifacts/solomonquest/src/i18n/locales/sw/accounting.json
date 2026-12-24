@@ -274,7 +274,8 @@
     "tuitionNet": "Ada: {{collected}} zimekusanywa − {{refunded}} zimerejeshwa",
     "tuitionRevenue": "Mapato ya ada",
     "inCurrency": "Kwa {{currency}}",
-    "currency": "Sarafu"
+    "currency": "Sarafu",
+    "catDonations": "Michango"
   },
   "payOptions": {
     "card": {

@@ -713,7 +713,8 @@
       "import": "Importación masiva",
       "assistant": "Asistente de IA",
       "school": "Escuela",
-      "other": "Otro"
+      "other": "Otro",
+      "giving": "Patrocinios y donaciones"
     },
     "verbs": {
       "added": "alta",

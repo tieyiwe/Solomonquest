@@ -23,6 +23,8 @@ interface GuestStatus extends ApplicationSummary {
   reference: string;
   applicant: { firstName: string | null; lastName: string | null; email: string | null; emailVerified: boolean };
   accountReady: boolean;
+  /** Made by a sponsor: this page is theirs (newer servers). */
+  sponsorship?: { firstName: string; lastName: string; email: string; percent: number; confirmed: boolean } | null;
   payment: { zelle: ZelleRecipient | null; instructions: string | null } | null;
 }
 
@@ -172,6 +174,7 @@ export default function GuestApplicationStatus() {
   const zelle = app.payment?.zelle ?? null;
   const instructions = app.payment?.instructions ?? null;
   const name = [app.applicant.firstName, app.applicant.lastName].filter(Boolean).join(" ");
+  const sponsor = app.sponsorship ?? null;
   // A stand-alone course enrollment: no review, enrolled once it's paid.
   const enrolling = app.kind === "enrollment";
   const courseTitle = app.enrollment?.course?.title ?? "";
@@ -204,33 +207,43 @@ export default function GuestApplicationStatus() {
             <CardContent className="p-5 space-y-3">
               <p className="flex items-start gap-2 text-sm text-foreground">
                 <Mail className="h-4 w-4 shrink-0 mt-0.5 text-success" aria-hidden="true" />
-                {enrolling
+                {sponsor
+                  ? t("giving.status.approved", { student: name, school, email: sponsor.email })
+                  : enrolling
                   ? t("schoolSite.enroll.statusEnrolled", { course: courseTitle, email: app.applicant.email ?? "" })
                   : app.accountReady
                   ? t("schoolSite.guestStatus.approvedBody", { school, email: app.applicant.email ?? "" })
                   : t("schoolSite.guestStatus.approvedPending", { school })}
               </p>
               <Button asChild className="w-full sm:w-auto">
-                <Link href={`/auth/login?redirect=${encodeURIComponent("/dashboard/student")}`}>{t("schoolSite.guestStatus.signIn")}</Link>
+                <Link href={`/auth/login?redirect=${encodeURIComponent(sponsor ? "/dashboard/parent" : "/dashboard/student")}`}>{t("schoolSite.guestStatus.signIn")}</Link>
               </Button>
             </CardContent>
           </Card>
         ) : app.status === "rejected" ? (
           <Card data-testid="guest-rejected">
-            <CardContent className="p-5 text-sm text-muted-foreground">{enrolling ? t("schoolSite.enroll.statusDeclined", { school }) : t("schoolSite.guestStatus.rejectedBody", { school })}</CardContent>
+            <CardContent className="p-5 text-sm text-muted-foreground">{sponsor ? t("giving.status.declined", { student: name, school }) : enrolling ? t("schoolSite.enroll.statusDeclined", { school }) : t("schoolSite.guestStatus.rejectedBody", { school })}</CardContent>
           </Card>
         ) : (
-          <p className="text-sm text-muted-foreground px-1" data-testid="guest-pending">{enrolling ? t("schoolSite.enroll.statusPending", { course: courseTitle }) : t("schoolSite.guestStatus.pendingBody", { school })}</p>
+          <p className="text-sm text-muted-foreground px-1" data-testid="guest-pending">{sponsor ? t("giving.status.pending", { student: name, school }) : enrolling ? t("schoolSite.enroll.statusPending", { course: courseTitle }) : t("schoolSite.guestStatus.pendingBody", { school })}</p>
         )}
 
         <Card>
           <CardContent className="p-5 space-y-1 text-sm">
+            {sponsor && <p className="text-xs uppercase tracking-wide text-muted-foreground">{t("giving.status.student")}</p>}
             <p className="font-medium text-foreground break-words">{name}</p>
             <p className="text-muted-foreground break-all">{app.applicant.email}</p>
             {app.applicant.emailVerified && (
               <p className="inline-flex items-center gap-1 text-xs font-medium text-success">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> {t("schoolSite.guest.emailVerified")}
               </p>
+            )}
+            {sponsor && (
+              <div className="pt-2" data-testid="status-sponsor">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">{t("giving.status.sponsor")}</p>
+                <p className="font-medium text-foreground break-words">{sponsor.firstName} {sponsor.lastName}</p>
+                <p className="text-muted-foreground">{t("giving.status.share", { percent: sponsor.percent })}</p>
+              </div>
             )}
             <p className="pt-1 text-xs text-muted-foreground">
               {t("schoolSite.guestStatus.reference")} <span className="font-mono font-semibold text-foreground" data-testid="guest-reference">{app.reference}</span>

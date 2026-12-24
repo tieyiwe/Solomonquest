@@ -230,6 +230,51 @@
       "heading": "Inscription non finalisée",
       "body": "{{school}} n'a pas pu finaliser votre inscription à {{course}}.",
       "paid": "Vous aviez déjà payé : l'établissement vous remboursera."
+    },
+    "sponsor_thanks": {
+      "subject": "Merci de parrainer {{student}} à {{school}}",
+      "heading": "Merci pour votre générosité",
+      "body": "Au nom de toute l'équipe de {{school}}, merci d'avoir déposé une candidature à {{programme}} pour {{student}} et de proposer de parrainer ses études.",
+      "body_general": "Au nom de toute l'équipe de {{school}}, merci d'avoir déposé une candidature pour {{student}} et de proposer de parrainer ses études.",
+      "encourage": "Une personne qui croit en un étudiant peut changer le cours de sa vie. Ce que vous faites pour {{student}} comptera bien après la remise des diplômes.",
+      "pledge": "Vous proposez de payer {{percent}} % des frais de scolarité si la candidature est acceptée. Les frais d'inscription ne sont pas compris.",
+      "next": "{{school}} examinera la candidature comme toutes les autres et pourra vous appeler ou vous écrire pour confirmer les informations et vous remercier de vive voix. Nous vous écrirons à chaque étape.",
+      "button": "Suivre la candidature",
+      "surprise": "Nous n'avons pas encore écrit à {{student}}. Si la candidature est acceptée, nous enverrons une lettre de félicitations qui vous nomme comme parrain ou marraine, avec un lien pour créer son compte. D'ici là, c'est à vous de décider d'en parler ou non.",
+      "private": "Ce lien est privé : toute personne qui l'a peut voir la candidature. Ne le partagez pas."
+    },
+    "sponsor_status": {
+      "subject": "Des nouvelles de la candidature de {{student}} à {{school}}",
+      "heading": "Du nouveau pour la candidature",
+      "body": "La candidature que vous avez déposée pour {{student}} à {{school}} a avancé. Son statut est maintenant : {{status}}.",
+      "declined": "{{school}} a examiné la candidature que vous avez déposée pour {{student}} et ne peut pas lui offrir de place cette fois-ci.",
+      "declined_note": "Vous ne devez rien pour les frais de scolarité et nous n'avons pas écrit à {{student}}. Merci d'avoir voulu l'aider : contactez l'école si vous souhaitez parler d'une autre possibilité."
+    },
+    "sponsor_approved": {
+      "subject": "{{student}} est admis(e) à {{school}}",
+      "heading": "Excellente nouvelle : {{student}} est admis(e)",
+      "body": "{{school}} a accepté votre candidature pour {{student}} à {{programme}}. Nous lui envoyons maintenant une lettre de félicitations qui vous nomme comme parrain ou marraine.",
+      "body_general": "{{school}} a accepté votre candidature pour {{student}}. Nous lui envoyons maintenant une lettre de félicitations qui vous nomme comme parrain ou marraine.",
+      "pledge": "Vous avez accepté de payer {{percent}} % des frais de scolarité. Les frais d'inscription ne sont pas compris.",
+      "pledge_amount": "Vous avez accepté de payer {{percent}} % des frais de scolarité, soit {{amount}}. Les frais d'inscription ne sont pas compris.",
+      "access": "Vous avez un compte à l'école, comme un parent. Utilisez-le pour suivre {{student}} et payer votre part.",
+      "no_access": "Vous avez un compte à l'école. L'école vous contactera pour le suivi de {{student}} et le paiement de votre part.",
+      "set_up": "Configurer mon compte",
+      "sign_in": "Aller à mon compte",
+      "thanks": "Merci d'ouvrir cette porte à {{student}}."
+    },
+    "sponsor_share": {
+      "subject": "Votre parrainage de {{student}} à {{school}} a été modifié",
+      "heading": "Votre parrainage a été modifié",
+      "body": "{{school}} a modifié la part des frais de scolarité que vous payez pour {{student}}. Elle est maintenant de {{percent}} %, sans les frais d'inscription.",
+      "question": "Si ce n'est pas ce que vous avez convenu avec l'école, contactez-la."
+    },
+    "donation_thanks": {
+      "subject": "Merci pour votre don à {{school}}",
+      "heading": "Merci pour votre don",
+      "body": "{{school}} a reçu votre don de {{amount}}. Au nom de nos étudiants et de notre équipe : merci.",
+      "encourage": "Des dons comme le vôtre aident les étudiants à apprendre, à grandir et à terminer ce qu'ils ont commencé.",
+      "record": "Pour vos dossiers : référence {{reference}}, reçu le {{date}}."
     }
   },
   "tuition": {
@@ -367,7 +412,15 @@
       }
     },
     "term_value": "{{term}}, à partir du {{date}}",
-    "flexible": "(payez n'importe quel montant, à tout moment, jusqu'au solde)"
+    "flexible": "(payez n'importe quel montant, à tout moment, jusqu'au solde)",
+    "sponsor": {
+      "title": "{{sponsor}} parraine votre place",
+      "body": "{{sponsor}} croit en vous : sa candidature en votre nom pour {{programme}} à {{school}} a été acceptée par l'école.",
+      "body_general": "{{sponsor}} croit en vous : sa candidature en votre nom à {{school}} a été acceptée par l'école.",
+      "share": "Son engagement : payer {{percent}} % de vos frais de scolarité. Le reste et les éventuels frais d'inscription sont à votre charge.",
+      "share_all": "Son engagement : payer tous vos frais de scolarité. Les éventuels frais d'inscription sont à part.",
+      "access": "Comme un parent, {{sponsor}} peut voir vos notes, votre assiduité et vos frais de scolarité dans cette école, et payer pour vous."
+    }
   },
   "digest": {
     "period": {
@@ -749,6 +802,19 @@
     "assist_completed": {
       "title": "Assistance terminée",
       "body": "L'assistance SolomonQuest a fini d'aider {{school}}."
+    },
+    "admissions_sponsored": {
+      "title": "Nouvelle candidature parrainée à {{school}}",
+      "body": "{{sponsor}} a déposé une candidature à {{what}} pour {{name}} et propose de payer {{percent}} % des frais de scolarité. Contactez {{sponsor}} pour confirmer et dire merci, puis examinez la candidature dans Admissions.",
+      "body_general": "{{sponsor}} a déposé une candidature pour {{name}} et propose de payer {{percent}} % des frais de scolarité. Contactez {{sponsor}} pour confirmer et dire merci, puis examinez la candidature dans Admissions."
+    },
+    "donation_promised": {
+      "title": "{{name}} souhaite donner {{amount}}",
+      "body": "Quand l'argent arrive (référence {{reference}}), marquez-le comme reçu dans Soutien et nous enverrons un e-mail de remerciement."
+    },
+    "donation_received": {
+      "title": "{{name}} a donné {{amount}}",
+      "body": "Le paiement par carte est passé (référence {{reference}}). Nous avons envoyé un e-mail de remerciement."
     }
   },
   "zelle": {

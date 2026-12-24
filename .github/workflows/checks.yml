@@ -71,7 +71,7 @@ jobs:
           - name: multi-owner
             suites: multi-owner viewonly assist notifications
           - name: enrollment
-            suites: standalone money settings-grading member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle ownership-transfer
+            suites: standalone giving money settings-grading member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle ownership-transfer
           - name: isolation
             suites: isolation isolation-db
           - name: isolation-writes

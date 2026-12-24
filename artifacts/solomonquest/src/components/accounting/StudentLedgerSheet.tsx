@@ -1,3 +1,4 @@
+import { SponsorshipNote } from "@/components/giving/SponsorshipNote";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -110,6 +111,7 @@ export function StudentLedgerSheet({
             <div className="space-y-3 mt-4"><Skeleton className="h-24" /><Skeleton className="h-40" /></div>
           ) : st && firstTotals ? (
             <div className="space-y-5 mt-4">
+              <SponsorshipNote sponsorships={data?.sponsorships} />
               <div className="flex items-center gap-2 flex-wrap">
                 <Badge variant="outline" className={STATUS_STYLE[st.status]}>{statusLabel(st.status)}</Badge>
                 {st.nextDue && (

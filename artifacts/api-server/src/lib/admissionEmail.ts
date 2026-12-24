@@ -47,6 +47,8 @@ export interface AdmissionEmailInput {
   term?: { name: string; startDate: string | null } | null;
   /** The program's own first day: used when the letter sets no start date. */
   programStartDate?: string | null;
+  /** Who sponsors this student's place (sponsorship-donations.sql). */
+  sponsor?: { name: string; percent: number; hasAccess: boolean } | null;
   /** The student's language (default English). */
   locale?: Locale;
 }
@@ -199,6 +201,26 @@ export function renderAdmissionEmail(input: AdmissionEmailInput): RenderedEmail 
         </div>`
       : "";
 
+  // Who applied for them and what that person promised, first thing after the
+  // school's own words: until this letter the student may know nothing of it.
+  const sponsorLines = input.sponsor
+    ? [
+        t(l, input.programName ? "admission.sponsor.body" : "admission.sponsor.body_general", {
+          sponsor: input.sponsor.name,
+          programme: input.programName ?? "",
+          school: input.school.name,
+        }),
+        t(l, input.sponsor.percent >= 100 ? "admission.sponsor.share_all" : "admission.sponsor.share", { percent: input.sponsor.percent }),
+        ...(input.sponsor.hasAccess ? [t(l, "admission.sponsor.access", { sponsor: input.sponsor.name })] : []),
+      ]
+    : [];
+  const sponsorBlock = input.sponsor
+    ? `<div style="margin:20px 0;padding:20px;border:1px solid #eadfcb;background:#fbf8f2;border-radius:8px;" data-sponsor>
+        <p style="margin:0 0 8px;color:${ACCENT};font-size:16px;font-weight:bold;">${escapeHtml(t(l, "admission.sponsor.title", { sponsor: input.sponsor.name }))}</p>
+        ${sponsorLines.map((x) => `<p style="margin:0 0 8px;color:#444444;font-size:14px;line-height:1.6;">${escapeHtml(x)}</p>`).join("")}
+      </div>`
+    : "";
+
   const steps = details.nextSteps
     .map((s, i) => {
       const title = fill(s.title);
@@ -251,6 +273,7 @@ export function renderAdmissionEmail(input: AdmissionEmailInput): RenderedEmail 
       .split(/\n{2,}/)
       .map((para) => p(textToHtml(para)))
       .join("")}
+    ${sponsorBlock}
     ${summary}
     ${accountBlock}
     ${tuitionBlock}
@@ -268,6 +291,7 @@ export function renderAdmissionEmail(input: AdmissionEmailInput): RenderedEmail 
   });
 
   const textLines: string[] = [headline, "", message, ""];
+  if (input.sponsor) textLines.push(t(l, "admission.sponsor.title", { sponsor: input.sponsor.name }), ...sponsorLines, "");
   for (const [k, v] of summaryRows) textLines.push(`${k}: ${v}`);
   if (accountUrl) {
     textLines.push("", `${account.label}:`, accountUrl);

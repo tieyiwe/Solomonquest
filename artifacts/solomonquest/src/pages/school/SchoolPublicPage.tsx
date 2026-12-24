@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { hexToRgb, rgbToHsl, readableOn, hslHex } from "@/lib/schoolTheme";
 import { ProgramPricingSection } from "@/components/admissions/ProgramPricingSection";
 import { StandaloneCoursesSection } from "@/components/public/StandaloneCoursesSection";
+import { GivingSection } from "@/components/giving/GivingSection";
+import { fetchPublicGiving, type PublicGiving } from "@/lib/giving";
 import { fetchStandaloneCourses, type StandaloneList } from "@/lib/standalone";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { SchoolUnavailable, SuspendedPreviewBanner } from "@/components/public/SchoolUnavailable";
@@ -445,6 +447,8 @@ export default function SchoolPublicPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   // Stand-alone courses anyone can enroll in from here (standalone-enrollment.sql).
   const [standalone, setStandalone] = useState<StandaloneList | null>(null);
+  // Sponsor a student / donate, when the school turned them on.
+  const [giving, setGiving] = useState<PublicGiving | null>(null);
   const [, setLocation] = useLocation();
   const [loading, setLoading] = useState(true);
   // A suspended school: "temporarily unavailable" (the API refuses it to anyone but platform staff).
@@ -469,6 +473,7 @@ export default function SchoolPublicPage() {
         }
         setSchool(data);
         void fetchStandaloneCourses(String(data.id)).then(setStandalone);
+        fetchPublicGiving(String(data.id)).then(setGiving, () => setGiving(null));
         return publicFetch(`/api/courses/public?school_id=${data.id}`);
       })
       .then((r) => (r && r.ok ? r.json() : []))
@@ -633,6 +638,7 @@ export default function SchoolPublicPage() {
     { href: "#programs", label: t("schoolSite.page.nav.programs") },
     { href: hasStandalone && programCourses.length === 0 ? "#standalone" : "#courses", label: t("schoolSite.page.nav.courses") },
     { href: "#apply", label: t("schoolSite.page.nav.apply") },
+    ...(giving?.sponsorship || giving?.donations ? [{ href: "#give", label: t("giving.public.nav") }] : []),
   ];
 
   return (
@@ -1089,10 +1095,12 @@ export default function SchoolPublicPage() {
             </section>
           )}
 
+          <GivingSection giving={giving} schoolName={school.name} slug={slug} primaryColor={primaryColor} onPrimary={onPrimary} headingFontFamily={headingStack} />
+
           {/* 8. Apply CTA Section */}
           <section
             id="apply"
-            className="scroll-mt-20 bg-paper px-4 pb-20 pt-4 sm:px-6 sm:pb-24"
+            className={`scroll-mt-20 bg-paper px-4 pb-20 sm:px-6 sm:pb-24 ${giving?.sponsorship || giving?.donations ? "pt-20 sm:pt-24" : "pt-4"}`}
             aria-labelledby="apply-heading"
           >
             <div

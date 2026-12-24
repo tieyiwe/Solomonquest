@@ -274,7 +274,8 @@
     "tuitionNet": "Mensalidades: {{collected}} recebidos − {{refunded}} reembolsados",
     "tuitionRevenue": "Receita de mensalidades",
     "inCurrency": "Em {{currency}}",
-    "currency": "Moeda"
+    "currency": "Moeda",
+    "catDonations": "Doações"
   },
   "payOptions": {
     "card": {

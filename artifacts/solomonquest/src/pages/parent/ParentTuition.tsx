@@ -10,6 +10,7 @@ import { ArrowLeft, Wallet } from "lucide-react";
 import { apiJson, itemLabel, type StatementPayload } from "@/components/accounting/shared";
 import { formatMoneyCents, formatPattern } from "@/i18n/format";
 import { t } from "@/i18n";
+import { SponsorshipNote } from "@/components/giving/SponsorshipNote";
 import { BalanceSummary, FlexibleBalanceNote, PaymentHistory, PaymentInstructions } from "@/components/accounting/TuitionStatementView";
 import { ZellePayPanel } from "@/components/payments/zelle/ZellePayPanel";
 
@@ -86,10 +87,13 @@ export default function ParentTuition() {
           <Card><CardContent className="py-10 text-center text-muted-foreground">{error}</CardContent></Card>
         ) : !data ? (
           <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-48" /></div>
+        ) : data.statement.items.length === 0 && data.sponsorships?.length ? (
+          <SponsorshipNote sponsorships={data.sponsorships} />
         ) : data.statement.items.length === 0 && data.entries.length === 0 ? (
           <Card><CardContent className="py-10 text-center text-muted-foreground">{name ? t("parent.tuition.noTuitionFor", { name }) : t("parent.tuition.noTuitionThis")}</CardContent></Card>
         ) : (
           <>
+            <SponsorshipNote sponsorships={data.sponsorships} />
             <BalanceSummary data={data} />
             <FlexibleBalanceNote data={data} parent />
             <PaymentInstructions data={data} />

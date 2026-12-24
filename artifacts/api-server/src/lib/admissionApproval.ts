@@ -27,6 +27,7 @@ import { isStripeConfigured } from "./stripe";
 import { closeOpenCheckout } from "./checkoutGuard";
 import { deliver } from "./notifications";
 import { schoolRoleOf } from "./tenant";
+import { loadSponsor, onSponsoredApproval, sponsorName } from "./sponsorship";
 
 /**
  * Database-side admissions work: what happens when an application is
@@ -173,13 +174,13 @@ export const STUDENT_HOME = "/dashboard/student";
  */
 export const ACCOUNT_LINK_EXPIRY_HOURS = Math.min(24 * 7, Math.max(1, Math.round(Number(process.env.ACCOUNT_LINK_EXPIRY_HOURS) || 1)));
 
-export function signInUrl(): string {
-  return `${APP_URL}/auth/login?redirect=${encodeURIComponent(STUDENT_HOME)}`;
+export function signInUrl(home: string = STUDENT_HOME): string {
+  return `${APP_URL}/auth/login?redirect=${encodeURIComponent(home)}`;
 }
 
 /** The sign-in page opened on "Forgot password?": always works, never expires. */
-export function newLinkUrl(): string {
-  return `${APP_URL}/auth/login?reset=1&redirect=${encodeURIComponent(STUDENT_HOME)}`;
+export function newLinkUrl(home: string = STUDENT_HOME): string {
+  return `${APP_URL}/auth/login?reset=1&redirect=${encodeURIComponent(home)}`;
 }
 
 export interface AccountLink {
@@ -192,9 +193,9 @@ export interface AccountLink {
   warning?: string;
 }
 
-const signInLink = (warning?: string): AccountLink => ({
+const signInLink = (warning?: string, home?: string): AccountLink => ({
   kind: "sign_in",
-  url: signInUrl(),
+  url: signInUrl(home),
   fallbackUrl: null,
   expiresInHours: null,
   ...(warning ? { warning } : {}),
@@ -213,7 +214,8 @@ const signInLink = (warning?: string): AccountLink => ({
  * each call (approval, Resend, Copy link) makes the previous link stop
  * working. `allowSetUp: false` never makes one (sign-in link only).
  */
-export async function accountLinkFor(applicantId: string, email: string, opts: { allowSetUp?: boolean } = {}): Promise<AccountLink> {
+export async function accountLinkFor(applicantId: string, email: string, opts: { allowSetUp?: boolean; home?: string } = {}): Promise<AccountLink> {
+  const home = opts.home ?? STUDENT_HOME;
   type AuthInfo = { email?: string | null; email_confirmed_at?: string | null; last_sign_in_at?: string | null };
   let authUser = null as AuthInfo | null;
   try {
@@ -222,25 +224,25 @@ export async function accountLinkFor(applicantId: string, email: string, opts: {
     authUser = (data?.user as unknown as AuthInfo | null) ?? null;
   } catch (err) {
     logger.warn({ err }, "[admissions] could not check the applicant's sign-in state; using the sign-in link");
-    return signInLink();
+    return signInLink(undefined, home);
   }
-  if (!authUser) return signInLink();
+  if (!authUser) return signInLink(undefined, home);
   const needsSetUp = !authUser.email_confirmed_at || !authUser.last_sign_in_at;
-  if (!needsSetUp || opts.allowSetUp === false) return signInLink();
+  if (!needsSetUp || opts.allowSetUp === false) return signInLink(undefined, home);
 
   try {
     const { data, error } = await supabaseAdmin.auth.admin.generateLink({
       type: "recovery",
       email: authUser.email || email,
-      options: { redirectTo: `${APP_URL}/auth/reset-password?next=${encodeURIComponent(STUDENT_HOME)}` },
+      options: { redirectTo: `${APP_URL}/auth/reset-password?next=${encodeURIComponent(home)}` },
     });
     if (error) throw error;
     const url = data?.properties?.action_link;
     if (!url || !/^https:\/\//i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)[:/]/i.test(url)) throw new Error("Supabase returned no usable link");
-    return { kind: "set_up", url, fallbackUrl: newLinkUrl(), expiresInHours: ACCOUNT_LINK_EXPIRY_HOURS };
+    return { kind: "set_up", url, fallbackUrl: newLinkUrl(home), expiresInHours: ACCOUNT_LINK_EXPIRY_HOURS };
   } catch (err: any) {
     logger.error({ err }, "[admissions] could not create a password set-up link; using the sign-in link");
-    return signInLink(`Could not create a password set-up link (${String(err?.message ?? err).slice(0, 200)}). The student was sent the sign-in link; they can use "Forgot password?" there.`);
+    return signInLink(`Could not create a password set-up link (${String(err?.message ?? err).slice(0, 200)}). The student was sent the sign-in link; they can use "Forgot password?" there.`, home);
   }
 }
 
@@ -327,7 +329,7 @@ async function buildCongratsEmail(app: Record<string, unknown>, opts: { account?
     programId ? loadProgramPlan(schoolId, programId) : Promise.resolve(null),
     applicationCourseIds(app),
   ]);
-  const term = await termFor(schoolId, courseIds);
+  const [term, sponsor] = await Promise.all([termFor(schoolId, courseIds), app.sponsored === true ? loadSponsor(app.id as string).catch(() => null) : null]);
 
   // Empty name: the template greets them without one, in their language.
   const studentName = profile ? [profile.first_name, profile.last_name].filter(Boolean).join(" ") : "";
@@ -372,6 +374,7 @@ async function buildCongratsEmail(app: Record<string, unknown>, opts: { account?
       expiresInHours: account.expiresInHours ?? undefined,
       email,
     },
+    sponsor: sponsor && !sponsor.ended_at ? { name: sponsorName(sponsor), percent: sponsor.percent, hasAccess: !!sponsor.linked_student_id } : null,
     locale,
   });
   return { rendered, to: email, locale, account };
@@ -569,7 +572,7 @@ export async function describeAdmission(app: Record<string, unknown>): Promise<A
  * a student of the school (never demoting staff), creates the program's
  * tuition record, notifies them in-app and emails them.
  */
-export async function runApprovalSideEffects(app: Record<string, unknown>, plan: AdmissionProfilePlan): Promise<ApprovalOutcome> {
+export async function runApprovalSideEffects(app: Record<string, unknown>, plan: AdmissionProfilePlan, opts: { newAccount?: boolean } = {}): Promise<ApprovalOutcome> {
   const applicationId = app.id as string;
   const applicantId = app.applicant_id as string;
   const schoolId = app.school_id as string;
@@ -662,7 +665,11 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
     dedupeKey: `application_approved:${applicationId}`,
   }).catch((err) => logger.warn({ err: String(err?.message ?? err) }, "[applications] Failed to create approval notification"));
 
-  // 5. The school's congratulations email (with the account link).
+  // 5. A sponsored student's sponsor: their account, access and email. Before
+  // the student's letter, which says what the sponsor can see.
+  if (app.sponsored === true) await onSponsoredApproval(app, { newAccount: opts.newAccount === true });
+
+  // 6. The school's congratulations email (with the account link).
   const congratsEmail = await sendCongratulationsEmail(app);
 
   const { data: refreshed } = await supabaseAdmin.from("student_applications").select("*").eq("id", applicationId).maybeSingle();

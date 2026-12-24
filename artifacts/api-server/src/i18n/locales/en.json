@@ -230,6 +230,51 @@
       "heading": "Enrollment not completed",
       "body": "{{school}} couldn't complete your enrollment in {{course}}.",
       "paid": "You had already paid: the school will refund you."
+    },
+    "sponsor_thanks": {
+      "subject": "Thank you for sponsoring {{student}} at {{school}}",
+      "heading": "Thank you for your generosity",
+      "body": "On behalf of everyone at {{school}}, thank you for applying to {{programme}} for {{student}} and offering to sponsor their studies.",
+      "body_general": "On behalf of everyone at {{school}}, thank you for applying for {{student}} and offering to sponsor their studies.",
+      "encourage": "Someone who believes in a student can change the course of their life. What you are doing for {{student}} will stay with them long after they graduate.",
+      "pledge": "You offered to pay {{percent}}% of the tuition if the application is approved. The registration fee is not part of it.",
+      "next": "{{school}} will review the application like any other and may call or write to you to confirm the details and thank you in person. We will email you at each step.",
+      "button": "Follow the application",
+      "surprise": "We have not written to {{student}} yet. If the application is approved, they will receive a congratulations letter that names you as their sponsor, with a link to create their account. Until then, telling them is up to you.",
+      "private": "This link is private: anyone who has it can see the application. Please don't share it."
+    },
+    "sponsor_status": {
+      "subject": "News about {{student}}'s application to {{school}}",
+      "heading": "An update on the application",
+      "body": "The application you made for {{student}} at {{school}} has moved forward. Its status is now: {{status}}.",
+      "declined": "{{school}} has reviewed the application you made for {{student}} and is not able to offer them a place this time.",
+      "declined_note": "You owe nothing for the tuition, and we have not written to {{student}}. Thank you for wanting to help them: please contact the school if you would like to talk about another way."
+    },
+    "sponsor_approved": {
+      "subject": "{{student}} has been admitted to {{school}}",
+      "heading": "Wonderful news: {{student}} has been admitted",
+      "body": "{{school}} has approved your application for {{student}} in {{programme}}. We are writing to them now with a congratulations letter that names you as their sponsor.",
+      "body_general": "{{school}} has approved your application for {{student}}. We are writing to them now with a congratulations letter that names you as their sponsor.",
+      "pledge": "You agreed to pay {{percent}}% of the tuition. The registration fee is not part of it.",
+      "pledge_amount": "You agreed to pay {{percent}}% of the tuition, which comes to {{amount}}. The registration fee is not part of it.",
+      "access": "You have an account at the school, like a parent. Use it to follow how {{student}} is doing and to pay your share.",
+      "no_access": "You have an account at the school. The school will contact you about following how {{student}} is doing and paying your share.",
+      "set_up": "Set up my account",
+      "sign_in": "Go to my account",
+      "thanks": "Thank you for opening this door for {{student}}."
+    },
+    "sponsor_share": {
+      "subject": "Your sponsorship of {{student}} at {{school}} was updated",
+      "heading": "Your sponsorship was updated",
+      "body": "{{school}} changed the share of the tuition you pay for {{student}}. It is now {{percent}}%, without the registration fee.",
+      "question": "If this isn't what you agreed with the school, please contact them."
+    },
+    "donation_thanks": {
+      "subject": "Thank you for your gift to {{school}}",
+      "heading": "Thank you for your gift",
+      "body": "{{school}} has received your donation of {{amount}}. On behalf of our students and staff: thank you.",
+      "encourage": "Gifts like yours help students learn, grow and finish what they started.",
+      "record": "For your records: reference {{reference}}, received on {{date}}."
     }
   },
   "tuition": {
@@ -367,7 +412,15 @@
       }
     },
     "term_value": "{{term}}, starting {{date}}",
-    "flexible": "(pay any amount, any time, until it's paid)"
+    "flexible": "(pay any amount, any time, until it's paid)",
+    "sponsor": {
+      "title": "{{sponsor}} is sponsoring your place",
+      "body": "{{sponsor}} believes in you: they applied to {{programme}} at {{school}} on your behalf, and the school has said yes.",
+      "body_general": "{{sponsor}} believes in you: they applied to {{school}} on your behalf, and the school has said yes.",
+      "share": "They have promised to pay {{percent}}% of your tuition. The rest of the tuition and any registration fee are yours to pay.",
+      "share_all": "They have promised to pay all of your tuition. Any registration fee is separate.",
+      "access": "Like a parent, {{sponsor}} can see your grades, attendance and tuition at this school, and make payments for you."
+    }
   },
   "digest": {
     "period": {
@@ -747,6 +800,19 @@
     "assist_completed": {
       "title": "Assistance completed",
       "body": "SolomonQuest support has finished helping {{school}}."
+    },
+    "admissions_sponsored": {
+      "title": "New sponsored application to {{school}}",
+      "body": "{{sponsor}} applied to {{what}} for {{name}} and offers to pay {{percent}}% of the tuition. Contact {{sponsor}} to confirm and thank them, then review the application in Admissions.",
+      "body_general": "{{sponsor}} applied for {{name}} and offers to pay {{percent}}% of the tuition. Contact {{sponsor}} to confirm and thank them, then review the application in Admissions."
+    },
+    "donation_promised": {
+      "title": "{{name}} would like to donate {{amount}}",
+      "body": "When the money arrives (reference {{reference}}), mark it as received in Giving and we will thank them by email."
+    },
+    "donation_received": {
+      "title": "{{name}} donated {{amount}}",
+      "body": "The card payment went through (reference {{reference}}). We have thanked them by email."
     }
   },
   "zelle": {

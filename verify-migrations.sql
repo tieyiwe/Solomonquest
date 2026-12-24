@@ -755,7 +755,16 @@ select * from (values
     to_regclass('public.school_presence') is not null
     and to_regclass('public.school_change_log') is not null
     and exists (select 1 from information_schema.columns
-      where table_schema='public' and table_name='school_change_log' and column_name='item_count'))
+      where table_schema='public' and table_name='school_change_log' and column_name='item_count')),
+
+  ('sponsorship-donations.sql: school_giving_settings, program_sponsor_minimums, application_sponsors and donations',
+    to_regclass('public.school_giving_settings') is not null
+    and to_regclass('public.program_sponsor_minimums') is not null
+    and to_regclass('public.application_sponsors') is not null
+    and to_regclass('public.donations') is not null
+    and to_regclass('public.donations_payment_intent_key') is not null
+    and exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='sponsored'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

@@ -309,7 +309,8 @@
         { "q": "Una respuesta aparece marcada como Pregunta que ya no está en el formulario.", "a": "Quitaste o cambiaste esa pregunta después de que se postulara. Su respuesta se conserva tal como la dio." },
         { "q": "Un solicitante dice que no recibió el código de 6 dígitos.", "a": "Pídele que revise el correo no deseado. Un código sirve durante 15 minutos. Puede pedir otro después de 60 segundos, hasta 5 veces por hora, y necesita uno nuevo tras 5 intentos fallidos." },
         { "q": "Un solicitante sin cuenta perdió el enlace a su solicitud.", "a": "Está en el correo de \"solicitud recibida\" y en cada correo de estado que le envíes. Cambiar el estado (por ejemplo, a En revisión) envía un correo nuevo con el enlace." },
-        { "q": "Alguien necesita un lugar pero no se postuló en línea, o las solicitudes están cerradas.", "a": "Envíale una invitación de estudiante: Admisiones la enlaza en \"¿Vas a admitir a alguien que no se postuló en línea?\"." }
+        { "q": "Alguien necesita un lugar pero no se postuló en línea, o las solicitudes están cerradas.", "a": "Envíale una invitación de estudiante: Admisiones la enlaza en \"¿Vas a admitir a alguien que no se postuló en línea?\"." },
+        { "q": "La solicitud tiene la etiqueta Patrocinio.", "a": "Alguien presentó la solicitud de este estudiante y prometió pagar parte de las cuotas. Llama al patrocinador antes de aprobar: consulta Atender a un patrocinador y aprobar al estudiante." }
       ]
     },
     "admin-standalone-enrollment": {
@@ -1063,6 +1064,50 @@
         { "q": "Un interruptor se desactivó solo.", "a": "Lo que usted permitió termina cuando la persona deja de ser administradora de la escuela, cuando se suspende su cuenta y, para todos, cuando la escuela tiene un nuevo propietario. No vuelve solo: actívelo de nuevo si aún lo necesita." },
         { "q": "No encuentro al administrador en la tarjeta.", "a": "Solo aparecen los administradores actuales de esta escuela. Primero haga administradora a la persona y luego vuelva aquí." },
         { "q": "¿Puede un administrador al que autoricé pasárselo a otra persona?", "a": "No. Solo el propietario de la escuela puede permitir o retirar estas tres cosas." }
+      ]
+    },
+    "admin-sponsorships": {
+      "title": "Atender a un patrocinador y aprobar al estudiante",
+      "summary": "Permite que las personas presenten la solicitud de un estudiante y paguen parte de las cuotas, llámalas para confirmar y aprueba para que ambos reciban sus cartas.",
+      "before": [
+        "Las solicitudes están abiertas y tus programas tienen precio."
+      ],
+      "steps": [
+        { "action": "Activa Permitir patrocinios y elige la parte más pequeña de las cuotas que debe cubrir un patrocinador, para toda la escuela o por programa. Toca Guardar.", "where": "Apoyo > Configuración", "tip": "La parte nunca incluye la cuota de inscripción. Cambiarla después no modifica los compromisos ya hechos." },
+        { "action": "Cuando llegue una solicitud patrocinada, ábrela. La etiqueta Patrocinio muestra la parte; la tarjeta muestra el teléfono, el correo y la relación del patrocinador.", "where": "Admisiones" },
+        { "action": "Llama al patrocinador. Dale las gracias, confirma la parte y que conoce al estudiante, y toca Hablé con el patrocinador.", "warning": "No contactes aún al estudiante: puede ser una sorpresa y todavía puedes rechazar." },
+        { "action": "Lee las respuestas y aprueba o rechaza como en cualquier solicitud.", "tip": "Al aprobar, el estudiante recibe una carta de felicitación con el nombre del patrocinador y el enlace de su cuenta, y el patrocinador recibe el enlace de una cuenta como la de un padre. Al rechazar, solo se escribe al patrocinador." },
+        { "action": "Revisa la pestaña Patrocinios: aparece como Activo e indica lo que puede ver el patrocinador.", "where": "Apoyo > Patrocinios" }
+      ],
+      "done": [
+        "Se llamó al patrocinador y se le dieron las gracias.",
+        "La solicitud está aprobada y el patrocinio aparece como Activo."
+      ],
+      "problems": [
+        { "q": "El estudiante ya tiene una cuenta.", "a": "Comprueba con el estudiante que esa persona realmente lo patrocina. Puedes aprobar sin acceso y tocar Dar acceso de padre en Apoyo cuando el estudiante acepte." },
+        { "q": "El patrocinador puede pagar menos, o más, de lo prometido.", "a": "En Apoyo, toca Cambiar la parte en ese patrocinio. El patrocinador recibe un correo con la nueva parte." },
+        { "q": "El patrocinador deja de ayudar.", "a": "Toca Terminar patrocinio. Pierde el acceso que tenía, los pagos hechos se mantienen y nadie recibe correo: avisa al estudiante y acuerda cómo se paga el resto." }
+      ]
+    },
+    "admin-donations": {
+      "title": "Recibir donaciones y dar las gracias",
+      "summary": "Muestra un formulario de donación en la página de tu escuela, confirma las donaciones que lleguen y deja salir los correos de agradecimiento.",
+      "before": [
+        "Los donantes tienen cómo donar: tarjeta o Zelle activados en Contabilidad, u otra forma que puedas describir."
+      ],
+      "steps": [
+        { "action": "Activa Permitir donaciones. Añade otra forma de donar si la necesitas, montos sugeridos y un mensaje corto, y toca Guardar.", "where": "Apoyo > Configuración", "warning": "Cualquiera que rellene el formulario ve estas instrucciones. Nunca escribas ahí una contraseña, un PIN o un acceso bancario." },
+        { "action": "Toca Copiar enlace y comparte tu página de donaciones con tu comunidad." },
+        { "action": "Cuando una donación muestre Esperando el dinero, búscala en tu banco por su referencia y monto y toca Marcar como recibida. Corrige el monto si es distinto.", "where": "Apoyo > Donaciones", "tip": "El donante recibe el agradecimiento solo ahora, cuando el dinero llegó. Las donaciones con tarjeta se confirman automáticamente." },
+        { "action": "Si nunca llega, toca No llegó. Nadie recibe correo." }
+      ],
+      "done": [
+        "Ninguna donación que ya esté en tu banco sigue en espera.",
+        "Contabilidad muestra el total en Donaciones."
+      ],
+      "problems": [
+        { "q": "Marqué como recibida la donación equivocada.", "a": "Toca Deshacer. Sale de tus ingresos y vuelve a esperar. El donante ya recibió el agradecimiento; escríbele si hace falta." },
+        { "q": "Un donante que pagó con tarjeta quiere su dinero.", "a": "Reembolsa el pago en Stripe. La donación aparece como reembolsada y sale de tus ingresos." }
       ]
     }
   }

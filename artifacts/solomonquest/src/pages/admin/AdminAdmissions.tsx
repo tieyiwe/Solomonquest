@@ -28,6 +28,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { HeartHandshake } from "lucide-react";
+import { SponsorContact } from "@/components/giving/SponsorContact";
+import type { Sponsor } from "@/lib/giving";
 import { t } from "@/i18n";
 import { formatDistance } from "@/i18n/format";
 
@@ -43,6 +46,8 @@ type Application = BaseApplication & {
   congratsEmailSentAt?: string | null;
   congratsEmailError?: string | null;
   applicantEmail?: string | null;
+  /** Someone applied on their behalf and will pay a share of the tuition. */
+  sponsor?: Sponsor | null;
   /** Applied without an account (apply-first-join.sql): the account is made on approval. */
   guestApplicant?: boolean;
   /** When the applicant proved they own applicantEmail (guest applications). */
@@ -56,6 +61,16 @@ type Application = BaseApplication & {
   kind?: "application" | "enrollment";
   enrollCourseId?: string | null;
 };
+
+function SponsoredBadge({ app }: { app: Application }) {
+  if (!app.sponsor) return null;
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-primary/30 bg-primary/10 text-foreground" data-testid="sponsored-badge">
+      <HeartHandshake className="h-3 w-3" aria-hidden="true" />
+      {t("giving.admin.sponsoredBadge", { percent: app.sponsor.percent })}
+    </span>
+  );
+}
 
 /** "Course enrollment": no review, enrolled once it's paid. */
 function EnrollmentBadge({ app }: { app: Application }) {
@@ -86,6 +101,10 @@ interface StatusChangeOptions {
   waiverReason?: string;
   /** The admin confirmed moving a student of another school to this one. */
   transferStudent?: boolean;
+  /** The admin has spoken with the sponsor. */
+  sponsorConfirmed?: boolean;
+  /** The admin knows the student's address already has an account. */
+  existingAccountConfirmed?: boolean;
 }
 
 /** PATCH /applications/:id/status when approving. */
@@ -347,7 +366,7 @@ function ApplicationDetailPanel({
                 {app.applicantName || t("admin.admissions.unknownApplicant")}
               </h3>
               {app.applicantEmail && (
-                <a href={`mailto:${app.applicantEmail}`} className="text-sm text-primary hover:underline break-all" data-testid="applicant-email">
+                <a href={`mailto:${app.applicantEmail}`} className="inline-flex min-h-6 items-center text-sm text-primary hover:underline break-all" data-testid="applicant-email">
                   {app.applicantEmail}
                 </a>
               )}
@@ -361,11 +380,14 @@ function ApplicationDetailPanel({
                 <FeeBadge app={app} />
                 <GuestBadge app={app} />
                 <EnrollmentBadge app={app} />
+                <SponsoredBadge app={app} />
               </div>
             </div>
           </div>
 
           <Separator />
+
+          {app.sponsor && <SponsorContact sponsor={app.sponsor} onChanged={(sponsor) => onChanged({ sponsor })} />}
 
           {/* Details */}
           <div className="space-y-4">
@@ -769,6 +791,7 @@ export default function AdminAdmissions() {
   };
   const [viewStudentId, setViewStudentId] = useState<string | null>(null);
   // A student of another school: confirm moving them before approving.
+  const [sponsorAsk, setSponsorAsk] = useState<null | { code: "sponsor_unconfirmed" | "sponsored_account_exists"; id: string; notes?: string; opts?: StatusChangeOptions; app?: Application }>(null);
   const [transferAsk, setTransferAsk] = useState<null | { id: string; notes?: string; opts?: StatusChangeOptions; name: string }>(null);
 
   const syncEmailToPanel = (applicationId: string, r: AdmissionResult) => {
@@ -810,6 +833,8 @@ export default function AdminAdmissions() {
             ...(notes ? { notes } : {}),
             ...(opts?.waiveFee ? { waiveFee: true, waiverReason: opts.waiverReason } : {}),
             ...(opts?.transferStudent ? { transferStudent: true } : {}),
+            ...(opts?.sponsorConfirmed ? { sponsorConfirmed: true } : {}),
+            ...(opts?.existingAccountConfirmed ? { existingAccountConfirmed: true } : {}),
           }),
         }
       );
@@ -861,6 +886,8 @@ export default function AdminAdmissions() {
       } else if (err instanceof ApiError && err.code === "applicant_in_other_school") {
         const app = (applications as Application[] | undefined)?.find((a) => a.id === id);
         setTransferAsk({ id, notes, opts, name: app?.applicantName || t("admin.admissions.confirm.theStudent") });
+      } else if (err instanceof ApiError && (err.code === "sponsor_unconfirmed" || err.code === "sponsored_account_exists")) {
+        setSponsorAsk({ code: err.code, id, notes, opts, app: (applications as Application[] | undefined)?.find((a) => a.id === id) });
       } else if (err instanceof ApiError && (err.code === "applicant_is_staff_elsewhere" || err.code === "application_rejected" || err.code === "platform_account" || err.code === "applicant_missing" || err.code === "already_approved" || err.code === "program_deleted" || err.code === "account_create_failed")) {
         toast.error(t(`admin.admissions.blocked.${err.code}`));
       } else {
@@ -1039,6 +1066,7 @@ export default function AdminAdmissions() {
                           <FeeBadge app={app} testId="fee-badge-card" />
                           <GuestBadge app={app} />
                           <EnrollmentBadge app={app} />
+                <SponsoredBadge app={app} />
                         </span>
                       </span>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -1081,10 +1109,11 @@ export default function AdminAdmissions() {
                               <span className="block font-medium text-sm text-foreground">
                                 {app.applicantName || t("admin.admissions.unknown")}
                               </span>
-                              {(app.guestApplicant || app.kind === "enrollment") && (
+                              {(app.guestApplicant || app.sponsor || app.kind === "enrollment") && (
                                 <span className="mt-0.5 flex flex-wrap gap-1">
                                   <GuestBadge app={app} />
                                   <EnrollmentBadge app={app} />
+                <SponsoredBadge app={app} />
                                 </span>
                               )}
                             </span>
@@ -1175,7 +1204,7 @@ export default function AdminAdmissions() {
           queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
         }}
         onShowAdmission={showAdmission}
-        keepOpen={() => admittedOpen || !!viewStudentId || !!transferAsk || Date.now() < holdPanelUntil.current}
+        keepOpen={() => admittedOpen || !!viewStudentId || !!transferAsk || !!sponsorAsk || Date.now() < holdPanelUntil.current}
       />
 
       <AdmissionConfirmedDialog
@@ -1202,6 +1231,44 @@ export default function AdminAdmissions() {
           }
         }}
       />
+
+      <AlertDialog
+        open={!!sponsorAsk}
+        onOpenChange={(v) => {
+          if (!v) {
+            holdPanelUntil.current = Date.now() + 500;
+            setSponsorAsk(null);
+          }
+        }}
+      >
+        <AlertDialogContent data-testid="sponsor-ask">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-serif text-xl font-medium">{sponsorAsk && t(`giving.ask.${sponsorAsk.code}.title`)}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {sponsorAsk && t(`giving.ask.${sponsorAsk.code}.body`, {
+                sponsor: sponsorAsk.app?.sponsor ? `${sponsorAsk.app.sponsor.firstName} ${sponsorAsk.app.sponsor.lastName}` : "",
+                phone: sponsorAsk.app?.sponsor?.phone ?? "",
+                email: sponsorAsk.app?.sponsor?.email ?? "",
+                student: sponsorAsk.app?.applicantName ?? "",
+                studentEmail: sponsorAsk.app?.applicantEmail ?? "",
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const ask = sponsorAsk;
+                holdPanelUntil.current = Date.now() + 500;
+                setSponsorAsk(null);
+                if (ask) handleStatusChange(ask.id, "approved", ask.notes, { ...ask.opts, ...(ask.code === "sponsor_unconfirmed" ? { sponsorConfirmed: true } : { existingAccountConfirmed: true }) });
+              }}
+            >
+              {sponsorAsk && t(`giving.ask.${sponsorAsk.code}.confirm`)}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={!!transferAsk}

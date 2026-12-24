@@ -137,25 +137,25 @@ export function baseLayout(
 </html>`;
 }
 
-function button(url: string, label: string): string {
+export function button(url: string, label: string): string {
   return `<a href="${url}" style="display:inline-block;margin-top:24px;padding:14px 32px;background:${PRIMARY};color:#ffffff;text-decoration:none;border-radius:6px;font-size:15px;font-weight:bold;">${label}</a>`;
 }
 
-function heading(text: string): string {
+export function heading(text: string): string {
   return `<h1 style="margin:0 0 16px;color:${PRIMARY};font-size:22px;font-weight:bold;">${text}</h1>`;
 }
 
-function paragraph(text: string): string {
+export function paragraph(text: string): string {
   return `<p style="margin:0 0 12px;color:#444444;font-size:15px;line-height:1.6;">${text}</p>`;
 }
 
 // Translation helpers. Catalog text is ours and inserted as-is; every value
 // interpolated into it is escaped by the caller first (escapeHtml), exactly
 // as before.
-const strong = (html: string) => `<strong>${html}</strong>`;
+export const strong = (html: string) => `<strong>${html}</strong>`;
 
 /** "Hi <strong>Name</strong>," or, with no name, "Hi <strong>there</strong>," (en) / a nameless greeting. */
-function greeting(l: Locale, nameHtml: string | null | undefined): string {
+export function greeting(l: Locale, nameHtml: string | null | undefined): string {
   if (nameHtml) return t(l, 'email.hi', { name: strong(nameHtml) });
   return l === 'en' ? 'Hi <strong>there</strong>,' : t(l, 'email.hi_anon');
 }

@@ -61,7 +61,9 @@
     "stopped": "Arrêté avant celui-ci",
     "program_deleted": "Ce programme se trouve dans Programmes supprimés. Restaurez-le d'abord.",
     "has_payment_records": "A des paiements enregistrés dans la Comptabilité. Supprimez cet élève individuellement pour confirmer.",
-    "blocked_by_database": "La base de données a refusé de supprimer cette personne, rien n'a donc été modifié. L'administrateur de la plateforme peut voir la raison exacte dans les journaux du serveur."
+    "blocked_by_database": "La base de données a refusé de supprimer cette personne, rien n'a donc été modifié. L'administrateur de la plateforme peut voir la raison exacte dans les journaux du serveur.",
+    "sponsor_unconfirmed": "Contactez d'abord le parrain, puis acceptez depuis la candidature.",
+    "sponsored_account_exists": "L'étudiant parrainé a déjà un compte. Acceptez depuis la candidature."
   },
   "users": {
     "barLabel": "Actions groupées pour les personnes",

@@ -114,6 +114,7 @@ const AREAS: [RegExp, string][] = [
   [/^\/(bulk\/)?invitations/, "invitations"],
   [/^\/bulk-import/, "import"],
   [/^\/(admissions|applications|bulk\/applications)|\/application-form/, "admissions"],
+  [/^\/giving/, "giving"],
   [/^\/(accounting|tuition|tuition-plans)(\/|$)|\/stripe\//, "money"],
   [/^\/(assignments|bulk\/assignments)|^\/courses\/[^/]+\/assignments/, "assignments"],
   [/^\/(quizzes|question-banks)/, "quizzes"],

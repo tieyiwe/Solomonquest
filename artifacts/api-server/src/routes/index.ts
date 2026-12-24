@@ -1,3 +1,4 @@
+import givingRouter from "./giving";
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
 import internalRouter from "./internal";
@@ -133,6 +134,7 @@ router.use(bulkImportRouter);
 router.use(priorGradesRouter);
 router.use(parentDigestRouter);
 router.use(admissionsRouter);
+router.use(givingRouter);
 router.use(meSchoolsRouter);
 router.use(sopsRouter);
 router.use(bulkActionsRouter);

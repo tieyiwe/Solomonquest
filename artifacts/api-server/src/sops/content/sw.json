@@ -309,7 +309,8 @@
         { "q": "Jibu limewekwa alama Swali halipo tena kwenye fomu.", "a": "Uliondoa au ulibadilisha swali hilo baada ya yeye kuomba. Jibu lake limehifadhiwa kama alivyolitoa." },
         { "q": "Mwombaji anasema hakupata msimbo wa tarakimu 6.", "a": "Mwombe aangalie barua taka. Msimbo hufanya kazi kwa dakika 15. Anaweza kuomba mwingine baada ya sekunde 60, hadi mara 5 kwa saa, na anahitaji mpya baada ya majaribio 5 yasiyo sahihi." },
         { "q": "Mwombaji asiye na akaunti amepoteza kiungo cha ombi lake.", "a": "Kiko kwenye barua pepe ya \"ombi limepokelewa\" na katika kila barua pepe ya hali unayomtumia. Kubadilisha hali (kwa mfano kuwa Inakaguliwa) hutuma barua pepe mpya yenye kiungo." },
-        { "q": "Mtu anahitaji nafasi lakini hakuomba mtandaoni, au maombi yamefungwa.", "a": "Mtumie mwaliko wa mwanafunzi badala yake: Udahili kuna kiungo chake chini ya \"Unamkubali mtu ambaye hakuomba mtandaoni?\"." }
+        { "q": "Mtu anahitaji nafasi lakini hakuomba mtandaoni, au maombi yamefungwa.", "a": "Mtumie mwaliko wa mwanafunzi badala yake: Udahili kuna kiungo chake chini ya \"Unamkubali mtu ambaye hakuomba mtandaoni?\"." },
+        { "q": "Maombi yana alama ya Ufadhili.", "a": "Mtu fulani alituma maombi ya mwanafunzi huyu na kuahidi kulipa sehemu ya ada. Mpigie mfadhili kabla ya kukubali: angalia Mpokee mfadhili na umkubali mwanafunzi." }
       ]
     },
     "admin-standalone-enrollment": {
@@ -1063,6 +1064,50 @@
         { "q": "Swichi imejizima yenyewe.", "a": "Ulichoruhusu kinaisha mtu anapoacha kuwa msimamizi wa shule, akaunti yake inaposimamishwa, na kwa wote shule inapopata mmiliki mpya. Hakirudi chenyewe: washa tena kama bado anakihitaji." },
         { "q": "Simwoni msimamizi kwenye kadi.", "a": "Ni wasimamizi wa sasa wa shule hii tu wanaoorodheshwa. Mfanye mtu huyo msimamizi kwanza, kisha urudi hapa." },
         { "q": "Je, msimamizi niliyemruhusu anaweza kumpa mtu mwingine?", "a": "Hapana. Ni mmiliki wa shule tu anayeweza kuruhusu au kuondoa mambo haya matatu." }
+      ]
+    },
+    "admin-sponsorships": {
+      "title": "Mpokee mfadhili na umkubali mwanafunzi",
+      "summary": "Ruhusu watu watume maombi ya mwanafunzi na kulipa sehemu ya ada, wapigie kuthibitisha, kisha ukubali ili wote wawili wapokee barua zao.",
+      "before": [
+        "Maombi yamefunguliwa na programu zako zina bei."
+      ],
+      "steps": [
+        { "action": "Washa Ruhusu ufadhili na uchague sehemu ndogo zaidi ya ada ambayo mfadhili lazima alipe, kwa shule nzima au kwa programu. Gusa Hifadhi.", "where": "Ufadhili > Mipangilio", "tip": "Sehemu hii haijumuishi kamwe ada ya usajili. Kuibadilisha baadaye hakubadilishi ahadi zilizotolewa." },
+        { "action": "Maombi yenye mfadhili yakifika, yafungue. Alama ya Ufadhili inaonyesha sehemu; kadi inaonyesha simu, barua pepe na uhusiano wa mfadhili.", "where": "Udahili" },
+        { "action": "Mpigie mfadhili. Mshukuru, thibitisha sehemu yake na kwamba anamfahamu mwanafunzi, kisha gusa Nimezungumza na mfadhili.", "warning": "Usiwasiliane na mwanafunzi bado: huenda ni siri njema, na bado unaweza kukataa." },
+        { "action": "Soma majibu na ukubali au ukatae kama maombi mengine yoyote.", "tip": "Ukikubali, mwanafunzi hupokea barua ya pongezi inayomtaja mfadhili pamoja na kiungo cha akaunti, na mfadhili hupokea kiungo cha akaunti kama ya mzazi. Ukikataa, mfadhili pekee ndiye anayeandikiwa." },
+        { "action": "Angalia kichupo cha Ufadhili wa wanafunzi: kinaonyesha Unaendelea na kile mfadhili anachoweza kuona.", "where": "Ufadhili > Ufadhili wa wanafunzi" }
+      ],
+      "done": [
+        "Mfadhili amepigiwa simu na kushukuriwa.",
+        "Maombi yamekubaliwa na ufadhili unaonyesha Unaendelea."
+      ],
+      "problems": [
+        { "q": "Mwanafunzi tayari ana akaunti.", "a": "Thibitisha na mwanafunzi kuwa mtu huyu anamfadhili kweli. Unaweza kukubali bila ruhusa, kisha uguse Mpe ruhusa ya mzazi kwenye Ufadhili mwanafunzi akikubali." },
+        { "q": "Mfadhili anaweza kulipa pungufu, au zaidi, ya alivyoahidi.", "a": "Kwenye Ufadhili, gusa Badilisha sehemu kwenye ufadhili huo. Mfadhili hupokea barua pepe yenye sehemu mpya." },
+        { "q": "Mfadhili ameacha kusaidia.", "a": "Gusa Maliza ufadhili. Atapoteza ruhusa aliyopewa, malipo yaliyofanywa yatabaki, na hakuna anayetumiwa barua pepe: mjulishe mwanafunzi mwenyewe na mkubaliane jinsi ya kulipa kilichobaki." }
+      ]
+    },
+    "admin-donations": {
+      "title": "Pokea michango na uwashukuru wachangiaji",
+      "summary": "Onyesha fomu ya mchango kwenye ukurasa wa shule yako, thibitisha michango inayofika na uache barua pepe za shukrani zitumwe.",
+      "before": [
+        "Wachangiaji wana njia ya kuchangia: kadi au Zelle imewashwa kwenye Uhasibu, au njia nyingine unayoweza kueleza."
+      ],
+      "steps": [
+        { "action": "Washa Ruhusu michango. Ongeza njia nyingine ya kuchangia ukihitaji, viwango vinavyopendekezwa na ujumbe mfupi, kisha gusa Hifadhi.", "where": "Ufadhili > Mipangilio", "warning": "Yeyote anayejaza fomu ya mchango huona maelekezo haya. Usiandike kamwe nenosiri, PIN au taarifa za kuingia benki." },
+        { "action": "Gusa Nakili kiungo na ushiriki ukurasa wako wa michango na jamii yako." },
+        { "action": "Mchango ukionyesha Inasubiri pesa, utafute benki kwa kumbukumbu na kiasi chake, kisha gusa Weka kuwa imepokelewa. Sahihisha kiasi kikiwa tofauti.", "where": "Ufadhili > Michango", "tip": "Mchangiaji hushukuriwa kwa barua pepe sasa tu, pesa zikiwa zimefika. Michango ya kadi huthibitishwa yenyewe." },
+        { "action": "Usipofika kabisa, gusa Haikufika. Hakuna anayetumiwa barua pepe." }
+      ],
+      "done": [
+        "Hakuna mchango unaosubiri ambao tayari uko benki.",
+        "Uhasibu unaonyesha jumla chini ya Michango."
+      ],
+      "problems": [
+        { "q": "Niliweka mchango usio sahihi kuwa umepokelewa.", "a": "Gusa Tendua. Unaondoka kwenye mapato na kusubiri tena. Mchangiaji tayari ameshukuriwa, kwa hiyo mwandikie ikihitajika." },
+        { "q": "Mchangiaji aliyelipa kwa kadi anataka pesa zake.", "a": "Rudisha malipo ndani ya Stripe. Mchango utaonyeshwa umerudishwa na kuondoka kwenye mapato yako." }
       ]
     }
   }

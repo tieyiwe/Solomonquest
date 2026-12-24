@@ -162,10 +162,11 @@ const EMAIL_SENDING_PATHS = [
   /^\/applications\/[^/]+\/resend-congratulations\/?$/,
   /^\/applications\/[^/]+\/account-link\/?$/,
   /^\/transcripts\/release\/?$/,
+  /^\/giving\/sponsorships\/[^/]+(\/email)?\/?$/,
   /^\/agent\/execute-action\/?$/,
 ];
 // Enrolling in a stand-alone course from the school page (standalone-enrollment.sql) counts like applying.
-const PUBLIC_SUBMISSION_PATHS = [/^\/applications\/?$/, /^\/guest-applications\/?$/, /^\/school-requests\/?$/, /^\/guest-enrollments\/?$/, /^\/standalone-enrollments\/?$/];
+const PUBLIC_SUBMISSION_PATHS = [/^\/applications\/?$/, /^\/guest-applications\/?$/, /^\/school-requests\/?$/, /^\/guest-enrollments\/?$/, /^\/standalone-enrollments\/?$/, /^\/schools\/[^/]+\/donations\/?$/];
 // Applying without an account (routes/applications.ts, apply-first-join.sql).
 // Per IP here; the per-email limits (one code a minute, five an hour, five
 // tries per code) are kept in the database so every instance shares them.
@@ -312,7 +313,7 @@ app.use("/api", limitWrites(accountChangeLimiter, ACCOUNT_CHANGE_PATHS));
 // The same per-IP limit for a school request's email code (routes/school-requests.ts).
 app.use("/api", limitWrites(guestCodeLimiter, [/^\/guest-applications\/send-code\/?$/, /^\/school-requests\/send-code\/?$/, /^\/me\/email-verification\/send-code\/?$/]));
 app.use("/api", limitWrites(guestVerifyLimiter, [/^\/guest-applications\/verify-code\/?$/]));
-app.use("/api", limitWrites(guestStatusLimiter, [/^\/guest-applications\/(status|fee-checkout(\/confirm)?)\/?$/]));
+app.use("/api", limitWrites(guestStatusLimiter, [/^\/guest-applications\/(status|fee-checkout(\/confirm)?)\/?$/, /^\/schools\/[^/]+\/donations\/confirm\/?$/]));
 
 // In production, never hand a raw database / PostgREST error to the client:
 // ~260 routes answer `{ error: error.message }`, which exposes table,

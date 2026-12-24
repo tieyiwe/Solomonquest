@@ -106,6 +106,7 @@
     "act-parent-pay": "lipa, malipo, ada, salio, kadi",
     "act-change-language": "lugha, tafsiri",
     "act-change-password": "nenosiri, usalama, weka upya",
-    "course": "kozi, darasa, somo"
+    "course": "kozi, darasa, somo",
+    "giving": "ufadhili, mfadhili, mchango, changia, mchangiaji, udhamini"
   }
 }

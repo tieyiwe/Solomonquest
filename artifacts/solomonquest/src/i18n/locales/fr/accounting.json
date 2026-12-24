@@ -274,7 +274,8 @@
     "tuitionNet": "Frais : {{collected}} encaissés − {{refunded}} remboursés",
     "tuitionRevenue": "Recettes des frais",
     "inCurrency": "En {{currency}}",
-    "currency": "Devise"
+    "currency": "Devise",
+    "catDonations": "Dons"
   },
   "payOptions": {
     "card": {

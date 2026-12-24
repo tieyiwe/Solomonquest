@@ -1880,4 +1880,387 @@ export async function journeys(env) {
     s.c.__problems = [];
     await s.c.close();
   });
+
+  // ── Sponsorships and donations ──
+  const until = async (page, q, want, label) => {
+    for (let i = 0; i < 60 && sql(q).trim() !== want; i++) await page.waitForTimeout(150);
+    const got = sql(q).trim();
+    expect(got === want, `${label}: ${got} (wanted ${want}); toasts: ${await toasts(page)}`);
+  };
+  const mails = (to) => ctx.emails.filter((e) => e.to.toLowerCase() === to);
+  const linksOf = (mail) => [...(mail?.html ?? "").matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
+  const bodyText = (page) => page.evaluate(() => document.body.innerText);
+  const optionOf = async (page, trigger, name) => {
+    await tap(page.locator(trigger), trigger);
+    await page.getByRole("listbox").waitFor({ timeout: 5000 });
+    // A long list stays on the screen and scrolls inside (its height limit was ignored: Tailwind 3 syntax).
+    const out = await page.evaluate(() => { const r = document.querySelector("[role=listbox]").getBoundingClientRect(); return r.bottom > innerHeight + 1 || r.top < -1 ? `${Math.round(r.top)}..${Math.round(r.bottom)} of ${innerHeight}` : ""; });
+    expect(!out, `the list of ${trigger} runs off the screen: ${out}`);
+    await tap(page.getByRole("option", { name }).first(), `the option ${name}`);
+  };
+  /** From an e-mailed account link to a password and the dashboard. */
+  const setUp = async (mail, dev, home) => {
+    const action = linksOf(mail).find((l) => /\/auth\/v1\/verify/.test(l));
+    expect(!!action, `no account link in "${mail?.subject}"`);
+    const landing = (await fetch(action, { redirect: "manual" })).headers.get("location");
+    const c = await newContext(dev, { lang: "en" });
+    const page = await newPage(c);
+    await page.goto(landing.replace("https://app.test", BASE), { waitUntil: "load" });
+    await page.locator("input[type=password]").first().waitFor({ timeout: 15000 });
+    for (const i of [0, 1]) await page.locator("input[type=password]").nth(i).fill(PASSWORD);
+    await tap(page.locator("button[type=submit]").last(), "Update password");
+    await page.waitForFunction((h) => location.pathname.startsWith(h), home, { timeout: 20000 });
+    await settle(page, 1500);
+    return { c, page };
+  };
+
+  await jcheck("sponsoring: the owner turns it on with a smallest share, a visitor sponsors a student on a 320px phone, the student hears nothing until the owner has spoken with the sponsor and approves; then both set up their accounts and see the share; ending it takes the access away", async () => {
+    await activate("own", "sA");
+    const prog = u("progA");
+    sql(`update schools set applications_open = true where id = '${u("sA")}';
+         insert into tuition_plans (school_id, program_id, amount_cents, currency, allow_full_payment) select '${u("sA")}', '${prog}', 120000, 'usd', true where not exists (select 1 from tuition_plans where program_id = '${prog}')`);
+    sql(`update tuition_plans set amount_cents = 120000 where program_id = '${prog}'`);
+    // Off: nothing on the page, and a link to it says so.
+    {
+      const { c, page } = await open(null, "/alpha", { dev: "iPhone SE" });
+      expect((await page.getByTestId("giving-section").count()) === 0, "sponsoring is on the page of a school that never turned it on");
+      for (const [p2, id] of [["/alpha/apply?sponsor=1", "sponsor-off"], ["/alpha/donate", "donate-off"]]) {
+        await page.goto(BASE + p2, { waitUntil: "load" });
+        await page.getByTestId(id).waitFor({ timeout: 15000 });
+        await auditPage(page, c, `${p2} while off`, { phone: true });
+      }
+      await c.close();
+    }
+    // The owner turns it on, on a phone.
+    const adm = await open("own", "/dashboard/admin/giving", { dev: "iPhone 13" });
+    await tap(adm.page.getByTestId("giving-off").getByRole("button"), "Set up");
+    await adm.page.getByTestId("giving-settings").waitFor({ timeout: 10000 });
+    await tap(adm.page.getByRole("switch").first(), "Allow sponsorships");
+    await optionOf(adm.page, "#min-school", /^50%/);
+    await optionOf(adm.page, `[id="min-${prog}"]`, /^75%/);
+    await adm.page.locator("#sponsor-message").fill("QX_A_sponsor invitation");
+    await settle(adm.page, 300);
+    await auditPage(adm.page, adm.c, "giving settings", { phone: true });
+    await tap(adm.page.getByTestId("giving-save"), "Save");
+    await until(adm.page, `select sponsorship_enabled::text || '/' || sponsor_min_percent || '/' || (select min_percent from program_sponsor_minimums where program_id = '${prog}') from school_giving_settings where school_id = '${u("sA")}'`, "true/50/75", "settings saved");
+    expect(sql(`select count(*) from school_giving_settings where school_id <> '${u("sA")}' and sponsorship_enabled`).trim() === "0", "another school's sponsoring was turned on");
+    // The visitor.
+    const c = await newContext("iPhone SE", { lang: "en" });
+    const page = await newPage(c);
+    await page.goto(BASE + "/alpha", { waitUntil: "load" });
+    await page.getByTestId("give-sponsor").waitFor({ timeout: 15000 });
+    expect(/QX_A_sponsor invitation/.test(await page.getByTestId("giving-section").innerText()) && (await page.getByTestId("give-donate").count()) === 0, "the section on the school's page");
+    await auditPage(page, c, "school page with sponsoring", { phone: true });
+    await page.getByTestId("giving-section").screenshot({ path: path.join(SHOTS, "giving-section-320.png") });
+    await tap(page.getByTestId("give-sponsor"), "Sponsor a student");
+    await tap(page.getByRole("button", { name: /QX_A_program/ }).first(), "the program");
+    await tap(page.getByTestId("apply-continue"), "Continue");
+    await page.locator("#guest-first-name").fill("Grace");
+    await page.locator("#guest-last-name").fill("Giver");
+    await page.locator("#guest-email").fill("grace.gives@x.test");
+    await auditPage(page, c, "sponsor, own details", { phone: true });
+    await tap(page.getByRole("button", { name: /email me a code/i }), "Email me a code");
+    await page.locator("#guest-code").waitFor({ timeout: 10000 });
+    await page.locator("#guest-code").fill(mails("grace.gives@x.test").at(-1).subject.match(/\b\d{6}\b/)[0]);
+    await tap(page.getByRole("button", { name: /confirm email/i }), "Confirm email");
+    await page.getByText("Email confirmed").first().waitFor({ timeout: 10000 });
+    await tap(page.getByTestId("guest-continue"), "Continue");
+    await page.getByTestId("sponsor-step").waitFor({ timeout: 10000 });
+    // All five steps are on the screen (the first and last were cut off at 320px).
+    const cut = await page.evaluate(() => [...document.querySelectorAll("[data-testid=apply-steps] .rounded-full")].filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth; }).length);
+    expect(cut === 0, `${cut} steps cut off`);
+    // Nothing can be skipped, and each gap is named.
+    const next = page.getByTestId("sponsor-continue");
+    const says = async (re, what) => { await tap(next, "Continue (sponsor step)"); const m = await page.getByTestId("sponsor-missing").innerText().catch(() => ""); expect(re.test(m), `${what}: says "${m}"`); };
+    await says(/name/i, "no student");
+    await page.locator("#sp-first").fill("Stella");
+    await page.locator("#sp-last").fill("Star");
+    await says(/email/i, "no student email");
+    await page.locator("#sp-email").fill("grace.gives@x.test");
+    await page.locator("#sp-email2").fill("grace.gives@x.test");
+    await says(/their own email/i, "the sponsor's own address");
+    await page.locator("#sp-email").fill("stella.star@x.test");
+    await says(/different/i, "two addresses");
+    await page.locator("#sp-email2").fill("stella.star@x.test");
+    await says(/phone/i, "no phone");
+    await page.locator("#sp-phone").fill("5550102030");
+    await says(/how you know/i, "no relationship");
+    await optionOf(page, "#sp-relationship", /church/i);
+    await says(/tick/i, "not responsible");
+    await tap(page.locator("#sp-percent"), "the share");
+    const shares = await page.getByRole("option").allInnerTexts();
+    expect(/^75%/.test(shares[0]) && /^100%/.test(shares.at(-1)) && shares.length === 6 && /900/.test(shares[0]), `the shares offered: ${shares.join(" | ")}`);
+    await page.getByRole("option", { name: /^80%/ }).click();
+    expect(/80%.*Stella.*Alpha.*960/s.test(await page.locator("label[for=sp-responsible]").innerText()), `the promise reads "${await page.locator("label[for=sp-responsible]").innerText()}"`);
+    await page.locator("#sp-responsible").click();
+    await auditPage(page, c, "sponsor, student and promise", { phone: true });
+    await page.screenshot({ path: path.join(SHOTS, "sponsor-step-320.png"), fullPage: true });
+    await tap(next, "Continue to the form");
+    await page.locator("textarea").first().fill("She serves every week");
+    await tap(page.getByRole("button", { name: /review application/i }), "Review Application");
+    await settle(page, 500);
+    const review = await page.getByTestId("review-sponsorship").innerText();
+    expect(/Stella Star/.test(review) && /stella\.star@x\.test/.test(review) && /80%/.test(review) && /960/.test(review), `the review: ${review}`);
+    await auditPage(page, c, "sponsor, review", { phone: true });
+    await tap(page.getByRole("button", { name: /submit application/i }), "Submit Application");
+    await page.waitForFunction(() => location.pathname === "/applications/status", null, { timeout: 15000 });
+    await settle(page, 900);
+    expect(/Thank you for sponsoring Stella Star/.test(await bodyText(page)), `the status page: ${(await bodyText(page)).slice(0, 400)}`);
+    await auditPage(page, c, "sponsor's status page", { phone: true });
+    await page.screenshot({ path: path.join(SHOTS, "sponsor-status-320.png"), fullPage: true });
+    for (let i = 0; i < 40 && mails("grace.gives@x.test").length < 2; i++) await page.waitForTimeout(150);
+    expect(/Stella/.test(mails("grace.gives@x.test").at(-1).html), `the thank-you e-mail: ${mails("grace.gives@x.test").map((m) => m.subject).join(" | ")}`);
+    expect(mails("stella.star@x.test").length === 0, "the student was written to before approval");
+    // The owner: approving asks to speak with the sponsor first.
+    await adm.page.goto(BASE + "/dashboard/admin/admissions", { waitUntil: "load" });
+    await settle(adm.page, 1200);
+    await tap(adm.page.getByRole("button", { name: /Stella Star/ }).last(), "Stella's application");
+    const panel = adm.page.getByTestId("sponsor-contact").last();
+    await panel.waitFor({ timeout: 10000 });
+    expect(/Grace Giver/.test(await panel.innerText()) && /church/i.test(await panel.innerText()) && (await panel.locator('a[href^="tel:"]').count()) === 1 && (await panel.locator('a[href^="mailto:grace"]').count()) === 1, `the sponsor's card: ${await panel.innerText()}`);
+    await auditPage(adm.page, adm.c, "a sponsored application", { phone: true });
+    await adm.page.screenshot({ path: path.join(SHOTS, "sponsored-application.png") });
+    await tap(adm.page.getByRole("button", { name: /approve application/i }), "Approve Application");
+    const ask = adm.page.getByTestId("sponsor-ask");
+    await ask.waitFor({ timeout: 10000 });
+    expect(/Grace Giver/.test(await ask.innerText()) && /Stella Star/.test(await ask.innerText()), `the question: ${await ask.innerText()}`);
+    await auditPage(adm.page, adm.c, "approve before speaking with the sponsor", { phone: true });
+    await tap(ask.getByRole("button", { name: /cancel/i }), "Cancel");
+    await settle(adm.page, 700);
+    expect(sql(`select status from student_applications where applicant_email = 'stella.star@x.test'`).trim() === "submitted" && mails("stella.star@x.test").length === 0, "Cancel approved it");
+    await tap(adm.page.getByTestId("sponsor-confirm").last(), "I spoke with the sponsor");
+    await until(adm.page, `select (contacted_at is not null)::text from application_sponsors`, "true", "marked as confirmed");
+    await tap(adm.page.getByRole("button", { name: /approve application/i }), "Approve Application (2)");
+    await until(adm.page, `select status from student_applications where applicant_email = 'stella.star@x.test'`, "approved", "approving");
+    await adm.page.waitForTimeout(1500);
+    adm.c.__problems.length = 0; // the 409 that asked
+    const letter = mails("stella.star@x.test");
+    expect(letter.length === 1 && /Grace Giver/.test(letter[0].html) && /QX_A_program/.test(letter[0].html) && /Alpha/.test(letter[0].html), `the student's letter: ${letter.map((m) => m.subject).join(" | ")}`);
+    // The sponsor's private page says so too.
+    await page.reload({ waitUntil: "load" });
+    await settle(page, 900);
+    expect(/Stella Star has been admitted/.test(await bodyText(page)), "the status page after approval");
+    await auditPage(page, c, "sponsor's status page, approved", { phone: true });
+    await c.close();
+    // Both set up their accounts.
+    const st = await setUp(letter[0], "iPhone SE", "/dashboard/student");
+    await st.page.goto(BASE + "/dashboard/student/tuition", { waitUntil: "load" });
+    await st.page.getByTestId("sponsorship-note").waitFor({ timeout: 15000 });
+    expect(/Grace Giver sponsors 80%/.test(await st.page.getByTestId("sponsorship-note").innerText()), `the student's note: ${await st.page.getByTestId("sponsorship-note").innerText()}`);
+    await auditPage(st.page, st.c, "a sponsored student's tuition", { phone: true });
+    await st.c.close();
+    const sp = await setUp(mails("grace.gives@x.test").at(-1), "iPhone 13", "/dashboard/parent");
+    expect(/Stella/.test(await bodyText(sp.page)), "the sponsor's dashboard doesn't show the student");
+    await sp.page.goto(BASE + "/dashboard/parent/tuition", { waitUntil: "load" });
+    await sp.page.getByTestId("sponsorship-note").waitFor({ timeout: 15000 });
+    expect(/You sponsor 80%/.test(await sp.page.getByTestId("sponsorship-note").innerText()) && /960/.test(await sp.page.getByTestId("sponsorship-note").innerText()), `the sponsor's note: ${await sp.page.getByTestId("sponsorship-note").innerText()}`);
+    await auditPage(sp.page, sp.c, "a sponsor's tuition page", { phone: true });
+    // Giving: change the share, then end it.
+    await adm.page.goto(BASE + "/dashboard/admin/giving", { waitUntil: "load" });
+    await adm.page.getByTestId("sponsorship-list").waitFor({ timeout: 15000 });
+    await auditPage(adm.page, adm.c, "sponsorships", { phone: true });
+    await adm.page.screenshot({ path: path.join(SHOTS, "admin-sponsorships.png"), fullPage: true });
+    await tap(adm.page.getByRole("button", { name: "Change share" }), "Change share");
+    await optionOf(adm.page, "#share-percent", /^90%/);
+    await tap(adm.page.getByRole("alertdialog").getByRole("button", { name: /save/i }), "Save the share");
+    await until(adm.page, `select percent from application_sponsors`, "90", "the new share");
+    await tap(adm.page.getByRole("button", { name: "End sponsorship" }), "End sponsorship");
+    await settle(adm.page, 400);
+    await auditPage(adm.page, adm.c, "end a sponsorship", { phone: true });
+    await tap(adm.page.getByRole("alertdialog").getByRole("button", { name: "End sponsorship" }), "End sponsorship (confirm)");
+    await until(adm.page, `select (ended_at is not null)::text || '/' || (select count(*) from parent_student_links l join profiles p on p.id = l.parent_id where p.email = 'grace.gives@x.test') from application_sponsors`, "true/0", "ended");
+    await sp.page.reload({ waitUntil: "load" });
+    await settle(sp.page, 1200);
+    expect(!/Stella/.test(await bodyText(sp.page)) && (await sp.page.getByTestId("sponsorship-note").count()) === 0, "the sponsor still sees the student after it ended");
+    await sp.c.close();
+    expect(adm.failed.filter((f) => !/^409 PATCH .*\/status|schools\/locate/.test(f)).length === 0, `the owner's calls: ${adm.failed.join(", ")}`);
+    await adm.c.close();
+  });
+
+  await jcheck("sponsoring in other languages and signed in: the apply page switches both ways and keeps nothing of the other, a signed-in parent sponsors without a code, and nothing is untranslated or cut off", async () => {
+    const prog = u("progA");
+    sql(`update schools set applications_open = true where id = '${u("sA")}';
+         insert into school_giving_settings (school_id, sponsorship_enabled, sponsor_min_percent, donations_enabled, donation_instructions) values ('${u("sA")}', true, 25, true, 'Bring it to the office')`);
+    for (const [dev, lang] of [["iPhone SE", "fr"], ["iPhone SE", "sw"], ["iPhone 13", "pt"], ["Desktop", "es"], ["Desktop", "en"]]) {
+      const { c, page, failed } = await open("pw", "/alpha", { dev, lang });
+      await page.getByTestId("giving-section").waitFor({ timeout: 15000 });
+      await auditPage(page, c, `school page (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await page.getByTestId("giving-section").screenshot({ path: path.join(SHOTS, `giving-section-${lang}.png`) });
+      await page.goto(BASE + "/alpha/apply", { waitUntil: "load" });
+      await tap(page.getByTestId("sponsor-switch"), "sponsor someone");
+      await page.waitForFunction(() => /sponsor=1/.test(location.search), null, { timeout: 5000 });
+      await tap(page.getByTestId("sponsor-switch"), "for yourself");
+      await page.waitForFunction(() => !/sponsor=1/.test(location.search), null, { timeout: 5000 });
+      await tap(page.getByTestId("sponsor-switch"), "sponsor someone (again)");
+      await tap(page.getByRole("button", { name: /QX_A_program/ }).first(), "the program");
+      await tap(page.getByTestId("apply-continue"), "Continue");
+      await page.getByTestId("sponsor-step").waitFor({ timeout: 10000 });
+      await auditPage(page, c, `sponsor step (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await page.screenshot({ path: path.join(SHOTS, `sponsor-step-${lang}.png`), fullPage: true });
+      if (lang === "fr" || lang === "en") {
+        await page.locator("#sp-first").fill("Noé");
+        await page.locator("#sp-last").fill("O'Neil");
+        for (const id of ["#sp-email", "#sp-email2"]) await page.locator(id).fill(`noe.${lang}@x.test`);
+        await page.locator("#sp-phone").fill("5550102030");
+        await tap(page.locator("#sp-relationship"), "relationship");
+        await page.getByRole("option").last().click(); // "Other" asks for words
+        await page.locator("#sp-relationship-other").fill("Neighbour");
+        await page.locator("#sp-responsible").click();
+        await tap(page.getByTestId("sponsor-continue"), "Continue to the form");
+        await page.locator("textarea").first().waitFor({ timeout: 8000 });
+        const buttons = page.locator("main button, button").filter({ hasText: lang === "fr" ? /v[ée]rifier|revoir|relire/i : /review application/i });
+        await tap(buttons.last(), "Review");
+        await page.getByTestId("review-sponsorship").waitFor({ timeout: 8000 });
+        await auditPage(page, c, `sponsor review (${dev}, ${lang})`, { phone: isPhone(dev) });
+        await tap(page.locator("button").filter({ hasText: lang === "fr" ? /envoyer|soumettre/i : /submit application/i }).last(), "Submit");
+        await page.waitForFunction(() => location.pathname === "/applications/status", null, { timeout: 15000 });
+        await settle(page, 900);
+        await auditPage(page, c, `sponsor status (${dev}, ${lang})`, { phone: isPhone(dev) });
+        expect(sql(`select count(*) from application_sponsors s join student_applications a on a.id = s.application_id where a.applicant_email = 'noe.${lang}@x.test' and s.email = 'pw@x.test'`).trim() === "1", `${lang}: the signed-in sponsor's application isn't there`);
+        expect(mails(`noe.${lang}@x.test`).length === 0, "the student was written to");
+      }
+      expect(failed.length === 0, `${dev} ${lang}: ${failed.join(", ")}`);
+      await c.close();
+    }
+    // The admin's pages with real rows, in every language.
+    await activate("own", "sA");
+    sql(`insert into donations (school_id, donor_name, donor_email, amount_cents, currency, method, status, message, reference) values
+      ('${u("sA")}', 'Dana Donor', 'dana@x.test', 5000, 'usd', 'other', 'pending', 'QX_A_for the library, with a rather long message that wraps on a phone', 'GIFT-AAAA1'),
+      ('${u("sA")}', 'Dino Donor', 'dino@x.test', 1234567, 'usd', 'zelle', 'cancelled', null, 'GIFT-AAAA2')`);
+    for (const [dev, lang] of [["iPhone SE", "fr"], ["iPhone SE", "sw"], ["iPhone SE", "pt"], ["Desktop", "es"], ["Desktop", "en"]]) {
+      const { c, page, failed } = await open("own", "/dashboard/admin/giving", { dev, lang });
+      for (const tab of ["sponsorships", "donations", "settings"]) {
+        await page.goto(BASE + `/dashboard/admin/giving?tab=${tab}`, { waitUntil: "load" });
+        await page.getByTestId(tab === "sponsorships" ? "sponsorship-list" : tab === "donations" ? "donation-list" : "giving-settings").waitFor({ timeout: 15000 });
+        await settle(page, 700);
+        await auditPage(page, c, `giving, ${tab} (${dev}, ${lang})`, { phone: isPhone(dev) });
+        // No button sticks out of the box it is in ("J'ai parlé au parrain ou à la marraine" did).
+        const out = await page.evaluate(() => [...document.querySelectorAll("main button, main a")].filter((b) => { const box = b.parentElement?.closest(".border"); return box && b.getBoundingClientRect().width && b.getBoundingClientRect().right > box.getBoundingClientRect().right + 1; }).map((b) => b.textContent.trim()));
+        expect(!out.length, `giving, ${tab} (${dev}, ${lang}): out of its box: ${out.join(" | ")}`);
+        await page.screenshot({ path: path.join(SHOTS, `giving-${tab}-${lang}.png`), fullPage: true });
+      }
+      await page.goto(BASE + "/help/admin-giving", { waitUntil: "load" });
+      await settle(page, 700);
+      await auditPage(page, c, `guide (${dev}, ${lang})`, { phone: isPhone(dev) });
+      expect(failed.length === 0, `${dev} ${lang}: ${failed.join(", ")}`);
+      await c.close();
+    }
+    // Not for others: a teacher at another school of theirs, a student, another school's page.
+    for (const [who, school] of [["mx", "sB"], ["sw", "sA"], ["pw", "sA"]]) {
+      await activate(who, school);
+      const { c, page } = await open(who, "/dashboard/admin/giving", { dev: "Desktop" });
+      await settle(page, 1000);
+      expect((await page.getByTestId("sponsorship-list").count()) === 0 && !/Dana Donor|O'Neil/.test(await bodyText(page)), `${who} sees the Giving page of ${school}`);
+      await c.close();
+    }
+  });
+
+  await jcheck("donating: the owner must give donors a way; a gift by the school's instructions, one by Zelle and one by card; thanked only when the money is there; undo; Stripe cancelled; it counts as income", async () => {
+    await activate("own", "sA");
+    await stripeOn();
+    try {
+      const adm = await open("own", "/dashboard/admin/giving?tab=settings", { dev: "iPhone 13" });
+      await adm.page.getByTestId("giving-settings").waitFor({ timeout: 15000 });
+      await tap(adm.page.getByRole("switch").last(), "Allow donations");
+      await tap(adm.page.getByTestId("giving-save"), "Save without a way to give");
+      await adm.page.getByTestId("giving-error").waitFor({ timeout: 8000 });
+      expect(/way to give/i.test(await adm.page.getByTestId("giving-error").innerText()), `says "${await adm.page.getByTestId("giving-error").innerText()}"`);
+      adm.failed.length = 0;
+      await adm.page.locator("#donation-instructions").fill("Bring a cheque to the office.\nOr send it by post.");
+      await adm.page.locator("#donation-amounts").fill("25, abc");
+      await tap(adm.page.getByTestId("giving-save"), "Save bad amounts");
+      expect(/up to 6/i.test(await adm.page.getByTestId("giving-error").innerText()), "bad amounts accepted");
+      await adm.page.locator("#donation-amounts").fill("25, 50, 100.50");
+      await tap(adm.page.getByTestId("giving-save"), "Save");
+      await until(adm.page, `select donations_enabled::text from school_giving_settings where school_id = '${u("sA")}'`, "true", "donations on");
+      sql(`update schools set stripe_connect_account_id = 'acct_alpha', stripe_connect_charges_enabled = true where id = '${u("sA")}'`);
+      const give = async ({ dev, lang, method, amount, email, pick }) => {
+        const c = await newContext(dev, { lang });
+        const page = await newPage(c);
+        await page.goto(BASE + "/alpha", { waitUntil: "load" });
+        await tap(page.getByTestId("give-donate"), "Donate");
+        await page.getByTestId("donate-form").waitFor({ timeout: 15000 });
+        await auditPage(page, c, `donate (${dev}, ${lang})`, { phone: isPhone(dev) });
+        await page.screenshot({ path: path.join(SHOTS, `donate-${lang}.png`), fullPage: true });
+        const send = page.locator('[data-testid="donate-form"] button[type=submit]');
+        await tap(send, "Donate with nothing filled in");
+        await page.getByTestId("donate-error").waitFor({ timeout: 5000 });
+        if (pick) await tap(page.locator('[data-testid="donate-form"] button[aria-pressed]').nth(pick), "a suggested amount");
+        else await page.locator("#donate-amount").fill(amount);
+        await page.locator("#donate-name").fill("Dana <b>Donor</b>");
+        await page.locator("#donate-email").fill(email);
+        const radio = page.locator(`[data-testid="donate-form"] label:has(input[type=radio])`);
+        if (await radio.count()) await tap(radio.nth(method), "the way to give");
+        return { c, page, send };
+      };
+      // By the school's own instructions.
+      {
+        const { c, page, send } = await give({ dev: "iPhone SE", lang: "en", method: 1, pick: 2, email: "dana@x.test" });
+        await tap(send, "Donate");
+        await page.getByTestId("donate-promised").waitFor({ timeout: 10000 });
+        const txt = await bodyText(page);
+        expect(/100\.50/.test(txt) && /Or send it by post/.test(txt) && (await page.getByTestId("donate-reference").innerText()).length >= 5, `what a donor is told: ${txt.slice(0, 500)}`);
+        await auditPage(page, c, "donation promised", { phone: true });
+        await page.screenshot({ path: path.join(SHOTS, "donate-promised.png"), fullPage: true });
+        await page.waitForTimeout(500);
+        expect(mails("dana@x.test").length === 0, "thanked before the money arrived");
+        await c.close();
+      }
+      // The owner confirms with the amount that came, undoes, confirms again: one thank-you.
+      await adm.page.goto(BASE + "/dashboard/admin/giving?tab=donations", { waitUntil: "load" });
+      await tap(adm.page.getByTestId("donation-received"), "Mark as received");
+      await adm.page.locator("#received-amount").fill("90");
+      await settle(adm.page, 300);
+      await auditPage(adm.page, adm.c, "mark a donation as received", { phone: true });
+      await tap(adm.page.getByRole("alertdialog").getByRole("button").last(), "Mark as received (confirm)");
+      await until(adm.page, `select status || '/' || amount_cents from donations`, "received/9000", "received");
+      for (let i = 0; i < 40 && !mails("dana@x.test").length; i++) await adm.page.waitForTimeout(150);
+      expect(mails("dana@x.test").length === 1 && !/<b>Donor/.test(mails("dana@x.test")[0].html), "the thank-you e-mail");
+      expect(/90/.test(await adm.page.getByTestId("donation-total").innerText()), "the total received");
+      await tap(adm.page.getByTestId("donation-undo"), "Undo");
+      await until(adm.page, `select status from donations`, "pending", "undone");
+      await tap(adm.page.getByTestId("donation-received"), "Mark as received (again)");
+      await tap(adm.page.getByRole("alertdialog").getByRole("button").last(), "Mark as received (again, confirm)");
+      await until(adm.page, `select status from donations`, "received", "received again");
+      await adm.page.waitForTimeout(600);
+      expect(mails("dana@x.test").length === 1, "thanked twice");
+      // By card: Stripe's page, back, thanked once it's paid.
+      {
+        const { c, page, send } = await give({ dev: "Desktop", lang: "fr", method: 0, amount: "40", email: "dino@x.test" });
+        const known = new Set(stripe.sessions.keys());
+        await page.route("https://checkout.stripe.test/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "stripe" }));
+        await tap(send, "Donate by card");
+        await page.waitForURL(/checkout\.stripe\.test/, { timeout: 15000 });
+        const session = [...stripe.sessions.values()].find((x) => !known.has(x.id));
+        expect(session?.amount_total === 4000 && session.account === "acct_alpha", `Stripe was asked for ${JSON.stringify(session)}`);
+        // They come back without paying.
+        await page.goto(session.cancel_url.replace("https://app.test", BASE), { waitUntil: "load" });
+        await page.getByTestId("donate-form").waitFor({ timeout: 15000 });
+        expect(/annulé/.test(await bodyText(page)), "a cancelled payment isn't mentioned");
+        // They pay after all.
+        const code = await paid(ctx.base, session);
+        expect(code === 200, `the webhook answered ${code}`);
+        await page.goto(session.success_url.replace("{CHECKOUT_SESSION_ID}", session.id).replace("https://app.test", BASE), { waitUntil: "load" });
+        await page.getByTestId("donate-received").waitFor({ timeout: 20000 });
+        await auditPage(page, c, "donation received (fr)", { phone: false });
+        for (let i = 0; i < 40 && !mails("dino@x.test").length; i++) await page.waitForTimeout(150);
+        expect(mails("dino@x.test").length === 1, `${mails("dino@x.test").length} thank-you e-mails for the card gift`);
+        await c.close();
+      }
+      await adm.page.goto(BASE + "/dashboard/admin/accounting", { waitUntil: "load" });
+      await settle(adm.page, 1500);
+      expect(/Donations/.test(await bodyText(adm.page)) && /130/.test(await bodyText(adm.page)), "Accounting doesn't show the donations");
+      await auditPage(adm.page, adm.c, "accounting with donations", { phone: true });
+      // Turned off: the page says so, the old rows stay.
+      await adm.page.goto(BASE + "/dashboard/admin/giving?tab=settings", { waitUntil: "load" });
+      await adm.page.getByTestId("giving-settings").waitFor({ timeout: 15000 });
+      await tap(adm.page.getByRole("switch").last(), "Donations off");
+      await tap(adm.page.getByTestId("giving-save"), "Save (off)");
+      await until(adm.page, `select donations_enabled::text || '/' || (select count(*) from donations where status = 'received') from school_giving_settings where school_id = '${u("sA")}'`, "false/2", "off");
+      expect(adm.failed.filter((f) => !/schools\/locate/.test(f)).length === 0, `the owner's calls: ${adm.failed.join(", ")}`);
+      await adm.c.close();
+    } finally {
+      stripeOff();
+    }
+  });
 }

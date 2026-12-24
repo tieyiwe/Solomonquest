@@ -230,6 +230,51 @@
       "heading": "Matrícula no completada",
       "body": "{{school}} no pudo completar tu matrícula en {{course}}.",
       "paid": "Ya habías pagado: la escuela te devolverá el dinero."
+    },
+    "sponsor_thanks": {
+      "subject": "Gracias por patrocinar a {{student}} en {{school}}",
+      "heading": "Gracias por tu generosidad",
+      "body": "En nombre de todos en {{school}}, gracias por presentar la solicitud de {{student}} para {{programme}} y ofrecerte a patrocinar sus estudios.",
+      "body_general": "En nombre de todos en {{school}}, gracias por presentar la solicitud de {{student}} y ofrecerte a patrocinar sus estudios.",
+      "encourage": "Alguien que cree en un estudiante puede cambiar el rumbo de su vida. Lo que haces por {{student}} le acompañará mucho después de graduarse.",
+      "pledge": "Te ofreciste a pagar el {{percent}}% de las cuotas escolares si se aprueba la solicitud. La cuota de inscripción no está incluida.",
+      "next": "{{school}} revisará la solicitud como cualquier otra y puede llamarte o escribirte para confirmar los datos y darte las gracias en persona. Te avisaremos por correo en cada paso.",
+      "button": "Seguir la solicitud",
+      "surprise": "Todavía no hemos escrito a {{student}}. Si se aprueba la solicitud, recibirá una carta de felicitación que te nombra como patrocinador, con un enlace para crear su cuenta. Hasta entonces, contárselo o no depende de ti.",
+      "private": "Este enlace es privado: quien lo tenga puede ver la solicitud. No lo compartas."
+    },
+    "sponsor_status": {
+      "subject": "Novedades sobre la solicitud de {{student}} a {{school}}",
+      "heading": "Novedades de la solicitud",
+      "body": "La solicitud que presentaste para {{student}} en {{school}} ha avanzado. Su estado ahora es: {{status}}.",
+      "declined": "{{school}} ha revisado la solicitud que presentaste para {{student}} y esta vez no puede ofrecerle una plaza.",
+      "declined_note": "No debes nada de las cuotas escolares y no hemos escrito a {{student}}. Gracias por querer ayudar: contacta con la escuela si quieres hablar de otra forma de hacerlo."
+    },
+    "sponsor_approved": {
+      "subject": "{{student}} ha sido admitido/a en {{school}}",
+      "heading": "Una gran noticia: {{student}} ha sido admitido/a",
+      "body": "{{school}} ha aprobado tu solicitud para {{student}} en {{programme}}. Ahora le enviamos una carta de felicitación que te nombra como patrocinador.",
+      "body_general": "{{school}} ha aprobado tu solicitud para {{student}}. Ahora le enviamos una carta de felicitación que te nombra como patrocinador.",
+      "pledge": "Aceptaste pagar el {{percent}}% de las cuotas escolares. La cuota de inscripción no está incluida.",
+      "pledge_amount": "Aceptaste pagar el {{percent}}% de las cuotas escolares, es decir, {{amount}}. La cuota de inscripción no está incluida.",
+      "access": "Tienes una cuenta en la escuela, como un padre o una madre. Úsala para ver cómo le va a {{student}} y pagar tu parte.",
+      "no_access": "Tienes una cuenta en la escuela. La escuela te contactará sobre cómo seguir a {{student}} y pagar tu parte.",
+      "set_up": "Configurar mi cuenta",
+      "sign_in": "Ir a mi cuenta",
+      "thanks": "Gracias por abrirle esta puerta a {{student}}."
+    },
+    "sponsor_share": {
+      "subject": "Se actualizó tu patrocinio de {{student}} en {{school}}",
+      "heading": "Se actualizó tu patrocinio",
+      "body": "{{school}} cambió la parte de las cuotas escolares que pagas por {{student}}. Ahora es el {{percent}}%, sin la cuota de inscripción.",
+      "question": "Si no es lo que acordaste con la escuela, ponte en contacto con ella."
+    },
+    "donation_thanks": {
+      "subject": "Gracias por tu donación a {{school}}",
+      "heading": "Gracias por tu donación",
+      "body": "{{school}} ha recibido tu donación de {{amount}}. En nombre de nuestros estudiantes y de nuestro equipo: gracias.",
+      "encourage": "Donaciones como la tuya ayudan a los estudiantes a aprender, crecer y terminar lo que empezaron.",
+      "record": "Para tus registros: referencia {{reference}}, recibida el {{date}}."
     }
   },
   "tuition": {
@@ -367,7 +412,15 @@
       }
     },
     "term_value": "{{term}}, a partir del {{date}}",
-    "flexible": "(paga cualquier importe, en cualquier momento, hasta saldarlo)"
+    "flexible": "(paga cualquier importe, en cualquier momento, hasta saldarlo)",
+    "sponsor": {
+      "title": "{{sponsor}} patrocina tu plaza",
+      "body": "{{sponsor}} cree en ti: presentó en tu nombre la solicitud para {{programme}} en {{school}}, y la escuela ha dicho que sí.",
+      "body_general": "{{sponsor}} cree en ti: presentó en tu nombre la solicitud a {{school}}, y la escuela ha dicho que sí.",
+      "share": "Se ha comprometido a pagar el {{percent}}% de tus cuotas escolares. El resto y la cuota de inscripción, si la hay, corren por tu cuenta.",
+      "share_all": "Se ha comprometido a pagar todas tus cuotas escolares. La cuota de inscripción, si la hay, es aparte.",
+      "access": "Como un padre o una madre, {{sponsor}} puede ver tus notas, tu asistencia y tus pagos en esta escuela, y pagar por ti."
+    }
   },
   "digest": {
     "period": {
@@ -749,6 +802,19 @@
     "assist_completed": {
       "title": "Asistencia completada",
       "body": "El soporte de SolomonQuest terminó de ayudar a {{school}}."
+    },
+    "admissions_sponsored": {
+      "title": "Nueva solicitud patrocinada a {{school}}",
+      "body": "{{sponsor}} presentó la solicitud de {{name}} para {{what}} y se ofrece a pagar el {{percent}}% de las cuotas escolares. Contacta con {{sponsor}} para confirmar y dar las gracias, y luego revisa la solicitud en Admisiones.",
+      "body_general": "{{sponsor}} presentó la solicitud de {{name}} y se ofrece a pagar el {{percent}}% de las cuotas escolares. Contacta con {{sponsor}} para confirmar y dar las gracias, y luego revisa la solicitud en Admisiones."
+    },
+    "donation_promised": {
+      "title": "{{name}} quiere donar {{amount}}",
+      "body": "Cuando llegue el dinero (referencia {{reference}}), márcalo como recibido en Apoyo y le daremos las gracias por correo."
+    },
+    "donation_received": {
+      "title": "{{name}} donó {{amount}}",
+      "body": "El pago con tarjeta se completó (referencia {{reference}}). Ya le dimos las gracias por correo."
     }
   },
   "zelle": {

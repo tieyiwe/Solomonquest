@@ -713,7 +713,8 @@
       "import": "Uingizaji wa pamoja",
       "assistant": "Msaidizi wa AI",
       "school": "Shule",
-      "other": "Nyingine"
+      "other": "Nyingine",
+      "giving": "Ufadhili na michango"
     },
     "verbs": {
       "added": "kuongeza",

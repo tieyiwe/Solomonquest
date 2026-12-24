@@ -95,6 +95,10 @@ const SUBPAGES: SubDef[] = [
   // Admin › Tuition
   { id: "tuition-fees", parent: "/dashboard/admin/tuition", titleKey: "accounting.tuition.setupTitle", href: "/dashboard/admin/tuition#fees-heading" },
   { id: "tuition-charges", parent: "/dashboard/admin/tuition", titleKey: "accounting.tuition.chargesTitle", href: "/dashboard/admin/tuition#charges-heading" },
+  // Admin › Giving
+  { id: "giving-sponsorships", parent: "/dashboard/admin/giving", titleKey: "giving.admin.tabSponsorships", href: "/dashboard/admin/giving?tab=sponsorships" },
+  { id: "giving-donations", parent: "/dashboard/admin/giving", titleKey: "giving.admin.tabDonations", href: "/dashboard/admin/giving?tab=donations" },
+  { id: "giving-settings", parent: "/dashboard/admin/giving", titleKey: "giving.admin.tabSettings", href: "/dashboard/admin/giving?tab=settings", icon: Settings },
   // Admin › Programs
   { id: "programs-list", parent: "/dashboard/admin/programs", titleKey: "admin.programs.tabPrograms", href: "/dashboard/admin/programs?tab=programs" },
   { id: "programs-deleted", parent: "/dashboard/admin/programs", titleKey: "admin.programs.tabDeleted", href: "/dashboard/admin/programs?tab=deleted", icon: Trash2 },
@@ -276,7 +280,7 @@ function enLabel(href: string, role: string | null | undefined): string {
     ["/dashboard/admin", "nav.overview"], ["/dashboard/teacher", "nav.overview"], ["/dashboard/student", "nav.overview"], ["/dashboard/parent", "nav.overview"],
     ["/calendar", "nav.calendar"], ["/dashboard/admin/users", "nav.users"], ["/dashboard/admin/courses", "nav.courses"],
     ["/dashboard/admin/tuition", "nav.tuition"], ["/dashboard/student/tuition", "nav.tuition"], ["/dashboard/parent/tuition", "nav.tuition"],
-    ["/dashboard/admin/accounting", "nav.accounting"], ["/dashboard/admin/programs", "nav.programs"], ["/dashboard/admin/terms", "nav.termsScheduling"],
+    ["/dashboard/admin/accounting", "nav.accounting"], ["/dashboard/admin/giving", "nav.giving"], ["/dashboard/admin/programs", "nav.programs"], ["/dashboard/admin/terms", "nav.termsScheduling"],
     ["/dashboard/admin/admissions", "nav.admissions"], ["/dashboard/admin/resources", "nav.resources"], ["/dashboard/teacher/resources", "nav.resources"],
     ["/dashboard/admin/certificates", "nav.certificates"], ["/dashboard/student/certificates", "nav.certificates"],
     ["/dashboard/admin/question-banks", "nav.questionBanks"], ["/dashboard/teacher/question-banks", "nav.questionBanks"],

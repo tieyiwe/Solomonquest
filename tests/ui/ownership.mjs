@@ -81,7 +81,7 @@ const PHONES = {
 };
 const DEVICES = { ...PHONES, Desktop: { viewport: { width: 1280, height: 900 } } };
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
-const RAW_KEY = /(?<![\w/@.-])(?:admin|auth|public|schools|schoolSite|school|common|layout|ui|nav|teacher|student|parent|help|apply|standalone|onboarding|system|superAdmin|ownership|sops)\.[a-z][A-Za-z0-9]*\.[a-zA-Z][A-Za-z0-9._]*(?![\w/-])/g;
+const RAW_KEY = /(?<![\w/@.-])(?:admin|auth|public|schools|schoolSite|school|common|layout|ui|nav|teacher|student|parent|help|apply|standalone|onboarding|system|giving|superAdmin|ownership|sops)\.[a-z][A-Za-z0-9]*\.[a-zA-Z][A-Za-z0-9._]*(?![\w/-])/g;
 
 /** A browser context wired to the real API and gateway; nothing else on the internet is reachable. */
 async function newContext(dev, { lang = "en", sw = "block", dismissInstall = true } = {}) {

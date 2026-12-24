@@ -296,7 +296,9 @@
   "Guides that describe an older app": null,
   "Saved in one place, read from another": null,
   "A log that only has what somebody chose to log": null,
-  "A cache filled by a read that started before the change": null
+  "A cache filled by a read that started before the change": null,
+  "A style written for the previous version of the CSS tool": null,
+  "A new route that answers 500 before its SQL file is run": null
  },
  "runs": []
 }

@@ -309,7 +309,8 @@
         { "q": "Une réponse est marquée Question retirée du formulaire.", "a": "Vous avez retiré ou modifié cette question après sa candidature. Sa réponse est conservée telle qu'elle l'a donnée." },
         { "q": "Un candidat dit ne pas avoir reçu le code à 6 chiffres.", "a": "Demandez-lui de vérifier ses spams. Un code est valable 15 minutes. Il peut en demander un nouveau au bout de 60 secondes, jusqu'à 5 fois par heure, et il en faut un nouveau après 5 essais erronés." },
         { "q": "Un candidat sans compte a perdu le lien vers sa candidature.", "a": "Il se trouve dans l'e-mail « candidature reçue » et dans chaque e-mail de statut que vous lui envoyez. Changer le statut (par exemple en En cours d'examen) envoie un nouvel e-mail avec le lien." },
-        { "q": "Quelqu'un a besoin d'une place mais n'a pas postulé en ligne, ou les candidatures sont fermées.", "a": "Envoyez-lui plutôt une invitation d'élève : Admissions y renvoie sous « Vous admettez quelqu'un qui n'a pas postulé en ligne ? »." }
+        { "q": "Quelqu'un a besoin d'une place mais n'a pas postulé en ligne, ou les candidatures sont fermées.", "a": "Envoyez-lui plutôt une invitation d'élève : Admissions y renvoie sous « Vous admettez quelqu'un qui n'a pas postulé en ligne ? »." },
+        { "q": "La candidature porte le badge Parrainage.", "a": "Quelqu'un a déposé cette candidature et s'est engagé à payer une part des frais. Appelez ce parrain avant d'accepter : voir Accueillir un parrain et accepter l'étudiant." }
       ]
     },
     "admin-standalone-enrollment": {
@@ -1063,6 +1064,50 @@
         { "q": "Un interrupteur s'est désactivé tout seul.", "a": "Ce que vous avez accordé prend fin quand la personne n'est plus administratrice de l'école, quand son compte est suspendu et, pour tout le monde, quand l'école change de propriétaire. Cela ne revient pas : réactivez-le si elle en a encore besoin." },
         { "q": "Je ne trouve pas l'administrateur dans la carte.", "a": "Seuls les administrateurs actuels de cette école sont listés. Nommez d'abord la personne administratrice, puis revenez ici." },
         { "q": "Un administrateur que j'ai autorisé peut-il le transmettre à quelqu'un d'autre ?", "a": "Non. Seul le propriétaire de l'école peut accorder ou reprendre ces trois choses." }
+      ]
+    },
+    "admin-sponsorships": {
+      "title": "Accueillir un parrain et accepter l'étudiant",
+      "summary": "Permettez à des personnes de déposer une candidature pour un étudiant et de payer une part des frais, appelez-les pour confirmer, puis acceptez pour que chacun reçoive sa lettre.",
+      "before": [
+        "Les candidatures sont ouvertes et vos programmes ont leurs prix."
+      ],
+      "steps": [
+        { "action": "Activez Autoriser les parrainages et choisissez la plus petite part des frais qu'un parrain doit couvrir, pour toute l'école ou par programme. Touchez Enregistrer.", "where": "Soutien > Paramètres", "tip": "La part ne comprend jamais les frais d'inscription. La modifier plus tard ne change pas les engagements déjà pris." },
+        { "action": "Quand une candidature parrainée arrive, ouvrez-la. Le badge Parrainage indique la part ; la fiche montre le téléphone, l'e-mail et le lien du parrain.", "where": "Admissions" },
+        { "action": "Appelez le parrain. Remerciez-le, confirmez la part et son lien avec l'étudiant, puis touchez J'ai parlé au parrain.", "warning": "Ne contactez pas encore l'étudiant : le parrainage est peut-être une surprise et vous pouvez encore refuser." },
+        { "action": "Lisez les réponses, puis acceptez ou refusez comme pour toute candidature.", "tip": "L'acceptation envoie à l'étudiant une lettre de félicitations qui nomme le parrain, avec le lien de son compte, et au parrain le lien d'un compte comme celui d'un parent. Le refus n'écrit qu'au parrain." },
+        { "action": "Vérifiez l'onglet Parrainages : le parrainage est Actif et indique ce que le parrain peut voir.", "where": "Soutien > Parrainages" }
+      ],
+      "done": [
+        "Le parrain a été appelé et remercié.",
+        "La candidature est acceptée et le parrainage est Actif."
+      ],
+      "problems": [
+        { "q": "L'étudiant a déjà un compte.", "a": "Vérifiez avec l'étudiant que cette personne le parraine vraiment. Vous pouvez accepter sans accès, puis toucher Donner l'accès parent dans Soutien quand l'étudiant est d'accord." },
+        { "q": "Le parrain peut payer moins, ou plus, que prévu.", "a": "Dans Soutien, touchez Modifier la part sur ce parrainage. Le parrain reçoit un e-mail avec la nouvelle part." },
+        { "q": "Le parrain cesse d'aider.", "a": "Touchez Mettre fin au parrainage. Le parrain perd l'accès donné, les paiements faits restent et personne ne reçoit d'e-mail : prévenez l'étudiant et convenez du paiement du reste." }
+      ]
+    },
+    "admin-donations": {
+      "title": "Recevoir des dons et remercier les donateurs",
+      "summary": "Affichez un formulaire de don sur la page de votre école, confirmez les dons reçus et laissez partir les e-mails de remerciement.",
+      "before": [
+        "Les donateurs ont un moyen de donner : carte ou Zelle activés dans Comptabilité, ou un autre moyen que vous pouvez décrire."
+      ],
+      "steps": [
+        { "action": "Activez Autoriser les dons. Ajoutez au besoin un autre moyen de donner, des montants proposés et un court message, puis touchez Enregistrer.", "where": "Soutien > Paramètres", "warning": "Toute personne qui remplit le formulaire voit ces instructions. N'y écrivez jamais de mot de passe, de code PIN ou d'accès bancaire." },
+        { "action": "Touchez Copier le lien et partagez votre page de dons avec votre communauté." },
+        { "action": "Quand un don affiche En attente de l'argent, retrouvez-le dans votre banque par sa référence et son montant, puis touchez Marquer comme reçu. Corrigez le montant s'il diffère.", "where": "Soutien > Dons", "tip": "Le donateur n'est remercié par e-mail qu'à ce moment, quand l'argent est arrivé. Les dons par carte sont confirmés automatiquement." },
+        { "action": "S'il n'arrive jamais, touchez Pas arrivé. Personne ne reçoit d'e-mail." }
+      ],
+      "done": [
+        "Aucun don déjà visible dans votre banque n'est encore en attente.",
+        "La Comptabilité affiche le total sous Dons."
+      ],
+      "problems": [
+        { "q": "J'ai marqué le mauvais don comme reçu.", "a": "Touchez Annuler. Il sort des revenus et repasse en attente. Le donateur a déjà été remercié : écrivez-lui si nécessaire." },
+        { "q": "Un donateur qui a payé par carte veut être remboursé.", "a": "Remboursez le paiement dans Stripe. Le don apparaît alors comme remboursé et sort des revenus." }
       ]
     }
   }

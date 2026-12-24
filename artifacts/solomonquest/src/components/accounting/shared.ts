@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import type { StatementSponsorship } from "@/lib/giving";
 import { getLocale, t } from "@/i18n";
 import { formatDate, formatMoneyCents } from "@/i18n/format";
 
@@ -188,6 +189,8 @@ export interface StatementPayload {
   paymentInstructions: string | null;
   schoolName: string;
   legacy: boolean;
+  /** Sponsors who promised a share of the tuition (newer servers). */
+  sponsorships?: StatementSponsorship[];
 }
 
 /** The charge's name in the reader's language (the server sends English fallbacks). */

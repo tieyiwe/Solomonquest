@@ -152,6 +152,7 @@ function categoryText(c: string): string {
 function revenueCategoryLabel(c: string): string {
   if (c === "Tuition") return t("accounting.page.catTuition");
   if (c === "Application fees") return t("accounting.page.catApplicationFees");
+  if (c === "Donations") return t("accounting.page.catDonations");
   return c;
 }
 

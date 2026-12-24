@@ -309,7 +309,8 @@
         { "q": "Uma resposta aparece marcada como Pergunta que não está mais no formulário.", "a": "Você removeu ou alterou essa pergunta depois que a pessoa se inscreveu. A resposta é guardada exatamente como ela a deu." },
         { "q": "Um candidato diz que não recebeu o código de 6 dígitos.", "a": "Peça que verifique o spam. Um código vale por 15 minutos. Dá para pedir outro depois de 60 segundos, até 5 vezes por hora, e é preciso um novo após 5 tentativas erradas." },
         { "q": "Um candidato sem conta perdeu o link da sua candidatura.", "a": "Ele está no e-mail de \"inscrição recebida\" e em todo e-mail de status que você enviar. Mudar o status (por exemplo, para Em análise) envia um novo e-mail com o link." },
-        { "q": "Alguém precisa de uma vaga mas não se inscreveu on-line, ou as inscrições estão fechadas.", "a": "Envie um convite de aluno em vez disso: Admissões tem o link em \"Vai admitir alguém que não se inscreveu on-line?\"." }
+        { "q": "Alguém precisa de uma vaga mas não se inscreveu on-line, ou as inscrições estão fechadas.", "a": "Envie um convite de aluno em vez disso: Admissões tem o link em \"Vai admitir alguém que não se inscreveu on-line?\"." },
+        { "q": "A inscrição tem o selo Patrocínio.", "a": "Alguém fez a inscrição por este estudante e prometeu pagar parte das mensalidades. Ligue para o patrocinador antes de aprovar: veja Acolher um patrocinador e aprovar o estudante." }
       ]
     },
     "admin-standalone-enrollment": {
@@ -1063,6 +1064,50 @@
         { "q": "Uma chave se desativou sozinha.", "a": "O que você permitiu termina quando a pessoa deixa de ser administradora da escola, quando a conta dela é suspensa e, para todos, quando a escola ganha um novo proprietário. Não volta sozinho: ative de novo se ela ainda precisar." },
         { "q": "Não encontro o administrador no cartão.", "a": "Só aparecem os administradores atuais desta escola. Torne a pessoa administradora primeiro e depois volte aqui." },
         { "q": "Um administrador que eu autorizei pode passar isso para outra pessoa?", "a": "Não. Só o proprietário da escola pode permitir ou retirar essas três coisas." }
+      ]
+    },
+    "admin-sponsorships": {
+      "title": "Acolher um patrocinador e aprovar o estudante",
+      "summary": "Permita que as pessoas façam a inscrição de um estudante e paguem parte das mensalidades, ligue para confirmar e aprove para que os dois recebam as cartas.",
+      "before": [
+        "As inscrições estão abertas e os programas têm preços."
+      ],
+      "steps": [
+        { "action": "Ative Permitir patrocínios e escolha a menor parte das mensalidades que um patrocinador deve cobrir, para toda a escola ou por programa. Toque em Salvar.", "where": "Apoio > Configurações", "tip": "A parte nunca inclui a taxa de matrícula. Alterar a parte mínima depois não muda os compromissos já feitos." },
+        { "action": "Quando chegar uma inscrição patrocinada, abra-a. O selo Patrocínio mostra a parte; o cartão mostra o telefone, o e-mail e a relação do patrocinador.", "where": "Admissões" },
+        { "action": "Ligue para o patrocinador. Agradeça, confirme a parte e que ele conhece o estudante e toque em Falei com o patrocinador.", "warning": "Ainda não fale com o estudante: o patrocínio pode ser surpresa e você ainda pode recusar." },
+        { "action": "Leia as respostas e aprove ou rejeite como em qualquer inscrição.", "tip": "Ao aprovar, o estudante recebe uma carta de parabéns com o nome do patrocinador e o link da conta, e o patrocinador recebe o link de uma conta como a de um responsável. Ao rejeitar, só o patrocinador é avisado." },
+        { "action": "Confira a aba Patrocínios: o patrocínio aparece como Ativo e mostra o que o patrocinador pode ver.", "where": "Apoio > Patrocínios" }
+      ],
+      "done": [
+        "O patrocinador recebeu a ligação e o agradecimento.",
+        "A inscrição está aprovada e o patrocínio aparece como Ativo."
+      ],
+      "problems": [
+        { "q": "O estudante já tem uma conta.", "a": "Confirme com o estudante que essa pessoa é mesmo o patrocinador. Você pode aprovar sem acesso e tocar em Dar acesso de responsável em Apoio quando o estudante concordar." },
+        { "q": "O patrocinador pode pagar menos, ou mais, do que prometeu.", "a": "Em Apoio, toque em Alterar a parte nesse patrocínio. O patrocinador recebe um e-mail com a nova parte." },
+        { "q": "O patrocinador deixa de ajudar.", "a": "Toque em Encerrar patrocínio. Ele perde o acesso que tinha, os pagamentos feitos permanecem e ninguém recebe e-mail: avise o estudante e combine como pagar o restante." }
+      ]
+    },
+    "admin-donations": {
+      "title": "Receber doações e agradecer aos doadores",
+      "summary": "Mostre um formulário de doação na página da escola, confirme as doações que chegarem e deixe os e-mails de agradecimento saírem.",
+      "before": [
+        "Os doadores têm como doar: cartão ou Zelle ativados em Contabilidade, ou outra forma que você possa descrever."
+      ],
+      "steps": [
+        { "action": "Ative Permitir doações. Acrescente outra forma de doar se precisar, valores sugeridos e uma mensagem curta e toque em Salvar.", "where": "Apoio > Configurações", "warning": "Qualquer pessoa que preencher o formulário vê estas instruções. Nunca escreva ali senha, PIN ou acesso ao banco." },
+        { "action": "Toque em Copiar link e compartilhe a página de doações com a sua comunidade." },
+        { "action": "Quando uma doação mostrar Aguardando o dinheiro, encontre-a no banco pela referência e pelo valor e toque em Marcar como recebida. Corrija o valor se for diferente.", "where": "Apoio > Doações", "tip": "O doador só recebe o agradecimento agora, quando o dinheiro chegou. Doações com cartão são confirmadas automaticamente." },
+        { "action": "Se nunca chegar, toque em Não chegou. Ninguém recebe e-mail." }
+      ],
+      "done": [
+        "Nenhuma doação que já está no banco continua aguardando.",
+        "A Contabilidade mostra o total em Doações."
+      ],
+      "problems": [
+        { "q": "Marquei a doação errada como recebida.", "a": "Toque em Desfazer. Ela sai da receita e volta a aguardar. O doador já recebeu o agradecimento; escreva a ele se for preciso." },
+        { "q": "Um doador que pagou com cartão quer o dinheiro de volta.", "a": "Reembolse o pagamento no Stripe. A doação passa a aparecer como reembolsada e sai da receita." }
       ]
     }
   }

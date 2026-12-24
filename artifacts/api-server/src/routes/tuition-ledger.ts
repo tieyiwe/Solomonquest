@@ -47,6 +47,7 @@ import { receiptEmailHtml, receiptEmailSubject } from "../lib/tuitionEmails";
 import { recipientLocales } from "../i18n";
 import { sendPaymentConfirmation } from "../lib/paymentConfirmation";
 import { parentBooksSchool, parentsForSchool } from "../lib/parentBooks";
+import { sponsorshipsOfStudent } from "../lib/sponsorship";
 import zelleRouter from "./zelle";
 
 /**
@@ -115,8 +116,8 @@ async function isParentOf(parentId: string, studentId: string): Promise<boolean>
 }
 
 /** Full statement payload used by the admin drawer and the student/parent pages. */
-async function statementPayload(schoolId: string, studentId: string, opts: { forAdmin: boolean }) {
-  const [ledger, school] = await Promise.all([loadStudentLedger(schoolId, studentId), getSchoolPaymentInfo(schoolId)]);
+async function statementPayload(schoolId: string, studentId: string, opts: { forAdmin: boolean; viewerId?: string }) {
+  const [ledger, school, sponsorships] = await Promise.all([loadStudentLedger(schoolId, studentId), getSchoolPaymentInfo(schoolId), sponsorshipsOfStudent(schoolId, studentId, opts.viewerId ?? null)]);
   const visible = opts.forAdmin ? ledger.entries : ledger.entries.filter((e) => !e.voided_at || e.kind === "payment");
   const names = await profileNames([...visible.map((e) => e.recorded_by ?? ""), ...visible.map((e) => e.voided_by ?? "")]);
   let reminders: unknown[] = [];
@@ -159,6 +160,8 @@ async function statementPayload(schoolId: string, studentId: string, opts: { for
     onlinePayments: school.onlinePayments,
     paymentInstructions: school.paymentInstructions,
     schoolName: school.name,
+    // Who promised to pay a share of the tuition (sponsorship-donations.sql).
+    sponsorships,
     legacy: ledger.legacy,
   };
 }
@@ -615,7 +618,7 @@ router.get("/tuition/me/statement", requireAuth, async (req: AuthenticatedReques
     return;
   }
   try {
-    res.json(await statementPayload(req.schoolId, req.userId, { forAdmin: false }));
+    res.json(await statementPayload(req.schoolId, req.userId, { forAdmin: false, viewerId: req.userId }));
   } catch (err) {
     fail(res, err, "Failed to load your balance");
   }
@@ -653,7 +656,7 @@ router.get("/tuition/students/:studentId/statement", requireAuth, async (req: Au
     return;
   }
   try {
-    const payload = await statementPayload(statementSchool, studentId, { forAdmin: false });
+    const payload = await statementPayload(statementSchool, studentId, { forAdmin: false, viewerId: req.userId });
     res.json({ student: { id: studentId, name: `${student.first_name ?? ""} ${student.last_name ?? ""}`.trim() }, ...payload });
   } catch (err) {
     fail(res, err, "Failed to load the balance");

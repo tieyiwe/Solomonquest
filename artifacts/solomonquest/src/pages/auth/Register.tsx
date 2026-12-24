@@ -57,7 +57,7 @@ export default function Register() {
   const oldJoinSchool = params.get("schoolId");
   // Only a path on this site ("/x"), never "//host" or "https://host".
   const safeNext = safeRedirectPath(params.get("next"));
-  const toApplyPage = safeNext && /\/apply\/?(\?program=[\w-]+)?$/.test(safeNext) ? safeNext : null;
+  const toApplyPage = safeNext && /\/apply\/?(\?(program=[\w-]+|sponsor=1)(&(program=[\w-]+|sponsor=1))?)?$/.test(safeNext) ? safeNext : null;
 
   // Old links: an invitation, a school's apply page, the retired "join this school".
   const redirect = invite ? `/invite/${encodeURIComponent(invite)}` : toApplyPage ?? (oldJoinSchool ? "/onboarding/join" : null);

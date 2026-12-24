@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { CreditCard, Loader2, Wallet } from "lucide-react";
 import { t, hasKey, getLocale } from "@/i18n";
 import { formatDate, formatMoneyCents } from "@/i18n/format";
+import { SponsorshipNote } from "@/components/giving/SponsorshipNote";
 import { BalanceSummary, FlexibleBalanceNote, PaymentHistory, PaymentInstructions } from "@/components/accounting/TuitionStatementView";
 import { planName, toCents, type StatementPayload } from "@/components/accounting/shared";
 import { Input } from "@/components/ui/input";
@@ -155,6 +156,8 @@ export default function StudentTuition() {
           <Card>
             <CardContent className="py-10 text-center text-muted-foreground">{t("student.tuition.loadError")}</CardContent>
           </Card>
+        ) : all.length === 0 && statement?.sponsorships?.length && !statement.statement.items.length && !statement.entries.length ? (
+          <SponsorshipNote sponsorships={statement.sponsorships} />
         ) : all.length === 0 && !(statement && (statement.statement.items.length > 0 || statement.entries.length > 0)) ? (
           <Card>
             <CardContent className="py-12 text-center space-y-2">
@@ -167,6 +170,7 @@ export default function StudentTuition() {
           <>
             {statement ? (
               <>
+                <SponsorshipNote sponsorships={statement.sponsorships} />
                 <BalanceSummary data={statement} />
                 <FlexibleBalanceNote data={statement} />
                 <PaymentInstructions data={statement} />

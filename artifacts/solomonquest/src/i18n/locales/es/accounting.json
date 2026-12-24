@@ -274,7 +274,8 @@
     "tuitionNet": "Colegiaturas: {{collected}} cobrados − {{refunded}} reembolsados",
     "tuitionRevenue": "Ingresos por colegiaturas",
     "inCurrency": "En {{currency}}",
-    "currency": "Moneda"
+    "currency": "Moneda",
+    "catDonations": "Donaciones"
   },
   "payOptions": {
     "card": {

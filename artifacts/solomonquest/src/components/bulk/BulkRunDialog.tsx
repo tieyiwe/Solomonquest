@@ -40,6 +40,8 @@ const KNOWN_REASONS = new Set([
   "not_student",
   "forbidden",
   "fee_unpaid",
+  "sponsor_unconfirmed",
+  "sponsored_account_exists",
   "applicant_in_other_school",
   "applicant_is_staff_elsewhere",
   "application_rejected",

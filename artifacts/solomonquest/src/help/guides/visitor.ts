@@ -116,6 +116,28 @@ export const visitorGuides: Guide[] = [
     related: ["find-a-school", "accept-an-invite"],
   },
   {
+    slug: "sponsor-a-student",
+    title: "Sponsor a student",
+    summary: "Apply to a school for someone else and pay all or part of their tuition.",
+    roles: [...V, "parent", "student"],
+    category: "start",
+    format: "steps",
+    where: "School page → Sponsor a student",
+    keywords: ["sponsor", "sponsorship", "pay for someone", "scholarship", "help a student", "tuition"],
+    steps: [
+      { title: "Open the school's page", text: "Tap Sponsor a student. If you don't see it, the school isn't taking sponsorships right now." },
+      { title: "Choose the program", text: "Pick the program for the student, then enter your own name and email and the 6-digit code we send you." },
+      { title: "Add the student", text: "Enter the student's name and their own email address. We don't write to them unless the school approves, so it can stay a surprise." },
+      { title: "Make your promise", text: "Enter your phone number and how you know the student, choose the share of the tuition you will pay, and tick the box to confirm you are financially responsible for it." },
+      { title: "Send the application", text: "Answer the school's questions, check everything and submit. You receive a thank-you email with a private link to follow the application." },
+      { title: "After approval", text: "The student receives a letter that names you, with a link to create their account. You get an account like a parent's, where you see their progress and pay your share." },
+    ],
+    troubleshoot: [
+      { problem: "I'm approved but I don't see the student", fix: "The student may already have had an account. The school asks them first, then opens access for you. Contact the school." },
+    ],
+    related: ["apply-to-a-school"],
+  },
+  {
     slug: "enroll-in-a-course",
     title: "Enroll in a single course",
     summary: "Join one course from the school's page, without applying to a program: free courses at once, paid ones when the payment arrives.",

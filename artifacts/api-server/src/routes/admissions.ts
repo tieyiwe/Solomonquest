@@ -42,6 +42,7 @@ import { loadZelleSettings, publicZelle } from "../lib/zellePayments";
 import { getSchoolPaymentInfo } from "../lib/tuitionLedger";
 import { GUEST_SETUP_ERROR, applicationReference, guestSetupMissing, isTokenShaped, sha256Hex } from "../lib/guestApplications";
 import { afterEnrollmentFeePaid, completeEnrollment, describeEnrollment, enrollmentLineName, onEnrollmentFeeSession } from "../lib/standaloneEnrollment";
+import { loadSponsor } from "../lib/sponsorship";
 import { withSingleCheckout } from "../lib/checkoutGuard";
 
 /**
@@ -709,8 +710,9 @@ async function loadGuestApplication(req: AuthenticatedRequest, res: Response): P
 router.post("/guest-applications/status", async (req: AuthenticatedRequest, res): Promise<void> => {
   const app = await loadGuestApplication(req, res);
   if (!app) return;
-  const [summary, zelleSettings, payment] = await Promise.all([
+  const [summary, sponsor, zelleSettings, payment] = await Promise.all([
     summarize(app, false),
+    app.sponsored === true ? loadSponsor(app.id as string).catch(() => null) : null,
     loadZelleSettings(app.school_id as string).catch(() => null),
     getSchoolPaymentInfo(app.school_id as string).catch(() => null),
   ]);
@@ -725,6 +727,8 @@ router.post("/guest-applications/status", async (req: AuthenticatedRequest, res)
       email: (app.applicant_email as string | null) ?? null,
       emailVerified: !!app.email_verified_at,
     },
+    // Made by a sponsor: this page is theirs, not the student's.
+    sponsorship: sponsor ? { firstName: sponsor.first_name, lastName: sponsor.last_name, email: sponsor.email, percent: sponsor.percent, confirmed: !!sponsor.contacted_at } : null,
     // Admitted: their account exists and the congratulations email went to this address.
     accountReady: !!app.applicant_id && app.status === "approved",
     // How to pay a fee that is due: card (Stripe), the school's Zelle, and/or its own instructions.

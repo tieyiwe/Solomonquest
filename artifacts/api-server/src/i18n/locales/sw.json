@@ -230,6 +230,51 @@
       "heading": "Usajili haukukamilika",
       "body": "{{school}} haikuweza kukamilisha usajili wako katika {{course}}.",
       "paid": "Ulikuwa umeshalipa: shule itakurudishia pesa zako."
+    },
+    "sponsor_thanks": {
+      "subject": "Asante kwa kumfadhili {{student}} katika {{school}}",
+      "heading": "Asante kwa ukarimu wako",
+      "body": "Kwa niaba ya wote katika {{school}}, asante kwa kutuma maombi ya {{programme}} kwa ajili ya {{student}} na kujitolea kufadhili masomo yake.",
+      "body_general": "Kwa niaba ya wote katika {{school}}, asante kwa kutuma maombi kwa ajili ya {{student}} na kujitolea kufadhili masomo yake.",
+      "encourage": "Mtu anayemwamini mwanafunzi anaweza kubadilisha maisha yake. Unachomfanyia {{student}} kitabaki naye muda mrefu baada ya kuhitimu.",
+      "pledge": "Umejitolea kulipa {{percent}}% ya ada ya masomo maombi yakikubaliwa. Ada ya usajili haijajumuishwa.",
+      "next": "{{school}} itapitia maombi kama mengine yote na inaweza kukupigia simu au kukuandikia ili kuthibitisha taarifa na kukushukuru. Tutakutumia barua pepe katika kila hatua.",
+      "button": "Fuatilia maombi",
+      "surprise": "Bado hatujamwandikia {{student}}. Maombi yakikubaliwa, atapokea barua ya pongezi inayokutaja kama mfadhili wake, pamoja na kiungo cha kufungua akaunti yake. Hadi wakati huo, kumwambia ni uamuzi wako.",
+      "private": "Kiungo hiki ni cha faragha: yeyote aliye nacho anaweza kuona maombi. Tafadhali usikishiriki."
+    },
+    "sponsor_status": {
+      "subject": "Habari kuhusu maombi ya {{student}} katika {{school}}",
+      "heading": "Taarifa mpya ya maombi",
+      "body": "Maombi uliyomtumia {{student}} katika {{school}} yamesonga mbele. Hali yake sasa ni: {{status}}.",
+      "declined": "{{school}} imepitia maombi uliyomtumia {{student}} na haiwezi kumpa nafasi kwa sasa.",
+      "declined_note": "Hudaiwi chochote cha ada ya masomo, na hatujamwandikia {{student}}. Asante kwa kutaka kumsaidia: wasiliana na shule ukitaka kuzungumzia njia nyingine."
+    },
+    "sponsor_approved": {
+      "subject": "{{student}} amekubaliwa katika {{school}}",
+      "heading": "Habari njema: {{student}} amekubaliwa",
+      "body": "{{school}} imekubali maombi yako kwa ajili ya {{student}} katika {{programme}}. Sasa tunamtumia barua ya pongezi inayokutaja kama mfadhili wake.",
+      "body_general": "{{school}} imekubali maombi yako kwa ajili ya {{student}}. Sasa tunamtumia barua ya pongezi inayokutaja kama mfadhili wake.",
+      "pledge": "Ulikubali kulipa {{percent}}% ya ada ya masomo. Ada ya usajili haijajumuishwa.",
+      "pledge_amount": "Ulikubali kulipa {{percent}}% ya ada ya masomo, ambayo ni {{amount}}. Ada ya usajili haijajumuishwa.",
+      "access": "Una akaunti shuleni, kama mzazi. Itumie kufuatilia maendeleo ya {{student}} na kulipa sehemu yako.",
+      "no_access": "Una akaunti shuleni. Shule itawasiliana nawe kuhusu kufuatilia maendeleo ya {{student}} na kulipa sehemu yako.",
+      "set_up": "Fungua akaunti yangu",
+      "sign_in": "Nenda kwenye akaunti yangu",
+      "thanks": "Asante kwa kumfungulia {{student}} mlango huu."
+    },
+    "sponsor_share": {
+      "subject": "Ufadhili wako wa {{student}} katika {{school}} umebadilishwa",
+      "heading": "Ufadhili wako umebadilishwa",
+      "body": "{{school}} imebadilisha sehemu ya ada ya masomo unayomlipia {{student}}. Sasa ni {{percent}}%, bila ada ya usajili.",
+      "question": "Ikiwa hivi sivyo mlivyokubaliana na shule, tafadhali wasiliana nayo."
+    },
+    "donation_thanks": {
+      "subject": "Asante kwa mchango wako kwa {{school}}",
+      "heading": "Asante kwa mchango wako",
+      "body": "{{school}} imepokea mchango wako wa {{amount}}. Kwa niaba ya wanafunzi na wafanyakazi wetu: asante.",
+      "encourage": "Michango kama wako huwasaidia wanafunzi kujifunza, kukua na kumaliza walichoanza.",
+      "record": "Kwa kumbukumbu zako: nambari ya kumbukumbu {{reference}}, umepokelewa tarehe {{date}}."
     }
   },
   "tuition": {
@@ -367,7 +412,15 @@
       }
     },
     "term_value": "{{term}}, kuanzia {{date}}",
-    "flexible": "(lipa kiasi chochote, wakati wowote, hadi ilipwe)"
+    "flexible": "(lipa kiasi chochote, wakati wowote, hadi ilipwe)",
+    "sponsor": {
+      "title": "{{sponsor}} anafadhili nafasi yako",
+      "body": "{{sponsor}} anakuamini: alituma maombi ya {{programme}} katika {{school}} kwa niaba yako, na shule imekubali.",
+      "body_general": "{{sponsor}} anakuamini: alituma maombi katika {{school}} kwa niaba yako, na shule imekubali.",
+      "share": "Ameahidi kulipa {{percent}}% ya ada yako ya masomo. Kiasi kilichobaki na ada ya usajili, kama ipo, ni juu yako.",
+      "share_all": "Ameahidi kulipa ada yako yote ya masomo. Ada ya usajili, kama ipo, ni tofauti.",
+      "access": "Kama mzazi, {{sponsor}} anaweza kuona alama zako, mahudhurio na ada zako katika shule hii, na kukulipia."
+    }
   },
   "digest": {
     "period": {
@@ -747,6 +800,19 @@
     "assist_completed": {
       "title": "Usaidizi umekamilika",
       "body": "Timu ya msaada ya SolomonQuest imemaliza kusaidia {{school}}."
+    },
+    "admissions_sponsored": {
+      "title": "Maombi mapya yenye mfadhili katika {{school}}",
+      "body": "{{sponsor}} ametuma maombi ya {{what}} kwa ajili ya {{name}} na anajitolea kulipa {{percent}}% ya ada ya masomo. Wasiliana na {{sponsor}} kuthibitisha na kumshukuru, kisha upitie maombi katika Udahili.",
+      "body_general": "{{sponsor}} ametuma maombi kwa ajili ya {{name}} na anajitolea kulipa {{percent}}% ya ada ya masomo. Wasiliana na {{sponsor}} kuthibitisha na kumshukuru, kisha upitie maombi katika Udahili."
+    },
+    "donation_promised": {
+      "title": "{{name}} angependa kuchangia {{amount}}",
+      "body": "Pesa zikifika (kumbukumbu {{reference}}), weka alama kuwa zimepokelewa katika Ufadhili nasi tutamshukuru kwa barua pepe."
+    },
+    "donation_received": {
+      "title": "{{name}} amechangia {{amount}}",
+      "body": "Malipo ya kadi yamekamilika (kumbukumbu {{reference}}). Tumemshukuru kwa barua pepe."
     }
   },
   "zelle": {

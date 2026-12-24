@@ -713,7 +713,8 @@
       "import": "Bulk import",
       "assistant": "AI assistant",
       "school": "School",
-      "other": "Other"
+      "other": "Other",
+      "giving": "Sponsorships and donations"
     },
     "verbs": {
       "added": "added",

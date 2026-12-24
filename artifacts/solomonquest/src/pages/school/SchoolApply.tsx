@@ -42,6 +42,10 @@ import { formatMoneyCents } from "@/i18n/format";
 import { CreditCard, Layers, MailCheck, ShieldCheck } from "lucide-react";
 import { GuestDetailsStep, rememberStatusToken, type GuestIdentity } from "@/components/admissions/GuestDetailsStep";
 
+import { EMPTY_SPONSOR, SponsorStep, sponsorMissing, sponsorPercent, sponsorshipPayload, type SponsorDraft } from "@/components/giving/SponsorStep";
+import { fetchPublicGiving, givingErrorText, moneyText, relationshipLabel, shareCents } from "@/lib/giving";
+import { HeartHandshake } from "lucide-react";
+
 interface ApplicationFormField {
   id: string;
   label: string;
@@ -58,14 +62,16 @@ interface ApplicationFormConfig {
 // Labels are schoolSite.apply.steps.<key>, translated at render. Everyone
 // first sees the school's programs and picks one; someone without an account
 // then confirms their email ("details").
-type StepKey = "details" | "courses" | "form" | "review";
+type StepKey = "details" | "courses" | "sponsor" | "form" | "review";
 const ACCOUNT_STEPS: StepKey[] = ["courses", "form", "review"];
 const GUEST_STEPS: StepKey[] = ["courses", "details", "form", "review"];
+// Applying for someone they sponsor (?sponsor=1): the student and the pledge too.
+const withSponsor = (steps: StepKey[]): StepKey[] => steps.flatMap((s): StepKey[] => (s === "form" ? ["sponsor", "form"] : [s]));
 
 function StepIndicator({ steps, current, hasPrograms }: { steps: StepKey[]; current: number; hasPrograms: boolean }) {
   const STEPS = steps.map((key, i) => ({ id: i + 1, key }));
   return (
-    <div className="flex items-center justify-center mb-8">
+    <div className="flex items-center justify-center mb-8" data-testid="apply-steps">
       {STEPS.map((step, idx) => (
         <div key={step.id} className="flex items-center">
           <div className="flex flex-col items-center">
@@ -83,18 +89,21 @@ function StepIndicator({ steps, current, hasPrograms }: { steps: StepKey[]; curr
             </div>
             <span
               className={cn(
-                "text-xs mt-1 hidden sm:block font-medium",
+                "text-xs mt-1 hidden sm:block font-medium text-center",
+                STEPS.length > 4 && "max-w-24",
                 step.id <= current ? "text-foreground" : "text-muted-foreground",
               )}
             >
-              {step.key === "courses" && hasPrograms ? t("schoolSite.apply.chooseProgram") : t(`schoolSite.apply.steps.${step.key}`)}
+              {step.key === "courses" && hasPrograms ? t("schoolSite.apply.chooseProgram") : step.key === "sponsor" ? t("giving.sponsor.step") : t(`schoolSite.apply.steps.${step.key}`)}
             </span>
           </div>
           {idx < STEPS.length - 1 && (
             <div
               className={cn(
-                "h-0.5 mx-2 mb-4 sm:mb-5 transition-colors",
-                STEPS.length > 3 ? "w-8 sm:w-16" : "w-12 sm:w-20",
+                "h-0.5 mb-4 sm:mb-5 transition-colors",
+                // Five steps still fit a 320px phone and a small tablet.
+                STEPS.length > 4 ? "mx-1 w-4 lg:mx-2 lg:w-12" : "mx-2",
+                STEPS.length > 4 ? "" : STEPS.length > 3 ? "w-8 sm:w-16" : "w-12 sm:w-20",
                 step.id < current ? "bg-primary" : "bg-muted",
               )}
             />
@@ -392,7 +401,11 @@ export default function SchoolApply() {
   const { user, session, isLoading: isAuthLoading } = useAuth();
 
   const isGuest = !user;
-  const steps = isGuest ? GUEST_STEPS : ACCOUNT_STEPS;
+  const search = useSearch();
+  const sponsoring = new URLSearchParams(search).get("sponsor") === "1";
+  const [sponsor, setSponsor] = useState<SponsorDraft>(EMPTY_SPONSOR);
+  const baseSteps = isGuest ? GUEST_STEPS : ACCOUNT_STEPS;
+  const steps = sponsoring ? withSponsor(baseSteps) : baseSteps;
   const [stepIdx, setStepIdx] = useState(0);
   const current = steps[Math.min(stepIdx, steps.length - 1)];
   const goTo = (key: StepKey) => {
@@ -405,14 +418,14 @@ export default function SchoolApply() {
   // Signing in (or out) mid-way switches between the two step lists.
   useEffect(() => {
     setStepIdx(0);
-  }, [isGuest]);
+  }, [isGuest, sponsoring]);
   const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>([]);
   const [formResponses, setFormResponses] = useState<Record<string, string | boolean>>({});
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
   const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
   // "Apply" on one program of the school's page (?program=): chosen already.
-  const wantedProgramId = new URLSearchParams(useSearch()).get("program");
+  const wantedProgramId = new URLSearchParams(search).get("program");
   const [wantedDone, setWantedDone] = useState(false);
 
   const { data: school, isLoading: isSchoolLoading, error: schoolError } = useGetSchoolBySlug(slug, {
@@ -497,6 +510,18 @@ export default function SchoolApply() {
     const only = ids.size === 1 ? Array.from(ids)[0] : null;
     return only ? (programs.find((p) => p.id === only) ?? null) : null;
   })();
+  // Whether (and for how much) people may sponsor a student here.
+  const { data: giving, isError: givingFailed, refetch: refetchGiving } = useQuery({
+    queryKey: ["public-giving", school?.id],
+    queryFn: () => fetchPublicGiving(school!.id),
+    enabled: !!school?.id,
+    retry: 1,
+  });
+  const sponsorOffer = giving?.sponsorship ?? null;
+  const programOffer = sponsorOffer?.programs.find((p) => p.id === impliedProgram?.id) ?? null;
+  const minPercent = programOffer?.minPercent ?? sponsorOffer?.minPercent ?? 5;
+  const sponsoredTuition = programOffer?.tuition ?? null;
+  const sponsorEmail = isGuest ? guest.verification?.email : user?.email;
   const fee: FeeInfo | null = impliedProgram ? impliedProgram.applicationFee : (admissions?.applicationFee ?? null);
   const standaloneSelected = selectedCourseIds.filter((id) => !schoolCourses.find((c) => c.id === id)?.programId);
   const feeDue = !!fee?.required;
@@ -540,6 +565,9 @@ export default function SchoolApply() {
     setFormResponses((prev) => ({ ...prev, [fieldId]: value }));
   };
 
+  // Signing in comes back to the same choice.
+  const backQuery = [selectedProgramId ? `program=${selectedProgramId}` : "", sponsoring ? "sponsor=1" : ""].filter(Boolean).join("&");
+
   const canProceedStep1 = selectedCourseIds.length > 0 || !!selectedProgramId;
 
   const canProceedStep2 = () => {
@@ -556,6 +584,11 @@ export default function SchoolApply() {
     if (!school) return;
     if (!user || !session) {
       await submitAsGuest();
+      return;
+    }
+
+    if (sponsoring) {
+      await submitForStatusPage("/api/applications", { Authorization: `Bearer ${session.access_token}` }, {});
       return;
     }
 
@@ -631,16 +664,29 @@ export default function SchoolApply() {
       goTo("details");
       return;
     }
+    await submitForStatusPage("/api/guest-applications", {}, {
+      verificationToken: guest.verification.token,
+      firstName: guest.firstName.trim(),
+      lastName: guest.lastName.trim(),
+      locale: getLocale(),
+    });
+  };
+
+  /** Submits an application whose private status page is opened next (a guest's, or one made by a sponsor). */
+  const submitForStatusPage = async (url: string, headers: Record<string, string>, who: Record<string, unknown>) => {
+    if (!school) return;
+    if (sponsoring && sponsorMissing(sponsor, sponsorEmail)) {
+      goTo("sponsor");
+      return;
+    }
     setSubmitting(true);
     try {
-      const res = await fetch("/api/guest-applications", {
+      const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...headers },
         body: JSON.stringify({
-          verificationToken: guest.verification.token,
-          firstName: guest.firstName.trim(),
-          lastName: guest.lastName.trim(),
-          locale: getLocale(),
+          ...who,
+          ...(sponsoring ? { sponsorship: sponsorshipPayload(sponsor, minPercent) } : {}),
           schoolId: school.id,
           programId: selectedProgramId ?? undefined,
           courseIds: selectedCourseIds,
@@ -650,7 +696,7 @@ export default function SchoolApply() {
           message: message.trim() || undefined,
         }),
       });
-      const body = (await res.json().catch(() => ({}))) as { statusToken?: string; requiresPayment?: boolean; code?: string; error?: string };
+      const body = (await res.json().catch(() => ({}))) as { statusToken?: string; requiresPayment?: boolean; code?: string; error?: string; minPercent?: number };
       if (!res.ok || !body.statusToken) {
         if (body.code === "email_not_verified") {
           // The confirmation expired or was used: confirm the email again.
@@ -660,6 +706,7 @@ export default function SchoolApply() {
           return;
         }
         if (body.code === "applications_closed") throw new Error(t("schoolSite.guest.errors.applications_closed"));
+        if (sponsoring && body.code) throw new Error(givingErrorText(body, body.error || t("schoolSite.apply.submitFailed")));
         throw new Error(body.error || t("schoolSite.apply.submitFailed"));
       }
       rememberStatusToken(body.statusToken);
@@ -744,6 +791,29 @@ export default function SchoolApply() {
     );
   }
 
+  // A sponsor link to a school that doesn't offer it (any more): never a plain application in the student's place.
+  if (sponsoring && !sponsorOffer) {
+    return (
+      <SchoolShell school={schoolRecord}>
+        <div className="container mx-auto px-4 py-28 text-center max-w-lg">
+          {!giving && !givingFailed ? (
+            <Loader2 className="mx-auto h-6 w-6 animate-spin" aria-label={t("schoolSite.loading")} />
+          ) : (
+            <>
+              <h1 className="sq-h2 text-[color:var(--school-heading)] mb-4">{t(givingFailed ? "giving.donate.failedTitle" : "giving.sponsor.offTitle")}</h1>
+              <p className="text-muted-foreground mb-8" data-testid="sponsor-off">{t(givingFailed ? "giving.donate.failedBody" : "giving.sponsor.offBody", { school: school.name })}</p>
+              {givingFailed ? (
+                <Button variant="outline" onClick={() => void refetchGiving()}>{t("common.retry")}</Button>
+              ) : (
+                <Button asChild variant="outline"><Link href={`/${school.slug}`}>{t("schoolSite.apply.backTo", { school: school.name })}</Link></Button>
+              )}
+            </>
+          )}
+        </div>
+      </SchoolShell>
+    );
+  }
+
   return (
     <SchoolShell school={schoolRecord}>
       <div className="container mx-auto px-4 py-10 sm:py-14 max-w-3xl">
@@ -755,11 +825,18 @@ export default function SchoolApply() {
         </Button>
 
         <div className="text-center mb-10">
-          <p className="sq-eyebrow text-ink-soft">{t("schoolSite.apply.eyebrow")}</p>
+          <p className="sq-eyebrow text-ink-soft">{t(sponsoring ? "giving.sponsor.eyebrow" : "schoolSite.apply.eyebrow")}</p>
           <h1 className="sq-h2 mt-3 text-[color:var(--school-heading)]">
-            {t("schoolSite.apply.title", { school: school.name })}
+            {t(sponsoring ? "giving.sponsor.title" : "schoolSite.apply.title", { school: school.name })}
           </h1>
-          <p className="text-ink-soft mt-3">{t("schoolSite.apply.lead", { school: school.name })}</p>
+          <p className="text-ink-soft mt-3">{t(sponsoring ? "giving.sponsor.lead" : "schoolSite.apply.lead", { school: school.name })}</p>
+          {sponsorOffer && (
+            <p className="mt-3 text-sm text-ink-soft">
+              <Link href={`${applyPath}${sponsoring ? "" : "?sponsor=1"}`} className="font-medium text-ink underline underline-offset-4" data-testid="sponsor-switch">
+                {t(sponsoring ? "giving.sponsor.switchToSelf" : "giving.sponsor.switchToSponsor")}
+              </Link>
+            </p>
+          )}
         </div>
 
         <StepIndicator steps={steps} current={stepIdx + 1} hasPrograms={hasPrograms} />
@@ -770,8 +847,9 @@ export default function SchoolApply() {
             schoolName={school.name}
             value={guest}
             onChange={setGuest}
-            onContinue={() => goTo("form")}
-            signInHref={`/auth/login?redirect=${encodeURIComponent(selectedProgramId ? `${applyPath}?program=${selectedProgramId}` : applyPath)}`}
+            sponsoring={sponsoring}
+            onContinue={() => goTo(sponsoring ? "sponsor" : "form")}
+            signInHref={`/auth/login?redirect=${encodeURIComponent(applyPath + (backQuery ? `?${backQuery}` : ""))}`}
           />
         )}
         {current === "details" && (
@@ -779,6 +857,19 @@ export default function SchoolApply() {
             <ArrowLeft className="mr-2 h-4 w-4" />
             {t("common.back")}
           </Button>
+        )}
+
+        {current === "sponsor" && (
+          <SponsorStep
+            schoolName={school.name}
+            sponsorEmail={sponsorEmail}
+            minPercent={minPercent}
+            tuition={sponsoredTuition}
+            value={sponsor}
+            onChange={setSponsor}
+            onBack={() => goTo(isGuest ? "details" : "courses")}
+            onContinue={() => goTo("form")}
+          />
         )}
 
         {current === "courses" && (
@@ -958,7 +1049,7 @@ export default function SchoolApply() {
                 <p className="text-sm text-muted-foreground" data-testid="choose-program-hint">{t("schoolSite.apply.chooseToContinue")}</p>
               )}
               <Button
-                onClick={() => goTo(isGuest ? "details" : "form")}
+                onClick={() => goTo(isGuest ? "details" : sponsoring ? "sponsor" : "form")}
                 disabled={isProgramsLoading || programsFailed || (!canProceedStep1 && (hasPrograms || schoolCourses.length > 0))}
                 data-testid="apply-continue"
               >
@@ -975,7 +1066,7 @@ export default function SchoolApply() {
               <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">
                 {t("schoolSite.apply.steps.form")}
               </h2>
-              <p className="text-muted-foreground text-sm">{t("schoolSite.apply.formLead")}</p>
+              <p className="text-muted-foreground text-sm">{sponsoring ? t("giving.sponsor.formLead", { student: sponsor.studentFirstName }) : t("schoolSite.apply.formLead")}</p>
             </div>
 
             {isFormLoading ? (
@@ -1021,7 +1112,7 @@ export default function SchoolApply() {
             )}
 
             <div className="flex justify-between pt-2">
-              <Button variant="outline" onClick={() => goTo(isGuest ? "details" : "courses")}>
+              <Button variant="outline" onClick={() => goTo(sponsoring ? "sponsor" : isGuest ? "details" : "courses")}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 {t("common.back")}
               </Button>
@@ -1130,7 +1221,7 @@ export default function SchoolApply() {
 
             {/* Stand-alone courses only: a course inside a program is billed the
                 program's tuition, never a price of its own (the server refuses it too). */}
-            {session && standaloneSelected.length > 0 && !impliedProgram && (
+            {session && !sponsoring && standaloneSelected.length > 0 && !impliedProgram && (
               <TuitionSummary courseIds={standaloneSelected} accessToken={session.access_token} />
             )}
 
@@ -1177,6 +1268,30 @@ export default function SchoolApply() {
               </Card>
             )}
 
+            {sponsoring && (
+              <Card className="border-primary/30 bg-primary/5" data-testid="review-sponsorship">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <HeartHandshake className="h-4 w-4 text-primary" />
+                    {t("giving.sponsor.reviewStudent")}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0 space-y-3 text-sm">
+                  <div>
+                    <p className="font-medium text-foreground break-words">{sponsor.studentFirstName} {sponsor.studentLastName}</p>
+                    <p className="text-muted-foreground break-all">{sponsor.studentEmail}</p>
+                  </div>
+                  <p className="text-foreground">
+                    {sponsoredTuition
+                      ? t("giving.sponsor.reviewShareAmount", { percent: sponsorPercent(sponsor, minPercent), amount: moneyText(shareCents(sponsoredTuition.amountCents, sponsorPercent(sponsor, minPercent)), sponsoredTuition.currency) })
+                      : t("giving.sponsor.reviewShare", { percent: sponsorPercent(sponsor, minPercent) })}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{t("giving.sponsor.surprise", { school: school.name })}</p>
+                  <Button variant="outline" size="sm" onClick={() => goTo("sponsor")}>{t("giving.sponsor.edit")}</Button>
+                </CardContent>
+              </Card>
+            )}
+
             <Card className="bg-muted/20 border-muted" data-testid="review-applicant">
               <CardContent className="p-4">
                 <div className="flex items-center gap-3">
@@ -1191,6 +1306,7 @@ export default function SchoolApply() {
                       {isGuest ? `${guest.firstName} ${guest.lastName}` : `${user?.firstName ?? ""} ${user?.lastName ?? ""}`}
                     </p>
                     <p className="text-xs text-muted-foreground break-all">{isGuest ? guest.verification?.email : user?.email}</p>
+                    {sponsoring && <p className="text-xs text-muted-foreground">{t("giving.sponsor.reviewYou", { phone: sponsor.phone, relationship: relationshipLabel(sponsor) })}</p>}
                     {isGuest && guest.verification && (
                       <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-success">
                         <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1199,7 +1315,7 @@ export default function SchoolApply() {
                     )}
                   </div>
                 </div>
-                {isGuest && (
+                {isGuest && !sponsoring && (
                   <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
                     <MailCheck className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                     {t("schoolSite.guest.afterSubmit", { school: school.name })}

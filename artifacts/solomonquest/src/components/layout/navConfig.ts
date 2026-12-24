@@ -2,7 +2,7 @@ import {
   LayoutDashboard, Users, BookOpen, Settings, CheckSquare, FolderOpen, HelpCircle, BarChart2, Bell,
   AlertTriangle, MessageSquare, Paintbrush, Layers, CalendarDays, CalendarRange, History, DollarSign,
   Wallet, Award, Upload, Library, Mail, Activity, CalendarCheck, BookOpenCheck, FileText, ClipboardList,
-  AlarmClock, Scroll, FileBarChart, type LucideIcon,
+  AlarmClock, Scroll, FileBarChart, HandHeart, type LucideIcon,
 } from "lucide-react";
 import { t } from "@/i18n";
 
@@ -27,6 +27,7 @@ export function getAdminLinks(): NavLink[] {
   { href: "/dashboard/admin/courses", label: t("nav.courses"), icon: BookOpen },
   { href: "/dashboard/admin/tuition", label: t("nav.tuition"), icon: DollarSign },
   { href: "/dashboard/admin/accounting", label: t("nav.accounting"), icon: Wallet },
+  { href: "/dashboard/admin/giving", label: t("nav.giving"), icon: HandHeart },
   { href: "/dashboard/admin/programs", label: t("nav.programs"), icon: Layers },
   { href: "/dashboard/admin/terms", label: t("nav.termsScheduling"), icon: CalendarRange },
   { href: "/dashboard/admin/admissions", label: t("nav.admissions"), icon: CheckSquare },
@@ -68,7 +69,7 @@ export const NAV_GROUPS: { labelKey: string; hrefs: string[] }[] = [
       "/dashboard/admin/question-banks",
     ],
   },
-  { labelKey: "nav.groups.finance", hrefs: ["/dashboard/admin/tuition", "/dashboard/admin/accounting"] },
+  { labelKey: "nav.groups.finance", hrefs: ["/dashboard/admin/tuition", "/dashboard/admin/accounting", "/dashboard/admin/giving"] },
   // Help Center lives once, in the sidebar footer (it opens the help drawer).
   { labelKey: "nav.groups.communication", hrefs: ["/chat", "/dashboard/admin/parent-digest"] },
   // Danger Zone lives under Settings (after Branding), not here.

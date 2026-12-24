@@ -23,7 +23,7 @@ async function start() {
       let out = { id: `obj_${seq}`, object: "unknown" };
       if (req.method === "POST" && req.url === "/v1/checkout/sessions") {
         const metadata = Object.fromEntries(Object.entries(params).filter(([k]) => /^metadata\[/.test(k)).map(([k, v]) => [k.slice(9, -1), v]));
-        out = { id: `cs_test_${seq}`, object: "checkout.session", status: "open", payment_status: "unpaid", url: `https://checkout.stripe.test/cs_test_${seq}`,
+        out = { id: `cs_test_stand_in_${seq}`, object: "checkout.session", status: "open", payment_status: "unpaid", url: `https://checkout.stripe.test/cs_test_stand_in_${seq}`,
           amount_total: Number(params["line_items[0][price_data][unit_amount]"]), currency: params["line_items[0][price_data][currency]"], metadata,
           success_url: params.success_url, cancel_url: params.cancel_url, account: req.headers["stripe-account"] };
         stripe.sessions.set(out.id, out);

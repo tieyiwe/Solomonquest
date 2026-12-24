@@ -16,7 +16,7 @@ import {
 /** Wait this long on the first page before asking (or until the next in-app navigation). */
 const FIRST_ASK_DELAY_MS = 12_000;
 /** Never interrupt signing in, onboarding, applying or taking a quiz. */
-const QUIET_ROUTES = /^\/(auth|onboarding|invite)(\/|$)|\/apply$|^\/dashboard\/student\/quiz\//;
+const QUIET_ROUTES = /^\/(auth|onboarding|invite)(\/|$)|\/(apply|donate)$|^\/dashboard\/student\/quiz\//;
 
 /** Re-renders when install state changes (prompt captured, installed, dismissed). */
 export function useInstallState() {

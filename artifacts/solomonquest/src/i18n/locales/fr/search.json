@@ -106,6 +106,7 @@
     "act-parent-pay": "payer, paiement, frais, solde, carte",
     "act-change-language": "langue, traduire",
     "act-change-password": "mot de passe, sécurité, réinitialiser",
-    "course": "cours, classe, matière"
+    "course": "cours, classe, matière",
+    "giving": "parrainage, parrain, marraine, don, donateur, bourse, mécène"
   }
 }
