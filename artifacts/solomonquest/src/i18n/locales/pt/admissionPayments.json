@@ -203,6 +203,7 @@
     "payment_unpaid": "O pagamento devido com esta inscrição ainda não foi recebido.",
     "payment_returned": "O que foi pago com esta inscrição foi devolvido.",
     "payment_refund_open": "Um reembolso desta inscrição ainda está em andamento. Conclua-o antes de aprovar.",
+    "paid_by_card": "Isto foi pago com cartão há instantes e já está registado como pago. Se também chegou dinheiro por outra via, devolva-o.",
     "admission_payments_unavailable": "Estes pagamentos ainda não estão configurados na plataforma."
   }
 }

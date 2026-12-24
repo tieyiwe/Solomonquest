@@ -638,7 +638,7 @@ router.post("/applications/:id/fee-checkout", requireAuth, async (req: Authentic
  * This asks Stripe directly about the session we created (on the school's
  * own account) and applies exactly the same checks as the webhook.
  */
-async function confirmFeeCheckout(app: Record<string, unknown>): Promise<string> {
+export async function confirmFeeCheckout(app: Record<string, unknown>): Promise<string> {
   if (app.fee_status !== "awaiting_payment" || !app.fee_stripe_session_id || !isStripeConfigured()) {
     return (app.fee_status as string | undefined) ?? "not_required";
   }
@@ -685,6 +685,20 @@ async function confirmFeeCheckout(app: Record<string, unknown>): Promise<string>
     logger.warn({ err }, "[admissions] could not confirm application fee session");
   }
   return app.fee_status as string;
+}
+
+/**
+ * Before an admin records the fee as received outside the app, or waives it:
+ * a card payment Stripe hasn't told us of yet (a late or lost webhook, a
+ * payer who closed the page) is recorded first, as what it is. Without this
+ * the card money was booked as Zelle, or the fee as waived, and a later
+ * refund in Stripe had nothing to come off.
+ */
+async function paidByCardMeanwhile(app: Record<string, unknown>, res: Response): Promise<boolean> {
+  if (app.fee_status !== "awaiting_payment" || !app.fee_stripe_session_id) return false;
+  if ((await confirmFeeCheckout(app)) !== "paid") return false;
+  res.status(409).json({ code: "paid_by_card", error: "This was paid by card a moment ago, and is now recorded as paid. Refresh to see it. If money also arrived another way, send it back." });
+  return true;
 }
 
 router.post("/applications/:id/fee-checkout/confirm", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -788,6 +802,7 @@ router.post("/applications/:id/fee-received", requireAuth, async (req: Authentic
     res.status(400).json({ error: "There's no unpaid application fee to mark as received." });
     return;
   }
+  if (await paidByCardMeanwhile(app, res)) return;
   const rawRef = (req.body as { reference?: unknown } | undefined)?.reference;
   const reference = typeof rawRef === "string" ? rawRef.trim().slice(0, 64) || null : null;
   let updated: Awaited<ReturnType<typeof markApplicationFeePaid>>;
@@ -846,6 +861,7 @@ router.post("/applications/:id/waive-fee", requireAuth, async (req: Authenticate
     res.status(400).json({ error: "There's no unpaid application fee to waive." });
     return;
   }
+  if (await paidByCardMeanwhile(app, res)) return;
   const reason = typeof (req.body as { reason?: unknown })?.reason === "string" ? ((req.body as { reason: string }).reason.trim().slice(0, 500) || null) : null;
   const { data, error } = await supabaseAdmin
     .from("student_applications")

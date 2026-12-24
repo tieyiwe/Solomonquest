@@ -203,6 +203,7 @@
     "payment_unpaid": "The payment due with this application hasn't been received yet.",
     "payment_returned": "What was paid with this application was given back.",
     "payment_refund_open": "A refund for this application is still under way. Finish it before approving.",
+    "paid_by_card": "This was paid by card a moment ago and is now recorded as paid. If money also arrived another way, send it back.",
     "admission_payments_unavailable": "These payments aren't set up on the platform yet."
   }
 }

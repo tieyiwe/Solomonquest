@@ -32,7 +32,10 @@ import { HeartHandshake } from "lucide-react";
 import { SponsorContact } from "@/components/giving/SponsorContact";
 import type { Sponsor } from "@/lib/giving";
 import { AdmissionPaymentAdmin, AdmissionPaymentBadge, RefundsOwed } from "@/components/admissions/AdmissionPaymentAdmin";
-import type { AdminPayment } from "@/lib/admissionPayments";
+import { admissionPaymentError, type AdminPayment } from "@/lib/admissionPayments";
+
+/** The fee was paid by card while the admin was recording or waiving it: the text for that, else null. */
+const paidByCard = (err: unknown): string | null => (err instanceof ApiError && err.code === "paid_by_card" ? admissionPaymentError(err.code) : null);
 import { t } from "@/i18n";
 import { formatDistance } from "@/i18n/format";
 
@@ -321,7 +324,8 @@ function ApplicationDetailPanel({
       onChanged({ feeStatus: "waived", feeWaivedAt: new Date().toISOString(), feeWaiverReason: waiverReason || null });
       setWaiveOpen(null);
     } catch (err) {
-      toast.error((err as Error).message || t("admin.admissions.waiveFailed"));
+      toast.error(paidByCard(err) ?? ((err as Error).message || t("admin.admissions.waiveFailed")));
+      if (paidByCard(err)) onChanged({ feeStatus: "paid", feePaidAt: new Date().toISOString() });
     } finally {
       setBusy(false);
     }
@@ -336,7 +340,8 @@ function ApplicationDetailPanel({
       onChanged({ feeStatus: "paid", feePaidAt: new Date().toISOString(), ...(r?.status ? { status: r.status } : {}) });
       setReceivedOpen(false);
     } catch (err) {
-      toast.error((err as Error).message || t("admin.admissions.feeReceived.failed"));
+      toast.error(paidByCard(err) ?? ((err as Error).message || t("admin.admissions.feeReceived.failed")));
+      if (paidByCard(err)) onChanged({ feeStatus: "paid", feePaidAt: new Date().toISOString() });
     } finally {
       setBusy(false);
     }

@@ -80,7 +80,7 @@ export interface PaymentSettings {
   programs: { id: string; name: string; isActive: boolean; own: PaymentRules | null; amounts: PaymentAmounts }[];
 }
 
-const CODES = ["terms_required", "not_yet", "nothing_due", "declined", "card_unavailable", "not_due", "reminded_recently", "email_failed", "no_way_to_pay", "payment_unpaid", "payment_returned", "payment_refund_open", "admission_payments_unavailable"];
+const CODES = ["terms_required", "not_yet", "nothing_due", "declined", "card_unavailable", "not_due", "reminded_recently", "email_failed", "no_way_to_pay", "payment_unpaid", "payment_returned", "payment_refund_open", "paid_by_card", "admission_payments_unavailable"];
 
 /** A refusal in the reader's language; the server's own text only for a code we don't know. */
 export function admissionPaymentError(code: unknown, fallback?: string): string {

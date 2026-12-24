@@ -39,6 +39,7 @@ import {
   adminPayment,
   creditAdmissionPayment,
   admissionPaymentsBySchool,
+  confirmAdmissionCheckout,
   isSettled,
   loadAdmissionPayment,
   onApplicationDeclined,
@@ -53,6 +54,7 @@ import {
   type AdmissionPaymentRow,
   type PaymentQuote,
 } from "../lib/admissionPayments";
+import { confirmFeeCheckout } from "./admissions";
 import { canApproveApplication, planAdmissionProfile, resolveApplicationFee, type AdmissionProfilePlan } from "../lib/admissions";
 import {
   describeAdmission,
@@ -1232,6 +1234,11 @@ router.patch(
     // here (recorded with who and when). See POST /applications/:id/waive-fee.
     const updatePayload: Record<string, unknown> = { status };
     if (approving && !alreadyApproved) {
+      // Paid by card, and Stripe hasn't told us yet: it is paid, not waived.
+      if (existing.fee_status === "awaiting_payment" && existing.fee_stripe_session_id && (await confirmFeeCheckout(existing)) === "paid") {
+        const { data: fresh } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).maybeSingle();
+        if (fresh) Object.assign(existing, fresh);
+      }
       const gate = canApproveApplication(existing);
       if (!gate.ok) {
         if (!waiveFee) {
@@ -1254,6 +1261,11 @@ router.patch(
     if (!alreadyApproved) {
       try {
         payment = await loadAdmissionPayment(id);
+        // Paid by card, and Stripe hasn't told us yet: recorded before deciding (never waived over it).
+        if (approving && payment?.status === "due" && payment.stripe_session_id) {
+          await confirmAdmissionCheckout(payment);
+          payment = await loadAdmissionPayment(id);
+        }
       } catch {
         res.status(503).json({ error: "Couldn't check the payment right now. Try again in a moment." });
         return;
@@ -1531,6 +1543,8 @@ async function changeEnrollmentStatus(
     res.status(409).json({ code: "enrollment_declined", error: "This enrollment was declined. The person can enroll again from the school page." });
     return;
   }
+  // Paid by card, and Stripe hasn't told us yet: paid (and enrolled), not waived.
+  if (existing.fee_status === "awaiting_payment" && existing.fee_stripe_session_id && (await confirmFeeCheckout(existing)) === "paid") existing.fee_status = "paid";
   if (existing.fee_status === "awaiting_payment") {
     if (!body.waiveFee) {
       res.status(409).json({ code: "fee_unpaid", error: "Nothing has been paid for this enrollment yet. Wait for the payment, mark a Zelle payment received, or enroll them without payment." });
@@ -1587,13 +1601,14 @@ async function acceptApplication(
     return;
   }
   const { status: _status, ...fee } = opts.updatePayload;
-  const { data: open, error } = await supabaseAdmin
+  let noting = supabaseAdmin
     .from("student_applications")
     .update({ ...fee, ...(opts.notes !== undefined ? { notes: opts.notes } : {}), status: "under_review", updated_at: new Date().toISOString() })
     .eq("id", id)
-    .not("status", "in", "(approved,rejected)")
-    .select("id")
-    .maybeSingle();
+    .not("status", "in", "(approved,rejected)");
+  // A fee paid while the admin was deciding stays paid (this wrote "waived" over it).
+  if (fee.fee_status === "waived") noting = noting.eq("fee_status", "awaiting_payment");
+  const { data: open, error } = await noting.select("id").maybeSingle();
   if (error || !open) {
     res.status(error ? 500 : 409).json({ error: error ? error.message : "This application changed while you were working on it. Refresh and try again." });
     return;

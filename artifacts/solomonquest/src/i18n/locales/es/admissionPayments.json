@@ -203,6 +203,7 @@
     "payment_unpaid": "El pago debido con esta solicitud aún no se ha recibido.",
     "payment_returned": "Lo pagado con esta solicitud se devolvió.",
     "payment_refund_open": "Un reembolso de esta solicitud sigue en curso. Termínelo antes de aprobar.",
+    "paid_by_card": "Esto se pagó con tarjeta hace un momento y ya consta como pagado. Si también llegó dinero por otra vía, devuélvalo.",
     "admission_payments_unavailable": "Estos pagos aún no están configurados en la plataforma."
   }
 }

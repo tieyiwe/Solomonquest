@@ -203,6 +203,7 @@
     "payment_unpaid": "Le paiement attendu avec cette candidature n'est pas encore arrivé.",
     "payment_returned": "Ce qui avait été payé avec cette candidature a été rendu.",
     "payment_refund_open": "Un remboursement de cette candidature est encore en cours. Terminez-le avant d'accepter.",
+    "paid_by_card": "Ceci a été payé par carte il y a un instant et est maintenant enregistré comme payé. Si de l'argent est aussi arrivé autrement, renvoyez-le.",
     "admission_payments_unavailable": "Ces paiements ne sont pas encore configurés sur la plateforme."
   }
 }

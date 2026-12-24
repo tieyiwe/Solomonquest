@@ -203,6 +203,7 @@
     "payment_unpaid": "Malipo ya ombi hili bado hayajapokelewa.",
     "payment_returned": "Kilicholipwa na ombi hili kilirudishwa.",
     "payment_refund_open": "Marejesho ya ombi hili bado yanaendelea. Yakamilishe kabla ya kukubali.",
+    "paid_by_card": "Hii imelipwa kwa kadi muda mfupi uliopita na sasa imerekodiwa kuwa imelipwa. Ikiwa pesa pia zilifika kwa njia nyingine, zirudishe.",
     "admission_payments_unavailable": "Malipo haya bado hayajawekwa kwenye jukwaa."
   }
 }

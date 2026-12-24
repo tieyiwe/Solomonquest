@@ -397,6 +397,22 @@ async function answer(res: Response, applicationId: string, extra: Record<string
 
 const CHANGED = { error: "This payment changed in the meantime. Refresh to see it." };
 
+/**
+ * Before an admin marks the payment received another way, or waives it: a
+ * card payment Stripe hasn't told us of yet (a late or lost webhook, a payer
+ * who closed the page) is recorded first, as what it is. Without this the
+ * card money was booked as cash and the school was later told of a "second"
+ * payment that never was.
+ */
+async function paidByCardMeanwhile(p: AdmissionPaymentRow, res: Response): Promise<boolean> {
+  if (p.status !== "due" || !p.stripe_session_id || !p.application_id) return false;
+  await confirmAdmissionCheckout(p);
+  const now = await loadAdmissionPayment(p.application_id);
+  if (!now || now.status === "due") return false;
+  res.status(409).json({ code: "paid_by_card", error: "This was paid by card a moment ago, and is now recorded as paid. Refresh to see it. If money also arrived another way, send it back." });
+  return true;
+}
+
 router.post("/applications/:id/admission-payment/received", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const found = await forAdmin(req, res);
   if (!found) return;
@@ -415,6 +431,7 @@ router.post("/applications/:id/admission-payment/received", requireAuth, async (
     return;
   }
   try {
+    if (await paidByCardMeanwhile(p, res)) return;
     const paid = await markPaymentReceived(p, { method: b.method, reference: text(b.reference, 64), actorId: req.userId ?? null });
     if (!paid) {
       res.status(409).json(CHANGED);
@@ -437,6 +454,7 @@ router.post("/applications/:id/admission-payment/waive", requireAuth, async (req
     return;
   }
   try {
+    if (await paidByCardMeanwhile(p, res)) return;
     const waived = p.status === "due" || p.status === "refunded" ? await waivePayment(p, req.userId ?? null, text((req.body as { reason?: unknown })?.reason, 500)) : null;
     if (!waived) {
       res.status(409).json(CHANGED);

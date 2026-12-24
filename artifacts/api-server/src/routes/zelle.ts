@@ -12,6 +12,7 @@ import { LedgerUnavailableError, getSchoolPaymentInfo, loadStudentLedger, profil
 import { isCalendarDate, MAX_MONEY_CENTS, normCurrency, todayUtc, toCsvCell } from "../lib/tuitionLedgerCore";
 import { sendPaymentConfirmation } from "../lib/paymentConfirmation";
 import { markApplicationFeePaid } from "../lib/admissionApproval";
+import { confirmFeeCheckout } from "./admissions";
 import { afterEnrollmentFeePaid } from "../lib/standaloneEnrollment";
 import { isStripeConfigured } from "../lib/stripe";
 import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
@@ -777,6 +778,10 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
     // Application fee: the same "paid" path as Stripe, so approval rules hold.
     let paid;
     try {
+      // Paid by card meanwhile, and Stripe hasn't told us yet: recorded as the
+      // card payment it is (this report is then answered "no longer awaiting").
+      const { data: feeApp } = await supabaseAdmin.from("student_applications").select("*").eq("id", report.application_id as string).eq("school_id", schoolId).maybeSingle();
+      if (feeApp?.fee_status === "awaiting_payment" && feeApp.fee_stripe_session_id) await confirmFeeCheckout(feeApp as Record<string, unknown>);
       paid = await markApplicationFeePaid(report.application_id as string, {
         method: "zelle",
         paidAt: `${receivedOn}T12:00:00.000Z`,
