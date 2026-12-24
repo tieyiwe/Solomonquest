@@ -63,6 +63,7 @@ export function RecordPaymentDialog({
   const [label, setLabel] = useState(() => t("accounting.record.defaultScholarship"));
   const [applyTo, setApplyTo] = useState("auto");
   const [allowCredit, setAllowCredit] = useState(false);
+  const [outsideStripe, setOutsideStripe] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -77,6 +78,7 @@ export function RecordPaymentDialog({
     setLabel(t("accounting.record.defaultScholarship"));
     setApplyTo(initialPaymentId ? `plan:${initialPaymentId}` : "auto");
     setAllowCredit(false);
+    setOutsideStripe(false);
     setError(null);
     setLoading(true);
     apiJson<StatementPayload>(`/api/accounting/students/${studentId}/statement`)
@@ -125,6 +127,7 @@ export function RecordPaymentDialog({
         reference: reference || undefined,
         note: note || undefined,
         allowCredit,
+        ...(outsideStripe ? { outsideStripe: true } : {}),
       };
       if (mode === "payment" || mode === "refund") body.method = method;
       if (mode === "discount") body.label = label || t("accounting.record.discountDefault");
@@ -153,7 +156,13 @@ export function RecordPaymentDialog({
       onRecorded?.(res);
       onOpenChange(false);
     } catch (e: any) {
-      setError(e.message || t("accounting.record.saveFailed"));
+      const code = (e?.body as { code?: string } | undefined)?.code;
+      // The student paid by card: asked once, then recorded if they press again.
+      if (code === "card_payment_refund") {
+        setOutsideStripe(true);
+        setError(t("accounting.record.cardRefundAsk"));
+      } else if (code === "card_refund_in_stripe") setError(t("accounting.record.cardRefundInStripe"));
+      else setError(e.message || t("accounting.record.saveFailed"));
     } finally {
       setSaving(false);
     }

@@ -316,6 +316,11 @@ await check("a card payment (or a refund Stripe made) can't be voided in the led
   const online = async () => byMethod(await summary()).online ?? 0;
   expect(entry() && (await online()) === 20000, "paid by card");
   const v = await call("POST", `/accounting/ledger/${entry()}/void`, "adminA", { reason: "refunding it" });
+  // Giving card money back is done in Stripe (it records itself): by hand as well would count it twice.
+  const byHand = (extra) => call("POST", `/accounting/students/${student}/ledger`, "adminA", { kind: "refund", amountCents: 5000, currency: "usd", ...extra });
+  const r1 = await byHand({ method: "online" }); const r2 = await byHand({ method: "cash" });
+  expect(r1.status === 409 && r1.json.code === "card_refund_in_stripe" && r2.status === 409 && r2.json.code === "card_payment_refund" && (await online()) === 20000, `a refund by hand of a card payment: ${r1.status} ${r1.json?.code}, ${r2.status} ${r2.json?.code}`);
+  ok(await byHand({ method: "cash", outsideStripe: true }), "given back in cash, after the question", 201);
   await dashboardRefund(sess.payment_intent, 20000);
   expect(v.status === 409 && v.json.code === "card_entry" && (await online()) === 0 && stripeHolds() === 0, `void answered ${v.status}; after the refund in Stripe the P&L says ${await online()} came in by card, Stripe holds ${stripeHolds()}`);
   // The refund Stripe made is as real as the payment.
@@ -324,6 +329,10 @@ await check("a card payment (or a refund Stripe made) can't be voided in the led
   // What a person recorded by hand can still be voided.
   const manual = ok(await call("POST", `/accounting/students/${student}/ledger`, "adminA", { kind: "payment", amountCents: 5000, currency: "usd", method: "cash", keepCredit: true }), "manual payment", 201);
   ok(await call("POST", `/accounting/ledger/${manual.entry.id}/void`, "adminA", { reason: "typed wrong" }), "void a manual entry");
+  // Money given back another way is still recorded, after the question (and without it once nothing is left at Stripe).
+  const cash = ok(await call("POST", `/accounting/students/${student}/ledger`, "adminA", { kind: "payment", amountCents: 10000, currency: "usd", method: "cash", allowCredit: true }), "cash payment", 201);
+  const last = await byHand({ method: "cash" });
+  expect(last.status === 201, "a cash refund when nothing is at Stripe any more: " + show(last).slice(0, 300));
 }));
 
 await check("a refund Stripe reports at the very moment a deposit moves to the tuition account is not lost", () => withStripe(async () => {

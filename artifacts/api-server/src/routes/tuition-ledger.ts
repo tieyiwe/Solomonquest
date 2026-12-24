@@ -324,6 +324,23 @@ router.post(
       }
 
       const amount = Math.abs(raw);
+      // A card payment is given back in Stripe, and that refund records
+      // itself here. Recording it by hand as well took the money off twice.
+      // While card money of this student is still at Stripe: a refund "by
+      // card" is refused, and one by another way asks first.
+      if (kind === "refund") {
+        const atStripe = ledger.entries
+          .filter((e) => e.source === "stripe" && !e.voided_at && (e.currency || "usd").toLowerCase() === currency && (e.kind === "payment" || e.kind === "refund"))
+          .reduce((t, e) => t + (e.kind === "payment" ? Math.abs(e.amount_cents) : -Math.abs(e.amount_cents)), 0);
+        if (atStripe > 0 && method === "online") {
+          res.status(409).json({ code: "card_refund_in_stripe", error: "Refund a card payment in Stripe: the refund is recorded here by itself. Recording it here too would count it twice." });
+          return;
+        }
+        if (atStripe > 0 && body.outsideStripe !== true) {
+          res.status(409).json({ code: "card_payment_refund", error: "This student paid by card. If you are giving that money back, refund it in Stripe (it records itself here). Record a refund here only for money you gave back another way." });
+          return;
+        }
+      }
       const checkAgainst = (st: typeof ledger.statement) => {
         if (kind === "payment") {
           const check = checkPayment(st, amount, currency, body.allowCredit === true);
