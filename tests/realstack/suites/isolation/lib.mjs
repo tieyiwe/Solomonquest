@@ -102,7 +102,9 @@ export function scan(text, reader, school, { allowPeople = [], allowSchools = []
 }
 
 // ── database snapshot: every public table, every column ─────────────────────
-const SNAP_SKIP = new Set(["scheduled_job_runs", "keepalive", "notification_events", "user_activity_days", "usage_events"]);
+// school_change_log keeps every attempt, refused ones with the id that was sent:
+// writes.mjs checks for itself that a row is always in the school the person works in.
+const SNAP_SKIP = new Set(["school_change_log", "scheduled_job_runs", "keepalive", "notification_events", "user_activity_days", "usage_events"]);
 const DROP = { profiles: ["online_at", "updated_at", "last_seen_at"], chat_channel_members: ["last_read_at"], forum_topics: ["view_count"], transcript_shares: ["view_count", "last_viewed_at"] };
 const tables = one(`select string_agg(table_name, ',' order by table_name) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'`).split(",").filter((t) => t && !SNAP_SKIP.has(t));
 const snapSql = tables.map((t) => `select '${t}' t, (to_jsonb(x) - 'updated_at'${(DROP[t] ?? []).map((c) => ` - '${c}'`).join("")})::text r from public.${t} x`).join("\nunion all ");

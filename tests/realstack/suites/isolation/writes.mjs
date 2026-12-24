@@ -57,6 +57,7 @@ for (const [reader, school] of CROSS) {
     loadMemberNumbers();
     const others = LETTERS.filter((L) => `s${L}` !== school);
     const hits = [];
+    const logFrom = Number(sql("select coalesce(max(id), 0) from school_change_log").trim());
     let base = snapHash(), rows = snapRows(), mark = changeMark(), calls = 0, okCalls = 0;
     for (const line of WRITE_ROUTES) {
       const [method, route] = [line.slice(0, line.indexOf(" ")), line.slice(line.indexOf(" ") + 1)];
@@ -94,6 +95,11 @@ for (const [reader, school] of CROSS) {
         for (const x of judgeEmails(mailed, reader, school)) hits.push(`${line} [${L}] ${x}`);
       }
     }
+    // What they tried is recorded in the school they work in, never in the one they aimed at.
+    await ctx.settle(300);
+    const logged = sql(`select coalesce(school_id::text, 'none') || ' ' || count(*) from school_change_log where id > ${logFrom} group by school_id`).trim().split("\n").filter(Boolean);
+    if (logged.some((x) => !school || !x.startsWith(`${u(school)} `))) hits.push(`the change log has rows in ${logged.join(", ")}`);
+    if (["own", "adminB"].includes(reader) && !logged.length) hits.push("the change log recorded nothing");
     console.log(`cross write sweep ${reader}@${school}: ${calls} calls over ${WRITE_ROUTES.length} routes, ${okCalls} answered 2xx`);
     const uniq = [...new Set(hits)];
     expect(!uniq.length, `${reader}@${school} reached:\n   ` + uniq.join("\n   "));

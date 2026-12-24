@@ -91,8 +91,9 @@ const TABLES = {
 
 // What changed between two snapshots. Left out: the request clock and
 // activity counters, and the notices and audit rows a refused request may
-// still write about itself.
-const NOISE = new Set(["scheduled_job_runs", "user_activity_days", "notifications", "notification_events", "platform_audit_log", "application_email_codes", "usage_events", "profiles"]);
+// still write about itself (school_change_log records refused attempts on
+// purpose: suites/assist).
+const NOISE = new Set(["scheduled_job_runs", "user_activity_days", "notifications", "notification_events", "platform_audit_log", "school_change_log", "application_email_codes", "usage_events", "profiles"]);
 const allTables = one(`select string_agg(table_name, ',' order by table_name) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'`).split(",").filter((t) => t && !NOISE.has(t));
 function snapshot() {
   const q = allTables.map((t) => `select '${t}' t, coalesce(md5(string_agg(x::text, '|' order by x::text)), '-') h from public."${t}" x`).join("\nunion all ")
