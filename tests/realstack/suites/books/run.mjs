@@ -1,0 +1,424 @@
+// The books, reconciled (Dec 2026 full sweep). Long random sequences of real actions on the REAL
+// stack (apply, pay by card or Zelle, approve, decline, re-open, refund in Stripe, refund by hand,
+// waive, application fees, gifts, tuition by card), and after every step:
+//   what Stripe holds for the school  ==  what the P&L says came in by card
+//   what came in another way          ==  what the P&L says came in by Zelle / another way
+//   every deposit is either on a tuition account once, or held, or given back: never two of these
+// plus one check per finding of that sweep.
+//   node suites/books/run.mjs [filter]      BOOKS_SEEDS=5 BOOKS_STEPS=60 for a longer run
+import http from "node:http";
+import https from "node:https";
+import crypto from "node:crypto";
+import { makeCtx } from "../../realctx.mjs";
+import { gw } from "../../gateway.mjs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { seedObject as coreSeed } from "../seed-core.mjs";
+
+const seedObject = () => {
+  const s = coreSeed();
+  Object.assign(s.schools[0], { applications_open: true, payment_instructions: "Pay at the office." });
+  Object.assign(s.schools[1], { applications_open: true });
+  s.profiles.push(
+    { id: "adminA2", role: "admin", school_id: "sA", first_name: "Ann", last_name: "Second", email: "ann2@x.test" },
+    { id: "appl", role: null, school_id: null, first_name: "Abe", last_name: "Applicant", email: "appl@x.test" },
+    { id: "appl2", role: null, school_id: null, first_name: "Bix", last_name: "Applicant", email: "appl2@x.test" },
+  );
+  s.school_memberships = [
+    { user_id: "adminA", school_id: "sA", role: "admin" }, { user_id: "adminA2", school_id: "sA", role: "admin" }, { user_id: "adminB", school_id: "sB", role: "admin" },
+    { user_id: "tA", school_id: "sA", role: "teacher" }, { user_id: "s1", school_id: "sA", role: "student" }, { user_id: "p1", school_id: "sA", role: "parent" },
+    { user_id: "sB1", school_id: "sB", role: "student" },
+  ];
+  s.programs = [{ id: "prog1", school_id: "sA", name: "Diploma", is_active: true }, { id: "prog2", school_id: "sA", name: "Certificate", is_active: true }, { id: "progB", school_id: "sB", name: "Beta Diploma", is_active: true }];
+  s.courses.push({ id: "cP1", school_id: "sA", teacher_id: "tA", title: "Algebra", is_published: true, program_id: "prog1" }, { id: "cP2", school_id: "sA", teacher_id: "tA", title: "Bookkeeping", is_published: true, program_id: "prog2" });
+  s.tuition_plans = [
+    { id: "tp1", school_id: "sA", program_id: "prog1", course_id: null, amount_cents: 120000, currency: "usd", allow_full_payment: true, allow_installments: false, installment_count: 1 },
+    { id: "tp2", school_id: "sA", program_id: "prog2", course_id: null, amount_cents: 33333, currency: "usd", allow_full_payment: true, allow_installments: false, installment_count: 1 },
+  ];
+  s.registration_fees = [{ id: "rf1", school_id: "sA", program_id: null, course_id: null, amount_cents: 20000, currency: "usd" }];
+  s.student_applications = []; s.application_course_selections = []; s.application_form_responses = []; s.application_email_codes = [];
+  s.school_giving_settings = [{ school_id: "sA", sponsorship_enabled: true, sponsor_min_percent: 35, donations_enabled: true, donation_currency: "usd" }];
+  s.application_sponsors = [];
+  return s;
+};
+
+const ctx = await makeCtx({ name: "books", seedObject });
+const { call, expect, ok, show, sql, A, emails, settle, base } = ctx;
+const u = (a) => A.toU.get(a) ?? a;
+const one = (q) => sql(q).trim();
+const n = (q) => Number(one(q));
+const check = (name, fn) => ctx.check(name, async () => {
+  sql(`update schools set owner_id='${u("adminA")}' where id='${u("sA")}'; update schools set owner_id='${u("adminB")}' where id='${u("sB")}';
+       update profiles p set email_verified_at = now(), email_verified_address = lower(x.email) from auth.users x where x.id = p.id and p.role = 'admin'`);
+  sessions.clear(); refunds.clear(); idem.clear();
+  await fn();
+});
+let ipN = 0;
+const nextIp = () => ({ "X-Forwarded-For": `10.77.${Math.floor(ipN / 200) % 200}.${(ipN++ % 200) + 1}` });
+const mailTo = (to) => emails.filter((m) => m.to.toLowerCase() === to.toLowerCase());
+
+// ── Stripe, in-process ──────────────────────────────────────────────────────
+const sessions = new Map(); const refunds = new Map(); const idem = new Map(); let seq = 0; let refundMode = "succeeded";
+const fakeStripe = http.createServer((req, res) => {
+  let body = "";
+  req.on("data", (c) => (body += c));
+  req.on("end", () => {
+    const p = Object.fromEntries(new URLSearchParams(body)); seq += 1;
+    const url = new URL(req.url, "http://x"); const parts = url.pathname.split("/");
+    const send = (code, out) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(out)); };
+    const no = (m) => send(400, { error: { type: "invalid_request_error", message: m } });
+    if (req.method === "POST" && url.pathname === "/v1/checkout/sessions") {
+      const lines = Object.keys(p).filter((k) => /\[unit_amount\]$/.test(k));
+      const s = { id: `cs_test_bk${seq}`, object: "checkout.session", status: "open", payment_status: "unpaid", url: `https://checkout.stripe.test/${seq}`, amount_total: lines.reduce((t, k) => t + Number(p[k]), 0), currency: p["line_items[0][price_data][currency]"],
+        metadata: Object.fromEntries(Object.entries(p).filter(([k]) => /^metadata\[/.test(k)).map(([k, v]) => [k.slice(9, -1), v])), account: req.headers["stripe-account"] };
+      sessions.set(s.id, s); return send(200, s);
+    }
+    if (url.pathname.startsWith("/v1/checkout/sessions/")) {
+      const s = sessions.get(parts[4]); if (!s) return no("no such session");
+      if (parts[5] === "expire") { if (s.status !== "open") return no("not open"); s.status = "expired"; }
+      return send(200, s);
+    }
+    if (url.pathname === "/v1/refunds" && req.method === "POST") {
+      const key = req.headers["idempotency-key"]; if (key && idem.has(key)) return send(200, idem.get(key));
+      if (refundMode === "refused") return no("Insufficient funds in your Stripe balance");
+      const list = refunds.get(p.payment_intent) ?? []; refunds.set(p.payment_intent, list);
+      const r = { id: `re_bk${seq}`, object: "refund", amount: Number(p.amount), currency: "usd", status: refundMode, payment_intent: p.payment_intent, account: req.headers["stripe-account"] };
+      list.push(r); if (key) idem.set(key, r); return send(200, r);
+    }
+    if (url.pathname === "/v1/refunds") return send(200, { object: "list", data: refunds.get(url.searchParams.get("payment_intent")) ?? [], has_more: false, url: "/v1/refunds" });
+    if (url.pathname.startsWith("/v1/payment_intents/")) return send(200, { id: parts[3], object: "payment_intent", status: "succeeded" });
+    send(200, { id: `obj_${seq}` });
+  });
+});
+await new Promise((r) => fakeStripe.listen(0, "127.0.0.1", r));
+const realRequest = https.request;
+https.request = function (opts, ...rest) {
+  if (opts && typeof opts === "object" && opts.host === "api.stripe.com") {
+    const req = http.request({ host: "127.0.0.1", port: fakeStripe.address().port, path: opts.path, method: opts.method, headers: opts.headers }, ...rest);
+    req.once("socket", (s) => (s.connecting ? s.once("connect", () => s.emit("secureConnect")) : setImmediate(() => s.emit("secureConnect"))));
+    return req;
+  }
+  return realRequest.call(this, opts, ...rest);
+};
+const WHSEC = "whsec_books";
+async function withStripe(fn) {
+  process.env.STRIPE_SECRET_KEY = "sk_test_books"; process.env.STRIPE_WEBHOOK_SECRET = WHSEC; refundMode = "succeeded";
+  sql(`update schools set stripe_connect_account_id='acct_alpha', stripe_connect_charges_enabled=true where id='${u("sA")}'; update schools set stripe_connect_account_id='acct_beta', stripe_connect_charges_enabled=true where id='${u("sB")}'`);
+  try { await fn(); } finally { delete process.env.STRIPE_SECRET_KEY; delete process.env.STRIPE_WEBHOOK_SECRET; sql(`update schools set stripe_connect_account_id=null, stripe_connect_charges_enabled=false`); }
+}
+async function event(type, object, account = "acct_alpha", to = base) {
+  const payload = JSON.stringify({ id: `evt_${++seq}`, object: "event", type, account, data: { object } });
+  const ts = Math.floor(Date.now() / 1000);
+  const sig = crypto.createHmac("sha256", WHSEC).update(`${ts}.${payload}`).digest("hex");
+  const r = await fetch(`${to}/stripe/webhook`, { method: "POST", headers: { "Content-Type": "application/json", "Stripe-Signature": `t=${ts},v1=${sig}` }, body: payload });
+  await settle(150);
+  return r.status;
+}
+const pays = (s) => Object.assign(s, { status: "complete", payment_status: "paid", payment_intent: `pi_${s.id}` });
+const lastSession = () => Array.from(sessions.values()).at(-1);
+/** A refund made in the school's Stripe dashboard: Stripe has it, and says so. */
+async function dashboardRefund(pi, amount) {
+  const r = { id: `re_dash${++seq}`, object: "refund", amount, currency: "usd", status: "succeeded", payment_intent: pi };
+  refunds.set(pi, [...(refunds.get(pi) ?? []), r]);
+  await event("refund.created", r);
+  await event("charge.refunded", { id: `ch_${seq}`, object: "charge", payment_intent: pi, refunds: { object: "list", data: refunds.get(pi) } });
+  return r;
+}
+/** What Stripe holds on Alpha's account: paid checkouts less refunds that went through. */
+const stripeHolds = () => {
+  let t = 0;
+  for (const s of sessions.values()) if (s.account === "acct_alpha" && s.payment_status === "paid") t += s.amount_total - (refunds.get(s.payment_intent) ?? []).filter((r) => r.status === "succeeded").reduce((a, r) => a + r.amount, 0);
+  return t;
+};
+
+// ── helpers ────────────────────────────────────────────────────────────────
+const RULES = { applicantWhen: "billed", sponsorWhen: "billed", sponsorRegistration: true, sponsorTuition: false, registrationRefundable: true };
+const setRules = async (school = {}, programs = [], who = "adminA") => call("PUT", "/admissions/payment-settings", who, { school: { ...RULES, ...school }, programs });
+async function ticket(email) {
+  const ip = nextIp();
+  ok(await call("POST", "/guest-applications/send-code", null, { email, schoolId: "sA" }, ip), "send code");
+  const code = mailTo(email).map((m) => /\b(\d{6})\b/.exec(m.subject)?.[1]).filter(Boolean).at(-1);
+  return ok(await call("POST", "/guest-applications/verify-code", null, { email, code }, ip), "verify").verificationToken;
+}
+let who = 0;
+async function applies(extra = {}) {
+  const email = `gina${++who}@x.test`;
+  const r = await call("POST", "/guest-applications", null, { verificationToken: await ticket(email), firstName: "Gina", lastName: `Guest${who}`, schoolId: "sA", programId: "prog1", locale: "en", ...extra }, nextIp());
+  expect(r.status === 201, "applied " + show(r));
+  await settle(100);
+  return { ...r.json, email };
+}
+const sponsors = (extra = {}, more = {}) => applies({ firstName: "Grace", lastName: "Giver", ...more, sponsorship: { student: { firstName: "Stella", lastName: "Star", email: `stella${who + 1}@x.test` }, phone: "+1 555 010 2030", relationship: "friend", percent: 80, responsible: true, ...extra } });
+const status = (id, s, extra = {}, by = "adminA") => call("PATCH", `/applications/${id}/status`, by, { status: s, ...extra });
+const pay = (a, what, body = {}) => call("POST", `/guest-applications/admission-payment/${what}`, null, { token: a.statusToken, ...body }, nextIp());
+const row = (id) => JSON.parse(one(`select row_to_json(p) from admission_payments p where application_id='${id}'`) || "null");
+const appRow = (id) => JSON.parse(one(`select row_to_json(p) from student_applications p where id='${id}'`) || "null");
+const today = new Date().toISOString().slice(0, 10);
+const summary = async () => ok(await call("GET", `/accounting/summary?from=${today}&to=${today}`, "adminA"), "summary");
+const byMethod = (pl) => Object.fromEntries(pl.revenueByMethod.map((m) => [m.method, m.amountCents]));
+
+// ── 1. Findings ─────────────────────────────────────────────────────────────
+await check("an application fee paid by card and refunded in Stripe comes off the books, once, partial refunds too", () => withStripe(async () => {
+  const appId = one(`insert into student_applications (school_id, applicant_id, status, kind, fee_status, fee_amount_cents, fee_currency) values ('${u("sA")}', '${u("appl")}', 'received', 'application', 'awaiting_payment', 2500, 'usd') returning id`);
+  ok(await call("POST", `/applications/${appId}/fee-checkout`, "appl", {}), "checkout");
+  const s = pays(lastSession()); await event("checkout.session.completed", s);
+  let pl = await summary(); expect(pl.applicationFeesCents === 2500 && byMethod(pl).online === 2500, "paid " + JSON.stringify(byMethod(pl)));
+  await dashboardRefund(s.payment_intent, 1000);
+  pl = await summary(); expect(pl.applicationFeesCents === 1500 && byMethod(pl).online === 1500 && stripeHolds() === 1500, `after a partial refund the P&L says ${pl.applicationFeesCents}, Stripe holds ${stripeHolds()}`);
+  await event("refund.created", refunds.get(s.payment_intent)[0]); await event("refund.created", refunds.get(s.payment_intent)[0], "acct_beta");
+  expect((await summary()).applicationFeesCents === 1500, "a replay, or another account's event, changes nothing");
+  await dashboardRefund(s.payment_intent, 1500);
+  pl = await summary(); expect(pl.applicationFeesCents === 0 && !byMethod(pl).online && pl.revenueCents === 0, "all given back " + JSON.stringify(pl).slice(0, 300));
+}));
+
+await check("two applications before either is approved: once registered, the other one is not held back for the same registration fee (nor paid twice)", () => withStripe(async () => {
+  ok(await setRules({ applicantWhen: "application" }), "rules");
+  const a = await call("POST", "/applications", "appl", { schoolId: "sA", programId: "prog1" }); expect(a.status === 201 && a.json.admissionPayment.amountCents === 20000, show(a));
+  const b = await call("POST", "/applications", "appl", { schoolId: "sA", programId: "prog2" }); expect(b.status === 201 && b.json.admissionPayment.amountCents === 20000, show(b));
+  // The second one has a card checkout open.
+  ok(await call("POST", `/applications/${b.json.id}/admission-payment/checkout`, "appl", {}), "checkout"); const open = lastSession();
+  ok(await call("POST", `/applications/${a.json.id}/admission-payment/received`, "adminA", { method: "zelle" }), "received");
+  ok(await status(a.json.id, "approved"), "approve the first"); await settle(200);
+  const p = row(b.json.id);
+  expect(p.status === "waived" && /registered/i.test(p.waiver_reason) && open.status === "expired", "the second still asks for the fee: " + JSON.stringify({ s: p.status, open: open.status }));
+  expect((await call("POST", `/applications/${b.json.id}/admission-payment/checkout`, "appl", {})).status === 409, "nothing to pay any more");
+  ok(await status(b.json.id, "approved"), "approve the second"); await settle(200);
+  const reg = JSON.parse(one(`select json_agg(json_build_object('a', amount_cents, 's', status)) from tuition_payments where student_id='${u("appl")}' and charge_kind='registration'`));
+  expect(reg.length === 1 && reg[0].a === 20000, "one registration fee: " + JSON.stringify(reg));
+  expect(n(`select coalesce(sum(amount_cents),0) from tuition_ledger_entries where student_id='${u("appl")}' and kind='payment'`) === 20000, "paid once");
+  // A guest's two applications with the same proven address: the same.
+  const email = "twice@x.test";
+  const mk = async (programId) => { const r = await call("POST", "/guest-applications", null, { verificationToken: await ticket(email), firstName: "Tess", lastName: "Twice", schoolId: "sA", programId, locale: "en" }, nextIp()); expect(r.status === 201, show(r)); return r.json; };
+  const g1 = await mk("prog1"); const g2 = await mk("prog2");
+  ok(await call("POST", `/applications/${g1.id}/admission-payment/received`, "adminA", { method: "other" }), "received");
+  ok(await status(g1.id, "approved"), "approve"); await settle(200);
+  expect(row(g2.id).status === "waived", "guest's second: " + row(g2.id).status);
+  // A sponsor's payment is theirs: untouched. Another school's application: untouched.
+  ok(await setRules({ applicantWhen: "application", sponsorWhen: "application" }), "rules");
+  const sp = await sponsors({}, {}); sql(`update student_applications set applicant_email='late@x.test' where id='${sp.id}'`);
+  const late = await call("POST", "/guest-applications", null, { verificationToken: await ticket("late@x.test"), firstName: "Lars", lastName: "Late", schoolId: "sA", programId: "prog1", locale: "en" }, nextIp());
+  ok(await call("POST", `/applications/${late.json.id}/admission-payment/received`, "adminA", { method: "other" }), "received"); ok(await status(late.json.id, "approved"), "approve"); await settle(200);
+  expect(row(sp.id).status === "due", "the sponsor's payment was changed: " + row(sp.id).status);
+}));
+
+await check("deleting a person whose application fee is in the books asks first (it used to take the money off the P&L without a word)", async () => {
+  const appId = one(`insert into student_applications (school_id, applicant_id, status, kind, fee_status, fee_amount_cents, fee_currency, fee_paid_at, fee_payment_method) values ('${u("sA")}', '${u("s3")}', 'received', 'application', 'paid', 2500, 'usd', now(), 'zelle') returning id`);
+  expect((await summary()).applicationFeesCents === 2500, "in the books");
+  const r = await call("DELETE", "/users/s3", "adminA", {});
+  expect(r.status === 409 && r.json.code === "has_payment_records" && r.json.count === 1 && (await summary()).applicationFeesCents === 2500 && n(`select count(*) from student_applications where id='${appId}'`) === 1, "deleted without asking: " + show(r));
+  // Someone with no payments is deleted as before; with the confirmation, so is this one.
+  ok(await call("DELETE", "/users/s2", "adminA", {}), "no payments");
+  ok(await call("DELETE", "/users/s3", "adminA", { confirmPayments: true }), "confirmed");
+});
+
+/** `change()` goes through while the answer to `read()`'s query `match` is on its way back from the database. */
+async function during(match, read, change) {
+  let release;
+  const caught = new Promise((res, rej) => {
+    gw.holdRest = { match, until: new Promise((r) => { release = r; }), caught: res };
+    setTimeout(() => { gw.holdRest = null; rej(new Error("no such query: " + match)); }, 8000).unref();
+  });
+  const reading = read();
+  try { await caught; } finally { gw.holdRest = null; }
+  try { await change(); } finally { release(); }
+  return reading;
+}
+
+await check("money already at Stripe that Stripe hasn't told us of: an admin's 'received by Zelle' or 'waive' records the card payment, never a second kind of payment", () => withStripe(async () => {
+  sql(`insert into school_admission_settings (school_id, application_fee_enabled, application_fee_cents, application_fee_currency) values ('${u("sA")}', true, 2500, 'usd')
+       on conflict (school_id) do update set application_fee_enabled = true, application_fee_cents = 2500, application_fee_currency = 'usd'`);
+  ok(await setRules({ applicantWhen: "application" }), "rules");
+  const online = async () => byMethod(await summary()).online ?? 0;
+  const feePaid = async (a) => { ok(await call("POST", "/guest-applications/fee-checkout", null, { token: a.statusToken }, nextIp()), "fee checkout"); return pays(lastSession()); };
+  // 1. The payment that completes the admission: paid by card, the webhook is late, the admin marks cash.
+  const a = await applies(); ok(await pay(a, "checkout"), "checkout"); pays(lastSession());
+  const r = await call("POST", `/applications/${a.id}/admission-payment/received`, "adminA", { method: "zelle" });
+  expect(r.status === 409 && r.json.code === "paid_by_card" && row(a.id).method === "stripe" && row(a.id).status === "paid", "recorded as Zelle while the card payment sits at Stripe: " + show(r) + " " + row(a.id).method);
+  // 2. The application fee: the same for "received by Zelle", "waive" and "approve and waive".
+  await feePaid(a);
+  const z = await call("POST", `/applications/${a.id}/fee-received`, "adminA", { reference: "Z" });
+  expect(z.status === 409 && z.json.code === "paid_by_card" && appRow(a.id).fee_payment_method === "stripe", "fee recorded as Zelle: " + show(z) + " " + appRow(a.id).fee_payment_method);
+  const b = await applies(); await feePaid(b);
+  const w = await call("POST", `/applications/${b.id}/waive-fee`, "adminA", { reason: "x" });
+  expect(w.status === 409 && w.json.code === "paid_by_card" && appRow(b.id).fee_status === "paid", "fee waived while paid: " + show(w) + " " + appRow(b.id).fee_status);
+  const c = await applies(); await feePaid(c); ok(await call("POST", `/applications/${c.id}/admission-payment/received`, "adminA", { method: "other" }), "deposit in cash");
+  ok(await status(c.id, "approved", { waiveFee: true }), "approve and waive"); await settle(200);
+  expect(appRow(c.id).fee_status === "paid" && appRow(c.id).status === "approved", "approved with the fee waived while it was paid: " + appRow(c.id).fee_status);
+  expect((await online()) === stripeHolds() && stripeHolds() === 20000 + 3 * 2500, `Stripe holds ${stripeHolds()}, the P&L says ${await online()} came in by card`);
+  // Stripe's own word, when it comes, changes nothing and alarms nobody.
+  emails.length = 0; for (const x of sessions.values()) await event("checkout.session.completed", x);
+  expect((await online()) === stripeHolds() && !emails.some((m) => /twice/i.test(m.subject)), "after the webhooks: " + emails.map((m) => m.subject).join());
+  // The same when the payer also filed an "I've sent it by Zelle" report and the admin confirms it.
+  ok(await call("PUT", "/accounting/zelle/settings", "adminA", { enabled: true, recipientName: "Alpha School", handle: "pay@alpha.test", instructions: "" }), "zelle on");
+  const own = ok(await call("POST", "/applications", "appl2", { schoolId: "sA", programId: "prog2" }), "apply", 201);
+  const info = ok(await call("GET", `/zelle/pay-info?applicationId=${own.id}`, "appl2"), "pay-info");
+  const rep = ok(await call("POST", "/zelle/reports", "appl2", { purpose: "application_fee", applicationId: own.id, memoCode: info.memoCode, memoToken: info.memoToken }), "report", 201);
+  ok(await call("POST", `/applications/${own.id}/fee-checkout`, "appl2", {}), "fee checkout"); pays(lastSession());
+  const zc = await call("POST", `/accounting/zelle/reports/${rep.report.id}/confirm`, "adminA", {});
+  expect(zc.status === 409 && zc.json.code === "fee_not_due" && appRow(own.id).fee_payment_method === "stripe" && one(`select status from manual_payment_reports where id='${rep.report.id}'`) === "pending", "Zelle report confirmed over a card payment: " + show(zc) + " " + appRow(own.id).fee_payment_method);
+  expect((await online()) === stripeHolds(), `Stripe holds ${stripeHolds()}, the P&L says ${await online()}`);
+  // With Stripe unreachable the admin's mark still works (nothing can be known).
+  const d = await applies(); await feePaid(d); delete process.env.STRIPE_SECRET_KEY;
+  ok(await call("POST", `/applications/${d.id}/fee-received`, "adminA", {}), "Stripe not configured: as before"); process.env.STRIPE_SECRET_KEY = "sk_test_books";
+}));
+
+await check("a fee paid at the very moment an approval 'waiting for payment' waives it stays paid (it was overwritten with 'waived' and left the books)", () => withStripe(async () => {
+  sql(`insert into school_admission_settings (school_id, application_fee_enabled, application_fee_cents, application_fee_currency) values ('${u("sA")}', true, 2500, 'usd')
+       on conflict (school_id) do update set application_fee_enabled = true, application_fee_cents = 2500, application_fee_currency = 'usd'`);
+  ok(await setRules({ applicantWhen: "approval" }), "rules");
+  const a = await applies();
+  const r = await during(/admission_payments\?.*application_id=eq\./, () => status(a.id, "approved", { waiveFee: true }), async () => {
+    sql(`update student_applications set fee_status='paid', fee_paid_at=now(), fee_payment_method='zelle' where id='${a.id}'`);
+  });
+  expect(appRow(a.id).fee_status === "paid" && (await summary()).applicationFeesCents === 2500, `the paid fee became '${appRow(a.id).fee_status}': ${show(r)}`);
+}));
+
+// The app runs as several instances; the turn-taking locks are per instance. Instance 2 is a second copy in this process.
+const mod2 = await import(pathToFileURL(process.env.APP_OUT || path.join(path.dirname(fileURLToPath(import.meta.url)), "../../out/app.mjs")).href + "?instance=2");
+const server2 = mod2.app.listen(0);
+const base2 = `http://127.0.0.1:${server2.address().port}/api`;
+
+await check("two instances: Stripe's word through one, the payer's return and the admin's decision through the other, all at once: one payment, one enrolment, one refund", () => withStripe(async () => {
+  for (let round = 0; round < 6; round++) {
+    ok(await setRules({ applicantWhen: round % 2 ? "approval" : "application", registrationRefundable: true }), "rules");
+    const a = await applies({ programId: "prog1" });
+    if (round % 2) ok(await status(a.id, "approved"), "approve first");
+    ok(await pay(a, "checkout"), "checkout"); const sess = pays(lastSession());
+    // Paid: both instances hear it twice, the payer's page asks, and the admin approves, at the same moment.
+    await Promise.all([event("checkout.session.completed", sess), event("checkout.session.completed", sess, "acct_alpha", base2), event("checkout.session.async_payment_succeeded", sess, "acct_alpha", base2), pay(a, "confirm"), status(a.id, "approved"), status(a.id, "approved", {}, "adminA2")]);
+    await settle(400);
+    const student = appRow(a.id).applicant_id;
+    expect(appRow(a.id).status === "approved" && student, `round ${round}: not approved: ${appRow(a.id).status} / ${row(a.id).status}`);
+    const led = () => JSON.parse(one(`select coalesce(json_agg(json_build_object('k', kind, 'a', amount_cents, 'v', voided_at is not null)), '[]') from tuition_ledger_entries where student_id='${student}'`));
+    expect(led().filter((e) => e.k === "payment").length === 1 && led()[0].a === 20000, `round ${round}: on the tuition account: ${JSON.stringify(led())}`);
+    expect(n(`select count(*) from tuition_payments where student_id='${student}' and charge_kind='registration'`) === 1 && n(`select count(*) from school_memberships where user_id='${student}' and school_id='${u("sA")}'`) === 1, `round ${round}: enrolled or billed twice`);
+    // Given back in Stripe: both instances hear of it at once, more than once.
+    const r = { id: `re_two${++seq}`, object: "refund", amount: 7000, currency: "usd", status: "succeeded", payment_intent: sess.payment_intent };
+    refunds.set(sess.payment_intent, [r]);
+    await Promise.all([event("refund.created", r), event("refund.created", r, "acct_alpha", base2), event("refund.updated", r, "acct_alpha", base2), event("charge.refunded", { id: `ch_${seq}`, object: "charge", payment_intent: sess.payment_intent, refunds: { object: "list", data: [r] } })]);
+    await settle(300);
+    expect(led().filter((e) => e.k === "refund" && !e.v).reduce((t, e) => t + e.a, 0) === 7000, `round ${round}: the refund on the account: ${JSON.stringify(led())}`);
+    expect((byMethod(await summary()).online ?? 0) === stripeHolds(), `round ${round}: Stripe holds ${stripeHolds()}, the P&L says ${byMethod(await summary()).online}`);
+  }
+}));
+
+// ── 2. Long random sequences: the books must agree after every step ─────────
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const SEEDS = (process.env.BOOKS_SEED ? [Number(process.env.BOOKS_SEED)] : Array.from({ length: Number(process.env.BOOKS_SEEDS ?? 3) }, (_, i) => 1101 + i));
+const STEPS = Number(process.env.BOOKS_STEPS ?? 45);
+
+for (const seed of SEEDS) await check(`random sequence ${seed}: Stripe, cash, deposits, the ledger, statements and the P&L agree after each of ${STEPS} steps`, () => withStripe(async () => {
+  const R = rng(seed); const pick = (xs) => xs[Math.floor(R() * xs.length)]; const chance = (p) => R() < p;
+  sql(`insert into school_admission_settings (school_id, application_fee_enabled, application_fee_cents, application_fee_currency) values ('${u("sA")}', true, 2500, 'usd')
+       on conflict (school_id) do update set application_fee_enabled = true, application_fee_cents = 2500, application_fee_currency = 'usd'`);
+  const apps = []; const log = []; let cash = 0; const held = [];
+  const heldCents = () => held.reduce((t, x) => t + x.amount_total, 0);
+  /** An application this action can do something with (now and then any, to try things in the wrong order). */
+  const suited = (name) => {
+    if (chance(0.15)) return pick(apps);
+    const st = new Map(JSON.parse(one(`select coalesce(json_agg(json_build_array(a.id, json_build_object('s', a.status, 'f', a.fee_status, 'p', p.status, 'acc', p.accepted_at is not null, 'when', p.due_when))), '[]') from student_applications a left join admission_payments p on p.application_id = a.id where a.school_id='${u("sA")}'`)));
+    const fits = { fee: (x) => x.f === "awaiting_payment", feeZelle: (x) => x.f === "awaiting_payment", terms: (x) => x.p === "due", card: (x) => x.p === "due" && x.s !== "rejected" && (x.when === "application" || x.acc), cash: (x) => x.p === "due" && x.s !== "rejected" && (x.when === "application" || x.acc),
+      approve: (x) => x.s !== "approved" && x.s !== "rejected", reject: (x) => x.s !== "approved" && x.s !== "rejected", reopen: (x) => x.s === "rejected", waive: (x) => x.p === "due" || x.p === "refunded" }[name];
+    return pick(apps.filter((a) => st.has(a.id) && (!fits || fits(st.get(a.id))))) ?? null;
+  };
+  const approveFlags = { sponsorConfirmed: true, existingAccountConfirmed: true, transferStudent: true };
+  const livePi = () => Array.from(sessions.values()).filter((x) => x.payment_status === "paid" && x.account === "acct_alpha" && !held.includes(x)).map((x) => ({ pi: x.payment_intent, left: x.amount_total - (refunds.get(x.payment_intent) ?? []).filter((r) => r.status === "succeeded").reduce((t, r) => t + r.amount, 0) })).filter((x) => x.left > 0);
+
+  const actions = {
+    async apply() {
+      const sponsor = chance(0.4);
+      const feeToo = chance(0.7); const when = () => pick(["application", "application", "approval", "approval", "billed"]);
+      sql(`update school_admission_settings set application_fee_enabled = ${chance(0.4)} where school_id='${u("sA")}'`);
+      ok(await setRules({ applicantWhen: when(), sponsorWhen: when(), sponsorRegistration: feeToo, sponsorTuition: !feeToo || chance(0.6), registrationRefundable: chance(0.5) }), "rules");
+      const a = sponsor ? await sponsors({ percent: pick([35, 50, 80, 100]) }, { programId: pick(["prog1", "prog2"]) }) : await applies({ programId: pick(["prog1", "prog2"]) });
+      apps.push(a); return `${sponsor ? "sponsor" : "applicant"} ${a.id.slice(0, 4)} owes ${a.admissionPayment?.amountCents ?? 0} (${a.admissionPayment?.when ?? "-"}), fee ${a.requiresPayment}`;
+    },
+    async fee(a) {
+      const r = await call("POST", "/guest-applications/fee-checkout", null, { token: a.statusToken }, nextIp()); if (r.status !== 200) return `fee checkout ${r.status}`;
+      const sess = pays(lastSession()); if (chance(0.7)) await event("checkout.session.completed", sess); if (chance(0.5)) await call("POST", "/guest-applications/fee-checkout/confirm", null, { token: a.statusToken }, nextIp());
+      if (appRow(a.id).fee_status !== "paid") await event("checkout.session.completed", sess);
+      return "fee paid by card";
+    },
+    async feeZelle(a) { const r = await call("POST", `/applications/${a.id}/fee-received`, "adminA", { method: "zelle", reference: "Z" }); if (r.status === 200) cash += 2500; return `fee received ${r.status}`; },
+    async terms(a) { return `terms ${(await pay(a, "terms")).status}`; },
+    async card(a) {
+      const r = await pay(a, "checkout"); if (r.status !== 200) return `checkout ${r.status} ${r.json?.code}`;
+      const sess = pays(lastSession()); const how = R();
+      // Stripe's word arrives later (after a decision, perhaps): until then Stripe holds money the books can't know of.
+      if (how < 0.25) { held.push(sess); return `paid ${sess.amount_total} by card, Stripe hasn't said so yet`; }
+      if (how < 0.5) await Promise.all([event("checkout.session.completed", sess), pay(a, "confirm")]); else if (how < 0.75) await event("checkout.session.completed", sess); else { await pay(a, "confirm"); await event("checkout.session.completed", sess); }
+      await settle(250); return `paid ${sess.amount_total} by card`;
+    },
+    async stripeSpeaks() { const sess = held.splice(Math.floor(R() * held.length), 1)[0]; if (!sess) return "nothing held"; await event(pick(["checkout.session.completed", "checkout.session.async_payment_succeeded"]), sess); await settle(300); return `Stripe says ${sess.amount_total} was paid`; },
+    async refundSettles() {
+      const open = Array.from(refunds.values()).flat().filter((r) => r.status === "pending"); const r = pick(open); if (!r) return "no pending refund";
+      r.status = chance(0.6) ? "succeeded" : "failed"; await event(r.status === "failed" ? "refund.failed" : "refund.updated", r); await settle(150); return `refund ${r.amount} ${r.status}`;
+    },
+    async cash(a) { const before = row(a.id); const r = await call("POST", `/applications/${a.id}/admission-payment/received`, pick(["adminA", "adminA2"]), { method: pick(["zelle", "other"]) }); if (r.status === 200) cash += before.registration_cents + before.tuition_cents; return `received ${r.status}`; },
+    async approve(a) { const r = await status(a.id, "approved", { ...approveFlags, ...(chance(0.25) ? { waivePayment: true } : {}), ...(chance(0.3) ? { waiveFee: true } : {}) }); await settle(250); return `approve ${r.status} ${r.json?.code ?? r.json?.status}`; },
+    async reject(a) { refundMode = pick(["succeeded", "succeeded", "pending", "refused"]); const r = await status(a.id, "rejected", { rejectionReason: "No" }); await settle(250); refundMode = "succeeded"; return `reject ${r.status} ${r.json?.code ?? ""}`; },
+    async reopen(a) { const r = await status(a.id, "under_review"); return `reopen ${r.status}`; },
+    async waive(a) { const r = await call("POST", `/applications/${a.id}/admission-payment/waive`, "adminA", { reason: "x" }); await settle(200); return `waive ${r.status}`; },
+    async refundInStripe() { const x = pick(livePi()); if (!x) return "nothing to refund"; const amount = chance(0.4) ? x.left : Math.max(1, Math.floor(x.left * R())); await dashboardRefund(x.pi, amount); await settle(150); return `Stripe refund ${amount} of ${x.pi}`; },
+    async refundSent() {
+      const list = ok(await call("GET", "/admissions/refunds", "adminA"), "refunds").refunds; const it = pick(list); if (!it) return "no refunds owed";
+      if (it.method === "stripe") { const r = await call("POST", `/admissions/refunds/${it.id}/retry`, "adminA", {}); await settle(150); return `retry ${r.status}`; }
+      const r = await call("POST", `/admissions/refunds/${it.id}/sent`, "adminA", { reference: "back" }); if (r.status === 200) cash -= it.owedCents; return `sent ${r.status} ${it.owedCents}`;
+    },
+    async tuition() {
+      const due = JSON.parse(one(`select coalesce(json_agg(json_build_object('p', p.id, 'i', i.id, 'a', i.amount_cents)), '[]') from tuition_payments p join tuition_installments i on i.payment_id = p.id where p.school_id='${u("sA")}' and i.status <> 'paid' and p.status <> 'paid'`));
+      const d = pick(due); if (!d) return "no tuition due";
+      const sess = { id: `cs_test_tu${++seq}`, object: "checkout.session", status: "complete", payment_status: "paid", amount_total: d.a, currency: "usd", payment_intent: `pi_tu${seq}`, account: "acct_alpha", metadata: { tuition_payment_id: d.p, tuition_installment_id: d.i } };
+      sessions.set(sess.id, sess); await event("checkout.session.completed", sess); if (chance(0.3)) await event("checkout.session.completed", sess); return `tuition ${d.a} by card`;
+    },
+    async gift() {
+      const r = await call("POST", "/schools/sA/donations", null, { name: "Dana Donor", email: "dana@x.test", amountCents: pick([500, 2599, 10000]), method: "card", locale: "en" }, nextIp()); if (r.status !== 201) return `gift ${r.status}`;
+      const sess = pays(lastSession()); await event("checkout.session.completed", sess); return `gift ${sess.amount_total}`;
+    },
+  };
+  const weights = [["apply", 5], ["fee", 3], ["feeZelle", 1], ["terms", 3], ["card", 6], ["cash", 3], ["approve", 6], ["reject", 3], ["reopen", 2], ["waive", 1], ["refundInStripe", 4], ["refundSent", 3], ["tuition", 3], ["gift", 1], ["stripeSpeaks", 4], ["refundSettles", 3]];
+  const bag = weights.flatMap(([k, w]) => Array(w).fill(k));
+
+  async function agree(step) {
+    await settle(120);
+    // What the app has learned of by asking Stripe itself (an admin's action does) is no longer unknown to it.
+    for (const x of [...held]) if (n(`select count(*) from admission_payments where stripe_payment_intent_id='${x.payment_intent}' and status <> 'due'`)) held.splice(held.indexOf(x), 1);
+    const pl = await summary(); const m = byMethod(pl); const where = `seed ${seed} step ${step}\n   ` + log.slice(process.env.BOOKS_LOG ? 0 : -12).join("\n   ");
+    expect((m.online ?? 0) === stripeHolds() - heldCents(), `Stripe holds ${stripeHolds() - heldCents()} (that it has told us of) but the P&L says ${m.online ?? 0} came in by card. ${where}`);
+    expect((m.zelle ?? 0) + (m.other ?? 0) === cash, `cash in hand ${cash} but the P&L says ${(m.zelle ?? 0) + (m.other ?? 0)}. ${where}`);
+    expect(pl.revenueCents === Object.values(m).reduce((t, x) => t + x, 0) && pl.revenueCents === pl.tuitionRevenueCents + pl.applicationFeesCents + pl.admissionDepositsCents + pl.donationsCents, `P&L parts don't add up ${JSON.stringify(pl).slice(0, 300)}. ${where}`);
+    // The payments export is the tuition part of the P&L, line by line.
+    const csv = (await call("GET", `/accounting/export/payments?from=${today}&to=${today}`, "adminA")).text.split("\n").slice(1).map((l) => l.split(","));
+    const csvNet = csv.filter((c) => c[11] === "active" && (c[4] === "payment" || c[4] === "refund")).reduce((t, c) => t + Math.round(Number(c[10]) * 100), 0);
+    expect(csvNet === pl.tuitionRevenueCents, `the export adds up to ${csvNet}, the P&L's tuition to ${pl.tuitionRevenueCents}. ${where}`);
+    // Every deposit: on a tuition account once, or held / given back; never both.
+    const bad = JSON.parse(one(`select coalesce(json_agg(json_build_object('id', p.id, 'status', p.status, 'applied', p.applied_at, 'n', x.n)), '[]') from admission_payments p
+      left join lateral (select count(*) n from tuition_ledger_entries l where l.kind = 'payment' and l.school_id = p.school_id and ((p.method = 'stripe' and l.reference = p.stripe_payment_intent_id) or (p.method <> 'stripe' and l.note in ('Paid to complete the admission', 'Paid by the sponsor, ' || p.payer_name) and l.student_id = (select applicant_id from student_applications a where a.id = p.application_id)))) x on true
+      where (p.applied_at is not null and (p.status <> 'paid' or x.n <> 1)) or (p.applied_at is null and p.method = 'stripe' and x.n <> 0) or p.refunded_cents > p.registration_cents + p.tuition_cents`));
+    expect(bad.length === 0, `a deposit is both held and on a tuition account (or neither): ${JSON.stringify(bad)}. ${where}`);
+    // Approved without the money on the account, or enrolled twice.
+    const lost = JSON.parse(one(`select coalesce(json_agg(json_build_object('app', a.id, 'pay', p.status)), '[]') from student_applications a join admission_payments p on p.application_id = a.id where a.status = 'approved' and ((p.status = 'paid' and p.applied_at is null) or p.status in ('due', 'refunding', 'refund_owed'))`));
+    expect(lost.length === 0, `approved, but its payment is ${JSON.stringify(lost)}. ${where}`);
+    // Each student's statement against the ledger.
+    const students = JSON.parse(one(`select coalesce(json_agg(distinct student_id), '[]') from tuition_payments where school_id='${u("sA")}'`));
+    for (const id of students) {
+      const st = ok(await call("GET", `/accounting/students/${id}/statement`, "adminA"), "statement"); const t = st.statement.totals.find((x) => x.currency === "usd") ?? { billedCents: 0, outstandingCents: 0, creditCents: 0, discountCents: 0 };
+      const net = n(`select coalesce(sum(case when kind = 'refund' then -abs(amount_cents) else amount_cents end), 0) from tuition_ledger_entries where student_id='${id}' and school_id='${u("sA")}' and kind in ('payment', 'refund') and voided_at is null`);
+      const billed = n(`select coalesce(sum(amount_cents), 0) from tuition_payments where student_id='${id}' and school_id='${u("sA")}'`);
+      expect(t.billedCents === billed && t.outstandingCents - t.creditCents === billed - (t.discountCents ?? 0) - net, `statement of ${id}: ${JSON.stringify(t)} but billed ${billed}, net paid ${net}. ${where}`);
+    }
+  }
+
+  for (let step = 1; step <= STEPS; step++) {
+    let name = apps.length < 2 ? "apply" : pick(bag); let a = actions[name].length ? suited(name) : null;
+    if (actions[name].length && !a) { name = "apply"; a = null; }
+    const said = await actions[name](a); log.push(`${step}. ${name}${a && actions[name].length ? " " + a.id.slice(0, 4) : ""}: ${said}`);
+    await agree(step);
+  }
+  // Everything Stripe still had to say arrives: the books end exactly on what Stripe holds.
+  while (held.length) { log.push("end: " + (await actions.stripeSpeaks())); await agree("end"); }
+  if (process.env.BOOKS_LOG) console.log(log.join("\n"));
+}));
+
+server2.close(); fakeStripe.close();
+process.exit(ctx.finish() ? 1 : 0);
